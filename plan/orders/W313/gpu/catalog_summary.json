@@ -3,15 +3,15 @@
   "status": "failed",
   "hyperframesVersion": "0.8.67",
   "registryHash": "8af7d09c12cfd69800f8d14f298d9c4a852a91f13a6ded107aef617a871b644b",
-  "qaProfilesHash": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-  "producerHash": "ca9351761bcd0f06154fe8bac13f3069b9dd57d51666870476e85b4e2e5ca07d",
-  "engineCommit": "fea77b728e4544673c7613153ff6af169f18b75f",
+  "qaProfilesHash": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+  "producerHash": "6b9d4e3abb1155dacbca13112b5a06b44274a18476de5ac0ea8bb5611b694e48",
+  "engineCommit": "400cacfff12cac230eb5491c3cdcd400e743cc0d",
   "render": {
-    "elapsedSeconds": 44.474387799999995,
-    "outputFile": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/catalog-adopted-fixture.mp4",
-    "bytes": 1293923,
+    "elapsedSeconds": 56.7388338,
+    "outputFile": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/catalog-adopted-fixture.mp4",
+    "bytes": 4860738,
     "gpu": true,
-    "sha256": "c22781771f0fdd2f70eea4ddce1dbfcaa9ddf83135ba5b064c6b9c2917d082e3",
+    "sha256": "9590c6771f1e1c5c2d987a86f3f50e027444d63125d7e7a4eea5c71869930f81",
     "fps": 2
   },
   "itemCount": 46,
@@ -26,1495 +26,280 @@
       {
         "treatmentId": "hw-arrow",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-arrow.jpg",
-        "contactSheetSha256": "fe0d6ea5233cdb5cfd44e10d65681651ffb2fa2fbe7d7e95aba6f501b62730f3",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "f677a77a02349078717f039107d08120938e01bf50bde79407fe5226f5ceda68",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-arrow.jpg",
+        "contactSheetSha256": "9733cd95161c8651dc322a18e39b6f4c74dd4148ff220f84ce9ac22c4e2f887f",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "fbbf2547c5966ab4ec95ab21a6a5566066ae1c876f614762e215eee86ee75a16",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: the label 'Synthetic component' and its associated arrow/box are barely visible/illegible in the 10% column | checks: fail legibility and completeness at 10% | verdict because: annotation labels must be legible and present across all columns, including 10%.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "e3a172226c751641ffa622fba6b23fcb7d67e3af1b0d7d6b81b5eb60d7d1b2bc",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 462,
-          "completionTokens": 71,
-          "totalTokens": 1013,
-          "thoughtsTokens": 480,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "hw-box-label",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-box-label.jpg",
-        "contactSheetSha256": "fa456aedd5ccbad5f2109fdf57453890d02de09c2fac9e5f81e7f53a18fe6221",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "cea52065962f7f9801af605527d7cca24b6927454b437ea9760963e765210405",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-box-label.jpg",
+        "contactSheetSha256": "5436724e791ec33fdf2a4901629385dcacdd576a71a9f03a82063016af6df1a7",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "71b944ae6d6f1bb35316ed3741d57d052ef5d2124f14539de1a435c5a924b0d7",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: dark blue background with yellow bounding boxes and 'Synthetic component' labels; checks: check 1 pass, check 2 pass, check 3 fail; verdict because: the source image is not preserved, leaving the marked subject unidentifiable.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "e1b15c884081d6d36c376fb18e068f928993273cb8a3ce5700153d4d2bd993a9",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 464,
-          "completionTokens": 60,
-          "totalTokens": 1019,
-          "thoughtsTokens": 495,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "hw-callout-circle",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-callout-circle.jpg",
-        "contactSheetSha256": "62e03157c6f751e0c9b9d1d554d5f819a3212b441d1226ca189e34affa81dcf5",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "c8bcd65a8fc7254eb30ffe76be221012059b39bd835fc6f94f9612723e6cd641",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-callout-circle.jpg",
+        "contactSheetSha256": "d5530b8a1df837b7eefd73c3efcd2e127fdb861f0350064120e0fe5fa3148a22",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "1157f02921f3396b5f168a53d2eb217147944efca07606fc489b21cee6f5c53b",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: a yellow circle and \"Synthetic component\" label on a dark blue background across 10%, 50%, and 90% columns | checks: 1: Pass, 2: Fail, 3: Fail, 4: Pass | verdict because: the source image is entirely dark, making it impossible to identify the marked subject, and the label at 10% is not legible due to extremely low opacity.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "99465169ccb866f6bdbf4aa4ae94b64aa30bcf6dd0efc3d9a914091c4f1e2fe1",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 465,
-          "completionTokens": 99,
-          "totalTokens": 1431,
-          "thoughtsTokens": 867,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "outline-draw",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/outline-draw.jpg",
-        "contactSheetSha256": "01b947c18023431628eba79c28b40eded2a60ceaaadc860a1111cd80bd847570",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "c33536a40d85601f8fcd9e2cd64b2be6485b5ea24b4e0751150a13d7c8dd7a92",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/outline-draw.jpg",
+        "contactSheetSha256": "e2c9a82bd861c5b86f172b44bcc750a8b253fe19a02f0812bcbc1c17daaf5bf2",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "96de22068cefae657cf83e691b61b04378a09951ddf12b6174cd939fb37d477d",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: 10% column is nearly black with barely visible annotations; 50% and 90% columns show orange outlines and 'Synthetic component' labels on a solid dark blue background; checks: check 2 fail, check 3 fail | verdict because: the source image is not preserved/visible to identify the marked subject, and the annotation label in the 10% column is not legible.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "d38bc1a9c9bc8a885dab483f356f4a7364ca797bd2968188f1118d3f8111f56b",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 462,
-          "completionTokens": 94,
-          "totalTokens": 1264,
-          "thoughtsTokens": 708,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "vox-annotate",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vox-annotate.jpg",
-        "contactSheetSha256": "fb682267f6d819bfc5a68c4219a631c9ef805ff63a922261cb342ae134c0ab3b",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "79adc08ee331f1c2377977ad66df54b38d32eda5f1499556ba1c5ccd1a26b315",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vox-annotate.jpg",
+        "contactSheetSha256": "1b470382e07cf02f412acfb08aebc06d525cf871cc5f1ad7a55844bb38eadd0b",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "886a815264b1e808c0935583ac26487d9635a0a7850c601bfae0d15c60b46798",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: 10% column is nearly black with an illegible label and faint box; 50% and 90% columns show a yellow box and legible 'Synthetic component' label on a dark blue background | checks: Check 1: PASS; Check 2: FAIL; Check 3: FAIL; Check 4: FAIL | verdict because: The source image is not preserved enough to identify the subject across any frame, and the 10% column is illegible.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "b4d70cdf4d6b077197b545f3dab1b29380661aa1bfcde0e96de1a8a4153f7c32",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 462,
-          "completionTokens": 110,
-          "totalTokens": 1139,
-          "thoughtsTokens": 567,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "hw-path-text",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-path-text.jpg",
-        "contactSheetSha256": "57e641d192d34a9eaf445febca4087d2d57ae8d0b64e0a547b7f18ad8022613c",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "8b30a4d0628366e0b2641be8bda177d78758e8016f693d5cb9c5902323e9baaf",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-path-text.jpg",
+        "contactSheetSha256": "af223c9da7695bf0a9dff7fb02bfac694a05b891e70fe424263cf2da1ec666a3",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "db56f67df7f23cf64b019a2223a3938722b628449bf1ced2fb853ddd4daed2c4",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: source image is almost entirely blacked out across all columns; label and path are barely visible in 10% column | checks: 1: Fail, 2: Fail (10% column), 3: Fail, 4: Fail | verdict because: the source image is not preserved, making the subject unidentifiable, and the 10% column lacks visible labels and values.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "23f3c9b496b668bf9cb5b69b693907836f92a2fb0f4777632d4ab88108ae8af9",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 464,
-          "completionTokens": 93,
-          "totalTokens": 875,
-          "thoughtsTokens": 318,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "yt-circle-pointer",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/yt-circle-pointer.jpg",
-        "contactSheetSha256": "1ae62bce4f7ecca1bedba3c32834777beb10db18e584ee970842f04aef9f006b",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "c244eb42ebe5bb6a93588d61abae3ef469385e753a17f2099dc1a0b605f98e03",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/yt-circle-pointer.jpg",
+        "contactSheetSha256": "a56fc92d30ddae69b071e9bd696de4f1651ec937a6ab79f1f37c528a54376bee",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "b540dfdcba3b0dea151f77d60f275b916ddb1205eee2a08a250749d6a613f679",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: a yellow circle with a pointer and the label \"Synthetic component\" across 10%, 50%, and 90% columns on a solid dark blue background; at 10%, the annotations are nearly invisible | checks: check 1 pass, check 2 fail, check 3 fail | verdict because: the label is not legible at 10% due to low opacity and there is no source image visible to identify the subject.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "4af8278fad048b5029c3cfdeadacc8ac1d042c852d4c3744c7ce8b859bd667c4",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 464,
-          "completionTokens": 103,
-          "totalTokens": 1194,
-          "thoughtsTokens": 627,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "freeze-frame-dressing",
         "qaProfile": "catalog-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/freeze-frame-dressing.jpg",
-        "contactSheetSha256": "0438ad154d88ef5a12f165eb4218e25f2c1c400ec5c19c08ce6200137a459f47",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "04e92630e3e4ac63656e87abf470b3ea80a0d4aba06cd3503680e05fd218bcd2",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/freeze-frame-dressing.jpg",
+        "contactSheetSha256": "a270be093597c434875da1390cfe5b515001389c9e0437a64f1d49e64a61dac9",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "786293dd819fcdb6fe83f2a435abc2732cb79b4a86eb4322ddeb842a941617aa",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: almost entirely dark frames at 10%, 50%, and 90%, with a barely visible label at 10% and legible 'Synthetic component' labels at 50% and 90% | checks: 2 fails, 3 fails, 4 fails | verdict because: the source image is not preserved enough to identify the subject, and the annotation label is nearly invisible at the 10% column.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "31dded9e8bda3582e978ae71fdb022934947b5f5feae5ee58be3715b4b06fdf8",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 464,
-          "completionTokens": 102,
-          "totalTokens": 936,
-          "thoughtsTokens": 370,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "camera-rig-depth-stack",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/camera-rig-depth-stack.jpg",
-        "contactSheetSha256": "69472272427514eb62dadb9d67b0454089173ec0cd07e26b392154004e643444",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "bc52fe0a80c04a7f0d27c72950941fbb6573728e90173752f9c96bba9157b746",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/camera-rig-depth-stack.jpg",
+        "contactSheetSha256": "ab09d886973bf55568619e9ddc0ea68ff9397ee3d949f1cff490c3f71ca20e2d",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "45a3fc35fde96e105f6e76993a0b470beb5fb50e20f00f8a1b9831fcf122d465",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: three black frames each with a 'Synthetic source still' label | checks: 1. fail, 2. fail, 3. fail, 4. pass | verdict because: no subject is visible and no motion can be observed as the frames are entirely black.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "a6fcc0f0de00dc3a7afb18ea64ca538ab0b4b4f861ea65fe2bc700caac337e27",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 478,
-          "completionTokens": 66,
-          "totalTokens": 979,
-          "thoughtsTokens": 435,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "parallax-zoom",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/parallax-zoom.jpg",
-        "contactSheetSha256": "196f36dc890f28822aa3046efa41aaa7c2fe487d97f20f5dc69a3ae6a5a9e6a5",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "957ff113f59154ac29807c9f709e2ecdc2db605dff6d1d4ef7d37ccbeab95adf",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/parallax-zoom.jpg",
+        "contactSheetSha256": "65bdfa9484545df44643390d2218ce3d84dbafd4ae1cb84ee0fa2696d434c64a",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "0182c4bd2f392f615f7821277d92555edccc09c852fe80fe89a64c919f0b35ea",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: solid dark blue background with labels '10%', '50%', '90%' and 'Synthetic source still' | checks: check 1 fail, check 3 fail | verdict because: no visual subject or motion is present in the provided frames, making it impossible to verify framing or motion smoothness.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "6a92bc0222e586c7652018e50d3a09b27d9e53416de28bc40cf87dae235f5337",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 474,
-          "completionTokens": 73,
-          "totalTokens": 1087,
-          "thoughtsTokens": 540,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "parallax-unzoom",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/parallax-unzoom.jpg",
-        "contactSheetSha256": "98ece1ecbdeab625e89255c2b20ad57b979f6d5677e86a38c49518fb06442688",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "dea668be8b09258451b86e98b3ca80fcc96651d84f585b06c099b3752ecf523b",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/parallax-unzoom.jpg",
+        "contactSheetSha256": "8ea0e7bc9796d4785105ab285e67c9382785fb6162d211713898431463f825be",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "8a03645750b492f964c42f02049ef42d9b054d617361e13b16767b76f8fb5706",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: solid dark blue frames at 10%, 50%, and 90% with the text \"Synthetic source still\" at the bottom | checks: 1-fail, 2-fail, 3-fail, 4-pass | verdict because: the image contains no visible subject or content, making it impossible to verify framing, borders, or motion for the parallax-unzoom treatment.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:96b90ca2b718694bca490498",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "bbb810ea4a82feffea01abce8b4ccfb3194d1c8e48e96b690907a6c177de7ed9",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 475,
-          "completionTokens": 94,
-          "totalTokens": 1016,
-          "thoughtsTokens": 447,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:96b90ca2b718694bca490498",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "push-in",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/push-in.jpg",
-        "contactSheetSha256": "358c8fbbe0f46831cdcf340eabe0ff81da5174265baf4c47a8f32261a94edbfc",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "e322aa47f768907a0241c297d2f73e8b11135d09742ca0d86ae0e2d970eaaece",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/push-in.jpg",
+        "contactSheetSha256": "a1c34cbd9b3605f6493f55eacf02a786b835a7a9a14c2518894c3468d551f689",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "4449271d8833f92ba0bd4f9ce55e719b4aa9f87da3f9e87dc776d87c99555521",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: three solid dark frames with 'Synthetic source still' labels at 10%, 50%, and 90% | checks: 1 fail, 2 pass, 3 fail, 4 pass | verdict because: there is no visible subject or image content, making it impossible to verify the push-in motion or subject framing.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "6c8af38db72d0a9a8e7cfec19ddb38454525dd7f56aa693ea31d07e69baeee0c",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 474,
-          "completionTokens": 81,
-          "totalTokens": 979,
-          "thoughtsTokens": 424,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "pull-back-reveal",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/pull-back-reveal.jpg",
-        "contactSheetSha256": "e1acf4140410dd2d9960e14ffe0f97601dfa7aac9d6e85bfb0c481d6ea65e2b5",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "8aba5a61d57cc72ccad855ea0857caad9727c65bcf19b374ce1d7d5c18a9f731",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/pull-back-reveal.jpg",
+        "contactSheetSha256": "8d7495dc8487ea4e865c9701455a70f9e26130ac3d219c35bb9163a6cde826e0",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "72d178ff3f7704014364b2f23ad91b7a31a1ab774d5e9a895bfdc2dadda61d45",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: a dark blank background with labels 'Synthetic source still' at 10%, 50%, and 90% | checks: check 1 fails, check 3 fails, check 4 passes | verdict because: no subject or motion is visible to verify the pull-back-reveal treatment",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "a29a5e2b644169a38bef7fd012b57818e4fb299648efc3f801fe3fc10131f29d",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 476,
-          "completionTokens": 72,
-          "totalTokens": 986,
-          "thoughtsTokens": 438,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "rack-focus",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/rack-focus.jpg",
-        "contactSheetSha256": "05a968ac1253c9447ef7a441f6432043244698767a5cf5379f244e9c50f9197a",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "a59479eaa57cb033389c8bb963fba7017b65b422f525fc00f2702ea4ff35efa8",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/rack-focus.jpg",
+        "contactSheetSha256": "6af03dc8837287bdc4301121ea69f789eb54f71061a095ca22fa82d52d3ed97a",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "b5f5b094905b46f9f2cbb48c9f0a0797bf19e8623276886dafea8611c905cbb4",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: foreground and background test planes shifting focus smoothly from 10% to 90%, with 'Synthetic source still' label present in all frames | checks: all checks pass | verdict because: the focus transition is monotonic, subjects remain in frame, no borders are revealed, and disclosure labels are present.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "110fa9ffad7f09ca97f2c947106297cd8e1ceb8ca156b3fd3dbaf0358a77cfed",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 474,
-          "completionTokens": 72,
-          "totalTokens": 872,
-          "thoughtsTokens": 326,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "camera-dolly-zoom",
         "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/camera-dolly-zoom.jpg",
-        "contactSheetSha256": "a507c0fee890394bfd33c0eed3df26c08f488d63ac0d8055b0427679dfdc7256",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "a82b8805328b9f2a1d1682e8e89fa3af7fce6b18c86723a811d3581e418ed957",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/camera-dolly-zoom.jpg",
+        "contactSheetSha256": "a9c17485fb5590121b6d8554af08222458ab41178f0e952732985b655ceb0198",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "7e66ddc15582fda43e00b753b2cb30f8784bb0e58ac668f9268824de95afd3f8",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: blank dark frames with 'Synthetic source still' labels | checks: 1 fail, 2 pass, 3 fail, 4 pass | verdict because: there is no visible image content to verify the subject's framing or the smoothness of the camera-dolly-zoom motion.",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-31b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it",
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "2caeeba84140f462a83f0a65132dac60a71ff080ffb14725e9a58b81036c00eb",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": {
-          "promptTokens": 477,
-          "completionTokens": 69,
-          "totalTokens": 1101,
-          "thoughtsTokens": 555,
-          "inputTokenSource": "gemini-countTokens"
-        },
-        "cacheHit": false,
+        "errorClass": "unknown",
+        "reason": "gemini call failed: Gemini admission journal read failed",
+        "authoredBy": null,
+        "usage": {},
         "requestId": null,
-        "responseId": null,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-31b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-31b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-31b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-31b-it"
-        }
+        "responseId": null
       },
       {
         "treatmentId": "decline-chart",
         "qaProfile": "catalog-data-viz-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/decline-chart.jpg",
-        "contactSheetSha256": "e25c6b76e54175494b4063d2e69fab690ea5c6a307535510a80b744dd1296139",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "2171a7c4212ed8b7c8aa4fd4373a017f09d6887f32feef5b72cef56da3db5e2f",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/decline-chart.jpg",
+        "contactSheetSha256": "4679462fbf8f9dcdcae4d4046ce50af4541305391041bd317d254607579e9464",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "b1d4f5e8b8b4d5fe7c9adeff77e20856c535b1f651933ab77479ae209eab7f39",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1529,10 +314,10 @@
       {
         "treatmentId": "count-up",
         "qaProfile": "catalog-data-viz-reveal-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/count-up.jpg",
-        "contactSheetSha256": "4540b1cd697763d0ab0699ebc77fd07c8330996a8d09c5b8a158d2adc51eea94",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "7c0cbc5a2c915ab6e419c5469f5db70de9ad2d98e582580927920b753a106405",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/count-up.jpg",
+        "contactSheetSha256": "05faa4eba26125caa03ad6b7358f8eada6a21c09f9413e96ff1f4f30b922768b",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "62a18f2e74ea758e74947bb7c3791dd1e8b54c4a88b688d63476341bbd49092c",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1547,10 +332,10 @@
       {
         "treatmentId": "number-wheel",
         "qaProfile": "catalog-data-viz-reveal-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/number-wheel.jpg",
-        "contactSheetSha256": "40f93e82a5c76ca36659738c09b7b4daa7a9b90f988a66981eea239024aeba49",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "b449b355cfc5e16e7985be799a8b2210a4d19ce91de83ee7b16bce9730fb8e9e",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/number-wheel.jpg",
+        "contactSheetSha256": "aeb89e0308e4f970cc23b916a97a620d32a6440458a269b8aa4c2e490048596c",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "3936f82e2986194bcf345ae88424b8e03054f86a7dedb5acfc57d6de381920d2",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1565,10 +350,10 @@
       {
         "treatmentId": "split-flap-board",
         "qaProfile": "catalog-data-viz-reveal-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/split-flap-board.jpg",
-        "contactSheetSha256": "368975f92e2a82c2d257296e459fe9e6f768f3d979cb3dd700bdf2d15a7d2ff1",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "60e688f0333fb00199f7f6583807560fd46cb20f393884e6a11d8a04971e1712",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/split-flap-board.jpg",
+        "contactSheetSha256": "d49320bdb423d0966ca4199710e61c03a1aaf449a733738d0cfc776cfcf2a998",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "f3ee2d0b6311edd874e1dc92f0611c26ef269b392d151b2c9dd6dac299a6b9ca",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1583,10 +368,10 @@
       {
         "treatmentId": "mk-line-graph",
         "qaProfile": "catalog-data-viz-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/mk-line-graph.jpg",
-        "contactSheetSha256": "33ccdfdd110edf813d3dba9fe1fd51a7890cceb55abb9b40f24b21cc95378120",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "97d951905452e5de1663c487cb9dd7f801703ca665f88eb58ea037a35db25ffa",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/mk-line-graph.jpg",
+        "contactSheetSha256": "c6620c647819e54b23cc6159e24da46fb86b6308518a17b17510c86f06dca3e6",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "daa76e223d2ae9a3fd7d8a8b5c96771a232a084113463c32f6b0b3fcdf7aeb85",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1601,10 +386,10 @@
       {
         "treatmentId": "animated-bar-chart",
         "qaProfile": "catalog-data-viz-reveal-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/animated-bar-chart.jpg",
-        "contactSheetSha256": "2bb0e173e4b1590233fac4f9120dfc6c4de1a541d7cb9ec8e96d9ab12009e15e",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "eb5978d1b4760077705ae0a5b25e51eecd0d101c287714e0eb53a886e7580fab",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/animated-bar-chart.jpg",
+        "contactSheetSha256": "a6a06b008961e573e1bd72840a628a79cb11a6341de22a2d094abf6823283a0d",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "338a51b67477394d316b36844e93ad9c7227f0d2053e454d49c81d12e9ebfde0",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1619,10 +404,10 @@
       {
         "treatmentId": "nyt-graph",
         "qaProfile": "catalog-data-viz-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/nyt-graph.jpg",
-        "contactSheetSha256": "fc674d59f07cdc686806acfdc62314fbfdc3340ad998cc9f167fef744d426162",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "dd01e4ef64332d42f98fc05bef6f05503342e780a28aa0bb500c70ac3ca9d9f9",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/nyt-graph.jpg",
+        "contactSheetSha256": "4a5cebbe9e1ad5c9683a5dead2a9039370ef080abd3aebd5192ebc100684788b",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "e9b1c154bc7414cd856fc279119dbca2e7f5c428601b34c977ae2849f8ee650e",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1637,10 +422,10 @@
       {
         "treatmentId": "bar-chart-race",
         "qaProfile": "catalog-data-viz-reveal-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/bar-chart-race.jpg",
-        "contactSheetSha256": "2304b3b264b29d9a0842f1481508fcfa6140b4b6fec36e32c784bd129d011c7a",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "f1211bbe2635a7fc3b0c0c728fd4c91c0e4a518e3509ca93d1515e58876821da",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/bar-chart-race.jpg",
+        "contactSheetSha256": "5abe0a72e6ef5d7b618493666150cf7c2dc5949586d3165667a11bee54208f76",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "eb46872c6966b7ce7668a6f99dde3a233fbc790ca1b74c153094b56f8ac331db",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1655,10 +440,10 @@
       {
         "treatmentId": "comparison-split",
         "qaProfile": "catalog-data-viz-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/comparison-split.jpg",
-        "contactSheetSha256": "1a5340e119371d716b9444035e0af2aa327915ec7b08dc6d175ab233f15e103c",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "3006c7c0e38629908a71cd1ae3e2edad0fcfe12c2c3b6e220e68132f3ecb5032",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/comparison-split.jpg",
+        "contactSheetSha256": "1e7952c0e1ecad9bb5898a01b66810c5b5719bc3bcff8fc21f7d27808d5d1258",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "b3842bfbfaa549c65ba23b2869ac4a402b37cafa83d2f3b3250f0599806a8578",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1673,10 +458,10 @@
       {
         "treatmentId": "before-after-wipe",
         "qaProfile": "catalog-data-viz-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/before-after-wipe.jpg",
-        "contactSheetSha256": "e68b377a6f9d6a53ca566ba1975860183e2a303429d723f7f058e0f15d9d4bbf",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "28f167efad17b2e1db394b047a24ee4f233000a1ac1f480151b95069bd9accdc",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/before-after-wipe.jpg",
+        "contactSheetSha256": "747e2e2caf086370dd1d40f3555ae8bea2c74aabb9e965e8880e6db967412cf9",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "c03fb72a48b2fc506345f7f23da6c1c70c1549d3a345ddb4a4d4757e74db6858",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1691,10 +476,10 @@
       {
         "treatmentId": "us-map-flow",
         "qaProfile": "catalog-map-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/us-map-flow.jpg",
-        "contactSheetSha256": "5c668197ca99723dc858afa57b4fed06e3ef553bcf7d19a59f39563b5b49476f",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "d3d09322185e633f49c00e2bb7d8ae0a9762b8acfcb85ed8c2d9a72ea50c2fa7",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/us-map-flow.jpg",
+        "contactSheetSha256": "8a6ebd8f00d557864467134d0f41dfeee6025a10bc477c535f85a563bf0a2de0",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "d63a23f7bec07b538a511d7118994c178e1ee1016fcfbe9f20f0420efa4f2f97",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1709,10 +494,10 @@
       {
         "treatmentId": "us-map",
         "qaProfile": "catalog-map-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/us-map.jpg",
-        "contactSheetSha256": "3a2fee0f4e37689199cc2222fbd0c8451f8b2e6ac1d91a3e814c0697fb35518c",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "0a5cda051c5f5ac6c63a21f9322ce7762f2d72fff876c91eef4c24180e2ba277",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/us-map.jpg",
+        "contactSheetSha256": "96d0524dc60a6f10b5a7c29279eaa5f4a05183ec140cc413a9b7637b833c6980",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "a72982f986ddf92ae77a5ea7d8adbab91261a1ab53a2b2f01a6a10e15e503e4f",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1727,10 +512,10 @@
       {
         "treatmentId": "marker-highlight",
         "qaProfile": "catalog-document-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/marker-highlight.jpg",
-        "contactSheetSha256": "a3a3df6f8f4c9d1916a8f722de5a98f96626802b7364d3036972250281513ed0",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "b5c12e5af5990f27d928815fde3df59b15f06c6007f3e2eddfd87791a29d1de6",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/marker-highlight.jpg",
+        "contactSheetSha256": "32717eb05e91656c0b4cee7b3c84cdb1cd1fee2e698d576e4513dd8bc16c0aa8",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "5ed61b9adc3d02099722e5c17c975cd47fe65bee65b4aaaa59cb25c1be0e2bff",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1745,10 +530,10 @@
       {
         "treatmentId": "strikethrough-replace",
         "qaProfile": "catalog-document-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/strikethrough-replace.jpg",
-        "contactSheetSha256": "a68ac34c400decff5c6a53e0f85c7c11b6c63f41bf6da595fc0a826333d650bc",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "a87fe98057c1d667658fd6c3eb05d7dc85934daf0fc7a5b60d293fdb51e1e58d",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/strikethrough-replace.jpg",
+        "contactSheetSha256": "7d94b557a25ad05980f9129a25fe3b91b2b194e12d5818d83e95bcf59dee8e1c",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "d05429f86cc2c0da9cb9c7a7861386fa3f419f4b28d728847f612198ff86cd54",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1763,10 +548,10 @@
       {
         "treatmentId": "grain-overlay",
         "qaProfile": "catalog-archival-texture-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/grain-overlay.jpg",
-        "contactSheetSha256": "df9fab3bfc3b3470dba9311b59a82d838351ff95ac245507b5f296b3d70336be",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "bd8a18cc8fac1df1f61104f74c91e7979484a0567bb077b5e404b7cf64aa67a4",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/grain-overlay.jpg",
+        "contactSheetSha256": "eac3b955f24b6424ce2103f6b5d2270de73f315fb1431e6077897932cb6bd315",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "b42b764f61d30173da266c502bfe0dc0495bf8f410c8081503986cc8510f316b",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1781,10 +566,10 @@
       {
         "treatmentId": "warm-grain",
         "qaProfile": "catalog-archival-texture-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/warm-grain.jpg",
-        "contactSheetSha256": "11d4ee40bb203c9b5212ce2a94e66be748cfac34b607acbab44a818941fe9682",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "4ea48a40b8fd10d4e161e92c6707290eea7fec8dcc7fc98d083374d6cd8a112f",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/warm-grain.jpg",
+        "contactSheetSha256": "f8567031f2c509b2debb5cadaf2bffcdb7f4c2b9bc179faa9614c13a1f3b3070",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "e328c531ba5d751361ffd31fae584c4fd676cf2964c1949c1db8f682da0fa584",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1799,10 +584,10 @@
       {
         "treatmentId": "vignette",
         "qaProfile": "catalog-archival-texture-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vignette.jpg",
-        "contactSheetSha256": "900d68bd28a3c3fc9c8567cdccff743e248526086e1e9dff29483c62bb5229dc",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "3be95cc646d14f0fb348d058b14e68894a273b1e2f5521185e335e645b96d79a",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vignette.jpg",
+        "contactSheetSha256": "1eceaa5da49f405d19b9ebf3527d3abe15432572a494654bb12f59bcef6e08c2",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "0acc1047b22adba53c04ca504a058e96e4fcba35d1f683b397fd253b3a13fb97",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1817,10 +602,10 @@
       {
         "treatmentId": "grade-split-reveal",
         "qaProfile": "catalog-archival-texture-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/grade-split-reveal.jpg",
-        "contactSheetSha256": "90aea1e09ec9c66180bc36b34c6790ecc0adf47c7af80f6657956175cffcbab1",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "2b011eaf07c59a990bf5541f858ea8b03f2b7b2e3dfcdcc2e594108aee4b593a",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/grade-split-reveal.jpg",
+        "contactSheetSha256": "c57cf6fdbc8877ebdb5ab7e9075f974a1bb772b9a3baa019b8308ab05888015e",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "ed69ecffa2d94a661e5e2d95cce9a45957e92da483cbd3b7d11ab9b19f046419",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1835,10 +620,10 @@
       {
         "treatmentId": "pan-stations",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/pan-stations.jpg",
-        "contactSheetSha256": "c93fa630b1dfde8b59ee09dc1c9b4c8ef91b99241648fff6034d8c1ca26fd470",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "e643d990fce5274adc38484e06b0dee9aefd68ed4cfdc1158206cacfdee4baa3",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/pan-stations.jpg",
+        "contactSheetSha256": "f1c3b9b81742ce286f79efb4f96a67baeaca4dec05b09ea3a3a43ce1f6a11935",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "2adb85e0c92e949e0ee1ac2d54af774228a7f1c011d8552a991f88082fc141ff",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1853,10 +638,10 @@
       {
         "treatmentId": "scroll-camera-story",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/scroll-camera-story.jpg",
-        "contactSheetSha256": "37ef295010a6279f329641eedf85a310522161ad5c28da61019751c691ec4f6d",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "04d69d4d9c1b44a6d0f5103e85c67c5aa362b7737004b505f808aca0a73c86cf",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/scroll-camera-story.jpg",
+        "contactSheetSha256": "d17761f4b34fa047580df8e2c99ec70ef17d79660242b8e11af0d6dfdbda06a6",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "26ca1886410b903945832fa7ead0f20bf3e35748ea8fbdc6dd4aa5fb84709999",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1871,10 +656,10 @@
       {
         "treatmentId": "titlecard-calm",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/titlecard-calm.jpg",
-        "contactSheetSha256": "d84190bee54919021149d29544912482ca6981a0e6d6ea5bf2ca0fcb91dcd836",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "ced5784c2067227fd2325dba884d457c47a04048ee5602c52bff762918b33da4",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/titlecard-calm.jpg",
+        "contactSheetSha256": "1566e8bc173b854ea19ba50db292b288297fbb16d063f0b95d2e281745cfd55e",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "5dd8704045f73b3cad83ca16df0bb00945887b6eb245f12fd41f23cc4324af04",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1889,10 +674,10 @@
       {
         "treatmentId": "vignelli",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vignelli.jpg",
-        "contactSheetSha256": "886b3d4792caf80928434e0669d2367dbc1e2d44e72778cc91dcb04146dcb561",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "b3066502fd41c8dd087477920d0cee4dd6917df1a58f731108487ab755cd804a",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vignelli.jpg",
+        "contactSheetSha256": "2aa14eab539e94ee0bc0807fa29448a387bbbe37f4ed95a215dd725276538bb8",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "327c15466d0e21d42f9d386cc7905d9fad0f01d7b8a4d82e21d6c90969fc9528",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1907,10 +692,10 @@
       {
         "treatmentId": "swiss-grid",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/swiss-grid.jpg",
-        "contactSheetSha256": "d83c8cd45c29c06425f30692ae9d1fcd988a792961730ceddd35b87e355c6f6e",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "4594d8ad7db627733edad1d4beea3969858df87fed1c51b115533220ba4d3acd",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/swiss-grid.jpg",
+        "contactSheetSha256": "2fb393b80bcc9322f4693177b178df482423cb8ebebdf3cb227d878e164895a4",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "803c458d9bf27c6d04e6db005f05bbe6197952bc5677c98ac127606ed887005b",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1925,10 +710,10 @@
       {
         "treatmentId": "lt-side-rule",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/lt-side-rule.jpg",
-        "contactSheetSha256": "31bbdf398e3945a6e801b9668369efe9801346503466d31e186a2dc0c8c5bf12",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "5fceb76ec0a360b34c4d3b77a96aa4f7a771853d146ce730eba741380796468b",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/lt-side-rule.jpg",
+        "contactSheetSha256": "f4c495bcdb1b77aaf3bc42df7334165e940467b312f8e149e5c3c49432af20f9",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "c54a0e0b36674747bd920177bddbf33938ca2e2bd95c7f379abfafe565498097",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1943,10 +728,10 @@
       {
         "treatmentId": "lt-accent-underline",
         "qaProfile": "catalog-structure-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/lt-accent-underline.jpg",
-        "contactSheetSha256": "358e04699f441b87cf419f549dbb5c837decb2c5d1e62cd6d71fbbd96f031288",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "db33de52e782512d835805ee6e2301854104a4555fbd53993f229d9d9e61b55b",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/lt-accent-underline.jpg",
+        "contactSheetSha256": "b7cdf754a553d485f798499e68503e995791ba6600d849f7b8f9b3ddeb4acf32",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "26df283283b9faae12ff743836d81e8527d431c3d6dfb949bbd9c13b16622e95",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1961,10 +746,10 @@
       {
         "treatmentId": "cut-the-curve",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/cut-the-curve.jpg",
-        "contactSheetSha256": "a5a72a95017fdb25d35c8505f12952b82dd13c7310b56f63b08c9c9be33c37a5",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "557a257887f0fb5e7e73118661a4f07649f2176cde8b5904b6cf15e4e450935c",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/cut-the-curve.jpg",
+        "contactSheetSha256": "79c1fd45254158b921986d4f6f21fa7d4ac5c4a57cc829667880df2a9a0eb26e",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "1fa9198f03e38476b3656f67f40da7046863824d7544d7c1b7db99c05b2e0353",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1979,10 +764,10 @@
       {
         "treatmentId": "match-cut",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/match-cut.jpg",
-        "contactSheetSha256": "13945cbdab35f9500ccc6360102b002382aff8f53b88888928e4608e60a4f303",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "9c97d9dc02cc13f0c30b7c0d91121bf3716c0db5e4e79eb416893b0fc2f5bfa9",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/match-cut.jpg",
+        "contactSheetSha256": "e243246a76a789a86695f85316d9140ff11d70c6cf3ca66165050dec4b0a90d5",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "27d3674fb2cffbf51b67dc92505d7bf3b4fcd0e5fe287933b0c37259ecf25376",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -1997,10 +782,10 @@
       {
         "treatmentId": "text-match-cut",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/text-match-cut.jpg",
-        "contactSheetSha256": "7c0e4b9166313593bdba651c202c6fd56d806b1c656271fb1784ea93e6724236",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "4d4b4605d182755710e60deba9769c2f6725e962eb9e82c929b7329c0fd15e8b",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/text-match-cut.jpg",
+        "contactSheetSha256": "8917d2c27d4a330a213b3b737835b41fd443dc123ef9b7074201b7d63938d563",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "3d6d50959c9b7fabf120fa02b95e465004e69940667524a2c9da1cc9688fd697",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -2015,10 +800,10 @@
       {
         "treatmentId": "directional-wipe",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/directional-wipe.jpg",
-        "contactSheetSha256": "d924807a966e0ff0f80f72de5ba6858936073c2db47996f8f0e27a2be49c2d6c",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "dc33d257d691885a6095cffe2fa151d9559c3ee2793254475a2f1cba613ed696",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/directional-wipe.jpg",
+        "contactSheetSha256": "675ece08616b59416c8db9344868d35248046b4ef85282213a807662906fbba0",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "33eeb4b3b1bdedda4a5f0106d30031cb0b3199096b72bad0d4294c372f886f30",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -2033,10 +818,10 @@
       {
         "treatmentId": "fade-through",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/fade-through.jpg",
-        "contactSheetSha256": "2d0f959dbbb1af322ad6114665fec28d89ed1752860e6726d9f43e7188533e08",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "b4e8cb1e893bb96613daa84d3e33f2d3888fd657e01dbe54bb8ddc758c6d432f",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/fade-through.jpg",
+        "contactSheetSha256": "9dcd945171cd9d2417566d8973bca8ecdeff3a31fd632b6ad53d9d35f0135b7f",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "828a8811cb7131ca44fd07c23b804d45771e747d102a827e4678bf73b5232cec",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -2051,10 +836,10 @@
       {
         "treatmentId": "light-sweep-pass",
         "qaProfile": "catalog-seam-transition-v1",
-        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/light-sweep-pass.jpg",
-        "contactSheetSha256": "5c287b64a6a2368f4cc3f6a8924ebdd145c78d18ed011d5f1fb5801d5870f12b",
-        "qaProfileSha256": "5d933dfd1fec9dd3eef65e57fd19c9786a0ec1600abd897989825219abbedb07",
-        "reviewInputSha256": "7dc37f4fc08ee67e24a1a4754aa5fdcd4da723ded445c7b8620bd15975ddde2c",
+        "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/light-sweep-pass.jpg",
+        "contactSheetSha256": "a8e7aca266eb7a797dcd5d75888c68e1ac59d17a2d9b27a0896aa8e1dee7eef3",
+        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+        "reviewInputSha256": "65d368c27fdadc13620c4d34294262bc318842f3118edb2f023dc61017e8257e",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "BLOCKED",
@@ -2078,7 +863,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 0,
       "durationSec": 6,
       "expectedText": [
@@ -2090,29 +875,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 3,
-      "lumaVariance": 6.56,
+      "lumaVariance": 32.6,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-arrow.jpg",
-      "contactSha256": "fe0d6ea5233cdb5cfd44e10d65681651ffb2fa2fbe7d7e95aba6f501b62730f3",
-      "contactBytes": 7633,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-arrow.jpg",
+      "contactSha256": "9733cd95161c8651dc322a18e39b6f4c74dd4148ff220f84ce9ac22c4e2f887f",
+      "contactBytes": 10825,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 0.6000000000000001,
-          "frameSha256": "fb190903b2ae2d40144f0a95de7638dedc536640d6cc128eb5dc8505183adb31"
+          "frameSha256": "34d031dd17941e54ff601949bafbaf50ca3c8de508609870097b97daddd5e0d9"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 3,
-          "frameSha256": "3f59e7567f3ab5f6e1010c0a34613bd16b68c98e26658ce50e900249d4242325"
+          "frameSha256": "7b6f628f12c966ce4f7f4de2d525234a062e470925b3e9031b1975bba51d1bef"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 5.4,
-          "frameSha256": "2c1101945b48176693fe45960a7f6a94e9babbbbb8a653ad45cf709a07dc093f"
+          "frameSha256": "8678aa44384d53ed445ed652a87255e178e5dda455a85dd9865c39e3d10b1468"
         }
       ],
       "rendered": true
@@ -2126,7 +911,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 6,
       "durationSec": 6,
       "expectedText": [
@@ -2138,29 +923,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 9,
-      "lumaVariance": 6.12,
+      "lumaVariance": 30.72,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-box-label.jpg",
-      "contactSha256": "fa456aedd5ccbad5f2109fdf57453890d02de09c2fac9e5f81e7f53a18fe6221",
-      "contactBytes": 7334,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-box-label.jpg",
+      "contactSha256": "5436724e791ec33fdf2a4901629385dcacdd576a71a9f03a82063016af6df1a7",
+      "contactBytes": 10289,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 6.6,
-          "frameSha256": "c3ecb3f851d3b1b06884dc35ea00449093a7540fb0a0c40614062548e3b784ce"
+          "frameSha256": "86d9a03758d3445cbddde6e0b1948a8821cc7fc83180e2ec78ebc916d664fa54"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 9,
-          "frameSha256": "1b5a9c1bf69a34f73388c087a5a8d635e02785e96839319104fc7d98e0bc9498"
+          "frameSha256": "86d9a03758d3445cbddde6e0b1948a8821cc7fc83180e2ec78ebc916d664fa54"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 11.4,
-          "frameSha256": "412a005e32885fcab0925b25b24afc650cafa9194de8b962fec61473e02ecc0a"
+          "frameSha256": "688f0b71031254b40c86672e4c5eaf56634687992c3a45e43be14cfcb4f9d9cc"
         }
       ],
       "rendered": true
@@ -2174,7 +959,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 12,
       "durationSec": 6,
       "expectedText": [
@@ -2186,29 +971,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 15,
-      "lumaVariance": 6.25,
+      "lumaVariance": 29.39,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-callout-circle.jpg",
-      "contactSha256": "62e03157c6f751e0c9b9d1d554d5f819a3212b441d1226ca189e34affa81dcf5",
-      "contactBytes": 7770,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-callout-circle.jpg",
+      "contactSha256": "d5530b8a1df837b7eefd73c3efcd2e127fdb861f0350064120e0fe5fa3148a22",
+      "contactBytes": 12112,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 12.6,
-          "frameSha256": "8bc24a72ab2dd92a7efa2cd26bd74142fbe373b4acbf00865d5682807713a081"
+          "frameSha256": "3b6cfdd32df99e0251173b6a36d4723b98f015ee1c34a702db8aba9866fea3a9"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 15,
-          "frameSha256": "a35eb4d0e20c38da4a15eee05f1810a248e488debbf841532d413eb878daaacc"
+          "frameSha256": "c8115ad6bc6b866fd8d21254bc0987ce0d1ce5051f3d9aa78d5af46e4c9697c9"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 17.4,
-          "frameSha256": "0caa330faf0a888430526a5612adcf5339a7214d431a7ceca5e6e8f16a799c5c"
+          "frameSha256": "1aa446d5942c6d66055dd9519de246163dd3ebd170e3a9651c36fc5ad433adc3"
         }
       ],
       "rendered": true
@@ -2222,7 +1007,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 18,
       "durationSec": 6,
       "expectedText": [
@@ -2234,29 +1019,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 21,
-      "lumaVariance": 7.45,
+      "lumaVariance": 30.39,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/outline-draw.jpg",
-      "contactSha256": "01b947c18023431628eba79c28b40eded2a60ceaaadc860a1111cd80bd847570",
-      "contactBytes": 8404,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/outline-draw.jpg",
+      "contactSha256": "e2c9a82bd861c5b86f172b44bcc750a8b253fe19a02f0812bcbc1c17daaf5bf2",
+      "contactBytes": 11688,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 18.6,
-          "frameSha256": "7bb259af42a74d9f0b3671d1fcc89e81947b2c54c36a96538177e48cfd8ec0cb"
+          "frameSha256": "afe74c15e5f13b4aaf2b05bd2108b49c4416ae29e9bf2e33b0c9bc852edcb144"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 21,
-          "frameSha256": "7e22a5c6f7187cfc1de0e2fdee61e999d6161db625def3e001c542be3023cb58"
+          "frameSha256": "1d52ded4d68274ba1ea8f38c980c88403c86b138ac2a5899fc491c7ab056d0c4"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 23.4,
-          "frameSha256": "5201f53a04dc07fbf8987643bb0aad3f2c5860bf89d1069d8e956370fa69dab7"
+          "frameSha256": "f38efc27c3edfabe6c7f246caf7cbb044e05d39ac993490299970cd09acd5426"
         }
       ],
       "rendered": true
@@ -2270,7 +1055,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 24,
       "durationSec": 6,
       "expectedText": [
@@ -2282,29 +1067,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 27,
-      "lumaVariance": 6.27,
+      "lumaVariance": 30.51,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vox-annotate.jpg",
-      "contactSha256": "fb682267f6d819bfc5a68c4219a631c9ef805ff63a922261cb342ae134c0ab3b",
-      "contactBytes": 7285,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vox-annotate.jpg",
+      "contactSha256": "1b470382e07cf02f412acfb08aebc06d525cf871cc5f1ad7a55844bb38eadd0b",
+      "contactBytes": 10279,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 24.6,
-          "frameSha256": "71877654422964b3f8bb558fd884b062d424f35924ae9f8b015ca146605493ef"
+          "frameSha256": "99bdc0d592d3480d25975b85c657a947f0d0a7ea433f370498162a6d69fd0d1c"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 27,
-          "frameSha256": "42769a4fa7c2f539f3ea9099976c9d70fbd869d53b328eaef5b7718adde7411e"
+          "frameSha256": "99bdc0d592d3480d25975b85c657a947f0d0a7ea433f370498162a6d69fd0d1c"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 29.4,
-          "frameSha256": "5550abfe3fac388e9038e1ba5bd2cb24c18ee008c1c4e28f8384be3c88396097"
+          "frameSha256": "440747b1e347b3330fc6c404db8d5322b4c0bed09332b59cb7141d45e1f0c2c0"
         }
       ],
       "rendered": true
@@ -2318,7 +1103,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 30,
       "durationSec": 6,
       "expectedText": [
@@ -2330,29 +1115,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 33,
-      "lumaVariance": 6.99,
+      "lumaVariance": 27.08,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/hw-path-text.jpg",
-      "contactSha256": "57e641d192d34a9eaf445febca4087d2d57ae8d0b64e0a547b7f18ad8022613c",
-      "contactBytes": 6724,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/hw-path-text.jpg",
+      "contactSha256": "af223c9da7695bf0a9dff7fb02bfac694a05b891e70fe424263cf2da1ec666a3",
+      "contactBytes": 9116,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 30.6,
-          "frameSha256": "c303ab0a8e4e2fe7f8b616b98aae3ba1ac0501e5885b4053bb62ae63fa39ceef"
+          "frameSha256": "539ff9450300cc348712025fb59018e6312d02b7baa5a12813f05019af0482a0"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 33,
-          "frameSha256": "43b4626323b7d44186072b519ce474c45c6c57dc6410406b2aad58ac0a08101e"
+          "frameSha256": "f7ad0bc30b0cc8ef215498a18d496bfe5d929d93b350fafad617cf4e8268e8b1"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 35.4,
-          "frameSha256": "9beccb2891917afc33c3809895d5a7b5c9761e53d9c231e9a436862e66ed4086"
+          "frameSha256": "1516b900be670d6469203d6b3595035ea3f6c64f65e8a334f529a6c125bbb9a2"
         }
       ],
       "rendered": true
@@ -2366,7 +1151,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 36,
       "durationSec": 6,
       "expectedText": [
@@ -2378,29 +1163,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 39,
-      "lumaVariance": 6.59,
+      "lumaVariance": 31.46,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/yt-circle-pointer.jpg",
-      "contactSha256": "1ae62bce4f7ecca1bedba3c32834777beb10db18e584ee970842f04aef9f006b",
-      "contactBytes": 7985,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/yt-circle-pointer.jpg",
+      "contactSha256": "a56fc92d30ddae69b071e9bd696de4f1651ec937a6ab79f1f37c528a54376bee",
+      "contactBytes": 12527,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 36.6,
-          "frameSha256": "7c8c2fca211e68cf08955847e272a523d26ccdde0481bc562221c9e8be5b00e1"
+          "frameSha256": "cebf0bd18e5e064e6effa126adb6072a61fd0cfb0a4a8935ac3bd0a4d8cc3ea3"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 39,
-          "frameSha256": "639cd1993e5d65b92d8110856c21dc44f01b36903ad1c3f69570ffecc9a8ea29"
+          "frameSha256": "7b4d80a34816712480da5900fd4e00938a59f8f7b25f6a588169934baa206eb9"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 41.4,
-          "frameSha256": "97df8387b2439690509c93ce5e4ae9e0405d6ff81a475d9426d70396c285103b"
+          "frameSha256": "f314cf7f0ec2a8a440dd2ab23bfb76ee9293aeaea5615852d797c477335bd2c4"
         }
       ],
       "rendered": true
@@ -2414,7 +1199,7 @@
         "Annotation labels are legible and remain fully inside the frame.",
         "The treatment preserves enough of the source image to identify the marked subject."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 42,
       "durationSec": 6,
       "expectedText": [
@@ -2426,29 +1211,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 45,
-      "lumaVariance": 6.42,
+      "lumaVariance": 30.57,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/freeze-frame-dressing.jpg",
-      "contactSha256": "0438ad154d88ef5a12f165eb4218e25f2c1c400ec5c19c08ce6200137a459f47",
-      "contactBytes": 7294,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/freeze-frame-dressing.jpg",
+      "contactSha256": "a270be093597c434875da1390cfe5b515001389c9e0437a64f1d49e64a61dac9",
+      "contactBytes": 10300,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 42.6,
-          "frameSha256": "bdc04fe904efb4b98d5a3aaf6ba6eb23925761e68064ed5cbca442d4714df3dd"
+          "frameSha256": "2dd00c11f399bff09cb5ff929fd41fa6673799f931898223cf1f47e4a685edbc"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 45,
-          "frameSha256": "f980d6f82aceacc7a70585a8d2442f8897fc46fa98551042a10a49351fdba69f"
+          "frameSha256": "2dd00c11f399bff09cb5ff929fd41fa6673799f931898223cf1f47e4a685edbc"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 47.4,
-          "frameSha256": "90637438473a78f02c4bcb8453dc57ee1e504919866492293df6b6f5f2ff030f"
+          "frameSha256": "1bbd386aa4a6abdd738598cbdb035070ad27f2fc95db32606c9c4203693a6e49"
         }
       ],
       "rendered": true
@@ -2463,11 +1248,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 48,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2475,29 +1260,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 51,
-      "lumaVariance": 17.74,
+      "lumaVariance": 35.74,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/camera-rig-depth-stack.jpg",
-      "contactSha256": "69472272427514eb62dadb9d67b0454089173ec0cd07e26b392154004e643444",
-      "contactBytes": 4349,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/camera-rig-depth-stack.jpg",
+      "contactSha256": "ab09d886973bf55568619e9ddc0ea68ff9397ee3d949f1cff490c3f71ca20e2d",
+      "contactBytes": 8430,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 48.6,
-          "frameSha256": "aad7d5344134aa773b33465eb0cea79a23b2418b78c48421c149ccd70f28b8f7"
+          "frameSha256": "293b06f2672d7e2f60f31ce79ab91d21a484d9ffaef264a73ab7eacdf75615b1"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 51,
-          "frameSha256": "c0c0cb9064f8c0ab136df055e1ee3618ae302ed4816aceb3f13e0adf8884398a"
+          "frameSha256": "9fd87351cfff3d3d9e312c122b5bb5e77947bbbb2b2a93e28ac61842c0efe052"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 53.4,
-          "frameSha256": "c0c0cb9064f8c0ab136df055e1ee3618ae302ed4816aceb3f13e0adf8884398a"
+          "frameSha256": "fe7309185ff1eccee60cf015248643ea00cc3c12a6238dade71a26ea168063f0"
         }
       ],
       "rendered": true
@@ -2512,11 +1297,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 54,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2524,29 +1309,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 57,
-      "lumaVariance": 17.34,
+      "lumaVariance": 35.37,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/parallax-zoom.jpg",
-      "contactSha256": "196f36dc890f28822aa3046efa41aaa7c2fe487d97f20f5dc69a3ae6a5a9e6a5",
-      "contactBytes": 4346,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/parallax-zoom.jpg",
+      "contactSha256": "65bdfa9484545df44643390d2218ce3d84dbafd4ae1cb84ee0fa2696d434c64a",
+      "contactBytes": 8435,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 54.6,
-          "frameSha256": "5d63ed246bcec3b4a4685406aaa3b827deafbf03f6ce7e69a417fd3a319f2d0d"
+          "frameSha256": "fabe4492f81950a65ace8f4d23d7d2af2337676f186731fbe4b3cf998f6995b2"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 57,
-          "frameSha256": "c38adb00b3f9a214d2fb790f180575ea8aa2fe038fa4eff44197a1b9dcb3b331"
+          "frameSha256": "7d39e40ce3c722a6eaec545fa78b9f8d6172bfbf324eadac35c9cf4f7256f120"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 59.4,
-          "frameSha256": "c38adb00b3f9a214d2fb790f180575ea8aa2fe038fa4eff44197a1b9dcb3b331"
+          "frameSha256": "50fd44a90d05d812ae85c9fa8e41029f9e9f979162267d7a696766dabf530b27"
         }
       ],
       "rendered": true
@@ -2561,11 +1346,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 60,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2573,29 +1358,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 63,
-      "lumaVariance": 17.74,
+      "lumaVariance": 35.53,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/parallax-unzoom.jpg",
-      "contactSha256": "98ece1ecbdeab625e89255c2b20ad57b979f6d5677e86a38c49518fb06442688",
-      "contactBytes": 4356,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/parallax-unzoom.jpg",
+      "contactSha256": "8ea0e7bc9796d4785105ab285e67c9382785fb6162d211713898431463f825be",
+      "contactBytes": 8425,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 60.6,
-          "frameSha256": "0b078db6a4c5772405a6690152c6093a31d0f15edce7e6388d0dc31d297461f6"
+          "frameSha256": "855db5948fa496f7bd8b868ec5f88bfee3b53060d9e4128ee191281bc9578b02"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 63,
-          "frameSha256": "9c151b280a02eadaa821b5c9c139e1e0c35f212a421054f074e4cc452f243a52"
+          "frameSha256": "33d5303b383cff0fd2e6351ceae25cf39881fdbf4baa8d7af92a7e57649da344"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 65.4,
-          "frameSha256": "9c151b280a02eadaa821b5c9c139e1e0c35f212a421054f074e4cc452f243a52"
+          "frameSha256": "0d680a3e9efa25f8988c252a1ea18b0ed0f3b19f66639e68fcb086fc275e480d"
         }
       ],
       "rendered": true
@@ -2610,11 +1395,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 66,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2622,29 +1407,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 69,
-      "lumaVariance": 17.85,
+      "lumaVariance": 35.73,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/push-in.jpg",
-      "contactSha256": "358c8fbbe0f46831cdcf340eabe0ff81da5174265baf4c47a8f32261a94edbfc",
-      "contactBytes": 4348,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/push-in.jpg",
+      "contactSha256": "a1c34cbd9b3605f6493f55eacf02a786b835a7a9a14c2518894c3468d551f689",
+      "contactBytes": 8431,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 66.6,
-          "frameSha256": "67eda56c1ea190c59b908d70f476dd82b0e9868be318a8d8e3fb4e2720d244fd"
+          "frameSha256": "9cd5ee42b5d87932b419a52fab620c4331a33187160121b6990ec88c5f8f8e39"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 69,
-          "frameSha256": "340ee8e4fb1fe123cf43e692ff4bd3f4eda85af0c2a264b2c9a772f0ad109da0"
+          "frameSha256": "9cd5ee42b5d87932b419a52fab620c4331a33187160121b6990ec88c5f8f8e39"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 71.4,
-          "frameSha256": "0095b8180274507af181e05c09395e14749b8cfa34ba05c38873e390d3b86dad"
+          "frameSha256": "7ca8c3a9f05f1ea84a1e246a9ee931b14e17ca759a68f05a83fcc0dafa28afdf"
         }
       ],
       "rendered": true
@@ -2659,11 +1444,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 72,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2671,29 +1456,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 75,
-      "lumaVariance": 17.52,
+      "lumaVariance": 35.73,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/pull-back-reveal.jpg",
-      "contactSha256": "e1acf4140410dd2d9960e14ffe0f97601dfa7aac9d6e85bfb0c481d6ea65e2b5",
-      "contactBytes": 4363,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/pull-back-reveal.jpg",
+      "contactSha256": "8d7495dc8487ea4e865c9701455a70f9e26130ac3d219c35bb9163a6cde826e0",
+      "contactBytes": 8433,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 72.6,
-          "frameSha256": "bf41f2d91da118dacb97efa1be9213dbf437d77a7a32a4e274d40ced8b2da8f9"
+          "frameSha256": "0d5752120c632ec30aeb45370509fe3ec51b598ca3d880f4534a320b5f21f19c"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 75,
-          "frameSha256": "bf41f2d91da118dacb97efa1be9213dbf437d77a7a32a4e274d40ced8b2da8f9"
+          "frameSha256": "0d5752120c632ec30aeb45370509fe3ec51b598ca3d880f4534a320b5f21f19c"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 77.4,
-          "frameSha256": "bf41f2d91da118dacb97efa1be9213dbf437d77a7a32a4e274d40ced8b2da8f9"
+          "frameSha256": "6173949a43330c2c3969c0f59f5042a9e77b4a446e390220eecf5a4731161485"
         }
       ],
       "rendered": true
@@ -2708,11 +1493,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 78,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2720,29 +1505,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 81,
-      "lumaVariance": 32.33,
+      "lumaVariance": 41.89,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/rack-focus.jpg",
-      "contactSha256": "05a968ac1253c9447ef7a441f6432043244698767a5cf5379f244e9c50f9197a",
-      "contactBytes": 10832,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/rack-focus.jpg",
+      "contactSha256": "6af03dc8837287bdc4301121ea69f789eb54f71061a095ca22fa82d52d3ed97a",
+      "contactBytes": 13252,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 78.6,
-          "frameSha256": "ddc76b734c10f4533b754d87b5851509a87cba777fa0aecc55642c9b7f59b590"
+          "frameSha256": "cbc66b858ca51a6390b1240614e49b30c3195e3a3b87d7779cd04f46253d7af9"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 81,
-          "frameSha256": "ed8c70e750a38a47fadad7b55e4217c3a338d4527f802f551092255546b07088"
+          "frameSha256": "814f06b94f6f25ce40d7e44cab4bdc82ecfa4f608ac42c1170a3c288df1a910d"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 83.4,
-          "frameSha256": "86729d1587cda37620d357efe030d9ad76fdf8a20d1892273e429d7db53e23a8"
+          "frameSha256": "4e7b1eeb0cfb6f9560f09620d3ffa774426b15e62e826dd2cc1e53ddd51b7afd"
         }
       ],
       "rendered": true
@@ -2757,11 +1542,11 @@
         "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
         "A reconstruction carries a visible disclosure label."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 84,
       "durationSec": 6,
       "expectedText": [
-        "Synthetic source still"
+        "Illustrative reconstruction"
       ],
       "expectedElements": [
         "svg",
@@ -2769,29 +1554,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 87,
-      "lumaVariance": 18.08,
+      "lumaVariance": 35.5,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/camera-dolly-zoom.jpg",
-      "contactSha256": "a507c0fee890394bfd33c0eed3df26c08f488d63ac0d8055b0427679dfdc7256",
-      "contactBytes": 4368,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/camera-dolly-zoom.jpg",
+      "contactSha256": "a9c17485fb5590121b6d8554af08222458ab41178f0e952732985b655ceb0198",
+      "contactBytes": 8430,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 84.6,
-          "frameSha256": "370d2e39977f1a65b7ac24285db05a3965d654458b111a6eeb416cb61a2f9f40"
+          "frameSha256": "183e1efb21597a05edf4936977abfbd8beb6e94eff3da1a34d90c33e3a779c9d"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 87,
-          "frameSha256": "c73ac556772f5f574759e06458d8df5523159ab83963537ae78fb9cb8fd6d2db"
+          "frameSha256": "139b3a33105155bf528be7bcfe41040954c1f536c7166a27b2e6e264ce43aa41"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 89.4,
-          "frameSha256": "c73ac556772f5f574759e06458d8df5523159ab83963537ae78fb9cb8fd6d2db"
+          "frameSha256": "53a2091fd2c4bede97276dc77c3997b5fa6c59cd682435370f6f58aa6220326e"
         }
       ],
       "rendered": true
@@ -2805,7 +1590,7 @@
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
         "The visualization preserves its units, date basis, and source credit."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 90,
       "durationSec": 6,
       "expectedText": [
@@ -2817,29 +1602,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 93,
-      "lumaVariance": 148.19,
+      "lumaVariance": 149.39,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/decline-chart.jpg",
-      "contactSha256": "e25c6b76e54175494b4063d2e69fab690ea5c6a307535510a80b744dd1296139",
-      "contactBytes": 16355,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/decline-chart.jpg",
+      "contactSha256": "4679462fbf8f9dcdcae4d4046ce50af4541305391041bd317d254607579e9464",
+      "contactBytes": 16333,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 90.6,
-          "frameSha256": "3d76021dceb7aa4f3802933c5aedbaf3b101c270104d3db428c55e13f4c7825f"
+          "frameSha256": "5bbd1610e6ac73adcb3e810ed0f223ec68842d89194dcaf4f4c55d49eb22840a"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 93,
-          "frameSha256": "9692f6abaa87ac879cc51b9052af93afa1bfcf5cbccd9bc59620a9114cee965b"
+          "frameSha256": "8396f59a4130196afa6861c8fa359121dbd773e6d1adf18acec04349d04c9e63"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 95.4,
-          "frameSha256": "9692f6abaa87ac879cc51b9052af93afa1bfcf5cbccd9bc59620a9114cee965b"
+          "frameSha256": "482e75b855df8391e5b26363c6d743c06462ebb7e23af00fcf571942f4c94d0b"
         }
       ],
       "rendered": true
@@ -2865,29 +1650,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 101.9,
-      "lumaVariance": 116.76,
+      "lumaVariance": 116.57,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/count-up.jpg",
-      "contactSha256": "4540b1cd697763d0ab0699ebc77fd07c8330996a8d09c5b8a158d2adc51eea94",
-      "contactBytes": 8094,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/count-up.jpg",
+      "contactSha256": "05faa4eba26125caa03ad6b7358f8eada6a21c09f9413e96ff1f4f30b922768b",
+      "contactBytes": 8096,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 96.6,
-          "frameSha256": "9e45b4866cfc896f51b4cc69bf5e5d2cb3b0518d43ba188eae721578d417ce0e"
+          "frameSha256": "2a773a97bfca2f366844547c75e72e0813b24c7c41de9239d2427c6251750688"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 99,
-          "frameSha256": "f7682ead08027874f50f2b0720dbad8af2b89ae71fdcaa2ff46a0db917dffe9d"
+          "frameSha256": "c2b36a0fa236d3bb818b2a26dcd55f4e8a65d693d26638eaa8461096e84c2455"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 101.4,
-          "frameSha256": "655e46fd9a90f518d1122ca6b330ddc143d848d616c131ee30160f765baed5df"
+          "frameSha256": "2e3abce757e4bbad2d83c3bfe6873237e917dd95d5071c8585572d718fa74945"
         }
       ],
       "rendered": true
@@ -2913,29 +1698,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 107,
-      "lumaVariance": 159.18,
+      "lumaVariance": 160.36,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/number-wheel.jpg",
-      "contactSha256": "40f93e82a5c76ca36659738c09b7b4daa7a9b90f988a66981eea239024aeba49",
-      "contactBytes": 9904,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/number-wheel.jpg",
+      "contactSha256": "aeb89e0308e4f970cc23b916a97a620d32a6440458a269b8aa4c2e490048596c",
+      "contactBytes": 9939,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 102.6,
-          "frameSha256": "3dc81db06d43f3df29ad26a19328444ef3f468337862aeae44a9e6ba5df42259"
+          "frameSha256": "edc1ff35703ead1a74a7a05444b43132f5ff444bf85aca62eb9de4130e9ce01e"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 105,
-          "frameSha256": "5b68570815eb9951ec6919bfb8c44ecef1661611fdacadf3df8ad0c6f1246d0c"
+          "frameSha256": "a149b7353f487f62d708110c1120f68afb26abafef918ddb3553a8076a12ebbb"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 107.4,
-          "frameSha256": "9c8bd157d53d45d73216cd897ea76a0fc2e30761b0a613ed7821576d8c9df9f4"
+          "frameSha256": "a2f7d8031e1587cf9193770cb5c63b4ec268f4ff586b357114077ac0a6fb4685"
         }
       ],
       "rendered": true
@@ -2961,29 +1746,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 111,
-      "lumaVariance": 99.17,
+      "lumaVariance": 100.72,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/split-flap-board.jpg",
-      "contactSha256": "368975f92e2a82c2d257296e459fe9e6f768f3d979cb3dd700bdf2d15a7d2ff1",
-      "contactBytes": 11879,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/split-flap-board.jpg",
+      "contactSha256": "d49320bdb423d0966ca4199710e61c03a1aaf449a733738d0cfc776cfcf2a998",
+      "contactBytes": 11943,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 108.6,
-          "frameSha256": "b63fdd95ed6469ed3385ebebd6fdef7650375fcbc0019943a22e885ef683b172"
+          "frameSha256": "6802f2a0c173f172985b82d51d5658c571a8b5ad73fd5dad93c0cc6fe730e6ae"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 111,
-          "frameSha256": "b91568951c7ee8d1b43edf3d1887ccaec09d3b5c43d6be32598fb640fd71a4f5"
+          "frameSha256": "88e295d6b20f06e85663e465dbedbf0bc69cadcaa63fc3123b55956e377486b0"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 113.4,
-          "frameSha256": "a50c8258e2dbd875fc321ece0bceb0f0b515ca549fe1ea51cd6cf4c25c0efde7"
+          "frameSha256": "b071a359b20d41ce468b5661170a78baf5215c8da74b7558b684e195bb379efe"
         }
       ],
       "rendered": true
@@ -2997,7 +1782,7 @@
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
         "The visualization preserves its units, date basis, and source credit."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 114,
       "durationSec": 6,
       "expectedText": [
@@ -3009,29 +1794,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 117,
-      "lumaVariance": 148.42,
+      "lumaVariance": 149.78,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/mk-line-graph.jpg",
-      "contactSha256": "33ccdfdd110edf813d3dba9fe1fd51a7890cceb55abb9b40f24b21cc95378120",
-      "contactBytes": 16299,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/mk-line-graph.jpg",
+      "contactSha256": "c6620c647819e54b23cc6159e24da46fb86b6308518a17b17510c86f06dca3e6",
+      "contactBytes": 16290,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 114.6,
-          "frameSha256": "1089369d15e6bf7f42d3acb9745e75455dae8807141f4490801d4c60247cea10"
+          "frameSha256": "b3e0f857b379a3d1e2a4a9c4b57d5ea333526d32975274d83448e153669d77ad"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 117,
-          "frameSha256": "97ca87ecc0fe61faccb76e33fee226180d162128595f600d4a96f0697e8cc69e"
+          "frameSha256": "88ebb4e1c315cd6e22f76118aff1c7586ca750a198c67620c4efb67db6806f0e"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 119.4,
-          "frameSha256": "97ca87ecc0fe61faccb76e33fee226180d162128595f600d4a96f0697e8cc69e"
+          "frameSha256": "2a9509b4c45c23225dbd5accafea23fcee6f2daedce71333bd60d3e1b7b6ccd7"
         }
       ],
       "rendered": true
@@ -3057,29 +1842,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 123,
-      "lumaVariance": 385.97,
+      "lumaVariance": 385.88,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/animated-bar-chart.jpg",
-      "contactSha256": "2bb0e173e4b1590233fac4f9120dfc6c4de1a541d7cb9ec8e96d9ab12009e15e",
-      "contactBytes": 15453,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/animated-bar-chart.jpg",
+      "contactSha256": "a6a06b008961e573e1bd72840a628a79cb11a6341de22a2d094abf6823283a0d",
+      "contactBytes": 15495,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 120.6,
-          "frameSha256": "88560f50ef23447c8c0adf567699039bb00abdd84e18cbe94fc0051ae345c9ae"
+          "frameSha256": "b9e7f9e82dae760d8478d6f26a06367aa69ee3c9dbe64dd0cb2d484472622433"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 123,
-          "frameSha256": "87bc5482dfe53f7d8af41192fb0d9a0696c3a4775fe903cf4f606bf3985315ab"
+          "frameSha256": "843124a03dedeeaecc66a643c6aea32357cb931b75a1007cdab0ee8b9afd9995"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 125.4,
-          "frameSha256": "9a62d7032dd889c2d93c4cb12979b9f6bc551c82420c6aab12eb88a9883f1d29"
+          "frameSha256": "9a44ce407e9a86cebb7d14118b10d7a88ae1de7578d4b06335c2c5936183f3e8"
         }
       ],
       "rendered": true
@@ -3093,7 +1878,7 @@
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
         "The visualization preserves its units, date basis, and source credit."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 126,
       "durationSec": 6,
       "expectedText": [
@@ -3105,29 +1890,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 129,
-      "lumaVariance": 148.86,
+      "lumaVariance": 148.34,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/nyt-graph.jpg",
-      "contactSha256": "fc674d59f07cdc686806acfdc62314fbfdc3340ad998cc9f167fef744d426162",
-      "contactBytes": 15966,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/nyt-graph.jpg",
+      "contactSha256": "4a5cebbe9e1ad5c9683a5dead2a9039370ef080abd3aebd5192ebc100684788b",
+      "contactBytes": 15981,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 126.6,
-          "frameSha256": "979067e23fdccfb572105ead6ff45f65b7d90a021ee71ec7c2d8376adf045e59"
+          "frameSha256": "68e556144b104918b4a578969810e8409fae130134b06552cf44538e20f7d48b"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 129,
-          "frameSha256": "6dfb946f8150df30b2ddc87624b645135d6ef8f6dac9b13f9f121dccceb764b7"
+          "frameSha256": "55566df40a3aa6a49ca09f4d7699d860511d686d8e6fec86fa2c3cb4930f59a7"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 131.4,
-          "frameSha256": "a740db6c90723b53f9a39292405a5ceb3f512c1454271e86c04a33383af313b7"
+          "frameSha256": "271ad1aafc8521a4e573ae1be1c9f6e613911864ce656d434ec134f0c5f095d1"
         }
       ],
       "rendered": true
@@ -3153,29 +1938,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 136.5,
-      "lumaVariance": 378.26,
+      "lumaVariance": 379.97,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/bar-chart-race.jpg",
-      "contactSha256": "2304b3b264b29d9a0842f1481508fcfa6140b4b6fec36e32c784bd129d011c7a",
-      "contactBytes": 15572,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/bar-chart-race.jpg",
+      "contactSha256": "5abe0a72e6ef5d7b618493666150cf7c2dc5949586d3165667a11bee54208f76",
+      "contactBytes": 15501,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 132.6,
-          "frameSha256": "c5e82b50fca16bd474001b620b5efdede946d78848dbe7bd964ef071fc29a0df"
+          "frameSha256": "2dd54bb494e263d2a4d294dd636c9adb50eb0e7e4f00284a87f09297618f896a"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 135,
-          "frameSha256": "91f563118c90c5fbf8fb51cfecc66acae3d89e6a2c3bdf46f1130eb0aa8afad8"
+          "frameSha256": "e3b9c2e178007f9b5904b3b9ed6a0d8c3d6f53eddf126c992ed469d0d23e6ad2"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 137.4,
-          "frameSha256": "fa0f1428315e84a0f61b4cd76b723ed58ca7bde173e2f403707267b5490053ec"
+          "frameSha256": "396081cef190dd73ad3be3a75eb9d39edfc3a527d5a9a8b5590d353a6345c6de"
         }
       ],
       "rendered": true
@@ -3189,7 +1974,7 @@
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
         "The visualization preserves its units, date basis, and source credit."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 138,
       "durationSec": 6,
       "expectedText": [
@@ -3201,29 +1986,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 141,
-      "lumaVariance": 184.37,
+      "lumaVariance": 177.36,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/comparison-split.jpg",
-      "contactSha256": "1a5340e119371d716b9444035e0af2aa327915ec7b08dc6d175ab233f15e103c",
-      "contactBytes": 12746,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/comparison-split.jpg",
+      "contactSha256": "1e7952c0e1ecad9bb5898a01b66810c5b5719bc3bcff8fc21f7d27808d5d1258",
+      "contactBytes": 12911,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 138.6,
-          "frameSha256": "c1d9aa0848789320af3f2b1f709db757bdec5cfb9f734aad9a2b8a1f609110db"
+          "frameSha256": "efaba18ee77f76b45d4d1353192bef02a6f5c1a6ea1a10800f35ed17f7244769"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 141,
-          "frameSha256": "68b9c9a6df303337496253182e74a970ee76c6eee1647c47b9d558f4eb868fb8"
+          "frameSha256": "8f41b6c23cd79a36d4a063f87087fb343f8608402d65ad693b8deb6e23c6323c"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 143.4,
-          "frameSha256": "a8b1a1b4d35624e1d237a07a1f437c7967dc304d4a6576019c9df9feffdc8d9b"
+          "frameSha256": "c4460da7ff4c1a66ed387a56c8c1e6a3d4e153e65869c466249568f239db77fe"
         }
       ],
       "rendered": true
@@ -3237,7 +2022,7 @@
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
         "The visualization preserves its units, date basis, and source credit."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 144,
       "durationSec": 6,
       "expectedText": [
@@ -3249,29 +2034,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 147,
-      "lumaVariance": 391.07,
+      "lumaVariance": 391.52,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/before-after-wipe.jpg",
-      "contactSha256": "e68b377a6f9d6a53ca566ba1975860183e2a303429d723f7f058e0f15d9d4bbf",
-      "contactBytes": 22505,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/before-after-wipe.jpg",
+      "contactSha256": "747e2e2caf086370dd1d40f3555ae8bea2c74aabb9e965e8880e6db967412cf9",
+      "contactBytes": 22173,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 144.6,
-          "frameSha256": "92dc701529d99eb00f0c8a9a4b035c18db2028f488b7cdd88f787edca28bfc3c"
+          "frameSha256": "80e8a0536f122068a3f44c3ad909ad4fba2a0cedfe46b4e75f4a4274ac263b67"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 147,
-          "frameSha256": "3110755e827824f5e03a017c2b3ac7df1a425232206a04a9dc859d8e42743643"
+          "frameSha256": "2b7843378bb9528bf9b7488edceeb84af4c013207302efb9da2aa5d7d171472d"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 149.4,
-          "frameSha256": "78d7f958d214a4e7914841ae1f457c3bb7109a520b35b36007a89dbce5633c33"
+          "frameSha256": "f57973ee7c7c2cd672edda883e1d4b0f4caa8b29ac5bd4ab7a8924f16759926b"
         }
       ],
       "rendered": true
@@ -3283,9 +2068,10 @@
       "qaChecks": [
         "The displayed geography, route, and named regions match the parameter-bound data.",
         "Map labels and attribution remain legible and inside the frame.",
+        "The complete choropleth legend and all parameter-bound region values are present by the final-state frame.",
         "No route, marker, or region fill appears on an unrelated location."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 150,
       "durationSec": 6,
       "expectedText": [
@@ -3297,29 +2083,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 154.5,
-      "lumaVariance": 152.19,
+      "lumaVariance": 154.42,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/us-map-flow.jpg",
-      "contactSha256": "5c668197ca99723dc858afa57b4fed06e3ef553bcf7d19a59f39563b5b49476f",
-      "contactBytes": 11007,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/us-map-flow.jpg",
+      "contactSha256": "8a6ebd8f00d557864467134d0f41dfeee6025a10bc477c535f85a563bf0a2de0",
+      "contactBytes": 11164,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 150.6,
-          "frameSha256": "251bdf803fd6e2430de246ec1b3bdf3b082124aca405c077ee084364a702904d"
+          "frameSha256": "2e9f0b747de52d2e9855e109a6220f120ab8cda1f49655c470e85daf2dfe43a7"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 153,
-          "frameSha256": "3343d102f16a0ea6520bae58b9bcd444c0acfa5253c19fc97ebf18ff8b2c2864"
+          "frameSha256": "55c11981d6b35cf64f8c24a190ac50fde491a8d97cdeaba430ff20586c2092f6"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 155.4,
-          "frameSha256": "82d9aa31ae2db59938542bdaade50363a7f4223b993d691b6a1a4330bfc79188"
+          "frameSha256": "74b06b8570af5460932da002b78441275657521fbb246657738688eb7c8bc2ba"
         }
       ],
       "rendered": true
@@ -3331,9 +2117,10 @@
       "qaChecks": [
         "The displayed geography, route, and named regions match the parameter-bound data.",
         "Map labels and attribution remain legible and inside the frame.",
+        "The complete choropleth legend and all parameter-bound region values are present by the final-state frame.",
         "No route, marker, or region fill appears on an unrelated location."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 156,
       "durationSec": 6,
       "expectedText": [
@@ -3345,29 +2132,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 159,
-      "lumaVariance": 51.94,
+      "lumaVariance": 51.87,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/us-map.jpg",
-      "contactSha256": "3a2fee0f4e37689199cc2222fbd0c8451f8b2e6ac1d91a3e814c0697fb35518c",
-      "contactBytes": 10756,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/us-map.jpg",
+      "contactSha256": "96d0524dc60a6f10b5a7c29279eaa5f4a05183ec140cc413a9b7637b833c6980",
+      "contactBytes": 10896,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 156.6,
-          "frameSha256": "489a2665c1702d1d02b936b272e950b9fbdbc7eca844b7fd8b1887873705316d"
+          "frameSha256": "158ae5af67fca4aec6da257e211583573f9d15d92d90b499cf5bfe65792dda87"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 159,
-          "frameSha256": "38195516c441222ef4c68bb3f6fe90d1f9b62b7acad7f672b1772e341fd22301"
+          "frameSha256": "95864800a90f9588dad291314dda19906c6bf96cab1b32b0fb407060f6dca8e6"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 161.4,
-          "frameSha256": "3bdf9556944d4b7dfc2567f5550537d93ba20c176600e0f0baf510969a66bdfd"
+          "frameSha256": "bd63ca0baac599cd1cb016fb6750e1afa00f2236193a90c342c7928402c8a5b7"
         }
       ],
       "rendered": true
@@ -3381,7 +2168,7 @@
         "Replacement and redline text match the supplied parameters and remain legible.",
         "The document remains recognizable, readable, and inside the frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 162,
       "durationSec": 6,
       "expectedText": [
@@ -3393,29 +2180,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 165,
-      "lumaVariance": 23.67,
+      "lumaVariance": 48.2,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/marker-highlight.jpg",
-      "contactSha256": "a3a3df6f8f4c9d1916a8f722de5a98f96626802b7364d3036972250281513ed0",
-      "contactBytes": 7301,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/marker-highlight.jpg",
+      "contactSha256": "32717eb05e91656c0b4cee7b3c84cdb1cd1fee2e698d576e4513dd8bc16c0aa8",
+      "contactBytes": 7660,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 162.6,
-          "frameSha256": "7ade93a87b61828aa6a3033643dac793981e1791cd2d0d6a3a6848459e885f09"
+          "frameSha256": "a25f98a562031b313a33df77e9a8f4be07a418f6b31da78d23983fdb54769833"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 165,
-          "frameSha256": "34af54f8c38ec8185bfccb2153895024a47b97bb1bce6a6bd876155f8f8a4a0f"
+          "frameSha256": "f3a3f4a3f56e115cbaa3e707c4248734ade8fe2fa4b993826db5468c6b277042"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 167.4,
-          "frameSha256": "dc7f9a434603c3ad31f1552502014e0412b07ec92db3a82d1bda3ebaddf0ed9f"
+          "frameSha256": "9e8b2097b28508fcb7a45a33a69c04c476b211f0164dfe1882d8c17b3ce0280f"
         }
       ],
       "rendered": true
@@ -3429,7 +2216,7 @@
         "Replacement and redline text match the supplied parameters and remain legible.",
         "The document remains recognizable, readable, and inside the frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 168,
       "durationSec": 6,
       "expectedText": [
@@ -3441,29 +2228,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 171,
-      "lumaVariance": 8.69,
+      "lumaVariance": 9.43,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/strikethrough-replace.jpg",
-      "contactSha256": "a68ac34c400decff5c6a53e0f85c7c11b6c63f41bf6da595fc0a826333d650bc",
-      "contactBytes": 6810,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/strikethrough-replace.jpg",
+      "contactSha256": "7d94b557a25ad05980f9129a25fe3b91b2b194e12d5818d83e95bcf59dee8e1c",
+      "contactBytes": 6731,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 168.6,
-          "frameSha256": "86dfbd94e1eb98c1765e5815e01398feb22f22d10be9fb5adebbb3db1bf4c36d"
+          "frameSha256": "2864338f28e94334775c7bd9aefea8ac2509c0567157c44d833882dc3e230b09"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 171,
-          "frameSha256": "406de6b1ea6a7b1f00e5b320ca972219c1ffa1e709d241301c864944acb00e9b"
+          "frameSha256": "9826451423db920e775454f290a3c4fc859df7db476c2ae2f824403b403b7422"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 173.4,
-          "frameSha256": "df2ebb773a474e4c8ed05cff1c9dcfc108a96c74c693e05e5f9e672f966be7eb"
+          "frameSha256": "fea4ab27fc250a9d1ea97346f2cd6c1383a0308c9bdbc79821a64b322438a54b"
         }
       ],
       "rendered": true
@@ -3477,7 +2264,7 @@
         "Before-and-after states match their parameter-bound labels and source identities.",
         "Text and captions retain readable contrast at every sampled frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 174,
       "durationSec": 6,
       "expectedText": [
@@ -3489,29 +2276,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 177,
-      "lumaVariance": 6.29,
+      "lumaVariance": 6.77,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/grain-overlay.jpg",
-      "contactSha256": "df9fab3bfc3b3470dba9311b59a82d838351ff95ac245507b5f296b3d70336be",
-      "contactBytes": 5861,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/grain-overlay.jpg",
+      "contactSha256": "eac3b955f24b6424ce2103f6b5d2270de73f315fb1431e6077897932cb6bd315",
+      "contactBytes": 5725,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 174.6,
-          "frameSha256": "d8243ea65798a72c2e340186c2a7fc204091a5d50535e68f927ee2149452e270"
+          "frameSha256": "1eeaa8a03ef7fca24c65305763ff91601f50f74078b812654fd7e375250cc23a"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 177,
-          "frameSha256": "1421e39a6c249bcca4eea3cbf611e4782b34056c302f65e263d0643adeb753b1"
+          "frameSha256": "09fee3286283fc633e06b2f95cb7d5986c13b68c3096b990cd959df0d4852394"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 179.4,
-          "frameSha256": "15940bcfaa704b3e3198453ab6fe0e6099397874b1da0334b8eff4d7ce2f3131"
+          "frameSha256": "99be599ffcf8145c58366581996b5319fcc8268859ad238702d9634c081235cd"
         }
       ],
       "rendered": true
@@ -3525,7 +2312,7 @@
         "Before-and-after states match their parameter-bound labels and source identities.",
         "Text and captions retain readable contrast at every sampled frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 180,
       "durationSec": 6,
       "expectedText": [
@@ -3537,29 +2324,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 183,
-      "lumaVariance": 9.7,
+      "lumaVariance": 11.17,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/warm-grain.jpg",
-      "contactSha256": "11d4ee40bb203c9b5212ce2a94e66be748cfac34b607acbab44a818941fe9682",
-      "contactBytes": 6272,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/warm-grain.jpg",
+      "contactSha256": "f8567031f2c509b2debb5cadaf2bffcdb7f4c2b9bc179faa9614c13a1f3b3070",
+      "contactBytes": 6403,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 180.6,
-          "frameSha256": "b431d0bf384e457a7452bbf7d5c3e943d743f3a97d1ead96753b0bbddefa5ade"
+          "frameSha256": "265c13737b28c43846b994fdd232fd974d5185a794861b4cf12f9383d0b78780"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 183,
-          "frameSha256": "acd03da4e3248c521cd73f34c0a0703ae41697e1cea6cf1e1c1ac4cef8fbf875"
+          "frameSha256": "6d754820d4d0285d12fac81c1321a62ea31fd69a805a155be1ec496b8a558111"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 185.4,
-          "frameSha256": "44b76073c03d0a508e02b5707e5561de669813bd3ef28d8a0e6d0d952b2e33f6"
+          "frameSha256": "5951ee82f90956c854fe543ea94910cce9fd307c5b37744234e913d7857a3a5f"
         }
       ],
       "rendered": true
@@ -3573,7 +2360,7 @@
         "Before-and-after states match their parameter-bound labels and source identities.",
         "Text and captions retain readable contrast at every sampled frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 186,
       "durationSec": 6,
       "expectedText": [
@@ -3585,29 +2372,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 189,
-      "lumaVariance": 8.22,
+      "lumaVariance": 7.44,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vignette.jpg",
-      "contactSha256": "900d68bd28a3c3fc9c8567cdccff743e248526086e1e9dff29483c62bb5229dc",
-      "contactBytes": 5732,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vignette.jpg",
+      "contactSha256": "1eceaa5da49f405d19b9ebf3527d3abe15432572a494654bb12f59bcef6e08c2",
+      "contactBytes": 5754,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 186.6,
-          "frameSha256": "2467e47ce5f4e91ac9df66ded5cbd9f103601081828779017d2c0359a67a9c00"
+          "frameSha256": "3b6cec4dd2fad16338af34e7e47cfe8c6e69fd40a16b7e43692ea09164c579ce"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 189,
-          "frameSha256": "a5884a9bc77e00ba5e4d47143dc009ae101df62dda11c180ee95a965cb7b7cfb"
+          "frameSha256": "501d28f34d310a0dcefc528e11ce1220bbe0c4800f1ea88523d1d70be200b180"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 191.4,
-          "frameSha256": "795428d9e07804823d629746aa1eaead3dfffe0abbe66d78455700231285e39e"
+          "frameSha256": "ea66681d7fbfc4a564f3d65dd3fda6a3c8a578ee97c6fada4bbc0cf06bf1583e"
         }
       ],
       "rendered": true
@@ -3621,7 +2408,7 @@
         "Before-and-after states match their parameter-bound labels and source identities.",
         "Text and captions retain readable contrast at every sampled frame."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 192,
       "durationSec": 6,
       "expectedText": [
@@ -3633,29 +2420,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 195,
-      "lumaVariance": 28.59,
+      "lumaVariance": 30.7,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/grade-split-reveal.jpg",
-      "contactSha256": "90aea1e09ec9c66180bc36b34c6790ecc0adf47c7af80f6657956175cffcbab1",
-      "contactBytes": 10741,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/grade-split-reveal.jpg",
+      "contactSha256": "c57cf6fdbc8877ebdb5ab7e9075f974a1bb772b9a3baa019b8308ab05888015e",
+      "contactBytes": 10631,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 192.6,
-          "frameSha256": "5b17e11d3017e42769cd585d2ad50dac43e09e7d22f2564f0140f9e1704dd2a4"
+          "frameSha256": "87360152a110a12b37b099ad22e30bfdac2826ce5beba7add0cce451575c8408"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 195,
-          "frameSha256": "c5aaa165f0eb43923e4e2fe25104ac7faa4c51df8b905967d36fe13eb515360f"
+          "frameSha256": "25109143dbf652c7ebdda8173c53d3ad6e09d690388439074f0d49053b944882"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 197.4,
-          "frameSha256": "fb7826e91cf9d3684be4824333acbae85064a14b5c1df9ca974e0e87b861150f"
+          "frameSha256": "a9f3292af4c01973b124b7c27987d3122821d5c5a7fdbbe7a56fce090799c7b5"
         }
       ],
       "rendered": true
@@ -3669,7 +2456,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 198,
       "durationSec": 6,
       "expectedText": [
@@ -3681,29 +2468,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 201,
-      "lumaVariance": 168.85,
+      "lumaVariance": 168.25,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/pan-stations.jpg",
-      "contactSha256": "c93fa630b1dfde8b59ee09dc1c9b4c8ef91b99241648fff6034d8c1ca26fd470",
-      "contactBytes": 13285,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/pan-stations.jpg",
+      "contactSha256": "f1c3b9b81742ce286f79efb4f96a67baeaca4dec05b09ea3a3a43ce1f6a11935",
+      "contactBytes": 13247,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 198.6,
-          "frameSha256": "ac6f69812f119f0c6461043816b97bd05578aca7824d1cf3f2e115abf635da50"
+          "frameSha256": "3cbc6f66b738c0193769d04a91bfaa1a6530bfcd500cbbb05d95e671ba65316c"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 201,
-          "frameSha256": "41344b0435cdeee543742def3fa598e12883c27a91b1917d0dcb319d6aa2bb86"
+          "frameSha256": "d57ab9161ada618922fe0c3d62238bbed83cdd430501034f86488e5eddae6aad"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 203.4,
-          "frameSha256": "1781bf1e7cce46b1cac7e60ff86633bed4b08439d41f2b056615fcc2e1d2c8ec"
+          "frameSha256": "60a5f438166bc993cd2edce0c7bfa6eadde1819cc3f7c99881dcad476b4cb123"
         }
       ],
       "rendered": true
@@ -3717,7 +2504,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 204,
       "durationSec": 6,
       "expectedText": [
@@ -3729,29 +2516,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 208.5,
-      "lumaVariance": 3583.15,
+      "lumaVariance": 3587.22,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/scroll-camera-story.jpg",
-      "contactSha256": "37ef295010a6279f329641eedf85a310522161ad5c28da61019751c691ec4f6d",
-      "contactBytes": 11419,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/scroll-camera-story.jpg",
+      "contactSha256": "d17761f4b34fa047580df8e2c99ec70ef17d79660242b8e11af0d6dfdbda06a6",
+      "contactBytes": 11345,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 204.6,
-          "frameSha256": "893ee04ab211639454aefd7049536dabfbe8bbc0bebdcd619d49bd12a22d46a8"
+          "frameSha256": "2f2a0c8137081cd9fee06de7e098eefbae7893947e1e88b43eb49219a4b656ae"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 207,
-          "frameSha256": "fc77efa9800598bbeda158e6f7828a71de106fb1ecbef8d2c6885cdaf6ccf5ac"
+          "frameSha256": "c1653b56b23ee93651e2d88087345ccaeea45b01e46ce11a0f84202a7b8688b5"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 209.4,
-          "frameSha256": "81f8d935d01c1cd85bb45980ed8091c2f48175522d1e22f1377e040289683bb7"
+          "frameSha256": "1e72bbf2e45f1eaf836f2404206afab924c5badd1ec7ee2396b79cdbbab45b77"
         }
       ],
       "rendered": true
@@ -3765,7 +2552,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 210,
       "durationSec": 6,
       "expectedText": [
@@ -3777,29 +2564,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 213,
-      "lumaVariance": 23.3,
+      "lumaVariance": 23.29,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/titlecard-calm.jpg",
-      "contactSha256": "d84190bee54919021149d29544912482ca6981a0e6d6ea5bf2ca0fcb91dcd836",
-      "contactBytes": 5897,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/titlecard-calm.jpg",
+      "contactSha256": "1566e8bc173b854ea19ba50db292b288297fbb16d063f0b95d2e281745cfd55e",
+      "contactBytes": 5871,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 210.6,
-          "frameSha256": "eb8d37a1ed2d5e054219c9e23c9a28a3313ff6a0cec84304eaf7f127bc4b1485"
+          "frameSha256": "9739e14612a880e4cf3ffed8f15f4a3d0f861e3ff91ae3e36cd920dec29ab1de"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 213,
-          "frameSha256": "af8bb9ca6f91fa9f8db0359e6822817f0ed7af17b36881a780361c983ec70570"
+          "frameSha256": "e7cd6ab19dbfe92568015a5f7aceb976483ba8b91a4f69b175715967e80fc0d8"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 215.4,
-          "frameSha256": "65dfa4608a85ba0e4d0f9c2c74b5531225ee46d87c28f097145b0f450cae648a"
+          "frameSha256": "f89038eeeda2c8009da5447091d1468e23ae0962efd7d21c53a07ec4513d7cda"
         }
       ],
       "rendered": true
@@ -3813,7 +2600,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 216,
       "durationSec": 6,
       "expectedText": [
@@ -3825,29 +2612,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 219,
-      "lumaVariance": 26.06,
+      "lumaVariance": 25.8,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/vignelli.jpg",
-      "contactSha256": "886b3d4792caf80928434e0669d2367dbc1e2d44e72778cc91dcb04146dcb561",
-      "contactBytes": 7081,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/vignelli.jpg",
+      "contactSha256": "2aa14eab539e94ee0bc0807fa29448a387bbbe37f4ed95a215dd725276538bb8",
+      "contactBytes": 7042,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 216.6,
-          "frameSha256": "435774ea998b0b5305e14a16e0f9af7903a707d240a3a324c3329780945902d1"
+          "frameSha256": "157fe13381862166010b4214738d420c59434161bbaa68732d0cf274e05607ad"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 219,
-          "frameSha256": "186ada5fd88933143de566694c49f4ace1285e8c9311bcf14414d18d3ab989cb"
+          "frameSha256": "e692ed4d11c725ac16565e1690552f458015a1e5b92cb24067ec6d0e06c594db"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 221.4,
-          "frameSha256": "defcde058f36e2599a5577145401fefc4e4ffb4f8234f2d4375fd82b242685da"
+          "frameSha256": "e1ec3b295793bf94f8dd86ae1d1f2d18471df536d10adf5d94d0d35e4f645e68"
         }
       ],
       "rendered": true
@@ -3861,7 +2648,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 222,
       "durationSec": 6,
       "expectedText": [
@@ -3873,29 +2660,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 225,
-      "lumaVariance": 22.4,
+      "lumaVariance": 22.43,
       "nonBlankFloor": 4.5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/swiss-grid.jpg",
-      "contactSha256": "d83c8cd45c29c06425f30692ae9d1fcd988a792961730ceddd35b87e355c6f6e",
-      "contactBytes": 7582,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/swiss-grid.jpg",
+      "contactSha256": "2fb393b80bcc9322f4693177b178df482423cb8ebebdf3cb227d878e164895a4",
+      "contactBytes": 7611,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 222.6,
-          "frameSha256": "2f6fb837edfe66c8e368851f38463998f87028a38ace3d37f5c898acf135e6ab"
+          "frameSha256": "40b0f3b1de579ef3ba102a1cbb820bbde3e5e131894d9fe39c5b70c436782c2f"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 225,
-          "frameSha256": "4cd085ced37951558c667e18ddaf72adc78b978b9644944936910471f08ae72f"
+          "frameSha256": "4f7b2b8f2446de5b93d77323a50db947a55c7b29241c6106f0e12160424f82f4"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 227.4,
-          "frameSha256": "7818b95a1fbe136dbb8f52bfbcc5c4bd7a06c3c7f6f0e91154faa3a6dc9c13cc"
+          "frameSha256": "b13c368191da8d9648526f9c0d39cd0405014d1accbe3ec13f62fc87037a3468"
         }
       ],
       "rendered": true
@@ -3909,7 +2696,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 228,
       "durationSec": 6,
       "expectedText": [
@@ -3921,29 +2708,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 231,
-      "lumaVariance": 25.68,
+      "lumaVariance": 25.79,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/lt-side-rule.jpg",
-      "contactSha256": "31bbdf398e3945a6e801b9668369efe9801346503466d31e186a2dc0c8c5bf12",
-      "contactBytes": 9212,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/lt-side-rule.jpg",
+      "contactSha256": "f4c495bcdb1b77aaf3bc42df7334165e940467b312f8e149e5c3c49432af20f9",
+      "contactBytes": 9025,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 228.6,
-          "frameSha256": "8a3b9b689e6877aec30a4959799a7a0c1bd6dba9ece67075df2589ca617963e2"
+          "frameSha256": "fe4e1f35b031fe6a3b2a1144e28dc8252cc3cae62fcd8260d464df768e8e6b27"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 231,
-          "frameSha256": "be23f9f5c20a2e96e38ed6c58d8bf08b5009f46a9425ccd1fd1e8ff6086cd205"
+          "frameSha256": "b6abeb8c68a7939106318e8a7a6349731f5925e2b94daab1b1e113f4d1d58dc6"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 233.4,
-          "frameSha256": "2096bb8330c190e533eab64dbd8bcedbc2af4375626b8674c49c2f1debdbaacf"
+          "frameSha256": "e36d71ace1aa97510a040c29046a09f6d13a6b3141e37b55fa4ee415ff44fcc9"
         }
       ],
       "rendered": true
@@ -3957,7 +2744,7 @@
         "The visual hierarchy and spatial relationships remain clear and readable.",
         "No required structure or label is clipped, duplicated, or detached."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 234,
       "durationSec": 6,
       "expectedText": [
@@ -3969,29 +2756,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 237,
-      "lumaVariance": 24.98,
+      "lumaVariance": 26.29,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/lt-accent-underline.jpg",
-      "contactSha256": "358e04699f441b87cf419f549dbb5c837decb2c5d1e62cd6d71fbbd96f031288",
-      "contactBytes": 8660,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/lt-accent-underline.jpg",
+      "contactSha256": "b7cdf754a553d485f798499e68503e995791ba6600d849f7b8f9b3ddeb4acf32",
+      "contactBytes": 8478,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 234.6,
-          "frameSha256": "7680a16e165e0645a22012cc050405d309295f9e157beaa60e1fbe4f12bfef62"
+          "frameSha256": "5928af2b53835243bfa8649cf3b3158b78743bb1b58c29424fee7c86b2c701c6"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 237,
-          "frameSha256": "f92cb12fb96487889df32413dd3889aeca0ba18090d9b5f7468c82cb5405da6d"
+          "frameSha256": "100c8584622ad7e60a14c41791ca25f8aafe6beb3537344e7575ff50b04f7ee0"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 239.4,
-          "frameSha256": "921f302b47ab4975f2eace84194ea8fffa82f05ea32825aaa39dcb064247fe7d"
+          "frameSha256": "079116156896197e85588cc9fc6b75062ccc0c59728cc5c83201dd26cb324cb4"
         }
       ],
       "rendered": true
@@ -4005,7 +2792,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 240,
       "durationSec": 6,
       "expectedText": [],
@@ -4015,29 +2802,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 243,
-      "lumaVariance": 3104.14,
+      "lumaVariance": 3121.61,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/cut-the-curve.jpg",
-      "contactSha256": "a5a72a95017fdb25d35c8505f12952b82dd13c7310b56f63b08c9c9be33c37a5",
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/cut-the-curve.jpg",
+      "contactSha256": "79c1fd45254158b921986d4f6f21fa7d4ac5c4a57cc829667880df2a9a0eb26e",
       "contactBytes": 12962,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 240.6,
-          "frameSha256": "0cc652b9ffba3ead93bad2c3be1bc0e3d5775fa3fed8a932282b34df46a4a4a1"
+          "frameSha256": "d3cd29c66cd12fe269ad68c36d13e115b192d4a45262375fa0e4b94888370137"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 243,
-          "frameSha256": "0cc652b9ffba3ead93bad2c3be1bc0e3d5775fa3fed8a932282b34df46a4a4a1"
+          "frameSha256": "3f4a0973d868111f2eda396625b15624af8e65695aaf05d3392c17f9233b6997"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 245.4,
-          "frameSha256": "0cc652b9ffba3ead93bad2c3be1bc0e3d5775fa3fed8a932282b34df46a4a4a1"
+          "frameSha256": "db442ba2324a199ed694d916863522904bbf08146ef429cfb7bb75ad81dd0768"
         }
       ],
       "rendered": true
@@ -4051,7 +2838,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 246,
       "durationSec": 6,
       "expectedText": [],
@@ -4061,29 +2848,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 249,
-      "lumaVariance": 3110.58,
+      "lumaVariance": 3121.54,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/match-cut.jpg",
-      "contactSha256": "13945cbdab35f9500ccc6360102b002382aff8f53b88888928e4608e60a4f303",
-      "contactBytes": 12955,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/match-cut.jpg",
+      "contactSha256": "e243246a76a789a86695f85316d9140ff11d70c6cf3ca66165050dec4b0a90d5",
+      "contactBytes": 12943,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 246.6,
-          "frameSha256": "2aca9195da047fdc1e738677b13008d09131613ceaccd062513ab49f1b705072"
+          "frameSha256": "3fde487a841847697973086e0afbf51e310ad6a346b34c08ef4b1c93bd2511d4"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 249,
-          "frameSha256": "2aca9195da047fdc1e738677b13008d09131613ceaccd062513ab49f1b705072"
+          "frameSha256": "3ff9cd406016c0559823a484dfcef921bf9fab29fa2d998e9c4622a5d5319288"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 251.4,
-          "frameSha256": "2aca9195da047fdc1e738677b13008d09131613ceaccd062513ab49f1b705072"
+          "frameSha256": "2f0ad688a481118c827bcd0509167fdd7bf1a243c9ce115ff4b17a1d857b0024"
         }
       ],
       "rendered": true
@@ -4097,7 +2884,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 252,
       "durationSec": 6,
       "expectedText": [],
@@ -4107,29 +2894,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 255,
-      "lumaVariance": 3113.24,
+      "lumaVariance": 3121.1,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/text-match-cut.jpg",
-      "contactSha256": "7c0e4b9166313593bdba651c202c6fd56d806b1c656271fb1784ea93e6724236",
-      "contactBytes": 12974,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/text-match-cut.jpg",
+      "contactSha256": "8917d2c27d4a330a213b3b737835b41fd443dc123ef9b7074201b7d63938d563",
+      "contactBytes": 12946,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 252.6,
-          "frameSha256": "68832f5c732299b26e30f56e6b7f112ce6abd1ea3932d672103aa587bf44010f"
+          "frameSha256": "ce1758b227ee9982a0b3f2eb447b0daaeed720e95687cd19fd9401323b66966d"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 255,
-          "frameSha256": "68832f5c732299b26e30f56e6b7f112ce6abd1ea3932d672103aa587bf44010f"
+          "frameSha256": "58124db73d582ed4ef3e26827e093d9a35533cd6ed62f5dcd1fbf77e80e1751c"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 257.4,
-          "frameSha256": "a9a0688eebde9990a668774ed36d14183fc58f14f168975ee257ed6388920ce1"
+          "frameSha256": "a0765fab461d3339f4c49318d76205b21fc9a04a1dc1cce156edc4e8ee9abe2a"
         }
       ],
       "rendered": true
@@ -4143,7 +2930,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 258,
       "durationSec": 6,
       "expectedText": [],
@@ -4153,29 +2940,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 261,
-      "lumaVariance": 3122.94,
+      "lumaVariance": 3121.54,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/directional-wipe.jpg",
-      "contactSha256": "d924807a966e0ff0f80f72de5ba6858936073c2db47996f8f0e27a2be49c2d6c",
-      "contactBytes": 12931,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/directional-wipe.jpg",
+      "contactSha256": "675ece08616b59416c8db9344868d35248046b4ef85282213a807662906fbba0",
+      "contactBytes": 12933,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 258.6,
-          "frameSha256": "ba2e792d2cf2ea725a8de229b7dc1bdd872255c9f6d8babdb1e8ffe94ba67a6b"
+          "frameSha256": "3fde487a841847697973086e0afbf51e310ad6a346b34c08ef4b1c93bd2511d4"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 261,
-          "frameSha256": "ba2e792d2cf2ea725a8de229b7dc1bdd872255c9f6d8babdb1e8ffe94ba67a6b"
+          "frameSha256": "3ff9cd406016c0559823a484dfcef921bf9fab29fa2d998e9c4622a5d5319288"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 263.4,
-          "frameSha256": "ba2e792d2cf2ea725a8de229b7dc1bdd872255c9f6d8babdb1e8ffe94ba67a6b"
+          "frameSha256": "40de50a528ec6e03b4ae6333db17c9acbea969d40dd3b3f14b9dc467e54405c2"
         }
       ],
       "rendered": true
@@ -4189,7 +2976,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 264,
       "durationSec": 6,
       "sampleOffsetSec": 0.5,
@@ -4200,29 +2987,29 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 264.5,
-      "lumaVariance": 20.52,
+      "lumaVariance": 20.5,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/fade-through.jpg",
-      "contactSha256": "2d0f959dbbb1af322ad6114665fec28d89ed1752860e6726d9f43e7188533e08",
-      "contactBytes": 2817,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/fade-through.jpg",
+      "contactSha256": "9dcd945171cd9d2417566d8973bca8ecdeff3a31fd632b6ad53d9d35f0135b7f",
+      "contactBytes": 2804,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 264.6,
-          "frameSha256": "d952bfc8004acf804b34ea14e4b2caf072745872934e36d61d0c638a522e0157"
+          "frameSha256": "0f2c3f7bb342a8a5d12c5e61be9d60b0fa66abced37f9a7c2093874d663c6fb6"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 267,
-          "frameSha256": "d952bfc8004acf804b34ea14e4b2caf072745872934e36d61d0c638a522e0157"
+          "frameSha256": "0f2c3f7bb342a8a5d12c5e61be9d60b0fa66abced37f9a7c2093874d663c6fb6"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 269.4,
-          "frameSha256": "d952bfc8004acf804b34ea14e4b2caf072745872934e36d61d0c638a522e0157"
+          "frameSha256": "0f2c3f7bb342a8a5d12c5e61be9d60b0fa66abced37f9a7c2093874d663c6fb6"
         }
       ],
       "rendered": true
@@ -4236,7 +3023,7 @@
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
         "The seam is smooth and does not introduce unrelated text or visual content."
       ],
-      "completenessFrame": "all",
+      "completenessFrame": "final",
       "startSec": 270,
       "durationSec": 6,
       "expectedText": [],
@@ -4246,33 +3033,33 @@
       ],
       "syntheticData": true,
       "sampleTimeSec": 273,
-      "lumaVariance": 3577.57,
+      "lumaVariance": 3580.06,
       "nonBlankFloor": 5,
-      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-EyE0fR/contact-sheets/light-sweep-pass.jpg",
-      "contactSha256": "5c287b64a6a2368f4cc3f6a8924ebdd145c78d18ed011d5f1fb5801d5870f12b",
-      "contactBytes": 9578,
+      "contactSheet": "../../../AppData/Local/Temp/w69-catalog-fixture-RuFkpq/contact-sheets/light-sweep-pass.jpg",
+      "contactSha256": "a8e7aca266eb7a797dcd5d75888c68e1ac59d17a2d9b27a0896aa8e1dee7eef3",
+      "contactBytes": 9531,
       "contactFrameSamples": [
         {
           "label": "10%",
           "fraction": 0.1,
           "timeSec": 270.6,
-          "frameSha256": "144edbefee89592ed7502e4863804ecfa26c74edf01e6caecfd3cde09a66d77d"
+          "frameSha256": "d3bf700595e34e270fe6c111bb173b4fd792cb235859f25f8680f2282a9342ec"
         },
         {
           "label": "50%",
           "fraction": 0.5,
           "timeSec": 273,
-          "frameSha256": "2968a48b2908aad9ec51e34fb713f5d647748bd1a2643a80f7fd6fa55c0bd320"
+          "frameSha256": "eecbd3f262c49da9a1fc7cc0b455a2ab4a2d2d6a7196f0bc21aa13f8e77e9568"
         },
         {
           "label": "90%",
           "fraction": 0.9,
           "timeSec": 275.4,
-          "frameSha256": "2968a48b2908aad9ec51e34fb713f5d647748bd1a2643a80f7fd6fa55c0bd320"
+          "frameSha256": "decb2a6c150489176bfc5d8614a1bce9f6003d7ab91f4d9d8cee514d0ec34963"
         }
       ],
       "rendered": true
     }
   ],
-  "createdAt": "2026-10-03T07:28:40.640Z"
+  "createdAt": "2026-10-03T07:59:20.967Z"
 }
