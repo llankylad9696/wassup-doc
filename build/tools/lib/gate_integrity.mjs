@@ -408,6 +408,7 @@ export const GATE_FILES_HARDCODED = [
   // regression proof; otherwise a future change could weaken the control-plane
   // contract while its production routes still appear intact.
   "build/tools/test_music_plan.mjs",
+  "build/tools/test_audio_plan.mjs",
   "build/tools/test_audio_timeline.mjs",
   "build/tools/test_clip_use_decision.mjs",
   "build/tools/test_clip_credit_binding.mjs",

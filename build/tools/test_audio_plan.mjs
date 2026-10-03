@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {discoverAudioOptions, buildMusicPlan, buildSfxPlan, validateAudioCuePlan} from "./p09_audio_plan.mjs";
+import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
+import {canonicalJson, sha256} from "./lib/provider_contracts.mjs";
+
+const hash = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(canonicalJson(value))).digest("hex");
+const requirement = {requirementId: "beat-a", kind: "music"};
+const candidate = (candidateId, mediaType, overrides = {}) => ({
+  schemaVersion: "2.0.0", candidateId, providerId: FIXTURE_PROVIDER_ID, providerItemId: `${candidateId}-record`, mediaType,
+  sourceUrl: "https://fixture.invalid/source", directUrl: "https://fixture.invalid/audio", thumbnailUrl: null,
+  rights: {status: "KNOWN", license: "cc-by", statement: "Fixture attribution", evidenceUri: "https://fixture.invalid/rights"},
+  technical: {mimeType: "audio/mpeg", codec: "mp3", bytes: 1024, width: null, height: null, durationMs: 5000, frameRate: null, colorSpace: null, audioChannels: 2},
+  relevance: {queryTerms: ["fixture"], matchedTerms: ["fixture"], coverage: 1, score: 1, warning: false},
+  contentHash: hash(`${candidateId}-bytes`), requestHash: hash(`${candidateId}-request`),
+  fieldStates: {mediaType: "VALUE", sourceUrl: "VALUE", directUrl: "VALUE", thumbnailUrl: "ABSENT", rights: "VALUE", mimeType: "VALUE", codec: "VALUE", bytes: "VALUE", width: "NOT_APPLICABLE", height: "NOT_APPLICABLE", durationMs: "VALUE", frameRate: "NOT_APPLICABLE", colorSpace: "NOT_APPLICABLE", audioChannels: "VALUE", contentHash: "VALUE"},
+  provenance: {contractHash: hash("contract"), requestHash: hash(`${candidateId}-request`), rawRecordHash: hash(`${candidateId}-raw`), queryVariantId: `${candidateId}-query`, retrievedAt: "2026-01-01T00:00:00.000Z"},
+  ...overrides,
+});
+const checkFor = (item, {rights = "PASS", technical = "PASS", relevance = "PASS", decision = "ELIGIBLE_FOR_EDITORIAL_REVIEW"} = {}) => ({
+  schemaVersion: "CandidateCheckV1", candidateId: item.candidateId, candidateHash: sha256(item), requirementId: requirement.requirementId, requirementHash: hash(requirement),
+  checks: ["rights", "technical", "relevance"].map(type => ({type, status: ({rights, technical, relevance})[type], reason: "fixture check", evidenceRef: {kind: type, sha256: type === "rights" ? hash(item.rights) : hash(`${type}-${item.candidateId}`), source: "fixture"}})),
+  luna: {score: 1, coverage: 1, matchedTerms: ["fixture"]}, geminiObservationRef: null, geminiStatus: "UNKNOWN", opusAdjudicationReceipt: null, decision,
+});
+
+const music = candidate("music-option", "music"), sfx = candidate("sfx-option", "sfx");
+const pending = candidate("pending-option", "music"), unknownRights = candidate("unknown-rights", "music", {rights: {status: "UNKNOWN", license: null, statement: null, evidenceUri: null}, fieldStates: { ...candidate("throwaway", "music").fieldStates, rights: "UNKNOWN"}});
+const rejected = candidate("rejected-option", "sfx"), unqualified = candidate("unqualified-option", "music", {providerId: "ai33"});
+const candidates = [music, sfx, pending, unknownRights, rejected, unqualified];
+const checks = [checkFor(music), checkFor(sfx), checkFor(pending, {technical: "UNKNOWN"}), checkFor(unknownRights, {rights: "UNKNOWN"}), checkFor(rejected, {relevance: "REJECT", decision: "REJECT"}), checkFor(unqualified)];
+for (const check of checks) assert.deepEqual(validateCandidateCheck(check), []);
+const discovery = discoverAudioOptions({requirements: [requirement, {requirementId: "beat-b", kind: "sfx"}], candidates, checks});
+assert.equal(discovery.options.length, 2);
+assert(discovery.options.some(row => row.kind === "music" && row.sourceHash === music.contentHash && /^[a-f0-9]{64}$/.test(row.rightsReceipt)));
+assert(discovery.options.some(row => row.kind === "sfx" && row.sourceHash === sfx.contentHash && /^[a-f0-9]{64}$/.test(row.rightsReceipt)));
+assert.deepEqual(discovery.exclusions.map(row => row.reason), ["TECHNICAL_UNKNOWN", "RELEVANCE_REJECT", "RIGHTS_UNKNOWN", "AUDIO_ROUTE_UNQUALIFIED"]);
+const rightsMismatch = checkFor(music); rightsMismatch.checks.find(row => row.type === "rights").evidenceRef.sha256 = hash("other rights");
+assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [rightsMismatch]}).exclusions[0].reason, "RIGHTS_CANDIDATE_MISMATCH");
+const candidateMismatch = checkFor(music); candidateMismatch.candidateHash = hash("different candidate");
+assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [candidateMismatch]}).exclusions[0].reason, "CHECKS_STALE_CANDIDATE");
+assert.equal(discovery.options.find(row => row.candidateId === music.candidateId).rightsReceipt, discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [checkFor(music)]}).options[0].rightsReceipt, "rights receipt is deterministic");
+
+const allocation = {allocationId: "allocation-fixture", beats: [{beatId: "beat-a", wordStartMs: 100, wordEndMs: 400, opportunityIds: ["beat-a"]}, {beatId: "beat-b", wordStartMs: 500, wordEndMs: 800, opportunityIds: ["beat-b"]}]};
+const audioOptions = discovery.options;
+const wordAlignment = {words: [{wordId: "w-a", startMs: 100, endMs: 400}, {wordId: "w-b", startMs: 500, endMs: 800}]};
+const musicPlan = buildMusicPlan({allocation, audioOptions, wordAlignment});
+const sfxPlan = buildSfxPlan({allocation, audioOptions, wordAlignment});
+assert.deepEqual(validateAudioCuePlan(musicPlan, {allocation, audioOptions, wordAlignment}), {ok: true, errors: []});
+assert.deepEqual(validateAudioCuePlan(sfxPlan, {allocation, audioOptions, wordAlignment}), {ok: true, errors: []});
+const staleOptions = structuredClone(audioOptions); staleOptions[0].sourceHash = hash("changed");
+assert.equal(validateAudioCuePlan(musicPlan, {allocation, audioOptions: staleOptions, wordAlignment}).ok, false);
+const misaligned = structuredClone(musicPlan); misaligned.cues[0].wordEndMs = 399;
+assert.equal(validateAudioCuePlan(misaligned, {allocation, audioOptions, wordAlignment}).ok, false);
+const overlapPlan = structuredClone(musicPlan); overlapPlan.cues[1].startSec = 0.3;
+assert.equal(validateAudioCuePlan(overlapPlan, {allocation, audioOptions, wordAlignment}).errors.some(error => error.includes("overlaps")), true);
+const highLevel = structuredClone(musicPlan); highLevel.cues[0].levelDb = 1;
+assert.equal(validateAudioCuePlan(highLevel, {allocation, audioOptions, wordAlignment}).ok, false);
+const longFade = structuredClone(musicPlan); longFade.cues[0].fadeInMs = 200; longFade.cues[0].fadeOutMs = 200;
+assert.equal(validateAudioCuePlan(longFade, {allocation, audioOptions, wordAlignment}).errors.some(error => error.includes("fades exceed")), true);
+const absentEvent = structuredClone(allocation); absentEvent.beats[0].wordStartMs = 900; absentEvent.beats[0].wordEndMs = 1000;
+assert.throws(() => buildMusicPlan({allocation: absentEvent, audioOptions, wordAlignment}), /does not match current word alignment/);
+
+console.log("P09 audio discovery and final cue planning PASS: checked candidates, rights receipts, deterministic exclusion, allocation timing, silence, and stale-input rejection verified.");

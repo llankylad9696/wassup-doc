@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "MusicPlanV2.schema.json",
+  "title": "MusicPlanV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "planId", "allocationHash", "audioOptionsHash", "alignmentHash", "silencePolicy", "cues"],
+  "properties": {
+    "schemaVersion": {"const": "MusicPlanV2"}, "planId": {"type": "string", "minLength": 1},
+    "allocationHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "audioOptionsHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "alignmentHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "silencePolicy": {"type": "string", "minLength": 1}, "cues": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["cueId", "kind", "eventId", "candidateId", "rightsReceipt", "sourceHash", "wordStartMs", "wordEndMs", "startSec", "endSec", "fadeInMs", "fadeOutMs", "levelDb", "silencePolicy", "provenance"], "properties": {
+      "cueId": {"type": "string", "minLength": 1}, "kind": {"const": "music"}, "eventId": {"type": "string", "minLength": 1}, "candidateId": {"type": ["string", "null"]},
+      "rightsReceipt": {"type": ["string", "null"], "pattern": "^([a-f0-9]{64})?$"}, "sourceHash": {"type": ["string", "null"], "pattern": "^([a-f0-9]{64})?$"},
+      "wordStartMs": {"type": "integer", "minimum": 0}, "wordEndMs": {"type": "integer", "minimum": 1}, "startSec": {"type": "number", "minimum": 0}, "endSec": {"type": "number", "minimum": 0},
+      "fadeInMs": {"type": "integer", "minimum": 0}, "fadeOutMs": {"type": "integer", "minimum": 0}, "levelDb": {"type": "number", "minimum": -60, "maximum": 0}, "silencePolicy": {"type": "string", "minLength": 1},
+      "provenance": {"type": ["object", "null"], "additionalProperties": false, "required": ["providerId", "providerRecordId", "sourcePageUrl", "license", "rightsUri", "credit", "queryVariantId"], "properties": {"providerId": {"type": "string", "minLength": 1}, "providerRecordId": {"type": "string", "minLength": 1}, "sourcePageUrl": {"type": "string", "minLength": 1}, "license": {"type": "string", "minLength": 1}, "rightsUri": {"type": ["string", "null"]}, "credit": {"type": ["string", "null"]}, "queryVariantId": {"type": "string", "minLength": 1}}}
+    }}}
+  }
+}
