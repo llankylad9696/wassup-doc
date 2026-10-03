@@ -3,15 +3,16 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { buildTreatmentFixtureComposition, buildQualificationReceipt } from "./render_treatment_fixture.mjs";
-import { assertTreatmentAvailable, buildCapabilitySnapshot, computeRegistryHash, validateCapabilitySnapshot, validateTreatmentQualification } from "./lib/capability_registry.mjs";
-import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
-import { buildTreatmentQualificationPublication } from "./publish_treatment_qualification.mjs";
+import { buildTreatmentFixtureComposition, buildQualificationReceipt } from "../render_treatment_fixture.mjs";
+import { assertTreatmentAvailable, buildCapabilitySnapshot, computeRegistryHash, validateCapabilitySnapshot, validateTreatmentQualification } from "../lib/capability_registry.mjs";
+import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "../lib/fixture_episode.mjs";
+import { buildTreatmentQualificationPublication } from "../publish_treatment_qualification.mjs";
+import { qualificationInputsHash } from "../lib/qualification_identity.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/treatment_registry.json"), "utf8"));
 const fixture = {
-  registryHash: "a".repeat(64), engineCommit: "b".repeat(40), fixtureId: "fixture-treatment-v1",
+  registryHash: "a".repeat(64), engineCommit: "b".repeat(40), qualificationInputsHash: qualificationInputsHash(root), fixtureId: "fixture-treatment-v1",
   inputManifestHash: "c".repeat(64), qualifiedAt: "2026-10-02T00:00:00Z",
   timingChecks: {passed: true, evidenceRefs: ["2".repeat(64)]}, dataFidelityChecks: {passed: true, evidenceRefs: ["3".repeat(64)]},
 };
@@ -24,7 +25,7 @@ const humanReview = {passed: true, evidenceRefs: ["1".repeat(64)]};
 const receipt = buildQualificationReceipt({treatmentId: "fixture-example", fixture, render, review: humanReview});
 assert.deepEqual(buildQualificationReceipt({treatmentId: "fixture-example", fixture, render, review: humanReview}), receipt, "receipt must be deterministic for identical bound evidence");
 assert.equal(receipt.verdict, "PASS");
-assert.equal(validateTreatmentQualification(receipt, {treatmentId: receipt.treatmentId, registryHash: fixture.registryHash, engineCommit: fixture.engineCommit}), receipt);
+assert.equal(validateTreatmentQualification(receipt, {treatmentId: receipt.treatmentId, registryHash: fixture.registryHash, qualificationInputsHash: fixture.qualificationInputsHash}), receipt);
 
 const observerOnly = buildQualificationReceipt({treatmentId: "fixture-example", fixture, render, review: {...humanReview, mayAccept: false}});
 assert.equal(observerOnly.visualReview.passed, false, "non-accepting observer evidence cannot qualify a treatment");
@@ -101,11 +102,11 @@ for (const treatmentId of signatureEssentials) {
   assert.equal(entry.verdict, "PASS");
   const receipt = JSON.parse(publication.receiptFiles.get(entry.receiptPath));
   assert.equal(receipt.verdict, "PASS");
-  assert.equal(validateTreatmentQualification(receipt, {treatmentId, registryHash: qualifiedRegistryHash, engineCommit: publication.engineCommit}), receipt);
+  assert.equal(validateTreatmentQualification(receipt, {treatmentId, registryHash: qualifiedRegistryHash, qualificationInputsHash: publication.index.qualificationInputsHash}), receipt);
   assert.deepEqual(treatment.qualificationRefs, [hashObject(receipt)], "registry ref must content-address the qualification receipt");
   publishedQualifications.push(receipt);
 }
-const capabilityContext = {registry: publication.registry, qualifications: publishedQualifications, engineCommit: publication.engineCommit, profileId: "w313-recorded-fixture"};
+const capabilityContext = {registry: publication.registry, qualifications: publishedQualifications, engineCommit: publication.engineCommit, qualificationInputsHash: publication.index.qualificationInputsHash, profileId: "w313-recorded-fixture"};
 const capabilitySnapshot = buildCapabilitySnapshot(capabilityContext);
 assert.equal(validateCapabilitySnapshot(capabilitySnapshot, capabilityContext), true);
 for (const treatmentId of signatureEssentials) assert.equal(assertTreatmentAvailable(capabilitySnapshot, treatmentId, capabilityContext).id, treatmentId);

@@ -1,0 +1,52 @@
+{
+  "treatmentId": "lt-side-rule",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "fixtureId": "treatment-fixture-v5",
+  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
+  "renderHash": "fbfbfe3a1eebe4e31aba5c0226b937665fdb0b4c4f794cd689c26ae20e06846b",
+  "outputProbe": {
+    "passed": true,
+    "evidenceRefs": [
+      "4edf3e656adf2c8ebbe412e774975dcf85b444d561e2cc8138eaf0c31c5e351d"
+    ],
+    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
+    "width": 1920,
+    "height": 1080,
+    "durationMs": 276000,
+    "frameRate": 2,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p"
+  },
+  "timingChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "1018c36845ebd4d8a3cb854619e9f95fd40a9a9ce9d48ebd14f2903a366d473e"
+    ]
+  },
+  "dataFidelityChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "1018c36845ebd4d8a3cb854619e9f95fd40a9a9ce9d48ebd14f2903a366d473e"
+    ]
+  },
+  "visualReview": {
+    "passed": true,
+    "evidenceRefs": [
+      "a7471a3ccfe4be5cff62c107a37b3a570e72e4b54b7600ba7bab8b7f84f32ac1"
+    ]
+  },
+  "performanceMetrics": {
+    "renderWallTimeMs": 54300.8152,
+    "peakMemoryBytes": 0,
+    "evidenceRefs": [
+      "042a763f6f431d682fc1301d5aff967a31b005175953420e290cb76264315f22"
+    ]
+  },
+  "knownLimitations": [
+    "Peak-memory telemetry was unavailable in the renderer summary."
+  ],
+  "verdict": "PASS",
+  "qualifiedAt": "2026-10-03T19:29:09.063Z",
+  "qualificationInputsHash": "c30fda567d201efe52f492f90e0e96bd456299fb5fcabc166af29ec2a06e1dcc"
+}

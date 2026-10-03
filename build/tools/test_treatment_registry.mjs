@@ -58,9 +58,11 @@ for (const [id, module] of Object.entries(expectedModules)) {
 for (const id of ["still-motion", "callout", "chart", "stat-callout", "comparison", "diagram", "map-locator", "map-route", "map-choropleth", "atmosphere", "tracked-annotation", "object-3d"]) {
   const row = registry.treatments.find(candidate => candidate.id === id);
   // A director hold or pending GPU qualification overrides an offline fixture proof.
-  if (row?.hold || row?.status === "blocked") {
+  if (row?.hold) {
     assert.equal(row.enabledByDefault, false, `${id} on hold or pending qualification must be off by default`);
-    if (row?.hold) assert.ok(String(row.hold.reason || "").length > 10, `${id} hold must record its reason`);
+    assert.ok(String(row.hold.reason || "").length > 10, `${id} hold must record its reason`);
+  } else if (row?.status === "blocked") {
+    assert.deepEqual(row.qualificationRefs, [], `${id} stale qualification cannot retain an active receipt reference`);
   } else assert.equal(row?.enabledByDefault, true, `${id} passed the fixture proof and must be enabled by default`);
 }
 assert.equal(registry.treatments.find(row => row.id === "globe-corridor")?.enabledByDefault, false, "placeholder-texture globe must remain opt-in");
@@ -98,10 +100,10 @@ assert.ok(space.ids.includes("globe-corridor"), "space-explainer enables the glo
 assert.ok(!generic.ids.includes("globe-corridor"), "the generic strategy must not enable the deferred globe treatment");
 assert.ok(!landmark.ids.includes("globe-corridor"), "landmark-history keeps globe deferred");
 
-assert.equal(pickTreatmentCandidates(ROOT, { intent: "numeric chart comparison", assetClass: "data" }, { channel: "space-explainer" })[0].id, "chart");
-assert.equal(pickTreatmentCandidates(ROOT, { intent: "route geography movement", assetClass: "map-data" }, { channel: "landmark-history" })[0].id, "map-route");
-assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).kind, "subcomposition");
-assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).qaProfile, "evidence-card-v1");
+assert.ok(!pickTreatmentCandidates(ROOT, { intent: "numeric chart comparison", assetClass: "data" }, { channel: "space-explainer" }).some(row => row.id === "chart"), "stale fixture qualifications keep chart unavailable");
+assert.ok(!pickTreatmentCandidates(ROOT, { intent: "route geography movement", assetClass: "map-data" }, { channel: "landmark-history" }).some(row => row.id === "map-route"), "stale fixture qualifications keep map-route unavailable");
+assert.throws(() => resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }), /is blocked and cannot be dispatched/,
+  "stale fixture qualifications block renderer dispatch");
 
 const stagedRoot = makeTestTempDir("treatment-registry-stage-");
 try {

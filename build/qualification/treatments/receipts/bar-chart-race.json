@@ -1,0 +1,52 @@
+{
+  "treatmentId": "bar-chart-race",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "fixtureId": "treatment-fixture-v5",
+  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
+  "renderHash": "637fc27bf8db8717d5a5e72c53307f94be3f9707ae4fedb0b33ab5393acbc9f3",
+  "outputProbe": {
+    "passed": true,
+    "evidenceRefs": [
+      "4edf3e656adf2c8ebbe412e774975dcf85b444d561e2cc8138eaf0c31c5e351d"
+    ],
+    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
+    "width": 1920,
+    "height": 1080,
+    "durationMs": 276000,
+    "frameRate": 2,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p"
+  },
+  "timingChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "153191ace9e66c696429c0413d099e8545b6fdbef12e9e98acac6334e75750e9"
+    ]
+  },
+  "dataFidelityChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "153191ace9e66c696429c0413d099e8545b6fdbef12e9e98acac6334e75750e9"
+    ]
+  },
+  "visualReview": {
+    "passed": true,
+    "evidenceRefs": [
+      "13b69551a0a3a4911170e382935084d13b35bd9c4e16882730345a2d1c12d7f1"
+    ]
+  },
+  "performanceMetrics": {
+    "renderWallTimeMs": 54300.8152,
+    "peakMemoryBytes": 0,
+    "evidenceRefs": [
+      "042a763f6f431d682fc1301d5aff967a31b005175953420e290cb76264315f22"
+    ]
+  },
+  "knownLimitations": [
+    "Peak-memory telemetry was unavailable in the renderer summary."
+  ],
+  "verdict": "PASS",
+  "qualifiedAt": "2026-10-03T19:29:09.063Z",
+  "qualificationInputsHash": "c30fda567d201efe52f492f90e0e96bd456299fb5fcabc166af29ec2a06e1dcc"
+}

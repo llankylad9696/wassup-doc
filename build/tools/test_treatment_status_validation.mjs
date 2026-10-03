@@ -12,6 +12,7 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const engineCommit = "1".repeat(40);
+const qualificationInputsHash = "f".repeat(64);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const canonical = value => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -49,6 +50,7 @@ function receipt(registryHash, overrides = {}) {
     treatmentId: "qualified",
     registryHash,
     engineCommit,
+    qualificationInputsHash,
     fixtureId: "fixture-1",
     inputManifestHash: sha(Buffer.from("input")),
     renderHash: sha(Buffer.from("render")),
@@ -83,7 +85,7 @@ function makeQualifiedFixture() {
   const qualification = receipt(registryHash);
   row.status = "qualified";
   row.qualificationRefs = [receiptRef(qualification)];
-  const context = { registry, qualifications: [qualification], engineCommit, profileId: "profile-test" };
+  const context = { registry, qualifications: [qualification], engineCommit, profileId: "profile-test", qualificationInputsHash };
   return { row, registry, registryHash, qualification, context };
 }
 
@@ -98,6 +100,7 @@ assert.deepEqual(snapshotEntry.required, ["id", "status", "qualificationRefs", "
 assert.equal(qualificationSchema.additionalProperties, false);
 assert.equal(Object.hasOwn(qualificationSchema.properties, "schemaVersion"), false);
 assert.equal(qualificationSchema.properties.qualifiedAt.format, "date-time");
+assert(qualificationSchema.required.includes("qualificationInputsHash"));
 for (const definition of [qualificationSchema.$defs.check, qualificationSchema.$defs.outputProbe, qualificationSchema.$defs.performanceMetrics]) {
   assert.equal(definition.additionalProperties, false);
 }
@@ -106,7 +109,7 @@ const qualifiedFixture = makeQualifiedFixture();
 assert.doesNotThrow(() => validateTreatmentQualification(qualifiedFixture.qualification, {
   treatmentId: "qualified",
   registryHash: qualifiedFixture.registryHash,
-  engineCommit,
+  qualificationInputsHash,
 }));
 const qualifiedSnapshot = buildCapabilitySnapshot(qualifiedFixture.context);
 assert.equal(qualifiedSnapshot.treatments[0].status, "qualified");
@@ -115,50 +118,50 @@ assert.deepEqual(qualifiedSnapshot.treatments[0].rendererDependencies, qualified
 
 const lifecycleRows = ["enabled", "blocked", "deprecated"].map(status => treatment(status, status));
 const lifecycleRegistry = { schemaVersion: 1, treatments: lifecycleRows };
-const lifecycleSnapshot = buildCapabilitySnapshot({ registry: lifecycleRegistry, qualifications: [], engineCommit, profileId: "profile-test" });
+const lifecycleSnapshot = buildCapabilitySnapshot({ registry: lifecycleRegistry, qualifications: [], engineCommit, profileId: "profile-test", qualificationInputsHash });
 assert.deepEqual(lifecycleSnapshot.treatments.map(row => row.status), ["blocked", "deprecated", "enabled"]);
 
 expectCode("SCHEMA_MISMATCH", () => buildCapabilitySnapshot({
   registry: { schemaVersion: 1, treatments: [treatment("unknown", "unknown")] },
-  qualifications: [], engineCommit, profileId: "profile-test",
+  qualifications: [], engineCommit, profileId: "profile-test", qualificationInputsHash,
 }));
 expectCode("SCHEMA_MISMATCH", () => buildCapabilitySnapshot({
   registry: { schemaVersion: 1, treatments: [treatment("no-refs", "qualified", { qualificationRefs: [] })] },
-  qualifications: [], engineCommit, profileId: "profile-test",
+  qualifications: [], engineCommit, profileId: "profile-test", qualificationInputsHash,
 }));
 expectCode("SCHEMA_MISMATCH", () => buildCapabilitySnapshot({
   registry: { schemaVersion: 1, treatments: [treatment("unknown-fallback", "enabled", { fallbackTreatmentIds: ["missing"] })] },
-  qualifications: [], engineCommit, profileId: "profile-test",
+  qualifications: [], engineCommit, profileId: "profile-test", qualificationInputsHash,
 }));
 
 for (const badReceipt of [
   { ...qualifiedFixture.qualification, treatmentId: "other" },
   { ...qualifiedFixture.qualification, registryHash: "2".repeat(64) },
-  { ...qualifiedFixture.qualification, engineCommit: "2".repeat(40) },
+  { ...qualifiedFixture.qualification, qualificationInputsHash: "2".repeat(64) },
 ]) {
   const expected = badReceipt.treatmentId === "other" ? "qualified" : qualifiedFixture.registryHash;
   expectCode("STALE_CHECKPOINT", () => validateTreatmentQualification(badReceipt, {
     treatmentId: expected,
     registryHash: qualifiedFixture.registryHash,
-    engineCommit,
+    qualificationInputsHash,
   }));
 }
 const failedReview = { ...qualifiedFixture.qualification, visualReview: { ...qualifiedFixture.qualification.visualReview, passed: false } };
 expectCode("CAPABILITY_UNAVAILABLE", () => validateTreatmentQualification(failedReview, {
-  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, engineCommit,
+  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, qualificationInputsHash,
 }));
 const malformedReceipt = { ...qualifiedFixture.qualification, qualifiedAt: "2026-02-29T00:00:00Z" };
 expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(malformedReceipt, {
-  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, engineCommit,
+  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, qualificationInputsHash,
 }));
 const missingReceiptField = { ...qualifiedFixture.qualification };
 delete missingReceiptField.renderHash;
 expectCode("MISSING_FIELD", () => validateTreatmentQualification(missingReceiptField, {
-  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, engineCommit,
+  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, qualificationInputsHash,
 }));
 const extraReceiptField = { ...qualifiedFixture.qualification, receiptPath: "qualification.json" };
 expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(extraReceiptField, {
-  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, engineCommit,
+  treatmentId: "qualified", registryHash: qualifiedFixture.registryHash, qualificationInputsHash,
 }));
 
 const snapshotWithoutQualification = buildCapabilitySnapshot({

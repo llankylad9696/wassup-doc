@@ -6,12 +6,12 @@ export const CAPABILITY_STATUSES = Object.freeze(["enabled", "qualified", "block
 const STATUS_SET = new Set(CAPABILITY_STATUSES);
 const HASH_RE = /^[a-f0-9]{64}$/;
 const COMMIT_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const REGISTRY_KEYS = ["registry", "qualifications", "engineCommit", "profileId"];
-const QUALIFICATION_CONTEXT_KEYS = ["treatmentId", "registryHash", "engineCommit"];
+const REGISTRY_KEYS = ["registry", "qualifications", "engineCommit", "profileId", "qualificationInputsHash"];
+const QUALIFICATION_CONTEXT_KEYS = ["treatmentId", "registryHash", "qualificationInputsHash"];
 const SNAPSHOT_KEYS = ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"];
 const TREATMENT_KEYS = ["id", "status", "qualificationRefs", "requiredDataKinds", "rendererDependencies", "fallbackTreatmentIds"];
 const QUALIFICATION_KEYS = [
-  "treatmentId", "registryHash", "engineCommit", "fixtureId", "inputManifestHash", "renderHash", "outputProbe",
+  "treatmentId", "registryHash", "engineCommit", "qualificationInputsHash", "fixtureId", "inputManifestHash", "renderHash", "outputProbe",
   "timingChecks", "dataFidelityChecks", "visualReview", "performanceMetrics", "knownLimitations", "verdict", "qualifiedAt",
 ];
 const CHECK_KEYS = ["passed", "evidenceRefs"];
@@ -216,6 +216,7 @@ function validateQualificationShape(value) {
   text(value.treatmentId, "$.treatmentId");
   hash(value.registryHash, "$.registryHash");
   commit(value.engineCommit, "$.engineCommit");
+  hash(value.qualificationInputsHash, "$.qualificationInputsHash");
   text(value.fixtureId, "$.fixtureId");
   hash(value.inputManifestHash, "$.inputManifestHash");
   hash(value.renderHash, "$.renderHash");
@@ -264,9 +265,9 @@ export function validateTreatmentQualification(qualification, context) {
   exactKeys(context, QUALIFICATION_CONTEXT_KEYS, "$context");
   text(context.treatmentId, "$context.treatmentId");
   hash(context.registryHash, "$context.registryHash");
-  commit(context.engineCommit, "$context.engineCommit");
-  if (qualification.treatmentId !== context.treatmentId || qualification.registryHash !== context.registryHash || qualification.engineCommit !== context.engineCommit) {
-    fail("STALE_CHECKPOINT", "$qualification", "qualification identity does not match the current treatment, registry, or engine commit");
+  hash(context.qualificationInputsHash, "$context.qualificationInputsHash");
+  if (qualification.treatmentId !== context.treatmentId || qualification.registryHash !== context.registryHash || qualification.qualificationInputsHash !== context.qualificationInputsHash) {
+    fail("STALE_CHECKPOINT", "$qualification", "qualification identity does not match the current treatment, registry, or qualification inputs");
   }
   if (qualification.verdict !== "PASS" || !qualification.outputProbe.passed || !qualification.timingChecks.passed ||
     !qualification.dataFidelityChecks.passed || !qualification.visualReview.passed) {
@@ -280,6 +281,7 @@ function validateRegistryInput(input) {
   required(input, REGISTRY_KEYS, "$input");
   exactKeys(input, REGISTRY_KEYS, "$input");
   commit(input.engineCommit, "$input.engineCommit");
+  hash(input.qualificationInputsHash, "$input.qualificationInputsHash");
   text(input.profileId, "$input.profileId");
   if (!Array.isArray(input.qualifications)) fail("SCHEMA_MISMATCH", "$input.qualifications", "must be an array");
   validateRegistry(input.registry);
@@ -297,13 +299,13 @@ function qualificationIndex(qualifications) {
   return index;
 }
 
-function resolvedStatus(treatment, registryHash, engineCommit, qualifications) {
+function resolvedStatus(treatment, registryHash, qualificationInputsHash, qualifications) {
   if (treatment.status !== "qualified") return treatment.status;
   for (const ref of treatment.qualificationRefs) {
     const qualification = qualifications.get(ref);
     if (!qualification) return "blocked";
     try {
-      validateTreatmentQualification(qualification, { treatmentId: treatment.id, registryHash, engineCommit });
+      validateTreatmentQualification(qualification, { treatmentId: treatment.id, registryHash, qualificationInputsHash });
     } catch (error) {
       if (["STALE_CHECKPOINT", "CAPABILITY_UNAVAILABLE"].includes(error?.code)) return "blocked";
       throw error;
@@ -320,7 +322,7 @@ export function buildCapabilitySnapshot(input) {
     .sort((left, right) => lexical(left.id, right.id))
     .map(treatment => ({
       id: treatment.id,
-      status: resolvedStatus(treatment, registryHash, input.engineCommit, qualifications),
+      status: resolvedStatus(treatment, registryHash, input.qualificationInputsHash, qualifications),
       qualificationRefs: [...treatment.qualificationRefs].sort(lexical),
       requiredDataKinds: treatment.requiredDataKinds === null ? null : [...treatment.requiredDataKinds].sort(lexical),
       rendererDependencies: treatment.rendererDependencies === null ? null : treatment.rendererDependencies

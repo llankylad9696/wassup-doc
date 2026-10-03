@@ -1,0 +1,52 @@
+{
+  "treatmentId": "swiss-grid",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "fixtureId": "treatment-fixture-v5",
+  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
+  "renderHash": "7fae94e248190fc92e5d0f7f389311f9eb34a5c673ef5f33ed124dac1680f543",
+  "outputProbe": {
+    "passed": true,
+    "evidenceRefs": [
+      "4edf3e656adf2c8ebbe412e774975dcf85b444d561e2cc8138eaf0c31c5e351d"
+    ],
+    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
+    "width": 1920,
+    "height": 1080,
+    "durationMs": 276000,
+    "frameRate": 2,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p"
+  },
+  "timingChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "41df94b6481642d49b4e8ecedc45e1caab9eab4e49f1c82492cc733bd0115104"
+    ]
+  },
+  "dataFidelityChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "41df94b6481642d49b4e8ecedc45e1caab9eab4e49f1c82492cc733bd0115104"
+    ]
+  },
+  "visualReview": {
+    "passed": true,
+    "evidenceRefs": [
+      "12f9c06fc5b496ca78200e28f700ff33d5a8c2f678a39fb788fac3573f1b95c5"
+    ]
+  },
+  "performanceMetrics": {
+    "renderWallTimeMs": 54300.8152,
+    "peakMemoryBytes": 0,
+    "evidenceRefs": [
+      "042a763f6f431d682fc1301d5aff967a31b005175953420e290cb76264315f22"
+    ]
+  },
+  "knownLimitations": [
+    "Peak-memory telemetry was unavailable in the renderer summary."
+  ],
+  "verdict": "PASS",
+  "qualifiedAt": "2026-10-03T19:29:09.063Z",
+  "qualificationInputsHash": "c30fda567d201efe52f492f90e0e96bd456299fb5fcabc166af29ec2a06e1dcc"
+}

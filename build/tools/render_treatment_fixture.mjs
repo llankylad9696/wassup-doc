@@ -29,6 +29,7 @@ import {
   treatmentVendorHead,
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
+import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
 import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -229,7 +230,7 @@ export function buildQualificationReceipt({treatmentId, fixture, render, review}
   };
   const peakMemoryBytes = render.peakMemoryBytes;
   const receipt = {
-    treatmentId, registryHash, engineCommit: fixture.engineCommit, fixtureId: fixture.fixtureId, inputManifestHash, renderHash,
+    treatmentId, registryHash, engineCommit: fixture.engineCommit, qualificationInputsHash: qualificationInputsHash(ROOT), fixtureId: fixture.fixtureId, inputManifestHash, renderHash,
     outputProbe: {passed: checks.outputProbe.passed, evidenceRefs: checks.outputProbe.evidenceRefs, deliveryProfileHash, width: render.width, height: render.height,
       durationMs: render.durationMs, frameRate: render.frameRate, videoCodec: render.videoCodec, pixelFormat: render.pixelFormat},
     timingChecks: checks.timingChecks, dataFidelityChecks: checks.dataFidelityChecks, visualReview: checks.visualReview,
@@ -238,7 +239,7 @@ export function buildQualificationReceipt({treatmentId, fixture, render, review}
     knownLimitations: [...new Set(Array.isArray(fixture.knownLimitations) ? fixture.knownLimitations : [])],
     verdict: Object.values(checks).every(check => check.passed) ? "PASS" : "FAIL", qualifiedAt: fixture.qualifiedAt,
   };
-  if (receipt.verdict === "PASS") validateTreatmentQualification(receipt, {treatmentId, registryHash, engineCommit: fixture.engineCommit});
+  if (receipt.verdict === "PASS") validateTreatmentQualification(receipt, {treatmentId, registryHash, qualificationInputsHash: receipt.qualificationInputsHash});
   return receipt;
 }
 

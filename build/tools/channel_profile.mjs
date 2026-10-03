@@ -5,14 +5,13 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
 import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
+import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {approveChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const engineRoot = path.resolve(here, "../..");
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
-const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
-const digest = value => sha256(JSON.stringify(stable(value)));
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
@@ -42,31 +41,16 @@ function readHead(root) {
   throw new Error("Cannot resolve engine HEAD commit");
 }
 
-function qualificationReceipts(root, registry, engineCommit) {
-  const indexPath = path.join(root, "plan/orders/W283/qualification_index.json");
-  if (!fs.existsSync(indexPath)) return [];
-  const index = readJson(indexPath);
-  const expectedRefs = new Set(registry.treatments.flatMap(row => row.qualificationRefs || []));
-  if (index.engineCommit !== engineCommit || !Array.isArray(index.treatments)) return [];
-  const receipts = [];
-  for (const row of index.treatments) {
-    if (!expectedRefs.has(row.receiptHash) || typeof row.receiptPath !== "string" || row.receiptPath.split(/[\\/]/u).includes("..")) continue;
-    const receiptPath = path.join(root, ...row.receiptPath.replaceAll("\\", "/").split("/"));
-    if (!fs.existsSync(receiptPath)) continue;
-    const receipt = readJson(receiptPath);
-    if (digest(receipt) === row.receiptHash) receipts.push(receipt);
-  }
-  return receipts;
-}
-
 function capabilitySnapshot(root, channelId) {
   const registry = readJson(path.join(root, "build/config/treatment_registry.json"));
   const engineCommit = readHead(root);
+  const inputsHash = qualificationInputsHash(root);
   const snapshot = buildCapabilitySnapshot({
     registry,
-    qualifications: qualificationReceipts(root, registry, engineCommit),
+    qualifications: loadTreatmentQualifications({root, registry}),
     engineCommit,
     profileId: channelId,
+    qualificationInputsHash: inputsHash,
   });
   return {registry, snapshot};
 }

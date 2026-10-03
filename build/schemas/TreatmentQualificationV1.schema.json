@@ -5,13 +5,14 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "treatmentId", "registryHash", "engineCommit", "fixtureId", "inputManifestHash", "renderHash", "outputProbe",
+    "treatmentId", "registryHash", "engineCommit", "qualificationInputsHash", "fixtureId", "inputManifestHash", "renderHash", "outputProbe",
     "timingChecks", "dataFidelityChecks", "visualReview", "performanceMetrics", "knownLimitations", "verdict", "qualifiedAt"
   ],
   "properties": {
     "treatmentId": { "type": "string", "minLength": 1 },
     "registryHash": { "$ref": "#/$defs/hash" },
     "engineCommit": { "$ref": "#/$defs/commit" },
+    "qualificationInputsHash": { "$ref": "#/$defs/hash" },
     "fixtureId": { "type": "string", "minLength": 1 },
     "inputManifestHash": { "$ref": "#/$defs/hash" },
     "renderHash": { "$ref": "#/$defs/hash" },

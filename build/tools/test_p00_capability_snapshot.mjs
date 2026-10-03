@@ -8,6 +8,7 @@ import {
 } from "./lib/capability_registry.mjs";
 
 const engineCommit = "1".repeat(40);
+const qualificationInputsHash = "f".repeat(64);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const canonical = value => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -42,6 +43,7 @@ function qualification(registryHash) {
     treatmentId: "qualified",
     registryHash,
     engineCommit,
+    qualificationInputsHash,
     fixtureId: "p00-fixture",
     inputManifestHash: sha(Buffer.from("input")),
     renderHash: sha(Buffer.from("render")),
@@ -67,7 +69,7 @@ const registryHash = computeRegistryHash(registry);
 const receipt = qualification(registryHash);
 qualifiedRow.status = "qualified";
 qualifiedRow.qualificationRefs = [sha(Buffer.from(canonical(receipt)))];
-const context = { registry, qualifications: [receipt], engineCommit, profileId: "p00-profile" };
+const context = { registry, qualifications: [receipt], engineCommit, profileId: "p00-profile", qualificationInputsHash };
 const snapshot = buildCapabilitySnapshot(context);
 const serialized = JSON.parse(JSON.stringify(snapshot));
 assert.equal(validateCapabilitySnapshot(serialized, context), true);

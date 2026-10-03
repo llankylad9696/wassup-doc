@@ -11,6 +11,7 @@ import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {validateChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {proposeChannelProfile, approveChannelProfileFile} from "./channel_profile.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {QUALIFICATION_INPUT_PATHS} from "./lib/qualification_identity.mjs";
 
 const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const temporaryRoot = makeTestTempDir("channel-profile-cli-");
@@ -33,6 +34,18 @@ try {
   fs.mkdirSync(path.join(engineFixture, "build/config"), {recursive: true});
   fs.copyFileSync(path.join(engineRoot, "build/config/treatment_registry.json"), path.join(engineFixture, "build/config/treatment_registry.json"));
   fs.copyFileSync(path.join(engineRoot, "build/config/channel_profiles.json"), path.join(engineFixture, "build/config/channel_profiles.json"));
+  for (const relative of QUALIFICATION_INPUT_PATHS) {
+    if (relative === "build/treatments/**") continue;
+    const source = path.join(engineRoot, ...relative.split("/"));
+    const destination = path.join(engineFixture, ...relative.split("/"));
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(source, destination);
+  }
+  fs.cpSync(path.join(engineRoot, "build/treatments"), path.join(engineFixture, "build/treatments"), {recursive: true});
+  const fixtureRegistryPath = path.join(engineFixture, "build/config/treatment_registry.json");
+  const fixtureRegistry = JSON.parse(fs.readFileSync(fixtureRegistryPath, "utf8"));
+  for (const treatment of fixtureRegistry.treatments) treatment.requiredDataKinds = [];
+  writeJson(fixtureRegistryPath, fixtureRegistry);
 
   const nicheRoot = path.join(channelRoot, "research/channels/engineering-megaprojects");
   writeJson(path.join(channelRoot, "build/intelligence/channel_profile.json"), {channel_id: "titanic-works", niche_id: "engineering-megaprojects", channel_name: "Titanic Works", look_hints: {palette: {ink: "#071A2B"}}});
@@ -55,7 +68,7 @@ try {
   assert(proposal.visualSignature.essentialRules.some(row => row.candidateTreatmentIds.includes("object-3d")), "unqualified essential remains in the proposal");
 
   const registry = JSON.parse(fs.readFileSync(path.join(engineFixture, "build/config/treatment_registry.json"), "utf8"));
-  const snapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "titanic-works"});
+  const snapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: "f".repeat(64)});
   const evidenceSources = [
     {sourceRefId: "source-a", kind: "metadata", uri: "urn:channel-note:a", title: "A", publisher: "Fixture", accessedAt: now.toISOString()},
     {sourceRefId: "source-b", kind: "metadata", uri: "urn:channel-note:b", title: "B", publisher: "Fixture", accessedAt: now.toISOString()},

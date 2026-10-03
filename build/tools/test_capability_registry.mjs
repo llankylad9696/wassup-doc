@@ -13,6 +13,7 @@ import { validateTreatmentRegistry as validateLegacyTreatmentRegistry } from "./
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const engineCommit = "1".repeat(40);
+const qualificationInputsHash = "f".repeat(64);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const canonical = value => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -49,6 +50,7 @@ function qualification({ registryHash, treatmentId = "qualified", verdict = "PAS
     treatmentId,
     registryHash,
     engineCommit,
+    qualificationInputsHash,
     fixtureId: "fixture-qualified",
     inputManifestHash: sha(Buffer.from("input-manifest")),
     renderHash: sha(Buffer.from("render")),
@@ -84,7 +86,7 @@ function qualifiedContext() {
   const receipt = qualification({ registryHash });
   qualified.status = "qualified";
   qualified.qualificationRefs = [receiptRef(receipt)];
-  const context = { registry, qualifications: [receipt], engineCommit, profileId: "test-profile" };
+  const context = { registry, qualifications: [receipt], engineCommit, profileId: "test-profile", qualificationInputsHash };
   assert.equal(computeRegistryHash(registry), registryHash, "lifecycle status and receipt refs do not alter the treatment definition hash");
   return { context, receipt, registryHash };
 }
@@ -156,7 +158,7 @@ assert.doesNotThrow(() => assertTreatmentAvailable(snapshot, "qualified", contex
 assert.equal(validateCapabilitySnapshot(snapshot, context), true);
 
 const enabledRegistry = { schemaVersion: 1, treatments: [treatment("enabled")] };
-const enabledContext = { registry: enabledRegistry, qualifications: [], engineCommit, profileId: "test-profile" };
+const enabledContext = { registry: enabledRegistry, qualifications: [], engineCommit, profileId: "test-profile", qualificationInputsHash };
 const enabledSnapshot = buildCapabilitySnapshot(enabledContext);
 assert.equal(enabledSnapshot.treatments[0].status, "enabled");
 expectCode("CAPABILITY_UNAVAILABLE", () => assertTreatmentAvailable(enabledSnapshot, "enabled", enabledContext));

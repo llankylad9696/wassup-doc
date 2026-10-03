@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
+import { qualificationInputsHash } from "./lib/qualification_identity.mjs";
 import { validateTreatmentRegistry } from "./lib/treatment_registry.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,13 +33,17 @@ function fileHash(file) {
 }
 
 function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatmentSummary, catalogSummary }) {
+  const currentInputsHash = qualificationInputsHash(root);
+  const summaryCommitIsCurrent = summary => summary?.engineCommit === engineCommit ||
+    (typeof summary?.engineCommit === "string" && COMMIT.test(summary.engineCommit) &&
+      qualificationInputsHash(root, {commit: summary.engineCommit}) === currentInputsHash);
   const treatmentProducer = fileHash(path.join(root, "build/tools/render_treatment_fixture.mjs"));
   const catalogProducer = fileHash(path.join(root, "build/tools/render_catalog_adopted_fixture.mjs"));
   if (!treatmentSummary || treatmentSummary.schemaVersion !== TREATMENT_FIXTURE_SCHEMA || treatmentSummary.pixelOnly !== false) {
     throw new Error("treatment fixture summary is missing, stale, or pixel-only");
   }
   if (treatmentSummary.registryHash !== registryHash || treatmentSummary.producerHash !== treatmentProducer ||
-      treatmentSummary.engineCommit !== engineCommit ||
+      !summaryCommitIsCurrent(treatmentSummary) ||
       !validHash(treatmentSummary.fixtureManifestHash) || typeof treatmentSummary.fixtureId !== "string" || !treatmentSummary.fixtureId.trim() ||
       treatmentSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
       !validTimestamp(treatmentSummary.generatedAt) || !Array.isArray(treatmentSummary.results) ||
@@ -51,7 +56,7 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
   if (!catalogSummary || catalogSummary.schemaVersion !== 1 || !["passed", "failed"].includes(catalogSummary.status) ||
       catalogSummary.pixelsPassed !== true ||
       catalogSummary.registryHash !== registryHash || catalogSummary.producerHash !== catalogProducer ||
-      catalogSummary.engineCommit !== engineCommit ||
+      !summaryCommitIsCurrent(catalogSummary) ||
       catalogSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
       !validTimestamp(catalogSummary.createdAt) || !Array.isArray(catalogSummary.results) ||
       !Number.isInteger(catalogSummary.itemCount) || catalogSummary.itemCount !== catalogSummary.results.length ||
@@ -201,7 +206,7 @@ function buildBlockedDisposition({ root, treatment, registryHash, engineCommit, 
   return receipt;
 }
 
-function buildQualification({ treatment, registryHash, engineCommit, treatmentSummary, catalogSummary, outputProbe, evidenceHashes, facts }) {
+function buildQualification({ treatment, registryHash, engineCommit, qualificationInputsHash: inputsHash, treatmentSummary, catalogSummary, outputProbe, evidenceHashes, facts }) {
   const sourceSummaryHash = facts.catalogAdopted ? evidenceHashes.catalogSummaryHash : evidenceHashes.treatmentSummaryHash;
   const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: sourceSummaryHash, rows: facts.rows})];
   const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: sourceSummaryHash, review: facts.semanticRow})];
@@ -215,6 +220,7 @@ function buildQualification({ treatment, registryHash, engineCommit, treatmentSu
     treatmentId: treatment.id,
     registryHash,
     engineCommit,
+    qualificationInputsHash: inputsHash,
     fixtureId: treatmentSummary.fixtureId,
     inputManifestHash: treatmentSummary.fixtureManifestHash,
     renderHash,
@@ -241,7 +247,7 @@ function buildQualification({ treatment, registryHash, engineCommit, treatmentSu
     verdict: "PASS",
     qualifiedAt: catalogSummary.createdAt,
   };
-  validateTreatmentQualification(receipt, {treatmentId: treatment.id, registryHash, engineCommit});
+  validateTreatmentQualification(receipt, {treatmentId: treatment.id, registryHash, qualificationInputsHash: inputsHash});
   return receipt;
 }
 
@@ -251,6 +257,7 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry: 
   if (validationErrors.length) throw new Error(`treatment registry is invalid: ${validationErrors.join("; ")}`);
   if (typeof engineCommit !== "string" || !COMMIT.test(engineCommit)) throw new Error("engineCommit must be a git commit hash");
   const registryHash = computeRegistryHash(registry);
+  const inputsHash = qualificationInputsHash(root);
   assertCurrentSummaryIdentity({root, registryHash, engineCommit, treatmentSummary, catalogSummary});
 
   const evidenceHashes = {
@@ -272,7 +279,7 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry: 
       treatment.status = "deprecated";
       treatment.qualificationRefs = [];
     } else if (facts.reasons.length === 0) {
-      receipt = buildQualification({treatment, registryHash, engineCommit, treatmentSummary, catalogSummary, outputProbe: normalizedProbe, evidenceHashes, facts});
+      receipt = buildQualification({treatment, registryHash, engineCommit, qualificationInputsHash: inputsHash, treatmentSummary, catalogSummary, outputProbe: normalizedProbe, evidenceHashes, facts});
       verdict = "PASS";
       treatment.status = "qualified";
       treatment.qualificationRefs = [hashObject(receipt)];
@@ -283,15 +290,16 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry: 
       treatment.status = "blocked";
       treatment.qualificationRefs = [];
     }
-    const receiptPath = `plan/orders/W283/receipts/${treatment.id}.json`;
+    const receiptPath = `build/qualification/treatments/receipts/${treatment.id}.json`;
     const bytes = `${JSON.stringify(receipt, null, 2)}\n`;
     receiptFiles.set(receiptPath, bytes);
-    indexRows.push({treatmentId: treatment.id, family: treatment.family || treatment.qaProfile, receiptPath, receiptHash: sha256(Buffer.from(bytes)), verdict});
+    indexRows.push({treatmentId: treatment.id, family: treatment.family || treatment.qaProfile, receiptPath, receiptHash: hashObject(receipt), verdict});
   }
   const index = {
     schemaVersion: "TreatmentQualificationIndexV1",
     registryHash,
     engineCommit,
+    qualificationInputsHash: inputsHash,
     treatmentCount: indexRows.length,
     treatments: indexRows,
   };
@@ -309,7 +317,7 @@ function writePublication(root, publication) {
   const transactionId = `${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
   const pending = [];
   try {
-    const receiptDirectory = path.join(root, "plan/orders/W283/receipts");
+    const receiptDirectory = path.join(root, "build/qualification/treatments/receipts");
     for (const [relative, bytes] of publication.receiptFiles) {
       const target = path.join(root, ...relative.split("/"));
       const temp = `${target}.w313-${transactionId}.tmp`;
@@ -318,7 +326,7 @@ function writePublication(root, publication) {
       pending.push({temp, target});
     }
     pending.push(writeJsonTemp(path.join(root, "build/config/treatment_registry.json"), publication.registry, transactionId));
-    pending.push(writeJsonTemp(path.join(root, "plan/orders/W283/qualification_index.json"), publication.index, transactionId));
+    pending.push(writeJsonTemp(path.join(root, "build/qualification/treatments/index.json"), publication.index, transactionId));
     for (const row of pending) fs.renameSync(row.temp, row.target);
   } catch (error) {
     for (const row of pending) { try { fs.rmSync(row.temp, {force: true}); } catch {} }

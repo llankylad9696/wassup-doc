@@ -4,11 +4,12 @@
   "title": "TreatmentQualificationIndexV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "registryHash", "engineCommit", "treatmentCount", "treatments"],
+  "required": ["schemaVersion", "registryHash", "engineCommit", "qualificationInputsHash", "treatmentCount", "treatments"],
   "properties": {
     "schemaVersion": { "const": "TreatmentQualificationIndexV1" },
     "registryHash": { "$ref": "#/$defs/hash" },
     "engineCommit": { "$ref": "#/$defs/commit" },
+    "qualificationInputsHash": { "$ref": "#/$defs/hash" },
     "treatmentCount": { "type": "integer", "minimum": 1 },
     "treatments": {
       "type": "array",
@@ -27,7 +28,7 @@
       "properties": {
         "treatmentId": { "type": "string", "minLength": 1 },
         "family": { "type": "string", "minLength": 1 },
-        "receiptPath": { "type": "string", "pattern": "^plan/orders/W283/receipts/[a-z0-9-]+\\.json$" },
+        "receiptPath": { "type": "string", "pattern": "^build/qualification/treatments/receipts/[a-z0-9-]+\\.json$" },
         "receiptHash": { "$ref": "#/$defs/hash" },
         "verdict": { "enum": ["PASS", "FAIL", "BLOCKED", "DEPRECATED"] }
       }

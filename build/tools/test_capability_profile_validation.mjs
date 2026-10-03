@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { assertTreatmentAvailable, buildCapabilitySnapshot, computeRegistryHash } from "./lib/capability_registry.mjs";
 
 const engineCommit = "1".repeat(40);
+const qualificationInputsHash = "f".repeat(64);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const canonical = value => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -50,6 +51,7 @@ const receipt = {
   treatmentId: "qualified",
   registryHash,
   engineCommit,
+  qualificationInputsHash,
   fixtureId: "profile-fixture",
   inputManifestHash: sha(Buffer.from("input")),
   renderHash: sha(Buffer.from("render")),
@@ -67,7 +69,7 @@ const receipt = {
 };
 qualified.status = "qualified";
 qualified.qualificationRefs = [sha(Buffer.from(canonical(receipt)))];
-const context = { registry, qualifications: [receipt], engineCommit, profileId: "profile-test" };
+const context = { registry, qualifications: [receipt], engineCommit, profileId: "profile-test", qualificationInputsHash };
 const snapshot = buildCapabilitySnapshot(context);
 
 function assertEssentialTreatments(treatmentIds) {
