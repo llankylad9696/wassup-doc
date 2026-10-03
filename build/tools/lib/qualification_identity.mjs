@@ -10,7 +10,6 @@ export const QUALIFICATION_INPUT_PATHS = Object.freeze([
   "build/tools/render_catalog_adopted_fixture.mjs",
   "build/tools/lib/treatment_qa_review.mjs",
   "build/tools/lib/treatment_registry.mjs",
-  "build/tools/lib/capability_registry.mjs",
   "build/config/treatment_qa_profiles.json",
   "hyperframes.lock.json",
   "package-lock.json",
