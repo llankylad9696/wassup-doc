@@ -11,6 +11,7 @@ import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
+import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
 import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -143,11 +144,16 @@ export async function buildCatalogAdoptedFixtureComposition() {
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
+  const qaProfilesPath = path.join(ROOT, "build/config/treatment_qa_profiles.json");
+  const qaProfilesDoc = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
+  const qaProfilesHash = sha(fs.readFileSync(qaProfilesPath));
   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
   const rows = [], css = [], timelines = [], clips = [];
   for (const [index, item] of approved.items.entries()) {
     const treatment = registry.treatments.find(row => row.id === item.id);
     if (!treatment) throw new Error(`fixture: missing treatment registry row ${item.id}`);
+    const qaProfile = qaProfilesDoc.profiles?.[treatment.qaProfile];
+    if (!qaProfile || !Array.isArray(qaProfile.checks) || !qaProfile.checks.length) throw new Error(`fixture: missing treatment QA profile ${treatment.qaProfile} for ${item.id}`);
     const loaded = await loadTreatmentRenderer(ROOT, treatment);
     const beat = { id: `${FIXTURE_EPISODE.toLowerCase()}-w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
     const params = fixturePayload(item.id, item.family, sourceSha);
@@ -165,6 +171,9 @@ export async function buildCatalogAdoptedFixtureComposition() {
     rows.push({
       id: item.id,
       family: item.family,
+      qaProfile: treatment.qaProfile,
+      qaChecks: qaProfile.checks,
+      completenessFrame: qaProfile.completenessFrame || "all",
       startSec: start,
       durationSec: DURATION,
       ...(item.id === "fade-through" ? { sampleOffsetSec: Math.ceil((Number(params.seam.transitionWindowSec) / 2) * FPS) / FPS } : {}),
@@ -180,12 +189,37 @@ export async function buildCatalogAdoptedFixtureComposition() {
   const total = approved.items.length * DURATION;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   write(path.join(PROJECT, "index.html"), html);
-  return { rows, total, registryHash };
+  return { rows, total, registryHash, qaProfilesHash };
 }
 
 function extractFrame(video, time, out) {
   const result = spawnSync(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-ss", String(time), "-i", video, "-frames:v", "1", "-y", out], { encoding: "utf8", timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
   if (result.status !== 0 || !fs.existsSync(out)) throw new Error(`fixture frame extraction failed at ${time}s: ${result.stderr || result.error?.message || "no output"}`);
+}
+
+async function makeSemanticContactSheet(row, video) {
+  const samples = [
+    {label: "10%", fraction: .1},
+    {label: "50%", fraction: .5},
+    {label: "90%", fraction: .9},
+  ];
+  const composite = [];
+  for (const [index, sample] of samples.entries()) {
+    const time = row.startSec + row.durationSec * sample.fraction;
+    const frame = path.join(FRAME_DIR, `${row.id}-${sample.label.replace("%", "")}.png`);
+    extractFrame(video, time, frame);
+    composite.push({input: await sharp(frame).resize(480, 270, {fit: "cover"}).png().toBuffer(), left: index * 480, top: 40});
+    const header = Buffer.from(`<svg width="480" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#071A2B"/><text x="18" y="28" fill="#fff" font-family="Arial" font-size="22" font-weight="700">${sample.label}</text></svg>`);
+    composite.push({input: header, left: index * 480, top: 0});
+    sample.timeSec = time;
+    sample.frameSha256 = sha(fs.readFileSync(frame));
+  }
+  const output = path.join(CONTACT_DIR, `${row.id}.jpg`);
+  await sharp({create: {width: 1440, height: 310, channels: 3, background: "#071A2B"}})
+    .composite(composite)
+    .jpeg({quality: 62, mozjpeg: true})
+    .toFile(output);
+  return {file: output, samples};
 }
 
 async function frameVariance(file) {
@@ -199,23 +233,43 @@ export async function buildAndRenderCatalogAdoptedFixture() {
   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
   const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
   const results = [];
+  const reviewInputs = [];
   for (const row of built.rows) {
     const raw = path.join(FRAME_DIR, `${row.id}.png`);
     const sampleOffset = Number.isFinite(row.sampleOffsetSec) ? row.sampleOffsetSec : row.id === "count-up" ? DURATION - .1 : row.id === "number-wheel" ? DURATION - 1 : ["bar-chart-race", "scroll-camera-story", "us-map-flow"].includes(row.id) ? DURATION * .75 : DURATION / 2;
     const time = row.startSec + sampleOffset;
     extractFrame(video, time, raw);
-    const contact = path.join(CONTACT_DIR, `${row.id}.jpg`);
-    await sharp(raw).resize(480, 270, { fit: "cover" }).jpeg({ quality: 65, mozjpeg: true }).toFile(contact);
-    const variance = await frameVariance(contact);
-    const stat = fs.statSync(contact);
+    const pixelSample = path.join(FRAME_DIR, `${row.id}-pixel-sample.jpg`);
+    await sharp(raw).resize(480, 270, {fit: "cover"}).jpeg({quality: 65, mozjpeg: true}).toFile(pixelSample);
+    const variance = await frameVariance(pixelSample);
+    const sheet = await makeSemanticContactSheet(row, video);
+    const stat = fs.statSync(sheet.file);
     // This restrained grid card is text and hairline rules only, so its nonblank floor is calibrated to the actual 480px sample.
     const nonBlankFloor = row.id === "swiss-grid" ? 4.5 : 5;
-    results.push({ ...row, sampleTimeSec: time, lumaVariance: Number(variance.toFixed(2)), nonBlankFloor, contactSheet: path.relative(ROOT, contact).replaceAll("\\", "/"), contactSha256: sha(fs.readFileSync(contact)), contactBytes: stat.size, rendered: variance >= nonBlankFloor && stat.size < 180_000 });
+    const result = { ...row, sampleTimeSec: time, lumaVariance: Number(variance.toFixed(2)), nonBlankFloor, contactSheet: path.relative(ROOT, sheet.file).replaceAll("\\", "/"), contactSha256: sha(fs.readFileSync(sheet.file)), contactBytes: stat.size, contactFrameSamples: sheet.samples, rendered: variance >= nonBlankFloor && stat.size < 180_000 };
+    results.push(result);
+    reviewInputs.push({row, result, sheet});
   }
+  const s27Rows = [];
+  for (const input of reviewInputs) {
+    s27Rows.push(await reviewTreatmentContactSheet({
+      root: ROOT,
+      episode: FIXTURE_EPISODE,
+      treatmentId: input.row.id,
+      qaProfile: input.row.qaProfile,
+      profile: {checks: input.row.qaChecks, completenessFrame: input.row.completenessFrame},
+      contactSheetFile: input.sheet.file,
+      contactSheetRelative: input.result.contactSheet,
+      contactSheetSha256: input.result.contactSha256,
+      qaProfileSha256: built.qaProfilesHash,
+    }));
+  }
+  const s27 = {status: s27Rows.every(row => row.passed) ? "passed" : s27Rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, rows: s27Rows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
-  const summary = { schemaVersion: 1, status: results.length === 46 && results.every(row => row.rendered) ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, results, createdAt: new Date().toISOString() };
+  const pixelsPassed = results.length === 46 && results.every(row => row.rendered);
+  const summary = { schemaVersion: 1, status: pixelsPassed && s27.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, s27, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
-  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: ${results.filter(row => !row.rendered).map(row => row.id).join(", ")}`);
+  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; S27=${s27Rows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
   return summary;
 }
 

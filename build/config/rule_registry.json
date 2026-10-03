@@ -2425,9 +2425,19 @@
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_qa_profiles.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
+          "kind": "validator",
+          "file": "build/tools/audit_semantic_frames_core.mjs",
+          "symbol": "readTreatmentQaProfiles"
+        },
+        {
           "kind": "gate",
           "file": "build/tools/lib/gate_integrity.mjs",
           "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_qa_profiles.mjs",
+          "symbol": "references missing QA profile"
         },
         {
           "kind": "test",

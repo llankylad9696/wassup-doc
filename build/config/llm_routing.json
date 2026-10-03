@@ -389,11 +389,14 @@
       "provider": "gemini",
       "model": "gemma-4-31b-it",
       "fallbackModels": [
-        "gemma-4-26b-a4b-it"
+        "gemma-4-26b-a4b-it",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite"
       ],
       "requiresVision": true,
-      "maxTokens": 1500,
-      "mayAccept": false
+      "maxTokens": 4000,
+      "mayAccept": false,
+      "allowModelFallback": true
     },
     "snapshot-smoke-review": {
       "provider": "gemini",

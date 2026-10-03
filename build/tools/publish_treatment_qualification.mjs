@@ -40,6 +40,7 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
   if (treatmentSummary.registryHash !== registryHash || treatmentSummary.producerHash !== treatmentProducer ||
       treatmentSummary.engineCommit !== engineCommit ||
       !validHash(treatmentSummary.fixtureManifestHash) || typeof treatmentSummary.fixtureId !== "string" || !treatmentSummary.fixtureId.trim() ||
+      treatmentSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
       !validTimestamp(treatmentSummary.generatedAt) || !Array.isArray(treatmentSummary.results) ||
       !treatmentSummary.pixelTreatmentPassed || typeof treatmentSummary.pixelTreatmentPassed !== "object" ||
       !Array.isArray(treatmentSummary.s27?.rows)) {
@@ -48,10 +49,31 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
   if (!catalogSummary || catalogSummary.schemaVersion !== 1 || catalogSummary.status !== "passed" ||
       catalogSummary.registryHash !== registryHash || catalogSummary.producerHash !== catalogProducer ||
       catalogSummary.engineCommit !== engineCommit ||
+      catalogSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
       !validTimestamp(catalogSummary.createdAt) || !Array.isArray(catalogSummary.results) ||
       !Number.isInteger(catalogSummary.itemCount) || catalogSummary.itemCount !== catalogSummary.results.length ||
-      !catalogSummary.results.length || catalogSummary.results.some(row => row?.rendered !== true)) {
+      catalogSummary.itemCount !== 46 || !catalogSummary.results.length || catalogSummary.results.some(row => row?.rendered !== true)) {
     throw new Error("catalog-adopted fixture summary identity or render evidence is incomplete or stale");
+  }
+  const catalogIds = catalogSummary.results.map(row => String(row?.id || ""));
+  const catalogReviews = Array.isArray(catalogSummary.s27?.rows) ? catalogSummary.s27.rows : [];
+  const reviewIds = catalogReviews.map(row => String(row?.treatmentId || ""));
+  if (catalogSummary.s27?.status !== "passed" || catalogSummary.s27?.task !== "semantic-frame-review" || catalogSummary.s27?.mayAccept !== false ||
+      catalogReviews.length !== catalogSummary.itemCount || new Set(catalogIds).size !== catalogIds.length || new Set(reviewIds).size !== reviewIds.length ||
+      [...catalogIds].sort().join("\n") !== [...reviewIds].sort().join("\n") || catalogSummary.s27.rows.some(row =>
+        row?.verdict !== "PASS" || row?.passed !== true || row?.mayAccept !== false || !validHash(row?.contactSheetSha256) ||
+        !validHash(row?.reviewInputSha256) || !row?.authoredBy?.model || row?.authoredBy?.provider !== "gemini")) {
+    throw new Error("catalog-adopted fixture summary lacks complete, independent S27 review rows");
+  }
+  const reviewsByTreatment = new Map(catalogReviews.map(row => [row.treatmentId, row]));
+  for (const result of catalogSummary.results) {
+    const review = reviewsByTreatment.get(result.id);
+    const samples = Array.isArray(result.contactFrameSamples) ? result.contactFrameSamples.map(row => row.label) : [];
+    if (!validHash(result.contactSha256) || review.contactSheetSha256 !== result.contactSha256 ||
+        result.qaProfile !== review.qaProfile || !Array.isArray(result.qaChecks) || !result.qaChecks.length ||
+        samples.join(",") !== "10%,50%,90%") {
+      throw new Error(`catalog-adopted fixture summary for ${result.id} is not bound to its QA profile/contact sheet`);
+    }
   }
   const render = catalogSummary.render;
   if (!render || render.gpu !== true || !validHash(render.sha256) || typeof render.outputFile !== "string" || !render.outputFile.trim()) {
@@ -130,17 +152,24 @@ function summaryRowsFor(summary, treatmentId) {
   return summary.results.filter(row => row?.treatmentId === treatmentId && row.componentFixture !== true);
 }
 
-function blockedReasons({ treatmentId, treatmentSummary, outputProbe }) {
+function blockedReasons({ treatmentId, treatmentSummary, catalogSummary, outputProbe }) {
   const reasons = [];
-  const rows = summaryRowsFor(treatmentSummary, treatmentId);
-  const pixelPassed = treatmentSummary.pixelTreatmentPassed[treatmentId] === true && rows.length > 0 &&
-    rows.every(row => row.passed === true && Array.isArray(row.samples) && ["10%", "50%", "90%"].every(sample => row.samples.includes(sample)) &&
-      row.checks && Object.keys(row.checks).length > 0 && Object.values(row.checks).every(value => value === true));
-  if (!pixelPassed || treatmentSummary.treatmentPassed?.[treatmentId] !== true) reasons.push("PIXEL_CHECKS_FAILED_OR_MISSING");
-  const semanticRows = treatmentSummary.s27.rows.filter(row => row?.treatmentId === treatmentId);
+  const catalogRows = catalogSummary.results.filter(row => row?.id === treatmentId);
+  const isCatalogAdopted = catalogRows.length > 0;
+  const rows = isCatalogAdopted ? catalogRows : summaryRowsFor(treatmentSummary, treatmentId);
+  const pixelPassed = isCatalogAdopted
+    ? catalogRows.length === 1 && catalogSummary.pixelsPassed === true && catalogRows[0].rendered === true &&
+      Array.isArray(catalogRows[0].contactFrameSamples) && ["10%", "50%", "90%"].every(sample => catalogRows[0].contactFrameSamples.some(row => row.label === sample))
+    : treatmentSummary.pixelTreatmentPassed[treatmentId] === true && rows.length > 0 &&
+      rows.every(row => row.passed === true && Array.isArray(row.samples) && ["10%", "50%", "90%"].every(sample => row.samples.includes(sample)) &&
+        row.checks && Object.keys(row.checks).length > 0 && Object.values(row.checks).every(value => value === true));
+  if (!pixelPassed || (!isCatalogAdopted && treatmentSummary.treatmentPassed?.[treatmentId] !== true)) reasons.push("PIXEL_CHECKS_FAILED_OR_MISSING");
+  const semanticRows = isCatalogAdopted
+    ? catalogSummary.s27.rows.filter(row => row?.treatmentId === treatmentId)
+    : treatmentSummary.s27.rows.filter(row => row?.treatmentId === treatmentId);
   if (semanticRows.length !== 1 || semanticRows[0].passed !== true || semanticRows[0].verdict !== "PASS") reasons.push("S27_SEMANTIC_REVIEW_FAILED_OR_MISSING");
   if (!outputProbe?.passed) reasons.push(outputProbe?.code || "OUTPUT_PROBE_UNAVAILABLE");
-  return { reasons, rows, semanticRow: semanticRows[0] || null, pixelPassed };
+  return { reasons, rows, semanticRow: semanticRows[0] || null, pixelPassed, catalogAdopted: isCatalogAdopted };
 }
 
 function buildBlockedDisposition({ root, treatment, registryHash, engineCommit, fixtureId, fixtureManifestHash, reason, verdict = "BLOCKED" }) {
@@ -167,8 +196,9 @@ function buildBlockedDisposition({ root, treatment, registryHash, engineCommit, 
 }
 
 function buildQualification({ treatment, registryHash, engineCommit, treatmentSummary, catalogSummary, outputProbe, evidenceHashes, facts }) {
-  const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: evidenceHashes.treatmentSummaryHash, rows: facts.rows})];
-  const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: evidenceHashes.treatmentSummaryHash, review: facts.semanticRow})];
+  const sourceSummaryHash = facts.catalogAdopted ? evidenceHashes.catalogSummaryHash : evidenceHashes.treatmentSummaryHash;
+  const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: sourceSummaryHash, rows: facts.rows})];
+  const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: sourceSummaryHash, review: facts.semanticRow})];
   const probeRef = outputProbe.evidenceRefs?.[0] || hashObject({kind: "catalog-output-probe", summaryHash: evidenceHashes.catalogSummaryHash, renderHash: catalogSummary.render.sha256});
   const renderHash = hashObject({treatmentId: treatment.id, treatmentSummaryHash: evidenceHashes.treatmentSummaryHash, catalogRenderHash: catalogSummary.render.sha256, pixelRefs, semanticRefs, probeRef});
   const elapsedMs = Number(catalogSummary.render.elapsedSeconds) * 1000;
@@ -226,7 +256,7 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry: 
   const receiptFiles = new Map();
   for (const treatment of [...registry.treatments].sort((left, right) => left.id.localeCompare(right.id))) {
     if (!/^[a-z0-9-]+$/.test(treatment.id)) throw new Error(`unsupported treatment id for qualification receipt path: ${treatment.id}`);
-    const facts = blockedReasons({treatmentId: treatment.id, treatmentSummary, outputProbe: normalizedProbe});
+    const facts = blockedReasons({treatmentId: treatment.id, treatmentSummary, catalogSummary, outputProbe: normalizedProbe});
     if (treatment.requiredDataKinds === null || treatment.rendererDependencies === null) facts.reasons.push("CAPABILITY_METADATA_UNDECLARED");
     const originalStatus = treatment.status;
     let receipt, verdict;

@@ -1,6 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import fs from "node:fs";
 import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
+import {classifyLlmError,geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
 const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
 const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
 const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
@@ -15,6 +16,15 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
 const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal(paused.pausedAtCheckpoint,true); assert.equal(checkpointReason,"opus-unavailable");
 assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
 const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
+const semantic=routing.tasks["semantic-frame-review"];
+assert.equal(semantic.maxTokens,4000,"semantic frame reviews begin with exactly four thousand output tokens");
+assert.deepEqual(semantic.fallbackModels,["gemma-4-26b-a4b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"semantic frame fallback tiers preserve the approved order");
+assert.equal(semantic.allowModelFallback,true);
+assert.equal(semantic.mayAccept,false);
+assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),6068,"the truncation retry doubles output until the model ceiling requires retaining thirty-five percent headroom");
+for (const model of semantic.fallbackModels) assert.equal(routing.geminiModelLimits[model].maxOutputTokens,8192,`${model} declares its output ceiling`);
+assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,maxPhysicalAttempts:8,continueAfterTransportPair:true,retrySameKeyTransport:false},"semantic reviews rotate to a second key before the next model tier");
+assert.equal(classifyLlmError({status:500}),"provider-error","all 5xx responses use the retryable provider-error path");
 // The authority exclusivity declaration is governance metadata, not a production model route.
 const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
 assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes))); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)));

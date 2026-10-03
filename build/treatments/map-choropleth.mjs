@@ -5,6 +5,13 @@ import {
 } from "./map-common.mjs";
 
 export const TREATMENT_ID = "map-choropleth";
+function regionFillExpression(params, theme, low, high) {
+  const values = params.regions.flatMap((row) => [String(row.id), Number(row.value)]);
+  const valueByRegion = ["match", ["to-string", ["get", params.regionIdProperty]], ...values, null];
+  if (low === high) return theme.accent;
+  return ["interpolate", ["linear"], ["to-number", valueByRegion, low], low, theme.land, (low + high) / 2, theme.accent, high, theme.accent2];
+}
+
 export const PARAMS_SCHEMA = {
   type: "object",
   required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "regionsGeoJsonFile", "regionsGeoJsonSha256", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
@@ -90,8 +97,9 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
     `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
     `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
   const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
+  const runtimeParams = {...params, __regionValueFillExpression: regionFillExpression(params, theme, low, high)};
   const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="choropleth-legend"]`)},{opacity:0,x:42},{opacity:1,x:0,duration:${Math.min(.5, duration * .18).toFixed(4)},ease:"power3.out"},t0+${Math.min(.18, duration * .08).toFixed(4)});` + sorted.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="legend-row"][data-index="${index}"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34 + index * .07, Math.max(0, duration - reveal)).toFixed(4)});`).join("") +
-    mapRuntimeTimeline({ selector, rootId, mode: "choropleth", duration, params, theme });
+    mapRuntimeTimeline({ selector, rootId, mode: "choropleth", duration, params: runtimeParams, theme });
   return {
     html,
     css: baseMapCss({ selector, theme, width: size.width, height: size.height }) + extraCss,

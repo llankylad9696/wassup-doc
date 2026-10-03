@@ -101,10 +101,11 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
     ...(params.waypoints || []).map((row) => ({ coordinate: params.coordinates[row.index], label: row.label, kind: "waypoint" })),
     { coordinate: params.coordinates.at(-1), label: params.endLabel, kind: "end" },
   ];
-  const body = labels.map((row, index) => `<div data-role="map-waypoint" data-kind="${row.kind}" data-coordinate="${escapeHtml(JSON.stringify(row.coordinate))}" data-index="${index}">${escapeHtml(row.label)}</div>`).join("");
+  const leaders = `<svg data-role="map-route-label-leaders" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" aria-hidden="true">${labels.map((_, index) => `<line data-role="map-route-label-leader" data-index="${index}" x1="0" y1="0" x2="0" y2="0"/>`).join("")}</svg>`;
+  const body = leaders + labels.map((row, index) => `<div data-role="map-waypoint" data-kind="${row.kind}" data-coordinate="${escapeHtml(JSON.stringify(row.coordinate))}" data-index="${index}">${escapeHtml(row.label)}</div>`).join("");
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
   const reveal = Math.min(.42, Math.max(.01, duration * .14), duration * .45);
-  const timeline = labels.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-waypoint"][data-index="${index}"]`)},{opacity:0,scale:.85},{opacity:1,scale:1,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(duration * .12 + index * .08, Math.max(0, duration - reveal)).toFixed(4)});`).join("") +
+  const timeline = labels.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-waypoint"][data-index="${index}"]`)},{opacity:1,scale:.85},{opacity:1,scale:1,duration:${reveal.toFixed(4)},ease:"power3.out"},t0);`).join("") +
     mapRuntimeTimeline({ selector, rootId, mode: "route", duration, params, theme });
   return {
     html,

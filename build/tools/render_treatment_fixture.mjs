@@ -29,6 +29,7 @@ import {
   treatmentVendorHead,
 } from "./lib/treatment_registry.mjs";
 import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
+import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
@@ -705,6 +706,38 @@ export async function probeFixtureMapInitialization() {
   }
 }
 
+function routePointRectDistance(point, box) {
+  return Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
+}
+
+function routePointSegmentDistance(point, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
+  if (!length) return Math.hypot(point[0] - a[0], point[1] - a[1]);
+  const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length));
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
+}
+
+function routeSegmentsIntersect(a, b, c, d) {
+  const orientation = (p, q, r) => {
+    const value = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    return Math.abs(value) < 1e-7 ? 0 : value > 0 ? 1 : -1;
+  };
+  const onSegment = (p, q, r) => r[0] >= Math.min(p[0], q[0]) - 1e-7 && r[0] <= Math.max(p[0], q[0]) + 1e-7 && r[1] >= Math.min(p[1], q[1]) - 1e-7 && r[1] <= Math.max(p[1], q[1]) + 1e-7;
+  const abC = orientation(a, b, c), abD = orientation(a, b, d), cdA = orientation(c, d, a), cdB = orientation(c, d, b);
+  return abC * abD < 0 && cdA * cdB < 0 || abC === 0 && onSegment(a, b, c) || abD === 0 && onSegment(a, b, d) || cdA === 0 && onSegment(c, d, a) || cdB === 0 && onSegment(c, d, b);
+}
+
+function routeSegmentRectDistance(a, b, box) {
+  const corners = [[box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom]];
+  if (routePointRectDistance(a, box) === 0 || routePointRectDistance(b, box) === 0 || corners.some((corner, index) => routeSegmentsIntersect(a, b, corner, corners[(index + 1) % 4]))) return 0;
+  return Math.min(routePointRectDistance(a, box), routePointRectDistance(b, box), ...corners.map(corner => routePointSegmentDistance(corner, a, b)));
+}
+
+function routeStrokeClearance(points, box, strokeWidth) {
+  if (!Array.isArray(points) || points.length < 2 || !Number.isFinite(strokeWidth) || strokeWidth < 0) return -Infinity;
+  return Math.min(...points.slice(1).map((point, index) => routeSegmentRectDistance(points[index], point, box))) - strokeWidth / 2;
+}
+
 async function collectDomEvidence(cases) {
   const browserInfo = resolveFixtureBrowser();
   if (!browserInfo) throw Object.assign(new Error("no installed Chrome for DOM fixture proof"), { classification: "missing_dependency" });
@@ -744,7 +777,7 @@ async function collectDomEvidence(cases) {
       const samples = [];
       for (const fraction of [.1, .5, .9]) {
         const time = item.startSec + item.durationSec * fraction;
-        samples.push(await page.evaluate(async ({ index, time, expected }) => {
+        const sample = await page.evaluate(async ({ index, time, expected }) => {
           const timeline = window.__timelines?.["treatment-fixture"];
           timeline?.seek(time, false);
           const pending = [];
@@ -790,12 +823,11 @@ async function collectDomEvidence(cases) {
             return{id,version:Number(node.dataset.brandComponentVersion),text:target.textContent?.trim()||"",fontSizePx:Number.parseFloat(getComputedStyle(target).fontSize),visible:visible(target),contrastRatio:ratio,box};
           });
           const routePoints = JSON.parse(mapRoot?.dataset.routeScreenLine || '[]');
-          const routeLabels = [...(mapRoot?.querySelectorAll('[data-role="map-waypoint"]') || [])].map(node => ({ kind: node.dataset.kind, text: node.textContent?.trim() || "", rect: rectInfo(node) }));
+          const routeLabels = [...(mapRoot?.querySelectorAll('[data-role="map-waypoint"]') || [])].map(node => ({ kind: node.dataset.kind, text: node.textContent?.trim() || "", visible: visible(node), rect: rectInfo(node) }));
           const routeLabelPairsClear = routeLabels.every((label, index) => routeLabels.slice(index + 1).every(other => !overlaps(label.rect, other.rect)));
           const routeGeometryValid = !mapRoot || routePoints.length >= 2;
           const mapAttributionVisible = !mapRoot || mapTextRows.some(row => row.role === "map-attribution" && row.visible && /contributors|source|natural earth/i.test(row.text));
-          const pointToRect = (point, box) => Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
-          const routeLabelClearancePx = routeLabels.map(label => routePoints.length ? Math.min(...routePoints.map(point => pointToRect(point, label.rect))) : null);
+          const routeStrokeWidthPx = Number.parseFloat(mapRoot?.dataset.routeStrokeWidthPx);
           const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
           const stillBackground = treatmentRoot?.querySelector('[data-role="background"]');
           const stillForeground = treatmentRoot?.querySelector('[data-role="foreground"]');
@@ -820,7 +852,8 @@ async function collectDomEvidence(cases) {
             mapExtractBoundarySamples: JSON.parse(mapRoot?.dataset.extractBoundarySamples || '[]'),
             mapTextRows,
             brandComponents,
-            routeLabelClearancePx,
+            routePoints,
+            routeStrokeWidthPx,
             routeLabels,
             routeLabelPairsClear,
             routeGeometryValid,
@@ -829,7 +862,9 @@ async function collectDomEvidence(cases) {
             stillBackgroundTransform: transformInfo(stillBackground),
             stillForegroundTransform: transformInfo(stillForeground),
           };
-        }, { index: item.index, time, expected: item.qa?.expectText || [] }));
+        }, { index: item.index, time, expected: item.qa?.expectText || [] });
+        sample.routeLabelClearancePx = sample.routeLabels.map(label => routeStrokeClearance(sample.routePoints, label.rect, sample.routeStrokeWidthPx));
+        samples.push(sample);
       }
       const textPresent = samples.every(sample => sample.expectedText.every(row => row.present));
       const labelVisible = item.treatmentId === "callout"
@@ -844,6 +879,7 @@ async function collectDomEvidence(cases) {
       const statNoOverlap = item.treatmentId !== "stat-callout" || !["countdown-rank", "verdict"].includes(item.variant) || samples.every(sample => sample.statLayout && !sample.statLayout.accentHitsMain && !sample.statLayout.mainHitsSecondary && (item.variant !== "countdown-rank" || !sample.statLayout.accentHitsSecondary));
       const globeEndpointsVisible = item.treatmentId !== "globe-corridor" || samples.every(sample => sample.globeMarkers.length === 2 && sample.globeMarkers.every(row => row.visible && row.rect?.left >= 0 && row.rect?.right <= 1920 && row.rect?.top >= 0 && row.rect?.bottom <= 1080));
       const routeLabelsClear = item.treatmentId !== "map-route" || samples.every(sample => sample.routeLabelClearancePx.length === sample.routeLabels.length && sample.routeLabelClearancePx.every(value => Number.isFinite(value) && value >= 16) && sample.routeLabelPairsClear);
+      const routeLabelsVisible = item.treatmentId !== "map-route" || samples.every(sample => sample.routeLabels.length > 0 && sample.routeLabels.every(label => label.visible));
       const routeGeometryValid = item.treatmentId !== "map-route" || samples.every(sample => sample.routeGeometryValid);
       const mapAttributionVisible = !item.treatmentId.startsWith("map-") || samples.every(sample => sample.mapAttributionVisible);
       const mobileMapTextLegible = !item.treatmentId.startsWith("map-") || samples.slice(1).every(sample => { const visible = sample.mapTextRows.filter(row => row.visible); return visible.length >= 2 && visible.every(row => row.text && row.fontSizePx * (390 / 1920) >= 8.5); });
@@ -855,7 +891,7 @@ async function collectDomEvidence(cases) {
         return bg && fg ? { scaleDelta: Math.abs(bg[0] - fg[0]), translationDeltaPx: Math.hypot(bg[4] - fg[4], bg[5] - fg[5]) } : null;
       });
       const parallaxSeparated = item.treatmentId !== "still-motion" || item.variant !== "parallax" || item.fixtureProvenance && parallaxMatrices.every(row => row && (row.scaleDelta >= .035 || row.translationDeltaPx >= 8));
-      rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, brandLayoutErrors, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsClear, routeGeometryValid, mapAttributionVisible, mobileMapTextLegible, brandLayoutPassed, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsClear && routeGeometryValid && mapAttributionVisible && mobileMapTextLegible && brandLayoutPassed && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
+      rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, brandLayoutErrors, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsVisible, routeLabelsClear, routeGeometryValid, mapAttributionVisible, mobileMapTextLegible, brandLayoutPassed, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsVisible && routeLabelsClear && routeGeometryValid && mapAttributionVisible && mobileMapTextLegible && brandLayoutPassed && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
     }
     return rows;
   } finally {
@@ -1146,41 +1182,25 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
 
 async function runS27FixtureReviews(contactSheets) {
   const registry = loadTreatmentRegistry(ROOT);
-  const qaProfiles = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "treatment_qa_profiles.json"), "utf8"));
-  const { runLlmTask } = await import("./lib/llm_client.mjs");
+  const qaProfilesPath = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
+  const qaProfiles = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
+  const qaProfilesSha256 = sha256(qaProfilesPath);
   const rows = [];
-  const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-  const providerMaxOutputTokens = Number(routing.mediaPayloadCaps?.gemmaTokenMath?.maxOutputTokens || routing.tasks?.["semantic-frame-review"]?.maxTokens || 0);
-  if (!(providerMaxOutputTokens > 0)) throw new Error("S27 fixture review: configured provider output capacity is missing");
   for (const [treatmentId, relative] of Object.entries(contactSheets)) {
     const treatment = registry.treatments.find(row => row.id === treatmentId);
     const profile = qaProfiles.profiles?.[treatment?.qaProfile];
-    if (!treatment || !profile?.checks?.length) {
-      rows.push({ treatmentId, qaProfile: treatment?.qaProfile || null, verdict: "FAIL", passed: false, errorClass: "qa-profile-missing" });
-      continue;
-    }
     const file = path.join(FIXTURE_ROOT, ...relative.split("/"));
-    const prompt = `You are the independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${treatment.qaProfile}\nChecks:\n${profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n")}\nThe sheet labels each variant row and shows 10%, 50%, and 90% frames. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass/fail> | verdict because: <reason>"}.`;
-    const result = await runLlmTask(ROOT, "semantic-frame-review", {
-      userText: prompt,
-      media: [{ mimeType: "image/png", base64: fs.readFileSync(file).toString("base64") }],
-      jsonMode: true,
-      episode: FIXTURE_RANGE_LABEL.split("-").at(-1),
-      transmissionPurpose: "semantic-frame-review",
-      requestedOutputTokens: 900,
-      providerMaxOutputTokens,
-    });
-    if (result?.fallback === true || result?.available === false || !result?.text) {
-      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "BLOCKED", passed: false, errorClass: result?.errorClass || "provider-error", reason: result?.reason || "S27 review unavailable", authoredBy: result?.authoredBy || null });
-      continue;
-    }
-    let parsed;
-    try { parsed = JSON.parse(result.text); } catch (error) {
-      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "FAIL", passed: false, errorClass: "invalid-json", reason: error.message, authoredBy: result.authoredBy || null });
-      continue;
-    }
-    const verdict = String(parsed.verdict || "").toUpperCase();
-    rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict, note: String(parsed.note || ""), passed: verdict === "PASS", authoredBy: result.authoredBy || null, usage: result.usage || null, cacheHit: Boolean(result.cacheHit) });
+    rows.push(await reviewTreatmentContactSheet({
+      root: ROOT,
+      episode: FIXTURE_EPISODE,
+      treatmentId,
+      qaProfile: treatment?.qaProfile || null,
+      profile,
+      contactSheetFile: file,
+      contactSheetRelative: relativeRoot(file),
+      contactSheetSha256: fs.existsSync(file) ? sha256(file) : null,
+      qaProfileSha256: qaProfilesSha256,
+    }));
   }
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
@@ -1222,6 +1242,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     schemaVersion: 5,
     fixtureId: "treatment-fixture-v5",
     fixtureManifestHash: sha256(path.join(FIXTURE_ROOT, "fixture-manifest.json")),
+    qaProfilesHash: sha256(path.join(ROOT, "build", "config", "treatment_qa_profiles.json")),
     registryHash: built.registryHash,
     producerHash: sha256(fileURLToPath(import.meta.url)),
     engineCommit: currentEngineCommit(),

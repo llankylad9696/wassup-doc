@@ -88,6 +88,9 @@ function readTreatmentQaProfiles() {
     if (!profile || !Array.isArray(profile.checks) || !profile.checks.length || profile.checks.some(check => typeof check !== "string" || !check.trim())) {
       throw new Error(`SEMANTIC QA: treatment QA profile ${id} must declare non-empty checks`);
     }
+    if (profile.completenessFrame !== undefined && profile.completenessFrame !== "final") {
+      throw new Error(`SEMANTIC QA: treatment QA profile ${id} has unsupported completenessFrame`);
+    }
   }
   return doc.profiles;
 }
@@ -110,6 +113,9 @@ function treatmentQaBindings(profiles) {
     const profileId = String(row.qaProfileId || "").trim() || null;
     if (current.profileId && profileId && current.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment QA profiles`);
     current.profileId ||= profileId;
+    const completenessFrame = profileId ? profiles[profileId]?.completenessFrame || "all" : null;
+    if (current.completenessFrame && completenessFrame && current.completenessFrame !== completenessFrame) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment completeness frames`);
+    if (completenessFrame) current.completenessFrame ||= completenessFrame;
     current.treatmentId ||= String(row.treatmentId || "").trim() || null;
     current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
     current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];

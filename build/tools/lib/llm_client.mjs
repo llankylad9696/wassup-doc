@@ -823,6 +823,26 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
   });
 }
 
+export function geminiReviewRetryPolicy(taskName) {
+  if (taskName === "semantic-frame-review") {
+    return {attemptCap: 2, maxPhysicalAttempts: 8, continueAfterTransportPair: true, retrySameKeyTransport: false};
+  }
+  if (["media-review", "media-review-structured", "media-review-strong"].includes(taskName)) {
+    return {attemptCap: 2, maxPhysicalAttempts: 4, continueAfterTransportPair: false, retrySameKeyTransport: true};
+  }
+  return {attemptCap: GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP, maxPhysicalAttempts: null, continueAfterTransportPair: false, retrySameKeyTransport: true};
+}
+
+/** Keep one truncation retry inside the model's output cap while reserving the global 35% headroom. */
+export function geminiReviewRetryMaxTokens(maxTokens, modelMaxOutputTokens) {
+  const requested = Number(maxTokens);
+  const capacity = Number(modelMaxOutputTokens);
+  if (!Number.isSafeInteger(requested) || requested < 1 || !Number.isSafeInteger(capacity) || capacity < 1) {
+    throw new TypeError("Gemini review retry requires positive integer output budgets");
+  }
+  return Math.min(2 * requested, Math.floor(capacity / 1.35));
+}
+
 /** Keep configured model order while trying the greatest predicted quota headroom first per
  * model. Recency is a deterministic tie-breaker; it no longer starves a bucket with more room. */
 export function orderGeminiAttemptCombos(combos = [], {modelRank = new Map(), headroomByCombo = new Map(), recency = []} = {}) {
@@ -968,7 +988,7 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [] }) {
   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
   if (!configuredPairs.length) {
     const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
@@ -1156,7 +1176,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         method: "POST",
         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
         body: JSON.stringify(body),
-      }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
+      }, 120000, retrySameKeyTransport && !isLastCombo ? 1 : 0); // semantic-frame-review rotates to another key before trying again
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
       await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
@@ -1256,7 +1276,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
           confidence: "observed", retryable: true,
         });
-        if (attempts >= 2) {
+        if (attempts >= 2 && !continueAfterTransportPair) {
           recordLimitObservation(root, {
             provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
             classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
@@ -1560,7 +1580,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
   // summary that explicitly selected direct Flash-Lite (or vice versa).
   const creativeCacheIdentity = input.creativeReuseIdentity || (creativeBudgetRevisionId ? {sha256: creativeBudgetRevisionId} : null);
-  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
+  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, outputBudget.requestedOutputTokens || spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
   // A caller may disable the response cache when the cached answer cannot safely carry a
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
@@ -1688,7 +1708,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       // The rest of the free chain stays appended as a last safety net (each model has its own
       // per-key quota) so a configured chain that is momentarily out of capacity degrades to other
       // free models before the call returns a typed quota stop.
-      const reviewTask = ["media-review", "media-review-structured", "media-review-strong"].includes(taskName);
+      const reviewTask = ["media-review", "media-review-structured", "media-review-strong", "semantic-frame-review"].includes(taskName);
       const explicitChain = Array.isArray(spec.fallbackModels)
         ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...(reviewTask ? [] : [...gemmaOrder, ...flashChain])])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
         : null;
@@ -1711,6 +1731,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       const mediaReviewModels = (mediaReviewFallbackAllowed || structuredReviewFallbackAllowed)
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
+      const retryPolicy = geminiReviewRetryPolicy(taskName);
       result = await callGemini({
         root, env, models: mediaReviewModels,
         userText: input.userText, media: input.media, maxTokens: outputBudget.providerOutputTokens,
@@ -1719,11 +1740,13 @@ export async function runLlmTask(root, taskName, input = {}) {
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
-        attemptCap: reviewTask ? 2 : undefined,
+        attemptCap: retryPolicy.attemptCap,
         // Recover key-local throttles across two independent buckets at the preferred model and
         // two at its first fallback. Later frontier items use other keys through least-loaded
         // selection rather than serially walking the full credential pool.
-        maxPhysicalAttempts: reviewTask ? 4 : undefined,
+        maxPhysicalAttempts: retryPolicy.maxPhysicalAttempts,
+        continueAfterTransportPair: retryPolicy.continueAfterTransportPair,
+        retrySameKeyTransport: retryPolicy.retrySameKeyTransport,
       });
     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {

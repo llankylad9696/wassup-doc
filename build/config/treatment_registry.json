@@ -4700,7 +4700,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-data-viz-v1",
+      "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,
@@ -4880,7 +4880,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-data-viz-v1",
+      "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,
@@ -5064,7 +5064,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-data-viz-v1",
+      "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,
@@ -5427,7 +5427,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-data-viz-v1",
+      "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,
@@ -5834,7 +5834,7 @@
         "kind": "subcomposition",
         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
       },
-      "qaProfile": "catalog-data-viz-v1",
+      "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": false,

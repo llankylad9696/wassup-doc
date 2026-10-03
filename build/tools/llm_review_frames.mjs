@@ -56,16 +56,25 @@ if (reviewerRunId === sheet.producerRunId) {
   process.exit(1);
 }
 
-const promptFor = (frame) => `You are an independent semantic-QA reviewer for a documentary video frame.
+const promptFor = (frame) => {
+  const treatmentQa = frame.intent?.treatment_qa;
+  const completenessRule = treatmentQa?.completenessFrame === "final"
+    ? "This treatment reveals content over time. Completeness is checked at the final-state frame (90%): all parameter-bound labels and values must be visible there. The 10% and 50% frames are judged for glitches, clipping, and legibility of the partial state; do not fail a legible partial reveal for content that has not appeared yet."
+    : "This is a non-reveal treatment: all parameter-bound labels and values must be complete in every sampled frame.";
+  return `You are an independent semantic-QA reviewer for a documentary video frame.
 Bound intent for this beat:
   viewer_takeaway: ${frame.intent?.viewer_takeaway || "(none recorded)"}
   must_show: ${JSON.stringify(frame.intent?.must_show || [])}
   avoid: ${JSON.stringify(frame.intent?.avoid || [])}
   visual_intent: ${frame.intent?.visual_intent || "(none recorded)"}
+Treatment QA profile: ${treatmentQa?.profileId || "none"}
+Treatment QA checks: ${JSON.stringify(treatmentQa?.checks || [])}
+Completeness timing: ${completenessRule}
 
 Look at the attached frame. Reply with ONLY a JSON object:
 {"verdict": "PASS"|"FAIL", "note": "shows: <concrete elements ACTUALLY visible in the frame, be literal> | intent: <restate the bound intent above> | verdict because: <why what you see satisfies or violates it>"}
 The note MUST follow that exact three-part "shows: ... | intent: ... | verdict because: ..." format -- a reviewer who did not look at the frame cannot produce a plausible "shows:" clause, so this format is mechanically checked.`;
+};
 
 // CONCURRENCY + INCREMENTAL FLUSH (2026-07-28, same fix as llm_triage_candidates.mjs): frames are
 // independent of each other, and a plain serial loop leaves the same idle 7-key/5-model capacity on

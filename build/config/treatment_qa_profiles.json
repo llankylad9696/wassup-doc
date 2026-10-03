@@ -10,8 +10,10 @@
       ]
     },
     "stat-callout-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The exact parameter-bound number or date text is present and readable.",
+        "The number or date reveal reaches its complete parameter-bound value by the final-state frame; earlier frames may show a legible partial reveal without glitches or clipping.",
         "Countdown rule, headline, and subtitle do not overlap; the verdict rule clears the PASS box at every sampled frame."
       ]
     },
@@ -22,9 +24,10 @@
       ]
     },
     "diagram-v1": {
+      "completenessFrame": "final",
       "checks": [
-        "All parameter-bound diagram labels are present.",
-        "Every visible diagram value matches the treatment parameters."
+        "All parameter-bound diagram labels are present in the final-state frame.",
+        "Every visible diagram value matches the treatment parameters; earlier timeline frames may reveal a legible partial state without glitches or clipping."
       ]
     },
     "chart-v1": {
@@ -44,7 +47,7 @@
         "Map title, place/endpoint labels, and attribution remain readable when the 1080p frame is downscaled to a 390px mobile viewport.",
         "The choropleth variant visibly shades the named countries with distinct region-fill colours.",
         "Local PMTiles extract boundaries have continuous land fill matching the Natural Earth layer at left and right edges.",
-        "Every route label keeps at least 16 pixels of clearance from the route stroke at 10%, 50%, and 90%."
+        "Every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples."
       ]
     },
     "globe-v1": {
@@ -85,6 +88,92 @@
         "Atmosphere effects remain above media but below text, captions, and chrome.",
         "Text and caption legibility is unaffected at every sampled frame.",
         "The resolved grade affects media only and does not recolor text or evidence cards."
+      ]
+    },
+    "video-v1": {
+      "checks": [
+        "The intended subject remains visible and recognizable throughout the sampled frames.",
+        "There are no black frames, blank frames, hard flashes, or unintended crop reveals.",
+        "Framing and motion remain stable and do not obscure the bound visual intent."
+      ]
+    },
+    "designed-scene-v1": {
+      "checks": [
+        "Every parameter-bound scene element is present and readable within safe frame margins.",
+        "The scene preserves a clear visual hierarchy and keeps captions and evidence readable.",
+        "No element is clipped, duplicated, or detached from its intended subject."
+      ]
+    },
+    "evidence-card-v1": {
+      "checks": [
+        "The displayed claim, date, and source credit match the bound evidence parameters.",
+        "Every source line and evidence label is legible and remains inside the frame.",
+        "The card does not add a factual claim that is absent from the bound parameters."
+      ]
+    },
+    "catalog-annotation-v1": {
+      "checks": [
+        "Every arrow, ring, highlight, or path remains anchored to its parameter-bound target.",
+        "Annotation labels are legible and remain fully inside the frame.",
+        "The treatment preserves enough of the source image to identify the marked subject."
+      ]
+    },
+    "catalog-still-camera-v1": {
+      "checks": [
+        "The subject stays in frame with visible margin throughout the move.",
+        "No image edge, source border, or black border is revealed at any sampled time.",
+        "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
+        "A reconstruction carries a visible disclosure label."
+      ]
+    },
+    "catalog-data-viz-v1": {
+      "checks": [
+        "Every visible chart value and label matches its parameter-bound data.",
+        "Labels remain paired with their bars, lines, or comparison values and stay legible.",
+        "The visualization preserves its units, date basis, and source credit."
+      ]
+    },
+    "catalog-data-viz-reveal-v1": {
+      "completenessFrame": "final",
+      "checks": [
+        "All parameter-bound labels and values are complete in the final-state frame.",
+        "Earlier frames may show a legible partial count, date, or series reveal without glitches or clipping.",
+        "Every visible value matches the parameter-bound data and remains paired with its label."
+      ]
+    },
+    "catalog-map-v1": {
+      "checks": [
+        "The displayed geography, route, and named regions match the parameter-bound data.",
+        "Map labels and attribution remain legible and inside the frame.",
+        "No route, marker, or region fill appears on an unrelated location."
+      ]
+    },
+    "catalog-document-v1": {
+      "checks": [
+        "Highlights align with the parameter-bound source text and do not mark unrelated text.",
+        "Replacement and redline text match the supplied parameters and remain legible.",
+        "The document remains recognizable, readable, and inside the frame."
+      ]
+    },
+    "catalog-archival-texture-v1": {
+      "checks": [
+        "The texture or grade treatment does not obscure the source subject or evidence.",
+        "Before-and-after states match their parameter-bound labels and source identities.",
+        "Text and captions retain readable contrast at every sampled frame."
+      ]
+    },
+    "catalog-structure-v1": {
+      "checks": [
+        "The authored title, stations, or chapter labels match the treatment parameters.",
+        "The visual hierarchy and spatial relationships remain clear and readable.",
+        "No required structure or label is clipped, duplicated, or detached."
+      ]
+    },
+    "catalog-seam-transition-v1": {
+      "checks": [
+        "The transition follows its parameter-bound match axis and direction.",
+        "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
+        "The seam is smooth and does not introduce unrelated text or visual content."
       ]
     }
   }
