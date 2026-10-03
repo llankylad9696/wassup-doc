@@ -1,6 +1,7 @@
 /** Deterministic Three.js glTF object showcase treatment. */
 
 export const TREATMENT_ID = "object-3d";
+const MIN_LABEL_FONT_PX = 28;
 
 export const PARAMS_SCHEMA = {
   type: "object",
@@ -534,13 +535,13 @@ ${cssSelector} .object3d-halo{position:absolute;inset:7% 19% 8% 4%;background:ra
 ${cssSelector} .object3d-stage{position:absolute;inset:0 17% 0 0;z-index:1;}
 ${cssSelector} .object3d-stage canvas{display:block;width:100%;height:100%;}
 ${cssSelector} .object3d-copy{position:absolute;z-index:4;left:5%;top:8%;max-width:48%;pointer-events:none;}
-${cssSelector} .object3d-kicker{font-family:${palette.display};font-size:clamp(28px,3.2vw,64px);font-weight:800;line-height:1.04;letter-spacing:.015em;text-wrap:balance;}
+${cssSelector} .object3d-kicker{font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,3.2vw,64px);font-weight:800;line-height:1.04;letter-spacing:.015em;text-wrap:balance;}
 ${cssSelector} .object3d-subtitle{margin-top:16px;font-size:clamp(18px,1.35vw,30px);line-height:1.3;color:${palette.muted};max-width:720px;}
 ${cssSelector} .object3d-loading{position:absolute;z-index:5;right:4.5%;bottom:7%;font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:${palette.muted};}
 ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;font-family:monospace;font-size:16px;color:${palette.accent2};}
 ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
 ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
-${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(28px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
+${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
 ${cssSelector} .object3d-scale-ref{position:absolute;z-index:3;right:7%;bottom:9%;width:7%;min-height:8%;border-left:3px solid ${palette.accent2};transform-origin:bottom center;}
 ${cssSelector} .object3d-scale-head{position:absolute;left:50%;top:0;width:18%;aspect-ratio:1;border-radius:50%;background:${palette.accent2};transform:translate(-50%,-110%);}
 ${cssSelector} .object3d-scale-body{position:absolute;left:50%;bottom:0;width:58%;height:78%;background:${palette.accent2};transform:translateX(-50%);clip-path:polygon(35% 0,65% 0,82% 36%,100% 100%,0 100%,18% 36%);}

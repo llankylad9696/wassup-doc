@@ -100,6 +100,17 @@ assert.match(fragment.html, /ProceduralIllustration/);
 assert.equal(fragment.assets.length, 0);
 assert(!/Math\.random|Date\.now/.test(fragment.timeline));
 
+const calloutFragment = renderTreatmentFragment({
+  treatment: { id: TREATMENT_ID, renderer: { kind: "subcomposition" }, qaProfile: "object-3d-v1" },
+  renderer: { TREATMENT_ID, PARAMS_SCHEMA, validateParams, render },
+}, {
+  params: { variant: "callouts", title: "Illustrative callouts", callouts: [{ label: "Vertex", point: [0, 0.5, 0] }], proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" },
+  media: null,
+  beat: { id: "callout-fixture", startSec: 0, durationSec: 4 },
+  canvas: { width: 1920, height: 1080, fps: 30 },
+});
+assert.match(calloutFragment.css, /\.object3d-callout\{[^}]*font-size:clamp\(28px,/);
+
 const browser = resolveTurntableBrowser();
 if (!browser) {
   console.log("OBJECT-3D TEST PASS: renderer/limits/determinism/contract; contact-sheet skipped (no installed Chrome)");

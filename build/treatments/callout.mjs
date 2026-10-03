@@ -142,38 +142,42 @@ function circlePath(target, beatId, width, height) {
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${clamp(point.x, 0, width).toFixed(2)} ${clamp(point.y, 0, height).toFixed(2)}`).join(" ") + " Z";
   return { path, length: Math.max(100, Math.round(2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2))) };
 }
-function arrowGeometry(target, width, height) {
+function annotationGeometry(label, target, width, height) {
   const endX = target.x + target.w / 2, endY = target.y + target.h / 2;
-  const labelWidth = 320, labelHeight = 58;
+  const labelWidth = clamp(54 + text(label).length * 18, 150, 520), labelHeight = 54, gap = 18;
   const labelX = clamp(endX - labelWidth / 2, 18, width - labelWidth - 18);
-  const above = target.y - labelHeight - 32;
-  const labelY = clamp(above >= 18 ? above : target.y + target.h + 32, 18, height - labelHeight - 18);
-  const anchorX = clamp(endX, 20, width - 20), anchorY = above >= 18 ? labelY + labelHeight : labelY;
-  return { endX, endY, anchorX, anchorY, labelWidth, labelHeight, labelX: clamp(labelX, 18, width - labelWidth - 18), labelY: clamp(labelY, 18, height - labelHeight - 18) };
+  const aboveY = target.y - labelHeight - gap;
+  const belowY = target.y + target.h + gap;
+  const above = aboveY >= 18 || belowY + labelHeight > height - 18;
+  const labelY = clamp(above ? aboveY : belowY, 18, height - labelHeight - 18);
+  const anchorX = clamp(endX, labelX + 12, labelX + labelWidth - 12);
+  const anchorY = above ? labelY + labelHeight : labelY;
+  const targetY = above ? target.y : target.y + target.h;
+  return { endX, endY, anchorX, anchorY, targetY, labelWidth, labelHeight, labelX, labelY };
 }
-function annotationLabel(label, target, width, height, colors) {
+function annotationLabel(label, target, width, height, colors, beatId, variant) {
   if (!text(label).trim()) return "";
-  const labelWidth = clamp(54 + text(label).length * 18, 150, 520), labelHeight = 54;
-  const labelX = clamp(target.x, 18, width - labelWidth - 18), labelY = clamp(target.y - labelHeight - 14, 18, height - labelHeight - 18);
-  return `<g data-role="label" class="callout-label" transform="translate(${labelX.toFixed(2)} ${labelY.toFixed(2)})"><rect width="${labelWidth.toFixed(2)}" height="${labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
+  const geometry = annotationGeometry(label, target, width, height);
+  const length = Math.max(1, Math.hypot(geometry.anchorX - geometry.endX, geometry.anchorY - geometry.targetY));
+  const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`, leaderClass = variant === "arrow" ? "callout-arrow" : "callout-leader", lineRole = variant === "arrow" ? "shape" : "leader";
+  return `<line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
 }
 
 function shapeMarkup(variant, target, label, beatId, index, width, height, colors) {
   const { x, y, w, h } = target;
-  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, colors)}`;
+  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   if (variant === "underline") {
     const lineY = clamp(y + h + Math.min(18, height * 0.018), 0, height), length = Math.max(1, w);
-    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, colors)}`;
+    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   }
   if (variant === "circle") {
     const circle = circlePath(target, beatId, width, height);
-    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, colors)}`;
+    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   }
   if (variant === "arrow") {
-    const arrow = arrowGeometry(target, width, height), markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`, length = Math.max(1, Math.hypot(arrow.anchorX - arrow.endX, arrow.anchorY - arrow.endY));
-    return `<line data-role="shape" class="callout-arrow" x1="${arrow.anchorX.toFixed(2)}" y1="${arrow.anchorY.toFixed(2)}" x2="${arrow.endX.toFixed(2)}" y2="${arrow.endY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${arrow.labelX.toFixed(2)} ${arrow.labelY.toFixed(2)})"><rect width="${arrow.labelWidth.toFixed(2)}" height="${arrow.labelHeight.toFixed(2)}" rx="29" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(arrow.labelWidth / 2).toFixed(2)}" y="37" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
+    return annotationLabel(label, target, width, height, colors, beatId, variant);
   }
-  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, colors)}`;
+  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
 }
 function defsMarkup(beatId, colors) {
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
@@ -190,11 +194,13 @@ function timelineFor({ beatId, duration, variant, count, poses, width, height })
     const at = intro + spacing * index, moveDuration = index > 0 ? Math.min(spacing, Math.max(0.01, d * 0.38), Math.max(0, d - at)) : 0, drawAt = Math.min(d - event, at + Math.min(event * 0.16, 0.06)), drawDuration = Math.max(0.005, Math.min(event * 0.84, d - drawAt));
     if (index > 0 && moveDuration > 0) lines.push(`tl.to(trCamera,{scale:${poses[index].scale.toFixed(4)},x:${poses[index].x.toFixed(4)},y:${poses[index].y.toFixed(4)},duration:${moveDuration.toFixed(4)},ease:"expo.inOut"},t0+${at.toFixed(4)});`);
     lines.push(`const trTarget${index}=trRoot.querySelector('[data-role="callout-target"][data-sequence-index="${index}"]');if(trTarget${index}){tl.fromTo(trTarget${index},{opacity:0,scale:0.96},{opacity:1,scale:1,duration:${Math.max(0.005, Math.min(event * 0.42, d - at)).toFixed(4)},ease:"power3.out"},t0+${at.toFixed(4)});`);
-    if (["underline", "circle", "arrow"].includes(variant)) {
-      const stroke = variant === "arrow" ? ".callout-arrow" : variant === "circle" ? ".callout-circle" : ".callout-underline";
+    if (["underline", "circle"].includes(variant)) {
+      const stroke = variant === "circle" ? ".callout-circle" : ".callout-underline";
       lines.push(`const trStroke${index}=trTarget${index}.querySelector("${stroke}");if(trStroke${index}){tl.fromTo(trStroke${index},{strokeDashoffset:Number(trStroke${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     } else if (variant === "highlight") lines.push(`const trHighlight${index}=trTarget${index}.querySelector(".callout-highlight");if(trHighlight${index}){tl.fromTo(trHighlight${index},{scaleX:0,transformOrigin:"left center"},{scaleX:1,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     else lines.push(`const trDim${index}=trTarget${index}.querySelector(".callout-dim-shape");if(trDim${index}){tl.fromTo(trDim${index},{opacity:0},{opacity:1,duration:${drawDuration.toFixed(4)},ease:"power2.out"},t0+${drawAt.toFixed(4)});}`);
+    const leaderSelector = variant === "arrow" ? ".callout-arrow" : ".callout-leader";
+    lines.push(`const trLeader${index}=trTarget${index}.querySelector("${leaderSelector}");if(trLeader${index}){tl.fromTo(trLeader${index},{strokeDashoffset:Number(trLeader${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     // The label already carries an authored SVG translate(). Animating GSAP's `y` transform on
     // the same <g> replaced that placement in Chromium and moved the pill out of frame. Fade only.
     lines.push(`const trLabel${index}=trTarget${index}.querySelector('[data-role="label"]');if(trLabel${index}){tl.fromTo(trLabel${index},{opacity:0},{opacity:1,duration:${Math.max(0.005, Math.min(event * 0.45, d - drawAt)).toFixed(4)},ease:"power3.out"},t0+${Math.min(d - 0.001, drawAt + drawDuration * 0.52).toFixed(4)});}}`);

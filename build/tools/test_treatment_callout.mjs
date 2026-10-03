@@ -31,6 +31,8 @@ for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surroun
   assert.match(output.html, /^<div class="tr-callout"/);
   assert.match(output.html, /data-treatment="callout"/);
   assert.match(output.html, /data-role="callout-target"/);
+  assert.match(output.html, /data-role="(?:leader|shape)" class="(?:callout-leader|callout-arrow)"/, `${variant}: label must connect to its target`);
+  assert.match(output.html, /data-role="label" class="callout-label"/, `${variant}: connected label must remain visible`);
   assert.match(output.css, /#31D6C4/);
   assert.match(output.css, /Source Serif 4/);
   assert.deepEqual(output.assets, [{ role: "background", file: media.file, sha256: media.sha256 }]);
@@ -38,6 +40,7 @@ for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surroun
   assert.deepEqual(output.qa.expectText, ["Ingredient line"]);
   assert.doesNotThrow(() => new Function("tl", "t0", "document", output.timeline));
   assert.ok(!output.timeline.includes("Math.random") && !output.timeline.includes("Date.now"));
+  assert.match(output.timeline, /callout-leader|callout-arrow/, `${variant}: connector must be animated with the annotation`);
   const times = timelineTimes(output.timeline);
   assert.ok(times.starts.every((value) => value >= 0 && value <= beat.durationSec), `${variant}: starts stay in beat`);
   assert.ok(times.durations.every((value) => value > 0 && value <= beat.durationSec), `${variant}: durations stay in beat`);
