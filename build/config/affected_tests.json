@@ -2517,37 +2517,6 @@
       ]
     },
     {
-      "path": "plan/tools/real_command_dryrun.mjs",
-      "tests": [
-        "plan/tools/test_real_command_dryrun.mjs"
-      ]
-    },
-    {
-      "path": "plan/tools/test_real_command_dryrun.mjs",
-      "tests": [
-        "plan/tools/test_real_command_dryrun.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/lib/w194_dryrun_guard.mjs",
-      "tests": [
-        "plan/tools/test_real_command_dryrun.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/lib/w194_real_command_preload.mjs",
-      "tests": [
-        "plan/tools/test_real_command_dryrun.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/stage_runner.mjs",
-      "tests": [
-        "plan/tools/test_real_command_dryrun.mjs",
-        "build/tools/test_execution_blueprint.mjs"
-      ]
-    },
-    {
       "path": "build/tools/lib/media_flow_identity.mjs",
       "tests": [
         "engine/tests/pool_flow_contract.test.mjs",

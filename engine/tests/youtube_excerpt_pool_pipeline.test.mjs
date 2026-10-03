@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -17,12 +16,13 @@ import {runApplySelections} from "../stages/S16/apply-selections/index.mjs";
 import {runMediaCensus} from "../stages/S18/media-census/index.mjs";
 import {computeCurrentEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
 import {loadSourcingMixBands} from "../../build/tools/lib/visual_fill_priority.mjs";
-import {removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
+import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "../../build/tools/lib/fixture_episode.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = char => char.repeat(64);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const episode = "EP900";
+const episode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 const head = "a".repeat(40);
 const base = {expectedHead: head, actualHead: head, runIdentity: "youtube-pool-run", projectIdentity: "fixture-channel", episodeIdentity: episode};
 
@@ -160,9 +160,7 @@ if (process.argv.includes("--w190-w186-fixture-runner")) {
   console.log(JSON.stringify(runPipelineProof()));
 } else {
   test("W186 registered YouTube excerpt remains hash-bound through S13-S18 and credits", () => {
-    const sandboxParent = path.join(ROOT, ".tmp");
-    fs.mkdirSync(sandboxParent, {recursive: true});
-    const sandbox = fs.mkdtempSync(path.join(sandboxParent, "w190-youtube-excerpt-"));
+    const sandbox = makeTestTempDir("w190-youtube-excerpt-");
     try {
       copySourceTree(ROOT, sandbox);
       const gatePath = path.join(sandbox, "build", "config", "media_flow.json");
@@ -190,10 +188,7 @@ if (process.argv.includes("--w190-w186-fixture-runner")) {
       assert.match(proof.selectedCredit, /^CREDIT:/);
       assert.equal(proof.censusSources, 1);
     } finally {
-      const resolved = path.resolve(sandbox), baseTemp = path.resolve(sandboxParent) + path.sep;
-      if (!resolved.startsWith(baseTemp)) throw new Error(`refusing to remove W190 fixture outside worktree temp: ${resolved}`);
-      removeTempDirSafe(resolved);
-      if (fs.existsSync(sandboxParent) && fs.readdirSync(sandboxParent).length === 0) fs.rmdirSync(sandboxParent);
+      removeTempDirSafe(sandbox);
     }
   });
 }

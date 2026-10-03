@@ -14,28 +14,25 @@ import {
 import {FLOW_IDS, hashCanonical, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 import {validateMediaPlan} from "../../build/tools/validate_media_plan.mjs";
-import {removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
+import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "../../build/tools/lib/fixture_episode.mjs";
 import {runMediaPlan} from "../stages/S09/media-plan/media_plan_stage.mjs";
 import {validateCoverageEntityProjection, validateMediaPlanOutput} from "../stages/S09/media-plan/media_plan_contract.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const hash = character => character.repeat(64);
 
 function makeRoot(label) {
-  const scratch = path.join(ROOT, ".tmp");
-  fs.mkdirSync(scratch, {recursive: true});
-  const root = fs.mkdtempSync(path.join(scratch, `${label}-`));
+  const root = makeTestTempDir(`${label}-`);
   fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
   fs.copyFileSync(path.join(ROOT, "build", "config", "media_flow.json"), path.join(root, "build", "config", "media_flow.json"));
   return root;
 }
 
 function removeRoot(root) {
-  const base = path.resolve(ROOT, ".tmp") + path.sep;
-  const resolved = path.resolve(root);
-  if (!resolved.startsWith(base)) throw new Error(`refusing to remove fixture outside ${base}`);
-  removeTempDirSafe(resolved);
+  removeTempDirSafe(root);
 }
 
 function writeJson(root, relative, value) {
@@ -46,7 +43,7 @@ function writeJson(root, relative, value) {
 }
 
 function coverageFixture(root) {
-  const episode = "EP900";
+  const episode = fixtureEpisode;
   const beats = [
     {
       id: "beat-a",
@@ -131,7 +128,12 @@ test("coverage entities use verified ledgers, stable IDs, normalized labels, and
   try {
     const fixture = coverageFixture(root);
     const {ledger} = loadCoverageResearchLedger({root, episode: fixture.episode});
-    assert.throws(() => loadCoverageResearchLedger({root, episode: "EP901"}), /current verified claims and source ledgers are required/);
+    const missingRoot = path.join(root, "missing-fixture");
+    writeJson(missingRoot, "build/intelligence/channel_profile.json", {
+      channelId: "synthetic-pool-channel",
+      research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"},
+    });
+    assert.throws(() => loadCoverageResearchLedger({root: missingRoot, episode: fixture.episode}), /current verified claims and source ledgers are required/);
     const projected = projectCoverageEntities({beats: fixture.beats, items: fixture.items, ledger});
     const reordered = projectCoverageEntities({
       beats: [...fixture.beats].reverse(),

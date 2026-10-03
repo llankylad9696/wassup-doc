@@ -276,6 +276,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/stage_timing.mjs",
   "build/tools/lib/stage_context.mjs",
   "build/tools/lib/engine_gate.mjs",
+  "build/tools/test_engine_gate.mjs",
   "build/tools/stage_runner.mjs",
   // W309 locks production dispatch to the strict P00-P13 map and independently rerun P gates.
   "build/tools/execution_map.mjs",

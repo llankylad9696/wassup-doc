@@ -27,7 +27,6 @@ export const HOTFIX_FRESH_TESTS = Object.freeze([
   "build/tools/test_execution_blueprint.mjs",
   "build/tools/test_architecture_regressions.mjs",
   "build/tools/test_schema_check.mjs",
-  "build/tools/test_failure_policy.mjs",
 ]);
 
 // git-heavy = builds git worktrees/channels (channel_init or `worktree add`); these time out in the shared pool

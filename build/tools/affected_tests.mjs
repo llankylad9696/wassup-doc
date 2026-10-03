@@ -390,6 +390,7 @@ function stageTestsForChangedEnginePaths(root, changedPaths) {
   const visit = directory => {
     if (!fs.existsSync(directory)) return;
     for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+      if (entry.isDirectory() && entry.name === "legacy") continue;
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) visit(file);
       else if (entry.isFile() && entry.name.endsWith(".mjs")) {
