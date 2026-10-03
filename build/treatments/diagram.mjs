@@ -228,8 +228,8 @@ function svgEnd() { return "</svg>"; }
 function timelineFor(id, durationSec, selectors, pan = null, progress = null) {
   const duration = finite(durationSec) && durationSec > 0 ? durationSec : 1;
   const count = selectors.length;
-  const animation = Math.min(0.42, Math.max(0.0001, duration * 0.26));
-  const spread = Math.max(0, duration - animation);
+  const animation = Math.min(0.42, Math.max(0.0001, duration * 0.18));
+  const spread = Math.max(0, duration * 0.88 - animation);
   const lines = [];
   if (pan) lines.push(`tl.fromTo('#${id}-${pan.name}',{${pan.axis}:0},{${pan.axis}:${Number(pan.to).toFixed(3)},duration:${Math.min(duration, Math.max(0.01, duration * 0.72)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
   if (progress) lines.push(`tl.fromTo('#${id}-${progress.name}',{attr:{${progress.attribute}:0}},{attr:{${progress.attribute}:${Number(progress.to).toFixed(3)}},duration:${Math.min(duration, Math.max(0.01, duration * 0.78)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
@@ -400,7 +400,7 @@ function renderTimeline(params, look, canvas, beat, id) {
   }).join("");
   const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-timeline-viewport"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>${tickMarkup}${eventMarkup}</g>${svgEnd()}`;
   const selectors = rows.map((_, index) => `#${id}-event-${index}`);
-  return { svg, selectors, pan: { name: "timeline-viewport", axis: "x", to: -Math.max(0, (x1 - x0) * .12) }, assets: [], qa: rows.flatMap((row, index) => [readLabel(row), text(row.yearLabel || row.dateLabel || row.displayDate || row.year)]) };
+  return { svg, selectors, assets: [], qa: rows.flatMap((row, index) => [readLabel(row), text(row.yearLabel || row.dateLabel || row.displayDate || row.year)]) };
 }
 
 export function render({ params, look = {}, media = null, beat = {}, canvas = {} } = {}) {

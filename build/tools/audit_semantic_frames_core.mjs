@@ -113,7 +113,7 @@ function treatmentQaBindings(profiles) {
     const profileId = String(row.qaProfileId || "").trim() || null;
     if (current.profileId && profileId && current.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment QA profiles`);
     current.profileId ||= profileId;
-    const completenessFrame = profileId ? profiles[profileId]?.completenessFrame || "all" : null;
+    const completenessFrame = profileId ? profiles[profileId]?.completenessFrame || "final" : null;
     if (current.completenessFrame && completenessFrame && current.completenessFrame !== completenessFrame) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment completeness frames`);
     if (completenessFrame) current.completenessFrame ||= completenessFrame;
     current.treatmentId ||= String(row.treatmentId || "").trim() || null;

@@ -23,6 +23,7 @@ for (const treatment of registry.treatments) {
 
 for (const [profileId, profile] of Object.entries(qa.profiles)) {
   if (profile.completenessFrame !== undefined) assert.equal(profile.completenessFrame, "final", `${profileId} completenessFrame must be final when set`);
+  assert.equal(profile.completenessFrame || "final", "final", `${profileId} defaults to final-frame completeness`);
 }
 const revealTreatmentIds = ["diagram", "stat-callout", "count-up", "number-wheel", "split-flap-board", "animated-bar-chart", "bar-chart-race"];
 for (const treatmentId of revealTreatmentIds) {

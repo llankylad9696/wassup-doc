@@ -245,7 +245,7 @@ export function buildQualificationReceipt({treatmentId, fixture, render, review}
 async function makeSyntheticImages() {
   fs.mkdirSync(SOURCE_DIR, { recursive: true });
   const rows = [];
-  const colors = ["#FFC53D", "#FF3B81", "#FF6B6B", "#8DA9FF"];
+  const colors = ["#FFC53D", "#00D8E8", "#FF6B6B", "#8DA9FF"];
   for (let index = 0; index < 4; index += 1) {
     const file = path.join(SOURCE_DIR, `synthetic-${index + 1}.png`);
     const x = 610 + index * 70;

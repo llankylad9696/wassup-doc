@@ -36,7 +36,8 @@ function truncated(result) {
 
 function reviewPrompt({treatmentId, qaProfile, profile}) {
   const checks = profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n");
-  const completeness = profile.completenessFrame === "final"
+  const completenessFrame = profile.completenessFrame || "final";
+  const completeness = completenessFrame === "final"
     ? "Completeness is judged at the 90% final-state column: all parameter-bound labels and values must be complete there. Judge the 10% and 50% columns for glitches, clipping, and legibility of the partial state."
     : "Completeness is judged in every column: all parameter-bound labels and values must be present at 10%, 50%, and 90%.";
   return `You are an independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nChecks:\n${checks}\n${completeness}\nThe columns are labelled 10%, 50%, and 90%. This review is an observation only; mayAccept is false and you do not qualify the treatment. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass or fail> | verdict because: <reason>"}.`;

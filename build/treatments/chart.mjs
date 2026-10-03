@@ -151,8 +151,10 @@ function labelTicks(labels, xScale, y, colors) {
 function timelineFor(durationSec, selectors, mode = "reveal", easing = "power3.out") {
   const duration = finite(durationSec) && durationSec > 0 ? durationSec : 1;
   const count = selectors.length;
-  const animation = Math.min(.48, Math.max(.0001, duration * .22));
-  const spread = Math.max(0, duration - animation);
+  const animation = Math.min(.48, Math.max(.0001, duration * .18));
+  // The 90% qualification sample is the final-state frame. Finish all
+  // staggered marks and paired labels before that sample.
+  const spread = Math.max(0, duration * .88 - animation);
   if (!selectors.length) return "";
   return selectors.map((selector, index) => {
     const at = count <= 1 ? 0 : spread * index / (count - 1);

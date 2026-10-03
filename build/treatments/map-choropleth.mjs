@@ -8,8 +8,8 @@ export const TREATMENT_ID = "map-choropleth";
 function regionFillExpression(params, theme, low, high) {
   const values = params.regions.flatMap((row) => [String(row.id), Number(row.value)]);
   const valueByRegion = ["match", ["to-string", ["get", params.regionIdProperty]], ...values, null];
-  if (low === high) return theme.accent;
-  return ["interpolate", ["linear"], ["to-number", valueByRegion, low], low, theme.land, (low + high) / 2, theme.accent, high, theme.accent2];
+  if (low === high) return "#E4A11B";
+  return ["interpolate", ["linear"], ["to-number", valueByRegion, low], low, "#007D8A", (low + high) / 2, "#E4A11B", high, "#E64A3B"];
 }
 
 export const PARAMS_SCHEMA = {
@@ -86,7 +86,7 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
   const values = sorted.map((row) => Number(row.value)), low = Math.min(...values), high = Math.max(...values);
   const swatchStyle = (value) => {
     const ratio = high === low ? 1 : (Number(value) - low) / (high - low), upper = ratio > .5;
-    return `--legend-a:${upper ? theme.accent : theme.land};--legend-b:${upper ? theme.accent2 : theme.accent};--legend-mix:${((upper ? ratio - .5 : ratio) * 200).toFixed(2)}%`;
+    return `--legend-a:${upper ? "#E4A11B" : "#007D8A"};--legend-b:${upper ? "#E64A3B" : "#E4A11B"};--legend-mix:${((upper ? ratio - .5 : ratio) * 200).toFixed(2)}%`;
   };
   const body = `<div data-role="choropleth-legend"><div data-role="legend-title">${escapeHtml(params.legendTitle)}</div>${sorted.map((row, index) => `<div data-role="legend-row" data-index="${index}"><span data-role="legend-swatch" style="${swatchStyle(row.value)}"></span><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join("")}<div data-role="source-line">${escapeHtml(params.sourceLine)}</div></div>`;
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });

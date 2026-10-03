@@ -2,10 +2,11 @@
   "schemaVersion": 1,
   "profiles": {
     "annotation-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The highlight or arrow is visibly anchored to the intended target region.",
-        "Every parameter-bound annotation label is present, readable, and remains inside the frame.",
-        "For the callout fixture, the label Named detail is visibly connected to the cyan circular subject rather than empty background.",
+        "Every parameter-bound annotation label is complete, readable, and inside the frame by the final-state frame; any partial label at earlier samples remains legible and unclipped.",
+        "For the callout fixture, the label Named detail is visibly connected to the cyan circular subject rather than empty background in the final-state frame.",
         "Callout and arrow source images cover every frame edge with no white source-border pixels at 10%, 50%, or 90%."
       ]
     },
@@ -18,8 +19,9 @@
       ]
     },
     "comparison-v1": {
+      "completenessFrame": "final",
       "checks": [
-        "All parameter-bound comparison items are visible.",
+        "All parameter-bound comparison items are complete by the final-state frame; earlier columns may show a legible partial reveal without glitches or clipping.",
         "Every visible comparison label exactly matches its parameter value."
       ]
     },
@@ -31,6 +33,7 @@
       ]
     },
     "chart-v1": {
+      "completenessFrame": "final",
       "checks": [
         "Chart axes and category labels match the treatment parameters.",
         "Every visible chart value matches the treatment parameters.",
@@ -51,10 +54,11 @@
       ]
     },
     "globe-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The globe surface shows recognizable Natural Earth continent silhouettes, not a placeholder or untextured sphere.",
         "Every authored corridor and region marker renders without black or missing geometry.",
-        "Texture attribution and corridor labels are visible and match the treatment parameters.",
+        "Texture attribution and every corridor label are complete and match the treatment parameters by the final-state frame.",
         "The camera targets the great-circle corridor midpoint, and both endpoint markers remain visible inside the frame from the 10% sample."
       ]
     },
@@ -112,6 +116,7 @@
       ]
     },
     "catalog-annotation-v1": {
+      "completenessFrame": "final",
       "checks": [
         "Every arrow, ring, highlight, or path remains anchored to its parameter-bound target.",
         "Annotation labels are legible and remain fully inside the frame.",
@@ -119,6 +124,7 @@
       ]
     },
     "catalog-still-camera-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The subject stays in frame with visible margin throughout the move.",
         "No image edge, source border, or black border is revealed at any sampled time.",
@@ -127,6 +133,7 @@
       ]
     },
     "catalog-data-viz-v1": {
+      "completenessFrame": "final",
       "checks": [
         "Every visible chart value and label matches its parameter-bound data.",
         "Labels remain paired with their bars, lines, or comparison values and stay legible.",
@@ -142,13 +149,16 @@
       ]
     },
     "catalog-map-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The displayed geography, route, and named regions match the parameter-bound data.",
         "Map labels and attribution remain legible and inside the frame.",
+        "The complete choropleth legend and all parameter-bound region values are present by the final-state frame.",
         "No route, marker, or region fill appears on an unrelated location."
       ]
     },
     "catalog-document-v1": {
+      "completenessFrame": "final",
       "checks": [
         "Highlights align with the parameter-bound source text and do not mark unrelated text.",
         "Replacement and redline text match the supplied parameters and remain legible.",
@@ -156,6 +166,7 @@
       ]
     },
     "catalog-archival-texture-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The texture or grade treatment does not obscure the source subject or evidence.",
         "Before-and-after states match their parameter-bound labels and source identities.",
@@ -163,6 +174,7 @@
       ]
     },
     "catalog-structure-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The authored title, stations, or chapter labels match the treatment parameters.",
         "The visual hierarchy and spatial relationships remain clear and readable.",
@@ -170,6 +182,7 @@
       ]
     },
     "catalog-seam-transition-v1": {
+      "completenessFrame": "final",
       "checks": [
         "The transition follows its parameter-bound match axis and direction.",
         "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",

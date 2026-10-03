@@ -2,10 +2,10 @@
 import fs from "node:fs";
 import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
 import {classifyLlmError,geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
-const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
+const config={geminiObserverRoutes:{stills:{models:["gemma-4-26b-a4b-it","gemma-4-31b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
 const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
 const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
-assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"still"},keyCandidates:keys}),["gemma-4-31b-it","gemma-4-26b-a4b-it"]);
+assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"still"},keyCandidates:keys}),["gemma-4-26b-a4b-it","gemma-4-31b-it"]);
 assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"temporal"},keyCandidates:keys}),["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
 assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"final-review"},keyCandidates:keys}),["gemini-3.8-flash"]);
 assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"temporal"},keyCandidates:keys}).filter(x=>x.includes("live")),[]);
@@ -17,8 +17,12 @@ const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal
 assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
 const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
 const semantic=routing.tasks["semantic-frame-review"];
+assert.equal(semantic.model,"gemma-4-26b-a4b-it");
+assert.deepEqual(semantic.fallbackModels,["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
+assert.equal(routing.tasks["media-triage-visual"].model,"gemma-4-26b-a4b-it");
+assert.deepEqual(routing.tasks["media-triage-visual"].fallbackModels,["gemma-4-31b-it","gemini-3.5-flash-lite"]);
 assert.equal(semantic.maxTokens,4000,"semantic frame reviews begin with exactly four thousand output tokens");
-assert.deepEqual(semantic.fallbackModels,["gemma-4-26b-a4b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"semantic frame fallback tiers preserve the approved order");
+assert.deepEqual(semantic.fallbackModels,["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"semantic frame fallback tiers preserve the W322 evidence-backed order");
 assert.equal(semantic.allowModelFallback,true);
 assert.equal(semantic.mayAccept,false);
 assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),6068,"the truncation retry doubles output until the model ceiling requires retaining thirty-five percent headroom");

@@ -12,7 +12,8 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export const MAP_COORDINATE_CRS = "OGC:CRS84";
 const ROUTE_STROKE_WIDTH_PX = 26;
-const ROUTE_LABEL_CLEARANCE_PX = 16;
+// Provide a rasterization and reprojection margin above the required 16px floor.
+const ROUTE_LABEL_CLEARANCE_PX = 32;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 export const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 export const cssAttr = (value) => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
