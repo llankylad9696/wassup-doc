@@ -1,5 +1,0 @@
-module rc=1
-✗  Render failed
-
-   map treatment render did not settle within 15s
-   Try --docker for containerized rendering
