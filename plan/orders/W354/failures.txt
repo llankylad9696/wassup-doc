@@ -1,0 +1,70 @@
+### test_treatment_registry
+AssertionError [ERR_ASSERTION]: stale fixture qualifications keep chart unavailable
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+### test_capability_registry
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+12 !== 11
+
+--
+  code: 'ERR_ASSERTION',
+  actual: 12,
+  expected: 11,
+  operator: 'strictEqual',
+### test_comparison_treatment
+AssertionError [ERR_ASSERTION]: comparison is only available through a qualified registry selection
+
+true !== false
+
+--
+  code: 'ERR_ASSERTION',
+  actual: true,
+  expected: false,
+  operator: 'strictEqual',
+### test_treatment_3d_schema
+AssertionError [ERR_ASSERTION]: object-3d remains blocked until independent visual evidence is attached
++ actual - expected
+
++ 'qualified'
+--
+  code: 'ERR_ASSERTION',
+  actual: 'qualified',
+  expected: 'blocked',
+  operator: 'strictEqual',
+### test_production_routing
+AssertionError [ERR_ASSERTION]: no historical S runner remains publicly reachable through package scripts
++ actual - expected
+
++ [
+--
+  code: 'ERR_ASSERTION',
+  actual: [ 'treatments:declare-capabilities' ],
+  expected: [],
+  operator: 'deepStrictEqual',
+### test_undefined_identifiers
+AssertionError [ERR_ASSERTION]: engine source must be free of unresolved identifiers: engine/tests/coverage_entities.test.mjs:37:removeTempDirSafe, engine/tests/youtube_excerpt_pool_pipeline.test.mjs:194:removeTempDirSafe
+
+2 !== 0
+
+--
+  code: 'ERR_ASSERTION',
+  actual: 2,
+  expected: 0,
+  operator: 'strictEqual',
+### test_review_scoring
+  ok   action-required beat + no window -> FAIL
+  ok   action-required beat + valid window -> PASS
+  ok   contextual beat + no window -> PASS
+  ok   contextual beat + fabricated 0/0 window -> treated as no action, not as evidence
+  ok   an absent action decision fails closed
+  ok   a reported window must still be truthful on a contextual beat
+
+ACTION INTENT CLASSIFICATION
+  ok   discriminates: asserted physical action -> required
+  ok   discriminates: trend/context narration -> contextual
+  ok   discriminates: document/statistic narration -> contextual
+  ok   non-video media carries no action requirement
