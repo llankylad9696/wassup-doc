@@ -63,7 +63,8 @@ for round in 0 1 2; do
   # maplibre and similar were missing and failed renders/tests for environmental reasons (W318, 2026-10-03).
   if [ ! -f "$wt/node_modules/.main-junction" ] && [ -d "$root/node_modules" ]; then
     rm -rf "$wt/node_modules" 2>/dev/null
-    cmd //c mklink /J "$(cygpath -w "$wt/node_modules")" "$(cygpath -w "$root/node_modules")" >/dev/null 2>&1
+    powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '$(cygpath -w "$wt/node_modules")' -Target '$(cygpath -w "$root/node_modules")' | Out-Null" >/dev/null 2>&1
+    [ -f "$wt/node_modules/.main-junction" ] || echo "[ENV] node_modules junction to main could not be created" >> "$res"
     : > "$root/node_modules/.main-junction"
   fi
   cmds="$(grep -oE 'node build/tools/test_[A-Za-z0-9_]+\.mjs' "$schem" | sort -u)"
