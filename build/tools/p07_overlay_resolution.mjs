@@ -211,7 +211,7 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 1200, reasoningEffort: "medium"});
+    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 1200, reasoningEffort: "high"});
   } catch {
     throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
   }

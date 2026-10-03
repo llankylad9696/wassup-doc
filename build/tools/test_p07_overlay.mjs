@@ -50,8 +50,10 @@ assert.deepEqual(trackingResult.keyframes[0], {t: 0, x: .125, y: .125, w: .25, h
 
 const trackedOption = {optionId: "option-tracked", beatId: "beat-1", selectedCandidateId: "candidate-1", treatmentId: "tracked-annotation", kind: "tracked-tag", requiresTracking: true, startWordId: "w-000001", endWordId: "w-000002", cooldownGroup: "focus", media: mediaPath, transform, anchor, trackingResult};
 const lowerThirdOption = {optionId: "option-lower-third", beatId: "beat-2", selectedCandidateId: "candidate-2", treatmentId: "lower-third", kind: "lower-third", requiresTracking: false, startWordId: "w-000003", endWordId: "w-000004", cooldownGroup: "identity", entityId: "entity-ada"};
-const clientFor = decision => async request => ({text: JSON.stringify(decision), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}});
-const valid = await resolveOverlays({baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third", "option-tracked"]})});
+const clientFor = (decision, onRequest = () => {}) => async request => { onRequest(request); return {text: JSON.stringify(decision), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
+let overlayRoute;
+const valid = await resolveOverlays({baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third", "option-tracked"]}, request => {overlayRoute=request;})});
+assert.deepEqual([overlayRoute.task,overlayRoute.provider,overlayRoute.model,overlayRoute.reasoningEffort],["p07b-overlay-resolution","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(valid.overlays.length, 2);
 assert.equal(valid.overlays[0].optionId, "option-lower-third", "output order is deterministic by option ID");

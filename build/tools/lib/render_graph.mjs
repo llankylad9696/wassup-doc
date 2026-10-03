@@ -11,7 +11,6 @@ const ROOT = path.resolve(DIR, "../..");
 const GRAPH_SCHEMA = JSON.parse(fs.readFileSync(path.join(DIR, "RenderGraphV2.schema.json"), "utf8"));
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(DIR, "StoryboardLockV2.schema.json"), "utf8"));
 const CLOSURE_SCHEMA = JSON.parse(fs.readFileSync(path.join(DIR, "AssetClosureV1.schema.json"), "utf8"));
-const REGISTRY = JSON.parse(fs.readFileSync(path.resolve(DIR, "../config/treatment_registry.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = value => typeof value === "string" && value.trim().length > 0;
@@ -52,7 +51,7 @@ function audioCues(audio, allocation) {
   return cues.sort((a, b) => a.wordStartMs - b.wordStartMs || a.cueId.localeCompare(b.cueId));
 }
 
-function compileParts({allocation, overlays, audio, assets, capabilitySnapshot}) {
+function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, root = ROOT}) {
   if (!isObject(allocation) || allocation.schemaVersion !== "StoryboardAllocationV1" || !isText(allocation.episodeId) || !isText(allocation.allocationId) || !Array.isArray(allocation.beats) || !allocation.beats.length) throw new TypeError("allocation must be StoryboardAllocationV1");
   if (!isObject(overlays) || overlays.schemaVersion !== "OverlayResolutionV1" || overlays.episodeId !== allocation.episodeId || !Array.isArray(overlays.overlays)) throw new TypeError("overlays must be current OverlayResolutionV1");
   if (overlays.baseAllocationHash !== renderGraphHash(allocation)) throw new TypeError("overlay baseAllocationHash is stale");
@@ -61,7 +60,8 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot})
   const topKeys = ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"];
   if (Object.keys(capabilitySnapshot).some(key => !topKeys.includes(key)) || topKeys.some(key => capabilitySnapshot[key] === undefined) ||
       !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(capabilitySnapshot.engineCommit || "") || !isText(capabilitySnapshot.profileId) || !capabilitySnapshot.treatments.length) throw new TypeError("capabilitySnapshot has missing, extra, or malformed fields");
-  if (computeRegistryHash(REGISTRY) !== capabilitySnapshot.registryHash) throw new TypeError("capabilitySnapshot is stale for the current treatment registry");
+  const registry = loadTreatmentRegistry(root);
+  if (computeRegistryHash(JSON.parse(fs.readFileSync(registry.file, "utf8"))) !== capabilitySnapshot.registryHash) throw new TypeError("capabilitySnapshot is stale for the current treatment registry");
   const capabilities = new Map(capabilitySnapshot.treatments.map(row => [row.id, row]));
   if (capabilities.size !== capabilitySnapshot.treatments.length) throw new TypeError("capability snapshot contains duplicate treatment IDs");
   let priorId = "";
@@ -75,7 +75,6 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot})
         !Array.isArray(row.fallbackTreatmentIds) || row.fallbackTreatmentIds.some(id => !isText(id))) throw new TypeError("capabilitySnapshot treatment row is malformed");
     priorId = row.id;
   }
-  const registry = loadTreatmentRegistry(ROOT);
   const registeredTreatments = new Map(registry.treatments.map(row => [row.id, row]));
   const assetMap = new Map();
   for (const row of assets) {
@@ -200,7 +199,7 @@ export function validateRenderGraph(graph, context = {}) {
   }
   if (context.inputs) {
     try {
-      const parts = compileParts({...context.inputs, capabilitySnapshot: context.capabilitySnapshot || context.inputs.capabilitySnapshot});
+      const parts = compileParts({...context.inputs, capabilitySnapshot: context.capabilitySnapshot || context.inputs.capabilitySnapshot, root: context.root || ROOT});
       if (renderGraphHash(parts.sourceHashes) !== renderGraphHash(graph.sourceHashes)) errors.push("graph source hashes are stale");
       if (parts.nodes.length !== graph.nodes?.length) errors.push("graph node count differs from current inputs");
     } catch (error) { errors.push(error.message); }
@@ -208,10 +207,10 @@ export function validateRenderGraph(graph, context = {}) {
   return {ok: errors.length === 0, errors};
 }
 
-export function compileRenderGraph({lock, allocation, overlays, audio, assets, capabilitySnapshot} = {}) {
+export function compileRenderGraph({lock, allocation, overlays, audio, assets, capabilitySnapshot, root = ROOT} = {}) {
   const lockErrors = schemaErrors(lock, LOCK_SCHEMA);
   if (lockErrors.length) throw new TypeError("storyboard lock schema validation failed: " + lockErrors.join("; "));
-  const parts = compileParts({allocation, overlays, audio, assets, capabilitySnapshot});
+  const parts = compileParts({allocation, overlays, audio, assets, capabilitySnapshot, root});
   const lockPayload = {...lock}; delete lockPayload.lockHash;
   if (!HASH.test(lock.lockHash || "") || renderGraphHash(lockPayload) !== lock.lockHash) throw new TypeError("storyboard lock hash does not match its content");
   if (lock.episodeId !== allocation.episodeId || lock.sourceHashes?.allocation !== parts.sourceHashes.allocation ||
@@ -228,7 +227,7 @@ export function compileRenderGraph({lock, allocation, overlays, audio, assets, c
     wordTiming: parts.nodes.map(row => ({nodeId: row.nodeId, wordStartMs: row.wordStartMs, wordEndMs: row.wordEndMs, startSec: row.startSec, endSec: row.endSec})),
     nodes: parts.nodes, edges: parts.edges, assetRefs: parts.refs, rightsReceipts: parts.rights, rendererDependencies: parts.renderer, closed: true};
   graph.graphHash = renderGraphHash(graph);
-  const checked = validateRenderGraph(graph, {inputs: {allocation, overlays, audio, assets, capabilitySnapshot}, capabilitySnapshot});
+  const checked = validateRenderGraph(graph, {inputs: {allocation, overlays, audio, assets, capabilitySnapshot}, capabilitySnapshot, root});
   if (!checked.ok) throw new TypeError("compiled render graph rejected: " + checked.errors.join("; "));
   return graph;
 }

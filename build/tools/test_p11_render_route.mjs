@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {computeRegistryHash} from "./lib/capability_registry.mjs";
+import {lockAndCompileStoryboard, writeRenderInputAtomic} from "./p10_lock_compile.mjs";
+import {renderChapters, validateChapterManifest} from "./p11_render_chapters.mjs";
+import {renderGraphHash} from "./lib/render_graph.mjs";
+import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
+import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
+import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
+import {emitGraphChapters} from "./lib/p_render_adapters.mjs";
+
+const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
+const digest = renderGraphHash;
+const allocation = {schemaVersion:"StoryboardAllocationV1",episodeId:episode,allocationId:"alloc-fixture",beats:[{beatId:"beat-fixture",wordStartMs:0,wordEndMs:1000,candidateId:"visual-fixture",treatmentId:"still-motion",opportunityIds:["op-fixture"],rationale:"fixture",fallbackChain:[],parameterOptions:[],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-fixture",budgetReservationId:"budget-fixture",decisionHash:"a".repeat(64)}}],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-fixture",budgetReservationId:"budget-fixture",decisionHash:"a".repeat(64)}};
+const overlays = {schemaVersion:"OverlayResolutionV1",episodeId:episode,resolutionId:"overlay-fixture",baseAllocationHash:digest(allocation),wordAlignmentHash:"b".repeat(64),overlays:[],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"overlay-fixture",decisionHash:"c".repeat(64)}};
+const audio = {schemaVersion:"MusicPlanV2",planId:"music-fixture",allocationHash:digest(allocation),audioOptionsHash:"d".repeat(64),alignmentHash:"e".repeat(64),silencePolicy:"policy-bound-intentional-silence",cues:[{cueId:"music-fixture",kind:"music",eventId:"beat-fixture",candidateId:null,rightsReceipt:null,sourceHash:null,wordStartMs:0,wordEndMs:1000,startSec:0,endSec:1,fadeInMs:0,fadeOutMs:0,levelDb:-24,silencePolicy:"profile allows silence",provenance:null}]};
+const registry = JSON.parse(fs.readFileSync(new URL("../config/treatment_registry.json", import.meta.url), "utf8"));
+const capabilitySnapshot = {schemaVersion:"CapabilitySnapshotV1",registryHash:computeRegistryHash(registry),engineCommit:"a".repeat(40),profileId:"fixture",treatments:[{id:"still-motion",status:"qualified",qualificationRefs:["1".repeat(64)],requiredDataKinds:[],rendererDependencies:[],fallbackTreatmentIds:[]}]};
+const sourceBytes="visual fixture bytes",sourceHash=crypto.createHash("sha256").update(sourceBytes).digest("hex"), rightsReceipt="3".repeat(64), marker="4".repeat(64);
+const census={schemaVersion:3,episode,status:"ready",plan:"build/p_plan.json",planSha256:marker,registry:"build/config/provider_registry.json",registrySha256:marker,contracts:"build/config/provider_contracts.json",contractsSha256:marker,providerPreflight:"build/p_preflight.json",providerPreflightSha256:marker,providerDocsAudit:"build/p_docs.json",providerDocsAuditSha256:marker,allocations:[{allocationId:"beat-fixture",beatId:"beat-fixture",status:"ready",candidateId:"visual-fixture",selectedFileSha256:sourceHash,rightsReceipt,geometry:{width:1920,height:1080,sourceWidth:1920,sourceHeight:1080,aspectRatio:16/9,fit:"cover"}}],generatedAt:"2026-10-03T00:00:00.000Z"};
+census.censusHash=crypto.createHash("sha256").update(JSON.stringify(Object.fromEntries(Object.entries(census).filter(([key])=>key!=="generatedAt")))).digest("hex");
+const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census,capabilitySnapshot});
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"p11-route-"));
+try {
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
+  fs.cpSync(new URL("../config",import.meta.url),path.join(root,"build/config"),{recursive:true});
+  fs.cpSync(new URL("../intelligence",import.meta.url),path.join(root,"build/intelligence"),{recursive:true});
+  fs.mkdirSync(path.join(root,"build/tools"),{recursive:true});fs.copyFileSync(new URL("./render_chapter.mjs",import.meta.url),path.join(root,"build/tools/render_chapter.mjs"));
+  fs.mkdirSync(path.join(root,"build/treatments"),{recursive:true});fs.copyFileSync(new URL("../treatments/still-motion.mjs",import.meta.url),path.join(root,"build/treatments/still-motion.mjs"));
+  fs.mkdirSync(path.join(root,"assets"),{recursive:true}); fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"voice");
+  const selectedAsset=`videos/${episode}/_work/pipeline-run-fixture/visual.bin`;const selectedAssetFile=path.join(root,selectedAsset);fs.mkdirSync(path.dirname(selectedAssetFile),{recursive:true});fs.writeFileSync(selectedAssetFile,sourceBytes);
+  fs.mkdirSync(path.join(root,"videos",episode,"chapters"),{recursive:true});
+  const chapterDir=path.join(root,"videos",episode,"chapters","chapter-one");
+  writeRenderInputAtomic({root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
+  const narrationPath="assets/TH_Converted.mp3",narrationSha256=crypto.createHash("sha256").update("voice").digest("hex");
+  const assetManifest={episodeId:episode,runId:"pipeline-run-fixture",assets:[{assetId:"visual-fixture",path:selectedAsset,sourceHash,rightsReceiptHash:rightsReceipt}]};
+  const chapterInput={episodeId:episode,runId:"pipeline-run-fixture",graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:"5".repeat(64),narrationPath,narrationSha256,deliveryProfileHash:"6".repeat(64),chapters:[{chapterId:"chapter-one",startMs:0,endMs:1000}]};
+  const context={root,episode,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture"};
+  const emitted=await emitGraphChapters({context,renderGraph:compiled.renderGraph,chapterInput,assetManifest});
+  const generatedHtml=fs.readFileSync(path.join(root,"videos",episode,"chapters","chapter-one","index.html"),"utf8");
+  assert(generatedHtml.includes(compiled.renderGraph.nodes[0].nodeId),"chapter HTML expresses every locked graph node");
+  assert(generatedHtml.includes('data-role="retained-narration"'),"retained narration is framework-owned media");
+  assert.match(generatedHtml,/data-start="0\.0000" data-duration="1\.0000"/);
+  fs.writeFileSync(path.join(root,"videos",episode,"chapters","chapter-one","input-audio.mp3"),"narration");
+  const issued=issueAssemblyHandoff({root,stageRunId:"grant-stage-fixture",parentRunId:"grant-parent-fixture"});
+  const grantFile=path.join(root,issued.grantFile),grantEnv=issued.env;
+  assert.equal(consumeAssemblyHandoff({scriptName:"wrong-tool.mjs",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),null,"direct unrelated child is refused");
+  assert.ok(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),"exact scoped renderer consumes the one-use grant");
+  assert.equal(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),null,"a consumed grant cannot be replayed");
+  let calls=0, scopes=0;
+  const manifest=renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",
+    issueGrant:({stageRunId,parentRunId})=>{scopes++;assert.equal(stageRunId,"stage-run-fixture");assert.equal(parentRunId,stageRunId);return {stageRunId,parentRunId,env:{HYPERFRAMES_HANDOFF_TOKEN:"one-use-test-token",STAGE_RUN_ID:stageRunId}};},
+    renderChild:(exe,args,options)=>{calls++;assert.equal(args.at(-1),"--all");assert.equal(options.env.STAGE_RUN_ID,"stage-run-fixture");
+      const output=path.join(chapterDir,"render.mp4");fs.writeFileSync(output,"chapter-bytes");const profile=loadDeliveryProfile(root);
+      fs.writeFileSync(path.join(chapterDir,"render_provenance.json"),JSON.stringify({episode,chapter:"chapter-one",outputSha256:sha256File(output),bytes:fs.statSync(output).size,inputFingerprint:chapterFingerprint(root,chapterDir),durationSeconds:1,fps:30,quality:"delivery",deliveryProfile:{id:profile.id,sha256:profile.sha256}}));
+      return {status:0,error:null};}});
+  assert.equal(calls,1); assert.equal(scopes,1); assert.equal(manifest.runId,"pipeline-run-fixture"); assert.equal(manifest.stageRunId,"stage-run-fixture");assert.equal(emitted.chapters[0].nodeIds[0],compiled.renderGraph.nodes[0].nodeId);
+  const source=fs.readFileSync(new URL("./render_chapter.mjs",import.meta.url),"utf8");assert.match(source,/"--gpu"/);
+  assert.equal(renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",issueGrant:()=>{throw new Error("unchanged render must not request another grant");},renderChild:()=>{throw new Error("unchanged render must not call the renderer");}}).chapters.length,1);
+  const missing=validateChapterManifest({manifest:{episode,chapters:[{id:"missing-chapter",dur:1}]},root,episode,renderGraph:compiled.renderGraph});
+  assert.equal(missing.ok,false);assert(missing.errors.some(error=>error.includes("missing or unsafe")));
+  console.log("P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified.");
+} finally { const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(root).startsWith(tempBase));fs.rmSync(root,{recursive:true,force:true}); }

@@ -4,7 +4,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
-import {buildAssetClosure, compileRenderGraph, renderGraphHash} from "./lib/render_graph.mjs";
+import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -36,7 +36,7 @@ function assetsFromCensus(census) {
   });
 }
 
-export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot} = {}) {
+export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, root = ROOT} = {}) {
   const rows = censusRows(census);
   if (!isObject(allocation) || !Array.isArray(allocation.beats) || allocation.episodeId !== census.episode) throw new TypeError("allocation episode identity does not match census");
   if (!isObject(capabilitySnapshot) || capabilitySnapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(capabilitySnapshot.treatments) || !HASH.test(capabilitySnapshot.registryHash || "")) throw new TypeError("capabilitySnapshot is malformed or absent");
@@ -68,7 +68,7 @@ export function lockAndCompileStoryboard({allocation, overlays, audio, census, c
   lock.lockHash = renderGraphHash(lock);
   const errors = validateSchema(lock, LOCK_SCHEMA);
   if (errors.length) throw new TypeError("storyboard lock schema validation failed: " + errors.join("; "));
-  const renderGraph = compileRenderGraph({lock, allocation, overlays, audio, assets, capabilitySnapshot});
+  const renderGraph = compileRenderGraph({lock, allocation, overlays, audio, assets, capabilitySnapshot, root});
   return {lock, renderGraph, assetClosure: buildAssetClosure(renderGraph)};
 }
 
@@ -77,15 +77,21 @@ export function writeRenderInputAtomic({root = ROOT, renderGraph, assetClosure} 
       !isObject(assetClosure) || assetClosure.graphHash !== renderGraph.graphHash) throw new TypeError("a closed render graph and matching closure are required");
   const verifiedClosure = buildAssetClosure(renderGraph);
   if (renderGraphHash(verifiedClosure) !== renderGraphHash(assetClosure)) throw new TypeError("asset closure is stale or hand-edited");
-  const absoluteRoot = path.resolve(root), target = path.join(absoluteRoot, "build", "render_graph.json");
-  if (!target.startsWith(absoluteRoot + path.sep)) throw new TypeError("render graph output must remain inside root");
+  const absoluteRoot = path.resolve(root), target = path.join(absoluteRoot, "build", "render_graph.json"), closureTarget = path.join(absoluteRoot, "build", "asset_closure.json");
+  if (!target.startsWith(absoluteRoot + path.sep) || !closureTarget.startsWith(absoluteRoot + path.sep)) throw new TypeError("render graph output must remain inside root");
   fs.mkdirSync(path.dirname(target), {recursive: true});
-  const temp = target + "." + process.pid + "." + crypto.randomUUID() + ".tmp";
+  const temp = target + "." + process.pid + "." + crypto.randomUUID() + ".tmp", closureTemp = closureTarget + "." + process.pid + "." + crypto.randomUUID() + ".tmp";
   try {
-    fs.writeFileSync(temp, JSON.stringify({renderGraph, assetClosure}, null, 2) + "\n", {flag: "wx"});
+    const graphResult = validateRenderGraph(renderGraph);
+    const closureErrors = validateSchema(assetClosure, JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/AssetClosureV1.schema.json"), "utf8")));
+    if (!graphResult.ok || closureErrors.length) throw new TypeError(`render graph publication rejected: ${[...graphResult.errors, ...closureErrors].join("; ")}`);
+    fs.writeFileSync(temp, JSON.stringify(renderGraph, null, 2) + "\n", {flag: "wx"});
+    fs.writeFileSync(closureTemp, JSON.stringify(assetClosure, null, 2) + "\n", {flag: "wx"});
+    renameWithRetry(closureTemp, closureTarget, {removeSourceOnFailure: true});
     renameWithRetry(temp, target, {removeSourceOnFailure: true});
   } catch (error) {
     fs.rmSync(temp, {force: true});
+    fs.rmSync(closureTemp, {force: true});
     throw error;
   }
   return target;

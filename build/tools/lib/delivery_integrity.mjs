@@ -49,9 +49,30 @@ export function classifyRunSummary(text) {
   if(["SLICE","AUDIT","RENDER","VISUALQA","CONCAT","YTMETA"].every(stage=>new RegExp(`##\\s+${stage}[^\\n]*PASS`,"i").test(text))) return {classification:"fresh-final-pass",next:"S28"};
   throw new Error("run summary is neither semantic yield, classified producer failure, nor fresh final pass");
 }
+function currentPipelinePointer(root, episode) {
+  const file = fullPath(root, `build/runtime/pipeline/${episode}/current.json`);
+  if (!fs.existsSync(file)) return null;
+  const pointer = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (pointer.schemaVersion !== "PipelinePointerV1" || pointer.episodeId !== episode || !pointer.jobId || !pointer.runId || !pointer.runConfigPath || !/^(?:sha256:)?[a-f0-9]{64}$/.test(pointer.runConfigHash || "")) throw new Error("current P pipeline pointer is malformed");
+  const runConfigPath=fullPath(root,pointer.runConfigPath),runConfigHash=pointer.runConfigHash.replace(/^sha256:/,"");
+  if(!fs.existsSync(runConfigPath)||sha256Buffer(fs.readFileSync(runConfigPath))!==runConfigHash)throw new Error("current P RunConfig bytes do not match the pointer");
+  const runConfig=JSON.parse(fs.readFileSync(runConfigPath,"utf8"));if(runConfig.runId!==pointer.runId||runConfig.episodeId!==episode)throw new Error("current P RunConfig identity is stale");
+  return pointer;
+}
 export function validateRunSummaryIdentity(root, episode) {
   const summary=DELIVERY_FILES.summary,identityFile=DELIVERY_FILES.identity; requireFile(root,summary);requireFile(root,identityFile);
   const identity=readJson(root,identityFile),summarySha=sha256File(root,summary);
+  const pointer=currentPipelinePointer(root,episode);
+  if(pointer){
+    const graphFile="build/render_graph.json",chapterFile=`videos/${episode}/chapters/render_manifest.json`,receiptFile=`build/runtime/pipeline/${episode}/receipts/P12.json`;
+    requireFile(root,graphFile);requireFile(root,chapterFile);requireFile(root,receiptFile);
+    const graph=readJson(root,graphFile),chapters=readJson(root,chapterFile);
+    const p12=readJson(root,receiptFile);
+    const graphHash=graph.graphHash,chapterManifestHash=sha256File(root,chapterFile);
+    if(p12.episodeId!==episode||p12.jobId!==pointer.jobId||p12.runId!==pointer.runId||p12.stageId!=="P12"||p12.gate?.status!=="PASS"||identity.episode!==episode||identity.stage!=="P12"||identity.runId!==pointer.runId||identity.stageRunId!==p12.stageRunId||!identity.assemblyRunId||identity.graphHash!==graphHash||identity.chapterManifestHash!==chapterManifestHash||identity.runSummary?.path!==summary||identity.runSummary?.sha256!==summarySha||chapters.episodeId!==episode||chapters.runId!==pointer.runId||chapters.renderGraphHash!==graphHash) throw new Error("RUN_SUMMARY is not bound to the current P12 pipeline run, graph, and chapter manifest");
+    if(identity.classification!=="fresh-final-pass")throw new Error("P12 assembly classification is not a fresh final pass");
+    return {identity,summarySha,classified:{classification:"fresh-final-pass",next:"P13"},pipeline:pointer};
+  }
   if(identity.episode!==episode || identity.stage!=="S25" || identity.stageRunnerName!=="outer-supervisor-guarded-assembly" || !identity.assemblyRunId || identity.runSummary?.path!==summary || identity.runSummary?.sha256!==summarySha) throw new Error("RUN_SUMMARY is not bound to this episode's canonical S25 assembly run");
   const classified=classifyRunSummary(fs.readFileSync(fullPath(root,summary),"utf8"));
   if(identity.classification!==classified.classification) throw new Error("RUN_SUMMARY classification differs from its S25 identity");

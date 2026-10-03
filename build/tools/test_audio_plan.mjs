@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import {discoverAudioOptions, buildMusicPlan, buildSfxPlan, validateAudioCuePlan} from "./p09_audio_plan.mjs";
+import {discoverAudioOptions, selectPAudioOptions, buildMusicPlan, buildSfxPlan, validateAudioCuePlan} from "./p09_audio_plan.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {canonicalJson, sha256} from "./lib/provider_contracts.mjs";
@@ -20,6 +20,7 @@ const candidate = (candidateId, mediaType, overrides = {}) => ({
 });
 const checkFor = (item, {rights = "PASS", technical = "PASS", relevance = "PASS", decision = "ELIGIBLE_FOR_EDITORIAL_REVIEW"} = {}) => ({
   schemaVersion: "CandidateCheckV1", candidateId: item.candidateId, candidateHash: sha256(item), requirementId: requirement.requirementId, requirementHash: hash(requirement),
+  checkContextHash: hash({requirement, rubric: requirement.relevanceRubric ?? null, adjudicationReceipt: null}),
   checks: ["rights", "technical", "relevance"].map(type => ({type, status: ({rights, technical, relevance})[type], reason: "fixture check", evidenceRef: {kind: type, sha256: type === "rights" ? hash(item.rights) : hash(`${type}-${item.candidateId}`), source: "fixture"}})),
   luna: {score: 1, coverage: 1, matchedTerms: ["fixture"]}, geminiObservationRef: null, geminiStatus: "UNKNOWN", opusAdjudicationReceipt: null, decision,
 });
@@ -44,20 +45,35 @@ assert.equal(discovery.options.find(row => row.candidateId === music.candidateId
 const allocation = {allocationId: "allocation-fixture", beats: [{beatId: "beat-a", wordStartMs: 100, wordEndMs: 400, opportunityIds: ["beat-a"]}, {beatId: "beat-b", wordStartMs: 500, wordEndMs: 800, opportunityIds: ["beat-b"]}]};
 const audioOptions = discovery.options;
 const wordAlignment = {words: [{wordId: "w-a", startMs: 100, endMs: 400}, {wordId: "w-b", startMs: 500, endMs: 800}]};
-const musicPlan = buildMusicPlan({allocation, audioOptions, wordAlignment});
-const sfxPlan = buildSfxPlan({allocation, audioOptions, wordAlignment});
-assert.deepEqual(validateAudioCuePlan(musicPlan, {allocation, audioOptions, wordAlignment}), {ok: true, errors: []});
-assert.deepEqual(validateAudioCuePlan(sfxPlan, {allocation, audioOptions, wordAlignment}), {ok: true, errors: []});
+let selectionRequest;
+const selection = await selectPAudioOptions({allocation,options:audioOptions,approvedSilenceReasons:[{kind:"music",requirementId:"beat-b",reason:"profile permits silence"},{kind:"sfx",requirementId:"beat-b",reason:"profile permits silence"}],
+  opusClient:async request=>{selectionRequest=request;return {text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="music").optionId},{kind:"sfx",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="sfx").optionId},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-audio-fixture"},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}};}});
+assert.deepEqual([selectionRequest.task,selectionRequest.provider,selectionRequest.model,selectionRequest.reasoningEffort],["p09-audio-selection","claude-local","claude-opus-5-5","high"]);
+assert.equal(selection.options.length,2);assert.equal(selection.selections.filter(row=>row.candidateId===null).length,2);
+await assert.rejects(selectPAudioOptions({allocation,options:audioOptions,approvedSilenceReasons:[{kind:"music",requirementId:"beat-b",reason:"profile permits silence"},{kind:"sfx",requirementId:"beat-b",reason:"profile permits silence"}],opusClient:async request=>({text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:"invented"},{kind:"sfx",requirementId:"beat-a",optionId:null},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:request.requestId},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}})}),/invented or misbound/);
+const silencePolicies = [
+  {kind: "sfx", requirementId: "beat-a", reason: "profile permits quiet narration beat"},
+  {kind: "sfx", requirementId: "beat-b", reason: "profile permits quiet narration beat"},
+  {kind: "music", requirementId: "beat-b", reason: "profile permits quiet narration beat"},
+];
+const musicPlan = buildMusicPlan({allocation, audioOptions, wordAlignment, silencePolicies});
+const sfxPlan = buildSfxPlan({allocation, audioOptions, wordAlignment, silencePolicies});
+assert.deepEqual(validateAudioCuePlan(musicPlan, {allocation, audioOptions, wordAlignment, silencePolicies}), {ok: true, errors: []});
+assert.deepEqual(validateAudioCuePlan(sfxPlan, {allocation, audioOptions, wordAlignment, silencePolicies}), {ok: true, errors: []});
+assert.throws(() => buildMusicPlan({allocation, audioOptions: [], wordAlignment}), /silence lacks an approved policy reason/);
 const staleOptions = structuredClone(audioOptions); staleOptions[0].sourceHash = hash("changed");
-assert.equal(validateAudioCuePlan(musicPlan, {allocation, audioOptions: staleOptions, wordAlignment}).ok, false);
+assert.equal(validateAudioCuePlan(musicPlan, {allocation, audioOptions: staleOptions, wordAlignment, silencePolicies}).ok, false);
 const misaligned = structuredClone(musicPlan); misaligned.cues[0].wordEndMs = 399;
-assert.equal(validateAudioCuePlan(misaligned, {allocation, audioOptions, wordAlignment}).ok, false);
+assert.equal(validateAudioCuePlan(misaligned, {allocation, audioOptions, wordAlignment, silencePolicies}).ok, false);
 const overlapPlan = structuredClone(musicPlan); overlapPlan.cues[1].startSec = 0.3;
-assert.equal(validateAudioCuePlan(overlapPlan, {allocation, audioOptions, wordAlignment}).errors.some(error => error.includes("overlaps")), true);
+assert.equal(validateAudioCuePlan(overlapPlan, {allocation, audioOptions, wordAlignment, silencePolicies}).errors.some(error => error.includes("overlaps")), true);
 const highLevel = structuredClone(musicPlan); highLevel.cues[0].levelDb = 1;
-assert.equal(validateAudioCuePlan(highLevel, {allocation, audioOptions, wordAlignment}).ok, false);
+assert.equal(validateAudioCuePlan(highLevel, {allocation, audioOptions, wordAlignment, silencePolicies}).ok, false);
 const longFade = structuredClone(musicPlan); longFade.cues[0].fadeInMs = 200; longFade.cues[0].fadeOutMs = 200;
-assert.equal(validateAudioCuePlan(longFade, {allocation, audioOptions, wordAlignment}).errors.some(error => error.includes("fades exceed")), true);
+assert.equal(validateAudioCuePlan(longFade, {allocation, audioOptions, wordAlignment, silencePolicies}).errors.some(error => error.includes("fades exceed")), true);
+const shortAllocation={allocationId:"short-allocation",beats:[{beatId:"beat-a",wordStartMs:100,wordEndMs:200,opportunityIds:["beat-a"]}]};
+const shortPlan=buildMusicPlan({allocation:shortAllocation,audioOptions,wordAlignment:{words:[{wordId:"short",startMs:100,endMs:200}]}});
+assert(shortPlan.cues[0].fadeInMs+shortPlan.cues[0].fadeOutMs<=100,"short cue fades are clamped to fit their word interval");
 const absentEvent = structuredClone(allocation); absentEvent.beats[0].wordStartMs = 900; absentEvent.beats[0].wordEndMs = 1000;
 assert.throws(() => buildMusicPlan({allocation: absentEvent, audioOptions, wordAlignment}), /does not match current word alignment/);
 

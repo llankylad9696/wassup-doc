@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {allocateBaseAndSignature, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
+import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -34,10 +38,12 @@ const choices = [
   {beatId: "beat-signature", candidateId: "candidate-signature", treatmentId: "map", opportunityIds: ["op-signature"]},
 ];
 const budget = {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-fixture-01"};
-const clientFor = value => async request => ({text: JSON.stringify(value), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}});
+const clientFor = (value, onRequest = () => {}) => async request => { onRequest(request); return {text: JSON.stringify(value), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
 const context = {inventory, opportunities, wordAlignment, capabilitySnapshot: capabilities};
 
-const valid = await allocateBaseAndSignature({inventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices)), opusBudget: budget});
+let allocationRoute;
+const valid = await allocateBaseAndSignature({inventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices), request => {allocationRoute=request;}), opusBudget: budget});
+assert.deepEqual([allocationRoute.task,allocationRoute.provider,allocationRoute.model,allocationRoute.reasoningEffort],["p07-base-allocation","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
 assert.deepEqual(valid.beats.map(row => [row.wordStartMs, row.wordEndMs]), [[0, 500], [500, 1000]], "timing comes from word alignment");
@@ -66,5 +72,25 @@ await assert.rejects(allocateBaseAndSignature({inventory, opportunities, wordAli
 
 const noGapInventory = {...inventory, terminalGap: [{code: "CAPABILITY_SNAPSHOT_INVALID"}]};
 await assert.rejects(allocateBaseAndSignature({inventory: noGapInventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices)), opusBudget: budget}), /terminal gaps/);
+
+const checkpointRoot=fs.mkdtempSync(path.join(os.tmpdir(),"p07-allocation-checkpoint-"));
+try {
+  const inventoryWithCapability={...inventory,capabilitySnapshot:capabilities};
+  const alignedForOverlay={artifactType:"NarrationAlignmentV1",schemaVersion:"1.0.0",audio:{sha256:sha("fixture-audio"),durationMs:1000,sampleRateHz:48000},words:wordAlignment.words,chapters:[{chapterId:"chapter-fixture",startMs:0,endMs:1000,startWordId:"w-000001",endWordId:"w-000002"}],provenance:{source:"S05",retained:true,sourceArtifactPath:`videos/${episodeId}/build/transcript/audio.json`,sourceArtifactHash:sha("source-audio"),adapter:"narration-alignment-v1",adapterVersion:"1.0.0",engineCommit:"a".repeat(40),inputFingerprint:sha("alignment")}};
+  let baseCalls=0,overlayCalls=0;
+  const independentReview=async ({allocation:reviewAllocation,overlays,scope,inputHash})=>{
+    const producerRequest=overlays?overlays.opusDecisionReceipt.requestId:reviewAllocation.opusDecisionReceipt.requestId;
+    return {episodeId,runId:"run-v1-"+"f".repeat(64),reviewId:`review-${scope}`,scope,
+      producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:producerRequest,requestId:producerRequest},
+      reviewerIdentity:{provider:"agent-space",model:"gpt-6-luna",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`},
+      route:{provider:"agent-space",model:"gpt-6-luna",reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:[],verdict:"PASS",requestId:`independent-${scope}`,responseId:null,usage:{status:"unavailable"},reviewedAt:"2026-10-03T00:00:00.000Z"};
+  };
+  const baseClient=clientFor(decision(choices),()=>{baseCalls++;});
+  const overlayFailure=async request=>{overlayCalls++;assert.equal(request.reasoningEffort,"high");throw Object.assign(new Error("overlay transport deferred"),{code:"AUTH_UNAVAILABLE"});};
+  await assert.rejects(allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-1",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient,overlayClient:overlayFailure,opusBudget:budget,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)}),/overlay selection is unavailable/);
+  assert.equal(baseCalls,1);assert.equal(fs.existsSync(path.join(checkpointRoot,"build/runtime/pipeline",episodeId,"runs","run-v1-"+"f".repeat(64),"allocation/base.checkpoint.json")),true);
+  const completed=await allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-2",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient:async()=>{throw new Error("unchanged base allocation must be reused");},overlayClient:request=>{overlayCalls++;return clientFor({selectedOptionIds:[]})(request);},opusBudget:budget,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)});
+  assert.equal(baseCalls,1,"overlay recovery reuses the exact base checkpoint");assert.equal(completed.overlays.overlays.length,0);assert.equal(overlayCalls,2);
+} finally {const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(checkpointRoot).startsWith(tempBase));fs.rmSync(checkpointRoot,{recursive:true,force:true});}
 
 console.log("P07a base allocation PASS: enumerated IDs, mandatory signature coverage, current capability, word timing, budget exhaustion, and Opus outage pause verified.");

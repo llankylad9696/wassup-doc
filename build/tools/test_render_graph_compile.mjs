@@ -48,9 +48,16 @@ assert.equal(buildAssetClosure(compiled.renderGraph).closed, true);
 assert.equal(lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot}).renderGraph.graphHash, compiled.renderGraph.graphHash);
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "render-graph-"));
 try {
+  fs.mkdirSync(path.join(tempRoot,"build/config"),{recursive:true});
+  fs.copyFileSync(new URL("../config/treatment_registry.json",import.meta.url),path.join(tempRoot,"build/config/treatment_registry.json"));
+  assert.equal(lockAndCompileStoryboard({allocation,overlays,audio,census,capabilitySnapshot,root:tempRoot}).renderGraph.graphHash,compiled.renderGraph.graphHash,"registry resolution honors the provided project root");
+  const alternateRegistry=JSON.parse(fs.readFileSync(path.join(tempRoot,"build/config/treatment_registry.json"),"utf8"));alternateRegistry.defaultTreatment="missing-treatment";fs.writeFileSync(path.join(tempRoot,"build/config/treatment_registry.json"),JSON.stringify(alternateRegistry));
+  assert.throws(()=>lockAndCompileStoryboard({allocation,overlays,audio,census,capabilitySnapshot,root:tempRoot}),/invalid registry|stale for the current treatment registry/i);
+  fs.copyFileSync(new URL("../config/treatment_registry.json",import.meta.url),path.join(tempRoot,"build/config/treatment_registry.json"));
   const output = writeRenderInputAtomic({root: tempRoot, renderGraph: compiled.renderGraph, assetClosure: compiled.assetClosure});
   assert.equal(path.relative(tempRoot, output).replaceAll("\\", "/"), "build/render_graph.json");
-  assert.equal(JSON.parse(fs.readFileSync(output, "utf8")).renderGraph.graphHash, compiled.renderGraph.graphHash);
+  assert.equal(JSON.parse(fs.readFileSync(output, "utf8")).graphHash, compiled.renderGraph.graphHash);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tempRoot, "build/asset_closure.json"), "utf8")).graphHash, compiled.renderGraph.graphHash);
 } finally {
   const tempBase = path.resolve(os.tmpdir()) + path.sep;
   assert.ok(path.resolve(tempRoot).startsWith(tempBase));

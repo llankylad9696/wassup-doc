@@ -106,7 +106,7 @@ function optionRows(audioOptions) {
   throw new TypeError("audioOptions or audioOptions.options must be an array");
 }
 
-function chooseCues(kind, {allocation, audioOptions, wordAlignment} = {}) {
+function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
   const beats = allocations(allocation), words = alignedWords(wordAlignment);
   const options = optionRows(audioOptions).filter(row => row?.kind === kind);
   const cues = [];
@@ -116,6 +116,8 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment} = {}) {
     const matches = options.filter(option => option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
     if (matches.length > 1) throw new TypeError(`allocation beat ${beat.beatId} has ambiguous ${kind} options; final planning requires one selected option per requirement`);
     const selected = matches[0] || null;
+    const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === beat.beatId && typeof row.reason === "string" && row.reason.trim());
+    if (!selected && !silence) throw new TypeError(`no-option ${kind} silence lacks an approved policy reason for ${beat.beatId}`);
     const startMs = beat.wordStartMs, endMs = beat.wordEndMs;
     const wordStartMs = Math.min(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.startMs));
     const wordEndMs = Math.max(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.endMs));
@@ -131,25 +133,60 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment} = {}) {
       wordStartMs, wordEndMs,
       startSec: wordStartMs / 1000,
       endSec: wordEndMs / 1000,
-      fadeInMs: selected ? 100 : 0,
-      fadeOutMs: selected ? 150 : 0,
+      fadeInMs: selected ? Math.floor(Math.min(100, Math.max(0, endMs - startMs - 1) * 100 / 250)) : 0,
+      fadeOutMs: selected ? Math.floor(Math.min(150, Math.max(0, endMs - startMs - 1) * 150 / 250)) : 0,
       levelDb: kind === "music" ? -24 : -18,
-      silencePolicy: selected ? "audio-option" : "intentional-silence",
+      silencePolicy: selected ? "audio-option" : silence.reason,
       provenance: selected?.provenance ?? null,
     });
   }
   return cues;
 }
 
-function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment} = {}) {
-  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment});
+/** Opus selects enumerated options; silence needs an explicit profile policy reason. */
+export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = []} = {}) {
+  if (!isObject(allocation) || !Array.isArray(allocation.beats) || !Array.isArray(options) || !Array.isArray(approvedSilenceReasons))
+    throw new TypeError("allocation, options, and approvedSilenceReasons are required");
+  if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+  const requirements = allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beat})));
+  const available = requirements.map(item => ({...item, options: options.filter(option => option.kind === item.kind && (option.requirementId === item.requirementId || item.beat.opportunityIds?.includes(option.requirementId)))}));
+  const requestId = `p09-${sha({allocation: allocation.allocationId, options, approvedSilenceReasons}).slice(0, 24)}`;
+  const prompt = ["Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs.", JSON.stringify(available.map(row => ({kind: row.kind, requirementId: row.requirementId, options: row.options.map(option => option.optionId)})))].join("\n");
+  const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+  const response = await call({task: "p09-audio-selection", provider: "claude-local", model: "claude-opus-5-5", requestId, prompt, reasoningEffort: "high", maxOutputTokens: 2000});
+  const provider = response?.authoredBy?.provider || response?.provider, model = response?.authoredBy?.model || response?.model;
+  if (provider !== "claude-local" || model !== "claude-opus-5-5" || response?.routeProvenance?.routeId !== "claude-local/claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
+  let decision; try { decision = typeof response?.text === "string" ? JSON.parse(response.text) : typeof response === "string" ? JSON.parse(response) : response; } catch { throw new TypeError("audio selection response is not valid JSON"); }
+  if (!Array.isArray(decision?.selections) || decision.selections.length !== requirements.length) throw new TypeError("audio selection must cover every kind and requirement");
+  const selections = [], selectedOptions = [];
+  for (const row of available) {
+    const picks = decision.selections.filter(item => item?.kind === row.kind && item?.requirementId === row.requirementId);
+    if (picks.length !== 1) throw new TypeError(`audio selection has missing or duplicate ${row.kind} decision for ${row.requirementId}`);
+    const pick = picks[0];
+    if (pick.optionId == null) {
+      const silence = approvedSilenceReasons.find(item => item?.kind === row.kind && item?.requirementId === row.requirementId && typeof item.reason === "string" && item.reason.trim());
+      if (!silence) throw new TypeError(`no-option ${row.kind} silence lacks an approved policy reason for ${row.requirementId}`);
+      selections.push({kind: row.kind, requirementId: row.requirementId, candidateId: null, silenceReason: silence.reason});
+    } else {
+      const selected = row.options.find(option => option.optionId === pick.optionId);
+      if (!selected) throw new TypeError(`audio selection invented or misbound option ${pick.optionId}`);
+      selectedOptions.push(selected);
+      selections.push({kind: row.kind, requirementId: row.requirementId, candidateId: selected.candidateId, silenceReason: null});
+    }
+  }
+  const requestReceipt = {provider, model, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, decisionHash: sha(decision)};
+  return {options: selectedOptions, selections, decisionReceipt: requestReceipt};
+}
+
+function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
+  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies});
   return {
     schemaVersion,
     planId: `${kind}-plan-${sha({allocation: allocation.allocationId, cues}).slice(0, 24)}`,
     allocationHash: sha(allocation),
     audioOptionsHash: sha(audioOptions),
     alignmentHash: sha(wordAlignment),
-    silencePolicy: "intentional-silence-when-no-eligible-option",
+    silencePolicy: "policy-bound-intentional-silence",
     cues,
   };
 }
@@ -171,7 +208,7 @@ export function validateAudioCuePlan(value, context = {}) {
   if (value?.audioOptionsHash !== sha(context.audioOptions)) errors.push("audio options hash is stale");
   if (value?.alignmentHash !== sha(context.wordAlignment)) errors.push("word alignment hash is stale");
   try {
-    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment}) : [];
+    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment, silencePolicies: context.silencePolicies || []}) : [];
     let priorEnd = -1;
     for (const cue of value?.cues || []) {
       if (cue.endSec <= cue.startSec) errors.push(`${cue.cueId} has an invalid duration`);

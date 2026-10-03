@@ -7,6 +7,7 @@ import {validateRenderGraph} from "./lib/render_graph.mjs";
 import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
+import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
 
 const HASH = /^[a-f0-9]{64}$/;
 const safeEpisode = value => {
@@ -55,10 +56,12 @@ export function validateChapterManifest({manifest, root = process.cwd(), episode
   return {ok: errors.length === 0, errors};
 }
 
-export function renderChapters({renderGraph, root = process.cwd(), episode} = {}) {
+export function renderChapters({renderGraph, root = process.cwd(), episode, runId = process.env.PIPELINE_RUN_ID, stageRunId = process.env.STAGE_RUN_ID,
+  renderChild = spawnSync, issueGrant = issueAssemblyHandoff} = {}) {
   const ep = safeEpisode(episode);
-  const runId = String(process.env.STAGE_RUN_ID || "").trim();
-  if (!runId) throw new Error("chapter rendering requires the machine-issued STAGE_RUN_ID");
+  runId = String(runId || "").trim();
+  stageRunId = String(stageRunId || "").trim();
+  if (!runId || !stageRunId) throw new Error("chapter rendering requires pipeline runId and machine-issued stageRunId");
   if (!renderGraph || renderGraph.episodeId !== ep) throw new TypeError("current locked RenderGraphV2 is required");
   const graphResult = validateRenderGraph(renderGraph);
   if (!graphResult.ok) throw new TypeError(`render graph is invalid: ${graphResult.errors.join("; ")}`);
@@ -66,23 +69,35 @@ export function renderChapters({renderGraph, root = process.cwd(), episode} = {}
   const lockedGraphFile = projectFile(base, "build/render_graph.json");
   if (!fs.existsSync(lockedGraphFile) || !fs.lstatSync(lockedGraphFile).isFile() || fs.lstatSync(lockedGraphFile).isSymbolicLink()) throw new Error("persisted locked render graph is missing or unsafe");
   const persistedGraph = readJson(lockedGraphFile);
-  if (persistedGraph.graphHash !== renderGraph.graphHash) throw new Error("provided render graph differs from the persisted lock");
+  if (persistedGraph.graphHash !== renderGraph.graphHash || persistedGraph.schemaVersion !== "RenderGraphV2") throw new Error("provided render graph differs from the persisted bare graph lock");
   if (!fs.existsSync(manifestFile) || !fs.lstatSync(manifestFile).isFile() || fs.lstatSync(manifestFile).isSymbolicLink()) throw new Error("current chapter manifest is missing or unsafe");
   const manifest = readJson(manifestFile);
   const chapters = Array.isArray(manifest) ? manifest : manifest.chapters;
   const normalized = {episode: ep, chapters};
   if (!Array.isArray(chapters) || !chapters.length) throw new Error("chapter manifest has no locked chapters");
   const renderer = path.resolve(base, "build/tools/render_chapter.mjs");
-  const result = spawnSync(process.execPath, [renderer, path.dirname(manifestFile), "--all"], {cwd: base, shell: false, windowsHide: true, encoding: "utf8", stdio: "inherit"});
-  if (result.error) throw new Error(`chapter renderer could not start: ${result.error.message}`);
-  if (result.status !== 0) throw new Error(`chapter renderer failed with exit ${result.status}`);
+  const currentOutputs = chapters.every(chapter => {
+    try {
+      const outputFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render.mp4`), provenanceFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`);
+      if (!fs.existsSync(outputFile) || !fs.existsSync(provenanceFile)) return false;
+      const evidence = readJson(provenanceFile);
+      return evidence.outputSha256 === sha256File(outputFile) && evidence.inputFingerprint === chapterFingerprint(base, path.dirname(outputFile));
+    } catch { return false; }
+  });
+  if (!currentOutputs) {
+    const scope = issueGrant({root: base, stageRunId, parentRunId: stageRunId});
+    if (!scope?.env?.HYPERFRAMES_HANDOFF_TOKEN || scope.stageRunId !== stageRunId || scope.parentRunId !== stageRunId) throw new Error("P11 render grant was not scoped to this stage attempt");
+    const result = renderChild(process.execPath, [renderer, path.dirname(manifestFile), "--all"], {cwd: base, shell: false, windowsHide: true, encoding: "utf8", stdio: "inherit", env: {...process.env, ...scope.env, PIPELINE_RUN_ID: runId}});
+    if (result.error) throw new Error(`chapter renderer could not start: ${result.error.message}`);
+    if (result.status !== 0) throw new Error(`chapter renderer failed with exit ${result.status}`);
+  }
   const checked = validateChapterManifest({manifest: normalized, root: base, episode: ep, renderGraph});
   if (!checked.ok) throw new Error(`chapter render QA did not close: ${checked.errors.join("; ")}`);
   const chapterRows = chapters.map(chapter => {
     const relative = `videos/${ep}/chapters/${chapter.id}/render.mp4`, provenance = readJson(projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`));
     return {id: chapter.id, path: relative, sha256: sha256File(projectFile(base, relative)), inputFingerprint: provenance.inputFingerprint};
   });
-  const renderManifest = {schemaVersion: "ChapterRenderManifestV1", episodeId: ep, runId, renderGraphHash: renderGraph.graphHash,
+  const renderManifest = {schemaVersion: "ChapterRenderManifestV1", episodeId: ep, runId, stageRunId, renderGraphHash: renderGraph.graphHash,
     inputHashes: {renderGraph: renderGraph.graphHash, ...Object.fromEntries(Object.entries(renderGraph.sourceHashes).map(([key, value]) => [`graph.${key}`, value]))}, chapters: chapterRows};
   const outputRelative = `videos/${ep}/chapters/render_manifest.json`, outputFile = projectFile(base, outputRelative), temp = `${outputFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(renderManifest, null, 2)}\n`, {flag: "wx"});

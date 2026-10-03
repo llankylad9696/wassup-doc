@@ -167,7 +167,7 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 4000, reasoningEffort: "medium"});
+    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 4000, reasoningEffort: "high"});
   } catch (error) {
     throw Object.assign(new Error(`Opus allocation unavailable; P07a paused: ${error.message}`), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
   }

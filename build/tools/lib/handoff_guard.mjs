@@ -48,7 +48,7 @@ export function requireHandoffOrDeclare(scriptName) {
   const root=process.cwd(),grantFile=path.join(root,"build","handoff_authorization.json"),token=String(process.env.HYPERFRAMES_HANDOFF_TOKEN||"");
   // Everything from here to the rename runs under the lock. process.exit() skips finally blocks, so
   // the refusal path below returns out of the locked section first and exits after it is released.
-  const granted=withGrantLock(grantFile,()=>consumeGrant(scriptName,grantFile,token));
+  const granted=consumeAssemblyHandoff({scriptName,grantFile,token,env:process.env});
   if(granted)return granted;
   console.error(
     `\n${"".padEnd(70,"#")}\n`+
@@ -60,9 +60,13 @@ export function requireHandoffOrDeclare(scriptName) {
   process.exit(1);
 }
 
+export function consumeAssemblyHandoff({scriptName,grantFile,token,env=process.env}={}) {
+  return withGrantLock(grantFile,()=>consumeGrant(scriptName,grantFile,token,env));
+}
+
 // Returns the consumed grant, or null when this invocation is not authorized. Must only be called
 // with the grant lock held: it reads the grant, decides, and rewrites usedTools as one unit.
-function consumeGrant(scriptName, grantFile, token) {
+function consumeGrant(scriptName, grantFile, token, env) {
   let grant=null;try{grant=JSON.parse(fs.readFileSync(grantFile,"utf8"));}catch{}
   const actual=token?crypto.createHash("sha256").update(token).digest("hex"):"";
   const allowedTools=Array.isArray(grant?.allowedTools)?grant.allowedTools:[];
@@ -73,11 +77,11 @@ function consumeGrant(scriptName, grantFile, token) {
     sameHash(actual,String(grant?.tokenHash||""))&&
     allowedTools.includes(scriptName)&&!usedTools.includes(scriptName)&&
     grant?.purpose==="complete-episode-assembly"&&
-    grant?.stageRunId===String(process.env.STAGE_RUN_ID||"")&&
-    grant?.parentRunId===String(process.env.PARENT_STAGE_RUN_ID||"")&&
-    grant?.orchestratorSha256===String(process.env.HYPERFRAMES_ORCHESTRATOR_SHA256||"")&&
+    grant?.stageRunId===String(env.STAGE_RUN_ID||"")&&
+    grant?.parentRunId===String(env.PARENT_STAGE_RUN_ID||"")&&
+    grant?.orchestratorSha256===String(env.HYPERFRAMES_ORCHESTRATOR_SHA256||"")&&
     Date.now()<=Number(grant?.expiresAtMs||0)&&
-    process.env.HYPERFRAMES_RUN_EPISODE==="1";
+    env.HYPERFRAMES_RUN_EPISODE==="1";
   if(valid){
     grant.usedTools=[...usedTools,scriptName];
     const temp=`${grantFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
