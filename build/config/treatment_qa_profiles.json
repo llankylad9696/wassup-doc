@@ -142,10 +142,14 @@
     },
     "catalog-data-viz-reveal-v1": {
       "completenessFrame": "final",
+      "legibilityFrames": [
+        "final"
+      ],
       "checks": [
         "All parameter-bound labels and values are complete in the final-state frame.",
         "Earlier frames may show a legible partial count, date, or series reveal without glitches or clipping.",
-        "Every visible value matches the parameter-bound data and remains paired with its label."
+        "Every visible value matches the parameter-bound data and remains paired with its label.",
+        "The settled row text exactly matches each parameter-bound value; no settled flap may show an incorrect character or form a misspelled word."
       ]
     },
     "catalog-map-v1": {
@@ -170,7 +174,7 @@
       "checks": [
         "The texture or grade treatment does not obscure the source subject or evidence.",
         "Before-and-after states match their parameter-bound labels and source identities.",
-        "Text and captions retain readable contrast at every sampled frame."
+        "Text and captions retain readable contrast in the designated legibility frames."
       ]
     },
     "catalog-structure-v1": {

@@ -91,6 +91,10 @@ function readTreatmentQaProfiles() {
     if (profile.completenessFrame !== undefined && profile.completenessFrame !== "final") {
       throw new Error(`SEMANTIC QA: treatment QA profile ${id} has unsupported completenessFrame`);
     }
+    if (profile.legibilityFrames !== undefined && (!Array.isArray(profile.legibilityFrames) || !profile.legibilityFrames.length ||
+        profile.legibilityFrames.some(frame => !["final", "10%", "50%", "90%"].includes(frame)))) {
+      throw new Error(`SEMANTIC QA: treatment QA profile ${id} has invalid legibilityFrames`);
+    }
   }
   return doc.profiles;
 }

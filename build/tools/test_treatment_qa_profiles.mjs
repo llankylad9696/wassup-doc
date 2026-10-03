@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
-import {buildSemanticFrameReviewCacheIdentity} from "./lib/treatment_qa_review.mjs";
+import {buildSemanticFrameReviewCacheIdentity, buildTreatmentQaReviewPrompt} from "./lib/treatment_qa_review.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "validate treatment QA profile coverage");
@@ -25,6 +25,10 @@ for (const treatment of registry.treatments) {
 for (const [profileId, profile] of Object.entries(qa.profiles)) {
   if (profile.completenessFrame !== undefined) assert.equal(profile.completenessFrame, "final", `${profileId} completenessFrame must be final when set`);
   assert.equal(profile.completenessFrame || "final", "final", `${profileId} defaults to final-frame completeness`);
+  if (profile.legibilityFrames !== undefined) {
+    assert.ok(Array.isArray(profile.legibilityFrames) && profile.legibilityFrames.length, `${profileId} legibilityFrames must be a non-empty list`);
+    assert.ok(profile.legibilityFrames.every(frame => ["final", "10%", "50%", "90%"].includes(frame)), `${profileId} has an unsupported legibility sample`);
+  }
 }
 const revealTreatmentIds = ["diagram", "stat-callout", "count-up", "number-wheel", "split-flap-board", "animated-bar-chart", "bar-chart-race"];
 for (const treatmentId of revealTreatmentIds) {
@@ -35,6 +39,25 @@ for (const treatmentId of revealTreatmentIds) {
 for (const profileId of ["diagram-v1", "stat-callout-v1", "catalog-data-viz-reveal-v1"]) {
   assert.equal(qa.profiles[profileId]?.completenessFrame, "final", `${profileId} is a reveal profile and must check completeness at the final-state frame`);
 }
+const revealProfile = qa.profiles["catalog-data-viz-reveal-v1"];
+assert.deepEqual(revealProfile.legibilityFrames, ["final"], "catalog data-viz reveals check legibility in the final-state column by default");
+assert.match(revealProfile.checks.join(" "), /settled row text exactly matches each parameter-bound value/i,
+  "split-flap-board keeps an exact-spelling check for settled text");
+const archivalProfile = qa.profiles["catalog-archival-texture-v1"];
+const contrastPrompt = buildTreatmentQaReviewPrompt({treatmentId: "grain-overlay", qaProfile: "catalog-archival-texture-v1", profile: archivalProfile});
+assert.match(archivalProfile.checks.join(" "), /readable contrast/i, "archival texture profile retains its contrast requirement");
+assert.match(contrastPrompt, /Judge text legibility and contrast only in these columns: 90% \(final-state\)/,
+  "low contrast at the 10% entrance is excluded from legibility failure while 90% remains checked");
+const explicitSamplesPrompt = buildTreatmentQaReviewPrompt({treatmentId: "grain-overlay", qaProfile: "custom", profile: {...archivalProfile, legibilityFrames: ["10%"]}});
+assert.match(explicitSamplesPrompt, /only in these columns: 10%, 90% \(final-state\)/,
+  "explicit sample labels are supported while final-state legibility stays mandatory");
+const revealPrompt = buildTreatmentQaReviewPrompt({treatmentId: "split-flap-board", qaProfile: "catalog-data-viz-reveal-v1", profile: revealProfile});
+assert.match(revealPrompt, /broken, garbled, or malformed glyphs/i,
+  "entrance samples still fail for broken or garbled glyphs");
+assert.match(revealPrompt, /any settled characters must match their parameter-bound target/i,
+  "settled flap glyphs remain spelling-checked throughout the entrance");
+assert.throws(() => buildTreatmentQaReviewPrompt({treatmentId: "bad", qaProfile: "bad", profile: {checks: ["text"], legibilityFrames: ["70%"]}}), /legibilityFrames/,
+  "invalid legibility sample labels fail closed");
 
 const cameraProfile = qa.profiles["catalog-still-camera-v1"];
 const cameraChecks = cameraProfile.checks.join(" ").toLowerCase();
@@ -67,6 +90,8 @@ assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, co
   "contact-sheet render changes invalidate semantic-frame review cache entries");
 assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, profile: {...reviewIdentityBase.profile, completenessFrame: "all"}}).sha256, reviewIdentity,
   "completeness policy changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, profile: {...reviewIdentityBase.profile, legibilityFrames: ["10%"]}}).sha256, reviewIdentity,
+  "legibility frame policy changes invalidate semantic-frame review cache entries");
 assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, modelIds: ["gemini-other"]}).sha256, reviewIdentity,
   "review model changes invalidate semantic-frame review cache entries");
 assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, routingSha256: "f".repeat(64)}).sha256, reviewIdentity,

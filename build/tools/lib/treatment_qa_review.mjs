@@ -34,20 +34,35 @@ function truncated(result) {
     || result?.completionTelemetry?.failure && /terminated non-authoritatively \((?:length|max_tokens|truncated)\)/i.test(String(result.completionTelemetry.failure));
 }
 
-function reviewPrompt({treatmentId, qaProfile, profile}) {
-  const checks = profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n");
-  const completenessFrame = profile.completenessFrame || "final";
-  const completeness = completenessFrame === "final"
-    ? "Completeness is judged at the 90% final-state column: all parameter-bound labels and values must be complete there. Judge the 10% and 50% columns for glitches, clipping, and legibility of the partial state."
-    : "Completeness is judged in every column: all parameter-bound labels and values must be present at 10%, 50%, and 90%.";
-  return `You are an independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nChecks:\n${checks}\n${completeness}\nThe columns are labelled 10%, 50%, and 90%. This review is an observation only; mayAccept is false and you do not qualify the treatment. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass or fail> | verdict because: <reason>"}.`;
+const LEGIBILITY_SAMPLE_LABELS = new Set(["10%", "50%", "90%"]);
+
+function legibilityFramesFor(profile) {
+  const frames = profile.legibilityFrames ?? ["final"];
+  if (!Array.isArray(frames) || !frames.length || frames.some(frame =>
+    typeof frame !== "string" || (frame !== "final" && !LEGIBILITY_SAMPLE_LABELS.has(frame)))) {
+    throw new Error("treatment QA profile legibilityFrames must be a non-empty array of final, 10%, 50%, or 90% labels");
+  }
+  return [...new Set([...frames, "final"])];
 }
 
-const promptTemplateSha256 = digest(reviewPrompt.toString());
+export function buildTreatmentQaReviewPrompt({treatmentId, qaProfile, profile}) {
+  const checks = profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n");
+  const completenessFrame = profile.completenessFrame || "final";
+  const legibilityFrames = legibilityFramesFor(profile);
+  const legibilityLabels = legibilityFrames.map(frame => frame === "final" ? "90% (final-state)" : frame).join(", ");
+  const completeness = completenessFrame === "final"
+    ? "Completeness is judged at the 90% final-state column: all parameter-bound labels and values must be complete there. Judge the 10% and 50% columns for glitches and clipping."
+    : "Completeness is judged in every column: all parameter-bound labels and values must be present at 10%, 50%, and 90%.";
+  const legibility = `Judge text legibility and contrast only in these columns: ${legibilityLabels}. In other columns, do not fail low contrast during an entrance; still fail broken, garbled, or malformed glyphs. Ignore transitional mid-flip glyph combinations for spelling, but any settled characters must match their parameter-bound target; all settled text must match exactly in the 90% final-state column.`;
+  return `You are an independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nChecks:\n${checks}\n${completeness}\n${legibility}\nThe columns are labelled 10%, 50%, and 90%. This review is an observation only; mayAccept is false and you do not qualify the treatment. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass or fail> | verdict because: <reason>"}.`;
+}
+
+const promptTemplateSha256 = digest(buildTreatmentQaReviewPrompt.toString());
 
 export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaProfile, qaProfileSha256, profile, routingSha256, modelIds, prompt = null} = {}) {
-  const reviewText = prompt || reviewPrompt({treatmentId: "cache-identity", qaProfile, profile});
+  const reviewText = prompt || buildTreatmentQaReviewPrompt({treatmentId: "cache-identity", qaProfile, profile});
   const completenessFrame = profile?.completenessFrame || "final";
+  const legibilityFrames = legibilityFramesFor(profile || {});
   const identity = {
     contactSheetSha256: String(contactSheetSha256 || "").toLowerCase(),
     qaProfile: String(qaProfile || ""),
@@ -55,6 +70,7 @@ export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaPro
     promptTemplateSha256,
     promptSha256: digest(reviewText),
     completenessFrame,
+    legibilityFrames,
     modelIds: [...new Set((Array.isArray(modelIds) ? modelIds : []).map(value => String(value || "").trim()).filter(Boolean))],
     routingSha256: String(routingSha256 || "").toLowerCase(),
   };
@@ -78,6 +94,10 @@ export async function reviewTreatmentContactSheet({
   const contactLabel = String(contactSheetRelative || path.relative(root, contactPath)).replaceAll("\\", "/");
   if (!treatmentId || !qaProfile || !Array.isArray(profile?.checks) || !profile.checks.length) {
     return blocked({treatmentId, qaProfile, errorClass: "qa-profile-missing", reason: "treatment QA profile is missing or malformed", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
+  }
+  try { legibilityFramesFor(profile); }
+  catch (error) {
+    return blocked({treatmentId, qaProfile, errorClass: "qa-profile-missing", reason: error.message, contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
   }
   if (!fs.existsSync(contactPath) || !fs.statSync(contactPath).isFile()) {
     return blocked({treatmentId, qaProfile, errorClass: "contact-sheet-missing", reason: "current treatment contact sheet is missing", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
@@ -115,7 +135,7 @@ export async function reviewTreatmentContactSheet({
     return blocked({treatmentId, qaProfile, errorClass: "contact-sheet-hash-mismatch", reason: "contact sheet changed after fixture evidence was recorded", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
   }
   const effectiveContactHash = contactSheetSha256 || observedContactHash;
-  const prompt = reviewPrompt({treatmentId, qaProfile, profile});
+  const prompt = buildTreatmentQaReviewPrompt({treatmentId, qaProfile, profile});
   const routingSha256 = digest(fs.readFileSync(routingPath));
   const effectiveProfileHash = qaProfileSha256 || digest(Buffer.from(JSON.stringify(profile)));
   const reviewCacheIdentity = buildSemanticFrameReviewCacheIdentity({

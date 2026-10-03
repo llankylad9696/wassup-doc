@@ -168,8 +168,6 @@
 
           var alphabet = String(vars.flapAlphabet || DEFAULT_ALPHABET);
           if (alphabet.length < 2) alphabet = DEFAULT_ALPHABET;
-          var N = alphabet.length;
-
           var flipDur = num(vars.flipDuration, 0.03, 1.2, 0.09);
           var stagger = num(vars.cellStagger, 0, 0.5, 0.05);
           var cellCount = Math.round(num(vars.cellCount, 1, 24, 12));
@@ -240,9 +238,12 @@
             board.appendChild(cell);
 
             cells.push({
-              // steps is unidirectional: the drum only ever spins forward,
-              // start position is always the drum's first flap (index 0).
-              steps: targets[c],
+              // Keep the target glyph behind one continuous flap motion. The
+              // number of drum positions controls its travel time, but none of
+              // those intermediate letters is ever rendered as a settled face.
+              targetIndex: targets[c],
+              target: alphabet.charAt(targets[c]),
+              settleDuration: Math.max(flipDur, targets[c] * flipDur),
               top: top.firstChild,
               bot: bot.firstChild,
               leafA: leafA,
@@ -278,21 +279,15 @@
             for (var i = 0; i < cells.length; i++) {
               var cell = cells[i];
               var tLocal = t - i * stagger;
-              var raw = tLocal <= 0 ? 0 : tLocal / flipDur;
-              var count = Math.floor(raw);
-              var p = raw - count;
-              if (count >= cell.steps) {
-                count = cell.steps;
-                p = 0;
-              }
-
-              var outgoing = alphabet.charAt(count % N);
-              var incoming = alphabet.charAt((count + 1) % N);
-              var flipping = count < cell.steps && p > 0;
+              var p = tLocal <= 0 ? 0 : Math.min(1, tLocal / cell.settleDuration);
+              var outgoing = alphabet.charAt(0);
+              var incoming = cell.target;
+              var flipping = cell.targetIndex > 0 && tLocal > 0 && p < 1;
 
               if (!flipping) {
-                cell.top.textContent = outgoing;
-                cell.bot.textContent = outgoing;
+                var settled = p >= 1 ? cell.target : outgoing;
+                cell.top.textContent = settled;
+                cell.bot.textContent = settled;
                 clearLeaf(cell.leafA, cell.glyphA);
                 clearLeaf(cell.leafB, cell.glyphB);
                 continue;
