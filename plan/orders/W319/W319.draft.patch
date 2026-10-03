@@ -1,19 +1,8 @@
 diff --git a/build/config/llm_routing.json b/build/config/llm_routing.json
-index a6b930e..7a56fb9 100644
+index 31b2cda..b8fa069 100644
 --- a/build/config/llm_routing.json
 +++ b/build/config/llm_routing.json
-@@ -288,8 +288,8 @@
-     "gemmaTokenMath": {
-       "textTokens": 1000,
-       "tokensPerImageOrFrame": 700,
--      "maxOutputTokens": 1500,
--      "worstCase": 5300,
-+      "maxOutputTokens": 12000,
-+      "worstCase": 15800,
-       "limit": 12800,
-       "headroomRatio": 0.5859375
-     }
-@@ -378,11 +378,14 @@
+@@ -389,11 +389,14 @@
        "provider": "gemini",
        "model": "gemma-4-31b-it",
        "fallbackModels": [
@@ -281,7 +270,7 @@ index d1a6f56..abeb774 100644
      current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
      current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];
 diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
-index f9a5468..c994a15 100644
+index 201c6ff..cac7cbd 100644
 --- a/build/tools/lib/gate_integrity.mjs
 +++ b/build/tools/lib/gate_integrity.mjs
 @@ -612,7 +612,9 @@ export const GATE_FILES_HARDCODED = [
@@ -295,10 +284,10 @@ index f9a5468..c994a15 100644
    "build/gen.mjs",
    "build/treatments/catalog_adopted.mjs",
 diff --git a/build/tools/lib/llm_client.mjs b/build/tools/lib/llm_client.mjs
-index 1efc31b..9168c3a 100644
+index 1efc31b..a51c3e1 100644
 --- a/build/tools/lib/llm_client.mjs
 +++ b/build/tools/lib/llm_client.mjs
-@@ -823,6 +823,16 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
+@@ -823,6 +823,26 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
    });
  }
  
@@ -312,10 +301,20 @@ index 1efc31b..9168c3a 100644
 +  return {attemptCap: GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP, maxPhysicalAttempts: null, continueAfterTransportPair: false, retrySameKeyTransport: true};
 +}
 +
++/** Keep one truncation retry inside the model's output cap while reserving the global 35% headroom. */
++export function geminiReviewRetryMaxTokens(maxTokens, modelMaxOutputTokens) {
++  const requested = Number(maxTokens);
++  const capacity = Number(modelMaxOutputTokens);
++  if (!Number.isSafeInteger(requested) || requested < 1 || !Number.isSafeInteger(capacity) || capacity < 1) {
++    throw new TypeError("Gemini review retry requires positive integer output budgets");
++  }
++  return Math.min(2 * requested, Math.floor(capacity / 1.35));
++}
++
  /** Keep configured model order while trying the greatest predicted quota headroom first per
   * model. Recency is a deterministic tie-breaker; it no longer starves a bucket with more room. */
  export function orderGeminiAttemptCombos(combos = [], {modelRank = new Map(), headroomByCombo = new Map(), recency = []} = {}) {
-@@ -968,7 +978,7 @@ async function waitForDispatchSlot(handle) {
+@@ -968,7 +988,7 @@ async function waitForDispatchSlot(handle) {
  // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
  // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
  // key-minor and never bypass the persisted bucket/cooldown checks.
@@ -324,7 +323,7 @@ index 1efc31b..9168c3a 100644
    const configuredPairs = geminiConfiguredKeyBucketPairs(env);
    if (!configuredPairs.length) {
      const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
-@@ -1156,7 +1166,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+@@ -1156,7 +1176,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
          method: "POST",
          headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
          body: JSON.stringify(body),
@@ -333,7 +332,7 @@ index 1efc31b..9168c3a 100644
        // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
        // Tokens are known only on success (a failed request never returned usageMetadata).
        await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
-@@ -1256,7 +1266,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+@@ -1256,7 +1276,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
            eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
            confidence: "observed", retryable: true,
          });
@@ -342,7 +341,7 @@ index 1efc31b..9168c3a 100644
            recordLimitObservation(root, {
              provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
              classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
-@@ -1560,7 +1570,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+@@ -1560,7 +1580,7 @@ export async function runLlmTask(root, taskName, input = {}) {
    // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
    // summary that explicitly selected direct Flash-Lite (or vice versa).
    const creativeCacheIdentity = input.creativeReuseIdentity || (creativeBudgetRevisionId ? {sha256: creativeBudgetRevisionId} : null);
@@ -351,7 +350,7 @@ index 1efc31b..9168c3a 100644
    // A caller may disable the response cache when the cached answer cannot safely carry a
    // typed evidence contract (notably action-required video windows).  This is deliberately
    // per-call: the shared cache remains useful for ordinary contextual/image work, while a
-@@ -1688,7 +1698,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+@@ -1688,7 +1708,7 @@ export async function runLlmTask(root, taskName, input = {}) {
        // The rest of the free chain stays appended as a last safety net (each model has its own
        // per-key quota) so a configured chain that is momentarily out of capacity degrades to other
        // free models before the call returns a typed quota stop.
@@ -360,7 +359,7 @@ index 1efc31b..9168c3a 100644
        const explicitChain = Array.isArray(spec.fallbackModels)
          ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...(reviewTask ? [] : [...gemmaOrder, ...flashChain])])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
          : null;
-@@ -1711,6 +1721,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+@@ -1711,6 +1731,7 @@ export async function runLlmTask(root, taskName, input = {}) {
        const mediaReviewModels = (mediaReviewFallbackAllowed || structuredReviewFallbackAllowed)
          ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
          : models;
@@ -368,7 +367,7 @@ index 1efc31b..9168c3a 100644
        result = await callGemini({
          root, env, models: mediaReviewModels,
          userText: input.userText, media: input.media, maxTokens: outputBudget.providerOutputTokens,
-@@ -1719,11 +1730,13 @@ export async function runLlmTask(root, taskName, input = {}) {
+@@ -1719,11 +1740,13 @@ export async function runLlmTask(root, taskName, input = {}) {
          allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
            ? resolvedRoute.allowedProviderProjectKeyBuckets
            : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
@@ -386,16 +385,16 @@ index 1efc31b..9168c3a 100644
    } catch (error) {
 diff --git a/build/tools/lib/treatment_qa_review.mjs b/build/tools/lib/treatment_qa_review.mjs
 new file mode 100644
-index 0000000..9ce1dbc
+index 0000000..de63118
 --- /dev/null
 +++ b/build/tools/lib/treatment_qa_review.mjs
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,190 @@
 +import crypto from "node:crypto";
 +import fs from "node:fs";
 +import os from "node:os";
 +import path from "node:path";
 +import {assertFixtureEpisode} from "./fixture_episode.mjs";
-+import {runLlmTask} from "./llm_client.mjs";
++import {geminiReviewRetryMaxTokens, runLlmTask} from "./llm_client.mjs";
 +
 +const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 +const inside = (parent, child) => {
@@ -467,12 +466,19 @@ index 0000000..9ce1dbc
 +  try { routing = JSON.parse(fs.readFileSync(routingPath, "utf8")); }
 +  catch { return blocked({treatmentId, qaProfile, errorClass: "review-route-invalid", reason: "semantic-frame-review routing is unreadable", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256}); }
 +  const spec = routing.tasks?.["semantic-frame-review"];
-+  const requestedOutputTokens = Math.max(4000, Number(spec?.maxTokens || 0));
-+  const providerMaxOutputTokens = Number(routing.mediaPayloadCaps?.gemmaTokenMath?.maxOutputTokens || 0);
-+  const retryOutputTokens = requestedOutputTokens * 2;
-+  if (spec?.provider !== "gemini" || spec?.mayAccept !== false || spec?.allowModelFallback !== true
-+      || !(providerMaxOutputTokens >= Math.ceil(retryOutputTokens * 1.35))) {
-+    return blocked({treatmentId, qaProfile, errorClass: "review-route-invalid", reason: "semantic-frame-review route must be non-accepting, allow its configured fallbacks, and reserve the doubled output budget", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  const requestedOutputTokens = 4000;
++  const reviewModels = [...new Set([spec?.model, ...(Array.isArray(spec?.fallbackModels) ? spec.fallbackModels : [])].map(value => String(value || "").trim()).filter(Boolean))];
++  const modelOutputCaps = reviewModels.map(model => Number(routing.geminiModelLimits?.[model]?.maxOutputTokens || 0));
++  const providerMaxOutputTokens = modelOutputCaps.length && modelOutputCaps.every(value => Number.isSafeInteger(value) && value > 0)
++    ? Math.min(...modelOutputCaps)
++    : 0;
++  let retryOutputTokens = 0;
++  try { retryOutputTokens = geminiReviewRetryMaxTokens(requestedOutputTokens, providerMaxOutputTokens); }
++  catch { /* route validation below returns a typed BLOCKED row */ }
++  if (spec?.provider !== "gemini" || Number(spec?.maxTokens) !== requestedOutputTokens || spec?.mayAccept !== false || spec?.allowModelFallback !== true
++      || !reviewModels.length || modelOutputCaps.length !== reviewModels.length || !(providerMaxOutputTokens >= Math.ceil(requestedOutputTokens * 1.35))
++      || retryOutputTokens < requestedOutputTokens) {
++    return blocked({treatmentId, qaProfile, errorClass: "review-route-invalid", reason: "semantic-frame-review route must use a four-thousand-token first pass, a non-accepting configured fallback chain, and per-model output caps that preserve the doubled retry within thirty-five percent headroom", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
 +  }
 +
 +  const bytes = fs.readFileSync(realPath);
@@ -990,27 +996,28 @@ index 430b4f6..9583170 100644
      producerHash: sha256(fileURLToPath(import.meta.url)),
      engineCommit: currentEngineCommit(),
 diff --git a/build/tools/test_gemini_routing.mjs b/build/tools/test_gemini_routing.mjs
-index e56725a..602d619 100644
+index e56725a..4fe4b52 100644
 --- a/build/tools/test_gemini_routing.mjs
 +++ b/build/tools/test_gemini_routing.mjs
 @@ -1,6 +1,7 @@
  ﻿import assert from "node:assert/strict";
  import fs from "node:fs";
  import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
-+import {geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
++import {geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
  const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
  const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
  const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
-@@ -15,6 +16,13 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
+@@ -15,6 +16,14 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
  const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal(paused.pausedAtCheckpoint,true); assert.equal(checkpointReason,"opus-unavailable");
  assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
  const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
 +const semantic=routing.tasks["semantic-frame-review"];
-+assert.equal(semantic.maxTokens>=4000,true,"semantic frame reviews reserve at least four thousand output tokens");
++assert.equal(semantic.maxTokens,4000,"semantic frame reviews begin with exactly four thousand output tokens");
 +assert.deepEqual(semantic.fallbackModels,["gemma-4-26b-a4b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"semantic frame fallback tiers preserve the approved order");
 +assert.equal(semantic.allowModelFallback,true);
 +assert.equal(semantic.mayAccept,false);
-+assert.ok(routing.mediaPayloadCaps.gemmaTokenMath.maxOutputTokens>=Math.ceil(semantic.maxTokens*2*1.35),"the doubled truncation retry retains output headroom");
++assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),6068,"the truncation retry doubles output until the model ceiling requires retaining thirty-five percent headroom");
++for (const model of semantic.fallbackModels) assert.equal(routing.geminiModelLimits[model].maxOutputTokens,8192,`${model} declares its output ceiling`);
 +assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,maxPhysicalAttempts:8,continueAfterTransportPair:true,retrySameKeyTransport:false},"semantic reviews rotate to a second key before the next model tier");
  // The authority exclusivity declaration is governance metadata, not a production model route.
  const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
@@ -1071,27 +1078,24 @@ index 0000000..d6cdcd3
 +
 +console.log(`test_treatment_qa_profiles: PASS (${registry.treatments.length} treatments resolve a profile)`);
 diff --git a/build/treatments/map-choropleth.mjs b/build/treatments/map-choropleth.mjs
-index 2947faf..12ab9a6 100644
+index 2947faf..22f9b3b 100644
 --- a/build/treatments/map-choropleth.mjs
 +++ b/build/treatments/map-choropleth.mjs
-@@ -5,6 +5,16 @@ import {
+@@ -5,6 +5,13 @@ import {
  } from "./map-common.mjs";
  
  export const TREATMENT_ID = "map-choropleth";
 +function regionFillExpression(params, theme, low, high) {
 +  const values = params.regions.flatMap((row) => [String(row.id), Number(row.value)]);
 +  const valueByRegion = ["match", ["to-string", ["get", params.regionIdProperty]], ...values, null];
-+  const valueFill = low === high
-+    ? theme.accent
-+    : ["interpolate", ["linear"], ["to-number", ["var", "wdRegionValue"], low], low, theme.land, (low + high) / 2, theme.accent, high, theme.accent2];
-+  return ["let", "wdRegionValue", valueByRegion,
-+    ["case", ["==", ["var", "wdRegionValue"], null], theme.land, valueFill]];
++  if (low === high) return theme.accent;
++  return ["interpolate", ["linear"], ["to-number", valueByRegion, low], low, theme.land, (low + high) / 2, theme.accent, high, theme.accent2];
 +}
 +
  export const PARAMS_SCHEMA = {
    type: "object",
    required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "regionsGeoJsonFile", "regionsGeoJsonSha256", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
-@@ -90,8 +100,9 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
+@@ -90,8 +97,9 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
      `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
      `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
    const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
