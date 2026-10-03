@@ -25,6 +25,36 @@ export function spokenDurationSeconds(contract, sectionName, wordCount) {
   return count * 60 / spokenWordsPerMinute(contract, sectionName);
 }
 
+/** Resolve a normalized subject box already bound to a shot or its tracking evidence. */
+export function subjectBboxForShot(shot = {}) {
+  const assignment = shot?.assignment ?? shot?.assignedMedia ?? shot?.reviewedAssignment ?? {};
+  const media = shot?.media && typeof shot.media === "object" ? shot.media : {};
+  const candidates = [
+    shot?.subjectBbox, shot?.subjectBBox, shot?.trackingBbox, shot?.targetBox, shot?.reviewGrounding, shot?.grounding,
+    assignment?.subjectBbox, assignment?.trackingBbox, assignment?.targetBox, assignment?.reviewGrounding, assignment?.grounding,
+    media?.subjectBbox, media?.trackingBbox, media?.targetBox, media?.reviewGrounding, media?.grounding,
+  ];
+  const normalized = value => {
+    const box = value?.box || value?.bbox || value?.target || value;
+    if (!box || typeof box !== "object" || Array.isArray(box)) return null;
+    const result = Object.fromEntries(["x", "y", "w", "h"].map(key => [key, Number(box[key])]));
+    if (!Object.values(result).every(Number.isFinite) || result.x < 0 || result.y < 0 || result.w <= 0 || result.h <= 0 || result.x + result.w > 1 || result.y + result.h > 1) return null;
+    return result;
+  };
+  for (const candidate of candidates) {
+    for (const value of Array.isArray(candidate) ? candidate : [candidate]) {
+      const box = normalized(value);
+      if (box) return box;
+    }
+  }
+  const tracking = shot?.trackingResult || media?.trackingResult || assignment?.trackingResult;
+  const boxes = (Array.isArray(tracking?.keyframes) ? tracking.keyframes : []).map(row => normalized(row?.bbox)).filter(Boolean);
+  if (!boxes.length) return null;
+  const left = Math.min(...boxes.map(box => box.x)), top = Math.min(...boxes.map(box => box.y));
+  const right = Math.max(...boxes.map(box => box.x + box.w)), bottom = Math.max(...boxes.map(box => box.y + box.h));
+  return normalized({x: left, y: top, w: right - left, h: bottom - top});
+}
+
 const FAMILY_IDS = Object.freeze(["map", "3d", "chart", "stat-callout", "callout-annotation", "tracked-annotation", "archival-still", "stock-video", "sot", "generated-designed-scene", "text-card", "annotation", "still-camera", "data-viz", "document", "archival-texture", "structure", "seam-transition"]);
 const TRANSITION_RANK = Object.freeze({ cut: 0, dissolve: 1, push: 2, whip: 3, glitch: 4, flash: 5 });
 

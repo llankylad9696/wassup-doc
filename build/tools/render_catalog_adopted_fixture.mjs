@@ -28,6 +28,18 @@ const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
 
 function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
 
+async function normalizedAlphaBounds(file) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let left = info.width, top = info.height, right = -1, bottom = -1;
+  for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
+    if (data[(y * info.width + x) * info.channels + 3] > 0) {
+      left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < left || bottom < top) throw new Error("catalog fixture foreground cutout has no non-transparent pixels");
+  return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
+}
+
 function stageCatalogMediaFile(relative) {
   const source = path.resolve(PROTO_ROOT, relative);
   const target = path.resolve(PROJECT, relative);
@@ -52,7 +64,7 @@ function stageFixtureAssetSources(fragment) {
   }
 }
 
-function fixturePayload(id, family, sourceSha, subjectSha) {
+function fixturePayload(id, family, sourceSha, subjectSha, subjectBbox) {
   const source = { sourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}`, sourceType: family === "archival-texture" ? "archival-image" : family === "document" ? "archival-document" : ["annotation", "still-camera"].includes(family) ? "image" : "synthetic-fixture", citation: `Public-domain test still from the reviewed fixture rights record; used only for ${id} visual qualification.`, sha256: sourceSha, dateSourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}` };
   const target = { x: .36, y: .28, w: .28, h: .38 };
   if (id === "outline-draw") target.points = [[.34, .28], [.64, .3], [.68, .54], [.4, .61]];
@@ -64,7 +76,7 @@ function fixturePayload(id, family, sourceSha, subjectSha) {
     const depthTreatment = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"].includes(id);
     const params = { source, target, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .1, fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: "commons-public-domain-subject.png", foregroundSha256: subjectSha } : {}) };
     if (id === "rack-focus") params.focusPlanes = [{ label: "Foreground test plane", sourceId: source.sourceId }, { label: "Background test plane", sourceId: source.sourceId }];
-    if (id === "camera-dolly-zoom") params.heroMoment = true;
+    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = subjectBbox; }
     return params;
   }
   if (family === "data-viz") {
@@ -154,6 +166,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   fs.copyFileSync(reviewedStill, path.join(PROTO_ROOT, sourceRel));
   const subjectMask = Buffer.from(`<svg width="960" height="640" xmlns="http://www.w3.org/2000/svg"><defs><filter id="soft"><feGaussianBlur stdDeviation=".7"/></filter></defs><path filter="url(#soft)" fill="white" d="M298 484 C315 458 340 410 392 375 C400 350 414 330 438 315 C446 295 452 270 455 244 C454 226 451 210 452 190 C453 138 468 88 510 76 C558 67 589 101 594 145 C600 170 600 190 610 205 C615 222 606 240 589 247 C588 259 602 267 635 273 C678 283 700 311 715 366 C729 412 715 460 689 478 C657 500 611 506 574 522 C552 534 541 545 519 546 L403 546 C376 538 350 534 329 527 C311 522 302 514 300 501 C267 542 230 544 208 530 C191 519 197 489 211 480 C231 466 256 472 278 480 Z"/></svg>`);
   await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).composite([{input: await sharp(subjectMask).png().resize(1920, 1080, {fit: "cover", position: "centre"}).png().toBuffer(), blend: "dest-in"}]).png().toFile(path.join(PROTO_ROOT, foregroundRel));
+  const subjectBbox = await normalizedAlphaBounds(path.join(PROTO_ROOT, foregroundRel));
   write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
   const subjectSha = sha(fs.readFileSync(path.join(PROTO_ROOT, foregroundRel)));
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
@@ -173,7 +186,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
     if (!qaProfile || !Array.isArray(qaProfile.checks) || !qaProfile.checks.length) throw new Error(`fixture: missing treatment QA profile ${treatment.qaProfile} for ${item.id}`);
     const loaded = await loadTreatmentRenderer(ROOT, treatment);
     const beat = { id: `${FIXTURE_EPISODE.toLowerCase()}-w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
-    const params = fixturePayload(item.id, item.family, sourceSha, subjectSha);
+    const params = fixturePayload(item.id, item.family, sourceSha, subjectSha, subjectBbox);
     const media = { mediaType: "image", sourceType: item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "synthetic-fixture", file: sourceRel, sha256: sourceSha };
     if (item.family === "still-camera" || item.family === "annotation" || item.family === "document" || item.family === "archival-texture") media.sourceType = item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "image";
     const checked = loaded.renderer.validateParams(params, { media, beat });

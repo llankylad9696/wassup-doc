@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { subjectBboxForShot } from "./lib/adaptive_contract.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -42,7 +43,11 @@ function availableForOpportunity(inventory, opportunity, capabilities) {
   const rows = inventory.usable.filter(row => isObject(row) && row.opportunityId === opportunity.opportunityId);
   const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === opportunity.opportunityId)?.status === "COVERED";
   return rows.flatMap(row => row.treatmentOptions.filter(id => capabilities.get(id)?.status === "qualified" || (coverage && opportunity.candidateTreatmentIds?.includes(id)))
-    .map(treatmentId => ({candidateId: row.candidateId, treatmentId})));
+    .flatMap(treatmentId => {
+      const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...opportunity, ...row }) : null;
+      if (treatmentId === "camera-dolly-zoom" && !subjectBbox) return [];
+      return [{candidateId: row.candidateId, treatmentId, ...(subjectBbox ? {subjectBbox} : {})}];
+    }));
 }
 
 function validateContext(value, context) {
@@ -139,7 +144,10 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
         const treatment = inventory.capabilitySnapshot?.treatments?.find(item => item.id === treatmentId);
         const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === op.opportunityId)?.status === "COVERED";
         const qualified = treatment?.status === "qualified" || op.qualifiedTreatmentIds?.includes(treatmentId) || (coverage && op.candidateTreatmentIds?.includes(treatmentId));
-        if (qualified) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId});
+        if (qualified) {
+          const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...op, ...row }) : null;
+          if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, ...(subjectBbox ? {subjectBbox} : {})});
+        }
       }
     }
     groups.set(op.beatId, existing);
@@ -183,10 +191,16 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
   const beats = decision.beats.map(row => {
     const group = byBeat.get(row.beatId);
     if (!group) throw new TypeError(`Opus returned unknown beat ID ${row.beatId}`);
+    const selectedOption = group.options.find(option => option.candidateId === row.candidateId && option.treatmentId === row.treatmentId);
+    const parameterOptions = Array.isArray(row.parameterOptions) ? [...row.parameterOptions] : [];
+    if (row.treatmentId === "camera-dolly-zoom") {
+      parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => option?.name !== "target"));
+      parameterOptions.push({name: "target", value: selectedOption.subjectBbox});
+    }
     const beatReceipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId,
       budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
-      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions: row.parameterOptions || [], opusDecisionReceipt: beatReceipt};
+      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,

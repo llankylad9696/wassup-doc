@@ -286,6 +286,18 @@ async function makeParallaxPhotoFixture() {
   };
 }
 
+async function normalizedAlphaBounds(file) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let left = info.width, top = info.height, right = -1, bottom = -1;
+  for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
+    if (data[(y * info.width + x) * info.channels + 3] > 0) {
+      left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, x); bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < left || bottom < top) throw new Error("camera fixture foreground cutout has no non-transparent pixels");
+  return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
+}
+
 function makeGlobeTexture() {
   const file = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-land-110m.png");
   if (!fs.existsSync(file)) throw new Error(`Natural Earth globe texture is missing: ${relativeRoot(file)}`);
@@ -405,7 +417,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = false, hoover = false} = {}) {
+function makeCases(images, video, maps, globeTexture, parallaxPhoto, cameraSubjectTarget, {fast = false, hoover = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -484,7 +496,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
         reconstruction: true, reconstructionLabel: "Illustrative reconstruction",
       } : {}),
       ...(treatmentId === "rack-focus" ? { focusPlanes: [{ label: "Foreground fixture plane", sourceId: cameraSource.sourceId }, { label: "Background fixture plane", sourceId: cameraSource.sourceId }] } : {}),
-      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true } : {}),
+      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true, target: cameraSubjectTarget } : {}),
     };
     add(treatmentId, "default", params, cameraMedia, { cameraFamily: true, fixtureDurationSec: treatmentId === "rack-focus" ? 5 : 3 });
   }
@@ -553,8 +565,9 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
+  const cameraSubjectTarget = await normalizedAlphaBounds(parallaxPhoto.foreground.file);
   const video = makeSyntheticVideo({buildOnly});
-  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
+  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, cameraSubjectTarget, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const loaded = new Map();

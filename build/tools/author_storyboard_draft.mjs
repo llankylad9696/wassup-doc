@@ -46,7 +46,7 @@ import { GeodataError } from "./lib/geodata_adapters.mjs";
 import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
 import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
-import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
+import { chooseAdaptiveTransition, subjectBboxForShot } from "./lib/adaptive_contract.mjs";
 import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
 import {validateReviewedStillAsset} from "./lib/reviewed_still_asset.mjs";
 
@@ -419,6 +419,12 @@ for (const [index, allocation] of allocations.entries()) {
           foregroundFile: treatment.foregroundFile, foregroundSha256: treatment.foregroundSha256,
         }]));
       }
+      media._cameraSubjectBbox = subjectBboxForShot({
+        ...item,
+        subjectBbox: treatment.subjectBbox || treatment.trackingBbox,
+        assignment: { ...allocation, reviewGrounding: manifestEntry?.reviewGrounding || manifestEntry?.grounding || manifestEntry?.targetBox },
+        media: item?.media,
+      });
       const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates, span, imageTreatment: treatment});
       media.motionTreatment = pick.treatment;
       if (pick.foregroundFile) media.foregroundFile = pick.foregroundFile;
@@ -512,6 +518,15 @@ for (let w = 0; w < windows; w++) {
 // which is a worse defect than a plain hold), but intensify the still treatment to the strongest
 // tier and record why, so hero status is visually legible without changing the cut.
 for (const b of beats) {
+  const subjectBbox = b.media._cameraSubjectBbox;
+  delete b.media._cameraSubjectBbox;
+  if (b.heroMoment && subjectBbox && b.media.catalogTreatmentParamsById) {
+    const enabledIds = new Set(plannerStrategy()?.treatments?.enabledTreatments || []);
+    const base = b.media.catalogTreatmentParamsById["camera-rig-depth-stack"] || b.media.catalogTreatmentParamsById["parallax-zoom"];
+    if (enabledIds.has("camera-dolly-zoom") && base && treatmentRegistry?.treatments?.some(row => row.id === "camera-dolly-zoom")) {
+      b.media.catalogTreatmentParamsById["camera-dolly-zoom"] = { ...structuredClone(base), target: subjectBbox };
+    }
+  }
   if (!b.heroMoment) continue;
   if (b.media.mediaType === "image" && b.media.motionTreatment && b.media.motionTreatment !== "parallax-2.5d") {
     const priorTreatment = b.media.motionTreatment;
