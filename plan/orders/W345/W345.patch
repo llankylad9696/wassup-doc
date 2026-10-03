@@ -1,0 +1,682 @@
+diff --git a/build/config/skill_routing.json b/build/config/skill_routing.json
+index a3a9912..44fc51f 100644
+--- a/build/config/skill_routing.json
++++ b/build/config/skill_routing.json
+@@ -81,8 +81,7 @@
+       "model": "sonnet-low",
+       "agent": null,
+       "contextFiles": [
+-        "SCRIPT_RESEARCH_CONTRACT.md",
+-        "BRIEF.md"
++        "SCRIPT_RESEARCH_CONTRACT.md"
+       ]
+     },
+     "media-plan": {
+@@ -125,7 +124,7 @@
+       "model": "haiku",
+       "agent": null,
+       "contextFiles": [
+-        "RUN_FAILURE_PLAYBOOK.md"
++        "PRODUCTION_EXECUTION_BLUEPRINT.md"
+       ]
+     },
+     "semantic-qa": {
+@@ -188,7 +187,7 @@
+     "vidiq": "Research and analytics tools only. vidiq_generate_* and vidiq_edit_media are DENIED: they emit media outside the provider registry, bypassing rights evidence and independent review."
+   },
+   "deny": {
+-    "_reason": "Each of these owns a DELIVERABLE and would run its own intent interview, BRIEF.md and workflow, bypassing this project's stage graph, gate integrity and review-evidence system. They are not bad skills; they are the wrong shape for a pipeline that is already its own workflow.",
++    "_reason": "Each of these owns a deliverable and workflow that would bypass this project's stage graph, gate integrity and review-evidence system. They are not bad skills; they are the wrong shape for a pipeline that is already its own workflow.",
+     "workflowRouters": [
+       "hyperframes",
+       "general-video",
+diff --git a/build/pipeline.contract.mjs b/build/pipeline.contract.mjs
+index 7e0d200..638a392 100644
+--- a/build/pipeline.contract.mjs
++++ b/build/pipeline.contract.mjs
+@@ -75,7 +75,7 @@ export const STEPS = [
+       if (!fs.existsSync(p)) return `missing ${p}`;
+       // freshness (2026-07-13, same fix class as gen/slice/render): a transcript that predates
+       // a re-recorded/replaced TH_Converted.mp3 is stale, not just "present". Existence alone
+-      // was proven insufficient by the EP021 stale-render incident (SUITE_LESSONS.md 2026-07-13).
++      // Keep the selected input bound to its current render receipt.
+       const audioP = R("assets/TH_Converted.mp3");
+       if (fs.existsSync(audioP) && fs.statSync(audioP).mtimeMs > fs.statSync(p).mtimeMs)
+         return "TH_Converted.mp3 is newer than the transcript — re-run transcribe_aai.mjs";
+diff --git a/build/style_profiles/explainer.json b/build/style_profiles/explainer.json
+index 17a1bb6..690f8d2 100644
+--- a/build/style_profiles/explainer.json
++++ b/build/style_profiles/explainer.json
+@@ -161,7 +161,7 @@
+       "source": "research/niche_evidence/niche_evidence.json",
+       "sampling": "research/niche_evidence/sample_set.json",
+       "evidenceConfidence": "low",
+-      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
++      "_why": "Below the independent-source floor for a stable pattern. These are directional observations from a small number of outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+     },
+     "universal": {
+       "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+diff --git a/build/tools/audit_layout.mjs b/build/tools/audit_layout.mjs
+index 6b7e4a0..0bd38f0 100644
+--- a/build/tools/audit_layout.mjs
++++ b/build/tools/audit_layout.mjs
+@@ -780,7 +780,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
+         if (it.story) planned.push({ field: `ITEMS[${it.n}].story`, file: it.story });
+         if (it.logo) planned.push({ field: `ITEMS[${it.n}].logo`, file: it.logo });
+       }
+-      // 2026-07-13 fix (Webber Ep007 post-mortem, SUITE_LESSONS.md 2026-07-10): CASES[].portrait
++      // CASES[].portrait
+       // was never checked by Gate 2C — 2 approved NanoBananaPro patient portraits shipped
+       // completely unused because this field simply wasn't in the diff. Generic across all 3
+       // projects: no-ops harmlessly where a data.mjs has no CASES array (e.g. TQP).
+@@ -794,7 +794,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
+       // STALE-EPISODE-DATA EXEMPTION (2026-07-13, user-directed, all projects): assets/illus
+       // and assets/cutouts/logos are PERSISTENT libraries by design (§13 — never cleared
+       // between episodes, reuse-first doctrine). The orphan checks below were written and
+-      // tested against an empty library (SUITE_LESSONS.md 2026-07-10: "Confirmed zero logos
++      // tested against an empty library ("Confirmed zero logos
+       // currently on disk... no immediate block") and never re-verified once a library actually
+       // accumulated assets across multiple episodes — the first real multi-episode run (EP021,
+       // 2026-07-13) hard-failed on 30+ logos legitimately left over from EP018/EP020 (Jif, Land
+@@ -830,7 +830,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
+         for (const f of fs.readdirSync(illusDir))
+           if (/\.(png|jpe?g)$/i.test(f) && !declared.has(f) && fetchedThisEpisode(illusDir, f)) orphanedIllus.push(f);
+       }
+-      // Same "orphaned" pattern for fetched logos (SUITE_LESSONS.md 2026-07-10 Webber Ep007
++      // Same "orphaned" pattern for fetched logos
+       // post-mortem): fetch_logos.mjs has fetched + alpha-verified real brand logos every
+       // episode, across the whole suite, but NONE of the 3 projects' citstrip/citation card
+       // types has ever had an <img> slot to actually display one — meaning every fetched logo
+diff --git a/build/tools/guard_snap.mjs b/build/tools/guard_snap.mjs
+index f1f7c4c..1ad1362 100644
+--- a/build/tools/guard_snap.mjs
++++ b/build/tools/guard_snap.mjs
+@@ -92,7 +92,7 @@ if (why || hasEstTags) die(`timestamp verification required (${why || "[EST] tag
+ // confirmation + specific-footage research, PRODUCTION_MASTER §2 step 1). Every episode this
+ // whole session was produced exactly that way. No exemption now: gen cannot run without a
+ // locked, PASS-0-validated storyboard, full stop — the same "optional if it exists" pattern
+-// already root-caused and closed everywhere else in this pipeline (SUITE_LESSONS.md 2026-07-13).
++// already root-caused and closed everywhere else in this pipeline.
+ {
+   const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
+   if (!fs.existsSync(finalPath))
+diff --git a/build/tools/lib/autopilot_supervisor.mjs b/build/tools/lib/autopilot_supervisor.mjs
+index f47097a..819e9ba 100644
+--- a/build/tools/lib/autopilot_supervisor.mjs
++++ b/build/tools/lib/autopilot_supervisor.mjs
+@@ -99,10 +99,10 @@ export function s15CandidateReviewTransmissionEligibility({root = process.cwd(),
+   };
+ }
+ 
+-export const S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT = "s15-qualified-provider-frontier-v1";
+-export const S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT = "s15-targeted-source-replenishment-v1";
+-export const S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT = "s15-targeted-source-replenishment-continuation-v1";
+-export const S15_TYPED_FRONTIER_FAILURE_MESSAGE = "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++export const P05_PROVIDER_FRONTIER_CONTINUATION_CONTRACT = "p05-qualified-provider-frontier-v1";
++export const P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT = "p05-targeted-source-replenishment-v1";
++export const P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT = "p05-targeted-source-replenishment-continuation-v1";
++export const P05_TYPED_FRONTIER_FAILURE_MESSAGE = "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+ 
+ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
+   "bounded retired_stage mixed-gap reclassification",
+@@ -991,7 +991,7 @@ export function normalizeFailedStageProjection({job = {}, cursor = null} = {}) {
+   const cursorLastValid = cursor?.recovery?.lastValidCompleted?.id === "retired_stage";
+   const exactFailure = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   const exactQualityBoundary = quality.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     typeof quality.gapFile === "string" &&
+     quality.typedRecovery?.status === "exhausted" &&
+@@ -2736,7 +2736,7 @@ function currentFrontierMaterializationContinuation({root, job, state} = {}) {
+ // transmission authority.
+ export function postFrontierMaterializationEligibility({root, job, failure = job?.state?.failure, recovery = null} = {}) {
+   const state = job?.state || {};
+-  const exactMessage = "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++  const exactMessage = "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   if (!root || !job?.episode || !failure || failure.stage !== "retired_stage" ||
+       failure.classification !== "review-resourcing-exhausted" || failure.message !== exactMessage ||
+       state.lastProgressStage !== "retired_stage" ||
+@@ -2813,7 +2813,7 @@ export function postFrontierMaterializationEligibility({root, job, failure = job
+       pairs,
+       names,
+       readyPairs: plan.readyPairs,
+-      recoveryContract: S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,
++      recoveryContract: P05_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,
+       requiresTransmissionAuthorization: true,
+     };
+   } catch { return null; }
+@@ -2826,7 +2826,7 @@ export function actionSourceRepairEligibility({root, job, failure = job?.state?.
+   const state = job?.state || {};
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" || failure?.stage !== "retired_stage" ||
+       failure?.classification !== "review-resourcing-exhausted" ||
+-      failure?.message !== "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++      failure?.message !== "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) < 1 ||
+       Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) > 2 ||
+       Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+@@ -2862,7 +2862,7 @@ function exactFrontierScopeRecovery({root, job, failure} = {}) {
+   const taxonomy = failure?.gapTaxonomy || {};
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" || state.deferredWorker || quality.transportDeferred ||
+       failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" ||
+-      failure?.message !== "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++      failure?.message !== "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) || quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+       quality.batchHash !== failure.batchHash || quality.coverageIncomplete !== true || quality.typedRecovery?.status !== "exhausted" ||
+       Number(taxonomy.reviewNotCompleted || 0) !== 0 || Number(taxonomy.rawKinds?.review_failed || 0) < 100 ||
+@@ -3154,12 +3154,12 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure
+     ((progress.targetedSourceReplenishmentContinuation && progress.completedAt) ||
+       quality.targetedSourceReplenishmentContinuation?.status === "completed");
+   const completedReviewContinuation = state.terminalRecovery?.reason === "bounded retired_stage targeted source review continuation" &&
+-    [S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract) &&
++    [P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract) &&
+     (quality.targetedSourceReplenishment?.status === "completed" || quality.targetedSourceReplenishmentContinuation?.status === "completed");
+   if (!root || !job?.episode || (state.lastProgressStage !== "retired_stage" && !typedFrontierMaterialized) || state.deferredWorker || quality.transportDeferred ||
+       (!completedSourceReplenishment && !completedSourceReplenishmentContinuation && !completedReviewContinuation && !typedFrontierMaterialized) ||
+       failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" ||
+-      failure?.message !== "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++      failure?.message !== "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       Number(failure?.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
+       Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+       Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
+@@ -3195,7 +3195,7 @@ export function workflowOrderClaimFailureEligibility({root, job, failure = job?.
+       state.lastProgressStage !== "retired_stage" || failure?.stage !== "retired_stage" ||
+       failure?.classification !== "workflow-order-claim-failed" || !match ||
+       state.terminalRecovery?.reason !== "bounded retired_stage targeted source review continuation" ||
+-      ![S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract)) return null;
++      ![P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT, P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT].includes(state.terminalRecovery?.recoveryContract)) return null;
+   const receipt = state.terminalRecovery;
+   const fingerprint = String(receipt.failureFingerprint || "");
+   const authorityCommit = String(receipt.authorityCommit || "");
+@@ -3215,7 +3215,7 @@ export function workflowOrderClaimFailureEligibility({root, job, failure = job?.
+     const batchHash = String(state.qualityGapRecovery?.batchHash || "");
+     const typedFailure = [...(Array.isArray(state.failureHistory) ? state.failureHistory : [])].reverse().find(entry =>
+       entry?.stage === "retired_stage" && entry?.classification === "review-resourcing-exhausted" &&
+-      entry?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++      entry?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+       entry?.batchHash === batchHash && /^[a-f0-9]{64}$/i.test(String(entry.batchHash || "")));
+     if (!typedFailure || state.qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+         state.qualityGapRecovery?.typedRecovery?.status !== "exhausted") return null;
+@@ -3272,7 +3272,7 @@ export function targetedSourceRefreshEligibility({root, job, failure = job?.stat
+   const quality = state.qualityGapRecovery || {};
+   const typed = quality.typedRecovery || {};
+   const typedFrontier = failure?.classification === "review-resourcing-exhausted" &&
+-    failure?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++    failure?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   const terminalArchiveFrontier = failure?.classification === "nonretryable" &&
+     failure?.message === "media:review:resolve-gaps-terminal exit: exit 1" &&
+     quality.terminalMissRecovery?.status === "failed";
+@@ -3356,7 +3356,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
+       const scope = targetedSourceReplenishmentScopeFromRecovery(durableRecovery);
+       if (scope && durableRecovery.episode === job.episode && candidates?.episode === job.episode && candidates.batchHash === scope.batchHash &&
+           (!failure?.batchHash || failure.batchHash === scope.batchHash) &&
+-          durableRecovery.authorityCommit && durableRecovery.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT) return scope;
++          durableRecovery.authorityCommit && durableRecovery.recoveryContract === P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT) return scope;
+     } catch { /* retain the fail-closed legacy path below */ }
+   }
+   const priorRefresh = quality.targetedSourceRefresh || {};
+@@ -3376,7 +3376,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
+     Date.parse(failure.recordedAt) >= Date.parse(artifactRetryReceipt.attemptedAt);
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" || failure?.stage !== "retired_stage" ||
+       failure?.classification !== "review-resourcing-exhausted" ||
+-      failure?.message !== "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++      failure?.message !== "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+        quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
+        quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
+@@ -3426,7 +3426,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
+       attempt: 1,
+       maxAttempts: 1,
+       fingerprint,
+-      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
++      recoveryContract: P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
+       requiresTransmissionAuthorization: false,
+     };
+   } catch { return null; }
+@@ -3453,13 +3453,13 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
+         (!failure?.batchHash || failure.batchHash === currentBatch);
+       if (scope && recovery.episode === job.episode && candidates?.episode === job.episode &&
+           (sameRequestBatch || progressedRequestBatch) &&
+-          recovery.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT) return scope;
++          recovery.recoveryContract === P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT) return scope;
+     } catch { /* remain fail-closed */ }
+   }
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" || state.deferredWorker || quality.transportDeferred ||
+       state.terminalRecovery?.reason !== "bounded retired_stage targeted source review continuation" ||
+       failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" ||
+-      failure?.message !== "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++      failure?.message !== "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) || quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+       quality.coverageIncomplete !== true || quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
+       typed.status !== "exhausted" || prior.status !== "completed" || Number(prior.freshCandidateCount || 0) <= 0 ||
+@@ -3494,7 +3494,7 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
+     if (!rows.length) return null;
+     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: rows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
+     return {batchHash: candidates.batchHash, gapFile: path.relative(root, gapFile).replaceAll("\\", "/"), names: sourceNames, rows,
+-      attempt: 1, maxAttempts: 1, fingerprint, recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT, requiresTransmissionAuthorization: false};
++      attempt: 1, maxAttempts: 1, fingerprint, recoveryContract: P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT, requiresTransmissionAuthorization: false};
+   } catch { return null; }
+ }
+ 
+@@ -3525,12 +3525,12 @@ export function reconstructTargetedSourceReplenishmentFailure({job, root = null}
+     const preserved = [...(state.failureHistory || [])].reverse().find(entry =>
+       entry?.stage === "retired_stage" &&
+       entry?.classification === "review-resourcing-exhausted" &&
+-      entry?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++      entry?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+       entry?.batchHash === activeReviewOperation.batchHash
+     );
+     if (preserved) return preserved;
+   }
+-  if (current?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld") return current;
++  if (current?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld") return current;
+   const baseWrapper = current?.message === "bounded targeted source replenishment is no longer current";
+   const continuationWrapper = current?.message === "bounded targeted source replenishment continuation is no longer current";
+   if ((!baseWrapper && !continuationWrapper) ||
+@@ -3544,7 +3544,7 @@ export function reconstructTargetedSourceReplenishmentFailure({job, root = null}
+   return [...(state.failureHistory || [])].reverse().find(entry =>
+     entry?.stage === "retired_stage" &&
+     entry?.classification === "review-resourcing-exhausted" &&
+-    entry?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    entry?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     entry?.batchHash === current.batchHash &&
+     (!state.terminalRecovery.failureRecordedAt || entry.recordedAt === state.terminalRecovery.failureRecordedAt)
+   ) || null;
+@@ -3674,7 +3674,7 @@ export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job
+     "bounded retired_stage targeted source-refresh ledger-miss continuation",
+     "bounded retired_stage source-refresh ledger hydration reconciliation",
+   ]);
+-  const message = "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++  const message = "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" || !recoveryReasons.has(state.terminalRecovery?.reason) ||
+       failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== message ||
+       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || targeted.status !== "completed-no-new-candidates" ||
+@@ -3728,7 +3728,7 @@ export function sourceRefreshLedgerHydrationReconciliationEligibility({root, job
+ // binding and records an auditable receipt. It grants no provider-transmission authority.
+ export function sourceRefreshGapProjectionRepairEligibility({root, job, failure = job?.state?.failure} = {}) {
+   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {}, typed = quality.typedRecovery || {};
+-  const message = "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++  const message = "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   if (!root || !job?.episode || state.lastProgressStage !== "retired_stage" ||
+       failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== message ||
+       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || typed.status !== "exhausted" ||
+@@ -3838,7 +3838,7 @@ export function targetedSourceRefreshFollowupFailure({job} = {}) {
+   const current = Object.prototype.hasOwnProperty.call(state, "failure") ? state.failure : (job?.failure || null);
+   if (current?.batchHash || (current?.stage === "retired_stage" && current?.message === "history:strips exit: exit 1")) return current;
+   const messages = new Set([
+-    "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld",
++    "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld",
+     "targeted source-refresh artifact follow-up is no longer current",
+     "targeted source-refresh artifact follow-up failed",
+   ]);
+@@ -3859,7 +3859,7 @@ export function targetedSourceRefreshFollowupFailure({job} = {}) {
+ export function targetedSourceRefreshFollowupEligibility({root, job, failure = job?.state?.failure} = {}) {
+   const state = job?.state || {}, quality = state.qualityGapRecovery || {}, targeted = quality.targetedSourceRefresh || {};
+   const priorFrontierFailure = failure?.stage === "retired_stage" && failure?.classification === "review-resourcing-exhausted" &&
+-    ["typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld", "targeted source-refresh artifact follow-up is no longer current", "targeted source-refresh artifact follow-up failed"].includes(failure?.message);
++    ["typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld", "targeted source-refresh artifact follow-up is no longer current", "targeted source-refresh artifact follow-up failed"].includes(failure?.message);
+   const artifactMaterializationFailure = failure?.stage === "retired_stage" && failure?.classification === "nonretryable" &&
+     failure?.message === "history:strips exit: exit 1" &&
+     state.terminalRecovery?.reason === "bounded retired_stage targeted source-refresh artifact follow-up" &&
+@@ -3899,7 +3899,7 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
+ export function legacyS15FailureProvenanceEligibility({root, job, failure = job?.state?.failure, authority} = {}) {
+   const state = job?.state || {};
+   const reject = reason => ({eligible: false, reason});
+-  const exactMessage = "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld";
++  const exactMessage = "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld";
+   if (!root || !job?.episode || state.status !== "failed-nonretryable" || state.lastProgressStage !== "retired_stage")
+     return reject("legacy retired_stage recovery requires the failed retired_stage/retired_stage boundary");
+   if (failure?.stage !== "retired_stage" || failure?.classification !== "review-resourcing-exhausted" || failure?.message !== exactMessage)
+@@ -3999,7 +3999,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   if (failure?.classification === "engine-not-ready" && failure?.stage === "retired_stage" && failure?.message === "typed review-gap recovery manifest is missing or not current") {
+     try {
+       const candidates = readJson(path.join(context.root, "assets/history/_review/candidates.json"));
+-      const prior = [...(state.failureHistory || [])].reverse().find(entry => entry?.stage === "retired_stage" && entry?.classification === "review-resourcing-exhausted" && entry?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" && entry?.batchHash === candidates?.batchHash);
++      const prior = [...(state.failureHistory || [])].reverse().find(entry => entry?.stage === "retired_stage" && entry?.classification === "review-resourcing-exhausted" && entry?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" && entry?.batchHash === candidates?.batchHash);
+       if (prior && candidates?.episode === job?.episode) {
+         failure = prior;
+         reconstructedManifestFailure = true;
+@@ -4014,7 +4014,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+       state.terminalRecovery?.reason === "bounded retired_stage targeted source review continuation") {
+     const prior = [...(state.failureHistory || [])].reverse().find(entry =>
+       entry?.stage === "retired_stage" && entry?.classification === "review-resourcing-exhausted" &&
+-      entry?.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++      entry?.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+       (!failure.batchHash || entry.batchHash === failure.batchHash));
+     if (prior) failure = prior;
+   }
+@@ -4040,8 +4040,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+       targetedSourceReviewContinuation,
+       workflowClaimFailureCompatibility,
+       recoveryContract: state.terminalRecovery?.reason === "bounded retired_stage targeted source replenishment continuation"
+-        ? S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT
+-        : (targetedSourceReviewContinuation.recoveryContract || S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT),
++        ? P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT
++        : (targetedSourceReviewContinuation.recoveryContract || P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT),
+     };
+   }
+   const activeTargetedSourceReplenishment = targetedSourceReplenishmentRecoveryMigrationScope({root: context.root, job});
+@@ -4052,7 +4052,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+       reason: "bounded retired_stage targeted source replenishment",
+       failureFingerprint: state.terminalRecovery.failureFingerprint || activeTargetedSourceReplenishment.fingerprint,
+       targetedSourceReplenishment: activeTargetedSourceReplenishment,
+-      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
++      recoveryContract: P05_TARGETED_SOURCE_REPLENISHMENT_CONTRACT,
+     };
+   }
+   const targetedSourceReplenishmentContinuation = targetedSourceReplenishmentContinuationEligibility({root: context.root, job, failure});
+@@ -4064,7 +4064,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+       return {eligible: false, reason: "targeted source replenishment continuation requires a distinct recovery contract"};
+     if (state.terminalRecovery?.authorityCommit === authority.commit)
+       return {eligible: false, reason: "targeted source replenishment continuation already attempted under this authority"};
+-    return {eligible: true, reason: "bounded retired_stage targeted source replenishment continuation", failureFingerprint, targetedSourceReplenishmentContinuation, recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT};
++    return {eligible: true, reason: "bounded targeted source replenishment continuation", failureFingerprint, targetedSourceReplenishmentContinuation, recoveryContract: P05_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT};
+   }
+   const recoveries = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])];
+   if (recoveries.some(prior => prior?.attemptedAt && prior.failureFingerprint === failureFingerprint && prior.authorityCommit === authority.commit))
+@@ -4290,10 +4290,10 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // generic retired_stage replay or erase the separate assignment residual.
+   const checkpointReviewFrontierRecovery = (
+     noDownstreamResidualRecovery &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     failure.gapTaxonomy?.reviewNotCompleted >= 100
+   ) || (
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     failure.gapTaxonomy?.reviewNotCompleted >= 100 &&
+     Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) === 0 &&
+     Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) === 0 &&
+@@ -4317,14 +4317,14 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+     })()
+   );
+   const exactFrontierScope = exactFrontierScopeRecovery({root: context.root, job, failure});
+-  const typedFrontierExhaustionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedFrontierExhaustionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) < 1;
+-  const typedFrontierOnlyRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedFrontierOnlyRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) < 1;
+-  const typedLedgerHydrationRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedLedgerHydrationRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+@@ -4333,7 +4333,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // candidates still have a ledger miss afterward, permit one targeted review pass
+   // for those rows only. This is not acquisition, widening, or a semantic-budget
+   // reset; the existing frontier builder binds the exact candidate identities.
+-  const typedLedgerMissReviewRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedLedgerMissReviewRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+@@ -4354,7 +4354,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+         return candidates?.episode === job.episode && candidates?.batchHash === state.qualityGapRecovery.batchHash;
+       } catch { return false; }
+     })();
+-  const typedLedgerMissScopeCorrectionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedLedgerMissScopeCorrectionRepair = noDownstreamResidualRecovery && failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.frontierOnlyAttempts || 0) === 1 &&
+@@ -4398,7 +4398,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+     Number(state.qualityGapRecovery?.typedRecovery?.checkpointRebuildAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerAttempts || 0) === 1 &&
+     Number(state.qualityGapRecovery?.typedRecovery?.checkpointMarkerReplayAttempts || 0) < 1;
+-  const typedActionWindowRepair = failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++  const typedActionWindowRepair = failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) > 0 &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+     Number(state.qualityGapRecovery?.typedRecovery?.repairAttempts || 0) === 1 &&
+@@ -4412,7 +4412,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // semantic frontier is exhausted. Give them one sparse pass without reopening semantic rows.
+   const typedAssignmentActionRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4431,7 +4431,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+     state.qualityGapRecovery?.terminalMissRecovery?.status !== "completed";
+   const interruptedActionWindowRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4453,7 +4453,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // queue. A real provider attempt, transport defer, or rate-limit outcome must not use this path.
+   const actionWindowNoProviderRetry = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     (state.lastProgressStage === "retired_stage" || state.lastProgressStage === "retired_stage") &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4503,7 +4503,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // upstream materialization is inferred from the stale cache evidence.
+   const actionWindowCacheBypassRetry = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     (state.lastProgressStage === "retired_stage" || state.lastProgressStage === "retired_stage") &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4554,7 +4554,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // non-action beat.  The separate counter prevents a failed source from reopening the loop.
+   const actionWindowPoolMaterializationRetry = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     (state.lastProgressStage === "retired_stage" || state.lastProgressStage === "retired_stage") &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4596,7 +4596,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // action scope once, but only with the original batch/lineage and never as generic replay.
+   const actionWindowTransmissionRecovery = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4622,7 +4622,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // transport receipt, and prior transmission-recovery lineage must all agree.
+   const actionWindowAdmissibilityRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4670,7 +4670,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // change from required to contextual; otherwise this bridge stays closed.
+   const typedLegacyActionIntentRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -4724,7 +4724,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // never reopen semantic rows, materialization, or a previously judged pair.
+   const typedDistinctAssignmentContinuation = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    (failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" ||
++    (failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" ||
+       (/^review-quality widening budget exhausted after \d+\/\d+ bounded cycle\(s\); \d+ gap\(s\) remain in /.test(String(failure.message || "")) && state.terminalRecovery?.reason === "bounded retired_stage distinct assignment continuation")) &&
+     state.lastProgressStage === "retired_stage" &&
+     ((state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+@@ -4776,7 +4776,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // any retired_stage/retired_stage search; the existing retired_stage map-declared bridge consumes the request once.
+   const typedFrontierMaterializationContinuation = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     failure.gapTaxonomy?.reviewNotCompleted === 0 &&
+     state.materializationRecovery?.stage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+@@ -4796,7 +4796,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+     entry?.reason === "bounded retired_stage post-frontier materialization follow-up");
+   const typedFrontierMaterializationFollowup = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     failure.gapTaxonomy?.reviewNotCompleted === 0 &&
+     state.materializationRecovery?.stage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+@@ -4818,7 +4818,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // typed lineage, an unchanged retired_stage boundary, and no prior outcome-rebind receipt in job state.
+   const typedOutcomeRebindRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     typeof state.qualityGapRecovery?.gapFile === "string" &&
+@@ -4838,7 +4838,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // a one-shot authority check, never a generic retired_stage replay permission.
+   const selectiveTerminalResidualRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     typeof state.qualityGapRecovery?.gapFile === "string" &&
+@@ -4891,7 +4891,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
+   // provider/query manifest and never replays the full retired_stage search.
+   const sparseCoverageRepair = failure.stage === "retired_stage" &&
+     failure.classification === "review-resourcing-exhausted" &&
+-    failure.message === "typed review-gap frontier exhausted; generic retired_stage replay and terminal conversion withheld" &&
++    failure.message === "typed review-gap frontier exhausted; generic stage replay and terminal conversion withheld" &&
+     state.lastProgressStage === "retired_stage" &&
+     state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+     state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+@@ -6341,12 +6341,12 @@ export class AutopilotSupervisor {
+     // boundary and reports a generic engineering failure. Defer only that exact projection;
+     // terminalRepairEligibility still validates the live batch, gap, authority and DAG before
+     // any continuation is compiled. Unrelated terminal failures remain fail-closed here.
+-    const typedS15Boundary = primary.stage === "retired_stage" &&
++    const typedP05Boundary = primary.stage === "retired_stage" &&
+       primary.classification === "review-resourcing-exhausted" &&
+-      primary.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
++      primary.message === P05_TYPED_FRONTIER_FAILURE_MESSAGE &&
+       job?.state?.lastProgressStage === "retired_stage" &&
+       job?.state?.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED";
+-    if (typedS15Boundary) return {ok: true, projectionDeferred: true, reason: "typed retired_stage terminal boundary awaits its bounded recovery decision"};
++    if (typedP05Boundary) return {ok: true, projectionDeferred: true, reason: "typed retired_stage terminal boundary awaits its bounded recovery decision"};
+     this.persist(dir, job, {
+       status: "failed-nonretryable",
+       projectionFailure: {
+diff --git a/build/tools/lib/editorial_scenes.mjs b/build/tools/lib/editorial_scenes.mjs
+index 4055ed2..2acd750 100644
+--- a/build/tools/lib/editorial_scenes.mjs
++++ b/build/tools/lib/editorial_scenes.mjs
+@@ -16,7 +16,7 @@
+ // (see lib/episode_mode.mjs's header), so there is one copy and both import it.
+ //
+ // WHY IT EXECUTES A CONTRACT INSTEAD OF NAMING FIELDS. Every slot name, required/optional split,
+-// copy key, placement key and item-field shape is READ from build/config/legacy_data_contract.json.
++// copy key, placement key and item-field shape is READ from the shared ownership contract.
+ // Nothing is enumerated here. A prose list drifts from code; a contract the validator executes
+ // cannot. The rule the contract exists to enforce is the one rule that matters here: only rows
+ // flagged inEditorialScenes:true may be authored. Admitting a DETERMINISTIC_DERIVATION value
+diff --git a/build/tools/lib/p_evidence_repair.mjs b/build/tools/lib/p_evidence_repair.mjs
+index 0eb249c..ad73377 100644
+--- a/build/tools/lib/p_evidence_repair.mjs
++++ b/build/tools/lib/p_evidence_repair.mjs
+@@ -8,7 +8,7 @@
+ import crypto from "node:crypto";
+ import {assessS15StoredVerdict} from "./p_review_scope.mjs";
+ 
+-export const S15_EVIDENCE_FAILURE_TAXONOMY = Object.freeze([
++export const P05_EVIDENCE_FAILURE_TAXONOMY = Object.freeze([
+   "NORMALIZER_DROPPED_REQUIRED_FIELD",
+   "REDUCER_MISSING_DERIVATION",
+   "RAW_OBSERVATION_INCOMPLETE",
+@@ -216,7 +216,7 @@ export function buildS15VerifierRepairWorkOrder({episode, batchHash, recoveryId,
+   }));
+   return {
+     schemaVersion: 1,
+-    kind: "s15-verifier-selected-winner-repair",
++    kind: "p05-verifier-selected-winner-repair",
+     scope: "selected-winners-only",
+     adaptiveWidening: false,
+     episode: text(episode),
+diff --git a/build/tools/measure_script_shape.mjs b/build/tools/measure_script_shape.mjs
+index 6a6272d..ba9fb45 100644
+--- a/build/tools/measure_script_shape.mjs
++++ b/build/tools/measure_script_shape.mjs
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env node
+-// MEASURE SCRIPT SHAPE (2026-08-06). Step 2 of STRUCTURE_INTELLIGENCE.md.
++// MEASURE SCRIPT SHAPE (2026-08-06). Step 2 of script-shape calibration.
+ //
+ // Writes build/intelligence/script_shape.json: where THIS story turns, how its information is
+ // distributed, and where the opening's promise is delivered. plan_structure.mjs consumes it.
+diff --git a/build/tools/test_channel_init_portability.mjs b/build/tools/test_channel_init_portability.mjs
+index a117ef3..de9214f 100644
+--- a/build/tools/test_channel_init_portability.mjs
++++ b/build/tools/test_channel_init_portability.mjs
+@@ -7,8 +7,6 @@ import path from "node:path";
+ import {spawnSync} from "node:child_process";
+ import {fileURLToPath} from "node:url";
+ import {clearCopiedState, writeChannelOwnedFiles} from "./channel_init.mjs";
+-import {loadEditorialContract} from "./lib/editorial_scenes.mjs";
+-import {loadRenderContract} from "./lib/render_input.mjs";
+ import {loadFreeFirstPolicy} from "./lib/free_first_router.mjs";
+ import {loadReviewGatewayPolicy} from "./lib/openai_review_gateway.mjs";
+ import {validateGeneratedImageProfile} from "./lib/generated_image_route_policy.mjs";
+@@ -35,7 +33,6 @@ const preserved = [
+   "build/config/domain_strategies.json",
+   "build/config/free_first_routing.json",
+   "build/config/generated_image_profile.json",
+-  "build/config/legacy_data_contract.json",
+   "build/config/review_gateway_policy.json",
+   "build/tools/lib/free_first_router.mjs",
+   "build/tools/lib/work_orders.mjs",
+@@ -66,10 +63,6 @@ try {
+   assert.equal(formatDna.domainStrategy, domainId);
+   assert.deepEqual(formatDna.graphics?.itemTakeover?.durationSec, [2, 5]);
+   assert.equal(formatDna.channelEditorialTargets, undefined, "bootstrap format must not inherit prior channel-specific editorial targets");
+-  const editorial = loadEditorialContract(tempRoot, "build/config/legacy_data_contract.json");
+-  assert.deepEqual(editorial.authorableItems.get("hold")?.constraintRange, [2, 5]);
+-  assert.ok(loadRenderContract(tempRoot, "build/config/legacy_data_contract.json").groups.items.hold);
+-
+   const freeFirst = loadFreeFirstPolicy(tempRoot);
+   assert.ok([1, 2].includes(freeFirst.schemaVersion) && freeFirst.tiers.length > 0);
+   const review = loadReviewGatewayPolicy(tempRoot);
+diff --git a/build/tools/test_editorial_scenes.mjs b/build/tools/test_editorial_scenes.mjs
+index ebd95d4..566f15d 100644
+--- a/build/tools/test_editorial_scenes.mjs
++++ b/build/tools/test_editorial_scenes.mjs
+@@ -13,7 +13,7 @@
+ //
+ // WHY THE VALID FIXTURE IS SYNTHESIZED FROM THE CONTRACT. Hand-writing an expected payload here
+ // would create a second enumeration of the slot catalog that drifts from
+-// build/config/legacy_data_contract.json the first time a slot changes -- and a test that asserts a
++// the ownership contract the first time a slot changes -- and a test that asserts a
+ // stale shape is worse than no test, because it manufactures confidence. Instead the fixture is
+ // GENERATED from the contract, so adding a slot to the contract automatically extends this test.
+ //
+diff --git a/build/tools/test_review_provider_pool.mjs b/build/tools/test_review_provider_pool.mjs
+index 0d444ed..f5cee8d 100644
+--- a/build/tools/test_review_provider_pool.mjs
++++ b/build/tools/test_review_provider_pool.mjs
+@@ -150,7 +150,9 @@ assert.equal(success.fallback, undefined);
+ assert.equal(success.authoredBy.provider, "bluesminds");
+ assert.equal(success.authoredBy.model, "vision-a");
+ assert.equal(success.authoredBy.transmissionAuthority.secretsAllowed, false);
+-assert.deepEqual(successResponseFormat, {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: {type: "object", required: ["verdict"], properties: {verdict: {type: "string"}}, additionalProperties: false}}}, "the exact P05 schema must reach OpenAI-compatible gateway adapters");
++assert.equal(successResponseFormat?.type, "json_schema", "P05 must use a strict JSON schema with OpenAI-compatible gateway adapters");
++assert.equal(successResponseFormat?.json_schema?.strict, true);
++assert.deepEqual(successResponseFormat?.json_schema?.schema, {type: "object", required: ["verdict"], properties: {verdict: {type: "string"}}, additionalProperties: false});
+ const freeResult = await dispatchReviewGatewayLane({
+   root,
+   lane: promotedFreeLane,

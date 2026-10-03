@@ -1,0 +1,524 @@
+diff --git a/build/tools/audit_css_risk.mjs b/build/tools/audit_css_risk.mjs
+index 796e3d9..3658a0e 100644
+--- a/build/tools/audit_css_risk.mjs
++++ b/build/tools/audit_css_risk.mjs
+@@ -1,8 +1,6 @@
+ #!/usr/bin/env node
+-// CSS ANTI-PATTERN GATE (2026-07-13) — converts the Webber Ep007 post-mortem's manual "check
+-// for this pattern" instructions (SUITE_LESSONS.md 2026-07-10/11) into a real, automated,
+-// hard-fail gate. Scans rendered chapter HTML's inline styles for four specific patterns that
+-// caused real shipped overflow/occlusion defects a rect-based collision gate cannot see:
++// CSS anti-pattern gate. Scans rendered chapter HTML's inline styles for four patterns that
++// can cause overflow or occlusion defects a rect-based collision gate cannot see:
+ //   1. bottom-anchored content inside an overflow:visible host — tall content can render ABOVE
+ //      the box's own top edge into whatever sits above it.
+ //   2. fixed-width flex child with wrappable text but no min-width:0 — flex items default to
+diff --git a/build/tools/author_storyboard_draft.mjs b/build/tools/author_storyboard_draft.mjs
+index 669aa5b..ba9958c 100644
+--- a/build/tools/author_storyboard_draft.mjs
++++ b/build/tools/author_storyboard_draft.mjs
+@@ -555,7 +555,7 @@ for (const b of beats) { delete b._pacing; delete b._productionClass; }
+ //   authoring scaffold  ->  authored payload  ->  locked valid storyboard
+ //
+ // --emit-editorial-scaffold writes the REQUIREMENTS (which slots, which item numbers, which field
+-// shapes, what may not be authored), derived wholly from legacy_data_contract.json. That file is
++// shapes, what may not be authored), derived wholly from the configured storyboard contract. It is
+ // prompt/worklist input; it is not a storyboard and is never embedded in one.
+ // --editorial reads a COMPLETED payload back and embeds it, but only after it passes the same
+ // strict slice-A validation the lock gate applies. An incomplete authoring response is a failed
+diff --git a/build/tools/lib/gemini_live_client.mjs b/build/tools/lib/gemini_live_client.mjs
+index 9144b5a..5f5448f 100644
+--- a/build/tools/lib/gemini_live_client.mjs
++++ b/build/tools/lib/gemini_live_client.mjs
+@@ -26,7 +26,7 @@ export const GEMINI_LIVE_ENDPOINT = "live";
+ // Keep semantic/schema inadmissibility separate from ordinary websocket quota cooldowns. A
+ // transport-successful Live response that cannot satisfy this exact temporal contract must not
+ // replay the same malformed/no-window cycle across the entire recovery frontier.
+-export const GEMINI_LIVE_TEMPORAL_ENDPOINT = "s15-live-temporal-contract";
++export const GEMINI_LIVE_TEMPORAL_ENDPOINT = "p05-live-temporal-contract";
+ export const GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+ 
+ function readJson(file) {
+@@ -254,16 +254,16 @@ async function runGeminiLiveTemporalReviewWithKey({
+   if (!capabilityBinding.ok) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: capabilityBinding.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+   if (routeProvenance?.dispatchSeal) {
+     let summary = null;
+-    const summaryPath = String(routeProvenance.dispatchSeal.dispatchSummaryPath || "build/runtime/maintenance/s15_exact_dispatch_summary.json").trim();
++    const summaryPath = String(routeProvenance.dispatchSeal.dispatchSummaryPath || "build/runtime/maintenance/p05_dispatch_summary.json").trim();
+     const resolvedSummaryPath = path.resolve(root, summaryPath);
+     const resolvedRoot = path.resolve(root);
+-    if (resolvedSummaryPath === resolvedRoot || !resolvedSummaryPath.startsWith(`${resolvedRoot}${path.sep}`)) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact P05 dispatch summary path escapes the repository root", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
++    if (resolvedSummaryPath === resolvedRoot || !resolvedSummaryPath.startsWith(`${resolvedRoot}${path.sep}`)) return {fallback: true, retryable: false, errorClass: "p05-review-scope-invalid", error: "exact P05 dispatch summary path escapes the repository root", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+     try { summary = JSON.parse(fs.readFileSync(resolvedSummaryPath, "utf8")); } catch { /* typed below */ }
+     const units = Array.isArray(routeProvenance.reviewUnits) ? routeProvenance.reviewUnits : [];
+-    if (!units.length) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact P05 Live dispatch seal carries no review units", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
++    if (!units.length) return {fallback: true, retryable: false, errorClass: "p05-review-scope-invalid", error: "exact P05 Live dispatch seal carries no review units", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+     for (const unit of units) {
+       const check = dispatchUnitMatchesSummary({summary, seal: routeProvenance.dispatchSeal, unit, verifierExclusions: routeProvenance.verifierExclusions || null});
+-      if (!check.ok) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
++      if (!check.ok) return {fallback: true, retryable: false, errorClass: "p05-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+     }
+     const lowerBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance});
+     if (!lowerBoundary.ok) return {fallback: true, retryable: false, errorClass: lowerBoundary.errorClass, error: lowerBoundary.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+diff --git a/build/tools/lib/review_provider_pool.mjs b/build/tools/lib/review_provider_pool.mjs
+index 3c85351..85972b7 100644
+--- a/build/tools/lib/review_provider_pool.mjs
++++ b/build/tools/lib/review_provider_pool.mjs
+@@ -192,7 +192,7 @@ export function isImageReviewMedia(media = []) {
+  */
+ export function eligibleOmniRouteFreeImageLanes(root = process.cwd(), {
+   gatewayStatus = null,
+-  contract = "s15-image-semantic-v1",
++  contract = "p05-image-semantic-v1",
+ } = {}) {
+   const inventory = readJson(path.join(root, OMNIROUTE_FREE_INVENTORY_FILE), null);
+   if (!inventory || inventory.schemaVersion !== 2 || inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy") return [];
+@@ -552,7 +552,7 @@ export async function dispatchReviewGatewayLane({
+   }
+   const requestedResponseFormat = responseFormat || (jsonMode
+     ? (responseJsonSchema && typeof responseJsonSchema === "object"
+-      ? {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}}
++      ? {type: "json_schema", json_schema: {name: "p05_media_review", strict: true, schema: responseJsonSchema}}
+       : {type: "json_object"})
+     : null);
+   const structured = normalizeStructuredContract({jsonMode, responseFormat: requestedResponseFormat, responseJsonSchema});
+diff --git a/build/tools/lib/work_orders.mjs b/build/tools/lib/work_orders.mjs
+index 30c0218..c3de1c7 100644
+--- a/build/tools/lib/work_orders.mjs
++++ b/build/tools/lib/work_orders.mjs
+@@ -275,7 +275,7 @@ function maxAttemptsForOrder(order = {}) {
+   if (Number.isFinite(declared) && declared >= 1) return Math.floor(declared) + granted;
+   // Older exact-review rows predate an explicit attempt policy. Preserve their immutable
+   // identity while granting the same bounded second claim as newly created exact rows.
+-  if (order?.stage === "P05" && order?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order?.inputs?.newOnly === true) return 2;
++  if (order?.stage === "P05" && order?.type === "REVIEW_P05_DEFICIENCY_NEW_ONLY" && order?.inputs?.newOnly === true) return 2;
+   return 1;
+ }
+ 
+@@ -310,7 +310,7 @@ function supersedePreSealWorkflows(store) {
+     order.updatedAt = now();
+     store.history.push({
+       at: order.updatedAt,
+-      event: "s15-frontier-superseded-workflow",
++      event: "p05-frontier-superseded-workflow",
+       orderId: order.id,
+       priorStatus,
+       stage: order.stage,
+@@ -327,7 +327,7 @@ function supersedePreSealWorkflows(store) {
+ // immutable typed DAG.  Preserve the row and its history, but terminalize it as a typed
+ // supersession.  A definitively live claim is left alone so the owner is never stolen; its
+ // next store boundary applies the same terminalization after release/death.
+-function supersedeStaleS15Workflows(store) {
++function supersedeStaleP05Workflows(store) {
+   const seals = (Array.isArray(store.frontierSeals) ? store.frontierSeals : [])
+     .filter(row => row?.episode === store.episode && String(row.batchHash || "").trim() && String(row.token || "").trim())
+     .sort((a, b) => Date.parse(b.sealedAt || "") - Date.parse(a.sealedAt || ""));
+@@ -362,7 +362,7 @@ function supersedeStaleS15Workflows(store) {
+     order.updatedAt = now();
+     store.history.push({
+       at: order.updatedAt,
+-      event: "s15-exact-frontier-superseded-generic-workflow",
++      event: "p05-exact-frontier-superseded-generic-workflow",
+       orderId: order.id,
+       priorStatus,
+       batchHash: seal.batchHash,
+@@ -416,7 +416,7 @@ function supersedePriorRecoveryOrders(store, {
+     order.updatedAt = now();
+     store.history.push({
+       at: order.updatedAt,
+-      event: "s15-recovery-order-superseded",
++      event: "p05-recovery-order-superseded",
+       orderId: order.id,
+       priorStatus,
+       batchHash: normalizedBatch,
+@@ -521,10 +521,10 @@ function reclaimExactWorkflowRows(store, identities = []) {
+ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, recoveryToken = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
+   assertDag(store.orders);
+   const partialExactSolver = (order, parents) => {
+-    if (order?.stage !== "P05" || order?.type !== "SOLVE_S15_DEFICIENCY_NEW_ONLY" || order?.inputs?.newOnly !== true || order?.completionContract?.reviewedEdgesOnly !== true) return false;
++    if (order?.stage !== "P05" || order?.type !== "SOLVE_P05_DEFICIENCY_NEW_ONLY" || order?.inputs?.newOnly !== true || order?.completionContract?.reviewedEdgesOnly !== true) return false;
+     const failed = parents.filter(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent?.status));
+     if (!failed.length) return false;
+-    return failed.every(parent => parent?.stage === "P05" && parent?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && parent?.inputs?.newOnly === true && parent?.inputs?.batchHash === order.inputs?.batchHash && parent?.inputs?.recoveryId === order.inputs?.recoveryId && parent?.inputs?.recoveryToken === order.inputs?.recoveryToken && String(parent?.inputs?.frontierDigest || "").toLowerCase() === String(order.inputs?.frontierDigest || "").toLowerCase());
++    return failed.every(parent => parent?.stage === "P05" && parent?.type === "REVIEW_P05_DEFICIENCY_NEW_ONLY" && parent?.inputs?.newOnly === true && parent?.inputs?.batchHash === order.inputs?.batchHash && parent?.inputs?.recoveryId === order.inputs?.recoveryId && parent?.inputs?.recoveryToken === order.inputs?.recoveryToken && String(parent?.inputs?.frontierDigest || "").toLowerCase() === String(order.inputs?.frontierDigest || "").toLowerCase());
+   };
+   const parentsBlocked = (order, parents) => parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent?.status)) && !partialExactSolver(order, parents);
+   for (const order of Object.values(store.orders)) {
+@@ -620,8 +620,8 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
+   // store boundary so a same-token retry heals stale pre-seal P04-P05 workflows atomically.
+   supersedePreSealWorkflows(store);
+   // A sealed exact P05 frontier also supersedes legacy/generic P05 workflow rows.  The exact
+-  // continuation DAG uses typed RECONCILE_S15_RECOVERY orders and remains eligible below.
+-  supersedeStaleS15Workflows(store);
++  // continuation DAG uses typed RECONCILE_P05_RECOVERY orders and remains eligible below.
++  supersedeStaleP05Workflows(store);
+   // A prior reconciliation may have terminalized the exact reviewed-edges-only solver while
+   // one or more sibling reviews were still pending. Once those siblings become terminal
+   // failures, reopen only the solver whose complete immutable recovery identity matches them;
+@@ -868,7 +868,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
+       ? store.frontierSeals.find(row => row?.episode === assertEpisode(episode) && row?.batchHash === activeBatchHash)
+       : null;
+     if (sealed && !recoveryToken) {
+-      store.history.push({at: now(), event: "s15-frontier-reactivation-denied", batchHash: activeBatchHash, frontierToken: sealed.token});
++      store.history.push({at: now(), event: "p05-frontier-reactivation-denied", batchHash: activeBatchHash, frontierToken: sealed.token});
+       reconcileRows(root, store, at, {activeBatchHash, recoveryToken});
+       return store;
+     }
+@@ -916,7 +916,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
+         // P05's independent verifier consumes a receipt produced by the preceding steps. A
+         // recovered/adopted generation must re-run the whole small DAG so its review queue,
+         // final selections, receipt, and verifier all describe the same current evidence.
+-        const s15ReceiptRefreshRetry = next.stage === "P05" && [
++        const p05ReceiptRefreshRetry = next.stage === "P05" && [
+           "adopted-engine-repair", "bounded-stage-retry", "history-sourcing-invalidation", "input-change", "job-revision",
+           "provider-preflight-refresh", "s15-quality-gap-recovery", "s15-transport-frontier", "terminal-recovery",
+         ].includes(workflowRetry.cause.kind);
+@@ -925,7 +925,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
+         // here can make the supervisor report success without running the newly
+         // declared package workflow (P04 provider preflight and P04 plan rebuild).
+         const invalidateCompletedSteps = ["job-revision", "history-sourcing-invalidation", "adopted-engine-repair", "adopted-engine-release", "pool-first-flow-release"].includes(workflowRetry.cause.kind) || s06InputChangeRetry;
+-        const invalidateThisCompletedStep = invalidateCompletedSteps || s15ReceiptRefreshRetry || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
++        const invalidateThisCompletedStep = invalidateCompletedSteps || p05ReceiptRefreshRetry || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
+         if (previous?.status === WorkOrderState.COMPLETED && !invalidateThisCompletedStep) {
+           next.status = WorkOrderState.COMPLETED;
+           next.result = previous.result || null;
+@@ -944,11 +944,11 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
+             };
+             for (const predecessor of supersededRows) {
+               if (predecessor.status === WorkOrderState.COMPLETED && invalidateThisCompletedStep) {
+-                store.history.push({at: now(), event: s15ReceiptRefreshRetry ? "s15-treatment-ladder-workflow-step-invalidated-by-recovery" : selectiveS06Retry ? "s06-workflow-step-invalidated-by-input-identity" : s06InputChangeRetry ? "s06-workflow-step-invalidated-by-input-change" : "workflow-completed-step-invalidated-by-job-revision",
++                store.history.push({at: now(), event: p05ReceiptRefreshRetry ? "p05-treatment-ladder-workflow-step-invalidated-by-recovery" : selectiveS06Retry ? "s06-workflow-step-invalidated-by-input-identity" : s06InputChangeRetry ? "s06-workflow-step-invalidated-by-input-change" : "workflow-completed-step-invalidated-by-job-revision",
+                   stage: next.stage, stepId: next.inputs?.stepId, predecessorId: predecessor.id, successorId: next.id,
+                   priorInputIdentitySha256: priorStepIdentity || null, nextInputIdentitySha256: nextStepIdentity || null,
+                   retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason,
+-                  engineTreeHash: s15ReceiptRefreshRetry ? engineTreeHash || null : undefined});
++                  engineTreeHash: p05ReceiptRefreshRetry ? engineTreeHash || null : undefined});
+               } else if (workflowTerminalStates.has(predecessor.status)) {
+                 store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: predecessor.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+               }
+@@ -1067,7 +1067,7 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode,
+     const order = store.orders[id];
+     if (!order) throw new Error(`unknown work order: ${id}`);
+     const sourceOrder = order.stage === "P05" && order.type === "ACQUIRE_SOURCE_CANDIDATES";
+-    const materializationOrder = order.stage === "P05" && order.type === "MATERIALIZE_S15_DEFICIENCY_CANDIDATE";
++    const materializationOrder = order.stage === "P05" && order.type === "MATERIALIZE_P05_DEFICIENCY_CANDIDATE";
+     if (!sourceOrder && !materializationOrder) throw new Error(`pre-egress retry is limited to exact P05 source/materialization work: ${id}`);
+     if (!recoveryToken || String(order.inputs?.recoveryToken || "") !== String(recoveryToken) || !order.inputs?.recoveryId || !order.inputs?.purpose || !order.inputs?.frontierDigest || !order.inputs?.batchHash)
+       throw new Error(`pre-egress retry identity is incomplete for ${id}`);
+@@ -1130,7 +1130,7 @@ export function requeueExactMaterializationWorkOrder({root = process.cwd(), epis
+     reconcileRows(root, store, Date.now(), {recoveryToken});
+     const order = store.orders[id];
+     if (!order) throw new Error(`unknown work order: ${id}`);
+-    if (order.stage !== "P05" || order.type !== "MATERIALIZE_S15_DEFICIENCY_CANDIDATE" || order.inputs?.newOnly !== true)
++    if (order.stage !== "P05" || order.type !== "MATERIALIZE_P05_DEFICIENCY_CANDIDATE" || order.inputs?.newOnly !== true)
+       throw new Error(`materialization retry is limited to exact P05 new-only units: ${id}`);
+     if (!recoveryToken || String(order.inputs?.recoveryToken || "") !== String(recoveryToken) || !order.inputs?.recoveryId || !order.inputs?.purpose || !order.inputs?.frontierDigest || !order.inputs?.batchHash)
+       throw new Error(`materialization retry identity is incomplete for ${id}`);
+@@ -1268,14 +1268,14 @@ function recoveryWorkOrder({episode, batchHash, identity, kind, allocationId = "
+   });
+ }
+ 
+-function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute = null, provisionalResults = []} = {}) {
++function p05RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute = null, provisionalResults = []} = {}) {
+   const rows = exactRecoveryQueues({episode, batchHash, frontierPairs: [], queues, sourceRefreshRows: [], identity, providerRoute, provisionalResults});
+   const orders = [];
+   const reconcile = recoveryWorkOrder({
+     episode,
+     batchHash,
+     identity,
+-    kind: "RECONCILE_S15_RECOVERY",
++    kind: "RECONCILE_P05_RECOVERY",
+     inputs: {
+       queue: "ambiguousReview+actionWindow",
+       allocationCount: rows.length,
+@@ -1283,19 +1283,19 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+       provisionalResults: Array.isArray(provisionalResults) ? provisionalResults : [],
+       providerRoute: providerRoute || null,
+     },
+-    capabilities: ["s15-reconciler"],
+-    completionContract: {validation: "s15-recovery-frontier-v1", exactFrontierRequired: true, networkForbidden: true},
++    capabilities: ["p05-reconciler"],
++    completionContract: {validation: "p05-recovery-frontier-v1", exactFrontierRequired: true, networkForbidden: true},
+   });
+   orders.push(reconcile);
+   const verifyArtifacts = recoveryWorkOrder({
+     episode,
+     batchHash,
+     identity,
+-    kind: "VERIFY_S15_ARTIFACTS",
++    kind: "VERIFY_P05_ARTIFACTS",
+     inputs: {queue: "ambiguousReview+actionWindow", allocationCount: rows.length},
+     dependencies: [reconcile.id],
+     capabilities: ["artifact-verifier"],
+-    completionContract: {validation: "s15-recovery-artifacts-v1", exactFrontierRequired: true, networkForbidden: true},
++    completionContract: {validation: "p05-recovery-artifacts-v1", exactFrontierRequired: true, networkForbidden: true},
+   });
+   orders.push(verifyArtifacts);
+   const reviewOrders = [];
+@@ -1339,7 +1339,7 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+     episode,
+     batchHash,
+     identity,
+-    kind: "SOLVE_S15_ASSIGNMENT",
++    kind: "SOLVE_P05_ASSIGNMENT",
+     inputs: {allocationCount: rows.length, candidateCount: rows.reduce((sum, row) => sum + row.candidateIds.length, 0)},
+     dependencies: reviewOrders.map(order => order.id),
+     capabilities: ["global-assignment-solver"],
+@@ -1350,10 +1350,10 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+     episode,
+     batchHash,
+     identity,
+-    kind: "ATTEST_S15_REVIEW",
++    kind: "ATTEST_P05_REVIEW",
+     inputs: {allocationCount: rows.length},
+     dependencies: [solve.id],
+-    capabilities: ["s15-attestation"],
++    capabilities: ["p05-attestation"],
+     completionContract: {validation: "review-attestation-v2", exactFrontierRequired: true, finalSelectionRequired: true},
+   });
+   orders.push(attest);
+@@ -1361,11 +1361,11 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+     episode,
+     batchHash,
+     identity,
+-    kind: "VERIFY_S15_FINAL",
++    kind: "VERIFY_P05_FINAL",
+     inputs: {allocationCount: rows.length},
+     dependencies: [attest.id],
+-    capabilities: ["s15-verifier"],
+-    completionContract: {validation: "s15-final-verifier-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
++    capabilities: ["p05-verifier"],
++    completionContract: {validation: "p05-final-verifier-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
+   });
+   orders.push(verify);
+   orders.push(makeWorkOrder({
+@@ -1376,7 +1376,7 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+     inputs: {batchHash, ...identity, allocationCount: rows.length},
+     dependencies: [verify.id],
+     allowedCapabilities: ["final-selection-apply"],
+-    completionContract: {validation: "s16-final-selection-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
++    completionContract: {validation: "p07-final-selection-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
+     attemptPolicy: {maxAttempts: 1},
+   }));
+   return orders;
+@@ -1384,7 +1384,7 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, provide
+ 
+ export function s15WorkOrderPlan({episode, stage = "P05", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = [], recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null, providerRoute = null, provisionalResults = []} = {}) {
+   const identity = recoveryIdentity({episode, recoveryId, recoveryToken, purpose, frontierDigest});
+-  if (identity) return s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute, provisionalResults});
++  if (identity) return p05RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute, provisionalResults});
+   const orders = [], materializations = new Map();
+   for (const row of sourceRefreshRows || []) {
+     if (!row?.name || !row?.provider || !row?.queryHash) continue;
+@@ -1464,13 +1464,13 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
+         batchHash: normalizedBatch,
+       };
+       order.updatedAt = now();
+-      store.history.push({at: order.updatedAt, event: "s15-frontier-sealed", orderId: order.id, priorStatus, batchHash: normalizedBatch, frontierToken: token});
++      store.history.push({at: order.updatedAt, event: "p05-frontier-sealed", orderId: order.id, priorStatus, batchHash: normalizedBatch, frontierToken: token});
+       blocked += 1;
+     }
+     const sealedAt = new Date(at).toISOString();
+     const sealRecord = {schemaVersion: 1, episode: normalizedEpisode, batchHash: normalizedBatch, token, reason: String(reason), sealedAt, blockedCount: blocked, readyCountBefore: before.ready, readyCount: 0, admissibleReadyCount: 0};
+     store.frontierSeals.push(sealRecord);
+-    store.history.push({at: sealedAt, event: "s15-frontier-seal", episode: normalizedEpisode, batchHash: normalizedBatch, frontierToken: token, blockedCount: blocked, readyCountBefore: before.ready});
++    store.history.push({at: sealedAt, event: "p05-frontier-seal", episode: normalizedEpisode, batchHash: normalizedBatch, frontierToken: token, blockedCount: blocked, readyCountBefore: before.ready});
+     reconcileRows(root, store, at);
+     sealRecord.readyCount = Object.values(store.orders).filter(order =>
+       order.stage === "P05" && order.inputs?.batchHash === normalizedBatch && order.status === WorkOrderState.READY
+diff --git a/build/tools/preflight.mjs b/build/tools/preflight.mjs
+index 7f04420..5e2f53f 100644
+--- a/build/tools/preflight.mjs
++++ b/build/tools/preflight.mjs
+@@ -236,7 +236,7 @@ for (const f of ["hyperframes.json", "CLAUDE.md", "AGENTS.md", "PIPELINE_STATE.m
+   "build/tools/preflight_media_sources.mjs", "build/tools/test_provider_contracts.mjs", "build/tools/lib/sourcing_policy.mjs", "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs", "build/tools/verify_library_review.mjs", "build/tools/discover_media.mjs", "build/tools/verify_media_review.mjs", "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs", "build/tools/media_census.mjs",
+   "build/tools/state.mjs", "build/tools/render_chapter.mjs", "build/tools/briefing.mjs",
+   "build/tools/sync_suite.mjs", "build/tools/slice_episode.mjs", "build/tools/reset_episode.mjs", "build/tools/lambda_render.mjs",
+-  "build/tools/transcribe_aai.mjs", "build/tools/transcribe_fast.py", "SUITE_LESSONS.md"])
++  "build/tools/transcribe_aai.mjs", "build/tools/transcribe_fast.py"])
+   check(f, fs.existsSync(path.join(ROOT, f)));
+ check("build/audit_geometry.json (true card rects)", fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")),
+   fs.existsSync(path.join(ROOT, "build", "audit_geometry.json")) ? "" : "derive from frame.md before auditing");
+@@ -327,7 +327,7 @@ check("full media provider suite reachable", mediaPreflight.status === 0,
+   const stack = fs.existsSync(hfDir) && fs.readdirSync(hfDir).some(f => /^lambda-stack-.+\.json$/.test(f));
+   console.log(awsProfile.trim() && stack
+     ? `i  lambda: READY (profile=${awsProfile.trim()}, stack deployed) — first choice for >130s/4K renders (§2.9)`
+-    : "i  lambda: not configured (optional — local render remains first choice; see AWS_GUIDE.md)");
++    : "i  lambda: not configured (optional — local render remains first choice)");
+ }
+ 
+ // 7. persistent libraries exist
+diff --git a/build/tools/serialize_data_module.mjs b/build/tools/serialize_data_module.mjs
+index 7551777..496db7b 100644
+--- a/build/tools/serialize_data_module.mjs
++++ b/build/tools/serialize_data_module.mjs
+@@ -1,11 +1,11 @@
+ #!/usr/bin/env node
+-// Thin gated writer. Semantic projection lives in lib/legacy_data_serializer.mjs for model-free tests.
++// Thin gated writer. Semantic projection lives in the data serializer for model-free tests.
+ import fs from "node:fs";
+ import path from "node:path";
+ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+ import crypto from "node:crypto";
+ import { loadRenderContract, readRenderInput } from "./lib/render_input.mjs";
+-import { serializeDataModule } from "./lib/legacy_data_serializer.mjs";
++import { serializeLegacyDataModule as serializeDataModule } from "./lib/data_serializer.mjs";
+ import {flagValue, readJson, renameWithRetry} from "./lib/files.mjs";
+ const ROOT = process.cwd();
+ const args = process.argv.slice(2);
+diff --git a/build/tools/slice_episode.mjs b/build/tools/slice_episode.mjs
+index a92129a..a0897a3 100644
+--- a/build/tools/slice_episode.mjs
++++ b/build/tools/slice_episode.mjs
+@@ -116,8 +116,7 @@ if(records.length!==CHAPTERS.length){console.error(`ERROR: slice evidence covers
+ const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
+ const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});renameWithRetry(sliceTemp,SLICE_MANIFEST,{removeSourceOnFailure:true});
+ console.log(`=== All slices done for ${EPISODE_ID} ===`);
+-// AUTO-LOG (2026-07-12): step logs itself — see transcribe_aai.mjs for doctrine note. Slice was
+-// the exact class of step LESSONS.md's EP020 post-mortem found silently skipped mid-resume.
++// Log the completed slice so a resumed run can distinguish it from an unfinished step.
+ try {
+   const { execFileSync: run } = await import("node:child_process");
+   run("node", [path.join(ROOT, "build", "tools", "state.mjs"), "step", `slice ${EPISODE_ID}`, "--status", "done", "--auto"], { stdio: "inherit", env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });
+diff --git a/build/tools/state.mjs b/build/tools/state.mjs
+index 85423be..d8a665c 100644
+--- a/build/tools/state.mjs
++++ b/build/tools/state.mjs
+@@ -11,7 +11,7 @@
+ //   node build/tools/state.mjs log   "<free-text>" [--level info|error|fix]
+ //   node build/tools/state.mjs episode "<EpXXX>"        (sets the episode in flight)
+ // Writes PIPELINE_STATE.md (## Live log + ## Render checklist) and mirrors errors/fixes
+-// into LESSONS.md so future runs never re-hit a solved problem.
++// into the current runtime projection so resumptions can inspect recent failures.
+ // HARD GATE (2026-07-14, no exceptions for any agent): "done" is refused unless --evidence
+ // points to a real on-disk artifact that changed after this subject's START, AND --commit is
+ // a real git commit that contains that artifact. See requireRealWork() below. This exists
+@@ -26,7 +26,6 @@ verifyGateIntegrity("state.mjs");
+ 
+ const ROOT = process.cwd();
+ const STATE = path.join(ROOT, "PIPELINE_STATE.md");
+-const LESSONS = path.join(ROOT, "LESSONS.md");
+ const [, , cmd, subject, ...rest] = process.argv;
+ const flag = (name, dflt = "") => {
+   const i = rest.indexOf(`--${name}`);
+@@ -136,7 +135,6 @@ function upsertChecklist(file, section, key, line) {
+ }
+ 
+ ensure(STATE, `# PIPELINE_STATE — ${path.basename(ROOT)}\nLast updated: ${ts()}\n\n## Episode in flight: none\n`);
+-ensure(LESSONS, `# LESSONS — ${path.basename(ROOT)}\n# Error → root cause → permanent fix. Read BEFORE starting any episode; append on every\n# error encountered and every fix applied, so no future run repeats a solved problem.\n\n## Errors\n\n## Fixes\n`);
+ 
+ if (cmd === "step") {
+   const status = flag("status", "done"), note = flag("note");
+@@ -144,7 +142,6 @@ if (cmd === "step") {
+   requireRealWork(subject, status, evidence, commit, auto);
+   const proof = status !== "done" ? "" : auto ? " (auto: tool-verified)" : ` (evidence: ${evidence} @ ${commit.slice(0, 12)})`;
+   appendSection(STATE, "Live log (machine-appended)", `- [${ts()}] STEP ${status.toUpperCase()} [${AGENT}]: ${subject}${note ? " — " + note : ""}${proof}`);
+-  if (status === "fail") appendSection(LESSONS, "Errors", `- [${ts()}] step "${subject}" failed${note ? ": " + note : ""} (root cause + fix → move to ## Fixes when solved)`);
+ } else if (cmd === "render") {
+   const status = flag("status", "done"), note = flag("note");
+   const evidence = flag("evidence"), commit = flag("commit"), auto = rest.includes("--auto");
+@@ -154,26 +151,10 @@ if (cmd === "step") {
+   upsertChecklist(STATE, "Render checklist (machine-updated)", subject,
+     `- [${mark}] ${subject} — ${status.toUpperCase()} ${ts()}${note ? " — " + note : ""}${proof}`);
+   appendSection(STATE, "Live log (machine-appended)", `- [${ts()}] RENDER ${status.toUpperCase()} [${AGENT}]: ${subject}${note ? " — " + note : ""}${proof}`);
+-  if (status === "fail") appendSection(LESSONS, "Errors", `- [${ts()}] render ${subject} failed${note ? ": " + note : ""}`);
+ } else if (cmd === "log") {
+   const level = flag("level", "info");
+   appendSection(STATE, "Live log (machine-appended)", `- [${ts()}] ${level.toUpperCase()} [${AGENT}]: ${subject}`);
+-  if (rest.includes("--suite")) {
+-    // suite-relevant lesson → this repo's own SUITE_LESSONS.md; `npm run sync` distributes it to
+-    // every sibling from here. A lesson that could bite another channel NEVER stays only local
+-    // (§0/§12), but the WRITE itself must stay inside this repo -- P2d fix (2026-07-27): this
+-    // used to import sync_suite.mjs's CANONICAL and write straight into the retired parent
+-    // project outside ROOT (this repo split off to its own .git on 2026-07-22), which put
+-    // evidence somewhere this repo's own git history and gate hashing could never see it.
+-    const target = path.join(ROOT, "SUITE_LESSONS.md");
+-    // Header text names no specific channel (2026-08-06): "canonical TQP hyper" was one project's
+-    // name written into a file this shared tool creates for every channel.
+-    ensure(target, `# SUITE_LESSONS — shared across ALL channels (synced from the canonical suite checkout)\n# Suite-relevant lessons: tooling, render environment, pipeline classes.\n\n## Errors\n\n## Fixes\n`);
+-    appendSection(target, level === "fix" ? "Fixes" : "Errors", `- [${ts()}] ${subject} (from ${path.basename(ROOT)})`);
+-  } else {
+-    if (level === "error") appendSection(LESSONS, "Errors", `- [${ts()}] ${subject}`);
+-    if (level === "fix") appendSection(LESSONS, "Fixes", `- [${ts()}] ${subject}`);
+-  }
++  // The selected level is retained in the machine log above; PIPELINE_STATE is the sole output.
+ } else if (cmd === "episode") {
+   let txt = fs.readFileSync(STATE, "utf8");
+   txt = txt.replace(/^## Episode in flight:.*$/m, `## Episode in flight: ${subject}`)
+diff --git a/build/tools/test_hardening_harness.mjs b/build/tools/test_hardening_harness.mjs
+index a2939ed..b3fe9a1 100644
+--- a/build/tools/test_hardening_harness.mjs
++++ b/build/tools/test_hardening_harness.mjs
+@@ -91,8 +91,6 @@ const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
+ assert.match(agents, /candidate_checkpoint\.json/, "agent resume doctrine must describe candidate checkpoint recovery");
+ assert.doesNotMatch(agents, /Known residual gap, not yet fixed:[\s\S]{0,500}discards every item/i,
+   "agent doctrine must not resurrect the pre-checkpoint candidate-loss claim");
+-const tooling = fs.readFileSync(path.join(root, "archive", "docs", "2026-09-27", "TOOLING_DECISIONS.md"), "utf8");
+-assert.match(tooling, /TwelveLabs[\s\S]{0,160}historical experiment/i, "tooling ledger must not call the retired TwelveLabs experiment production-wired");
+ const fixture = fs.readFileSync(path.join(root, "build", "audit", "FIXTURE_EPISODE_STATUS.md"), "utf8");
+ assert.match(fixture, /Former `build\/data\.mjs` autonomy blocker — RESOLVED/, "fixture status must not claim the render bridge has no data.mjs producer");
+ 
+diff --git a/build/tools/test_render_input.mjs b/build/tools/test_render_input.mjs
+index 4f99659..3abd02b 100644
+--- a/build/tools/test_render_input.mjs
++++ b/build/tools/test_render_input.mjs
+@@ -12,9 +12,8 @@
+ //   - identity moves when any material input moves, and does NOT move for runtime noise
+ //   - a hand-edited render input is refused on read
+ //
+-// NON-EP900, NON-EP001, BY CONSTRUCTION. Everything is built in memory from the contract; this suite
++// The fixture is built in memory from the contract; this suite
+ // reads no episode, spends nothing, and calls no model. The valid fixture is SYNTHESIZED from
+-// build/config/legacy_data_contract.json for the reason test_editorial_scenes.mjs states: a
+ // hand-written expected shape is a second enumeration that drifts, and a test asserting a stale
+ // shape manufactures confidence rather than providing it. It is also deliberately NOT EP900-shaped —
+ // three chapters, four items including a 101+ bonus rank, and no channel-specific structure.
+@@ -29,7 +28,7 @@ import {
+   ownershipPolicyVersion, canonicalize, REQUIRED_SOURCE_KINDS, RenderInputError,
+ } from "./lib/render_input.mjs";
+ import { ContractError } from "./lib/editorial_scenes.mjs";
+-import { projectLegacyData, serializeDataModule } from "./lib/legacy_data_serializer.mjs";
++import { projectLegacyData, serializeLegacyDataModule as serializeDataModule } from "./lib/data_serializer.mjs";
+ import { produceRenderInput } from "./lib/render_input_producer.mjs";
+ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+ 
+diff --git a/build/tools/validate_architecture.mjs b/build/tools/validate_architecture.mjs
+index f8e6e1a..4806de6 100644
+--- a/build/tools/validate_architecture.mjs
++++ b/build/tools/validate_architecture.mjs
+@@ -15,8 +15,8 @@ export function imageGeneratorToolPath(root, provider) {
+ 
+ export function validateArchitecture(root = process.cwd()) {
+   const required = [
+-    ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md", "CREDENTIALS.md", "API_PROVIDER_CONTRACTS.md", "STORYBOARD_WORKFLOW.md", "RUN_FAILURE_PLAYBOOK.md", "SCRIPT_RESEARCH_CONTRACT.md", "PIPELINE_STATE.md", "LESSONS.md", "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs", "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs", "build/tools/lib/census_integrity.mjs", "build/tools/preflight_media_sources.mjs", "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs", "build/tools/verify_library_review.mjs", "build/tools/verify_media_review.mjs", "build/tools/register_credited_excerpt.mjs", "build/tools/validate_credited_excerpts.mjs", "build/tools/research_evidence_generic.mjs", "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs", "build/tools/verify_music_review.mjs", "build/tools/verify_narration_review.mjs", "build/tools/verify_sfx_review.mjs", "build/tools/reset_episode.mjs", "build/tools/final_acceptance.mjs",
+-    "production/CHANNEL_PROFILE.md", "production/BRAND_SYSTEM.md", "production/AUDIENCE_STYLE.md", "production/DESIGN.md", "production/NEXT_STEP.md", "production/storyboard/REVISION_INPUT.example.json", "production/storyboard/REVIEW_INPUT.example.json",
++    ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md", "API_PROVIDER_CONTRACTS.md", "SCRIPT_RESEARCH_CONTRACT.md", "PIPELINE_STATE.md", "PRODUCTION_EXECUTION_BLUEPRINT.md", "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs", "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs", "build/tools/lib/census_integrity.mjs", "build/tools/preflight_media_sources.mjs", "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs", "build/tools/verify_library_review.mjs", "build/tools/verify_media_review.mjs", "build/tools/register_credited_excerpt.mjs", "build/tools/validate_credited_excerpts.mjs", "build/tools/research_evidence_generic.mjs", "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs", "build/tools/verify_music_review.mjs", "build/tools/verify_narration_review.mjs", "build/tools/verify_sfx_review.mjs",
++    "production/EXECUTION_MAP.json",
+     "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/storyboard_intelligence.json", "build/config/generated_image_profile.json", "build/config/image_treatment_policy.json", "build/config/music_scoring_policy.json", "build/config/narration_profile.json", "build/config/skill_routing.json", "build/config/credited_excerpt_policy.json"
+   ];
+   const errors = [];
+@@ -64,9 +64,8 @@ export function validateArchitecture(root = process.cwd()) {
+ 
+   const ignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8").split(/\r?\n/).map(line => line.trim());
+   if (!ignore.includes(".env") && !ignore.includes("/.env")) errors.push(".env is not explicitly git-ignored");
+-  // START_HERE.md / HANDOFF.md dropped 2026-08-07 with the files themselves; CONTINUE_HERE.md
+-  // now carries the new-episode entry path this secret scan used to cover.
+-  const scanFiles = required.filter(file => /\.(md|json)$/i.test(file)).concat(["package.json", "CONTINUE_HERE.md", "BRIEF.md"]);
++  // CONTINUE_HERE.md carries the current episode entry path for this secret scan.
++  const scanFiles = required.filter(file => /\.(md|json)$/i.test(file)).concat(["package.json", "CONTINUE_HERE.md"]);
+   const secretPatterns = [
+     /\bsk_[A-Za-z0-9_-]{20,}\b/,
+     /\bBearer\s+[A-Za-z0-9._~-]{40,}\b/i,
+diff --git a/build/tools/verify_media_review.mjs b/build/tools/verify_media_review.mjs
+index 7f25ca7..73d0db2 100644
+--- a/build/tools/verify_media_review.mjs
++++ b/build/tools/verify_media_review.mjs
+@@ -188,7 +188,7 @@ const beatPosition = new Map(Object.keys(sheet.items || {}).map((name, i) => [na
+ const ownerName = (o) => (typeof o === "string" ? o : o?.name);
+ // CROSS-BATCH UNIQUENESS (2026-07-26). These two maps used to start EMPTY on every invocation and be
+ // filled only from the current selections.json, which is bound to a single batchHash. A pick made in an
+-// EARLIER batch was therefore invisible here, and LESSONS.md:23's "diff the picks before finalizing"
++// EARLIER batch was therefore invisible here, and the required "diff the picks before finalizing"
+ // stayed procedural advice that was never enforced in code. It recurred: EP001 shipped 18 duplicate
+ // assets, including the #1 and #10 hero cards displaying the identical photograph. Seed both maps from
+ // the durable manifest so a later batch cannot re-pick an earlier batch's asset.

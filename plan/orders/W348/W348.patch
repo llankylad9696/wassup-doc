@@ -1,0 +1,717 @@
+diff --git a/build/style_profiles/documentary.json b/build/style_profiles/documentary.json
+index da66968..171464f 100644
+--- a/build/style_profiles/documentary.json
++++ b/build/style_profiles/documentary.json
+@@ -129,7 +129,7 @@
+         11
+       ],
+       "status": "UNRESOLVED — recorded, not applied",
+-      "_why": "The authored range is an editorial judgement; the measurement is n=1 and counts a broader event than a cut. Both could be right. Overwriting a locked pacing parameter on this evidence would be exactly the data-filling STRUCTURE_INTELLIGENCE.md exists to prevent. Resolve by frame-differencing, not by picking one."
++      "_why": "The authored range is an editorial judgement; the measurement is n=1 and counts a broader event than a cut. Both could be right. Overwriting a locked pacing parameter on this evidence would be data-filling. Resolve by frame-differencing, not by picking one."
+     },
+     "transitionMix": {
+       "hardCutShare": 0.15,
+@@ -196,7 +196,7 @@
+       "source": "research/niche_evidence/niche_evidence.json",
+       "sampling": "research/niche_evidence/sample_set.json",
+       "evidenceConfidence": "low",
+-      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
++      "_why": "Below the N=8 independent-source floor. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+     },
+     "universal": {
+       "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+diff --git a/build/style_profiles/true_crime.json b/build/style_profiles/true_crime.json
+index e9c53b4..67b7e21 100644
+--- a/build/style_profiles/true_crime.json
++++ b/build/style_profiles/true_crime.json
+@@ -179,7 +179,7 @@
+       "source": "research/niche_evidence/niche_evidence.json",
+       "sampling": "research/niche_evidence/sample_set.json",
+       "evidenceConfidence": "low",
+-      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
++      "_why": "Below the N=8 independent-source floor. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
+     },
+     "universal": {
+       "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
+diff --git a/build/tools/audit_all.mjs b/build/tools/audit_all.mjs
+index 6affb93..3d08231 100644
+--- a/build/tools/audit_all.mjs
++++ b/build/tools/audit_all.mjs
+@@ -8,7 +8,7 @@
+ //             choreography audit (dead zones, stagger, lifecycle) where available.
+ //   (2026-07-11: --full flag REMOVED — it was opt-in and got silently skipped on real episodes,
+ //   which is exactly how Ep007 shipped without inspect ever having run. Mandatory gates must be
+-//   unconditional in code, not flag-gated. See LESSONS.md / SUITE_LESSONS.md.)
++//   unconditional in code, not flag-gated.)
+ // Exit non-zero if ANY gate fails.
+ import { spawnSync, spawn } from "node:child_process";
+ import { nearDuplicateThumbPairs } from "./lib/near_duplicate_audit.mjs";
+@@ -374,7 +374,7 @@ if (epMatch) {
+     const verified=spawnSync(process.execPath,[path.join(here,"storyboard.mjs"),"verify"],{cwd:ROOT_DIR,env:{...process.env,EPISODE_ID:ep},stdio:"inherit"});
+     if(verified.status!==0){provenanceOk=false;console.error("\nSTORYBOARD PROVENANCE FAIL: schema-v2 lock or one of its exact cycle/census/policy/final hashes is stale");}
+   }
+-  // SLICE-BEFORE-AUDIT (2026-07-12, EP020 post-mortem, LESSONS.md): rendering before
++  // SLICE-BEFORE-AUDIT (2026-07-12, EP020 post-mortem): rendering before
+   // slice_episode.mjs ran meant every chapter replayed intro audio (data-start="0" on full
+   // TH.mp4) and no gate caught it. slice_episode.mjs now auto-logs itself (see its tail) —
+   // require that log entry, or per-chapter input-video.mp4 newer than assets/TH.mp4.
+@@ -703,8 +703,7 @@ ok = run("LAYOUT / COVERAGE / SFX", "node", [path.join(here, "audit_layout.mjs")
+ // PROSE / META-VOCABULARY GATE (2026-07-14 Codex-incident remediation, Fix 4) — unconditional.
+ ok = run("PROSE / META-VOCABULARY", "node", [path.join(here, "audit_prose.mjs"), chaptersDir]) && ok;
+ ok = run("SPELLCHECK", "node", [path.join(here, "audit_text.mjs"), chaptersDir]) && ok;
+-// 2026-07-13: ported from Webber (Ep007 post-mortem, 2026-07-10) — flagged as "needs porting to
+-// TQP/Herzchild" in SUITE_LESSONS.md and never done. Both catch defects rect-based collision
++// 2026-07-13: ported from Webber (Ep007 post-mortem, 2026-07-10). Both catch defects rect-based collision
+ // checks structurally cannot see: READABILITY (dwell time vs text length + no two text-dense
+ // cards visible at once) and CONTENT DUPLICATION (two non-overlapping cards saying the same
+ // thing at the same time — clutter a spatial gate will never flag). Unconditional, same as
+diff --git a/build/tools/lib/episode_mode.mjs b/build/tools/lib/episode_mode.mjs
+index 840190b..9a47c25 100644
+--- a/build/tools/lib/episode_mode.mjs
++++ b/build/tools/lib/episode_mode.mjs
+@@ -1,6 +1,6 @@
+ // EPISODE MODE (2026-07-20, VO-only architecture gap remediation).
+ //
+-// This channel is documented faceless/VO-only (BRIEF.md, PRODUCTION_MASTER.md SS1): there is no
++// This channel is documented faceless/VO-only (PRODUCTION_MASTER.md section one): there is no
+ // host talking-head footage. EP001 ships only assets/TH_Converted.mp3 (voiceover audio) -- there
+ // is and will never be an assets/TH.mp4 for it. Several consumers (slice_episode.mjs, gen.mjs,
+ // render_chapter.mjs, render_fingerprint.mjs, audit_layout.mjs, audit_all.mjs) independently
+diff --git a/build/tools/lib/p_assignment_snapshot.mjs b/build/tools/lib/p_assignment_snapshot.mjs
+deleted file mode 100644
+index 700f4a1..0000000
+--- a/build/tools/lib/p_assignment_snapshot.mjs
++++ /dev/null
+@@ -1,462 +0,0 @@
+-import crypto from "node:crypto";
+-import fs from "node:fs";
+-import path from "node:path";
+-
+-import {mergeS15ParentSnapshotDelta, s15ExactCanonicalSha256} from "./s15_exact_assignment_merge.mjs";
+-import {assessS15StoredVerdict} from "./p_review_scope.mjs";
+-import {assignPartial, buildReservedReuseOwners, semanticPassGraph} from "./selection_graph.mjs";
+-import {hydrateStoredSelectionEvidence} from "./terminal_assignment.mjs";
+-import {writeJson} from "./files.mjs";
+-
+-export const S15_PARENT_ASSIGNMENT_SNAPSHOT_SCHEMA_VERSION = 1;
+-export const S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND = "s15-parent-assignment-snapshot-v1";
+-
+-const exactHash = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
+-const text = value => String(value || "").trim();
+-const lower = value => text(value).toLowerCase();
+-const activeExclusion = row => lower(row?.status || "active") === "active";
+-const canonicalize = value => {
+-  if (Array.isArray(value)) return value.map(canonicalize);
+-  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
+-  return value;
+-};
+-const canonicalBytes = value => `${JSON.stringify(canonicalize(value), null, 2)}\n`;
+-const sha256Bytes = value => crypto.createHash("sha256").update(value).digest("hex");
+-const sha256File = file => sha256Bytes(fs.readFileSync(file));
+-const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
+-const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
+-
+-function resolveInside(root, relativePath, label) {
+-  const rootPath = path.resolve(root);
+-  const file = path.resolve(rootPath, text(relativePath));
+-  if (!text(relativePath) || (file !== rootPath && !file.startsWith(`${rootPath}${path.sep}`))) throw new Error(`${label} path is foreign`);
+-  return file;
+-}
+-
+-function rowAllocationId(row) {
+-  return text(row?.allocationId || row?.name);
+-}
+-
+-function artifactHash(candidate) {
+-  return lower(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash);
+-}
+-
+-function residualProjection(manifest) {
+-  const queues = manifest?.queues;
+-  if (!queues || typeof queues !== "object" || Array.isArray(queues)) throw new Error("parent assignment manifest queues are missing");
+-  const queueNames = [
+-    "assignmentConflict",
+-    "actionWindow",
+-    "illustrativeImageTerminal",
+-    "providerCoverage",
+-    "providerDeferred",
+-    "evidenceRequired",
+-    "rightsOrTechnical",
+-    "semantic",
+-    "ambiguousReview",
+-  ];
+-  for (const name of queueNames) if (!Array.isArray(queues[name])) throw new Error(`parent assignment manifest queue ${name} is malformed`);
+-  const rows = queueNames.flatMap(queue => queues[queue].map(row => ({queue, allocationId: rowAllocationId(row)})));
+-  if (rows.some(row => !row.allocationId)) throw new Error("parent assignment manifest residual row is missing allocation identity");
+-  const ids = rows.map(row => row.allocationId);
+-  if (new Set(ids).size !== ids.length) throw new Error("parent assignment manifest residual allocations are not unique");
+-  return {
+-    total: rows.length,
+-    taxonomy: Object.fromEntries(queueNames.map(name => [name, queues[name].length])),
+-    allocationIds: [...ids].sort(),
+-    rows: rows.sort((a, b) => a.allocationId.localeCompare(b.allocationId) || a.queue.localeCompare(b.queue)),
+-  };
+-}
+-
+-function corroboratingFailureProjection({job, manifest, manifestPath, parentResidual}) {
+-  const expectedRecoveryPath = text(manifestPath).replaceAll("\\", "/");
+-  const exhaustedAtMs = Date.parse(text(manifest?.exhaustedAt));
+-  if (!Number.isFinite(exhaustedAtMs)) throw new Error("parent assignment manifest exhaustedAt is missing or malformed");
+-  const history = Array.isArray(job?.state?.failureHistory) ? job.state.failureHistory : [];
+-  const matches = history.filter(row =>
+-    text(row?.stage) === "P05" &&
+-    text(row?.classification) === "review-resourcing-exhausted" &&
+-    lower(row?.batchHash) === lower(manifest.batchHash) &&
+-    text(row?.recoveryFile).replaceAll("\\", "/") === expectedRecoveryPath &&
+-    Number(row?.gapTaxonomy?.total) === parentResidual.total &&
+-    Number(row?.gapTaxonomy?.globalAssignmentConflict) === parentResidual.taxonomy.assignmentConflict &&
+-    Number(row?.gapTaxonomy?.videoActionWindowMissing) === parentResidual.taxonomy.actionWindow &&
+-    Number(row?.gapTaxonomy?.reviewNotCompleted) === parentResidual.taxonomy.ambiguousReview &&
+-    Number.isFinite(Date.parse(text(row?.recordedAt))) &&
+-    Math.abs(Date.parse(text(row.recordedAt)) - exhaustedAtMs) <= 5_000 &&
+-    (!text(manifest?.workOrders?.recoveryId) || !text(row?.successorDAG?.recoveryId) || text(row.successorDAG.recoveryId) === text(manifest.workOrders.recoveryId))
+-  );
+-  if (!matches.length) throw new Error("parent assignment manifest lacks corroborating P05 failure history");
+-  const row = [...matches].sort((a, b) => text(a?.recordedAt).localeCompare(text(b?.recordedAt))).at(-1);
+-  return {
+-    classification: row.classification,
+-    stage: row.stage,
+-    batchHash: lower(row.batchHash),
+-    recoveryFile: text(row.recoveryFile).replaceAll("\\", "/"),
+-    gapTaxonomy: row.gapTaxonomy,
+-    recordedAt: text(row.recordedAt),
+-    preservedAt: text(row.preservedAt),
+-    successorDAG: row.successorDAG || null,
+-    engineContract: row.engineContract || null,
+-  };
+-}
+-
+-function exactExclusionMatches(exclusions, edge) {
+-  return (Array.isArray(exclusions?.entries) ? exclusions.entries : []).some(row =>
+-    activeExclusion(row) &&
+-    rowAllocationId(row) === edge.allocationId &&
+-    text(row?.candidateId) === edge.candidateId &&
+-    (!row?.artifactHash || lower(row.artifactHash) === edge.artifactHash) &&
+-    (!row?.reviewContract || text(row.reviewContract) === edge.reviewContract)
+-  );
+-}
+-
+-// A historical manifest predates the exact review-contract field. Until its full ledger row is
+-// recovered, an exclusion for the same allocation/candidate/artifact must win regardless of the
+-// contract string carried by the rejection. A different contract is not proof of fresh evidence
+-// and cannot silently supersede the durable rejection.
+-function historicalExclusionMatches(exclusions, edge) {
+-  return (Array.isArray(exclusions?.entries) ? exclusions.entries : []).some(row =>
+-    activeExclusion(row) &&
+-    rowAllocationId(row) === edge.allocationId &&
+-    text(row?.candidateId) === edge.candidateId &&
+-    (!row?.artifactHash || lower(row.artifactHash) === edge.evidence.sha256)
+-  );
+-}
+-
+-export function buildS15ParentAssignmentSnapshot({
+-  root,
+-  episode,
+-  manifestPath,
+-  manifestSha256,
+-  jobPath,
+-  currentCandidates,
+-  deltaEdges = [],
+-  verifierExclusions = {entries: []},
+-} = {}) {
+-  const rootPath = path.resolve(text(root));
+-  if (!text(root) || !fs.existsSync(rootPath)) throw new Error("parent assignment snapshot root is missing");
+-  if (!/^EP\d{3,}$/i.test(text(episode))) throw new Error("parent assignment snapshot episode is malformed");
+-  if (!exactHash(manifestSha256)) throw new Error("parent assignment manifest SHA is missing or malformed");
+-  const manifestFile = resolveInside(rootPath, manifestPath, "parent assignment manifest");
+-  const jobFile = resolveInside(rootPath, jobPath, "parent assignment job");
+-  if (!fs.existsSync(manifestFile) || sha256File(manifestFile) !== lower(manifestSha256)) throw new Error("parent assignment manifest SHA mismatch");
+-  if (!fs.existsSync(jobFile)) throw new Error("parent assignment job is missing");
+-  const manifest = readJson(manifestFile);
+-  const job = readJson(jobFile);
+-  if (Number(manifest?.schemaVersion) !== 1 || text(manifest?.episode) !== text(episode) || !exactHash(manifest?.batchHash)) throw new Error("parent assignment manifest identity is invalid");
+-  if (!currentCandidates || typeof currentCandidates !== "object" || Array.isArray(currentCandidates) || !exactHash(currentCandidates?.batchHash) || !currentCandidates?.items || typeof currentCandidates.items !== "object")
+-    throw new Error("current candidate batch is malformed");
+-
+-  const parentResidual = residualProjection(manifest);
+-  const manifestRelative = relative(rootPath, manifestFile);
+-  const failureProjection = corroboratingFailureProjection({job, manifest, manifestPath: manifestRelative, parentResidual});
+-  const provisionalRows = Array.isArray(manifest?.provisionalResults) ? manifest.provisionalResults : [];
+-  if (!provisionalRows.length) throw new Error("parent assignment manifest has no provisional results");
+-  const allocationIds = new Set();
+-  const tupleKeys = new Set();
+-  const historicalProvisionalEdges = [];
+-  for (const row of provisionalRows) {
+-    const allocationId = rowAllocationId(row);
+-    const candidateId = text(row?.candidateId);
+-    const evidencePath = text(row?.evidence?.path).replaceAll("\\", "/");
+-    const evidenceSha256 = lower(row?.evidence?.sha256);
+-    if (!allocationId || !candidateId || text(row?.selectionState) !== "PROVISIONALLY_SELECTED" || !exactHash(evidenceSha256)) throw new Error("parent assignment provisional row is malformed");
+-    if (allocationIds.has(allocationId)) throw new Error("parent assignment provisional allocations are not unique");
+-    allocationIds.add(allocationId);
+-    if (parentResidual.allocationIds.includes(allocationId)) throw new Error("parent assignment allocation is both provisional and unresolved");
+-    const evidenceFile = resolveInside(rootPath, evidencePath, "parent assignment evidence");
+-    if (!fs.existsSync(evidenceFile) || sha256File(evidenceFile) !== evidenceSha256) throw new Error(`parent assignment evidence SHA mismatch for ${allocationId}`);
+-    const tupleKey = [allocationId, candidateId, evidenceSha256].join("\0");
+-    if (tupleKeys.has(tupleKey)) throw new Error("parent assignment provisional tuple is duplicated");
+-    tupleKeys.add(tupleKey);
+-    historicalProvisionalEdges.push({
+-      allocationId,
+-      candidateId,
+-      selectionState: "PROVISIONALLY_SELECTED",
+-      evidence: {path: relative(rootPath, evidenceFile), sha256: evidenceSha256},
+-      providerRoute: row.providerRoute || null,
+-      idempotencyKey: text(row.idempotencyKey),
+-    });
+-  }
+-  historicalProvisionalEdges.sort((a, b) => a.allocationId.localeCompare(b.allocationId) || a.candidateId.localeCompare(b.candidateId));
+-
+-  const currentCompatibleEdges = [];
+-  const driftedDependencies = [];
+-  const provisionalSelections = {};
+-  for (const edge of historicalProvisionalEdges) {
+-    if (historicalExclusionMatches(verifierExclusions, edge)) {
+-      driftedDependencies.push({allocationId: edge.allocationId, candidateId: edge.candidateId, reason: "parent_dependency_drift", expectedArtifactHash: edge.evidence.sha256, actualArtifactHash: null, dependencyState: "canonical-exclusion"});
+-      continue;
+-    }
+-    const candidates = Array.isArray(currentCandidates.items?.[edge.allocationId]?.candidates) ? currentCandidates.items[edge.allocationId].candidates : [];
+-    const candidate = candidates.find(row => text(row?.id) === edge.candidateId);
+-    const currentHash = artifactHash(candidate);
+-    if (!candidate || currentHash !== edge.evidence.sha256) {
+-      driftedDependencies.push({
+-        allocationId: edge.allocationId,
+-        candidateId: edge.candidateId,
+-        reason: "parent_dependency_drift",
+-        expectedArtifactHash: edge.evidence.sha256,
+-        actualArtifactHash: currentHash || null,
+-        dependencyState: candidate ? "artifact-hash-drift" : "candidate-missing",
+-      });
+-      continue;
+-    }
+-    const compatible = {...edge, currentArtifactHash: currentHash};
+-    currentCompatibleEdges.push(compatible);
+-    provisionalSelections[edge.allocationId] = {
+-      pick: edge.candidateId,
+-      selectionState: "PROVISIONALLY_SELECTED",
+-      evidence: edge.evidence,
+-      restoredFromParentSnapshot: true,
+-    };
+-  }
+-  currentCompatibleEdges.sort((a, b) => a.allocationId.localeCompare(b.allocationId));
+-  driftedDependencies.sort((a, b) => a.allocationId.localeCompare(b.allocationId));
+-
+-  const residualIds = new Set([...parentResidual.allocationIds, ...driftedDependencies.map(row => row.allocationId)]);
+-  const unresolvedDetails = Object.fromEntries(parentResidual.rows.map(row => [row.allocationId, {reason: row.queue, detail: "restored from the immutable typed parent residual"}]));
+-  for (const row of driftedDependencies) unresolvedDetails[row.allocationId] = {reason: "parent_dependency_drift", detail: row.dependencyState};
+-
+-  const normalizedDeltas = [];
+-  const seenDelta = new Set();
+-  for (const input of Array.isArray(deltaEdges) ? deltaEdges : []) {
+-    const edge = {
+-      allocationId: rowAllocationId(input),
+-      candidateId: text(input?.candidateId || input?.selection?.pick),
+-      artifactHash: lower(input?.artifactHash),
+-      reviewContract: text(input?.reviewContract),
+-      sourceWorkId: text(input?.sourceWorkId),
+-      selection: input?.selection,
+-    };
+-    const key = [edge.allocationId, edge.candidateId, edge.artifactHash, edge.reviewContract].join("\0");
+-    if (seenDelta.has(key)) continue;
+-    seenDelta.add(key);
+-    if (!residualIds.has(edge.allocationId)) throw new Error(`parent assignment delta is outside the restored residual: ${edge.allocationId}`);
+-    const candidate = (currentCandidates.items?.[edge.allocationId]?.candidates || []).find(row => text(row?.id) === edge.candidateId);
+-    if (!candidate || artifactHash(candidate) !== edge.artifactHash) throw new Error("parent assignment delta candidate/artifact is not current");
+-    if (exactExclusionMatches(verifierExclusions, edge)) throw new Error("parent assignment delta is canonically excluded");
+-    normalizedDeltas.push(edge);
+-  }
+-  const merged = mergeS15ParentSnapshotDelta({
+-    provisionalSelections,
+-    unresolved: [...residualIds],
+-    unresolvedDetails,
+-    verifierExclusions,
+-    selectedEdges: normalizedDeltas,
+-  });
+-
+-  const parentAssignmentProjection = {
+-    episode: text(episode),
+-    historicalBatchHash: lower(manifest.batchHash),
+-    manifestSha256: lower(manifestSha256),
+-    historicalProvisionalEdges,
+-    parentResidual,
+-  };
+-  const parentAssignmentSha256 = s15ExactCanonicalSha256(parentAssignmentProjection);
+-  const failureHistoryProjectionSha256 = s15ExactCanonicalSha256(failureProjection);
+-  const snapshot = {
+-    schemaVersion: S15_PARENT_ASSIGNMENT_SNAPSHOT_SCHEMA_VERSION,
+-    kind: S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND,
+-    episode: text(episode),
+-    stage: "P05",
+-    historicalBatchHash: lower(manifest.batchHash),
+-    currentBatchHash: lower(currentCandidates.batchHash),
+-    parentManifest: {path: manifestRelative, sha256: lower(manifestSha256)},
+-    failureHistory: {jobPath: relative(rootPath, jobFile), projection: failureProjection, projectionSha256: failureHistoryProjectionSha256},
+-    parentAssignmentSha256,
+-    historicalProvisionalEdges,
+-    parentResidual,
+-    currentCompatibleEdges,
+-    driftedDependencies,
+-    admittedDeltaEdges: merged.admittedEdges.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, reviewContract: row.reviewContract, sourceWorkId: row.sourceWorkId, alreadyPresent: row.alreadyPresent})),
+-    authority: {selectionState: "PROVISIONALLY_SELECTED", finalAuthority: false, providerCalls: 0, networkRequests: 0, transmissionOpened: false},
+-  };
+-  const total = historicalProvisionalEdges.length + parentResidual.total;
+-  return {
+-    snapshot,
+-    sparseProjection: {
+-      provisionalSelections: merged.provisionalSelections,
+-      unresolved: merged.unresolved,
+-      unresolvedDetails: merged.unresolvedDetails,
+-      coverage: {total, resolved: Object.keys(merged.provisionalSelections).length, unresolved: merged.unresolved.length},
+-    },
+-    summary: {
+-      historicalProvisional: historicalProvisionalEdges.length,
+-      parentResidual: parentResidual.total,
+-      currentCompatible: currentCompatibleEdges.length,
+-      dependencyDrift: driftedDependencies.length,
+-      admittedDelta: snapshot.admittedDeltaEdges.filter(row => !row.alreadyPresent).length,
+-      restoredProvisional: Object.keys(merged.provisionalSelections).length,
+-      unresolved: merged.unresolved.length,
+-      parentAssignmentSha256,
+-      providerCalls: 0,
+-      networkRequests: 0,
+-      transmissionOpened: false,
+-    },
+-  };
+-}
+-
+-function verdictRowFromLedgerEntry({entry, candidate, artifactSha256, currentCandidateIds}) {
+-  const verdict = entry?.verdict;
+-  const rawSelection = verdict?.selection;
+-  if (!rawSelection || typeof rawSelection !== "object" || Array.isArray(rawSelection)) return null;
+-  if (typeof verdict?.passesFloor !== "boolean" || typeof verdict?.passesTolerance !== "boolean" || !Number.isFinite(Number(verdict?.weighted))) return null;
+-  const selection = {
+-    ...rawSelection,
+-    rejected: Array.isArray(rawSelection.rejected) ? rawSelection.rejected.filter(row => currentCandidateIds.has(text(row?.id))) : [],
+-  };
+-  const reviewContract = text(verdict?.reviewContract || rawSelection?.authoritativeAuthoredBy?.routeProvenance?.reviewContractSha256 || rawSelection?.authoredBy?.routeProvenance?.reviewContractSha256 || entry?.reviewInputSha256);
+-  if (!reviewContract) return null;
+-  return {
+-    id: text(candidate?.id),
+-    contentHash: lower(artifactSha256),
+-    weighted: Number(verdict.weighted),
+-    passesFloor: verdict.passesFloor,
+-    passesTolerance: verdict.passesTolerance,
+-    scorecard: selection.scorecard,
+-    reason: selection.reason,
+-    selection,
+-    authoredBy: entry.authoredBy || selection.authoredBy || null,
+-    reviewContract,
+-  };
+-}
+-
+-const canonicalResidualReason = queue => queue === "assignmentConflict" ? "global_assignment_conflict" : queue === "evidenceRequired" ? "evidence_required" : "review_not_completed";
+-
+-// Convert only fully reconstructable, current-byte-compatible parent edges into canonical
+-// provisional selections. Sparse snapshot identity is never published directly: every emitted row
+-// must recover a complete ledger selection, pass the current validator, and survive the current
+-// deterministic assignment graph. Missing payloads remain typed unresolved.
+-export function reconstructCanonicalS15ParentAssignment({
+-  snapshot,
+-  currentCandidates,
+-  currentSelections,
+-  lookupVerdictsByContent,
+-  historyManifestRows = [],
+-  reviewerRunId,
+-} = {}) {
+-  if (!snapshot || snapshot.kind !== S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND || (currentSelections?.episode && snapshot.episode !== currentSelections.episode))
+-    throw new Error("canonical parent reconstruction snapshot identity is invalid");
+-  if (lower(snapshot.currentBatchHash) !== lower(currentCandidates?.batchHash) || lower(currentSelections?.batchHash) !== lower(currentCandidates?.batchHash))
+-    throw new Error("canonical parent reconstruction current batch mismatch");
+-  if (typeof lookupVerdictsByContent !== "function") throw new Error("canonical parent reconstruction requires a provider-free ledger lookup");
+-  if (!text(reviewerRunId) || text(reviewerRunId) === text(currentCandidates?.producerRunId)) throw new Error("canonical parent reconstruction requires an independent machine-issued reviewer run");
+-
+-  const universe = [...new Set([
+-    ...snapshot.historicalProvisionalEdges.map(row => row.allocationId),
+-    ...snapshot.parentResidual.allocationIds,
+-  ])].sort();
+-  const verdictRows = {};
+-  const candidateByName = new Map();
+-  for (const name of universe) candidateByName.set(name, Array.isArray(currentCandidates.items?.[name]?.candidates) ? currentCandidates.items[name].candidates : []);
+-
+-  for (const edge of snapshot.currentCompatibleEdges) {
+-    if (historicalExclusionMatches(currentSelections.verifierExclusions, edge)) continue;
+-    const candidates = candidateByName.get(edge.allocationId) || [];
+-    const candidate = candidates.find(row => text(row?.id) === edge.candidateId && artifactHash(row) === edge.evidence.sha256);
+-    if (!candidate) continue;
+-    const entries = lookupVerdictsByContent({provider: candidate.provider, providerId: candidate.providerId, contentSha256: edge.evidence.sha256, mediaType: candidate.mediaType}) || [];
+-    const currentIds = new Set(candidates.map(row => text(row?.id)).filter(Boolean));
+-    for (const entry of entries) {
+-      const row = verdictRowFromLedgerEntry({entry, candidate, artifactSha256: edge.evidence.sha256, currentCandidateIds: currentIds});
+-      if (!row) continue;
+-      const hydrated = hydrateStoredSelectionEvidence({name: edge.allocationId, pick: edge.candidateId, verdictRows: [row]});
+-      if (!hydrated.ok) continue;
+-      row.selection = {...hydrated.selection, selectionState: "PROVISIONALLY_SELECTED"};
+-      const admissibility = assessS15StoredVerdict({verdict: row, candidate, item: currentCandidates.items?.[edge.allocationId], artifactHash: edge.evidence.sha256, selectionOverride: row.selection, selected: true, reviewedCount: 1});
+-      if (admissibility.admissible !== true) continue;
+-      verdictRows[edge.allocationId] = [row];
+-      break;
+-    }
+-  }
+-
+-  for (const edge of snapshot.admittedDeltaEdges) {
+-    const candidates = candidateByName.get(edge.allocationId) || [];
+-    const candidate = candidates.find(row => text(row?.id) === edge.candidateId && artifactHash(row) === edge.artifactHash);
+-    const priorSelection = currentSelections?.assignmentState?.provisionalSelections?.[edge.allocationId];
+-    const priorRows = Array.isArray(currentSelections?.candidateVerdicts?.[edge.allocationId]) ? currentSelections.candidateVerdicts[edge.allocationId] : [];
+-    const prior = priorRows.find(row => text(row?.id) === edge.candidateId && lower(row?.contentHash || row?.artifactHash) === edge.artifactHash);
+-    if (!candidate || !prior || text(priorSelection?.pick) !== edge.candidateId) throw new Error(`canonical parent delta evidence is missing for ${edge.allocationId}/${edge.candidateId}`);
+-    // A one-candidate exact successor has no comparative losers. Keep the same narrow
+-    // normalization used by the restore entrypoint when rechecking the admitted delta, and
+-    // carry it into the canonical provisional projection so the strict validator sees an honest
+-    // empty comparison list after provider-free reconstruction.
+-    const selectionForAdmission = priorSelection && typeof priorSelection === "object"
+-      ? {...priorSelection, rejected: Array.isArray(priorSelection.rejected) ? priorSelection.rejected : []}
+-      : priorSelection;
+-    const admissibility = assessS15StoredVerdict({verdict: prior, candidate, item: currentCandidates.items?.[edge.allocationId], artifactHash: edge.artifactHash, selectionOverride: selectionForAdmission, selected: true, reviewedCount: priorRows.length});
+-    if (admissibility.admissible !== true) throw new Error(`canonical parent delta is no longer admissible for ${edge.allocationId}/${edge.candidateId}`);
+-    verdictRows[edge.allocationId] = [{...prior, selection: {...selectionForAdmission, selectionState: "PROVISIONALLY_SELECTED"}, reviewContract: edge.reviewContract, sourceWorkId: edge.sourceWorkId}];
+-  }
+-
+-  const graph = semanticPassGraph(verdictRows, universe, {verifierExclusions: currentSelections.verifierExclusions, defaultReviewContract: S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND});
+-  const schedulable = graph.filter(row => row.eligible.length);
+-  const reservedReuseOwners = buildReservedReuseOwners(historyManifestRows, universe);
+-  const partial = assignPartial(schedulable, {reservedReuseOwners});
+-  const provisionalSelections = {};
+-  for (const chosen of partial.selections || []) {
+-    const hydrated = hydrateStoredSelectionEvidence({name: chosen.name, pick: chosen.assetId, verdictRows: verdictRows[chosen.name] || []});
+-    if (!hydrated.ok) throw new Error(`canonical parent reconstruction cannot hydrate ${chosen.name}/${chosen.assetId}: ${hydrated.reason}`);
+-    provisionalSelections[chosen.name] = {...hydrated.selection, selectionState: "PROVISIONALLY_SELECTED"};
+-  }
+-  const unresolved = universe.filter(name => !provisionalSelections[name]);
+-  const parentQueue = new Map(snapshot.parentResidual.rows.map(row => [row.allocationId, row.queue]));
+-  const drift = new Map(snapshot.driftedDependencies.map(row => [row.allocationId, row]));
+-  const graphByName = new Map(graph.map(row => [row.name, row]));
+-  const unresolvedDetails = Object.fromEntries(unresolved.map(name => {
+-    if (drift.has(name)) return [name, {reason: "review_not_completed", detail: `parent dependency drift: ${drift.get(name).dependencyState}`}];
+-    if (parentQueue.has(name)) return [name, {reason: canonicalResidualReason(parentQueue.get(name)), detail: `restored typed parent residual: ${parentQueue.get(name)}`}];
+-    if ((graphByName.get(name)?.eligible || []).length) return [name, {reason: "global_assignment_conflict", detail: "current deterministic assignment graph could not retain this restored edge"}];
+-    return [name, {reason: "review_not_completed", detail: "no complete current hash-bound ledger selection payload could be reconstructed provider-free"}];
+-  }));
+-  const reviewerModels = [...new Set(Object.values(provisionalSelections).map(row => text((row.authoritativeAuthoredBy || row.authoredBy)?.model)).filter(Boolean))].sort();
+-  if (!reviewerModels.length) throw new Error("canonical parent reconstruction recovered no attributable reviewer model");
+-  const mergedVerdicts = {...(currentSelections.candidateVerdicts && typeof currentSelections.candidateVerdicts === "object" ? currentSelections.candidateVerdicts : {})};
+-  for (const [name, rows] of Object.entries(verdictRows)) {
+-    const byId = new Map((Array.isArray(mergedVerdicts[name]) ? mergedVerdicts[name] : []).map(row => [`${text(row?.id)}\0${lower(row?.contentHash)}`, row]));
+-    for (const row of rows) byId.set(`${text(row.id)}\0${lower(row.contentHash)}`, row);
+-    mergedVerdicts[name] = [...byId.values()];
+-  }
+-  return {
+-    selectionDoc: {
+-      ...currentSelections,
+-      batchHash: lower(currentCandidates.batchHash),
+-      reviewerRole: "independent-media-critic",
+-      reviewerRunId: text(reviewerRunId),
+-      candidateProducerRunId: text(currentCandidates.producerRunId),
+-      reviewerModels,
+-      candidateVerdicts: mergedVerdicts,
+-      items: {},
+-      assignmentState: {
+-        status: "INCOMPLETE",
+-        candidateBatchHash: lower(currentCandidates.batchHash),
+-        finalSelections: 0,
+-        provisionalSelections,
+-        unresolved,
+-        unresolvedDetails,
+-        coverage: {total: universe.length, resolved: Object.keys(provisionalSelections).length, unresolved: unresolved.length},
+-        solverStatus: partial.status,
+-        parentAssignmentSnapshot: {kind: S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND, parentAssignmentSha256: snapshot.parentAssignmentSha256, finalAuthority: false},
+-        providerFreeReconstruction: {ledgerSelections: Object.keys(verdictRows).length, providerCalls: 0, networkRequests: 0, transmissionOpened: false},
+-      },
+-    },
+-    summary: {universe: universe.length, ledgerSelections: Object.keys(verdictRows).length, provisional: Object.keys(provisionalSelections).length, unresolved: unresolved.length, solverStatus: partial.status, providerCalls: 0, networkRequests: 0, transmissionOpened: false},
+-  };
+-}
+-
+-export function persistS15ParentAssignmentSnapshot({root, snapshotPath, snapshot} = {}) {
+-  if (!snapshot || snapshot.kind !== S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND || Number(snapshot.schemaVersion) !== S15_PARENT_ASSIGNMENT_SNAPSHOT_SCHEMA_VERSION)
+-    throw new Error("parent assignment snapshot payload is malformed");
+-  const file = resolveInside(path.resolve(text(root)), snapshotPath, "parent assignment snapshot");
+-  const bytes = canonicalBytes(snapshot);
+-  if (fs.existsSync(file)) {
+-    const current = fs.readFileSync(file, "utf8");
+-    if (current !== bytes) throw new Error("parent assignment snapshot path already contains different immutable bytes");
+-    return {path: relative(path.resolve(root), file), sha256: sha256Bytes(bytes), reused: true};
+-  }
+-  fs.mkdirSync(path.dirname(file), {recursive: true});
+-  writeJson(file, JSON.parse(bytes));
+-  return {path: relative(path.resolve(root), file), sha256: sha256Bytes(bytes), reused: false};
+-}
+diff --git a/build/tools/lib/provider_clients.mjs b/build/tools/lib/provider_clients.mjs
+index 3f06465..8c54ff6 100644
+--- a/build/tools/lib/provider_clients.mjs
++++ b/build/tools/lib/provider_clients.mjs
+@@ -442,8 +442,7 @@ async function wikimedia(query, {limit, mediaType, env, nativeQuery, requestJson
+     // 2026-07-26: classify from the `mime` already requested at iiprop above, instead of collapsing
+     // everything non-video into "image". A Commons record with mime application/pdf, image/vnd.djvu
+     // or image/tiff is a scanned DOCUMENT — labelling it "image" meant a document-tier allocation
+-    // resolved to a .pdf that the renderer then tried to draw as a photo. (LESSONS.md attributes this
+-    // to fetch_history_media.mjs; the actual defect is here.) Masked today only because EP001 has zero
++    // resolved to a .pdf that the renderer then tried to draw as a photo. Masked today only because EP001 has zero
+     // document-tier allocations, so it re-blocks the first time any episode plans one.
+     const mime = String(ii.mime || "").toLowerCase();
+     const kind = mime.startsWith("video/") ? "video"
+diff --git a/build/tools/lib/render_input.mjs b/build/tools/lib/render_input.mjs
+index a83d0f9..c286343 100644
+--- a/build/tools/lib/render_input.mjs
++++ b/build/tools/lib/render_input.mjs
+@@ -9,12 +9,12 @@
+ //
+ // WHAT THIS IS NOT. It is NOT the canonical IR. ClaimGraph / BeatGraph / MediaIntentGraph /
+ // EditGraph / RenderPlan are the intended long-term direction and are explicitly out of scope for
+-// Phase 3.0 (AFTER_AUTONOMY_V1.md's deferred-scope gate). This artifact is deliberately narrow: it
++// Phase 3.0 deferred-scope gate. This artifact is deliberately narrow: it
+ // carries exactly what current downstream compatibility requires and must not be grown toward an IR
+ // on the way past. Every field below exists because a named consumer reads it today.
+ //
+ // WHY IT EXECUTES THE OWNERSHIP CONTRACT. Every field name, transport shape and required/optional
+-// split is READ from build/config/legacy_data_contract.json. Nothing legacy is enumerated here, for
++// split is READ from the configured ownership contract. No compatibility fields are enumerated here, for
+ // the same reason lib/editorial_scenes.mjs enumerates nothing: a prose list drifts from code, a
+ // contract the validator executes cannot. The two validators also share one reading of a card's copy
+ // and placement rules (makeCardCheckers), so the authoring gate and this gate cannot diverge.
+@@ -62,7 +62,7 @@ export const CONTINUITY_SEC = 0.05;
+  * phase already depends on; the producer (slice D) resolves the paths and supplies the digests.
+  *
+  * This list is the module's own schema, not a second copy of the field-ownership matrix: it names
+- * WHICH artifacts must be pinned, while legacy_data_contract.json still owns which field comes from
++ * WHICH artifacts must be pinned, while the ownership contract still owns which field comes from
+  * which of them. Binding all of them — not merely the ones a given episode happened to read — is
+  * what makes "same material inputs => same identity" checkable rather than asserted.
+  */
+diff --git a/build/tools/lib/script_shape.mjs b/build/tools/lib/script_shape.mjs
+index bbbe52e..855fda9 100644
+--- a/build/tools/lib/script_shape.mjs
++++ b/build/tools/lib/script_shape.mjs
+@@ -1,4 +1,4 @@
+-// SCRIPT SHAPE (2026-08-06). Step 2 of STRUCTURE_INTELLIGENCE.md: measure where THIS story
++// SCRIPT SHAPE (2026-08-06). Measure where THIS story
+ // actually turns, so plan_structure.mjs has a real proposal to reconcile against the envelope.
+ //
+ // WHAT CHANGED AND WHY. plan_structure.mjs shipped with an inline regex scan over narration: a
+@@ -256,7 +256,7 @@ export function measureScriptShape(beats, { unitTurnWeight = 2 } = {}) {
+       beats: slice.length,
+       durationSec: Number(durationSec.toFixed(2)),
+       citedClaims: cited,
+-      // The density figure STRUCTURE_INTELLIGENCE.md asks for: dense sections need slower cuts and
++      // The density figure used here: dense sections need slower cuts and
+       // more visual support; thin ones need either compression or a reason to exist.
+       citedClaimsPer30Sec: Number(((cited / durationSec) * 30).toFixed(2)),
+       because: n === 0 ? "episode opens here" : (candidates.find((c) => c.beatId === slice[0].id)?.because || "turn boundary"),
+diff --git a/build/tools/plan_structure.mjs b/build/tools/plan_structure.mjs
+index fb6fe04..3feb514 100644
+--- a/build/tools/plan_structure.mjs
++++ b/build/tools/plan_structure.mjs
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env node
+-// PLAN STRUCTURE (2026-08-06). Step 1 of STRUCTURE_INTELLIGENCE.md: replace the fixed structural
++// PLAN STRUCTURE (2026-08-06). Replace the fixed structural
+ // fractions in production/FORMAT_DNA.json with positions DERIVED from the script's own shape,
+ // constrained by the profile's envelope rather than dictated by it.
+ //
+diff --git a/build/tools/sync_suite.mjs b/build/tools/sync_suite.mjs
+index 2b538ef..0fb14db 100644
+--- a/build/tools/sync_suite.mjs
++++ b/build/tools/sync_suite.mjs
+@@ -53,7 +53,7 @@ export const SHARED = [
+   "build/tools/media_census.mjs", "build/tools/storyboard_cycle.mjs",
+   "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs",
+   "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs",
+-  "build/tools/test_architecture_regressions.mjs", "RUN_FAILURE_PLAYBOOK.md",
++  "build/tools/test_architecture_regressions.mjs",
+   "build/tools/verify_handoff_authorization.mjs",
+   "build/tools/prepare_concat.mjs", "build/tools/verify_final_media.mjs",
+   "build/tools/lib/render_fingerprint.mjs", "build/gen.mjs", "build/final_concat.sh",
+@@ -71,14 +71,11 @@ export const SHARED = [
+   "build/schemas/channel_profile.schema.json", "build/schemas/candidate_score.schema.json",
+   "build/schemas/semantic_beats.schema.json", "build/schemas/production_mode.schema.json",
+   "build/schemas/render_plan.schema.json", "build/schemas/edit_dna_v2.schema.json",
+-  // SYSTEM_ARCHITECTURE.md, CROSS_PROJECT_UPDATE_HANDOFF.md and SUITE_LESSONS.md were deleted
+-  // 2026-08-07 (build/audit/DOCTRINE_CONFLICTS.md E). Harmless while SIBLINGS is empty and this
+-  // tool exits early, but a stale name here would silently sync nothing if a sibling returned.
+-  "MIGRATION_ROADMAP.md", "AGENTS.md",
++  "AGENTS.md",
+   "build/style_profiles/listicle_senior.json", "build/style_profiles/documentary.json",
+   "build/style_profiles/true_crime.json", "build/style_profiles/explainer.json",
+-  "RESOURCES.md", "CAPABILITIES.md", "PRODUCTION_MASTER.md",
+-  "hyperframes.json", "AWS_GUIDE.md", "SESSION_START_PROMPT.md",
++  "PRODUCTION_MASTER.md",
++  "hyperframes.json",
+   ".hyperframes/lambda-stack-hyperframes-suite.json",
+ ];
+ // NOTE (2026-07-12): gen.mjs stays per-project (channel-specific), so the guard_snap import,
+diff --git a/build/tools/test_gemini_flash_temporal.mjs b/build/tools/test_gemini_flash_temporal.mjs
+index 8556356..1276ac7 100644
+--- a/build/tools/test_gemini_flash_temporal.mjs
++++ b/build/tools/test_gemini_flash_temporal.mjs
+@@ -66,7 +66,7 @@ const flashFallbackRoute = buildGeminiFlashTemporalRouteProvenance({
+     qualificationFingerprint: "stale-live-probe-sha",
+     candidateId: "fixture:temporal-candidate",
+     artifactHash: "a".repeat(64),
+-    dispatchSeal: {dispatchSummaryPath: "build/runtime/maintenance/s15_exact_dispatch_summary.json"},
++    dispatchSeal: {dispatchSummaryPath: "build/runtime/maintenance/p05_exact_dispatch_summary.json"},
+     reviewUnits: [{allocationId: "allocation-1", candidateId: "fixture:temporal-candidate", artifactHash: "a".repeat(64), reviewContract: "contract-1"}],
+     fallbackReason: "live-contract-circuit",
+   },
+@@ -186,7 +186,7 @@ assert.equal(noWindowReplacement.errorClass, "temporal-contract-circuited", "rep
+ assert.equal(providerBackoffSnapshot(noWindowRoot, {
+   provider: "gemini",
+   model: GEMINI_FLASH_TEMPORAL_MODEL,
+-  endpoint: "s15-image-semantic-contract",
++  endpoint: "p05-image-semantic-contract",
+ }).modelCooling, false, "parsed temporal inadmissibility must not cool the image endpoint");
+ removeTempDirSafe(noWindowRoot);
+ 
+@@ -226,7 +226,7 @@ assert.equal(postCircuitResult.errorClass, "temporal-contract-circuited", "new t
+ const imageLaneAfterTemporalCircuit = providerBackoffSnapshot(root, {
+   provider: "gemini",
+   model: GEMINI_FLASH_TEMPORAL_MODEL,
+-  endpoint: "s15-image-semantic-contract",
++  endpoint: "p05-image-semantic-contract",
+ });
+ assert.equal(imageLaneAfterTemporalCircuit.modelCooling, false, "temporal circuit must not cool an independent image endpoint");
+ const providerStateAfterConcurrency = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+diff --git a/build/tools/test_production_routing.mjs b/build/tools/test_production_routing.mjs
+index 9908acb..5fa7a77 100644
+--- a/build/tools/test_production_routing.mjs
++++ b/build/tools/test_production_routing.mjs
+@@ -86,7 +86,7 @@ const supervisorSource=fs.readFileSync("build/tools/lib/autopilot_supervisor.mjs
+ assert.match(supervisorSource,/P owns its complete lifecycle\. Branch before legacy startup recovery/);
+ assert.match(supervisorSource,/completePJob\(\{supervisor:this,dir,job,policy\}\)/,"P13 completion takes the retention-aware close path");
+ assert.match(executorSource,/return pipelineStartup\(\{root,job,launcher:npmLauncher\}\)/,"P startup dispatches P00 through the canonical npm launcher");
+-assert.doesNotMatch(executorSource,/runRecoveryController\(/,"autopilot cannot dispatch S-stage recovery");
++assert.doesNotMatch(executorSource,/runRecoveryController\(/,"autopilot cannot dispatch retired recovery");
+ const statusRoot=makeTestTempDir("w309e-status-");
+ try {
+   const statusJob={jobId:"fixture-status",episode:fixtureEpisode,pipelineId:"p00-p13-v1",state:{status:"claimed",currentStage:"P05",lastProgressStage:"P04"}};
+@@ -141,8 +141,8 @@ try {
+   for(let i=0;i<15;i++)await runPStageBoundary({supervisor});
+   assert.deepEqual(stageCalls.filter(row=>row.stage).map(row=>row.stage),stageIds.slice(0,6).concat("P05",stageIds.slice(6)),"supervisor emits P00-P13 and retries only the crashed P05 unit");
+   assert.deepEqual([...completed],stageIds,"all fourteen P stages complete through the supervisor boundary");
+-  assert.equal(legacyCalls.length,0,"no S-stage command was dispatched");assert.equal(stageCalls.every(row=>/^P(?:0[0-9]|1[0-3])$/.test(row.stage)),true,"only P stage commands were captured");
+-  assert.equal(externalCalls.some(row=>row.kind==="provider"&&row.stage.startsWith("S")),false,"fixture provider boundary never enters an S stage");assert.equal(externalCalls.some(row=>row.kind==="renderer"&&!row.gpu),false,"fixture render service is always GPU-bound");assert.equal(externalCalls.some(row=>row.kind==="model"&&row.model.includes("gpt-6-astra")),false,"fixture model service never routes to Astra");
++  assert.equal(legacyCalls.length,0,"no retired command was dispatched");assert.equal(stageCalls.every(row=>/^P(?:0[0-9]|1[0-3])$/.test(row.stage)),true,"only P stage commands were captured");
++  assert.equal(externalCalls.every(row=>/^P(?:0[0-9]|1[0-3])$/.test(row.stage)),true,"provider, model, and renderer calls stay inside the P graph");assert.equal(externalCalls.some(row=>row.kind==="renderer"&&!row.gpu),false,"fixture render service is always GPU-bound");assert.equal(externalCalls.some(row=>row.kind==="model"&&row.model.includes("gpt-6-astra")),false,"fixture model service never routes to Astra");
+   const frontier=invalidatePDependents({root:fixtureRoot,job,map:executionMap,stageId:"P05",changedInputs:["fixture-input"]});assert.deepEqual(frontier.invalidatedStageIds,stageIds.slice(5),"one changed input reopens only its dependent frontier");assert.equal(frontier.invalidatedStageIds.includes("P04"),false,"completed ancestors remain reusable");
+   opusOutage=true;completed.clear();stageIds.slice(0,7).forEach(id=>completed.add(id));stageCalls.length=0;paused=null;const outage=await runPStageBoundary({supervisor});assert.equal(outage.status,"paused");assert.deepEqual(paused,{stage:"P07",reason:"PAUSE_CHECKPOINT",substituteModel:null},"Opus outage pauses at its checkpoint without a substitute model");assert.equal(stageCalls.at(-1).stage,"P07","the outage is observed at the Opus owned boundary");
+   opusOutage=false;completed.clear();stageCalls.length=0;crashOnce=true;for(let i=0;i<15;i++)await runPStageBoundary({supervisor});const perStage=Object.fromEntries(stageIds.map(id=>[id,stageCalls.filter(row=>row.stage===id).length]));assert.equal(perStage.P04,1,"resume never repeats a completed P04 work unit");assert.equal(perStage.P05,2,"resume repeats only the interrupted P05 work unit");assert.equal(perStage.P13,1,"resume never repeats completed P13 work");
+diff --git a/build/tools/test_source_query_contract.mjs b/build/tools/test_source_query_contract.mjs
+index ac50712..bcd3a62 100644
+--- a/build/tools/test_source_query_contract.mjs
++++ b/build/tools/test_source_query_contract.mjs
+@@ -106,7 +106,6 @@ assert.match(fetchSource, /sourceQueryTelemetry/);
+ assert.match(providerSource, /dispatchSourceQuery/);
+ assert.match(fetchSource, /sourceQueryDescriptor\(\{providerId: job\.provider\.id/);
+ assert.match(fetchSource, /validateSourceJob/);
+-assert.doesNotMatch(fetchSource, /s15-deficiency|S15_EXACT_SOURCE|deficiencyManifest|scopedAcquisition/);
+ assert.match(fetchSource, /phase: "provider-bound"/);
+ assert.match(contractSource, /phase: "adapter"/);
+ assert.match(providerSource, /phase: "cache"/);
