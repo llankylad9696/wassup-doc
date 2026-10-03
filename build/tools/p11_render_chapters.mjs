@@ -1,0 +1,91 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {validateRenderGraph} from "./lib/render_graph.mjs";
+import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
+import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+import {readJson, renameWithRetry} from "./lib/files.mjs";
+
+const HASH = /^[a-f0-9]{64}$/;
+const safeEpisode = value => {
+  const episode = String(value || "").toUpperCase();
+  if (!/^EP\d{3}$/.test(episode)) throw new TypeError("episode must be a canonical EP### identity");
+  return episode;
+};
+const projectFile = (root, relative) => {
+  if (typeof relative !== "string" || path.isAbsolute(relative) || relative.split(/[\\/]/).includes("..")) throw new TypeError(`unsafe chapter path: ${relative}`);
+  const base = path.resolve(root), target = path.resolve(base, relative);
+  if (!target.startsWith(`${base}${path.sep}`)) throw new TypeError(`chapter path escapes project root: ${relative}`);
+  return target;
+};
+
+export function validateChapterManifest({manifest, root = process.cwd(), episode, renderGraph} = {}) {
+  const errors = [], ep = safeEpisode(episode);
+  if (Array.isArray(manifest)) manifest = {episode: ep, chapters: manifest};
+  if (!manifest || typeof manifest !== "object") return {ok: false, errors: ["chapter manifest must be an object or chapter array"]};
+  if (manifest.episode !== ep) errors.push("chapter manifest episode is stale");
+  if (!Array.isArray(manifest.chapters) || !manifest.chapters.length) errors.push("chapter manifest has no chapters");
+  const ids = new Set();
+  for (const chapter of manifest.chapters || []) {
+    if (!chapter || typeof chapter.id !== "string" || !/^[A-Za-z0-9._-]+$/.test(chapter.id) || ids.has(chapter.id)) {
+      errors.push("chapter manifest has an invalid or duplicate chapter id"); continue;
+    }
+    ids.add(chapter.id);
+    if (!Number.isFinite(Number(chapter.dur)) || Number(chapter.dur) <= 0) errors.push(`chapter ${chapter.id} has no positive locked duration`);
+    const dir = `videos/${ep}/chapters/${chapter.id}`, output = path.join(dir, "render.mp4"), provenance = path.join(dir, "render_provenance.json");
+    try {
+      const outputFile = projectFile(root, output), provenanceFile = projectFile(root, provenance);
+      if (!fs.existsSync(outputFile) || !fs.lstatSync(outputFile).isFile() || fs.lstatSync(outputFile).isSymbolicLink()) { errors.push(`chapter ${chapter.id} render is missing or unsafe`); continue; }
+      if (!fs.existsSync(provenanceFile) || !fs.lstatSync(provenanceFile).isFile() || fs.lstatSync(provenanceFile).isSymbolicLink()) { errors.push(`chapter ${chapter.id} render provenance is missing or unsafe`); continue; }
+      const evidence = readJson(provenanceFile), stat = fs.statSync(outputFile), actualHash = sha256File(outputFile), fingerprint = chapterFingerprint(root, path.join(root, dir));
+      const profile = loadDeliveryProfile(root);
+      if (evidence.episode !== ep || evidence.chapter !== chapter.id || evidence.outputSha256 !== actualHash || evidence.bytes !== stat.size || !HASH.test(evidence.inputFingerprint || "") || evidence.inputFingerprint !== fingerprint) errors.push(`chapter ${chapter.id} render provenance is stale`);
+      if (!Number.isFinite(Number(evidence.durationSeconds)) || Math.abs(Number(evidence.durationSeconds) - Number(chapter.dur)) > 0.5) errors.push(`chapter ${chapter.id} render duration does not match the lock`);
+      if (!Number.isFinite(Number(evidence.fps)) || Number(evidence.fps) <= 0 || !["draft", "looks", "delivery", "standard", "high"].includes(evidence.quality)) errors.push(`chapter ${chapter.id} render quality evidence is malformed`);
+      if (evidence.deliveryProfile?.id !== profile.id || evidence.deliveryProfile?.sha256 !== profile.sha256) errors.push(`chapter ${chapter.id} render used a stale delivery profile`);
+    } catch (error) { errors.push(`chapter ${chapter.id}: ${error.message}`); }
+  }
+  if (renderGraph) {
+    if (renderGraph.episodeId !== ep) errors.push("render graph episode is stale");
+    const result = validateRenderGraph(renderGraph);
+    if (!result.ok) errors.push(...result.errors.map(error => `render graph: ${error}`));
+  }
+  return {ok: errors.length === 0, errors};
+}
+
+export function renderChapters({renderGraph, root = process.cwd(), episode} = {}) {
+  const ep = safeEpisode(episode);
+  const runId = String(process.env.STAGE_RUN_ID || "").trim();
+  if (!runId) throw new Error("chapter rendering requires the machine-issued STAGE_RUN_ID");
+  if (!renderGraph || renderGraph.episodeId !== ep) throw new TypeError("current locked RenderGraphV2 is required");
+  const graphResult = validateRenderGraph(renderGraph);
+  if (!graphResult.ok) throw new TypeError(`render graph is invalid: ${graphResult.errors.join("; ")}`);
+  const base = path.resolve(root), manifestFile = projectFile(base, `videos/${ep}/chapters/manifest.json`);
+  const lockedGraphFile = projectFile(base, "build/render_graph.json");
+  if (!fs.existsSync(lockedGraphFile) || !fs.lstatSync(lockedGraphFile).isFile() || fs.lstatSync(lockedGraphFile).isSymbolicLink()) throw new Error("persisted locked render graph is missing or unsafe");
+  const persistedGraph = readJson(lockedGraphFile);
+  if (persistedGraph.graphHash !== renderGraph.graphHash) throw new Error("provided render graph differs from the persisted lock");
+  if (!fs.existsSync(manifestFile) || !fs.lstatSync(manifestFile).isFile() || fs.lstatSync(manifestFile).isSymbolicLink()) throw new Error("current chapter manifest is missing or unsafe");
+  const manifest = readJson(manifestFile);
+  const chapters = Array.isArray(manifest) ? manifest : manifest.chapters;
+  const normalized = {episode: ep, chapters};
+  if (!Array.isArray(chapters) || !chapters.length) throw new Error("chapter manifest has no locked chapters");
+  const renderer = path.resolve(base, "build/tools/render_chapter.mjs");
+  const result = spawnSync(process.execPath, [renderer, path.dirname(manifestFile), "--all"], {cwd: base, shell: false, windowsHide: true, encoding: "utf8", stdio: "inherit"});
+  if (result.error) throw new Error(`chapter renderer could not start: ${result.error.message}`);
+  if (result.status !== 0) throw new Error(`chapter renderer failed with exit ${result.status}`);
+  const checked = validateChapterManifest({manifest: normalized, root: base, episode: ep, renderGraph});
+  if (!checked.ok) throw new Error(`chapter render QA did not close: ${checked.errors.join("; ")}`);
+  const chapterRows = chapters.map(chapter => {
+    const relative = `videos/${ep}/chapters/${chapter.id}/render.mp4`, provenance = readJson(projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`));
+    return {id: chapter.id, path: relative, sha256: sha256File(projectFile(base, relative)), inputFingerprint: provenance.inputFingerprint};
+  });
+  const renderManifest = {schemaVersion: "ChapterRenderManifestV1", episodeId: ep, runId, renderGraphHash: renderGraph.graphHash,
+    inputHashes: {renderGraph: renderGraph.graphHash, ...Object.fromEntries(Object.entries(renderGraph.sourceHashes).map(([key, value]) => [`graph.${key}`, value]))}, chapters: chapterRows};
+  const outputRelative = `videos/${ep}/chapters/render_manifest.json`, outputFile = projectFile(base, outputRelative), temp = `${outputFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(renderManifest, null, 2)}\n`, {flag: "wx"});
+  renameWithRetry(temp, outputFile, {removeSourceOnFailure: true});
+  return {...renderManifest, manifestPath: outputRelative};
+}

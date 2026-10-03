@@ -301,6 +301,22 @@
   "creativeAuthorRouteAllowlist": [
     "claude-local/claude-opus-5-5"
   ],
+  "creativeAuthorRoute": {
+    "provider": "claude-local",
+    "model": "claude-opus-5-5",
+    "reasoningEffort": "medium",
+    "mayAccept": false
+  },
+  "boundedWorkerRoute": {
+    "scope": ["extraction", "scoring", "query-expansion"],
+    "routes": [
+      {"id": "codex-a", "provider": "codex-subscription", "model": "gpt-6-luna"},
+      {"id": "codex-b", "provider": "codex-subscription", "model": "gpt-6-luna"},
+      {"id": "agent-space-overflow", "provider": "agent-space", "model": "gpt-6-luna"}
+    ],
+    "mayAccept": false
+  },
+  "opusOutageAction": "PAUSE_CHECKPOINT",
   "tasks": {
     "media-triage-metadata": {
       "provider": "gemini",
