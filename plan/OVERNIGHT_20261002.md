@@ -56,3 +56,4 @@ Findings for the user:
 - Gemma 4 31B works on only 3/19 keys (overloaded). Proposal: make 26B the primary frame reviewer.
 - Agent.Space has no quota API.
 Budgets: Opus weekly 61% at 05:40.
+- 07:55 W320 (P07-P11 producers) and W321 (P12 delivery + P13 producer) merged. W309E: all P00-P13 entrypoints and P12/P13 wiring present; the supervisor test failure was a stale OpenCode expectation (also on main), fixed on main (3f151ee). Round 3 = only the end-to-end P00-P13 proof test. W319 round 5 (route labels must stay visible) running; choropleth seam fixed; test_treatment_fixture_render now qualifies per treatment (failures allowed only for registry-blocked treatments).
