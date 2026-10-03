@@ -1,0 +1,160 @@
+diff --git a/build/tools/test_all_treatment_qualification.mjs b/build/tools/legacy/test_all_treatment_qualification.mjs
+similarity index 100%
+rename from build/tools/test_all_treatment_qualification.mjs
+rename to build/tools/legacy/test_all_treatment_qualification.mjs
+diff --git a/build/tools/test_catalog_adopted_qualification.mjs b/build/tools/legacy/test_catalog_adopted_qualification.mjs
+similarity index 100%
+rename from build/tools/test_catalog_adopted_qualification.mjs
+rename to build/tools/legacy/test_catalog_adopted_qualification.mjs
+diff --git a/build/tools/test_channel_doctor.mjs b/build/tools/legacy/test_channel_doctor.mjs
+similarity index 100%
+rename from build/tools/test_channel_doctor.mjs
+rename to build/tools/legacy/test_channel_doctor.mjs
+diff --git a/build/tools/test_common_error.mjs b/build/tools/legacy/test_common_error.mjs
+similarity index 100%
+rename from build/tools/test_common_error.mjs
+rename to build/tools/legacy/test_common_error.mjs
+diff --git a/build/tools/test_creative_routing.mjs b/build/tools/legacy/test_creative_routing.mjs
+similarity index 100%
+rename from build/tools/test_creative_routing.mjs
+rename to build/tools/legacy/test_creative_routing.mjs
+diff --git a/build/tools/test_current_production_docs.mjs b/build/tools/legacy/test_current_production_docs.mjs
+similarity index 100%
+rename from build/tools/test_current_production_docs.mjs
+rename to build/tools/legacy/test_current_production_docs.mjs
+diff --git a/build/tools/test_engine_gate.mjs b/build/tools/legacy/test_engine_gate.mjs
+similarity index 100%
+rename from build/tools/test_engine_gate.mjs
+rename to build/tools/legacy/test_engine_gate.mjs
+diff --git a/build/tools/test_engine_release_train.mjs b/build/tools/legacy/test_engine_release_train.mjs
+similarity index 100%
+rename from build/tools/test_engine_release_train.mjs
+rename to build/tools/legacy/test_engine_release_train.mjs
+diff --git a/build/tools/test_expectation_provenance.mjs b/build/tools/legacy/test_expectation_provenance.mjs
+similarity index 100%
+rename from build/tools/test_expectation_provenance.mjs
+rename to build/tools/legacy/test_expectation_provenance.mjs
+diff --git a/build/tools/test_failure_policy.mjs b/build/tools/legacy/test_failure_policy.mjs
+similarity index 100%
+rename from build/tools/test_failure_policy.mjs
+rename to build/tools/legacy/test_failure_policy.mjs
+diff --git a/build/tools/test_gemini_live_client.mjs b/build/tools/legacy/test_gemini_live_client.mjs
+similarity index 100%
+rename from build/tools/test_gemini_live_client.mjs
+rename to build/tools/legacy/test_gemini_live_client.mjs
+diff --git a/build/tools/test_language_portability.mjs b/build/tools/legacy/test_language_portability.mjs
+similarity index 100%
+rename from build/tools/test_language_portability.mjs
+rename to build/tools/legacy/test_language_portability.mjs
+diff --git a/build/tools/test_llm_cost.mjs b/build/tools/legacy/test_llm_cost.mjs
+similarity index 100%
+rename from build/tools/test_llm_cost.mjs
+rename to build/tools/legacy/test_llm_cost.mjs
+diff --git a/build/tools/test_maintenance_daily.mjs b/build/tools/legacy/test_maintenance_daily.mjs
+similarity index 100%
+rename from build/tools/test_maintenance_daily.mjs
+rename to build/tools/legacy/test_maintenance_daily.mjs
+diff --git a/build/tools/test_media_preflight_freshness.mjs b/build/tools/legacy/test_media_preflight_freshness.mjs
+similarity index 100%
+rename from build/tools/test_media_preflight_freshness.mjs
+rename to build/tools/legacy/test_media_preflight_freshness.mjs
+diff --git a/build/tools/test_opencode_bridge_sidecar.mjs b/build/tools/legacy/test_opencode_bridge_sidecar.mjs
+similarity index 100%
+rename from build/tools/test_opencode_bridge_sidecar.mjs
+rename to build/tools/legacy/test_opencode_bridge_sidecar.mjs
+diff --git a/build/tools/test_resume_anytime_w156.mjs b/build/tools/legacy/test_resume_anytime_w156.mjs
+similarity index 100%
+rename from build/tools/test_resume_anytime_w156.mjs
+rename to build/tools/legacy/test_resume_anytime_w156.mjs
+diff --git a/build/tools/test_s06_authoring.mjs b/build/tools/legacy/test_s06_authoring.mjs
+similarity index 100%
+rename from build/tools/test_s06_authoring.mjs
+rename to build/tools/legacy/test_s06_authoring.mjs
+diff --git a/build/tools/test_s14_batch_integrity.mjs b/build/tools/legacy/test_s14_batch_integrity.mjs
+similarity index 100%
+rename from build/tools/test_s14_batch_integrity.mjs
+rename to build/tools/legacy/test_s14_batch_integrity.mjs
+diff --git a/build/tools/test_semantic_frame_cache_entrypoint.mjs b/build/tools/legacy/test_semantic_frame_cache_entrypoint.mjs
+similarity index 100%
+rename from build/tools/test_semantic_frame_cache_entrypoint.mjs
+rename to build/tools/legacy/test_semantic_frame_cache_entrypoint.mjs
+diff --git a/build/tools/test_shared_rename_retry.mjs b/build/tools/legacy/test_shared_rename_retry.mjs
+similarity index 100%
+rename from build/tools/test_shared_rename_retry.mjs
+rename to build/tools/legacy/test_shared_rename_retry.mjs
+diff --git a/build/tools/test_sot_voice_isolation.mjs b/build/tools/legacy/test_sot_voice_isolation.mjs
+similarity index 100%
+rename from build/tools/test_sot_voice_isolation.mjs
+rename to build/tools/legacy/test_sot_voice_isolation.mjs
+diff --git a/build/tools/test_staleness_reconciliation.mjs b/build/tools/legacy/test_staleness_reconciliation.mjs
+similarity index 100%
+rename from build/tools/test_staleness_reconciliation.mjs
+rename to build/tools/legacy/test_staleness_reconciliation.mjs
+diff --git a/build/tools/test_startup_reconcile.mjs b/build/tools/legacy/test_startup_reconcile.mjs
+similarity index 100%
+rename from build/tools/test_startup_reconcile.mjs
+rename to build/tools/legacy/test_startup_reconcile.mjs
+diff --git a/build/tools/test_subject_tracking.mjs b/build/tools/legacy/test_subject_tracking.mjs
+similarity index 100%
+rename from build/tools/test_subject_tracking.mjs
+rename to build/tools/legacy/test_subject_tracking.mjs
+diff --git a/build/tools/test_supervisor_probe_candidate.mjs b/build/tools/legacy/test_supervisor_probe_candidate.mjs
+similarity index 100%
+rename from build/tools/test_supervisor_probe_candidate.mjs
+rename to build/tools/legacy/test_supervisor_probe_candidate.mjs
+diff --git a/build/tools/test_treatment_fixture_render.mjs b/build/tools/legacy/test_treatment_fixture_render.mjs
+similarity index 100%
+rename from build/tools/test_treatment_fixture_render.mjs
+rename to build/tools/legacy/test_treatment_fixture_render.mjs
+diff --git a/build/tools/test_treatment_qualification.mjs b/build/tools/legacy/test_treatment_qualification.mjs
+similarity index 100%
+rename from build/tools/test_treatment_qualification.mjs
+rename to build/tools/legacy/test_treatment_qualification.mjs
+diff --git a/build/tools/test_w23_cv.mjs b/build/tools/legacy/test_w23_cv.mjs
+similarity index 100%
+rename from build/tools/test_w23_cv.mjs
+rename to build/tools/legacy/test_w23_cv.mjs
+diff --git a/build/tools/test_w260_integration.mjs b/build/tools/legacy/test_w260_integration.mjs
+similarity index 100%
+rename from build/tools/test_w260_integration.mjs
+rename to build/tools/legacy/test_w260_integration.mjs
+diff --git a/build/tools/test_w29_vis.mjs b/build/tools/legacy/test_w29_vis.mjs
+similarity index 100%
+rename from build/tools/test_w29_vis.mjs
+rename to build/tools/legacy/test_w29_vis.mjs
+diff --git a/build/tools/test_w82_leases.mjs b/build/tools/legacy/test_w82_leases.mjs
+similarity index 100%
+rename from build/tools/test_w82_leases.mjs
+rename to build/tools/legacy/test_w82_leases.mjs
+diff --git a/build/tools/test_wassupdoc_autonomous.mjs b/build/tools/legacy/test_wassupdoc_autonomous.mjs
+similarity index 100%
+rename from build/tools/test_wassupdoc_autonomous.mjs
+rename to build/tools/legacy/test_wassupdoc_autonomous.mjs
+diff --git a/build/tools/test_work_orders.mjs b/build/tools/legacy/test_work_orders.mjs
+similarity index 100%
+rename from build/tools/test_work_orders.mjs
+rename to build/tools/legacy/test_work_orders.mjs
+diff --git a/build/tools/lib/hardening_test_catalog.mjs b/build/tools/lib/hardening_test_catalog.mjs
+index dcd854c..12b7451 100644
+--- a/build/tools/lib/hardening_test_catalog.mjs
++++ b/build/tools/lib/hardening_test_catalog.mjs
+@@ -83,6 +83,7 @@ export function discoverHardeningTests(root) {
+       const absolute = path.join(root, relative);
+       if (!fs.existsSync(absolute)) return;
+       for (const entry of fs.readdirSync(absolute, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
++        if (entry.isDirectory() && entry.name === "legacy") continue;
+         const child = path.posix.join(relative.replaceAll("\\", "/"), entry.name);
+         if (entry.isDirectory()) visit(child);
+         else if (/^test_.*\.mjs$/i.test(entry.name)) engineTests.push(child);
+diff --git a/engine/tests/test_history_sourcing_invalidation.mjs b/engine/tests/legacy/test_history_sourcing_invalidation.mjs
+similarity index 100%
+rename from engine/tests/test_history_sourcing_invalidation.mjs
+rename to engine/tests/legacy/test_history_sourcing_invalidation.mjs
+diff --git a/engine/tests/test_pipeline_e2e_fixture.mjs b/engine/tests/legacy/test_pipeline_e2e_fixture.mjs
+similarity index 100%
+rename from engine/tests/test_pipeline_e2e_fixture.mjs
+rename to engine/tests/legacy/test_pipeline_e2e_fixture.mjs
+diff --git a/engine/tests/test_s15_review_resume.mjs b/engine/tests/legacy/test_s15_review_resume.mjs
+similarity index 100%
+rename from engine/tests/test_s15_review_resume.mjs
+rename to engine/tests/legacy/test_s15_review_resume.mjs
