@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoryboardLockV2.schema.json",
+  "title": "StoryboardLockV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "lockId", "sourceHashes", "capabilitySnapshotHash", "foreignKeys", "wordTiming", "treatmentParameters", "rightsReceipts", "rendererDependencies", "assetRefs", "closed", "lockHash"],
+  "properties": {
+    "schemaVersion": {"const": "StoryboardLockV2"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "lockId": {"type": "string", "minLength": 1},
+    "sourceHashes": {"$ref": "#/$defs/lockHashes"},
+    "capabilitySnapshotHash": {"$ref": "#/$defs/hash"},
+    "foreignKeys": {"type": "array", "items": {"$ref": "#/$defs/foreignKey"}},
+    "wordTiming": {"type": "array", "items": {"$ref": "#/$defs/lockTiming"}},
+    "treatmentParameters": {"type": "array", "items": {"$ref": "#/$defs/parameters"}},
+    "rightsReceipts": {"type": "array", "items": {"$ref": "#/$defs/receipt"}},
+    "rendererDependencies": {"type": "array", "items": {"$ref": "#/$defs/renderer"}},
+    "assetRefs": {"type": "array", "items": {"$ref": "#/$defs/assetRef"}},
+    "closed": {"const": true},
+    "lockHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "lockHashes": {"type": "object", "additionalProperties": false, "required": ["allocation", "overlays", "audio", "census", "assets", "capabilitySnapshot"], "properties": {
+      "allocation": {"$ref": "#/$defs/hash"}, "overlays": {"$ref": "#/$defs/hash"}, "audio": {"$ref": "#/$defs/hash"},
+      "census": {"$ref": "#/$defs/hash"}, "assets": {"$ref": "#/$defs/hash"}, "capabilitySnapshot": {"$ref": "#/$defs/hash"}
+    }},
+    "foreignKey": {"type": "object", "additionalProperties": false, "required": ["kind", "id", "ref"], "properties": {
+      "kind": {"type": "string", "minLength": 1}, "id": {"type": "string", "minLength": 1}, "ref": {"type": "string", "minLength": 1}
+    }},
+    "lockTiming": {"type": "object", "additionalProperties": false, "required": ["eventId", "wordStartMs", "wordEndMs", "startSec", "endSec"], "properties": {
+      "eventId": {"type": "string", "minLength": 1}, "wordStartMs": {"type": "integer", "minimum": 0}, "wordEndMs": {"type": "integer", "minimum": 1},
+      "startSec": {"type": "number", "minimum": 0}, "endSec": {"type": "number", "minimum": 0}
+    }},
+    "parameters": {"type": "object", "additionalProperties": false, "required": ["beatId", "treatmentId", "parameters", "parametersHash"], "properties": {
+      "beatId": {"type": "string", "minLength": 1}, "treatmentId": {"type": "string", "minLength": 1},
+      "parameters": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "object", "array", "null"]}},
+      "parametersHash": {"$ref": "#/$defs/hash"}
+    }},
+    "receipt": {"type": "object", "additionalProperties": false, "required": ["assetId", "receiptHash"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "receiptHash": {"$ref": "#/$defs/hash"}
+    }},
+    "renderer": {"type": "object", "additionalProperties": false, "required": ["rendererId", "manifestHash"], "properties": {
+      "rendererId": {"type": "string", "minLength": 1}, "manifestHash": {"$ref": "#/$defs/hash"}
+    }},
+    "assetRef": {"type": "object", "additionalProperties": false, "required": ["assetId", "sourceHash", "rightsReceipt"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "sourceHash": {"$ref": "#/$defs/hash"}, "rightsReceipt": {"$ref": "#/$defs/hash"}
+    }}
+  }
+}

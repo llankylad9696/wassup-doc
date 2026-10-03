@@ -795,6 +795,15 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_gemini_flash_temporal.mjs",
   "build/tools/test_temporal_frame_verdict.mjs",
   "build/tools/test_temporal_frame_packet.mjs",
+  // W302 locks P10 inputs and compiles a closed, hash-bound render graph. The schemas, compiler,
+  // and direct acceptance proof travel together so neither the generated lock nor closure can
+  // silently lose its source, rights, capability, parameter, timing, or renderer bindings.
+  "build/schemas/StoryboardLockV2.schema.json",
+  "build/schemas/RenderGraphV2.schema.json",
+  "build/schemas/AssetClosureV1.schema.json",
+  "build/tools/p10_lock_compile.mjs",
+  "build/tools/lib/render_graph.mjs",
+  "build/tools/test_render_graph_compile.mjs",
   "build/tools/qualify_gemini_live.mjs",
   "build/tools/qualify_gemini_flash_temporal.mjs",
   "build/tools/lib/llm_client.mjs",

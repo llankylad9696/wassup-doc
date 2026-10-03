@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RenderGraphV2.schema.json",
+  "title": "RenderGraphV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "lockHash", "sourceHashes", "capabilitySnapshotHash", "foreignKeys", "wordTiming", "nodes", "edges", "assetRefs", "rightsReceipts", "rendererDependencies", "closed", "graphHash"],
+  "properties": {
+    "schemaVersion": {"const": "RenderGraphV2"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "lockHash": {"$ref": "#/$defs/hash"},
+    "sourceHashes": {"$ref": "#/$defs/sourceHashes"},
+    "capabilitySnapshotHash": {"$ref": "#/$defs/hash"},
+    "foreignKeys": {"type": "array", "items": {"$ref": "#/$defs/foreignKey"}},
+    "wordTiming": {"type": "array", "items": {"$ref": "#/$defs/timing"}},
+    "nodes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/node"}},
+    "edges": {"type": "array", "items": {"$ref": "#/$defs/edge"}},
+    "assetRefs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/assetRef"}},
+    "rightsReceipts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/receipt"}},
+    "rendererDependencies": {"type": "array", "items": {"$ref": "#/$defs/renderer"}},
+    "closed": {"const": true},
+    "graphHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "sourceHashes": {"type": "object", "additionalProperties": false, "required": ["allocation", "overlays", "audio", "assets", "capabilitySnapshot"], "properties": {
+      "allocation": {"$ref": "#/$defs/hash"}, "overlays": {"$ref": "#/$defs/hash"}, "audio": {"$ref": "#/$defs/hash"},
+      "assets": {"$ref": "#/$defs/hash"}, "capabilitySnapshot": {"$ref": "#/$defs/hash"}
+    }},
+    "foreignKey": {"type": "object", "additionalProperties": false, "required": ["kind", "id", "ref"], "properties": {
+      "kind": {"type": "string", "minLength": 1}, "id": {"type": "string", "minLength": 1}, "ref": {"type": "string", "minLength": 1}
+    }},
+    "timing": {"type": "object", "additionalProperties": false, "required": ["nodeId", "wordStartMs", "wordEndMs", "startSec", "endSec"], "properties": {
+      "nodeId": {"type": "string", "minLength": 1}, "wordStartMs": {"type": "integer", "minimum": 0}, "wordEndMs": {"type": "integer", "minimum": 1},
+      "startSec": {"type": "number", "minimum": 0}, "endSec": {"type": "number", "minimum": 0}
+    }},
+    "geometry": {"type": ["object", "null"], "additionalProperties": false, "properties": {
+      "width": {"type": "number", "minimum": 0}, "height": {"type": "number", "minimum": 0},
+      "sourceWidth": {"type": "number", "minimum": 0}, "sourceHeight": {"type": "number", "minimum": 0},
+      "aspectRatio": {"type": "number", "minimum": 0}, "fit": {"type": "string", "minLength": 1}
+    }},
+    "renderer": {"type": "object", "additionalProperties": false, "required": ["rendererId", "manifestHash"], "properties": {
+      "rendererId": {"type": "string", "minLength": 1}, "manifestHash": {"$ref": "#/$defs/hash"}
+    }},
+    "node": {"type": "object", "additionalProperties": false, "required": ["nodeId", "kind", "beatId", "assetId", "treatmentId", "wordStartMs", "wordEndMs", "startSec", "endSec", "sourceHash", "rightsReceipt", "treatmentParameters", "treatmentParametersHash", "geometry", "rendererDependencies"], "properties": {
+      "nodeId": {"type": "string", "minLength": 1}, "kind": {"enum": ["visual", "music", "sfx"]},
+      "beatId": {"type": "string", "minLength": 1}, "assetId": {"type": "string", "minLength": 1},
+      "treatmentId": {"type": ["string", "null"]}, "wordStartMs": {"type": "integer", "minimum": 0},
+      "wordEndMs": {"type": "integer", "minimum": 1}, "startSec": {"type": "number", "minimum": 0},
+      "endSec": {"type": "number", "minimum": 0}, "sourceHash": {"$ref": "#/$defs/hash"},
+      "rightsReceipt": {"$ref": "#/$defs/hash"},
+      "treatmentParameters": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean", "object", "array", "null"]}},
+      "treatmentParametersHash": {"$ref": "#/$defs/hash"}, "geometry": {"$ref": "#/$defs/geometry"},
+      "rendererDependencies": {"type": "array", "items": {"$ref": "#/$defs/renderer"}}
+    }},
+    "edge": {"type": "object", "additionalProperties": false, "required": ["from", "to", "kind"], "properties": {
+      "from": {"type": "string", "minLength": 1}, "to": {"type": "string", "minLength": 1}, "kind": {"const": "timeline"}
+    }},
+    "assetRef": {"type": "object", "additionalProperties": false, "required": ["assetId", "sourceHash", "rightsReceipt"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "sourceHash": {"$ref": "#/$defs/hash"}, "rightsReceipt": {"$ref": "#/$defs/hash"}
+    }},
+    "receipt": {"type": "object", "additionalProperties": false, "required": ["assetId", "receiptHash"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "receiptHash": {"$ref": "#/$defs/hash"}
+    }}
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AssetClosureV1.schema.json",
+  "title": "AssetClosureV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "graphHash", "assetRefs", "rightsReceipts", "rendererDependencies", "closed", "closureHash"],
+  "properties": {
+    "schemaVersion": {"const": "AssetClosureV1"},
+    "graphHash": {"$ref": "#/$defs/hash"},
+    "assetRefs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/assetRef"}},
+    "rightsReceipts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/receipt"}},
+    "rendererDependencies": {"type": "array", "items": {"$ref": "#/$defs/renderer"}},
+    "closed": {"const": true},
+    "closureHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "assetRef": {"type": "object", "additionalProperties": false, "required": ["assetId", "sourceHash", "rightsReceipt"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "sourceHash": {"$ref": "#/$defs/hash"}, "rightsReceipt": {"$ref": "#/$defs/hash"}
+    }},
+    "receipt": {"type": "object", "additionalProperties": false, "required": ["assetId", "receiptHash"], "properties": {
+      "assetId": {"type": "string", "minLength": 1}, "receiptHash": {"$ref": "#/$defs/hash"}
+    }},
+    "renderer": {"type": "object", "additionalProperties": false, "required": ["rendererId", "manifestHash"], "properties": {
+      "rendererId": {"type": "string", "minLength": 1}, "manifestHash": {"$ref": "#/$defs/hash"}
+    }}
+  }
+}
