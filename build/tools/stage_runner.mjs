@@ -220,16 +220,24 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
   else if (code===0){
-    const root=process.cwd(),stageId=engineStageForRunner(root,stage),mode=stageId ? readEngineGateMode(root) : "off";
-    const shadowAuthorization=w181ShadowStageAuthorization(root,stageId,runnerEpisode);
-    if(shadowAuthorization){
-      tracker.complete({evidence,summary:`${shadowAuthorization.orderId} shadow-only ${stageId} child completed`,details:{shadowOnly:true,orderId:shadowAuthorization.orderId,productionGateEvaluation:"not-run-in-copied-shadow",mediaEviction:"not-run-in-copied-shadow"}});
-      process.exitCode=0;
-    }else if (stageId&&mode!=="off"){
-      const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
-      const verdict=await evaluateEngineGate({root,episode:runnerEpisode,stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
-      if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});
-      else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
-      process.exitCode=decision.exitCode;
-    } else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
+    const root=process.cwd();
+    try {
+      const stageId=engineStageForRunner(root,stage);
+      const shadowAuthorization=w181ShadowStageAuthorization(root,stageId,runnerEpisode);
+      if(shadowAuthorization){
+        tracker.complete({evidence,summary:`${shadowAuthorization.orderId} shadow-only ${stageId} child completed`,details:{shadowOnly:true,orderId:shadowAuthorization.orderId,productionGateEvaluation:"not-run-in-copied-shadow",mediaEviction:"not-run-in-copied-shadow"}});
+        process.exitCode=0;
+      }else if (stageId){
+        const mode=readEngineGateMode(root);
+        const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
+        const verdict=await evaluateEngineGate({root,episode:runnerEpisode,stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
+        if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});
+        else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
+        process.exitCode=decision.exitCode;
+      } else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
+    } catch(error) {
+      const gateError=error?.code?`${error.code}: `:"ENGINE_GATE_FAILURE: ";
+      tracker.fail(`engine gate: ${gateError}${redactSecretText(error?.message||String(error),{env:childEnv})}`);
+      process.exitCode=1;
+    }
   } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;} });

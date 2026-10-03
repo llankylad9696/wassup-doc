@@ -9,7 +9,7 @@
 // 2026-07-18 USER-APPROVED HARDENING: all judges, validators, policies, orchestrators, package
 // triggers, doctrine, security tests, final acceptance, reset authorization, and state/stage
 // mechanisms are HARDCODED. AUTO is intentionally narrow: producers, retrievers, render workers,
-// adapters, and operational plumbing may self-repin only after their exact changes are committed.
+// adapters, and operational plumbing remain tracked and require explicit adoption after changes.
 // A producer may change how work is made; it may not change what counts as a pass.
 //
 // THE MECHANISM (unchanged for HARDCODED): `npm run mode` (production_mode.mjs) computes sha256
@@ -21,7 +21,7 @@
 // The delegated path records agent/delegation provenance, requires the explicit
 // protected-gate-repin capability plus content-addressed validation evidence, and is revoked
 // automatically at the defined build completion. It does not make the agent a user.
-// AUTO-tier drift instead self-repins immediately and logs.
+// AUTO-tier drift blocks like HARDCODED drift; only explicit adoption or reapproval updates identity.
 // Git is the second layer for HARDCODED changes: every such edit must be a commit citing the
 // motivating defect.
 //
@@ -266,6 +266,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/stage_journal.mjs",
   "build/tools/lib/stage_timing.mjs",
   "build/tools/lib/stage_context.mjs",
+  "build/tools/lib/engine_gate.mjs",
   "build/tools/stage_runner.mjs",
   "build/tools/stage_timing.mjs",
   "build/tools/test_stage_timing.mjs",
@@ -346,6 +347,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/audit_prose.mjs",
   "build/tools/audit_semantic_frames.mjs",
   "build/tools/audit_gate_security.mjs",
+  "build/tools/test_engine_gate.mjs",
   "build/tools/audit_render_signature.mjs",
   "build/tools/snapshot_regression.mjs",
   // Freezes and validates the accepted media selection. A judge, so HARDCODED by the rule in
@@ -620,8 +622,8 @@ export const GATE_FILES_HARDCODED = [
 ];
 
 // AUTO: everything else that is still gate-class (judges output, enforces sequencing, or is
-// executable policy) but runs autonomously. Drift here self-repins and is always logged, never
-// silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
+// executable policy) but runs autonomously. Drift here remains tracked and blocks until an
+// explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
   // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
@@ -926,8 +928,8 @@ export function hashGateFiles(root = process.cwd()) {
   return hashFiles(gateFilesForRoot(root), root);
 }
 
-// Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics must report the real
-// baseline state without minting an approval, exiting a process, or AUTO-tier self-repinning.
+// Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics report the real baseline
+// state without minting an approval or changing gate identity.
 export function inspectGateIntegrity(root = process.cwd()) {
   const manifestFile = path.join(root, "build", "gate_manifest.json");
   const modeFile = path.join(root, "build", "production_mode.json");
@@ -945,7 +947,7 @@ export function inspectGateIntegrity(root = process.cwd()) {
     (hardcoded.has(relative) ? result.driftedHardcoded : result.driftedAuto).push(relative);
   }
   result.ok = result.driftedHardcoded.length === 0 && result.driftedAuto.length === 0;
-  result.reason = result.ok ? "gate baseline matches current control plane" : result.driftedHardcoded.length ? "HARDCODED gate baseline drift requires user reapproval" : "AUTO gate baseline drift requires normal integrity processing";
+  result.reason = result.ok ? "gate baseline matches current control plane" : "gate baseline drift requires explicit release adoption or reapproval";
   return result;
 }
 
@@ -1105,56 +1107,8 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   return doc;
 }
 
-function autoRepin(man, driftedAutoFiles, live, toolName) {
-  // AUTO_CHANGE_ATTESTATION: AUTO is restricted to producers whose outputs are independently
-  // judged by HARDCODED validators. Drift is accepted only from a real clean commit, never from
-  // an uncommitted in-process edit.
-  let commit;
-  try { commit=assertCommittedFiles(driftedAutoFiles,"AUTO-tier repin"); }
-  catch(error){console.error(`GATE INTEGRITY FAIL (${toolName}): ${error.message}`);process.exit(1);}
-  withManifestLock(() => {
-    // Re-read the manifest fresh under the lock rather than trusting the (possibly now-stale)
-    // `man` snapshot the caller read before acquiring it -- a concurrent repin may have already
-    // written its own auto-approval since then, and this merge must not clobber it.
-    let fresh;
-    try {
-      fresh = JSON.parse(fs.readFileSync(MANIFEST(), "utf8"));
-      verifyManifestGateEvidence(process.cwd(), fresh);
-    }
-    catch (error) { console.error(`GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable during auto-repin: ${error.message}`); process.exit(1); }
-    const before = {};
-    fresh.files = fresh.files || {};
-    for (const rel of driftedAutoFiles) before[rel] = fresh.files[rel] ?? null;
-    for (const rel of driftedAutoFiles) fresh.files[rel] = live[rel];
-    fresh.autoApprovals = Array.isArray(fresh.autoApprovals) ? fresh.autoApprovals : [];
-    fresh.autoApprovals.push({
-      at: new Date().toISOString(),
-      tool: toolName,
-      agent: process.env.PRODUCTION_AGENT || "claude",
-      commit,
-      files: driftedAutoFiles.map(rel => ({ file: rel, before: before[rel], after: live[rel] })),
-    });
-    // Log before persisting: if the ledger write fails, the manifest must NOT already reflect the
-    // auto-approval — otherwise a later run sees no drift and the unlogged repin becomes permanent.
-    try {
-      logInvocation({
-        tool: "gate_integrity(auto-repin)",
-        args: driftedAutoFiles,
-        exitCode: 0,
-        outputSummary: `AUTO-tier drift self-approved for ${toolName}: ${driftedAutoFiles.join(", ")}`,
-      });
-    } catch (error) {
-      // The ledger write itself is HARDCODED-protected code; if it is broken, fail loud rather
-      // than silently proceeding with an unlogged auto-approval.
-      console.error(`GATE INTEGRITY: auto-repin ledger write failed, refusing to proceed silently: ${error.message}`);
-      process.exit(1);
-    }
-    writeManifestAtomic(fresh);
-  });
-}
-
-// Call at the top of every gate entrypoint. Exits the process on HARDCODED-tier drift; silently
-// (but permanently-loggedly) self-heals AUTO-tier drift and continues.
+// Call at the top of every gate entrypoint. All tracked drift stops the stage until an explicit
+// release adoption or user/delegated reapproval updates the manifest.
 export function verifyGateIntegrity(toolName = "gate") {
   requireStageContext(toolName);
   // Mode declaration is stop zero. No gated production tool may run against an unpinned baseline.
@@ -1179,21 +1133,16 @@ export function verifyGateIntegrity(toolName = "gate") {
     if ((man.files || {})[rel] === live[rel]) continue;
     (hardcodedSet.has(rel) ? driftedHardcoded : driftedAuto).push(rel);
   }
-  if (driftedHardcoded.length) {
+  if (driftedHardcoded.length || driftedAuto.length) {
+    const drifted = [...driftedHardcoded, ...driftedAuto];
     console.error(
-      `\n■ GATE INTEGRITY FAIL (${toolName}): HARDCODED gate code has CHANGED since the user-approved baseline (pinned ${man.pinnedAt} by ${man.pinnedBy}).\n` +
-      driftedHardcoded.map(f => `    ✘ ${f}`).join("\n") + `\n` +
-      (driftedAuto.length ? `  (also ${driftedAuto.length} AUTO-tier file(s) drifted; those will self-repin once the HARDCODED block above is cleared.)\n` : "") +
-      `  This code may only change with normal USER re-approval or the explicit active build\n` +
-      `  delegation. An agent must never impersonate the user or approve without that state.\n` +
-      `  Remediation (USER, or delegated build authority):\n` +
-      `      git diff -- ${driftedHardcoded.join(" ")}   # review the change\n` +
-      `      npm run mode -- --reapprove-gates --reason "<substantive reason citing the defect>"\n` +
-      `  every reapproval is ledger-logged with actor, authority, delegation (when applicable),\n` +
-      `  protected hashes, and the motivating reason.\n`);
+      `\n■ GATE INTEGRITY FAIL (${toolName}): tracked gate code has CHANGED since the adopted baseline (pinned ${man.pinnedAt} by ${man.pinnedBy}).\n` +
+      drifted.map(f => `    ✘ ${f}`).join("\n") + `\n` +
+      `  Gate changes require explicit release adoption or user/delegated reapproval.\n` +
+      `  An agent must never impersonate the user or approve without that state.\n` +
+      `  Review with: git diff -- ${drifted.join(" ")}\n`);
     process.exit(1);
   }
-  if (driftedAuto.length) autoRepin(man, driftedAuto, live, toolName);
   return true;
 }
 
@@ -1208,10 +1157,10 @@ export function verifyGateIntegrityForMode(toolName = "production_mode.mjs") {
     if((man.files||{})[rel]===live[rel])continue;
     (hardcodedSet.has(rel)?driftedHardcoded:driftedAuto).push(rel);
   }
-  if(driftedHardcoded.length){
-    console.error(`GATE INTEGRITY FAIL (${toolName}): user reapproval is required before mode declaration:\n${driftedHardcoded.map(file=>`  - ${file}`).join("\n")}`);
+  if(driftedHardcoded.length||driftedAuto.length){
+    const drifted=[...driftedHardcoded,...driftedAuto];
+    console.error(`GATE INTEGRITY FAIL (${toolName}): explicit release adoption or user/delegated reapproval is required before mode declaration:\n${drifted.map(file=>`  - ${file}`).join("\n")}`);
     process.exit(1);
   }
-  if(driftedAuto.length)autoRepin(man,driftedAuto,live,toolName);
   return true;
 }

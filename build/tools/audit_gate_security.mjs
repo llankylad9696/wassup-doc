@@ -21,10 +21,13 @@ function fail(id,message,evidence){
 // reported AS a finding in the normal JSON report -- the previous bare reads threw a raw stack
 // trace, so a deleted or renamed gate file looked like a crashed audit in CI rather than the
 // FAIL it actually is.
-let gate,runner,context,handoff,acceptance,reset,productionMode,excerptPolicy,youtubePolicy;
+let gate,runner,autopilot,engineGate,engineGateConfig,context,handoff,acceptance,reset,productionMode,excerptPolicy,youtubePolicy;
 try{
   gate=read("build/tools/lib/gate_integrity.mjs");
   runner=read("build/tools/stage_runner.mjs");
+  autopilot=read("build/tools/autopilot.mjs");
+  engineGate=read("build/tools/lib/engine_gate.mjs");
+  engineGateConfig=JSON.parse(read("build/config/engine_gate.json"));
   context=read("build/tools/lib/stage_context.mjs");
   handoff=read("build/tools/lib/handoff_guard.mjs");
   acceptance=read("build/tools/final_acceptance.mjs");
@@ -41,6 +44,19 @@ try{
     findings:[{severity:"FAIL",id:"GATE-SOURCE-UNREADABLE",message:"A file this audit must read is missing or unparseable, so the security posture cannot be evaluated.",evidence:error.message}],
   },null,2));
   process.exit(1);
+}
+
+if(!GATE_FILES_HARDCODED.includes("build/tools/lib/engine_gate.mjs")||!GATE_FILES_HARDCODED.includes("build/tools/test_engine_gate.mjs")){
+  fail("ENGINE-GATE-NOT-HARDCODED","The production gate evaluator or its regression proof is not protected by the hardcoded integrity tier.","build/tools/lib/engine_gate.mjs and build/tools/test_engine_gate.mjs must both be HARDCODED.");
+}
+if(engineGateConfig?.schemaVersion!==1||engineGateConfig?.mode!=="enforce"||Object.keys(engineGateConfig||{}).sort().join(",")!=="mode,schemaVersion"||/ENGINE_GATE_MODE|process\.env|\b(?:observe|off)\b/.test(engineGate)){
+  fail("ENGINE-GATE-DOWNGRADE","The production engine gate can be downgraded by policy, environment, or fallback behavior.",JSON.stringify({config:engineGateConfig,environmentOverride:/ENGINE_GATE_MODE|process\.env/.test(engineGate)}));
+}
+if(/function\s+autoRepin\s*\(/.test(gate)||/autoRepin\s*\(/.test(gate)||!/driftedHardcoded\.length\s*\|\|\s*driftedAuto\.length/.test(gate)){
+  fail("AUTO-TIER-SELF-REPIN","AUTO-tier drift can still change gate identity without explicit adoption.","Both integrity tiers must block until explicit release adoption or user/delegated reapproval.");
+}
+if(/autoOnly|autoDriftPendingRepin|self-repin/.test(autopilot)||/mode\s*!==\s*["']off["']/.test(runner)){
+  fail("SUPERVISOR-GATE-BYPASS","Ordinary supervisor or stage-runner behavior can bypass a failed engine gate.","Production stages must not translate AUTO drift into readiness or accept a disabled gate mode.");
 }
 
 if(/export function pinGateManifest/.test(gate)&&!/requireStageContext\(["']pinGateManifest["']/.test(gate)){
@@ -153,9 +169,11 @@ if(GATE_FILES_AUTO.length+GATE_FILES_HARDCODED.length!==tracked.size){
 }
 
 const arbitrary=spawnSync(process.execPath,[path.join(ROOT,"build","tools","stage_runner.mjs"),"unauthorized-stage","--",process.execPath,"-e","process.exit(0)"],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,npm_lifecycle_event:""}});
-if(arbitrary.status===0)fail("ARBITRARY-STAGE-PROBE","The live adversarial stage/child probe unexpectedly executed.","stage_runner must reject direct calls before spawning a child.");
+if(arbitrary.error||arbitrary.status===null)fail("ARBITRARY-STAGE-PROBE-UNAVAILABLE","The live adversarial stage/child probe could not execute, so its refusal was not verified.",String(arbitrary.error?.message||"child process returned no exit status"));
+else if(arbitrary.status===0)fail("ARBITRARY-STAGE-PROBE","The live adversarial stage/child probe unexpectedly executed.","stage_runner must reject direct calls before spawning a child.");
 const pinProbe=spawnSync(process.execPath,["--input-type=module","--eval",`import(${JSON.stringify(pathToFileURL(path.join(ROOT,"build","tools","lib","gate_integrity.mjs")).href)}).then(m=>m.pinGateManifest({reason:"unauthorized direct probe",reapprove:true}))`],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:""}});
-if(pinProbe.status===0)fail("DIRECT-PIN-PROBE","The live direct-import gate pin probe unexpectedly succeeded.","pinGateManifest must require the machine-issued production-mode capability and interactive user.");
+if(pinProbe.error||pinProbe.status===null)fail("DIRECT-PIN-PROBE-UNAVAILABLE","The direct-import gate pin probe could not execute, so its refusal was not verified.",String(pinProbe.error?.message||"child process returned no exit status"));
+else if(pinProbe.status===0)fail("DIRECT-PIN-PROBE","The live direct-import gate pin probe unexpectedly succeeded.","pinGateManifest must require the machine-issued production-mode capability and interactive user.");
 for(const [target,scripts] of [...untrackedTargets].sort((a,b)=>a[0].localeCompare(b[0]))){
   fail(
     "UNTRACKED-PRODUCTION-TARGET",
