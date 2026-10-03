@@ -153,12 +153,24 @@ note_codex_exhausted() {
   if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
 }
 # Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
-# Each account is a CODEX_HOME directory holding its own `codex login`. Order: the default home, then
-# every directory listed one per line in .tmp/codex_homes (e.g. C:/Users/<you>/.codex-b). Each account
+# Each account is a CODEX_HOME directory holding its own `codex login`: the default home plus every
+# directory listed one per line in .tmp/codex_homes (e.g. C:/Users/<you>/.codex-b). Each account
 # keeps its own exhaustion marker, so an exhausted account is skipped until its stated reset time.
-codex_homes() {
+# Load sharing (user 2026-10-03): each lane starts at the next account in round-robin order (.tmp/codex_rr);
+# the other accounts stay fallbacks. LANE_CODEX_ACCOUNT=<n> (0 = default home) pins the starting account.
+codex_all_homes() {
   echo "default"
   [ -f "$root/.tmp/codex_homes" ] && grep -vE '^\s*(#|$)' "$root/.tmp/codex_homes"
+}
+codex_home_count="$(codex_all_homes | wc -l)"
+if [ -n "${LANE_CODEX_ACCOUNT:-}" ]; then codex_rr_start=$(( LANE_CODEX_ACCOUNT % codex_home_count ))
+else
+  codex_rr="$(cat "$root/.tmp/codex_rr" 2>/dev/null || echo 0)"; case "$codex_rr" in ''|*[!0-9]*) codex_rr=0 ;; esac
+  echo $(( codex_rr + 1 )) > "$root/.tmp/codex_rr"; codex_rr_start=$(( codex_rr % codex_home_count ))
+fi
+codex_homes() {
+  codex_all_homes | tail -n +$(( codex_rr_start + 1 ))
+  codex_all_homes | head -n "$codex_rr_start"
 }
 account_marker() {  # sets codex_marker and CODEX_HOME for one account
   local home="$1" tag; tag="$(printf '%s' "$home" | tr -c 'A-Za-z0-9' '_')"

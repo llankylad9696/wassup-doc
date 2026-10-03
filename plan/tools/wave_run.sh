@@ -15,7 +15,7 @@ for ((w=start; w<${#waves[@]}; w++)); do
   i=0; pids=()
   for id in ${waves[$w]}; do
     [ -f "plan/orders/$id/$id.MERGED" ] && { echo "$(date '+%F %T') $id already merged" >> "$log"; continue; }
-    route=codex; [ $((i % 2)) -eq 1 ] && route=agent-space
+    route=codex  # Luna on Codex A/B (lane.sh round-robin); Agent.Space only for Astra (user 2026-10-03)
     ( sleep $((i * 30)); plan/tools/lane_build.sh "$id" "$route" >> "$log" 2>&1 ) & pids+=($!)
     i=$((i + 1))
   done
