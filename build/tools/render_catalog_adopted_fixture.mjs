@@ -120,7 +120,7 @@ function fixturePayload(id, family, sourceSha) {
     return base;
   }
   const axis = id === "text-match-cut" ? "text" : id === "match-cut" ? "scale" : "direction";
-  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, transitionWindowSec: .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset." }, sparingApproval: id === "light-sweep-pass" };
+  return { seam: { incomingBeatId: `fixture-before-${id}`, outgoingBeatId: `fixture-after-${id}`, matchAxis: axis, transitionWindowSec: id === "fade-through" ? .8 : .4, motionAligned: true, speedRatio: 1, matchEvidence: "Synthetic fixture has an aligned visual axis.", textMatch: true, exactText: "SYNTHETIC LABEL", cutAtMotionFraction: .5, resetReason: "Synthetic chapter/time reset." }, sparingApproval: id === "light-sweep-pass" };
 }
 
 function mimeSvg() {
@@ -162,7 +162,16 @@ export async function buildCatalogAdoptedFixtureComposition() {
     clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${fragment.html}</section>`);
     if (fragment.css.trim()) css.push(fragment.css);
     timelines.push(`{const t0=${start.toFixed(3)};${fragment.timeline}\n}`);
-    rows.push({ id: item.id, family: item.family, startSec: start, durationSec: DURATION, expectedText: fragment.qa.expectText, expectedElements: fragment.qa.expectElements, syntheticData: true });
+    rows.push({
+      id: item.id,
+      family: item.family,
+      startSec: start,
+      durationSec: DURATION,
+      ...(item.id === "fade-through" ? { sampleOffsetSec: Math.ceil((Number(params.seam.transitionWindowSec) / 2) * FPS) / FPS } : {}),
+      expectedText: fragment.qa.expectText,
+      expectedElements: fragment.qa.expectElements,
+      syntheticData: true,
+    });
   }
   const gsapSource = fs.readFileSync(path.join(ROOT, "assets/vendor/gsap.min.js"), "utf8");
   const strictSafeGsap = gsapSource.replace("e((t=t||self).window=t.window||{})", "e((t=t||self).window||{})");
@@ -192,7 +201,7 @@ export async function buildAndRenderCatalogAdoptedFixture() {
   const results = [];
   for (const row of built.rows) {
     const raw = path.join(FRAME_DIR, `${row.id}.png`);
-    const sampleOffset = row.id === "count-up" ? DURATION - .1 : row.id === "number-wheel" ? DURATION - 1 : ["bar-chart-race", "scroll-camera-story", "us-map-flow"].includes(row.id) ? DURATION * .75 : DURATION / 2;
+    const sampleOffset = Number.isFinite(row.sampleOffsetSec) ? row.sampleOffsetSec : row.id === "count-up" ? DURATION - .1 : row.id === "number-wheel" ? DURATION - 1 : ["bar-chart-race", "scroll-camera-story", "us-map-flow"].includes(row.id) ? DURATION * .75 : DURATION / 2;
     const time = row.startSec + sampleOffset;
     extractFrame(video, time, raw);
     const contact = path.join(CONTACT_DIR, `${row.id}.jpg`);

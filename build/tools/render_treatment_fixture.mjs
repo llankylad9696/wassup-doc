@@ -334,6 +334,28 @@ function makeSyntheticVideo({buildOnly = false} = {}) {
   return { file, relative: relativeRoot(file), sha256: sha256(file), keyframes: tracked.keyframes, cacheHit: tracked.cacheHit };
 }
 
+function fixtureTrackingKeyframe(row, timeOffsetSec = 0) {
+  const keyframe = {
+    t: Number(row.t) + timeOffsetSec,
+    x: Number(row.x),
+    y: Number(row.y),
+    w: Number(row.w),
+    h: Number(row.h),
+    confidence: Number(row.confidence),
+  };
+  if (typeof row.lost === "boolean") keyframe.lost = row.lost;
+  return keyframe;
+}
+
+function summarizeFixtureTracking(keyframes) {
+  const usable = keyframes.filter(row => row.lost !== true && row.confidence >= 0.43);
+  return {
+    confidence: usable.length ? Number((usable.reduce((sum, row) => sum + row.confidence, 0) / usable.length).toFixed(6)) : 0,
+    coverage: Number((usable.length / keyframes.length).toFixed(6)),
+    lostFraction: Number((1 - usable.length / keyframes.length).toFixed(6)),
+  };
+}
+
 function makeMapBundle() {
   const manifestFile = path.join(ROOT, "build", "fixtures", "maps", "cape-town", "manifest.json");
   const regionsFile = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-admin0-southern-africa.geojson");
@@ -472,12 +494,10 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     algorithm: "fixture-known-motion",
     trackerVersion: "fixture-analytic/1.0",
     cacheKey: trackingCacheKey({sourceMediaHash: video.sha256, transform: trackingTransform, anchor: trackingAnchor, algorithm: "fixture-known-motion", trackerVersion: "fixture-analytic/1.0"}),
-    keyframes: video.keyframes,
+    keyframes: video.keyframes.map(row => fixtureTrackingKeyframe(row)),
     sourceMediaHash: video.sha256,
     transformMapping: trackingTransform,
-    confidence: 1,
-    coverage: 1,
-    lostFraction: 0,
+    ...summarizeFixtureTracking(video.keyframes.map(row => fixtureTrackingKeyframe(row))),
   };
   for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { trackingResult, transformMapping: trackingTransform, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
   for (const variant of ["push-in", "pull-out", "pan", "parallax"]) add("still-motion", variant, {
@@ -557,13 +577,18 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     cursor += itemDuration;
     const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + itemDuration, durationSec: itemDuration, narrationText: `${item.treatmentId} ${item.variant}` };
     const renderParams = item.treatmentId === "tracked-annotation"
-      ? { ...item.params, trackingResult: {...item.params.trackingResult, keyframes: item.params.trackingResult.keyframes.map(row => ({ ...row, t: Number(row.t) + start }))} }
+      ? { ...item.params, trackingResult: {...item.params.trackingResult, keyframes: item.params.trackingResult.keyframes.map(row => fixtureTrackingKeyframe(row, start))} }
       : item.params;
+    const renderInput = { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS };
+    if (buildOnly && !item.componentFixture && !item.legacyBaseline) {
+      const checked = loaded.get(item.treatmentId).renderer.validateParams(renderInput.params, renderInput);
+      if (!checked?.valid) throw new Error(`treatment ${item.treatmentId} beat ${beat.id}: invalid params: ${(checked?.errors || []).join("; ")}`);
+    }
     let fragment = item.componentFixture
       ? brandComponentFixture()
       : item.legacyBaseline
         ? legacyStillFragment(item, beat)
-        : renderTreatmentFragment(loaded.get(item.treatmentId), { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS });
+        : renderTreatmentFragment(loaded.get(item.treatmentId), renderInput);
     fragment = stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}`, fragment);
     // Keep the tracked subject and its overlay in one treatment stacking
     // context. Hoisting the video above the section lets the later full-frame
