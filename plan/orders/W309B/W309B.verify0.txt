@@ -1,0 +1,11 @@
+[0] build/tools/test_candidate_checks.mjs :: CANDIDATE CHECKS PASS: rights, technical, relevance, capability, observer, and hash-bound ledger checks fail closed. 
+[0] build/tools/test_inventory_summary.mjs :: INVENTORY SUMMARY PASS: current validated inventory, independent coverage, stale/pending/proxy exclusion, and terminal gaps verified. 
+[0] build/tools/test_p03_p06_pipeline.mjs :: P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call. 
+[0] build/tools/test_p03_requirements.mjs :: test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, and receipt) 
+[0] build/tools/test_p04_frontier.mjs :: P04 FRONTIER PASS: page identity, cursor progression, raw hashes, candidate deduplication, W255-bound reuse, typed rate-limit defer, and no acceptance/allocation side effects 
+[0] build/tools/test_p08_gap_resolution.mjs :: P08 bounded gap resolution tests passed 
+[0] build/tools/test_page_resume.mjs :: PAGE RESUME PASS: raw page response and cursor survive interruption; recorded candidates resume before the next provider page 
+[1] build/tools/test_architecture_regressions.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition budget, and recovery policy verified. 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
