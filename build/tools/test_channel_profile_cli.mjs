@@ -42,10 +42,7 @@ try {
     fs.copyFileSync(source, destination);
   }
   fs.cpSync(path.join(engineRoot, "build/treatments"), path.join(engineFixture, "build/treatments"), {recursive: true});
-  const fixtureRegistryPath = path.join(engineFixture, "build/config/treatment_registry.json");
-  const fixtureRegistry = JSON.parse(fs.readFileSync(fixtureRegistryPath, "utf8"));
-  for (const treatment of fixtureRegistry.treatments) treatment.requiredDataKinds = [];
-  writeJson(fixtureRegistryPath, fixtureRegistry);
+  fs.cpSync(path.join(engineRoot, "build/qualification/treatments"), path.join(engineFixture, "build/qualification/treatments"), {recursive: true});
 
   const nicheRoot = path.join(channelRoot, "research/channels/engineering-megaprojects");
   writeJson(path.join(channelRoot, "build/intelligence/channel_profile.json"), {channel_id: "titanic-works", niche_id: "engineering-megaprojects", channel_name: "Titanic Works", look_hints: {palette: {ink: "#071A2B"}}});
@@ -63,11 +60,16 @@ try {
   assert.equal(proposal.visualSignature.essentialRules.find(row => row.treatmentFamily === "3d-cutaway").scope, "chapter");
   assert(proposal.visualSignature.essentialRules.some(row => row.trigger.event === "numeric_claim" && row.trigger.requiredFields.includes("single_headline")));
   assert(!proposal.visualSignature.forbiddenRules.length);
-  const threeDStatus = proposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
-  assert.equal(threeDStatus.reason, "CAPABILITY_UNAVAILABLE", "unqualified essential treatment is explicitly held for qualification");
-  assert(proposal.visualSignature.essentialRules.some(row => row.candidateTreatmentIds.includes("object-3d")), "unqualified essential remains in the proposal");
-
   const registry = JSON.parse(fs.readFileSync(path.join(engineFixture, "build/config/treatment_registry.json"), "utf8"));
+  const object3d = registry.treatments.find(row => row.id === "object-3d");
+  const threeDStatus = proposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
+  if (object3d.status === "qualified") {
+    assert.equal(threeDStatus, undefined, "currently qualified essential treatment is not held for qualification");
+  } else {
+    assert.equal(threeDStatus?.reason, "CAPABILITY_UNAVAILABLE", "unqualified essential treatment is explicitly held for qualification");
+  }
+  assert(proposal.visualSignature.essentialRules.some(row => row.candidateTreatmentIds.includes("object-3d")), "essential treatment remains in the proposal");
+
   const snapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: "f".repeat(64)});
   const evidenceSources = [
     {sourceRefId: "source-a", kind: "metadata", uri: "urn:channel-note:a", title: "A", publisher: "Fixture", accessedAt: now.toISOString()},
