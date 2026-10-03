@@ -76,6 +76,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
     sha="$(git -C "$wt" rev-parse HEAD)"
     # Serialize merges into main across concurrent lane_build runs.
     while ! mkdir "$root/.tmp/merge.lock" 2>/dev/null; do sleep 5; done
+    # Dirty or half-staged plan records in main made cherry-pick refuse ("local changes would be overwritten") and that
+    # was misread as a conflict (W309/W317, 2026-10-03). Commit pending plan records first, under the merge lock.
+    git add -- plan/orders ':!plan/orders/*/*.log' >/dev/null 2>&1
+    git diff --cached --quiet || git commit -qm "plan: lane records before merging $id" >/dev/null 2>&1
     if git cherry-pick "$sha" >/dev/null 2>&1; then
       rmdir "$root/.tmp/merge.lock"; git rev-parse HEAD > "$d/$id.MERGED"; echo "$id MERGED $(cat "$d/$id.MERGED")"; exit 0
     fi
