@@ -40,6 +40,45 @@ async function normalizedAlphaBounds(file) {
   return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
 }
 
+async function padCameraSourceSet({ source, depthMap, foreground, prefix }) {
+  const foregroundBounds = await normalizedAlphaBounds(foreground.file);
+  const metadata = await Promise.all([source.file, depthMap.file, foreground.file].map(file => sharp(file).metadata()));
+  if (metadata.some(image => !image.width || !image.height)) throw new Error("camera fixture source set contains an image with missing dimensions");
+  const horizontalScale = Math.max(1, foregroundBounds.w / .7);
+  const verticalScale = Math.max(1, foregroundBounds.h / .7);
+  const { width: sourceWidth, height: sourceHeight } = metadata[0];
+  const sourcePixels = await sharp(source.file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const channels = sourcePixels.info.channels;
+  const edgeTotals = [0, 0, 0];
+  let edgeSamples = 0;
+  const addEdge = (x, y) => {
+    const offset = (y * sourceWidth + x) * channels;
+    for (let channel = 0; channel < 3; channel += 1) edgeTotals[channel] += sourcePixels.data[offset + channel];
+    edgeSamples += 1;
+  };
+  for (let x = 0; x < sourceWidth; x += 1) { addEdge(x, 0); addEdge(x, sourceHeight - 1); }
+  for (let y = 1; y < sourceHeight - 1; y += 1) { addEdge(0, y); addEdge(sourceWidth - 1, y); }
+  const edgeMean = { r: Math.round(edgeTotals[0] / edgeSamples), g: Math.round(edgeTotals[1] / edgeSamples), b: Math.round(edgeTotals[2] / edgeSamples), alpha: 1 };
+  const padded = {};
+  for (const [index, [name, asset, background]] of [
+    ["source", source, edgeMean],
+    ["depthMap", depthMap, { r: 0, g: 0, b: 0, alpha: 1 }],
+    ["foreground", foreground, { r: 0, g: 0, b: 0, alpha: 0 }],
+  ].entries()) {
+    const { width, height } = metadata[index];
+    const horizontalPadding = Math.ceil(width * (horizontalScale - 1));
+    const verticalPadding = Math.ceil(height * (verticalScale - 1));
+    const left = Math.ceil(horizontalPadding / 2), right = Math.floor(horizontalPadding / 2);
+    const top = Math.ceil(verticalPadding / 2), bottom = Math.floor(verticalPadding / 2);
+    const file = path.join(PROTO_ROOT, `${prefix}-${name}-padded.png`);
+    await sharp(asset.file).extend({ left, right, top, bottom, background }).resize(width, height, { fit: "fill" }).png().toFile(file);
+    padded[name] = { file, relative: path.basename(file), sha256: sha(fs.readFileSync(file)) };
+  }
+  const bounds = await normalizedAlphaBounds(padded.foreground.file);
+  if (bounds.w > .70 || bounds.h > .70) throw new Error(`padded camera fixture subject exceeds 70% of frame (${bounds.w.toFixed(4)} x ${bounds.h.toFixed(4)})`);
+  return { ...padded, target: bounds };
+}
+
 function stageCatalogMediaFile(relative) {
   const source = path.resolve(PROTO_ROOT, relative);
   const target = path.resolve(PROJECT, relative);
@@ -64,7 +103,7 @@ function stageFixtureAssetSources(fragment) {
   }
 }
 
-function fixturePayload(id, family, sourceSha, subjectSha, subjectBbox) {
+function fixturePayload(id, family, sourceSha, subjectSha, cameraDollyZoom) {
   const source = { sourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}`, sourceType: family === "archival-texture" ? "archival-image" : family === "document" ? "archival-document" : ["annotation", "still-camera"].includes(family) ? "image" : "synthetic-fixture", citation: `Public-domain test still from the reviewed fixture rights record; used only for ${id} visual qualification.`, sha256: sourceSha, dateSourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}` };
   const target = { x: .36, y: .28, w: .28, h: .38 };
   if (id === "outline-draw") target.points = [[.34, .28], [.64, .3], [.68, .54], [.4, .61]];
@@ -72,11 +111,11 @@ function fixturePayload(id, family, sourceSha, subjectSha, subjectBbox) {
   if (id === "hw-path-text") return { source, target, pathPoints: [[.18, .76], [.44, .69], [.7, .76]], label: "Synthetic component", fontPxAt1080: 42 };
   if (family === "annotation") return { source, target, label: "Synthetic component", fontPxAt1080: 42 };
   if (family === "still-camera") {
-    const depthAsset = { file: "synthetic-depth.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-depth.svg"))), maskConfidence: .96 };
+    const depthAsset = { file: id === "camera-dolly-zoom" ? cameraDollyZoom.depthMap.relative : "synthetic-depth.svg", sha256: id === "camera-dolly-zoom" ? cameraDollyZoom.depthMap.sha256 : sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-depth.svg"))), maskConfidence: .96 };
     const depthTreatment = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"].includes(id);
-    const params = { source, target, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .1, fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: "commons-public-domain-subject.png", foregroundSha256: subjectSha } : {}) };
+    const params = { source: id === "camera-dolly-zoom" ? { ...source, sha256: cameraDollyZoom.source.sha256 } : source, target, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", cameraFovDegrees: 32, frameMarginFraction: .1, fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.relative : "commons-public-domain-subject.png", foregroundSha256: id === "camera-dolly-zoom" ? cameraDollyZoom.foreground.sha256 : subjectSha } : {}) };
     if (id === "rack-focus") params.focusPlanes = [{ label: "Foreground test plane", sourceId: source.sourceId }, { label: "Background test plane", sourceId: source.sourceId }];
-    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = subjectBbox; }
+    if (id === "camera-dolly-zoom") { params.heroMoment = true; params.target = cameraDollyZoom.target; }
     return params;
   }
   if (family === "data-viz") {
@@ -166,11 +205,16 @@ export async function buildCatalogAdoptedFixtureComposition() {
   fs.copyFileSync(reviewedStill, path.join(PROTO_ROOT, sourceRel));
   const subjectMask = Buffer.from(`<svg width="960" height="640" xmlns="http://www.w3.org/2000/svg"><defs><filter id="soft"><feGaussianBlur stdDeviation=".7"/></filter></defs><path filter="url(#soft)" fill="white" d="M298 484 C315 458 340 410 392 375 C400 350 414 330 438 315 C446 295 452 270 455 244 C454 226 451 210 452 190 C453 138 468 88 510 76 C558 67 589 101 594 145 C600 170 600 190 610 205 C615 222 606 240 589 247 C588 259 602 267 635 273 C678 283 700 311 715 366 C729 412 715 460 689 478 C657 500 611 506 574 522 C552 534 541 545 519 546 L403 546 C376 538 350 534 329 527 C311 522 302 514 300 501 C267 542 230 544 208 530 C191 519 197 489 211 480 C231 466 256 472 278 480 Z"/></svg>`);
   await sharp(reviewedStill).resize(1920, 1080, {fit: "cover", position: "centre"}).composite([{input: await sharp(subjectMask).png().resize(1920, 1080, {fit: "cover", position: "centre"}).png().toBuffer(), blend: "dest-in"}]).png().toFile(path.join(PROTO_ROOT, foregroundRel));
-  const subjectBbox = await normalizedAlphaBounds(path.join(PROTO_ROOT, foregroundRel));
   write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
   const subjectSha = sha(fs.readFileSync(path.join(PROTO_ROOT, foregroundRel)));
+  const cameraDollyZoom = await padCameraSourceSet({
+    source: { file: path.join(PROTO_ROOT, sourceRel) },
+    depthMap: { file: path.join(PROTO_ROOT, depthRel) },
+    foreground: { file: path.join(PROTO_ROOT, foregroundRel) },
+    prefix: "camera-dolly-zoom",
+  });
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
-  for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg"]) stageCatalogMediaFile(relative);
+  for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg", cameraDollyZoom.source.relative, cameraDollyZoom.depthMap.relative, cameraDollyZoom.foreground.relative]) stageCatalogMediaFile(relative);
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
@@ -186,11 +230,12 @@ export async function buildCatalogAdoptedFixtureComposition() {
     if (!qaProfile || !Array.isArray(qaProfile.checks) || !qaProfile.checks.length) throw new Error(`fixture: missing treatment QA profile ${treatment.qaProfile} for ${item.id}`);
     const loaded = await loadTreatmentRenderer(ROOT, treatment);
     const beat = { id: `${FIXTURE_EPISODE.toLowerCase()}-w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
-    const params = fixturePayload(item.id, item.family, sourceSha, subjectSha, subjectBbox);
-    const media = { mediaType: "image", sourceType: item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "synthetic-fixture", file: sourceRel, sha256: sourceSha };
+    const params = fixturePayload(item.id, item.family, sourceSha, subjectSha, cameraDollyZoom);
+    const media = { mediaType: "image", sourceType: item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "synthetic-fixture", file: item.id === "camera-dolly-zoom" ? cameraDollyZoom.source.relative : sourceRel, sha256: item.id === "camera-dolly-zoom" ? cameraDollyZoom.source.sha256 : sourceSha };
     if (item.family === "still-camera" || item.family === "annotation" || item.family === "document" || item.family === "archival-texture") media.sourceType = item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "image";
     const checked = loaded.renderer.validateParams(params, { media, beat });
-    if (!checked.valid) throw new Error(`fixture input invalid for ${item.id}: ${checked.errors.join("; ")}`);
+    if (item.id === "camera-dolly-zoom" && checked?.valid !== true) throw new Error(`camera-dolly-zoom fixture params rejected before render: ${(checked?.errors || ["validator returned no valid result"]).join("; ")}`);
+    if (!checked?.valid) throw new Error(`fixture input invalid for ${item.id}: ${(checked?.errors || ["validator returned no valid result"]).join("; ")}`);
     let fragment = renderTreatmentFragment(loaded, { params, look: { palette: { ink: "#071A2B", paper: "#E7F2F5", signal: "#F2A900", muted: "#6B8794" }, typography: { body: "Inter WD", display: "Barlow Condensed WD", mono: "IBM Plex Mono WD" } }, media, beat, canvas: { width: 1920, height: 1080, fps: 30 } });
     stageFixtureAssetSources(fragment);
     fragment = stageTreatmentFragmentAssets(PROTO_ROOT, PROJECT, item.id, fragment);

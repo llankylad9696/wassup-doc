@@ -278,10 +278,17 @@ async function makeParallaxPhotoFixture() {
   await sharp(backgroundFile).composite([{ input: await sharp(mask).png().resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer(), blend: "dest-in" }]).png().toFile(foregroundFile);
   const depthMapSvg = Buffer.from(`<svg width="${CANVAS.width}" height="${CANVAS.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="depth"><stop stop-color="#151515"/><stop offset=".5" stop-color="#858585"/><stop offset="1" stop-color="#f4f4f4"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#depth)"/></svg>`);
   await sharp(depthMapSvg).png().toFile(depthMapFile);
+  const cameraDollyZoom = await padCameraSourceSet({
+    source: { file: backgroundFile },
+    depthMap: { file: depthMapFile },
+    foreground: { file: foregroundFile },
+    prefix: "camera-dolly-zoom",
+  });
   return {
     background: { file: backgroundFile, relative: relativeRoot(backgroundFile), sha256: sha256(backgroundFile) },
     foreground: { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) },
     depthMap: { file: depthMapFile, relative: relativeRoot(depthMapFile), sha256: sha256(depthMapFile) },
+    cameraDollyZoom,
     rightsFile: relativeRoot(rightsFile), sourceSha256: rights.materialization.sha256,
   };
 }
@@ -296,6 +303,45 @@ async function normalizedAlphaBounds(file) {
   }
   if (right < left || bottom < top) throw new Error("camera fixture foreground cutout has no non-transparent pixels");
   return { x: left / info.width, y: top / info.height, w: (right - left + 1) / info.width, h: (bottom - top + 1) / info.height };
+}
+
+async function padCameraSourceSet({ source, depthMap, foreground, prefix }) {
+  const foregroundBounds = await normalizedAlphaBounds(foreground.file);
+  const metadata = await Promise.all([source.file, depthMap.file, foreground.file].map(file => sharp(file).metadata()));
+  if (metadata.some(image => !image.width || !image.height)) throw new Error("camera fixture source set contains an image with missing dimensions");
+  const horizontalScale = Math.max(1, foregroundBounds.w / .7);
+  const verticalScale = Math.max(1, foregroundBounds.h / .7);
+  const { width: sourceWidth, height: sourceHeight } = metadata[0];
+  const sourcePixels = await sharp(source.file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const channels = sourcePixels.info.channels;
+  const edgeTotals = [0, 0, 0];
+  let edgeSamples = 0;
+  const addEdge = (x, y) => {
+    const offset = (y * sourceWidth + x) * channels;
+    for (let channel = 0; channel < 3; channel += 1) edgeTotals[channel] += sourcePixels.data[offset + channel];
+    edgeSamples += 1;
+  };
+  for (let x = 0; x < sourceWidth; x += 1) { addEdge(x, 0); addEdge(x, sourceHeight - 1); }
+  for (let y = 1; y < sourceHeight - 1; y += 1) { addEdge(0, y); addEdge(sourceWidth - 1, y); }
+  const edgeMean = { r: Math.round(edgeTotals[0] / edgeSamples), g: Math.round(edgeTotals[1] / edgeSamples), b: Math.round(edgeTotals[2] / edgeSamples), alpha: 1 };
+  const padded = {};
+  for (const [index, [name, asset, background]] of [
+    ["source", source, edgeMean],
+    ["depthMap", depthMap, { r: 0, g: 0, b: 0, alpha: 1 }],
+    ["foreground", foreground, { r: 0, g: 0, b: 0, alpha: 0 }],
+  ].entries()) {
+    const { width, height } = metadata[index];
+    const horizontalPadding = Math.ceil(width * (horizontalScale - 1));
+    const verticalPadding = Math.ceil(height * (verticalScale - 1));
+    const left = Math.ceil(horizontalPadding / 2), right = Math.floor(horizontalPadding / 2);
+    const top = Math.ceil(verticalPadding / 2), bottom = Math.floor(verticalPadding / 2);
+    const file = path.join(SOURCE_DIR, `${prefix}-${name}-padded.png`);
+    await sharp(asset.file).extend({ left, right, top, bottom, background }).resize(width, height, { fit: "fill" }).png().toFile(file);
+    padded[name] = { file, relative: relativeRoot(file), sha256: sha256(file) };
+  }
+  const bounds = await normalizedAlphaBounds(padded.foreground.file);
+  if (bounds.w > .70 || bounds.h > .70) throw new Error(`padded camera fixture subject exceeds 70% of frame (${bounds.w.toFixed(4)} x ${bounds.h.toFixed(4)})`);
+  return { ...padded, target: bounds };
 }
 
 function makeGlobeTexture() {
@@ -417,7 +463,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, parallaxPhoto, cameraSubjectTarget, {fast = false, hoover = false} = {}) {
+function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = false, hoover = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -488,17 +534,22 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, cameraSubje
   const depthCameraIds = new Set(["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"]);
   const cameraIds = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"];
   for (const treatmentId of cameraIds) {
+    const cameraDollyZoom = treatmentId === "camera-dolly-zoom" ? parallaxPhoto.cameraDollyZoom : null;
+    const treatmentMedia = cameraDollyZoom
+      ? { file: cameraDollyZoom.source.relative, sha256: cameraDollyZoom.source.sha256, width: CANVAS.width, height: CANVAS.height, mediaType: "image" }
+      : cameraMedia;
+    const treatmentSource = { ...cameraSource, sha256: treatmentMedia.sha256 };
     const params = {
-      source: cameraSource, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: .1,
+      source: treatmentSource, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: .1,
       ...(depthCameraIds.has(treatmentId) ? {
-        depthMap: { file: parallaxPhoto.depthMap.relative, sha256: parallaxPhoto.depthMap.sha256, maskConfidence: .96 },
-        foregroundFile: parallaxPhoto.foreground.relative, foregroundSha256: parallaxPhoto.foreground.sha256,
+        depthMap: { file: cameraDollyZoom?.depthMap.relative || parallaxPhoto.depthMap.relative, sha256: cameraDollyZoom?.depthMap.sha256 || parallaxPhoto.depthMap.sha256, maskConfidence: .96 },
+        foregroundFile: cameraDollyZoom?.foreground.relative || parallaxPhoto.foreground.relative, foregroundSha256: cameraDollyZoom?.foreground.sha256 || parallaxPhoto.foreground.sha256,
         reconstruction: true, reconstructionLabel: "Illustrative reconstruction",
       } : {}),
       ...(treatmentId === "rack-focus" ? { focusPlanes: [{ label: "Foreground fixture plane", sourceId: cameraSource.sourceId }, { label: "Background fixture plane", sourceId: cameraSource.sourceId }] } : {}),
-      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true, target: cameraSubjectTarget } : {}),
+      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true, target: cameraDollyZoom.target } : {}),
     };
-    add(treatmentId, "default", params, cameraMedia, { cameraFamily: true, fixtureDurationSec: treatmentId === "rack-focus" ? 5 : 3 });
+    add(treatmentId, "default", params, treatmentMedia, { cameraFamily: true, fixtureDurationSec: treatmentId === "rack-focus" ? 5 : 3 });
   }
   const trackingTransform = { sourceToRender: { cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, timeScale: 1, timeOffsetSec: 0 };
   const trackingAnchor = { bbox: {x: 45 / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360}, startSec: 0, endSec: DURATION, fps: Math.min(15, PROJECT_FPS) };
@@ -565,9 +616,8 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
-  const cameraSubjectTarget = await normalizedAlphaBounds(parallaxPhoto.foreground.file);
   const video = makeSyntheticVideo({buildOnly});
-  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, cameraSubjectTarget, {fast, hoover});
+  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const loaded = new Map();
@@ -575,6 +625,11 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     const treatment = registry.treatments.find(row => row.id === id);
     if (!treatment) throw new Error(`fixture: unregistered treatment ${id}`);
     loaded.set(id, await loadTreatmentRenderer(ROOT, treatment));
+  }
+  for (const item of cases.filter(row => row.treatmentId === "camera-dolly-zoom")) {
+    const input = { params: item.params, look: LOOK, media: item.media, beat: { id: "fixture-camera-dolly-zoom", durationSec: item.fixtureDurationSec || DURATION, heroMoment: true }, canvas: CANVAS };
+    const checked = loaded.get(item.treatmentId).renderer.validateParams(input.params, input);
+    if (!checked?.valid) throw new Error(`camera-dolly-zoom fixture params rejected before render: ${(checked?.errors || ["validator returned no valid result"]).join("; ")}`);
   }
   const vendors = buildOnly ? [] : stageTreatmentVendors(ROOT, COMPOSITION_DIR);
   const gsapTarget = path.join(COMPOSITION_DIR, "assets", "vendor", "gsap.min.js");
