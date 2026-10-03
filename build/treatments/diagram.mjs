@@ -229,10 +229,10 @@ function timelineFor(id, durationSec, selectors, pan = null, progress = null) {
   const duration = finite(durationSec) && durationSec > 0 ? durationSec : 1;
   const count = selectors.length;
   const animation = Math.min(0.42, Math.max(0.0001, duration * 0.18));
-  const spread = Math.max(0, duration * 0.88 - animation);
+  const spread = Math.max(0, duration * 0.97 - animation);
   const lines = [];
-  if (pan) lines.push(`tl.fromTo('#${id}-${pan.name}',{${pan.axis}:0},{${pan.axis}:${Number(pan.to).toFixed(3)},duration:${Math.min(duration, Math.max(0.01, duration * 0.72)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
-  if (progress) lines.push(`tl.fromTo('#${id}-${progress.name}',{attr:{${progress.attribute}:0}},{attr:{${progress.attribute}:${Number(progress.to).toFixed(3)}},duration:${Math.min(duration, Math.max(0.01, duration * 0.78)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
+  if (pan) lines.push(`tl.fromTo('#${id}-${pan.name}',{${pan.axis}:0},{${pan.axis}:${Number(pan.to).toFixed(3)},duration:${Math.min(duration, Math.max(0.01, duration * 0.96)).toFixed(3)},ease:'power1.inOut'},t0 + 0);`);
+  if (progress) lines.push(`tl.fromTo('#${id}-${progress.name}',{attr:{${progress.attribute}:0}},{attr:{${progress.attribute}:${Number(progress.to).toFixed(3)}},duration:${Math.min(duration, Math.max(0.01, duration * 0.96)).toFixed(3)},ease:'power1.inOut'},t0 + 0);`);
   selectors.forEach((selector, index) => {
     const at = count <= 1 ? 0 : (spread * index) / (count - 1);
     lines.push(`tl.fromTo('${selector}',{opacity:0,y:18},{opacity:1,y:0,duration:${animation.toFixed(3)},ease:'power3.out'},t0 + ${at.toFixed(3)});`);
@@ -314,7 +314,7 @@ function renderDepthScale(params, look, canvas, beat, id) {
   }).join("");
   const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-depth-viewport">${ruler}${zoneMarkup}${markerMarkup}</g>${svgEnd()}`;
   const selectors = [...zones.map((_, index) => `#${id}-zone-${index}`), ...markers.map((_, index) => `#${id}-marker-${index}`)];
-  return { svg, selectors, pan: { name: "depth-viewport", axis: "y", to: -Math.max(0, (y1 - y0) * 0.2) }, assets: [], qa: [...zones.flatMap((zone) => [readLabel(zone), fmtWithUnit(readNumber(zone, "depthStart", "start", "from"), zone.unit || params.unit), fmtWithUnit(readNumber(zone, "depthEnd", "end", "to"), zone.unit || params.unit)]), ...markers.flatMap((marker) => [readLabel(marker), ...(finite(marker.value) ? [fmtWithUnit(marker.value, marker.unit || params.unit)] : [])])] };
+  return { svg, selectors, pan: { name: "depth-viewport", axis: "y", to: -Math.max(0, (y1 - y0) * 0.38) }, assets: [], qa: [...zones.flatMap((zone) => [readLabel(zone), fmtWithUnit(readNumber(zone, "depthStart", "start", "from"), zone.unit || params.unit), fmtWithUnit(readNumber(zone, "depthEnd", "end", "to"), zone.unit || params.unit)]), ...markers.flatMap((marker) => [readLabel(marker), ...(finite(marker.value) ? [fmtWithUnit(marker.value, marker.unit || params.unit)] : [])])] };
 }
 
 function renderSizeCompare(params, look, canvas, beat, id) {
