@@ -21,6 +21,11 @@ const LEASE_TTL_MS = 5 * 60_000;
 const LOCK_STALE_MS = 30_000;
 const JOURNAL_READ_ATTEMPTS = 3;
 const JOURNAL_READ_BACKOFF_MS = Object.freeze([10, 25]);
+// Bounded state (2026-10-03: the journal reached 2 GiB and every read failed with ERR_FS_FILE_TOO_LARGE).
+// Each commit appends one record, writes the snapshot, then truncates the journal; history is capped.
+const EVENT_HISTORY_LIMIT = 500;
+const TERMINAL_RESERVATION_RETENTION_MS = 48 * 60 * 60 * 1000;
+const TERMINAL_RESERVATION_STATES = new Set(["RECONCILED", "RELEASED", "UNCERTAIN"]);
 const syncSleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const finiteLimit = value => value === "unlimited" || value === Infinity || value == null ? null : Number.isFinite(Number(value)) ? Number(value) : null;
@@ -177,8 +182,21 @@ function loadState(files, now) {
   return state;
 }
 
+function compactState(state, now) {
+  if (Array.isArray(state.events) && state.events.length > EVENT_HISTORY_LIMIT) state.events = state.events.slice(-EVENT_HISTORY_LIMIT);
+  for (const [id, row] of Object.entries(state.reservations)) {
+    if (TERMINAL_RESERVATION_STATES.has(row?.state) && now - Number(row.createdAt || 0) > TERMINAL_RESERVATION_RETENTION_MS) delete state.reservations[id];
+  }
+  const windowMs = Math.max(GEMINI_RPM_WINDOW_MS, GEMINI_TPM_WINDOW_MS);
+  for (const scope of Object.values(state.scopes)) {
+    if (Array.isArray(scope.rollingRequests)) scope.rollingRequests = scope.rollingRequests.filter(item => now - Number(item.at) < windowMs);
+    if (Array.isArray(scope.rollingTokens)) scope.rollingTokens = scope.rollingTokens.filter(item => now - Number(item.at) < windowMs);
+  }
+}
+
 function persistState(files, state, now) {
   state.updatedAt = new Date(now).toISOString();
+  compactState(state, now);
   ensureDir(files.directory);
   let fd;
   try {
@@ -194,10 +212,11 @@ function persistState(files, state, now) {
     const record = JSON.stringify({schemaVersion: 1, offset: current, state: {...state, journalOffset: current}}) + "\n";
     fs.writeSync(fd, record, null, "utf8");
     fs.fsyncSync(fd);
-    const end = fs.fstatSync(fd).size;
-    state.journalOffset = end;
     fs.closeSync(fd); fd = undefined;
+    // Snapshot points at offset 0: a crash before the truncate replays the whole journal, whose last record is this state.
+    state.journalOffset = 0;
     atomicWrite(files.snapshot, state);
+    fs.truncateSync(files.journal, 0);
   } catch (error) {
     if (fd != null) try { fs.closeSync(fd); } catch { /* best effort */ }
     if (error instanceof GeminiAdmissionError) throw error;

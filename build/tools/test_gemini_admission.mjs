@@ -69,7 +69,7 @@ try {
   fs.writeFileSync(journalFile, '{"schemaVersion":1,"offset":0', "utf8");
   createGeminiAdmission({root: tornTailRoot, config: concurrentConfig}).getMetrics({model:"gemma-test"});
   const journalAfterRecovery = fs.readFileSync(journalFile, "utf8");
-  assert.ok(journalAfterRecovery.endsWith("\n"));
+  assert.ok(journalAfterRecovery === "" || journalAfterRecovery.endsWith("\n"));
   assert.doesNotMatch(journalAfterRecovery, /\{"schemaVersion":1,"offset":0\{"schemaVersion"/);
 
   const snapshotFile = path.join(journalDir, "state.json");
@@ -97,10 +97,13 @@ try {
   const writerTwo = runConcurrentChild(concurrentRoot, "--concurrent-writer", "writer-two");
   await Promise.all([reader, writerOne, writerTwo]);
   const journal = fs.readFileSync(path.join(concurrentDir, "journal.jsonl"), "utf8");
-  assert.ok(journal.endsWith("\n"), "concurrent writers leave a newline-terminated journal");
+  assert.equal(journal, "", "each commit compacts the journal into the snapshot (2 GiB journal outage, 2026-10-03)");
   assert.doesNotMatch(journal, /\{"schemaVersion":1,"offset":0\{"schemaVersion"/, "a torn trailing record is removed before the next append");
   const finalAdmission = createGeminiAdmission({root: concurrentRoot, config: concurrentConfig});
   assert.ok(finalAdmission.getMetrics({model:"gemma-test"}).perKeyModel[0].requests >= 60, "reader sees both concurrent append streams");
+  const bounded = JSON.parse(fs.readFileSync(path.join(concurrentDir, "state.json"), "utf8"));
+  assert.ok(bounded.events.length <= 500, "event history is capped");
+  assert.equal(bounded.journalOffset, 0, "snapshot replays from the start of the compacted journal");
 } finally {
   fs.rmSync(concurrentRoot, {recursive: true, force: true});
 }
