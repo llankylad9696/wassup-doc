@@ -1,0 +1,14 @@
+auto_tier_targets: added 0
+[0] build/tools/test_audio_plan.mjs :: P09 audio discovery and final cue planning PASS: checked candidates, rights receipts, deterministic exclusion, allocation timing, silence, and stale-input rejection verified. 
+[0] build/tools/test_delivery_integrity_audio_qa.mjs :: test_delivery_integrity_audio_qa: PASS 
+[0] build/tools/test_final_delivery_verification.mjs :: test_final_delivery_verification: PASS 
+[0] build/tools/test_p07_base_allocation.mjs :: P07a base allocation PASS: enumerated IDs, mandatory signature coverage, current capability, word timing, budget exhaustion, and Opus outage pause verified. 
+[0] build/tools/test_p07_overlay.mjs :: test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown and readability) 
+[0] build/tools/test_p08_gap_resolution.mjs :: P08 bounded gap resolution tests passed 
+[0] build/tools/test_p11_render_route.mjs :: P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified. 
+[0] build/tools/test_p12_p13_pipeline.mjs :: P12/P13 pipeline PASS: failed current QA produces no verification, stale finalization is blocked, and pre-close pause preserves transient files. 
+[0] build/tools/test_render_graph_compile.mjs :: render graph compile: valid closure, deterministic hashes, missing IDs, stale capability, invalid parameters, rights mismatch, geometry/audio timing, and edited graph checks passed 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: 610 gate files, 29 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified. 
+[0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition budget, and recovery policy verified. 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
