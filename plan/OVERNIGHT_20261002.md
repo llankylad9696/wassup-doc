@@ -40,3 +40,19 @@ Report: append progress to this file; give a morning summary.
 - 05:12 W309B merged (executable P03-P06; all its acceptance tests + global guards pass after auto gate-tiering). Rewire chain continues W309C -> W309E. W319 round 2 running.
 - 05:40 W319 round 2: QA profiles, reveal policy, scheduled reviews and catalog reviews are done; the GPU render still fails map-choropleth (fill, seam) and map-route (DOM evidence) -> round 3 with the exact failures. Opus weekly 61% (resets Wed 2026-10-07 18:00 UTC); 5h window 2%.
 - 06:00 W309C merged (P07-P13 producers; 9/9 acceptance). W309E (map/supervisor/gates/e2e proof) round 1 incomplete: no p_pipeline_supervisor; startup and recovery still legacy; routing test config-only. Round 2 running with an explicit missing-items note plus the W309C P12/P13 wiring gaps.
+- 06:25 W309E round 2: P07-P13 producer entrypoints, the P12 delivery adapter and the P12/P13 schemas were never created (W309C delivered libraries only). Split: W320 (P07-P11 producers, codex) + W321 (P12 delivery + P13 producer, agent-space) in parallel, then W309E (supervisor + e2e proof).
+
+## Morning summary (2026-10-03 ~06:30)
+Merged overnight (main):
+- All 33 W307 schematic orders (W272-W304).
+- Fix wave: W311 (gates enforce-only, no env override or self-repin), W312 (Opus+Luna only, no xhigh), W313 (qualification publisher), W316 (29 suite failures), W317/W318 (fixture params), the object-3d page-script fix.
+- Rewiring: W309A (contracts, retained boundary, migration), W309B (P03-P06 executables), W309C (P07-P13 libraries).
+Still to finish before the Hoover run:
+1. Production rewiring: W320 + W321 -> W309E (autopilot runs P00-P13 only; e2e proof). Running.
+2. Treatment qualification: GPU renders work. PASS so far: callout, map-locator, globe-corridor, object-3d (3D), tracked-annotation, still-motion, atmosphere. W319 (map fixes, camera QA profiles, reveal policy, scheduled reviews, catalog reviews) round 3 running; then a full re-render and the publisher marks treatments qualified.
+3. USER ACTION: approve the Titanic Works ChannelProfileV2 (visual signature essentials). W315 (Hoover binding) waits on it.
+4. Then: full suite + synthetic P00-P13, EP001 migration (archive the S12 state), Hoover chapter canary, full run.
+Findings for the user:
+- Gemma 4 31B works on only 3/19 keys (overloaded). Proposal: make 26B the primary frame reviewer.
+- Agent.Space has no quota API.
+Budgets: Opus weekly 61% at 05:40.
