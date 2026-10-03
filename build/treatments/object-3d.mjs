@@ -267,6 +267,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 
 const CONFIG = ${jsonForScript(sceneConfig)};
+const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const cameraForProgress = ${cameraForProgress.toString()};
