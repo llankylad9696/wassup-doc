@@ -1,0 +1,1563 @@
+diff --git a/build/schemas/ProviderQualificationReceiptV1.schema.json b/build/schemas/ProviderQualificationReceiptV1.schema.json
+new file mode 100644
+index 0000000..50eebd7
+--- /dev/null
++++ b/build/schemas/ProviderQualificationReceiptV1.schema.json
+@@ -0,0 +1,41 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "ProviderQualificationReceiptV1.schema.json",
++  "title": "ProviderQualificationReceiptV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schemaVersion", "providerId", "probeType", "endpointLabel", "contractHash", "requestHash", "responseHash", "observedPaths", "declaredLimits", "rightsEvidencePaths", "technicalEvidencePaths", "verdict", "error", "recordedAt"],
++  "properties": {
++    "schemaVersion": {"const": "1.0.0"},
++    "providerId": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$"},
++    "probeType": {"enum": ["fixture", "live"]},
++    "endpointLabel": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9][A-Za-z0-9._ -]*$"},
++    "contractHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++    "requestHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++    "responseHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
++    "observedPaths": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_$-]+(?:\\.[A-Za-z0-9_$-]+)*$", "maxLength": 320}},
++    "declaredLimits": {
++      "type": "object", "additionalProperties": false,
++      "required": ["documentedMaxQueryChars", "effectiveMaxQueryChars", "engineSafetyCap", "pageSize", "maxPageSize"],
++      "properties": {
++        "documentedMaxQueryChars": {"type": ["integer", "null"], "minimum": 1},
++        "effectiveMaxQueryChars": {"type": ["integer", "null"], "minimum": 1},
++        "engineSafetyCap": {"type": ["integer", "null"], "minimum": 1},
++        "pageSize": {"type": ["integer", "null"], "minimum": 1},
++        "maxPageSize": {"type": ["integer", "null"], "minimum": 1}
++      }
++    },
++    "rightsEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
++    "technicalEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
++    "verdict": {"enum": ["PASS", "FAIL", "DEFERRED"]},
++    "error": {
++      "type": ["object", "null"], "additionalProperties": false,
++      "required": ["code", "message"],
++      "properties": {
++        "code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "PROVIDER_SHAPE_ERROR", "UNKNOWN_RIGHTS", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "RENDER_FAILURE", "QA_FAILURE", "STALE_CHECKPOINT"]},
++        "message": {"type": "string", "minLength": 1, "maxLength": 180}
++      }
++    },
++    "recordedAt": {"type": "string", "format": "date-time"}
++  }
++}
+diff --git a/build/tools/fixtures/provider-probes/fixture-local.json b/build/tools/fixtures/provider-probes/fixture-local.json
+new file mode 100644
+index 0000000..40ab205
+--- /dev/null
++++ b/build/tools/fixtures/provider-probes/fixture-local.json
+@@ -0,0 +1,17 @@
++{
++  "provider": "fixture-local",
++  "source": "synthetic normalized adapter response; no media bytes or rights claim",
++  "response": {
++    "candidates": [
++      {
++        "providerItemId": "fixture-asset-1",
++        "rightsEvidence": "synthetic fixture only",
++        "technicalEvidence": {
++          "mimeType": "image/png",
++          "bytes": 100
++        }
++      }
++    ],
++    "totalAvailable": 1
++  }
++}
+diff --git a/build/tools/lib/http.mjs b/build/tools/lib/http.mjs
+index ae2f320..ee3edbe 100644
+--- a/build/tools/lib/http.mjs
++++ b/build/tools/lib/http.mjs
+@@ -31,6 +31,29 @@ const SECRET_QUERY_KEYS = /^(?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?
+ // outgoing call unless the caller already supplied its own "user-agent" header.
+ let defaultUserAgent = "";
+ const requestPolicyStorage = new AsyncLocalStorage();
++const fetchLimitStorage = new AsyncLocalStorage();
++
++/** Scope a provider qualification operation to a bounded number of network requests. */
++export function withFetchLimit({maxRequests = 1, fetchImpl = globalThis.fetch, onRequest = null, onResponse = null} = {}, task) {
++  if (typeof task !== "function" || typeof fetchImpl !== "function") throw new TypeError("fetch limit requires a task and fetch implementation");
++  const limit = Math.max(1, Math.min(10, Number(maxRequests) || 1));
++  let requests = 0;
++  const boundedFetch = async (url, options = {}) => {
++    if (requests >= limit) {
++      const error = new Error("provider qualification request budget reached");
++      error.code = "PROBE_REQUEST_LIMIT_REACHED";
++      throw error;
++    }
++    requests++;
++    const prepared = typeof onRequest === "function" ? await onRequest(url, options) : null;
++    const requestUrl = prepared?.url ?? url;
++    const requestOptions = prepared?.options ?? options;
++    const response = await fetchImpl(requestUrl, requestOptions);
++    if (typeof onResponse === "function") await onResponse(response.clone());
++    return response;
++  };
++  return fetchLimitStorage.run(boundedFetch, task);
++}
+ export function setDefaultUserAgent(value) {
+   defaultUserAgent = String(value || "");
+ }
+@@ -129,7 +152,8 @@ async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = gl
+   try {
+     const headers = {...(defaultUserAgent ? {"user-agent": defaultUserAgent} : {}), ...(options.headers || {})};
+     const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+-    const response = await fetchImpl(url, {...options, headers, signal, redirect: "follow"});
++    const scopedFetch = fetchLimitStorage.getStore();
++    const response = await (scopedFetch || fetchImpl)(url, {...options, headers, signal, redirect: "follow"});
+     if (!response.ok && !acceptedStatuses.includes(response.status)) {
+       const rawBody = await response.text();
+       const body = redactSensitiveText(rawBody.slice(0, 500));
+diff --git a/build/tools/lib/provider_clients.mjs b/build/tools/lib/provider_clients.mjs
+index 3bdec2f..36f5d32 100644
+--- a/build/tools/lib/provider_clients.mjs
++++ b/build/tools/lib/provider_clients.mjs
+@@ -18,7 +18,7 @@ import {buildSotSearchQuery} from "./transcript_match.mjs";
+ import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
+ import {compactProviderQuery} from "./sourcing_query_planner.mjs";
+ import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
+-import {ContractError, buildQueryVariant, contractHash, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
++import {ContractError, buildQueryVariant, canonicalJson, contractHash, loadProviderContract, QUERY_VARIANT_VERSION, sha256, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
+ import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
+ 
+ const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+@@ -1367,14 +1367,14 @@ export function providerCorpusFingerprint(providerId) {
+ export const CORPUS_STATE_UNKNOWN = "corpus-state-unknown";
+ export const supportedProviderIds = Object.freeze(Object.keys(clients));
+ 
+-function providerQueryVariant(providerId, query, options, queryKind) {
++function providerQueryVariant(providerId, query, options, queryKind, qualificationProbe = false) {
+   const root = process.cwd();
+   const contract = loadProviderContract(root, providerId);
+   const validation = validateProviderContract(contract);
+   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
+   const filters = {...(options?.contractFilters || options?.filters || {})};
+   if (options?.mediaType && !Object.hasOwn(filters, "mediaType")) filters.mediaType = options.mediaType;
+-  const variant = buildQueryVariant({
++  const variantInput = {
+     contract,
+     query,
+     queryKind,
+@@ -1383,12 +1383,46 @@ function providerQueryVariant(providerId, query, options, queryKind) {
+     protectedContext: options?.protectedContext,
+     negativeContext: options?.negativeContext ?? [],
+     cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
+-  });
++  };
++  const variant = qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput);
+   const errors = validateQueryVariant(variant).errors;
+   if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
+   return {contract, variant};
+ }
+ 
++function buildQualificationQueryVariant({contract, query, queryKind, requirementId, filters = {}, negativeContext = [], cursor = null} = {}) {
++  const contractValidation = validateProviderContract(contract);
++  if (!contractValidation.ok) throw new ContractError("SCHEMA_MISMATCH", contractValidation.errors.join("; "), {providerId: contract?.providerId});
++  if (typeof query !== "string" || !query.trim()) throw new ContractError("MISSING_FIELD", "provider query must be a nonempty string", {providerId: contract.providerId});
++  if (!filters || typeof filters !== "object" || Array.isArray(filters)) throw new ContractError("SCHEMA_MISMATCH", "filters must be an object");
++  const unsupported = Object.keys(filters).filter(name => !contract.filters.supported.includes(name));
++  if (unsupported.length) throw new ContractError("CAPABILITY_UNAVAILABLE", "provider does not support one or more requested filters", {providerId: contract.providerId, filters: unsupported});
++  if (!Array.isArray(negativeContext) || negativeContext.some(value => typeof value !== "string" || !value.trim())) throw new ContractError("SCHEMA_MISMATCH", "negativeContext must be an array of nonempty strings");
++  const normalizedFilters = Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({
++    name,
++    value: typeof value === "string" ? value : JSON.stringify(canonicalJson(value)),
++  }));
++  const core = {
++    schemaVersion: QUERY_VARIANT_VERSION,
++    requirementId: String(requirementId || "provider-qualification-probe"),
++    providerId: contract.providerId,
++    queryKind: String(queryKind),
++    query,
++    filters: normalizedFilters,
++    protectedContext: {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []},
++    negativeContext: [...negativeContext],
++    documentedMaxQueryChars: contract.documentedMaxQueryChars,
++    effectiveMaxQueryChars: contract.effectiveMaxQueryChars,
++    contractHash: contractHash(contract),
++    cursor: cursor ?? null,
++  };
++  const canonicalKey = sha256(core);
++  const variant = {schemaVersion: QUERY_VARIANT_VERSION, variantId: canonicalKey.slice(0, 24), ...core, canonicalKey};
++  const errors = validateQueryVariant(variant).errors;
++  if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId: contract.providerId});
++  return variant;
++}
++
+ function normalizeProviderResult(providerId, result, contract, queryVariant, query, options = {}) {
+   const readPath = (object, pathName) => String(pathName || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
+   const sourceCandidates = result && typeof result === "object" ? readPath(result, contract.response.itemsPath) : null;
+@@ -1433,7 +1467,7 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
+   };
+ }
+ 
+-export async function searchProvider(providerId, query, options) {
++async function searchProviderInternal(providerId, query, options, {qualificationProbe = false} = {}) {
+   const client = clients[providerId];
+   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
+   const descriptor = sourceQueryDescriptor({
+@@ -1443,7 +1477,7 @@ export async function searchProvider(providerId, query, options) {
+     operation: options?.operation,
+     endpoint: options?.endpoint,
+   });
+-  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind);
++  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind, qualificationProbe);
+   const normalizedOptions = {
+     ...(options || {}),
+     queryKind: descriptor.queryKind,
+@@ -1455,11 +1489,11 @@ export async function searchProvider(providerId, query, options) {
+   };
+   // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
+   // are fixture seams and must never read or write a live-provider cache entry.
+-  const channelPolicy = providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
++  const channelPolicy = !qualificationProbe && providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
+   const channelRoot = fs.existsSync(path.join(process.cwd(), "build", "channel_project.json"));
+   const cacheIdentity = channelPolicy && channelRoot ? channelSearchIdentity(providerId, descriptor, normalizedOptions) : null;
+   const channelCached = cacheIdentity ? readChannelSearchCache({root: process.cwd(), identity: cacheIdentity, ...channelPolicy}) : {hit: false, result: null};
+-  const cacheFile = !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
++  const cacheFile = !qualificationProbe && !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
+   const cached = channelCached.hit ? channelCached.result : cacheFile ? readProviderCache(cacheFile) : null;
+   if (cached) {
+     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
+@@ -1483,6 +1517,47 @@ export async function searchProvider(providerId, query, options) {
+   return normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+ }
+ 
++export async function searchProvider(providerId, query, options) {
++  return searchProviderInternal(providerId, query, options, {qualificationProbe: false});
++}
++
++/** One-item, non-caching adapter probe for provider qualification only. */
++export async function searchProviderQualificationProbe({providerId, contract, env = process.env, requestDeadlineMs = 6500} = {}) {
++  if (!clients[providerId] || contract?.providerId !== providerId) {
++    const error = new Error(`qualification probe contract is unavailable for ${providerId}`);
++    error.code = "CAPABILITY_UNAVAILABLE";
++    throw error;
++  }
++  const registryFile = path.join(process.cwd(), "build", "config", "provider_registry.json");
++  const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
++  if (registry.providers?.find(row => row.id === providerId)?.enabled !== true) {
++    const error = new Error(`provider ${providerId} is not enabled for qualification`);
++    error.code = "CAPABILITY_UNAVAILABLE";
++    throw error;
++  }
++  const current = loadProviderContract(process.cwd(), providerId);
++  if (contractHash(current) !== contractHash(contract)) {
++    const error = new Error("qualification probe contract does not match the checked-in provider contract");
++    error.code = "SCHEMA_MISMATCH";
++    throw error;
++  }
++  const queryKind = providerId === "brandfetch" ? "domain" : undefined;
++  const query = queryKind === "domain" ? "example.com" : "qualification probe";
++  const mediaType = contract.filters?.supported?.includes("mediaType")
++    ? contract.query?.acceptedMediaKinds?.includes("image") ? "image" : contract.query?.acceptedMediaKinds?.[0]
++    : undefined;
++  return searchProviderInternal(providerId, query, {
++    env,
++    queryKind,
++    mediaType,
++    limit: 1,
++    requestDeadlineMs,
++    item: {id: "provider-qualification-probe", name: "provider qualification probe", mediaType},
++    requirementId: "provider-qualification-probe",
++    disableProviderCache: true,
++  }, {qualificationProbe: true});
++}
++
+ /** Stable per-provider executable identity for S12 completed-job reuse. */
+ export function providerAdapterFingerprint(providerId) {
+   const client = clients[providerId];
+diff --git a/build/tools/provider_probe.mjs b/build/tools/provider_probe.mjs
+new file mode 100644
+index 0000000..bd037a2
+--- /dev/null
++++ b/build/tools/provider_probe.mjs
+@@ -0,0 +1,374 @@
++#!/usr/bin/env node
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {contractHash, sha256} from "./lib/provider_contracts.mjs";
++import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
++import {loadEnv} from "./lib/env.mjs";
++import {searchProviderQualificationProbe} from "./lib/provider_clients.mjs";
++import {withFetchLimit} from "./lib/http.mjs";
++
++const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const RECEIPT_SCHEMA_VERSION = "1.0.0";
++const MAX_RESPONSE_BYTES = 256 * 1024;
++const SAFE_ID = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
++const MEDIA_PROVIDER_TIERS = new Set(["historical-api", "open-media-api", "stock-api", "logo-api", "youtube-transformative", "geodata-api", "fixture"]);
++const TRANSIENT_ERRORS = new Set(["AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "QUOTA_EXHAUSTED"]);
++const ERROR_CODES = new Set([
++  "SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE",
++  "PROVIDER_SHAPE_ERROR", "UNKNOWN_RIGHTS", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "NO_COVERAGE",
++  "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "RENDER_FAILURE", "QA_FAILURE", "STALE_CHECKPOINT",
++]);
++
++const AUTH = Object.freeze({
++  wikimedia: {key: "WIKIMEDIA_ACCESS_TOKEN", header: "authorization", prefix: "Bearer "},
++  europeana: {key: "EUROPEANA_API_KEY", header: "x-api-key"},
++  smithsonian: {key: "DATA_GOV_API_KEY", query: "api_key"},
++  nara: {key: "NARA_API_KEY", header: "x-api-key"},
++  dpla: {key: "DPLA_API_KEY", query: "api_key"},
++  pexels: {key: "PEXELS_API_KEY", header: "authorization"},
++  pixabay: {key: "PIXABAY_API_KEY", query: "key"},
++  unsplash: {key: "UNSPLASH_ACCESS_KEY", header: "authorization", prefix: "Client-ID "},
++  freesound: {key: "FREESOUND_API_KEY", header: "authorization", prefix: "Token "},
++  trove: {key: "TROVE_API_KEY", query: "key"},
++  "logo-dev": {key: "LOGODEV_SECRET_KEY", header: "authorization", prefix: "Bearer "},
++  brandfetch: {key: "BRANDFETCH_API_KEY", header: "authorization", prefix: "Bearer "},
++  klipy: {key: "KLIPY_API_KEY", query: "key"},
++});
++
++function canonical(value) {
++  if (Array.isArray(value)) return value.map(canonical);
++  if (!value || typeof value !== "object") return value;
++  return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
++}
++
++function safeEndpointLabel(endpoint) {
++  const raw = String(endpoint ?? "");
++  try {
++    const match = raw.match(/https?:\/\/[^\s,]+/i);
++    if (match) return new URL(match[0].replace(/[|}].*$/, "")).hostname.toLowerCase() || "provider-endpoint";
++  } catch { /* Deliberately fall through to a generic label. */ }
++  if (/fixture|local/i.test(raw)) return "local-fixture";
++  if (/yt-dlp|command/i.test(raw)) return "local-command";
++  return "provider-endpoint";
++}
++
++function safePaths(value, prefix = "", depth = 0, output = []) {
++  if (!value || typeof value !== "object" || depth > 3 || output.length >= 128) return output;
++  for (const key of Object.keys(value).sort()) {
++    if (!/^[A-Za-z0-9_$-]{1,80}$/.test(key)) continue;
++    const name = prefix ? `${prefix}.${key}` : key;
++    output.push(name);
++    if (output.length >= 128) break;
++    safePaths(value[key], name, depth + 1, output);
++  }
++  return output;
++}
++
++function atPath(value, pathValue) {
++  return String(pathValue || "").split(".").filter(Boolean).reduce((current, key) => current?.[key], value);
++}
++
++function contractItemArray(value, contract) {
++  const items = atPath(value, contract?.response?.itemsPath);
++  return Array.isArray(items) ? items : null;
++}
++
++function pathsPresent(items, declaredPaths) {
++  if (!Array.isArray(items) || !Array.isArray(declaredPaths)) return [];
++  return [...new Set(declaredPaths.filter(pathValue => items.some(item => atPath(item, pathValue) != null)))].sort();
++}
++
++function declaredLimits(contract) {
++  const integerOrNull = value => Number.isSafeInteger(value) && value > 0 ? value : null;
++  return {
++    documentedMaxQueryChars: integerOrNull(contract?.documentedMaxQueryChars),
++    effectiveMaxQueryChars: integerOrNull(contract?.effectiveMaxQueryChars),
++    engineSafetyCap: integerOrNull(contract?.engineSafetyCap),
++    pageSize: integerOrNull(contract?.pagination?.pageSize),
++    maxPageSize: integerOrNull(contract?.pagination?.maxPageSize),
++  };
++}
++
++function result({providerId, contract, probeType, request, response = null, errorCode = null, errorMessage = null, responseBytes = null, responseHashOverride = null}) {
++  const itemArray = response == null ? null : contractItemArray(response, contract);
++  let code = errorCode;
++  let message = errorMessage;
++  if (!code && !itemArray) {
++    code = "PROVIDER_SHAPE_ERROR";
++    message = "response did not contain the contract-declared item array";
++  }
++  const responseHash = responseHashOverride || (responseBytes != null
++    ? crypto.createHash("sha256").update(responseBytes).digest("hex")
++    : response == null ? null : sha256(canonical(response)));
++  const safeRequest = {
++    providerId,
++    method: String(request?.method || contract?.request?.method || "GET").toUpperCase(),
++    endpointLabel: safeEndpointLabel(request?.endpoint || contract?.request?.endpoint),
++    queryParameter: typeof contract?.query?.parameter === "string" ? contract.query.parameter : null,
++    queryValue: "[PROBE QUERY OMITTED]",
++    resultLimit: 1,
++  };
++  const receipt = {
++    schemaVersion: RECEIPT_SCHEMA_VERSION,
++    providerId,
++    probeType,
++    endpointLabel: safeRequest.endpointLabel,
++    contractHash: contractHash(contract),
++    requestHash: sha256(canonical(safeRequest)),
++    responseHash,
++    observedPaths: response == null ? [] : safePaths(response),
++    declaredLimits: declaredLimits(contract),
++    rightsEvidencePaths: pathsPresent(itemArray, contract?.rights?.evidencePaths),
++    technicalEvidencePaths: pathsPresent(itemArray, [
++      ...(contract?.technical?.mimePaths || []), ...(contract?.technical?.bytesPaths || []),
++      ...(contract?.technical?.dimensionPaths || []), ...(contract?.technical?.durationPaths || []),
++      ...(contract?.technical?.codecPaths || []), ...(contract?.technical?.frameRatePaths || []),
++      ...(contract?.technical?.colorSpacePaths || []), ...(contract?.technical?.audioChannelsPaths || []),
++    ]),
++    verdict: code ? (TRANSIENT_ERRORS.has(code) ? "DEFERRED" : "FAIL") : "PASS",
++    error: code ? {code, message: String(message || "probe failed").slice(0, 180)} : null,
++    recordedAt: new Date().toISOString(),
++  };
++  return redactPersistedSecrets(receipt, {root: ROOT});
++}
++
++/** Evaluate a normalized, already-acquired adapter fixture without network access. */
++export function runFixtureProbe({providerId, contract, fixture} = {}) {
++  if (!SAFE_ID.test(String(providerId || "")) || contract?.providerId !== providerId) throw new TypeError("providerId and matching contract are required");
++  if (!fixture || typeof fixture !== "object" || Array.isArray(fixture)) throw new TypeError("fixture must be an object");
++  if (fixture.error) {
++    const code = ERROR_CODES.has(String(fixture.error.code || "")) ? String(fixture.error.code) : "PROVIDER_SHAPE_ERROR";
++    const message = code === "CAPABILITY_UNAVAILABLE"
++      ? "normalized response fixture is unavailable for contract validation"
++      : safeErrorMessage(code);
++    return result({providerId, contract, probeType: "fixture", request: fixture.request, errorCode: code, errorMessage: message});
++  }
++  return result({providerId, contract, probeType: "fixture", request: fixture.request, response: fixture.response ?? fixture});
++}
++
++function safeErrorMessage(code) {
++  const messages = {
++    AUTH_UNAVAILABLE: "required provider credential is unavailable",
++    RATE_LIMIT: "provider deferred the qualification request",
++    QUOTA_EXHAUSTED: "provider quota is unavailable for qualification",
++    TRANSPORT_FAILURE: "provider request could not be completed",
++    PROVIDER_SHAPE_ERROR: "provider response did not match the declared shape",
++    CAPABILITY_UNAVAILABLE: "contract does not define a safe live probe request",
++  };
++  return messages[code] || "provider qualification probe failed";
++}
++
++function enabledMediaProviderIds(registry, contracts) {
++  const rows = (registry?.providers || []).filter(row => row?.enabled === true && MEDIA_PROVIDER_TIERS.has(row.tier));
++  const ids = rows.map(row => row.id);
++  if (ids.some(id => !SAFE_ID.test(String(id || ""))) || new Set(ids).size !== ids.length) throw new TypeError("provider registry has missing or duplicate enabled media provider IDs");
++  const missing = ids.filter(id => !contracts?.providers?.[id]?.contract);
++  if (missing.length) throw new Error(`enabled media providers lack contracts: ${missing.sort().join(", ")}`);
++  return ids.sort();
++}
++
++function liveRequestError(providerId, contract, env) {
++  const endpoint = String(contract?.request?.endpoint || "");
++  const method = String(contract?.request?.method || "").toUpperCase();
++  if (method !== "GET" || providerId === "fixture-local" || providerId === "youtube" || providerId === "usgs-3dep") return "CAPABILITY_UNAVAILABLE";
++  const endpointUrl = endpoint.match(/^https?:\/\/[^\s,]+/i)?.[0];
++  if (!endpointUrl) return "CAPABILITY_UNAVAILABLE";
++  let url;
++  try { url = new URL(endpointUrl); } catch { return "CAPABILITY_UNAVAILABLE"; }
++  if (url.username || url.password) return "CAPABILITY_UNAVAILABLE";
++
++  const auth = AUTH[providerId];
++  const authText = String(contract?.request?.authentication || "");
++  const authRequired = auth != null || !/(?:^|\b)(?:none|anonymous|public|keyless|no credential)(?:\b|$)/i.test(authText);
++  if (authRequired) {
++    if (!auth) return "CAPABILITY_UNAVAILABLE";
++    const secret = String(env?.[auth.key] || "").trim();
++    if (!secret || /^PENDING$/i.test(secret)) return "AUTH_UNAVAILABLE";
++    if (!auth.header && !auth.query) return "CAPABILITY_UNAVAILABLE";
++  }
++  return null;
++}
++
++async function readBoundedBody(response) {
++  if (!response.body) return Buffer.alloc(0);
++  const reader = response.body.getReader();
++  const chunks = [];
++  let size = 0;
++  const timeout = setTimeout(() => { void reader.cancel(); }, 3000);
++  try {
++    while (size < MAX_RESPONSE_BYTES) {
++      const {done, value} = await reader.read();
++      if (done) break;
++      const remaining = MAX_RESPONSE_BYTES - size;
++      const chunk = Buffer.from(value).subarray(0, remaining);
++      chunks.push(chunk);
++      size += chunk.length;
++      if (chunk.length < value.length) {
++        await reader.cancel();
++        const error = new Error("provider probe response exceeds the bounded hash size");
++        error.code = "PROBE_RESPONSE_TOO_LARGE";
++        throw error;
++      }
++    }
++    if (size >= MAX_RESPONSE_BYTES) {
++      await reader.cancel();
++      const error = new Error("provider probe response exceeds the bounded hash size");
++      error.code = "PROBE_RESPONSE_TOO_LARGE";
++      throw error;
++    }
++  } catch (error) {
++    if (error?.code) throw error;
++    const timeoutError = new Error("provider probe response read timed out");
++    timeoutError.code = "PROBE_RESPONSE_TIMEOUT";
++    throw timeoutError;
++  } finally { clearTimeout(timeout); reader.releaseLock(); }
++  return Buffer.concat(chunks, size);
++}
++
++function clampProviderResultLimit(url, options, method) {
++  const actualMethod = String(options.method || "GET").toUpperCase();
++  if (actualMethod !== String(method || "GET").toUpperCase()) {
++    const error = new Error("provider adapter request method differs from the declared probe contract");
++    error.code = "PROBE_METHOD_MISMATCH";
++    throw error;
++  }
++  const parsed = new URL(url);
++  const limitNames = new Set(["srlimit", "c", "rows", "page_size", "per_page", "limit", "count", "n", "num", "pagesize", "pageSize"]);
++  for (const key of parsed.searchParams.keys()) {
++    if (!limitNames.has(key)) continue;
++    const current = Number(parsed.searchParams.get(key));
++    if (Number.isFinite(current) && current > 1) parsed.searchParams.set(key, "1");
++  }
++  return {url: parsed.toString(), options: {...options, redirect: "error"}};
++}
++
++/** Make one bounded adapter request. Unsupported request shapes and absent auth defer safely. */
++export async function runLiveProbe({providerId, contract, env = process.env} = {}) {
++  if (!SAFE_ID.test(String(providerId || "")) || contract?.providerId !== providerId) throw new TypeError("providerId and matching contract are required");
++  const preflightError = liveRequestError(providerId, contract, env || {});
++  if (preflightError) return result({providerId, contract, probeType: "live", request: contract.request, errorCode: preflightError, errorMessage: safeErrorMessage(preflightError)});
++  const requestDescriptor = {method: contract.request.method, endpoint: contract.request.endpoint};
++  let responseBytes = null;
++  let responseStatus = null;
++  try {
++    const adapterResult = await withFetchLimit({
++      maxRequests: 1,
++      onRequest: (url, options) => clampProviderResultLimit(url, options, contract.request.method),
++      onResponse: async response => {
++        responseStatus = response.status;
++        responseBytes = await readBoundedBody(response);
++      },
++    }, () => searchProviderQualificationProbe({providerId, contract, env, requestDeadlineMs: 6500}));
++    return result({
++      providerId,
++      contract,
++      probeType: "live",
++      request: requestDescriptor,
++      response: adapterResult,
++      responseHashOverride: responseBytes == null ? null : crypto.createHash("sha256").update(responseBytes).digest("hex"),
++    });
++  } catch (error) {
++    const status = Number(responseStatus || error?.status || 0);
++    const explicitCode = String(error?.code || "");
++    const code = status === 401 || status === 403 || explicitCode === "AUTH_UNAVAILABLE" ? "AUTH_UNAVAILABLE"
++      : status === 429 || explicitCode === "RATE_LIMIT" ? "RATE_LIMIT"
++        : ["PROBE_REQUEST_LIMIT_REACHED", "PROBE_RESPONSE_TOO_LARGE", "PROBE_RESPONSE_TIMEOUT", "PROBE_METHOD_MISMATCH"].includes(explicitCode) ? "CAPABILITY_UNAVAILABLE"
++          : ["PROVIDER_SHAPE_ERROR", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(explicitCode) ? explicitCode
++            : status >= 500 || explicitCode === "TRANSPORT_FAILURE" ? "TRANSPORT_FAILURE"
++              : "PROVIDER_SHAPE_ERROR";
++    let observedResponse = null;
++    if (responseBytes != null) {
++      try { observedResponse = JSON.parse(responseBytes.toString("utf8")); }
++      catch { observedResponse = null; }
++    }
++    return result({
++      providerId,
++      contract,
++      probeType: "live",
++      request: requestDescriptor,
++      response: observedResponse,
++      responseHashOverride: responseBytes == null ? null : crypto.createHash("sha256").update(responseBytes).digest("hex"),
++      errorCode: code,
++      errorMessage: safeErrorMessage(code),
++    });
++  }
++}
++
++function validateReceipt(receipt) {
++  const required = ["schemaVersion", "providerId", "probeType", "endpointLabel", "contractHash", "requestHash", "responseHash", "observedPaths", "declaredLimits", "rightsEvidencePaths", "technicalEvidencePaths", "verdict", "error", "recordedAt"];
++  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) throw new TypeError("receipt must be an object");
++  if (required.some(key => !Object.hasOwn(receipt, key)) || Object.keys(receipt).some(key => !required.includes(key))) throw new TypeError("receipt has missing or additional fields");
++  if (receipt.schemaVersion !== RECEIPT_SCHEMA_VERSION || !SAFE_ID.test(receipt.providerId) || !["fixture", "live"].includes(receipt.probeType)) throw new TypeError("receipt identity is invalid");
++  if (!/^[a-f0-9]{64}$/.test(receipt.contractHash) || !/^[a-f0-9]{64}$/.test(receipt.requestHash) || !(receipt.responseHash === null || /^[a-f0-9]{64}$/.test(receipt.responseHash))) throw new TypeError("receipt hashes are invalid");
++  const pathListValid = value => Array.isArray(value) && value.length <= 128 && value.every(item => typeof item === "string" && item.length <= 320 && /^[A-Za-z0-9_$-]+(?:\.[A-Za-z0-9_$-]+)*$/.test(item)) && new Set(value).size === value.length;
++  if (!pathListValid(receipt.observedPaths) || !pathListValid(receipt.rightsEvidencePaths) || !pathListValid(receipt.technicalEvidencePaths)) throw new TypeError("receipt observations are invalid");
++  const limitKeys = ["documentedMaxQueryChars", "effectiveMaxQueryChars", "engineSafetyCap", "pageSize", "maxPageSize"];
++  if (!receipt.declaredLimits || typeof receipt.declaredLimits !== "object" || Array.isArray(receipt.declaredLimits) || JSON.stringify(Object.keys(receipt.declaredLimits).sort()) !== JSON.stringify([...limitKeys].sort())) throw new TypeError("receipt limits are invalid");
++  if (limitKeys.some(key => receipt.declaredLimits[key] !== null && (!Number.isSafeInteger(receipt.declaredLimits[key]) || receipt.declaredLimits[key] < 1))) throw new TypeError("receipt limit values are invalid");
++  if (typeof receipt.endpointLabel !== "string" || receipt.endpointLabel.length > 120 || !/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(receipt.endpointLabel)) throw new TypeError("receipt endpoint label is invalid");
++  if (!["PASS", "FAIL", "DEFERRED"].includes(receipt.verdict)) throw new TypeError("receipt verdict is invalid");
++  if (receipt.error !== null && (!receipt.error || !ERROR_CODES.has(receipt.error.code) || typeof receipt.error.message !== "string" || receipt.error.message.length < 1 || receipt.error.message.length > 180 || Object.keys(receipt.error).some(key => !["code", "message"].includes(key)))) throw new TypeError("receipt error is invalid");
++  if ((receipt.verdict === "PASS") !== (receipt.error === null)) throw new TypeError("receipt verdict and error disagree");
++  if (!Number.isFinite(Date.parse(receipt.recordedAt))) throw new TypeError("receipt timestamp is invalid");
++  if (JSON.stringify(redactPersistedSecrets(receipt, {root: ROOT})) !== JSON.stringify(receipt)) throw new TypeError("receipt contains secret-shaped data");
++  return receipt;
++}
++
++/** Persist one secret-safe receipt under this order's receipts directory. */
++export function writeProviderQualificationReceipt({root = ROOT, receipt} = {}) {
++  validateReceipt(receipt);
++  const base = path.resolve(root, "plan", "orders", "W287", "receipts");
++  fs.mkdirSync(base, {recursive: true});
++  const file = path.join(base, `${receipt.providerId}.${receipt.probeType}.receipt.json`);
++  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
++  const safe = redactPersistedSecrets(receipt, {root});
++  fs.writeFileSync(temp, `${JSON.stringify(safe, null, 2)}\n`, {flag: "wx"});
++  try { fs.renameSync(temp, file); }
++  catch (error) { try { fs.rmSync(temp, {force: true}); } catch { /* Best effort cleanup. */ } throw error; }
++  return file;
++}
++
++async function runLiveMatrix() {
++  const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
++  const contracts = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_contracts.json"), "utf8"));
++  const env = {...loadEnv(ROOT), ...process.env};
++  for (const providerId of enabledMediaProviderIds(registry, contracts)) {
++    const contract = contracts.providers[providerId]?.contract;
++    const receipt = await runLiveProbe({providerId, contract, env});
++    writeProviderQualificationReceipt({root: ROOT, receipt});
++    process.stdout.write(`${providerId}\t${receipt.verdict}\t${receipt.error?.code || "OK"}\n`);
++  }
++}
++
++async function runFixtureMatrix() {
++  const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
++  const contracts = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_contracts.json"), "utf8"));
++  for (const providerId of enabledMediaProviderIds(registry, contracts)) {
++    const contract = contracts.providers[providerId]?.contract;
++    const fixtureFile = path.join(ROOT, "build", "tools", "fixtures", "provider-probes", `${providerId}.json`);
++    let fixture = null;
++    if (fs.existsSync(fixtureFile)) {
++      try { fixture = JSON.parse(fs.readFileSync(fixtureFile, "utf8")); }
++      catch { fixture = null; }
++    }
++    const hasResponseBody = fixture && typeof fixture === "object" && !Array.isArray(fixture)
++      && fixture.provider === providerId && Object.hasOwn(fixture, "response");
++    const receipt = hasResponseBody
++      ? runFixtureProbe({providerId, contract, fixture})
++      : runFixtureProbe({providerId, contract, fixture: {error: {code: "CAPABILITY_UNAVAILABLE"}}});
++    writeProviderQualificationReceipt({root: ROOT, receipt});
++    process.stdout.write(`${providerId}\t${receipt.verdict}\t${receipt.error?.code || "OK"}\n`);
++  }
++}
++
++if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  if (process.argv.includes("--live")) {
++    await runLiveMatrix();
++  } else if (process.argv.includes("--fixtures")) {
++    await runFixtureMatrix();
++  } else {
++    process.stdout.write("Usage: node build/tools/provider_probe.mjs --fixtures | --live (Director environment only)\n");
++  }
++}
+diff --git a/build/tools/test_provider_probe_receipt.mjs b/build/tools/test_provider_probe_receipt.mjs
+new file mode 100644
+index 0000000..abc9fd3
+--- /dev/null
++++ b/build/tools/test_provider_probe_receipt.mjs
+@@ -0,0 +1,119 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {runFixtureProbe, runLiveProbe, writeProviderQualificationReceipt} from "./provider_probe.mjs";
++import {loadProviderContract} from "./lib/provider_contracts.mjs";
++import {searchProvider} from "./lib/provider_clients.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const contract = loadProviderContract(root, "fixture-local");
++const schema = JSON.parse(fs.readFileSync(path.join(root, "build/schemas/ProviderQualificationReceiptV1.schema.json"), "utf8"));
++const sha256Pattern = /^[a-f0-9]{64}$/;
++
++const fixture = JSON.parse(fs.readFileSync(path.join(root, "build/tools/fixtures/provider-probes/fixture-local.json"), "utf8"));
++const pass = runFixtureProbe({providerId: "fixture-local", contract, fixture});
++assert.equal(pass.verdict, "PASS");
++assert.equal(pass.error, null);
++assert.deepEqual(pass.rightsEvidencePaths, ["rightsEvidence"]);
++assert.deepEqual(pass.technicalEvidencePaths, ["technicalEvidence.bytes", "technicalEvidence.mimeType"]);
++assert.ok(pass.observedPaths.includes("candidates.0.providerItemId"));
++assert.ok(sha256Pattern.test(pass.requestHash));
++assert.ok(sha256Pattern.test(pass.responseHash));
++
++const repeat = runFixtureProbe({providerId: "fixture-local", contract, fixture});
++assert.equal(pass.requestHash, repeat.requestHash, "request hash must be deterministic");
++assert.equal(pass.responseHash, repeat.responseHash, "response hash must be deterministic");
++
++const fixtureError = runFixtureProbe({
++  providerId: "fixture-local",
++  contract,
++  fixture: {error: {code: "TRANSPORT_FAILURE", message: "url=https://private.example body=private api_key=fixture-secret"}},
++});
++assert.equal(fixtureError.verdict, "DEFERRED");
++assert.equal(fixtureError.error.code, "TRANSPORT_FAILURE");
++assert.ok(!JSON.stringify(fixtureError).includes("private.example"));
++assert.ok(!JSON.stringify(fixtureError).includes("fixture-secret"));
++
++const broken = runFixtureProbe({providerId: "fixture-local", contract, fixture: {response: {unexpected: [{api_key: "must-not-persist", sourceUrl: "https://private.example/?token=secret", body: "private body"}]}}});
++assert.equal(broken.verdict, "FAIL");
++assert.equal(broken.error.code, "PROVIDER_SHAPE_ERROR");
++const encodedBroken = JSON.stringify(broken);
++assert.ok(!encodedBroken.includes("must-not-persist"));
++assert.ok(!encodedBroken.includes("private.example"));
++assert.ok(!encodedBroken.includes("private body"));
++
++const priorFetch = globalThis.fetch;
++globalThis.fetch = async () => { throw new Error("auth-deferred probe must not send a request"); };
++let authDeferred;
++try {
++  authDeferred = await runLiveProbe({
++    providerId: "europeana",
++    contract: loadProviderContract(root, "europeana"),
++    env: {},
++  });
++} finally { globalThis.fetch = priorFetch; }
++assert.equal(authDeferred.verdict, "DEFERRED");
++assert.equal(authDeferred.error.code, "AUTH_UNAVAILABLE");
++assert.equal(authDeferred.responseHash, null);
++
++let liveCalls = 0;
++const previousLiveFetch = globalThis.fetch;
++globalThis.fetch = async (url, options) => {
++  liveCalls++;
++  const parsed = new URL(url);
++  assert.equal(parsed.hostname, "archive.org");
++  assert.equal(parsed.searchParams.get("rows"), "1", "live probe must request one result");
++  assert.equal(options.method || "GET", "GET");
++  assert.equal(options.redirect, "error", "live probe must not follow an uncounted redirect");
++  return new Response(JSON.stringify({response: {numFound: 0, docs: []}}), {
++    status: 200,
++    headers: {"content-type": "application/json"},
++  });
++};
++let livePass;
++try {
++  livePass = await runLiveProbe({providerId: "internet-archive", contract: loadProviderContract(root, "internet-archive"), env: {}});
++} finally { globalThis.fetch = previousLiveFetch; }
++assert.equal(livePass.verdict, "PASS");
++assert.equal(livePass.error, null);
++assert.equal(liveCalls, 1, "live probe must make at most one provider request");
++assert.ok(sha256Pattern.test(livePass.responseHash));
++assert.ok(livePass.observedPaths.includes("candidates"));
++await assert.rejects(
++  () => searchProvider("internet-archive", "ordinary production query", {env: {}}),
++  error => error.code === "CAPABILITY_UNAVAILABLE",
++  "ordinary provider search must remain blocked while its route is unqualified",
++);
++
++const poisoned = {
++  ...pass,
++  providerId: "fixture-local",
++  responseHash: crypto.createHash("sha256").update("safe").digest("hex"),
++  endpointLabel: "fixture-local",
++  observedPaths: [...pass.observedPaths],
++};
++const secretLeaked = {...poisoned, error: {code: "PROVIDER_SHAPE_ERROR", message: "api_key=live-secret-value"}, verdict: "FAIL"};
++const scratchRoot = path.join(root, "build", "tmp");
++fs.mkdirSync(scratchRoot, {recursive: true});
++const receiptRoot = fs.mkdtempSync(path.join(scratchRoot, "w287-provider-probe-"));
++try {
++  assert.throws(() => writeProviderQualificationReceipt({root: receiptRoot, receipt: secretLeaked}), /secret-shaped/);
++  const target = writeProviderQualificationReceipt({root: receiptRoot, receipt: pass});
++  assert.ok(target.endsWith(path.join("receipts", "fixture-local.fixture.receipt.json")));
++  const saved = JSON.parse(fs.readFileSync(target, "utf8"));
++  assert.deepEqual(saved, pass);
++} finally {
++  fs.rmSync(receiptRoot, {recursive: true, force: true});
++}
++
++assert.equal(schema.additionalProperties, false);
++assert.deepEqual(schema.required, ["schemaVersion", "providerId", "probeType", "endpointLabel", "contractHash", "requestHash", "responseHash", "observedPaths", "declaredLimits", "rightsEvidencePaths", "technicalEvidencePaths", "verdict", "error", "recordedAt"]);
++assert.equal(pass.declaredLimits.documentedMaxQueryChars, null, "receipt must not invent undocumented query limits");
++assert.equal(pass.declaredLimits.effectiveMaxQueryChars, null, "receipt must not invent unsupported effective limits");
++assert.equal(pass.declaredLimits.pageSize, contract.pagination.pageSize, "receipt retains only the declared page size");
++assert.equal(pass.declaredLimits.maxPageSize, null, "receipt must retain null for an undeclared maximum");
++
++console.log("test_provider_probe_receipt: PASS");
+diff --git a/plan/orders/W287/receipts/brandfetch.fixture.receipt.json b/plan/orders/W287/receipts/brandfetch.fixture.receipt.json
+new file mode 100644
+index 0000000..6cbe7e2
+--- /dev/null
++++ b/plan/orders/W287/receipts/brandfetch.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "brandfetch",
++  "probeType": "fixture",
++  "endpointLabel": "api.brandfetch.io",
++  "contractHash": "abc1864ed7a8c525a908f98f11bb21b65bc6bce7fc4a666c53d509271d069f21",
++  "requestHash": "d7cf0fa48fdeb56fe26f3510700ea182f79690460f1c1786f47a643067a3c258",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 253,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.284Z"
++}
+diff --git a/plan/orders/W287/receipts/commons-agency.fixture.receipt.json b/plan/orders/W287/receipts/commons-agency.fixture.receipt.json
+new file mode 100644
+index 0000000..4e9543d
+--- /dev/null
++++ b/plan/orders/W287/receipts/commons-agency.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "commons-agency",
++  "probeType": "fixture",
++  "endpointLabel": "commons.wikimedia.org",
++  "contractHash": "b33f379b44a10592d574ccb5a5e58c49c1071156a0405b21b63aadc68ef90fe9",
++  "requestHash": "2641a59653408b4a57c98f5c6764c049e9230f3966f00ae3a2acaaefd81b4ecb",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 50,
++    "maxPageSize": 50
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.289Z"
++}
+diff --git a/plan/orders/W287/receipts/dpla.fixture.receipt.json b/plan/orders/W287/receipts/dpla.fixture.receipt.json
+new file mode 100644
+index 0000000..743d796
+--- /dev/null
++++ b/plan/orders/W287/receipts/dpla.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "dpla",
++  "probeType": "fixture",
++  "endpointLabel": "api.dp.la",
++  "contractHash": "a075ee1477f2f86786de69e4d16840980a6a7c28cb0c2c031e7450e4e688aa9d",
++  "requestHash": "f49f0f04bb4f65101966537263407aaed869268ad9af4da102f3b43d0d9da45d",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.293Z"
++}
+diff --git a/plan/orders/W287/receipts/europeana.fixture.receipt.json b/plan/orders/W287/receipts/europeana.fixture.receipt.json
+new file mode 100644
+index 0000000..78b54fa
+--- /dev/null
++++ b/plan/orders/W287/receipts/europeana.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "europeana",
++  "probeType": "fixture",
++  "endpointLabel": "api.europeana.eu",
++  "contractHash": "eee467711b5064f9ddb4401b5e2a010b89039cdf0b422196783b800c853f9261",
++  "requestHash": "5e811febb103aef6609b3aa8fabd69107182ab5d965ef36bc469176e722f3aa1",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.296Z"
++}
+diff --git a/plan/orders/W287/receipts/fixture-local.fixture.receipt.json b/plan/orders/W287/receipts/fixture-local.fixture.receipt.json
+new file mode 100644
+index 0000000..efe3150
+--- /dev/null
++++ b/plan/orders/W287/receipts/fixture-local.fixture.receipt.json
+@@ -0,0 +1,36 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "fixture-local",
++  "probeType": "fixture",
++  "endpointLabel": "local-fixture",
++  "contractHash": "dd5e3a5d2875d77675304a1dd0901419a707ee523de3808c650253ab77c16390",
++  "requestHash": "0e4ee62757448155ab26a907c1bb14f2df6e2206d4e9e8affeb784ccdcb1cadc",
++  "responseHash": "cfa032b647990c3d23fc8a3c83946f4545c1d68f0b7018749fd3b709f4d7a882",
++  "observedPaths": [
++    "candidates",
++    "candidates.0",
++    "candidates.0.providerItemId",
++    "candidates.0.rightsEvidence",
++    "candidates.0.technicalEvidence",
++    "candidates.0.technicalEvidence.bytes",
++    "candidates.0.technicalEvidence.mimeType",
++    "totalAvailable"
++  ],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 50,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [
++    "rightsEvidence"
++  ],
++  "technicalEvidencePaths": [
++    "technicalEvidence.bytes",
++    "technicalEvidence.mimeType"
++  ],
++  "verdict": "PASS",
++  "error": null,
++  "recordedAt": "2026-10-02T22:51:09.299Z"
++}
+diff --git a/plan/orders/W287/receipts/freesound.fixture.receipt.json b/plan/orders/W287/receipts/freesound.fixture.receipt.json
+new file mode 100644
+index 0000000..8f02d0c
+--- /dev/null
++++ b/plan/orders/W287/receipts/freesound.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "freesound",
++  "probeType": "fixture",
++  "endpointLabel": "freesound.org",
++  "contractHash": "15afeec736d9e76ebcaf7a03659f633df652d72ba2cd5679d9908bd5b9506e77",
++  "requestHash": "ad5118365a47cd0d5c385e8af8c3be851a9ef4ee30701eb2e23c8ae19c20f013",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 150,
++    "maxPageSize": 150
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.302Z"
++}
+diff --git a/plan/orders/W287/receipts/internet-archive.fixture.receipt.json b/plan/orders/W287/receipts/internet-archive.fixture.receipt.json
+new file mode 100644
+index 0000000..3d7c091
+--- /dev/null
++++ b/plan/orders/W287/receipts/internet-archive.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "internet-archive",
++  "probeType": "fixture",
++  "endpointLabel": "archive.org",
++  "contractHash": "ed2d97ae45982fa708949bb755082a47f0c5832d904a057b82f838b265da20ad",
++  "requestHash": "6baa7c2635468b2866e2ba999df53ef13639425cd440f67cc56d0e36c789d440",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.305Z"
++}
+diff --git a/plan/orders/W287/receipts/klipy.fixture.receipt.json b/plan/orders/W287/receipts/klipy.fixture.receipt.json
+new file mode 100644
+index 0000000..1e2a607
+--- /dev/null
++++ b/plan/orders/W287/receipts/klipy.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "klipy",
++  "probeType": "fixture",
++  "endpointLabel": "api.klipy.com",
++  "contractHash": "2c0d3d32a94c3a8a905e0a891019a6fb33bbeabeeb5bcc6190db64e7075541c9",
++  "requestHash": "dfe25be3efe9dea617e18ed66e230538d9b8f018b48af5c4b48040c213dc56b9",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.308Z"
++}
+diff --git a/plan/orders/W287/receipts/loc.fixture.receipt.json b/plan/orders/W287/receipts/loc.fixture.receipt.json
+new file mode 100644
+index 0000000..b950491
+--- /dev/null
++++ b/plan/orders/W287/receipts/loc.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "loc",
++  "probeType": "fixture",
++  "endpointLabel": "www.loc.gov",
++  "contractHash": "81134b218a77ac908bd3bbbade6a77eacad56a748bc7b039f125770a78ac2b1c",
++  "requestHash": "80187e4e90b8b90610eb87d72e2ab622ed74c4ada080081788e60d9e12d2f4d6",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 100,
++    "maxPageSize": 100
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.311Z"
++}
+diff --git a/plan/orders/W287/receipts/logo-dev.fixture.receipt.json b/plan/orders/W287/receipts/logo-dev.fixture.receipt.json
+new file mode 100644
+index 0000000..2f539a8
+--- /dev/null
++++ b/plan/orders/W287/receipts/logo-dev.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "logo-dev",
++  "probeType": "fixture",
++  "endpointLabel": "api.logo.dev",
++  "contractHash": "0c37c80191770e104f746b9d10301943f8b9182d4242207d1cdc5869a8777319",
++  "requestHash": "560933854f38679dd18baf8dc7ef33dfcba1f1d660c18c1ed1bebb21be91b865",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 253,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.314Z"
++}
+diff --git a/plan/orders/W287/receipts/nara.fixture.receipt.json b/plan/orders/W287/receipts/nara.fixture.receipt.json
+new file mode 100644
+index 0000000..2c5e6c2
+--- /dev/null
++++ b/plan/orders/W287/receipts/nara.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "nara",
++  "probeType": "fixture",
++  "endpointLabel": "catalog.archives.gov",
++  "contractHash": "52be7c1594bf61eabd0ac13561df8470182be2706f4811936365c040c5dc60e2",
++  "requestHash": "1e59087f14dd61657d273faad4092bb11fe9b70b3993e8eec17f6cbeed4c1338",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.317Z"
++}
+diff --git a/plan/orders/W287/receipts/nasa-3d.fixture.receipt.json b/plan/orders/W287/receipts/nasa-3d.fixture.receipt.json
+new file mode 100644
+index 0000000..14f56b8
+--- /dev/null
++++ b/plan/orders/W287/receipts/nasa-3d.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "nasa-3d",
++  "probeType": "fixture",
++  "endpointLabel": "api.github.com",
++  "contractHash": "9b98e3c273432c027bb86ac3e03ad5e2d76d4fefd37971ad339fd8cb6052410c",
++  "requestHash": "7b8eff19a14f2cb93838eb83466cc0aa02979e70b4bfec1c0a13110b1a6225c1",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 64,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.323Z"
++}
+diff --git a/plan/orders/W287/receipts/nasa-svs.fixture.receipt.json b/plan/orders/W287/receipts/nasa-svs.fixture.receipt.json
+new file mode 100644
+index 0000000..548d11d
+--- /dev/null
++++ b/plan/orders/W287/receipts/nasa-svs.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "nasa-svs",
++  "probeType": "fixture",
++  "endpointLabel": "svs.gsfc.nasa.gov",
++  "contractHash": "570f82446f7560b26a69b90f068fa82aa80df82aff0859005c42ad776961f111",
++  "requestHash": "e1a302f5df62b9f190230428a1f43d3c41327b873968c8a9e4ffbaefc4ba91fc",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 50,
++    "maxPageSize": 50
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.326Z"
++}
+diff --git a/plan/orders/W287/receipts/nasa.fixture.receipt.json b/plan/orders/W287/receipts/nasa.fixture.receipt.json
+new file mode 100644
+index 0000000..e6863c3
+--- /dev/null
++++ b/plan/orders/W287/receipts/nasa.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "nasa",
++  "probeType": "fixture",
++  "endpointLabel": "images-api.nasa.gov",
++  "contractHash": "036f08791984529b8ef8ba1b5081f0ec1964b267a82f9e128c7d2da2954769a1",
++  "requestHash": "1ff9a6cebde1e10701246e843568206c639b9843dff8943afa335e3e3dec4040",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.319Z"
++}
+diff --git a/plan/orders/W287/receipts/noaa-photo.fixture.receipt.json b/plan/orders/W287/receipts/noaa-photo.fixture.receipt.json
+new file mode 100644
+index 0000000..e0be531
+--- /dev/null
++++ b/plan/orders/W287/receipts/noaa-photo.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "noaa-photo",
++  "probeType": "fixture",
++  "endpointLabel": "www.photolib.noaa.gov",
++  "contractHash": "f3ce95df239d0bb05a0e034597e5c7e5d4833a81fdd161f88f7bae835e8a1c43",
++  "requestHash": "2ed8c7ad4556e06e33c444812589741eb182bede2d169d3aa1c283903c52f78f",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.328Z"
++}
+diff --git a/plan/orders/W287/receipts/openverse.fixture.receipt.json b/plan/orders/W287/receipts/openverse.fixture.receipt.json
+new file mode 100644
+index 0000000..a91caeb
+--- /dev/null
++++ b/plan/orders/W287/receipts/openverse.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "openverse",
++  "probeType": "fixture",
++  "endpointLabel": "api.openverse.org",
++  "contractHash": "e26c2f95b012cc3a838fe85c0dc938d3ea78eb14d1e3380b6af62e094e7f064f",
++  "requestHash": "29b843ea26cfb522b86b1e33bb20d4d17af7717d0d5228c59080b4446eb05ad3",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 20,
++    "maxPageSize": 20
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.331Z"
++}
+diff --git a/plan/orders/W287/receipts/pexels.fixture.receipt.json b/plan/orders/W287/receipts/pexels.fixture.receipt.json
+new file mode 100644
+index 0000000..2ec3d92
+--- /dev/null
++++ b/plan/orders/W287/receipts/pexels.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "pexels",
++  "probeType": "fixture",
++  "endpointLabel": "api.pexels.com",
++  "contractHash": "3f87b697415b2b55569d87a6a38d428588f1d56963a42f9478e6b76a6743c7df",
++  "requestHash": "adff922b898e70f2c7dfa8b587a512298adc635dbe48b835501e854310159363",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 80,
++    "maxPageSize": 80
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.334Z"
++}
+diff --git a/plan/orders/W287/receipts/pixabay.fixture.receipt.json b/plan/orders/W287/receipts/pixabay.fixture.receipt.json
+new file mode 100644
+index 0000000..5f0360f
+--- /dev/null
++++ b/plan/orders/W287/receipts/pixabay.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "pixabay",
++  "probeType": "fixture",
++  "endpointLabel": "pixabay.com",
++  "contractHash": "94843fffaa29cf8e13ffa6575bf3c30a1579436977ba0660d76144435c7ef7d4",
++  "requestHash": "0804e8b8f9ba1ce569b3d3db46f8bf893e251e3d2aa12a98efbbad891d9dc8e6",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 50,
++    "maxPageSize": 50
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.337Z"
++}
+diff --git a/plan/orders/W287/receipts/polyhaven.fixture.receipt.json b/plan/orders/W287/receipts/polyhaven.fixture.receipt.json
+new file mode 100644
+index 0000000..3984829
+--- /dev/null
++++ b/plan/orders/W287/receipts/polyhaven.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "polyhaven",
++  "probeType": "fixture",
++  "endpointLabel": "api.polyhaven.com",
++  "contractHash": "c7f0d515607357477a00d79e8e719a5648522dbb9768dcd3b0a2be30b44b0d8d",
++  "requestHash": "0adee65742d68c1c7fde025b2ebdae75f35e80f7a119bde4a10b2f93da0a964d",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 48,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.340Z"
++}
+diff --git a/plan/orders/W287/receipts/smithsonian.fixture.receipt.json b/plan/orders/W287/receipts/smithsonian.fixture.receipt.json
+new file mode 100644
+index 0000000..a6c8453
+--- /dev/null
++++ b/plan/orders/W287/receipts/smithsonian.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "smithsonian",
++  "probeType": "fixture",
++  "endpointLabel": "api.si.edu",
++  "contractHash": "f4e1dbe62cb8e86860f2999bf9fb0f8635d97ea857b4fb5cbf98201e786f137d",
++  "requestHash": "9dd1a9f1cf1b1bcda8d4eab5f6bbb5ee41d9196bc7bcb8ba775daa965b182d04",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.343Z"
++}
+diff --git a/plan/orders/W287/receipts/unsplash.fixture.receipt.json b/plan/orders/W287/receipts/unsplash.fixture.receipt.json
+new file mode 100644
+index 0000000..669c8a7
+--- /dev/null
++++ b/plan/orders/W287/receipts/unsplash.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "unsplash",
++  "probeType": "fixture",
++  "endpointLabel": "api.unsplash.com",
++  "contractHash": "e7099fc08dae86a1005a142b5d12adbb50b3500a7abc37ee5d4efa74574e7653",
++  "requestHash": "c84d72559f08f712cd8106dcbee9c607438f6b47e8ca55bb49a3cb3fdc2c4403",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 30,
++    "maxPageSize": 30
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.345Z"
++}
+diff --git a/plan/orders/W287/receipts/usgs-3dep.fixture.receipt.json b/plan/orders/W287/receipts/usgs-3dep.fixture.receipt.json
+new file mode 100644
+index 0000000..cd2f52b
+--- /dev/null
++++ b/plan/orders/W287/receipts/usgs-3dep.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "usgs-3dep",
++  "probeType": "fixture",
++  "endpointLabel": "api.water.usgs.gov",
++  "contractHash": "65b8a9410808098ef17892ef015a77268bd045eb41c19e201e2d27bfa8b1c8a9",
++  "requestHash": "6059bcd81cd026af1f37bf7166d748e6f1b3d09b8dccd337aaa99f4391633c6b",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.350Z"
++}
+diff --git a/plan/orders/W287/receipts/usgs.fixture.receipt.json b/plan/orders/W287/receipts/usgs.fixture.receipt.json
+new file mode 100644
+index 0000000..a76ce93
+--- /dev/null
++++ b/plan/orders/W287/receipts/usgs.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "usgs",
++  "probeType": "fixture",
++  "endpointLabel": "www.sciencebase.gov",
++  "contractHash": "2c515a853abf8abdf8ad656bf85efacf191730c3c4d6067dce2e6a289e6dc635",
++  "requestHash": "95cce58ed9b9cb1364a741b779fefa8e00b7eea8b1ca27b2e47b1d1271edb281",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 10,
++    "maxPageSize": 10
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.348Z"
++}
+diff --git a/plan/orders/W287/receipts/wikimedia.fixture.receipt.json b/plan/orders/W287/receipts/wikimedia.fixture.receipt.json
+new file mode 100644
+index 0000000..a437937
+--- /dev/null
++++ b/plan/orders/W287/receipts/wikimedia.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "wikimedia",
++  "probeType": "fixture",
++  "endpointLabel": "commons.wikimedia.org",
++  "contractHash": "3d49dd3f2db5e1faa0a0aaa4edd444633fb8a7801048b13c634acb698c4cce31",
++  "requestHash": "66ea5f434339c2a999130f00ed5b6c27fb9bf253e6c7a9df2e6d3410b684b878",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 96,
++    "pageSize": 50,
++    "maxPageSize": 50
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.353Z"
++}
+diff --git a/plan/orders/W287/receipts/youtube.fixture.receipt.json b/plan/orders/W287/receipts/youtube.fixture.receipt.json
+new file mode 100644
+index 0000000..e78efcb
+--- /dev/null
++++ b/plan/orders/W287/receipts/youtube.fixture.receipt.json
+@@ -0,0 +1,25 @@
++{
++  "schemaVersion": "1.0.0",
++  "providerId": "youtube",
++  "probeType": "fixture",
++  "endpointLabel": "local-command",
++  "contractHash": "584cb79711ddbfc5f7dff0fd6165993d4ddda5afef5dc5ab1633719f4b37ec6b",
++  "requestHash": "7ce21600b1856522f47fa87a50cc28246c755923225c91fa8a308323af38b579",
++  "responseHash": null,
++  "observedPaths": [],
++  "declaredLimits": {
++    "documentedMaxQueryChars": null,
++    "effectiveMaxQueryChars": null,
++    "engineSafetyCap": 80,
++    "pageSize": 10,
++    "maxPageSize": null
++  },
++  "rightsEvidencePaths": [],
++  "technicalEvidencePaths": [],
++  "verdict": "FAIL",
++  "error": {
++    "code": "CAPABILITY_UNAVAILABLE",
++    "message": "normalized response fixture is unavailable for contract validation"
++  },
++  "recordedAt": "2026-10-02T22:51:09.355Z"
++}

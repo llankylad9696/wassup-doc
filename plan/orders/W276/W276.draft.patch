@@ -1,0 +1,2861 @@
+diff --git a/build/config/treatment_registry.json b/build/config/treatment_registry.json
+index c30e04d..dfcca84 100644
+--- a/build/config/treatment_registry.json
++++ b/build/config/treatment_registry.json
+@@ -96,7 +96,14 @@
+       "qaProfile": "still-motion-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "video",
+@@ -120,7 +127,14 @@
+       "qaProfile": "video-v1",
+       "costClass": "medium",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "designed-scene",
+@@ -146,7 +160,14 @@
+       "qaProfile": "designed-scene-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "evidence-card",
+@@ -178,7 +199,14 @@
+       "qaProfile": "evidence-card-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "callout",
+@@ -348,7 +376,14 @@
+       "qaProfile": "annotation-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "chart",
+@@ -418,7 +453,14 @@
+       "qaProfile": "chart-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "stat-callout",
+@@ -615,7 +657,14 @@
+       "qaProfile": "stat-callout-v1",
+       "costClass": "zero",
+       "hardwareClass": "light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "comparison",
+@@ -722,7 +771,14 @@
+       "qaProfile": "comparison-v1",
+       "costClass": "zero",
+       "hardwareClass": "light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "diagram",
+@@ -817,7 +873,14 @@
+       "qaProfile": "diagram-v1",
+       "costClass": "zero",
+       "hardwareClass": "light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "map-locator",
+@@ -901,7 +964,14 @@
+       "qaProfile": "map-v1",
+       "costClass": "medium",
+       "hardwareClass": "webgl-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "map-route",
+@@ -998,7 +1068,14 @@
+       "qaProfile": "map-v1",
+       "costClass": "medium",
+       "hardwareClass": "webgl-light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "map-choropleth",
+@@ -1104,7 +1181,14 @@
+       "hold": {
+         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
+         "since": "2026-09-23"
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "globe-corridor",
+@@ -1230,7 +1314,14 @@
+       "qaProfile": "globe-v1",
+       "costClass": "medium",
+       "hardwareClass": "webgl-light",
+-      "enabledByDefault": false
++      "enabledByDefault": false,
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "atmosphere",
+@@ -1287,7 +1378,14 @@
+       "qaProfile": "atmosphere-v1",
+       "costClass": "zero",
+       "hardwareClass": "light",
+-      "enabledByDefault": true
++      "enabledByDefault": true,
++      "enabled": true,
++      "status": "enabled",
++      "statusReason": "LEGACY_ENABLED_UNQUALIFIED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "tracked-annotation",
+@@ -1343,7 +1441,14 @@
+       "hold": {
+         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
+         "since": "2026-09-23"
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "object-3d",
+@@ -1459,7 +1564,14 @@
+       "hold": {
+         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
+         "since": "2026-09-23"
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "W258_VISUAL_REVIEW_HOLD",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "hw-arrow",
+@@ -1585,7 +1697,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "hw-box-label",
+@@ -1711,7 +1830,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "hw-callout-circle",
+@@ -1837,7 +1963,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "outline-draw",
+@@ -1979,7 +2112,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "vox-annotate",
+@@ -2105,7 +2245,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "hw-path-text",
+@@ -2247,7 +2394,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "yt-circle-pointer",
+@@ -2373,7 +2527,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "freeze-frame-dressing",
+@@ -2499,7 +2660,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.22,
+         "maxPerEpisode": 8
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "camera-rig-depth-stack",
+@@ -2626,7 +2794,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "parallax-zoom",
+@@ -2753,7 +2928,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "parallax-unzoom",
+@@ -2880,7 +3062,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "push-in",
+@@ -2994,7 +3183,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "pull-back-reveal",
+@@ -3108,7 +3304,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "rack-focus",
+@@ -3259,7 +3462,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "camera-dolly-zoom",
+@@ -3391,7 +3601,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 5
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "decline-chart",
+@@ -3558,7 +3775,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "count-up",
+@@ -3726,7 +3950,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "number-wheel",
+@@ -3894,7 +4125,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "split-flap-board",
+@@ -4066,7 +4304,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "mk-line-graph",
+@@ -4233,7 +4478,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "animated-bar-chart",
+@@ -4405,7 +4657,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "nyt-graph",
+@@ -4572,7 +4831,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "bar-chart-race",
+@@ -4800,7 +5066,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "comparison-split",
+@@ -4972,7 +5245,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "before-after-wipe",
+@@ -5192,7 +5472,14 @@
+         "maxPerSection": 3,
+         "maxEpisodeShare": 0.18,
+         "maxPerEpisode": 6
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "us-map-flow",
+@@ -5341,7 +5628,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.14,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "us-map",
+@@ -5480,7 +5774,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.14,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "marker-highlight",
+@@ -5606,7 +5907,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.14,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "strikethrough-replace",
+@@ -5737,7 +6045,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.14,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "grain-overlay",
+@@ -5826,7 +6141,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.1,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "warm-grain",
+@@ -5915,7 +6237,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.1,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "vignette",
+@@ -6004,7 +6333,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.1,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "grade-split-reveal",
+@@ -6137,7 +6473,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.1,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "pan-stations",
+@@ -6267,7 +6610,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "scroll-camera-story",
+@@ -6395,7 +6745,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "titlecard-calm",
+@@ -6484,7 +6841,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "vignelli",
+@@ -6573,7 +6937,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "swiss-grid",
+@@ -6662,7 +7033,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "lt-side-rule",
+@@ -6751,7 +7129,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "lt-accent-underline",
+@@ -6840,7 +7225,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.12,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "cut-the-curve",
+@@ -6994,7 +7386,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "match-cut",
+@@ -7146,7 +7545,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "text-match-cut",
+@@ -7300,7 +7706,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "directional-wipe",
+@@ -7453,7 +7866,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "fade-through",
+@@ -7605,7 +8025,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     },
+     {
+       "id": "light-sweep-pass",
+@@ -7761,7 +8188,14 @@
+         "maxPerSection": 2,
+         "maxEpisodeShare": 0.08,
+         "maxPerEpisode": 4
+-      }
++      },
++      "enabled": false,
++      "status": "blocked",
++      "statusReason": "LEGACY_DISABLED",
++      "qualificationRefs": [],
++      "requiredDataKinds": null,
++      "rendererDependencies": null,
++      "fallbackTreatmentIds": []
+     }
+   ]
+ }
+diff --git a/build/schemas/CapabilitySnapshotV1.schema.json b/build/schemas/CapabilitySnapshotV1.schema.json
+new file mode 100644
+index 0000000..5830e1f
+--- /dev/null
++++ b/build/schemas/CapabilitySnapshotV1.schema.json
+@@ -0,0 +1,278 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "CapabilitySnapshotV1",
++  "title": "CapabilitySnapshotV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schemaVersion",
++    "registryHash",
++    "snapshotHash",
++    "engineCommit",
++    "treatments"
++  ],
++  "properties": {
++    "schemaVersion": {
++      "const": "CapabilitySnapshotV1"
++    },
++    "registryHash": {
++      "$ref": "#/$defs/hash"
++    },
++    "snapshotHash": {
++      "$ref": "#/$defs/hash"
++    },
++    "engineCommit": {
++      "$ref": "#/$defs/commit"
++    },
++    "treatments": {
++      "type": "array",
++      "minItems": 1,
++      "items": {
++        "$ref": "#/$defs/treatmentEntry"
++      }
++    }
++  },
++  "$defs": {
++    "hash": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}$"
++    },
++    "commit": {
++      "type": "string",
++      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
++    },
++    "status": {
++      "type": "string",
++      "enum": ["enabled", "qualified", "blocked", "deprecated"]
++    },
++    "rendererDependency": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["rendererId", "manifestHash"],
++      "properties": {
++        "rendererId": {
++          "type": "string",
++          "minLength": 1
++        },
++        "manifestHash": {
++          "$ref": "#/$defs/hash"
++        }
++      }
++    },
++    "blockReason": {
++      "type": "string",
++      "enum": [
++        "REGISTRY_BLOCKED",
++        "REGISTRY_DEPRECATED",
++        "QUALIFICATION_REQUIRED",
++        "DEPENDENCY_DECLARATION_UNKNOWN",
++        "QUALIFICATION_UNAVAILABLE",
++        "QUALIFICATION_INVALID",
++        "QUALIFICATION_FAILED",
++        "QUALIFICATION_STALE",
++        "RENDERER_UNAVAILABLE",
++        "RENDERER_MANIFEST_MISMATCH"
++      ]
++    },
++    "treatmentEntry": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "treatmentId",
++        "registryStatus",
++        "status",
++        "statusReason",
++        "enabled",
++        "executable",
++        "qualificationRefs",
++        "requiredDataKinds",
++        "rendererDependencies",
++        "fallbackTreatmentIds",
++        "blockReasons"
++      ],
++      "properties": {
++        "treatmentId": {
++          "type": "string",
++          "minLength": 1
++        },
++        "registryStatus": {
++          "$ref": "#/$defs/status"
++        },
++        "status": {
++          "$ref": "#/$defs/status"
++        },
++        "statusReason": {
++          "type": "string",
++          "minLength": 1
++        },
++        "enabled": {
++          "type": "boolean"
++        },
++        "executable": {
++          "type": "boolean"
++        },
++        "qualificationRefs": {
++          "type": "array",
++          "uniqueItems": true,
++          "items": {
++            "$ref": "#/$defs/hash"
++          }
++        },
++        "requiredDataKinds": {
++          "oneOf": [
++            {
++              "type": "null"
++            },
++            {
++              "type": "array",
++              "uniqueItems": true,
++              "items": {
++                "type": "string",
++                "minLength": 1
++              }
++            }
++          ]
++        },
++        "rendererDependencies": {
++          "oneOf": [
++            {
++              "type": "null"
++            },
++            {
++              "type": "array",
++              "items": {
++                "$ref": "#/$defs/rendererDependency"
++              }
++            }
++          ]
++        },
++        "fallbackTreatmentIds": {
++          "type": "array",
++          "uniqueItems": true,
++          "items": {
++            "type": "string",
++            "minLength": 1
++          }
++        },
++        "blockReasons": {
++          "type": "array",
++          "uniqueItems": true,
++          "items": {
++            "$ref": "#/$defs/blockReason"
++          }
++        }
++      },
++      "allOf": [
++        {
++          "if": {
++            "properties": {
++              "registryStatus": {
++                "const": "enabled"
++              }
++            },
++            "required": ["registryStatus"]
++          },
++          "then": {
++            "properties": {
++              "status": {
++                "const": "enabled"
++              },
++              "enabled": {
++                "const": true
++              },
++              "executable": {
++                "const": false
++              }
++            }
++          }
++        },
++        {
++          "if": {
++            "properties": {
++              "registryStatus": {
++                "const": "blocked"
++              }
++            },
++            "required": ["registryStatus"]
++          },
++          "then": {
++            "properties": {
++              "status": {
++                "const": "blocked"
++              },
++              "enabled": {
++                "const": false
++              },
++              "executable": {
++                "const": false
++              }
++            }
++          }
++        },
++        {
++          "if": {
++            "properties": {
++              "registryStatus": {
++                "const": "deprecated"
++              }
++            },
++            "required": ["registryStatus"]
++          },
++          "then": {
++            "properties": {
++              "status": {
++                "const": "deprecated"
++              },
++              "enabled": {
++                "const": false
++              },
++              "executable": {
++                "const": false
++              }
++            }
++          }
++        },
++        {
++          "if": {
++            "properties": {
++              "registryStatus": {
++                "const": "qualified"
++              }
++            },
++            "required": ["registryStatus"]
++          },
++          "then": {
++            "oneOf": [
++              {
++                "properties": {
++                  "status": {
++                    "const": "qualified"
++                  },
++                  "enabled": {
++                    "const": true
++                  },
++                  "executable": {
++                    "const": true
++                  }
++                }
++              },
++              {
++                "properties": {
++                  "status": {
++                    "const": "blocked"
++                  },
++                  "enabled": {
++                    "const": true
++                  },
++                  "executable": {
++                    "const": false
++                  }
++                }
++              }
++            ]
++          }
++        }
++      ]
++    }
++  }
++}
+diff --git a/build/schemas/TreatmentQualificationV1.schema.json b/build/schemas/TreatmentQualificationV1.schema.json
+new file mode 100644
+index 0000000..af0df65
+--- /dev/null
++++ b/build/schemas/TreatmentQualificationV1.schema.json
+@@ -0,0 +1,178 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "TreatmentQualificationV1",
++  "title": "TreatmentQualificationV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schemaVersion",
++    "treatmentId",
++    "registryHash",
++    "engineCommit",
++    "fixtureId",
++    "inputManifestHash",
++    "renderHash",
++    "outputProbe",
++    "timingChecks",
++    "dataFidelityChecks",
++    "visualReview",
++    "performanceMetrics",
++    "knownLimitations",
++    "verdict",
++    "qualifiedAt"
++  ],
++  "properties": {
++    "schemaVersion": {
++      "const": "TreatmentQualificationV1"
++    },
++    "treatmentId": {
++      "type": "string",
++      "minLength": 1
++    },
++    "registryHash": {
++      "$ref": "#/$defs/hash"
++    },
++    "engineCommit": {
++      "$ref": "#/$defs/commit"
++    },
++    "fixtureId": {
++      "type": "string",
++      "minLength": 1
++    },
++    "inputManifestHash": {
++      "$ref": "#/$defs/hash"
++    },
++    "renderHash": {
++      "$ref": "#/$defs/hash"
++    },
++    "outputProbe": {
++      "$ref": "#/$defs/outputProbe"
++    },
++    "timingChecks": {
++      "$ref": "#/$defs/check"
++    },
++    "dataFidelityChecks": {
++      "$ref": "#/$defs/check"
++    },
++    "visualReview": {
++      "$ref": "#/$defs/check"
++    },
++    "performanceMetrics": {
++      "$ref": "#/$defs/performanceMetrics"
++    },
++    "knownLimitations": {
++      "type": "array",
++      "items": {
++        "type": "string"
++      }
++    },
++    "verdict": {
++      "type": "string",
++      "enum": ["PASS", "FAIL"]
++    },
++    "qualifiedAt": {
++      "type": "string",
++      "format": "date-time",
++      "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?Z$"
++    }
++  },
++  "$defs": {
++    "hash": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}$"
++    },
++    "commit": {
++      "type": "string",
++      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
++    },
++    "evidenceRefs": {
++      "type": "array",
++      "minItems": 1,
++      "uniqueItems": true,
++      "items": {
++        "$ref": "#/$defs/hash"
++      }
++    },
++    "check": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["passed", "evidenceRefs"],
++      "properties": {
++        "passed": {
++          "type": "boolean"
++        },
++        "evidenceRefs": {
++          "$ref": "#/$defs/evidenceRefs"
++        }
++      }
++    },
++    "outputProbe": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "passed",
++        "evidenceRefs",
++        "deliveryProfileHash",
++        "width",
++        "height",
++        "durationMs",
++        "frameRate",
++        "videoCodec",
++        "pixelFormat"
++      ],
++      "properties": {
++        "passed": {
++          "type": "boolean"
++        },
++        "evidenceRefs": {
++          "$ref": "#/$defs/evidenceRefs"
++        },
++        "deliveryProfileHash": {
++          "$ref": "#/$defs/hash"
++        },
++        "width": {
++          "type": "integer",
++          "minimum": 1
++        },
++        "height": {
++          "type": "integer",
++          "minimum": 1
++        },
++        "durationMs": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "frameRate": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "videoCodec": {
++          "type": "string",
++          "minLength": 1
++        },
++        "pixelFormat": {
++          "type": "string",
++          "minLength": 1
++        }
++      }
++    },
++    "performanceMetrics": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["renderWallTimeMs", "peakMemoryBytes", "evidenceRefs"],
++      "properties": {
++        "renderWallTimeMs": {
++          "type": "number",
++          "minimum": 0
++        },
++        "peakMemoryBytes": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "evidenceRefs": {
++          "$ref": "#/$defs/evidenceRefs"
++        }
++      }
++    }
++  }
++}
+diff --git a/build/tools/lib/capability_registry.mjs b/build/tools/lib/capability_registry.mjs
+new file mode 100644
+index 0000000..5bedbad
+--- /dev/null
++++ b/build/tools/lib/capability_registry.mjs
+@@ -0,0 +1,541 @@
++import crypto from "node:crypto";
++import { TextDecoder } from "node:util";
++
++export const CAPABILITY_STATUSES = Object.freeze(["enabled", "qualified", "blocked", "deprecated"]);
++
++const HASH_RE = /^[a-f0-9]{64}$/;
++const COMMIT_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
++const STATUS_SET = new Set(CAPABILITY_STATUSES);
++const BLOCK_REASONS = Object.freeze([
++  "REGISTRY_BLOCKED", "REGISTRY_DEPRECATED", "QUALIFICATION_REQUIRED", "DEPENDENCY_DECLARATION_UNKNOWN",
++  "QUALIFICATION_UNAVAILABLE", "QUALIFICATION_INVALID", "QUALIFICATION_FAILED", "QUALIFICATION_STALE",
++  "RENDERER_UNAVAILABLE", "RENDERER_MANIFEST_MISMATCH",
++]);
++const CONTEXT_KEYS = ["registry", "engineCommit", "rendererManifests", "resolveArtifact"];
++const SNAPSHOT_KEYS = ["schemaVersion", "registryHash", "snapshotHash", "engineCommit", "treatments"];
++const ENTRY_KEYS = [
++  "treatmentId", "registryStatus", "status", "statusReason", "enabled", "executable", "qualificationRefs",
++  "requiredDataKinds", "rendererDependencies", "fallbackTreatmentIds", "blockReasons",
++];
++const QUALIFICATION_KEYS = [
++  "schemaVersion", "treatmentId", "registryHash", "engineCommit", "fixtureId", "inputManifestHash",
++  "renderHash", "outputProbe", "timingChecks", "dataFidelityChecks", "visualReview", "performanceMetrics",
++  "knownLimitations", "verdict", "qualifiedAt",
++];
++const OUTPUT_PROBE_KEYS = [
++  "passed", "evidenceRefs", "deliveryProfileHash", "width", "height", "durationMs", "frameRate", "videoCodec", "pixelFormat",
++];
++const CHECK_KEYS = ["passed", "evidenceRefs"];
++const PERFORMANCE_KEYS = ["renderWallTimeMs", "peakMemoryBytes", "evidenceRefs"];
++const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
++const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
++const plain = value => isObject(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
++const lexical = (left, right) => left < right ? -1 : left > right ? 1 : 0;
++const field = (path, name) => path + "." + name;
++const item = (path, index) => path + "[" + index + "]";
++
++function fail(code, path, message, blockReason) {
++  const error = new Error(code + " at " + path + ": " + message);
++  error.code = code;
++  error.path = path;
++  if (blockReason) error.blockReason = blockReason;
++  throw error;
++}
++
++function exactKeys(value, allowed, path) {
++  for (const key of Object.keys(value)) if (!allowed.includes(key)) fail("SCHEMA_MISMATCH", field(path, key), "unexpected property");
++}
++
++function required(value, fields, path) {
++  for (const name of fields) if (!own(value, name)) fail("MISSING_FIELD", field(path, name), "required field is missing");
++}
++
++function text(value, path) {
++  if (typeof value !== "string" || value.trim().length === 0) fail("SCHEMA_MISMATCH", path, "must be a non-empty string");
++}
++
++function hash(value, path) {
++  if (typeof value !== "string" || !HASH_RE.test(value)) fail("SCHEMA_MISMATCH", path, "must be a lowercase SHA-256 hash");
++}
++
++function commit(value, path) {
++  if (typeof value !== "string" || !COMMIT_RE.test(value)) fail("SCHEMA_MISMATCH", path, "must be a lowercase 40- or 64-character commit hash");
++}
++
++function bool(value, path) {
++  if (typeof value !== "boolean") fail("SCHEMA_MISMATCH", path, "must be a boolean");
++}
++
++function numberAtLeast(value, path, min, exclusive = false) {
++  if (typeof value !== "number" || !Number.isFinite(value) || (exclusive ? value <= min : value < min)) {
++    fail("SCHEMA_MISMATCH", path, exclusive ? "must be greater than " + min : "must be at least " + min);
++  }
++}
++
++function integerAtLeast(value, path, min) {
++  if (!Number.isInteger(value) || value < min) fail("SCHEMA_MISMATCH", path, "must be an integer of at least " + min);
++}
++
++function strings(value, path, { unique = false, minItems = 0, hashes = false } = {}) {
++  if (!Array.isArray(value)) fail("SCHEMA_MISMATCH", path, "must be an array");
++  if (value.length < minItems) fail("SCHEMA_MISMATCH", path, "must contain at least " + minItems + " item(s)");
++  const seen = new Set();
++  for (let index = 0; index < value.length; index++) {
++    const current = value[index];
++    if (hashes) hash(current, item(path, index));
++    else text(current, item(path, index));
++    if (unique && seen.has(current)) fail("SCHEMA_MISMATCH", item(path, index), "duplicate array item");
++    seen.add(current);
++  }
++}
++
++function stringArray(value, path) {
++  if (!Array.isArray(value)) fail("SCHEMA_MISMATCH", path, "must be an array");
++  for (let index = 0; index < value.length; index++) {
++    if (typeof value[index] !== "string") fail("SCHEMA_MISMATCH", item(path, index), "must be a string");
++  }
++}
++
++function checkJson(value, path = "$", ancestors = new Set()) {
++  if (value === null || typeof value === "string" || typeof value === "boolean") return;
++  if (typeof value === "number") {
++    if (!Number.isFinite(value)) fail("SCHEMA_MISMATCH", path, "non-finite numbers are not JSON values");
++    return;
++  }
++  if (typeof value !== "object") fail("SCHEMA_MISMATCH", path, "value is not JSON-serializable");
++  if (ancestors.has(value)) fail("SCHEMA_MISMATCH", path, "cyclic values are not JSON-serializable");
++  ancestors.add(value);
++  if (Array.isArray(value)) {
++    for (let index = 0; index < value.length; index++) {
++      if (!own(value, index)) fail("SCHEMA_MISMATCH", item(path, index), "sparse arrays are not JSON values");
++      checkJson(value[index], item(path, index), ancestors);
++    }
++  } else {
++    if (!plain(value)) fail("SCHEMA_MISMATCH", path, "only plain objects are JSON values");
++    for (const key of Object.keys(value)) checkJson(value[key], field(path, key), ancestors);
++  }
++  ancestors.delete(value);
++}
++
++function canonical(value) {
++  checkJson(value);
++  function encode(current) {
++    if (current === null || typeof current !== "object") return JSON.stringify(current);
++    if (Array.isArray(current)) return "[" + current.map(encode).join(",") + "]";
++    return "{" + Object.keys(current).sort().map(key => JSON.stringify(key) + ":" + encode(current[key])).join(",") + "}";
++  }
++  return encode(value);
++}
++
++const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
++const canonicalHash = value => sha256(Buffer.from(canonical(value), "utf8"));
++
++function registryRows(registry) {
++  if (!plain(registry)) fail("SCHEMA_MISMATCH", "$", "registry must be a plain object");
++  if (!own(registry, "schemaVersion")) fail("MISSING_FIELD", "$.schemaVersion", "required field is missing");
++  if (registry.schemaVersion !== 1) fail("SCHEMA_MISMATCH", "$.schemaVersion", "must equal 1");
++  if (!own(registry, "treatments")) fail("MISSING_FIELD", "$.treatments", "required field is missing");
++  if (Array.isArray(registry.treatments)) {
++    if (!registry.treatments.length) fail("SCHEMA_MISMATCH", "$.treatments", "must not be empty");
++    return registry.treatments.map((record, index) => ({ record, path: item("$.treatments", index), key: null }));
++  }
++  if (plain(registry.treatments)) {
++    const keys = Object.keys(registry.treatments).sort();
++    if (!keys.length) fail("SCHEMA_MISMATCH", "$.treatments", "must not be empty");
++    return keys.map(key => ({ record: registry.treatments[key], path: field("$.treatments", key), key }));
++  }
++  fail("SCHEMA_MISMATCH", "$.treatments", "must be an array or keyed object");
++}
++
++function validateDependency(value, path) {
++  if (!plain(value)) fail("SCHEMA_MISMATCH", path, "must be an object");
++  required(value, ["rendererId", "manifestHash"], path);
++  exactKeys(value, ["rendererId", "manifestHash"], path);
++  text(value.rendererId, field(path, "rendererId"));
++  hash(value.manifestHash, field(path, "manifestHash"));
++}
++
++function registryProjection(registry) {
++  const copy = structuredClone(registry);
++  delete copy.registryHash;
++  const rows = Array.isArray(copy.treatments)
++    ? copy.treatments
++    : Object.keys(copy.treatments).map(key => copy.treatments[key]);
++  for (const record of rows) for (const name of ["status", "statusReason", "enabled", "qualificationRefs"]) delete record[name];
++  return copy;
++}
++
++function inspectRegistry(registry, checkDeclaredHash = true) {
++  const rows = registryRows(registry);
++  if (own(registry, "registryHash")) hash(registry.registryHash, "$.registryHash");
++
++  // First validate every record's structure; then apply cross-field and graph rules.
++  for (const row of rows) {
++    const record = row.record;
++    const path = row.path;
++    if (!plain(record)) fail("SCHEMA_MISMATCH", path, "treatment must be a plain object");
++    const fields = ["id", "enabled", "status", "statusReason", "qualificationRefs", "requiredDataKinds", "rendererDependencies", "fallbackTreatmentIds"];
++    required(record, fields, path);
++    text(record.id, field(path, "id"));
++    bool(record.enabled, field(path, "enabled"));
++    if (typeof record.status !== "string" || !STATUS_SET.has(record.status)) fail("SCHEMA_MISMATCH", field(path, "status"), "unknown capability status");
++    text(record.statusReason, field(path, "statusReason"));
++    strings(record.qualificationRefs, field(path, "qualificationRefs"), { unique: true, hashes: true });
++    if (record.requiredDataKinds !== null) strings(record.requiredDataKinds, field(path, "requiredDataKinds"), { unique: true });
++    if (record.rendererDependencies !== null) {
++      if (!Array.isArray(record.rendererDependencies)) fail("SCHEMA_MISMATCH", field(path, "rendererDependencies"), "must be null or an array");
++      record.rendererDependencies.forEach((dependency, index) => validateDependency(dependency, item(field(path, "rendererDependencies"), index)));
++    }
++    strings(record.fallbackTreatmentIds, field(path, "fallbackTreatmentIds"), { unique: true });
++    if (row.key !== null && record.id !== row.key) fail("SCHEMA_MISMATCH", field(path, "id"), "explicit id must match its treatment key");
++    checkJson(record, path);
++  }
++  checkJson(registry);
++
++  const idMap = new Map();
++  const treatmentRecords = rows.map(row => {
++    const id = row.key === null ? row.record.id : row.key;
++    if (idMap.has(id)) fail("SCHEMA_MISMATCH", field(row.path, "id"), "duplicate treatment id " + id);
++    const full = { ...row, id };
++    idMap.set(id, full);
++    return full;
++  }).sort((a, b) => lexical(a.id, b.id));
++
++  for (const row of treatmentRecords) {
++    const record = row.record;
++    const expectedEnabled = record.status === "enabled" || record.status === "qualified";
++    if (record.enabled !== expectedEnabled) fail("SCHEMA_MISMATCH", field(row.path, "enabled"), "contradicts registry status " + record.status);
++    if (record.rendererDependencies !== null) {
++      const seen = new Set();
++      for (let index = 0; index < record.rendererDependencies.length; index++) {
++        const rendererId = record.rendererDependencies[index].rendererId;
++        if (seen.has(rendererId)) fail("SCHEMA_MISMATCH", field(item(field(row.path, "rendererDependencies"), index), "rendererId"), "duplicate renderer id");
++        seen.add(rendererId);
++      }
++    }
++    if (record.status === "qualified") {
++      if (!record.qualificationRefs.length) fail("SCHEMA_MISMATCH", field(row.path, "qualificationRefs"), "qualified treatment requires qualification references");
++      if (record.requiredDataKinds === null) fail("SCHEMA_MISMATCH", field(row.path, "requiredDataKinds"), "qualified treatment requires a declared data-kind list");
++      if (record.rendererDependencies === null || record.rendererDependencies.length === 0) fail("SCHEMA_MISMATCH", field(row.path, "rendererDependencies"), "qualified treatment requires at least one renderer dependency");
++    }
++    for (let index = 0; index < record.fallbackTreatmentIds.length; index++) {
++      const fallback = record.fallbackTreatmentIds[index];
++      const path = item(field(row.path, "fallbackTreatmentIds"), index);
++      if (fallback === row.id) fail("SCHEMA_MISMATCH", path, "self fallback is not allowed");
++      if (!idMap.has(fallback)) fail("SCHEMA_MISMATCH", path, "unknown treatment id " + fallback);
++    }
++  }
++  const state = new Map();
++  function visit(row) {
++    const value = state.get(row.id) || 0;
++    if (value === 1) fail("SCHEMA_MISMATCH", field(row.path, "fallbackTreatmentIds"), "fallback graph contains a cycle");
++    if (value === 2) return;
++    state.set(row.id, 1);
++    for (const fallback of row.record.fallbackTreatmentIds) visit(idMap.get(fallback));
++    state.set(row.id, 2);
++  }
++  for (const row of treatmentRecords) visit(row);
++
++  const computedHash = canonicalHash(registryProjection(registry));
++  if (checkDeclaredHash && own(registry, "registryHash") && registry.registryHash !== computedHash) {
++    fail("SCHEMA_MISMATCH", "$.registryHash", "does not match the current registry definition");
++  }
++  return { treatmentRecords, computedHash };
++}
++
++export function validateTreatmentRegistry(registry) {
++  inspectRegistry(registry);
++}
++
++export function computeRegistryHash(registry) {
++  return inspectRegistry(registry).computedHash;
++}
++
++function validateContext(context) {
++  if (!plain(context)) fail("SCHEMA_MISMATCH", "$context", "context must be a plain object");
++  exactKeys(context, CONTEXT_KEYS, "$context");
++  required(context, CONTEXT_KEYS, "$context");
++  commit(context.engineCommit, "$context.engineCommit");
++  if (typeof context.resolveArtifact !== "function") fail("SCHEMA_MISMATCH", "$context.resolveArtifact", "must be a synchronous resolver function");
++  if (!plain(context.rendererManifests)) fail("SCHEMA_MISMATCH", "$context.rendererManifests", "must be a plain object");
++  for (const rendererId of Object.keys(context.rendererManifests).sort()) {
++    text(rendererId, field("$context.rendererManifests", rendererId));
++    const manifest = context.rendererManifests[rendererId];
++    if (!plain(manifest)) fail("SCHEMA_MISMATCH", field("$context.rendererManifests", rendererId), "must be an object");
++    required(manifest, ["manifestHash", "available"], field("$context.rendererManifests", rendererId));
++    exactKeys(manifest, ["manifestHash", "available"], field("$context.rendererManifests", rendererId));
++    hash(manifest.manifestHash, field(field("$context.rendererManifests", rendererId), "manifestHash"));
++    bool(manifest.available, field(field("$context.rendererManifests", rendererId), "available"));
++  }
++}
++
++function validateCalendarTimestamp(value, path) {
++  const match = typeof value === "string" && /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(value);
++  if (!match) fail("SCHEMA_MISMATCH", path, "must be a UTC RFC3339 timestamp ending in Z");
++  const year = Number(match[1]);
++  const month = Number(match[2]);
++  const day = Number(match[3]);
++  const hour = Number(match[4]);
++  const minute = Number(match[5]);
++  const second = Number(match[6]);
++  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
++  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] || 0;
++  if (month < 1 || month > 12 || day < 1 || day > monthDays || hour > 23 || minute > 59 || second > 59) {
++    fail("SCHEMA_MISMATCH", path, "must be a real calendar timestamp with no leap second");
++  }
++}
++
++function validateCheck(value, path) {
++  if (!plain(value)) fail("SCHEMA_MISMATCH", path, "must be an object");
++  required(value, CHECK_KEYS, path);
++  exactKeys(value, CHECK_KEYS, path);
++  bool(value.passed, field(path, "passed"));
++  strings(value.evidenceRefs, field(path, "evidenceRefs"), { unique: true, minItems: 1, hashes: true });
++}
++
++function qualificationReferences(value) {
++  const refs = [
++    [value.inputManifestHash, "$.inputManifestHash"],
++    [value.renderHash, "$.renderHash"],
++    [value.outputProbe.deliveryProfileHash, "$.outputProbe.deliveryProfileHash"],
++  ];
++  for (const [key, path] of [
++    ["outputProbe", "$.outputProbe"], ["timingChecks", "$.timingChecks"], ["dataFidelityChecks", "$.dataFidelityChecks"],
++    ["visualReview", "$.visualReview"], ["performanceMetrics", "$.performanceMetrics"],
++  ]) {
++    value[key].evidenceRefs.forEach((reference, index) => refs.push([reference, item(field(path, "evidenceRefs"), index)]));
++  }
++  return refs;
++}
++
++function validateQualificationShape(value) {
++  if (!plain(value)) fail("SCHEMA_MISMATCH", "$qualification", "must be a plain object");
++  required(value, QUALIFICATION_KEYS, "$qualification");
++  exactKeys(value, QUALIFICATION_KEYS, "$qualification");
++  if (value.schemaVersion !== "TreatmentQualificationV1") fail("SCHEMA_MISMATCH", "$.schemaVersion", "must equal TreatmentQualificationV1");
++  text(value.treatmentId, "$.treatmentId");
++  hash(value.registryHash, "$.registryHash");
++  commit(value.engineCommit, "$.engineCommit");
++  text(value.fixtureId, "$.fixtureId");
++  hash(value.inputManifestHash, "$.inputManifestHash");
++  hash(value.renderHash, "$.renderHash");
++
++  const probe = value.outputProbe;
++  if (!plain(probe)) fail("SCHEMA_MISMATCH", "$.outputProbe", "must be an object");
++  required(probe, OUTPUT_PROBE_KEYS, "$.outputProbe");
++  exactKeys(probe, OUTPUT_PROBE_KEYS, "$.outputProbe");
++  bool(probe.passed, "$.outputProbe.passed");
++  strings(probe.evidenceRefs, "$.outputProbe.evidenceRefs", { unique: true, minItems: 1, hashes: true });
++  hash(probe.deliveryProfileHash, "$.outputProbe.deliveryProfileHash");
++  integerAtLeast(probe.width, "$.outputProbe.width", 1);
++  integerAtLeast(probe.height, "$.outputProbe.height", 1);
++  numberAtLeast(probe.durationMs, "$.outputProbe.durationMs", 0, true);
++  numberAtLeast(probe.frameRate, "$.outputProbe.frameRate", 0, true);
++  text(probe.videoCodec, "$.outputProbe.videoCodec");
++  text(probe.pixelFormat, "$.outputProbe.pixelFormat");
++
++  validateCheck(value.timingChecks, "$.timingChecks");
++  validateCheck(value.dataFidelityChecks, "$.dataFidelityChecks");
++  validateCheck(value.visualReview, "$.visualReview");
++  const metrics = value.performanceMetrics;
++  if (!plain(metrics)) fail("SCHEMA_MISMATCH", "$.performanceMetrics", "must be an object");
++  required(metrics, PERFORMANCE_KEYS, "$.performanceMetrics");
++  exactKeys(metrics, PERFORMANCE_KEYS, "$.performanceMetrics");
++  numberAtLeast(metrics.renderWallTimeMs, "$.performanceMetrics.renderWallTimeMs", 0);
++  integerAtLeast(metrics.peakMemoryBytes, "$.performanceMetrics.peakMemoryBytes", 0);
++  strings(metrics.evidenceRefs, "$.performanceMetrics.evidenceRefs", { unique: true, minItems: 1, hashes: true });
++  stringArray(value.knownLimitations, "$.knownLimitations");
++  if (value.verdict !== "PASS" && value.verdict !== "FAIL") fail("SCHEMA_MISMATCH", "$.verdict", "must be PASS or FAIL");
++  validateCalendarTimestamp(value.qualifiedAt, "$.qualifiedAt");
++}
++
++function resolveArtifact(resolve, reference, path) {
++  let bytes;
++  try { bytes = resolve(reference); }
++  catch { fail("CAPABILITY_UNAVAILABLE", path, "artifact resolver could not read referenced bytes", "QUALIFICATION_UNAVAILABLE"); }
++  if (bytes === null || bytes === undefined || !(bytes instanceof Uint8Array)) {
++    fail("CAPABILITY_UNAVAILABLE", path, "referenced artifact is unavailable or unreadable", "QUALIFICATION_UNAVAILABLE");
++  }
++  if (sha256(bytes) !== reference) fail("SCHEMA_MISMATCH", path, "artifact bytes do not match their SHA-256 reference");
++  return bytes;
++}
++
++export function validateTreatmentQualification(value, options = {}) {
++  validateQualificationShape(value);
++  const { treatmentId, registryHash, engineCommit, resolveArtifact: resolver } = options;
++  text(treatmentId, "$options.treatmentId");
++  hash(registryHash, "$options.registryHash");
++  commit(engineCommit, "$options.engineCommit");
++  if (typeof resolver !== "function") fail("SCHEMA_MISMATCH", "$options.resolveArtifact", "must be a synchronous resolver function");
++  if (value.treatmentId !== treatmentId || value.registryHash !== registryHash || value.engineCommit !== engineCommit) {
++    fail("STALE_CHECKPOINT", "$qualification", "qualification identity does not match the current treatment, registry, or engine commit");
++  }
++  for (const [reference, path] of qualificationReferences(value)) resolveArtifact(resolver, reference, path);
++  if (value.verdict !== "PASS" || !value.outputProbe.passed || !value.timingChecks.passed || !value.dataFidelityChecks.passed || !value.visualReview.passed) {
++    fail("CAPABILITY_UNAVAILABLE", "$.verdict", "qualification verdict or a required check failed", "QUALIFICATION_FAILED");
++  }
++}
++
++function parseReceipt(bytes, path) {
++  try {
++    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
++    if (!plain(value)) fail("SCHEMA_MISMATCH", path, "qualification artifact must contain a JSON object");
++    return value;
++  } catch (error) {
++    if (error && error.code && error.path) throw error;
++    fail("SCHEMA_MISMATCH", path, "qualification artifact is not valid UTF-8 JSON");
++  }
++}
++
++function qualificationBlockReason(error) {
++  if (error.blockReason) return error.blockReason;
++  if (error.code === "STALE_CHECKPOINT") return "QUALIFICATION_STALE";
++  if (error.code === "SCHEMA_MISMATCH" || error.code === "MISSING_FIELD") return "QUALIFICATION_INVALID";
++  return "QUALIFICATION_UNAVAILABLE";
++}
++
++function sorted(value) {
++  return value === null ? null : [...value].sort(lexical);
++}
++
++function makeEntry(row, registryHash, context) {
++  const record = row.record;
++  let status = record.status;
++  let executable = false;
++  const reasons = new Set();
++  if (record.status === "enabled") {
++    reasons.add("QUALIFICATION_REQUIRED");
++    if (record.requiredDataKinds === null || record.rendererDependencies === null) reasons.add("DEPENDENCY_DECLARATION_UNKNOWN");
++  } else if (record.status === "blocked") reasons.add("REGISTRY_BLOCKED");
++  else if (record.status === "deprecated") reasons.add("REGISTRY_DEPRECATED");
++  else {
++    for (let index = 0; index < record.qualificationRefs.length; index++) {
++      const path = item(field(row.path, "qualificationRefs"), index);
++      try {
++        const bytes = resolveArtifact(context.resolveArtifact, record.qualificationRefs[index], path);
++        const receipt = parseReceipt(bytes, path);
++        validateTreatmentQualification(receipt, {
++          treatmentId: row.id, registryHash, engineCommit: context.engineCommit, resolveArtifact: context.resolveArtifact,
++        });
++      } catch (error) {
++        reasons.add(qualificationBlockReason(error));
++      }
++    }
++    for (const dependency of record.rendererDependencies) {
++      const manifest = context.rendererManifests[dependency.rendererId];
++      if (!manifest || manifest.available !== true) reasons.add("RENDERER_UNAVAILABLE");
++      else if (manifest.manifestHash !== dependency.manifestHash) reasons.add("RENDERER_MANIFEST_MISMATCH");
++    }
++    if (reasons.size) status = "blocked";
++    else executable = true;
++  }
++  return {
++    treatmentId: row.id,
++    registryStatus: record.status,
++    status,
++    statusReason: record.statusReason,
++    enabled: record.enabled,
++    executable,
++    qualificationRefs: sorted(record.qualificationRefs),
++    requiredDataKinds: sorted(record.requiredDataKinds),
++    rendererDependencies: record.rendererDependencies === null ? null : record.rendererDependencies
++      .map(dependency => ({ rendererId: dependency.rendererId, manifestHash: dependency.manifestHash }))
++      .sort((a, b) => lexical(a.rendererId, b.rendererId)),
++    fallbackTreatmentIds: [...record.fallbackTreatmentIds],
++    blockReasons: BLOCK_REASONS.filter(reason => reasons.has(reason)),
++  };
++}
++
++function snapshotHash(snapshot) {
++  const projection = structuredClone(snapshot);
++  delete projection.snapshotHash;
++  return canonicalHash(projection);
++}
++
++export function buildCapabilitySnapshot({ registry, engineCommit, rendererManifests, resolveArtifact } = {}) {
++  const context = { registry, engineCommit, rendererManifests, resolveArtifact };
++  validateContext(context);
++  const inspected = inspectRegistry(registry);
++  const treatments = inspected.treatmentRecords.map(row => makeEntry(row, inspected.computedHash, context));
++  const result = {
++    schemaVersion: "CapabilitySnapshotV1",
++    registryHash: inspected.computedHash,
++    snapshotHash: "",
++    engineCommit,
++    treatments,
++  };
++  result.snapshotHash = snapshotHash(result);
++  return result;
++}
++
++function validateSnapshotStructure(value) {
++  if (!plain(value)) fail("SCHEMA_MISMATCH", "$snapshot", "must be a plain object");
++  required(value, SNAPSHOT_KEYS, "$snapshot");
++  exactKeys(value, SNAPSHOT_KEYS, "$snapshot");
++  if (value.schemaVersion !== "CapabilitySnapshotV1") fail("SCHEMA_MISMATCH", "$.schemaVersion", "must equal CapabilitySnapshotV1");
++  hash(value.registryHash, "$.registryHash");
++  hash(value.snapshotHash, "$.snapshotHash");
++  commit(value.engineCommit, "$.engineCommit");
++  if (!Array.isArray(value.treatments)) fail("SCHEMA_MISMATCH", "$.treatments", "must be an array");
++  if (value.treatments.length === 0) fail("SCHEMA_MISMATCH", "$.treatments", "must not be empty");
++  const ids = new Set();
++  let previous = null;
++  for (let index = 0; index < value.treatments.length; index++) {
++    const entry = value.treatments[index];
++    const path = item("$.treatments", index);
++    if (!plain(entry)) fail("SCHEMA_MISMATCH", path, "must be an object");
++    required(entry, ENTRY_KEYS, path);
++    exactKeys(entry, ENTRY_KEYS, path);
++    text(entry.treatmentId, field(path, "treatmentId"));
++    if (ids.has(entry.treatmentId)) fail("SCHEMA_MISMATCH", field(path, "treatmentId"), "duplicate treatment id");
++    if (previous !== null && lexical(previous, entry.treatmentId) >= 0) fail("SCHEMA_MISMATCH", field(path, "treatmentId"), "treatments must be in lexical order");
++    ids.add(entry.treatmentId);
++    previous = entry.treatmentId;
++    if (!STATUS_SET.has(entry.registryStatus)) fail("SCHEMA_MISMATCH", field(path, "registryStatus"), "unknown registry status");
++    if (!STATUS_SET.has(entry.status)) fail("SCHEMA_MISMATCH", field(path, "status"), "unknown effective status");
++    text(entry.statusReason, field(path, "statusReason"));
++    bool(entry.enabled, field(path, "enabled"));
++    bool(entry.executable, field(path, "executable"));
++    strings(entry.qualificationRefs, field(path, "qualificationRefs"), { unique: true, hashes: true });
++    if (entry.requiredDataKinds !== null) strings(entry.requiredDataKinds, field(path, "requiredDataKinds"), { unique: true });
++    if (entry.rendererDependencies !== null) {
++      if (!Array.isArray(entry.rendererDependencies)) fail("SCHEMA_MISMATCH", field(path, "rendererDependencies"), "must be null or an array");
++      entry.rendererDependencies.forEach((dependency, depIndex) => validateDependency(dependency, item(field(path, "rendererDependencies"), depIndex)));
++      for (let depIndex = 1; depIndex < entry.rendererDependencies.length; depIndex++) {
++        if (lexical(entry.rendererDependencies[depIndex - 1].rendererId, entry.rendererDependencies[depIndex].rendererId) >= 0) {
++          fail("SCHEMA_MISMATCH", item(field(path, "rendererDependencies"), depIndex), "renderer dependencies must be unique and sorted");
++        }
++      }
++    }
++    strings(entry.fallbackTreatmentIds, field(path, "fallbackTreatmentIds"), { unique: true });
++    strings(entry.blockReasons, field(path, "blockReasons"), { unique: true });
++    for (const reason of entry.blockReasons) if (!BLOCK_REASONS.includes(reason)) fail("SCHEMA_MISMATCH", field(path, "blockReasons"), "unknown block reason " + reason);
++    const orderedReasons = BLOCK_REASONS.filter(reason => entry.blockReasons.includes(reason));
++    if (orderedReasons.some((reason, reasonIndex) => entry.blockReasons[reasonIndex] !== reason)) fail("SCHEMA_MISMATCH", field(path, "blockReasons"), "block reasons must follow enum order");
++
++    if (entry.registryStatus === "enabled" && (entry.status !== "enabled" || !entry.enabled || entry.executable)) fail("SCHEMA_MISMATCH", path, "enabled registry status has invalid transition");
++    if (entry.registryStatus === "blocked" && (entry.status !== "blocked" || entry.enabled || entry.executable)) fail("SCHEMA_MISMATCH", path, "blocked registry status has invalid transition");
++    if (entry.registryStatus === "deprecated" && (entry.status !== "deprecated" || entry.enabled || entry.executable)) fail("SCHEMA_MISMATCH", path, "deprecated registry status has invalid transition");
++    if (entry.registryStatus === "qualified" && !(
++      (entry.status === "qualified" && entry.enabled && entry.executable) ||
++      (entry.status === "blocked" && entry.enabled && !entry.executable)
++    )) fail("SCHEMA_MISMATCH", path, "qualified registry status has invalid transition");
++  }
++}
++
++export function validateCapabilitySnapshot(snapshot, context) {
++  validateSnapshotStructure(snapshot);
++  validateContext(context);
++  const rebuilt = buildCapabilitySnapshot(context);
++  if (canonical(snapshot) !== canonical(rebuilt)) fail("STALE_CHECKPOINT", "$snapshot", "snapshot does not match current capability inputs");
++}
++
++export function assertTreatmentAvailable(snapshot, treatmentId, context) {
++  validateCapabilitySnapshot(snapshot, context);
++  text(treatmentId, "$treatmentId");
++  const entry = snapshot.treatments.find(candidate => candidate.treatmentId === treatmentId);
++  if (!entry || entry.status !== "qualified" || entry.executable !== true) {
++    fail("CAPABILITY_UNAVAILABLE", "$.treatments." + treatmentId, "treatment is not currently qualified and executable");
++  }
++  return entry;
++}
+diff --git a/build/tools/test_capability_profile_validation.mjs b/build/tools/test_capability_profile_validation.mjs
+new file mode 100644
+index 0000000..e12ae45
+--- /dev/null
++++ b/build/tools/test_capability_profile_validation.mjs
+@@ -0,0 +1,102 @@
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import { assertTreatmentAvailable, buildCapabilitySnapshot, computeRegistryHash } from "./lib/capability_registry.mjs";
++
++const engineCommit = "1".repeat(40);
++const digest = bytes => createHash("sha256").update(bytes).digest("hex");
++const sha = value => digest(Buffer.from(value, "utf8"));
++
++function statusRecord(id, status, enabled, extra = {}) {
++  return {
++    id,
++    enabled,
++    status,
++    statusReason: "PROFILE_FIXTURE",
++    qualificationRefs: [],
++    requiredDataKinds: null,
++    rendererDependencies: null,
++    fallbackTreatmentIds: [],
++    ...extra,
++  };
++}
++
++const rendererHash = sha("profile-renderer");
++const qualified = statusRecord("qualified", "qualified", true, {
++  qualificationRefs: ["0".repeat(64)],
++  requiredDataKinds: [],
++  rendererDependencies: [{ rendererId: "renderer", manifestHash: rendererHash }],
++});
++const registry = {
++  schemaVersion: 1,
++  treatments: [
++    statusRecord("blocked", "blocked", false),
++    statusRecord("deprecated", "deprecated", false),
++    statusRecord("object-3d", "blocked", false, { statusReason: "W258_VISUAL_REVIEW_HOLD" }),
++    statusRecord("primary", "enabled", true, { fallbackTreatmentIds: ["qualified"] }),
++    qualified,
++  ],
++};
++const registryHash = computeRegistryHash(registry);
++const artifacts = new Map();
++let sequence = 0;
++const add = label => {
++  const bytes = Buffer.from(label + ":" + sequence++, "utf8");
++  const hash = digest(bytes);
++  artifacts.set(hash, bytes);
++  return hash;
++};
++const evidenceRefs = label => [add("evidence:" + label)];
++const receipt = {
++  schemaVersion: "TreatmentQualificationV1",
++  treatmentId: "qualified",
++  registryHash,
++  engineCommit,
++  fixtureId: "profile-fixture",
++  inputManifestHash: add("input"),
++  renderHash: add("render"),
++  outputProbe: {
++    passed: true,
++    evidenceRefs: evidenceRefs("output"),
++    deliveryProfileHash: add("delivery"),
++    width: 1920,
++    height: 1080,
++    durationMs: 1000,
++    frameRate: 30,
++    videoCodec: "h264",
++    pixelFormat: "yuv420p",
++  },
++  timingChecks: { passed: true, evidenceRefs: evidenceRefs("timing") },
++  dataFidelityChecks: { passed: true, evidenceRefs: evidenceRefs("data") },
++  visualReview: { passed: true, evidenceRefs: evidenceRefs("visual") },
++  performanceMetrics: { renderWallTimeMs: 5, peakMemoryBytes: 1024, evidenceRefs: evidenceRefs("performance") },
++  knownLimitations: [],
++  verdict: "PASS",
++  qualifiedAt: "2026-10-02T12:00:00Z",
++};
++const receiptBytes = Buffer.from(JSON.stringify(receipt), "utf8");
++const receiptHash = digest(receiptBytes);
++artifacts.set(receiptHash, receiptBytes);
++qualified.qualificationRefs = [receiptHash];
++const context = {
++  registry,
++  engineCommit,
++  rendererManifests: { renderer: { manifestHash: rendererHash, available: true } },
++  resolveArtifact: reference => artifacts.get(reference) ?? null,
++};
++const snapshot = buildCapabilitySnapshot(context);
++
++function assertEssentialTreatments(treatmentIds) {
++  for (const treatmentId of treatmentIds) assertTreatmentAvailable(snapshot, treatmentId, context);
++}
++
++assert.doesNotThrow(() => assertEssentialTreatments(["qualified"]));
++for (const unavailableId of ["primary", "blocked", "deprecated", "object-3d", "missing"]) {
++  assert.throws(() => assertEssentialTreatments([unavailableId]), error => error.code === "CAPABILITY_UNAVAILABLE");
++}
++// The listed fallback is not silently selected for the unqualified primary.
++assert.throws(() => assertEssentialTreatments(["primary"]), error => error.code === "CAPABILITY_UNAVAILABLE");
++// Explicitly selecting the qualified fallback satisfies the minimal essential list.
++assert.doesNotThrow(() => assertEssentialTreatments(["qualified"]));
++assert.equal(snapshot.treatments.find(entry => entry.treatmentId === "object-3d").status, "blocked");
++
++console.log("test_capability_profile_validation: passed");
+diff --git a/build/tools/test_capability_registry.mjs b/build/tools/test_capability_registry.mjs
+new file mode 100644
+index 0000000..851f320
+--- /dev/null
++++ b/build/tools/test_capability_registry.mjs
+@@ -0,0 +1,256 @@
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import { readFile } from "node:fs/promises";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import {
++  assertTreatmentAvailable,
++  buildCapabilitySnapshot,
++  computeRegistryHash,
++  validateTreatmentRegistry,
++} from "./lib/capability_registry.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const commit = "1".repeat(40);
++const digest = bytes => createHash("sha256").update(bytes).digest("hex");
++const sha = value => digest(Buffer.from(value, "utf8"));
++const statusError = (code, fn) => assert.throws(fn, error => error.code === code);
++
++function record(id, overrides = {}) {
++  return {
++    id,
++    enabled: true,
++    status: "enabled",
++    statusReason: "TEST_UNQUALIFIED",
++    qualificationRefs: [],
++    requiredDataKinds: null,
++    rendererDependencies: null,
++    fallbackTreatmentIds: [],
++    ...overrides,
++  };
++}
++
++function registry(treatments) {
++  return { schemaVersion: 1, treatments };
++}
++
++function contextFor(value, rendererManifests = {}, resolveArtifact = () => null, engineCommit = commit) {
++  return { registry: value, engineCommit, rendererManifests, resolveArtifact };
++}
++
++function deeplyFreeze(value) {
++  if (value && typeof value === "object" && !Object.isFrozen(value)) {
++    for (const child of Object.values(value)) deeplyFreeze(child);
++    Object.freeze(value);
++  }
++  return value;
++}
++
++function qualifiedFixture({ failedReceipt = false } = {}) {
++  const rendererHash = sha("renderer-manifest-v1");
++  const treatment = record("qualified", {
++    enabled: true,
++    status: "qualified",
++    statusReason: "TEST_QUALIFIED",
++    qualificationRefs: ["0".repeat(64)],
++    requiredDataKinds: ["model"],
++    rendererDependencies: [{ rendererId: "renderer", manifestHash: rendererHash }],
++  });
++  const currentRegistry = registry([treatment]);
++  const registryHash = computeRegistryHash(currentRegistry);
++  const artifacts = new Map();
++  const addArtifact = label => {
++    const bytes = Buffer.from(label, "utf8");
++    const hash = digest(bytes);
++    artifacts.set(hash, bytes);
++    return hash;
++  };
++  const makeReceipt = (verdict = "PASS") => {
++    const refs = name => [addArtifact("evidence:" + name)];
++    const receipt = {
++      schemaVersion: "TreatmentQualificationV1",
++      treatmentId: "qualified",
++      registryHash,
++      engineCommit: commit,
++      fixtureId: "fixture-qualified",
++      inputManifestHash: addArtifact("input-manifest"),
++      renderHash: addArtifact("render"),
++      outputProbe: {
++        passed: verdict === "PASS",
++        evidenceRefs: refs("output"),
++        deliveryProfileHash: addArtifact("delivery-profile"),
++        width: 1920,
++        height: 1080,
++        durationMs: 1250,
++        frameRate: 30,
++        videoCodec: "h264",
++        pixelFormat: "yuv420p",
++      },
++      timingChecks: { passed: true, evidenceRefs: refs("timing") },
++      dataFidelityChecks: { passed: true, evidenceRefs: refs("data-fidelity") },
++      visualReview: { passed: true, evidenceRefs: refs("visual") },
++      performanceMetrics: { renderWallTimeMs: 20, peakMemoryBytes: 1024, evidenceRefs: refs("performance") },
++      knownLimitations: [],
++      verdict,
++      qualifiedAt: "2026-10-02T10:15:30Z",
++    };
++    const bytes = Buffer.from(JSON.stringify(receipt), "utf8");
++    const hash = digest(bytes);
++    artifacts.set(hash, bytes);
++    return hash;
++  };
++  const receiptRefs = [makeReceipt("PASS")];
++  if (failedReceipt) receiptRefs.push(makeReceipt("FAIL"));
++  treatment.qualificationRefs = receiptRefs;
++  const resolveArtifact = hash => artifacts.get(hash) ?? null;
++  const rendererManifests = { renderer: { manifestHash: rendererHash, available: true } };
++  return { registry: currentRegistry, rendererManifests, resolveArtifact, artifacts, registryHash };
++}
++
++const actual = JSON.parse(await readFile(path.join(root, "build/config/treatment_registry.json"), "utf8"));
++assert.equal(actual.treatments.length, 62);
++assert.deepEqual(actual.treatments.map(item => item.id), [
++  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram",
++  "map-locator", "map-route", "map-choropleth", "globe-corridor", "atmosphere", "tracked-annotation", "object-3d",
++  "hw-arrow", "hw-box-label", "hw-callout-circle", "outline-draw", "vox-annotate", "hw-path-text", "yt-circle-pointer",
++  "freeze-frame-dressing", "camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal",
++  "rack-focus", "camera-dolly-zoom", "decline-chart", "count-up", "number-wheel", "split-flap-board", "mk-line-graph",
++  "animated-bar-chart", "nyt-graph", "bar-chart-race", "comparison-split", "before-after-wipe", "us-map-flow", "us-map",
++  "marker-highlight", "strikethrough-replace", "grain-overlay", "warm-grain", "vignette", "grade-split-reveal",
++  "pan-stations", "scroll-camera-story", "titlecard-calm", "vignelli", "swiss-grid", "lt-side-rule", "lt-accent-underline",
++  "cut-the-curve", "match-cut", "text-match-cut", "directional-wipe", "fade-through", "light-sweep-pass",
++]);
++const legacyEnabledIds = [
++  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram",
++  "map-locator", "map-route", "atmosphere",
++];
++assert.equal(legacyEnabledIds.length, 12);
++assert.equal(actual.treatments.filter(item => item.enabled).length, 12);
++assert.equal(actual.treatments.filter(item => !item.enabled).length, 50);
++for (const item of actual.treatments) {
++  assert.equal(item.enabled, item.enabledByDefault, item.id + " preserves its legacy boolean");
++  assert.equal(item.status, item.enabled ? "enabled" : "blocked", item.id + " lifecycle migration");
++  const expectedReason = item.id === "object-3d" ? "W258_VISUAL_REVIEW_HOLD" :
++    item.enabled ? "LEGACY_ENABLED_UNQUALIFIED" : "LEGACY_DISABLED";
++  assert.equal(item.statusReason, expectedReason, item.id + " migration reason");
++  assert.deepEqual(item.qualificationRefs, []);
++  assert.equal(item.requiredDataKinds, null);
++  assert.equal(item.rendererDependencies, null);
++  assert.deepEqual(item.fallbackTreatmentIds, []);
++  assert.notEqual(item.status, "qualified");
++}
++assert.deepEqual(actual.treatments.filter(item => item.enabled).map(item => item.id), legacyEnabledIds);
++const object3d = actual.treatments.find(item => item.id === "object-3d");
++assert.equal(object3d.enabled, false);
++assert.equal(object3d.status, "blocked");
++assert.equal(object3d.statusReason, "W258_VISUAL_REVIEW_HOLD");
++assert.deepEqual(object3d.qualificationRefs, []);
++assert.equal(object3d.requiredDataKinds, null);
++assert.equal(object3d.rendererDependencies, null);
++assert.deepEqual(object3d.fallbackTreatmentIds, []);
++validateTreatmentRegistry(actual);
++
++const arrayRegistry = registry([record("alpha"), record("beta", { enabled: false, status: "blocked" })]);
++const keyedRegistryA = registry({ alpha: record("alpha"), beta: record("beta", { enabled: false, status: "blocked" }) });
++const keyedRegistryB = registry({ beta: record("beta", { enabled: false, status: "blocked" }), alpha: record("alpha") });
++assert.deepEqual(
++  buildCapabilitySnapshot(contextFor(arrayRegistry)).treatments,
++  buildCapabilitySnapshot(contextFor(keyedRegistryA)).treatments,
++);
++assert.equal(computeRegistryHash(keyedRegistryA), computeRegistryHash(keyedRegistryB));
++statusError("SCHEMA_MISMATCH", () => validateTreatmentRegistry(registry({ alpha: record("wrong") })));
++statusError("SCHEMA_MISMATCH", () => validateTreatmentRegistry(registry([record("duplicate"), record("duplicate")])));
++
++const definition = registry([
++  record("fallback-a", { enabled: false, status: "blocked" }),
++  record("fallback-b", { enabled: false, status: "blocked" }),
++  record("parent", { fallbackTreatmentIds: ["fallback-a", "fallback-b"], requiredDataKinds: ["b", "a"] }),
++]);
++const definitionHash = computeRegistryHash(definition);
++const reorderedDefinition = JSON.parse(JSON.stringify(definition));
++reorderedDefinition.treatments[2].requiredDataKinds = ["b", "a"];
++reorderedDefinition.treatments[2] = Object.fromEntries(Object.entries(reorderedDefinition.treatments[2]).reverse());
++assert.equal(computeRegistryHash(reorderedDefinition), definitionHash);
++const changedData = structuredClone(definition);
++changedData.treatments[2].requiredDataKinds = ["b", "c"];
++assert.notEqual(computeRegistryHash(changedData), definitionHash);
++const changedRenderer = structuredClone(definition);
++changedRenderer.treatments[2].rendererDependencies = [{ rendererId: "r", manifestHash: sha("r1") }];
++assert.notEqual(computeRegistryHash(changedRenderer), definitionHash);
++const changedFallbackOrder = structuredClone(definition);
++changedFallbackOrder.treatments[2].fallbackTreatmentIds.reverse();
++assert.notEqual(computeRegistryHash(changedFallbackOrder), definitionHash);
++const changedOtherDefinition = structuredClone(definition);
++changedOtherDefinition.treatments[2].customDefinition = { mode: "new" };
++assert.notEqual(computeRegistryHash(changedOtherDefinition), definitionHash);
++
++const lifecycleBefore = registry([record("lifecycle")]);
++const lifecycleAfter = structuredClone(lifecycleBefore);
++lifecycleAfter.treatments[0].enabled = false;
++lifecycleAfter.treatments[0].status = "blocked";
++lifecycleAfter.treatments[0].statusReason = "OPERATOR_HOLD";
++lifecycleAfter.treatments[0].qualificationRefs = [sha("historical-ref")];
++assert.equal(computeRegistryHash(lifecycleBefore), computeRegistryHash(lifecycleAfter));
++assert.notEqual(
++  buildCapabilitySnapshot(contextFor(lifecycleBefore)).snapshotHash,
++  buildCapabilitySnapshot(contextFor(lifecycleAfter)).snapshotHash,
++);
++
++const frozenFixture = qualifiedFixture();
++const frozenInput = deeplyFreeze({ ...frozenFixture, engineCommit: commit });
++const frozenContext = {
++  registry: frozenInput.registry,
++  engineCommit: commit,
++  rendererManifests: frozenInput.rendererManifests,
++  resolveArtifact: frozenInput.resolveArtifact,
++};
++const frozenSnapshotA = buildCapabilitySnapshot(frozenContext);
++const frozenSnapshotB = buildCapabilitySnapshot(frozenContext);
++assert.deepEqual(frozenSnapshotA, frozenSnapshotB);
++assert.equal(frozenSnapshotA.treatments[0].status, "qualified");
++assertTreatmentAvailable(frozenSnapshotA, "qualified", frozenContext);
++
++const enabledSnapshot = buildCapabilitySnapshot(contextFor(registry([record("enabled")])));
++const blockedSnapshot = buildCapabilitySnapshot(contextFor(registry([record("blocked", { enabled: false, status: "blocked" })])));
++const deprecatedSnapshot = buildCapabilitySnapshot(contextFor(registry([record("deprecated", { enabled: false, status: "deprecated" })])));
++assert.equal(enabledSnapshot.treatments[0].executable, false);
++assert.equal(blockedSnapshot.treatments[0].executable, false);
++assert.equal(deprecatedSnapshot.treatments[0].executable, false);
++statusError("CAPABILITY_UNAVAILABLE", () => assertTreatmentAvailable(enabledSnapshot, "enabled", contextFor(registry([record("enabled")]))));
++
++for (const [label, fallbackTreatmentIds] of [
++  ["missing", ["not-present"]],
++  ["self", ["self"]],
++]) {
++  statusError("SCHEMA_MISMATCH", () => validateTreatmentRegistry(registry([record(label, { fallbackTreatmentIds })])));
++}
++statusError("SCHEMA_MISMATCH", () => validateTreatmentRegistry(registry([
++  record("cycle-a", { fallbackTreatmentIds: ["cycle-b"] }),
++  record("cycle-b", { fallbackTreatmentIds: ["cycle-a"] }),
++])));
++statusError("SCHEMA_MISMATCH", () => validateTreatmentRegistry(registry([record("dup-renderer", {
++  rendererDependencies: [
++    { rendererId: "same", manifestHash: sha("one") },
++    { rendererId: "same", manifestHash: sha("two") },
++  ],
++})])));
++
++for (const [available, manifestHash, expectedReason] of [
++  [true, null, "RENDERER_UNAVAILABLE"],
++  [false, sha("renderer-manifest-v1"), "RENDERER_UNAVAILABLE"],
++  [true, sha("different-renderer-manifest"), "RENDERER_MANIFEST_MISMATCH"],
++]) {
++  const fixture = qualifiedFixture();
++  const context = {
++    registry: fixture.registry,
++    engineCommit: commit,
++    rendererManifests: manifestHash === null ? {} : { renderer: { manifestHash, available } },
++    resolveArtifact: fixture.resolveArtifact,
++  };
++  if (manifestHash === null) context.rendererManifests = {};
++  const snapshot = buildCapabilitySnapshot(context);
++  assert.equal(snapshot.treatments[0].status, "blocked");
++  assert.deepEqual(snapshot.treatments[0].blockReasons, [expectedReason]);
++}
++
++console.log("test_capability_registry: passed");
+diff --git a/build/tools/test_p00_capability_snapshot.mjs b/build/tools/test_p00_capability_snapshot.mjs
+new file mode 100644
+index 0000000..de65625
+--- /dev/null
++++ b/build/tools/test_p00_capability_snapshot.mjs
+@@ -0,0 +1,114 @@
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import {
++  assertTreatmentAvailable,
++  buildCapabilitySnapshot,
++  computeRegistryHash,
++  validateCapabilitySnapshot,
++} from "./lib/capability_registry.mjs";
++
++const engineCommit = "1".repeat(40);
++const digest = bytes => createHash("sha256").update(bytes).digest("hex");
++const sha = value => digest(Buffer.from(value, "utf8"));
++const clone = value => structuredClone(value);
++const expectStale = fn => assert.throws(fn, error => error.code === "STALE_CHECKPOINT");
++
++function qualifiedContext() {
++  const rendererHash = sha("renderer-manifest");
++  const treatment = {
++    id: "qualified",
++    enabled: true,
++    status: "qualified",
++    statusReason: "TEST_QUALIFIED",
++    qualificationRefs: ["0".repeat(64)],
++    requiredDataKinds: ["model"],
++    rendererDependencies: [{ rendererId: "renderer", manifestHash: rendererHash }],
++    fallbackTreatmentIds: [],
++  };
++  const registry = { schemaVersion: 1, treatments: [treatment] };
++  const registryHash = computeRegistryHash(registry);
++  const artifacts = new Map();
++  let serial = 0;
++  const add = label => {
++    const bytes = Buffer.from(label + ":" + serial++, "utf8");
++    const reference = digest(bytes);
++    artifacts.set(reference, bytes);
++    return reference;
++  };
++  const evidenceRefs = label => [add("evidence:" + label)];
++  const receipt = {
++    schemaVersion: "TreatmentQualificationV1",
++    treatmentId: "qualified",
++    registryHash,
++    engineCommit,
++    fixtureId: "p00-fixture",
++    inputManifestHash: add("input"),
++    renderHash: add("render"),
++    outputProbe: {
++      passed: true,
++      evidenceRefs: evidenceRefs("output"),
++      deliveryProfileHash: add("delivery"),
++      width: 1920,
++      height: 1080,
++      durationMs: 1000,
++      frameRate: 30,
++      videoCodec: "h264",
++      pixelFormat: "yuv420p",
++    },
++    timingChecks: { passed: true, evidenceRefs: evidenceRefs("timing") },
++    dataFidelityChecks: { passed: true, evidenceRefs: evidenceRefs("data") },
++    visualReview: { passed: true, evidenceRefs: evidenceRefs("visual") },
++    performanceMetrics: { renderWallTimeMs: 10, peakMemoryBytes: 2048, evidenceRefs: evidenceRefs("performance") },
++    knownLimitations: [],
++    verdict: "PASS",
++    qualifiedAt: "2026-10-02T12:00:00Z",
++  };
++  const receiptBytes = Buffer.from(JSON.stringify(receipt), "utf8");
++  const receiptHash = digest(receiptBytes);
++  artifacts.set(receiptHash, receiptBytes);
++  treatment.qualificationRefs = [receiptHash];
++  return {
++    registry,
++    engineCommit,
++    rendererManifests: { renderer: { manifestHash: rendererHash, available: true } },
++    resolveArtifact: reference => artifacts.get(reference) ?? null,
++    artifacts,
++    receiptHash,
++  };
++}
++
++const environment = qualifiedContext();
++const { artifacts, receiptHash, ...originalContext } = environment;
++const snapshot = buildCapabilitySnapshot(originalContext);
++const serializedSnapshot = JSON.parse(JSON.stringify(snapshot));
++assert.doesNotThrow(() => validateCapabilitySnapshot(serializedSnapshot, originalContext));
++assert.equal(assertTreatmentAvailable(serializedSnapshot, "qualified", originalContext).status, "qualified");
++
++const definitionChanged = { ...originalContext, registry: clone(originalContext.registry) };
++definitionChanged.registry.treatments[0].requiredDataKinds = ["model", "scene"];
++expectStale(() => validateCapabilitySnapshot(snapshot, definitionChanged));
++
++const lifecycleChanged = { ...originalContext, registry: clone(originalContext.registry) };
++lifecycleChanged.registry.treatments[0].statusReason = "NEW_OPERATOR_REASON";
++expectStale(() => validateCapabilitySnapshot(snapshot, lifecycleChanged));
++
++const commitChanged = { ...originalContext, engineCommit: "2".repeat(40) };
++expectStale(() => validateCapabilitySnapshot(snapshot, commitChanged));
++
++const rendererChanged = {
++  ...originalContext,
++  rendererManifests: { renderer: { manifestHash: sha("new-renderer-manifest"), available: true } },
++};
++expectStale(() => validateCapabilitySnapshot(snapshot, rendererChanged));
++
++artifacts.set(receiptHash, Buffer.from("tampered receipt bytes", "utf8"));
++expectStale(() => validateCapabilitySnapshot(snapshot, originalContext));
++const staleSnapshot = buildCapabilitySnapshot(originalContext);
++assert.equal(staleSnapshot.treatments[0].registryStatus, "qualified");
++assert.equal(staleSnapshot.treatments[0].status, "blocked");
++assert.equal(staleSnapshot.treatments[0].enabled, true);
++assert.equal(staleSnapshot.treatments[0].executable, false);
++expectStale(() => validateCapabilitySnapshot(snapshot, originalContext));
++assert.throws(() => assertTreatmentAvailable(staleSnapshot, "qualified", originalContext), error => error.code === "CAPABILITY_UNAVAILABLE");
++
++console.log("test_p00_capability_snapshot: passed");
+diff --git a/build/tools/test_treatment_status_validation.mjs b/build/tools/test_treatment_status_validation.mjs
+new file mode 100644
+index 0000000..c23957e
+--- /dev/null
++++ b/build/tools/test_treatment_status_validation.mjs
+@@ -0,0 +1,354 @@
++import assert from "node:assert/strict";
++import { createHash } from "node:crypto";
++import { readFile } from "node:fs/promises";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import {
++  assertTreatmentAvailable,
++  buildCapabilitySnapshot,
++  computeRegistryHash,
++  validateCapabilitySnapshot,
++  validateTreatmentQualification,
++  validateTreatmentRegistry,
++} from "./lib/capability_registry.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const commit = "1".repeat(40);
++const digest = bytes => createHash("sha256").update(bytes).digest("hex");
++const sha = value => digest(Buffer.from(value, "utf8"));
++const clone = value => structuredClone(value);
++const expectCode = (code, fn) => assert.throws(fn, error => error.code === code);
++
++function record(id = "qualified", overrides = {}) {
++  return {
++    id,
++    enabled: true,
++    status: "enabled",
++    statusReason: "TEST_STATUS",
++    qualificationRefs: [],
++    requiredDataKinds: null,
++    rendererDependencies: null,
++    fallbackTreatmentIds: [],
++    ...overrides,
++  };
++}
++
++function receiptFixture({ registryHash = sha("registry"), engineCommit = commit, verdict = "PASS" } = {}) {
++  const artifacts = new Map();
++  let nextId = 0;
++  const add = label => {
++    const bytes = Buffer.from(label + ":" + nextId++, "utf8");
++    const reference = digest(bytes);
++    artifacts.set(reference, bytes);
++    return reference;
++  };
++  const evidence = label => [add("evidence:" + label)];
++  const receipt = {
++    schemaVersion: "TreatmentQualificationV1",
++    treatmentId: "qualified",
++    registryHash,
++    engineCommit,
++    fixtureId: "fixture-1",
++    inputManifestHash: add("input-manifest"),
++    renderHash: add("render"),
++    outputProbe: {
++      passed: true,
++      evidenceRefs: evidence("output-probe"),
++      deliveryProfileHash: add("delivery-profile"),
++      width: 1920,
++      height: 1080,
++      durationMs: 1200,
++      frameRate: 30,
++      videoCodec: "h264",
++      pixelFormat: "yuv420p",
++    },
++    timingChecks: { passed: true, evidenceRefs: evidence("timing") },
++    dataFidelityChecks: { passed: true, evidenceRefs: evidence("data-fidelity") },
++    visualReview: { passed: true, evidenceRefs: evidence("visual-review") },
++    performanceMetrics: { renderWallTimeMs: 0, peakMemoryBytes: 0, evidenceRefs: evidence("performance") },
++    knownLimitations: [""],
++    verdict,
++    qualifiedAt: "2026-10-02T12:34:56.789Z",
++  };
++  return { receipt, artifacts, resolveArtifact: reference => artifacts.get(reference) ?? null };
++}
++
++function qualifiedEnvironment({ verdicts = ["PASS"], receiptEngineCommit = commit, snapshotEngineCommit = commit } = {}) {
++  const rendererHash = sha("renderer-manifest");
++  const treatment = record("qualified", {
++    enabled: true,
++    status: "qualified",
++    statusReason: "TEST_QUALIFIED",
++    qualificationRefs: ["0".repeat(64)],
++    requiredDataKinds: ["model"],
++    rendererDependencies: [{ rendererId: "renderer", manifestHash: rendererHash }],
++  });
++  const registry = { schemaVersion: 1, treatments: [treatment] };
++  const registryHash = computeRegistryHash(registry);
++  const artifacts = new Map();
++  const refs = [];
++  for (const verdict of verdicts) {
++    const fixture = receiptFixture({ registryHash, engineCommit: receiptEngineCommit, verdict });
++    for (const [key, bytes] of fixture.artifacts) artifacts.set(key, bytes);
++    const bytes = Buffer.from(JSON.stringify(fixture.receipt), "utf8");
++    const reference = digest(bytes);
++    artifacts.set(reference, bytes);
++    refs.push(reference);
++  }
++  treatment.qualificationRefs = refs;
++  const context = {
++    registry,
++    engineCommit: snapshotEngineCommit,
++    rendererManifests: { renderer: { manifestHash: rendererHash, available: true } },
++    resolveArtifact: reference => artifacts.get(reference) ?? null,
++  };
++  return { context, registryHash, artifacts };
++}
++
++function qualificationOptions(fixture, overrides = {}) {
++  return {
++    treatmentId: "qualified",
++    registryHash: fixture.receipt.registryHash,
++    engineCommit: fixture.receipt.engineCommit,
++    resolveArtifact: fixture.resolveArtifact,
++    ...overrides,
++  };
++}
++
++const snapshotSchema = JSON.parse(await readFile(path.join(root, "build/schemas/CapabilitySnapshotV1.schema.json"), "utf8"));
++const qualificationSchema = JSON.parse(await readFile(path.join(root, "build/schemas/TreatmentQualificationV1.schema.json"), "utf8"));
++assert.equal(snapshotSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
++assert.equal(qualificationSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
++assert.equal(snapshotSchema.additionalProperties, false);
++assert.equal(qualificationSchema.additionalProperties, false);
++assert.equal(snapshotSchema.$defs.rendererDependency.additionalProperties, false);
++assert.equal(snapshotSchema.$defs.treatmentEntry.additionalProperties, false);
++for (const definition of [qualificationSchema.$defs.check, qualificationSchema.$defs.outputProbe, qualificationSchema.$defs.performanceMetrics]) {
++  assert.equal(definition.additionalProperties, false);
++}
++assert.ok(snapshotSchema.$defs.treatmentEntry.required.includes("registryStatus"));
++assert.ok(snapshotSchema.$defs.treatmentEntry.required.includes("enabled"));
++assert.ok(qualificationSchema.$defs.outputProbe.required.includes("deliveryProfileHash"));
++assert.equal(qualificationSchema.properties.qualifiedAt.format, "date-time");
++assert.match(qualificationSchema.properties.qualifiedAt.pattern, /Z\$$/);
++
++const statuses = ["enabled", "qualified", "blocked", "deprecated"];
++for (const status of statuses) {
++  for (const enabled of [false, true]) {
++    const treatment = record("combination", {
++      status,
++      enabled,
++      qualificationRefs: status === "qualified" ? [sha("receipt-ref")] : [],
++      requiredDataKinds: status === "qualified" ? [] : null,
++      rendererDependencies: status === "qualified" ? [{ rendererId: "renderer", manifestHash: sha("manifest") }] : null,
++    });
++    const shouldPass = (status === "enabled" && enabled) || (status === "qualified" && enabled) ||
++      (status === "blocked" && !enabled) || (status === "deprecated" && !enabled);
++    if (shouldPass) validateTreatmentRegistry({ schemaVersion: 1, treatments: [treatment] });
++    else expectCode("SCHEMA_MISMATCH", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [treatment] }));
++  }
++}
++
++const requiredRegistryFields = [
++  "id", "enabled", "status", "statusReason", "qualificationRefs", "requiredDataKinds", "rendererDependencies", "fallbackTreatmentIds",
++];
++for (const field of requiredRegistryFields) {
++  const missing = record();
++  delete missing[field];
++  expectCode("MISSING_FIELD", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [missing] }));
++}
++const missingRegistryVersion = { schemaVersion: 1, treatments: [record()] };
++delete missingRegistryVersion.schemaVersion;
++expectCode("MISSING_FIELD", () => validateTreatmentRegistry(missingRegistryVersion));
++expectCode("MISSING_FIELD", () => validateTreatmentRegistry({ schemaVersion: 1 }));
++expectCode("SCHEMA_MISMATCH", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [record("x", { status: "unknown" })] }));
++expectCode("SCHEMA_MISMATCH", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [record("x", { qualificationRefs: ["ABC"] })] }));
++expectCode("SCHEMA_MISMATCH", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [record("renderer-extra", {
++  rendererDependencies: [{ rendererId: "renderer", manifestHash: sha("manifest"), unexpected: true }],
++})] }));
++expectCode("SCHEMA_MISMATCH", () => buildCapabilitySnapshot({
++  registry: { schemaVersion: 1, treatments: [record()] },
++  engineCommit: commit,
++  rendererManifests: { renderer: { manifestHash: sha("manifest"), available: true, unexpected: true } },
++  resolveArtifact: () => null,
++}));
++
++for (const invalid of [
++  record("qualified", { status: "qualified", enabled: true, qualificationRefs: [] }),
++  record("qualified", { status: "qualified", enabled: true, qualificationRefs: [sha("ref")], requiredDataKinds: null }),
++  record("qualified", { status: "qualified", enabled: true, qualificationRefs: [sha("ref")], requiredDataKinds: [], rendererDependencies: null }),
++  record("qualified", { status: "qualified", enabled: true, qualificationRefs: [sha("ref")], requiredDataKinds: [], rendererDependencies: [] }),
++]) {
++  expectCode("SCHEMA_MISMATCH", () => validateTreatmentRegistry({ schemaVersion: 1, treatments: [invalid] }));
++}
++
++const validEnvironment = qualifiedEnvironment();
++const passFixture = receiptFixture({ registryHash: validEnvironment.registryHash });
++assert.doesNotThrow(() => validateTreatmentQualification(passFixture.receipt, qualificationOptions(passFixture)));
++for (const overrides of [
++  { treatmentId: "other" },
++  { registryHash: sha("different-registry") },
++  { engineCommit: "2".repeat(40) },
++]) {
++  expectCode("STALE_CHECKPOINT", () => validateTreatmentQualification(passFixture.receipt, qualificationOptions(passFixture, overrides)));
++}
++
++for (const mutation of [
++  receipt => { receipt.verdict = "FAIL"; },
++  receipt => { receipt.outputProbe.passed = false; },
++  receipt => { receipt.timingChecks.passed = false; },
++  receipt => { receipt.dataFidelityChecks.passed = false; },
++  receipt => { receipt.visualReview.passed = false; },
++]) {
++  const invalid = clone(passFixture.receipt);
++  mutation(invalid);
++  expectCode("CAPABILITY_UNAVAILABLE", () => validateTreatmentQualification(invalid, qualificationOptions(passFixture)));
++}
++
++const referenceLocations = [
++  ["inputManifestHash", receipt => receipt.inputManifestHash, (receipt, value) => { receipt.inputManifestHash = value; }],
++  ["renderHash", receipt => receipt.renderHash, (receipt, value) => { receipt.renderHash = value; }],
++  ["deliveryProfileHash", receipt => receipt.outputProbe.deliveryProfileHash, (receipt, value) => { receipt.outputProbe.deliveryProfileHash = value; }],
++  ["outputEvidence", receipt => receipt.outputProbe.evidenceRefs[0], (receipt, value) => { receipt.outputProbe.evidenceRefs[0] = value; }],
++  ["timingEvidence", receipt => receipt.timingChecks.evidenceRefs[0], (receipt, value) => { receipt.timingChecks.evidenceRefs[0] = value; }],
++  ["dataFidelityEvidence", receipt => receipt.dataFidelityChecks.evidenceRefs[0], (receipt, value) => { receipt.dataFidelityChecks.evidenceRefs[0] = value; }],
++  ["visualEvidence", receipt => receipt.visualReview.evidenceRefs[0], (receipt, value) => { receipt.visualReview.evidenceRefs[0] = value; }],
++  ["performanceEvidence", receipt => receipt.performanceMetrics.evidenceRefs[0], (receipt, value) => { receipt.performanceMetrics.evidenceRefs[0] = value; }],
++];
++for (const [label, getReference, setReference] of referenceLocations) {
++  const fixture = receiptFixture();
++  const missingReceipt = clone(fixture.receipt);
++  const missingHash = sha("missing:" + label);
++  setReference(missingReceipt, missingHash);
++  expectCode("CAPABILITY_UNAVAILABLE", () => validateTreatmentQualification(missingReceipt, qualificationOptions({
++    receipt: missingReceipt,
++    resolveArtifact: reference => reference === missingHash ? null : fixture.resolveArtifact(reference),
++  })));
++
++  const targetHash = getReference(fixture.receipt);
++  expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(fixture.receipt, qualificationOptions({
++    receipt: fixture.receipt,
++    resolveArtifact: reference => reference === targetHash ? Buffer.from("tampered bytes") : fixture.resolveArtifact(reference),
++  })));
++}
++
++const requiredQualificationFields = [
++  "schemaVersion", "treatmentId", "registryHash", "engineCommit", "fixtureId", "inputManifestHash", "renderHash", "outputProbe",
++  "timingChecks", "dataFidelityChecks", "visualReview", "performanceMetrics", "knownLimitations", "verdict", "qualifiedAt",
++];
++for (const field of requiredQualificationFields) {
++  const missing = clone(passFixture.receipt);
++  delete missing[field];
++  expectCode("MISSING_FIELD", () => validateTreatmentQualification(missing, qualificationOptions(passFixture)));
++}
++const nestedQualificationRequired = [
++  ["outputProbe", ["passed", "evidenceRefs", "deliveryProfileHash", "width", "height", "durationMs", "frameRate", "videoCodec", "pixelFormat"]],
++  ["timingChecks", ["passed", "evidenceRefs"]],
++  ["dataFidelityChecks", ["passed", "evidenceRefs"]],
++  ["visualReview", ["passed", "evidenceRefs"]],
++  ["performanceMetrics", ["renderWallTimeMs", "peakMemoryBytes", "evidenceRefs"]],
++];
++for (const [section, fields] of nestedQualificationRequired) {
++  for (const field of fields) {
++    const missing = clone(passFixture.receipt);
++    delete missing[section][field];
++    expectCode("MISSING_FIELD", () => validateTreatmentQualification(missing, qualificationOptions(passFixture)));
++  }
++}
++const unexpectedReceiptProperty = clone(passFixture.receipt);
++unexpectedReceiptProperty.receipt = true;
++expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(unexpectedReceiptProperty, qualificationOptions(passFixture)));
++for (const addUnexpectedProperty of [
++  receipt => { receipt.outputProbe.unexpected = true; },
++  receipt => { receipt.timingChecks.unexpected = true; },
++  receipt => { receipt.dataFidelityChecks.unexpected = true; },
++  receipt => { receipt.visualReview.unexpected = true; },
++  receipt => { receipt.performanceMetrics.unexpected = true; },
++]) {
++  const invalid = clone(passFixture.receipt);
++  addUnexpectedProperty(invalid);
++  expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(invalid, qualificationOptions(passFixture)));
++}
++for (const invalid of [
++  { ...passFixture.receipt, registryHash: "not-a-hash" },
++  { ...passFixture.receipt, engineCommit: "BAD" },
++]) {
++  expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(invalid, qualificationOptions(passFixture)));
++}
++
++const invalidReceiptMutations = [
++  receipt => { receipt.qualifiedAt = "2026-02-29T00:00:00Z"; },
++  receipt => { receipt.qualifiedAt = "2024-02-29T00:00:60Z"; },
++  receipt => { receipt.outputProbe.width = 0; },
++  receipt => { receipt.outputProbe.height = 0; },
++  receipt => { receipt.outputProbe.durationMs = 0; },
++  receipt => { receipt.outputProbe.frameRate = 0; },
++  receipt => { receipt.performanceMetrics.renderWallTimeMs = -1; },
++  receipt => { receipt.performanceMetrics.peakMemoryBytes = -1; },
++  receipt => { receipt.visualReview.evidenceRefs = []; },
++  receipt => { receipt.outputProbe.evidenceRefs[0] = "bad-hash"; },
++];
++for (const mutation of invalidReceiptMutations) {
++  const invalid = clone(passFixture.receipt);
++  mutation(invalid);
++  expectCode("SCHEMA_MISMATCH", () => validateTreatmentQualification(invalid, qualificationOptions(passFixture)));
++}
++
++const failedEnvironment = qualifiedEnvironment({ verdicts: ["PASS", "FAIL"] });
++const failedSnapshot = buildCapabilitySnapshot(failedEnvironment.context);
++assert.equal(failedSnapshot.treatments[0].registryStatus, "qualified");
++assert.equal(failedSnapshot.treatments[0].status, "blocked");
++assert.equal(failedSnapshot.treatments[0].enabled, true);
++assert.equal(failedSnapshot.treatments[0].executable, false);
++assert.deepEqual(failedSnapshot.treatments[0].blockReasons, ["QUALIFICATION_FAILED"]);
++expectCode("CAPABILITY_UNAVAILABLE", () => assertTreatmentAvailable(failedSnapshot, "qualified", failedEnvironment.context));
++
++const unavailableEnvironment = qualifiedEnvironment();
++unavailableEnvironment.context.resolveArtifact = () => null;
++const unavailableSnapshot = buildCapabilitySnapshot(unavailableEnvironment.context);
++assert.equal(unavailableSnapshot.treatments[0].registryStatus, "qualified");
++assert.equal(unavailableSnapshot.treatments[0].status, "blocked");
++assert.equal(unavailableSnapshot.treatments[0].enabled, true);
++assert.equal(unavailableSnapshot.treatments[0].executable, false);
++assert.deepEqual(unavailableSnapshot.treatments[0].blockReasons, ["QUALIFICATION_UNAVAILABLE"]);
++assert.doesNotThrow(() => validateCapabilitySnapshot(unavailableSnapshot, unavailableEnvironment.context));
++expectCode("CAPABILITY_UNAVAILABLE", () => assertTreatmentAvailable(unavailableSnapshot, "qualified", unavailableEnvironment.context));
++
++const staleEnvironment = qualifiedEnvironment({ receiptEngineCommit: commit, snapshotEngineCommit: "2".repeat(40) });
++const staleSnapshot = buildCapabilitySnapshot(staleEnvironment.context);
++assert.equal(staleSnapshot.treatments[0].registryStatus, "qualified");
++assert.equal(staleSnapshot.treatments[0].status, "blocked");
++assert.equal(staleSnapshot.treatments[0].enabled, true);
++assert.equal(staleSnapshot.treatments[0].executable, false);
++assert.deepEqual(staleSnapshot.treatments[0].blockReasons, ["QUALIFICATION_STALE"]);
++assert.doesNotThrow(() => validateCapabilitySnapshot(staleSnapshot, staleEnvironment.context));
++expectCode("CAPABILITY_UNAVAILABLE", () => assertTreatmentAvailable(staleSnapshot, "qualified", staleEnvironment.context));
++
++const requiredSnapshotFields = ["schemaVersion", "registryHash", "snapshotHash", "engineCommit", "treatments"];
++for (const field of requiredSnapshotFields) {
++  const invalid = clone(unavailableSnapshot);
++  delete invalid[field];
++  expectCode("MISSING_FIELD", () => validateCapabilitySnapshot(invalid, unavailableEnvironment.context));
++}
++for (const field of Object.keys(unavailableSnapshot.treatments[0])) {
++  const invalid = clone(unavailableSnapshot);
++  delete invalid.treatments[0][field];
++  expectCode("MISSING_FIELD", () => validateCapabilitySnapshot(invalid, unavailableEnvironment.context));
++}
++const unexpectedSnapshotProperty = clone(unavailableSnapshot);
++unexpectedSnapshotProperty.receipt = {};
++expectCode("SCHEMA_MISMATCH", () => validateCapabilitySnapshot(unexpectedSnapshotProperty, unavailableEnvironment.context));
++const unexpectedSnapshotEntryProperty = clone(unavailableSnapshot);
++unexpectedSnapshotEntryProperty.treatments[0].receipt = {};
++expectCode("SCHEMA_MISMATCH", () => validateCapabilitySnapshot(unexpectedSnapshotEntryProperty, unavailableEnvironment.context));
++const unexpectedSnapshotDependencyProperty = clone(unavailableSnapshot);
++unexpectedSnapshotDependencyProperty.treatments[0].rendererDependencies[0].unexpected = true;
++expectCode("SCHEMA_MISMATCH", () => validateCapabilitySnapshot(unexpectedSnapshotDependencyProperty, unavailableEnvironment.context));
++const emptySnapshotTreatments = clone(unavailableSnapshot);
++emptySnapshotTreatments.treatments = [];
++expectCode("SCHEMA_MISMATCH", () => validateCapabilitySnapshot(emptySnapshotTreatments, unavailableEnvironment.context));
++const malformedSnapshotHash = clone(unavailableSnapshot);
++malformedSnapshotHash.snapshotHash = "bad";
++expectCode("SCHEMA_MISMATCH", () => validateCapabilitySnapshot(malformedSnapshotHash, unavailableEnvironment.context));
++
++console.log("test_treatment_status_validation: passed");

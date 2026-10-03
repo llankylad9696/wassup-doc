@@ -1,0 +1,5 @@
+[0] build/tools/test_p04_discovery_routing.mjs :: P04 discovery routing fixtures passed 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: 569 gate files, 29 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified. 
+[0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition budget, and recovery policy verified. 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (126 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 

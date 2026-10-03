@@ -1,0 +1,2651 @@
+diff --git a/build/config/failure_policy.json b/build/config/failure_policy.json
+index d236757..ac006fd 100644
+--- a/build/config/failure_policy.json
++++ b/build/config/failure_policy.json
+@@ -1025,6 +1025,8 @@
+     "build/tools/lib/gemini_embedding.mjs",
+     "build/tools/lib/gemini_flash_temporal.mjs",
+     "build/tools/lib/gemini_live_client.mjs",
++    "build/tools/lib/gemini_qualification.mjs",
++    "build/tools/lib/gemini_review_scheduler.mjs",
+     "build/tools/lib/generated_image_route_policy.mjs",
+     "build/tools/lib/geodata_adapters.mjs",
+     "build/tools/lib/hyperframes_catalog.mjs",
+@@ -1041,7 +1043,9 @@
+     "build/tools/lib/openai_review_gateway.mjs",
+     "build/tools/lib/opencode_worker_executor.mjs",
+     "build/tools/lib/openrouter_shadow.mjs",
++    "build/tools/lib/provider_contracts.mjs",
+     "build/tools/lib/provider_rate_limits.mjs",
++    "build/tools/lib/providers/archival_sources.mjs",
+     "build/tools/lib/research_evidence.mjs",
+     "build/tools/lib/review_contract_identity.mjs",
+     "build/tools/lib/review_gateway_probe.mjs",
+@@ -1057,10 +1061,14 @@
+     "build/tools/lib/work_orders.mjs",
+     "build/tools/llm_review_media.mjs",
+     "build/tools/maintenance_daily.mjs",
++    "build/tools/p07_base_allocation.mjs",
++    "build/tools/p07_overlay_resolution.mjs",
++    "build/tools/p08_gap_resolution.mjs",
+     "build/tools/preflight.mjs",
+     "build/tools/preflight_media_sources.mjs",
+     "build/tools/probe_gemini_keys.mjs",
+     "build/tools/qualify_gemini_flash_temporal.mjs",
++    "build/tools/qualify_gemini_keys.mjs",
+     "build/tools/qualify_gemini_live.mjs",
+     "build/tools/refresh_omniroute_models.mjs",
+     "build/tools/render_chapter.mjs",
+diff --git a/build/fixtures/providers/archival_sources.json b/build/fixtures/providers/archival_sources.json
+index e2a0132..16f1cc8 100644
+--- a/build/fixtures/providers/archival_sources.json
++++ b/build/fixtures/providers/archival_sources.json
+@@ -94,9 +94,7 @@
+             "@id": "https://example.test/dpla/map-full.jpg"
+           }
+         ],
+-        "rights": [
+-          "http://rightsstatements.org/vocab/NoC-US/1.0/"
+-        ],
++        "rights": "http://rightsstatements.org/vocab/NoC-US/1.0/",
+         "mediaMaster": "https://example.test/dpla/map-full.jpg",
+         "width": 2400,
+         "height": 1600
+@@ -116,9 +114,7 @@
+             "@id": "https://example.test/dpla/restricted.jpg"
+           }
+         ],
+-        "rights": [
+-          "http://rightsstatements.org/vocab/InC/1.0/"
+-        ]
++        "rights": "http://rightsstatements.org/vocab/InC/1.0/"
+       },
+       {
+         "id": "dpla-3",
+@@ -130,9 +126,7 @@
+           ],
+           "type": "image"
+         },
+-        "rights": [
+-          "http://creativecommons.org/publicdomain/mark/1.0/"
+-        ]
++        "rights": "http://creativecommons.org/publicdomain/mark/1.0/"
+       },
+       {
+         "id": "dpla-4",
+@@ -163,9 +157,7 @@
+           ],
+           "type": "image"
+         },
+-        "rights": [
+-          "http://creativecommons.org/publicdomain/mark/1.0/"
+-        ]
++        "rights": "http://creativecommons.org/publicdomain/mark/1.0/"
+       }
+     ]
+   },
+@@ -220,7 +212,8 @@
+         "title": "Deep sea submersible",
+         "url": "https://oceanexplorer.noaa.gov/image/noaa-1",
+         "image": "https://oceanexplorer.noaa.gov/images/noaa-1.jpg",
+-        "credit": "NOAA Ocean Exploration"
++        "credit": "NOAA Ocean Exploration",
++        "rights": "U.S. Government work; public domain"
+       }
+     ]
+   },
+@@ -235,7 +228,8 @@
+             "url": "https://www.usgs.gov/media/images/earthquake.jpg"
+           }
+         ],
+-        "credits": "U.S. Geological Survey"
++        "credits": "U.S. Geological Survey",
++        "rights": "U.S. Government work; public domain"
+       }
+     ]
+   },
+diff --git a/build/tools/lib/schema_check.mjs b/build/tools/lib/schema_check.mjs
+index 1de84df..2058c5f 100644
+--- a/build/tools/lib/schema_check.mjs
++++ b/build/tools/lib/schema_check.mjs
+@@ -25,7 +25,7 @@ import { isDeepStrictEqual } from "node:util";
+ // precisely the silent-no-op this design exists to prevent.
+ const SUPPORTED_KEYWORDS = new Set([
+   "type", "properties", "required", "items", "enum", "const", "$ref", "$defs",
+-  "minItems", "minLength", "minProperties", "minimum", "maximum", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
++  "minItems", "maxItems", "minLength", "maxLength", "minProperties", "minimum", "maximum", "exclusiveMinimum", "oneOf", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
+   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
+   "$schema", "$id", "title", "description",
+ ]);
+@@ -60,6 +60,10 @@ function inspectSchema(schema, pointer = "(root)") {
+       for (const [name, child] of Object.entries(childSchemas)) errors.push(...inspectSchema(child, `${pointer}/${keyword}/${name}`));
+     }
+   }
++  if (schema.oneOf !== undefined) {
++    if (!Array.isArray(schema.oneOf) || schema.oneOf.length < 1) errors.push(`${pointer}/oneOf: must be a non-empty schema array`);
++    else schema.oneOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/oneOf/${index}`)));
++  }
+   if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
+   if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+     errors.push(...inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
+@@ -125,6 +129,9 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
+     if (schema.minLength !== undefined && value.length < schema.minLength) {
+       errors.push(`${at}: string is ${value.length} character(s), minimum ${schema.minLength}`);
+     }
++    if (schema.maxLength !== undefined && value.length > schema.maxLength) {
++      errors.push(`${at}: string is ${value.length} character(s), maximum ${schema.maxLength}`);
++    }
+     if (schema.pattern !== undefined && !new RegExp(schema.pattern).test(value)) {
+       errors.push(`${at}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
+     }
+@@ -133,12 +140,16 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
+   if (typeOf(value) === "number") {
+     if (schema.minimum !== undefined && value < schema.minimum) errors.push(`${at}: ${value} is below minimum ${schema.minimum}`);
+     if (schema.maximum !== undefined && value > schema.maximum) errors.push(`${at}: ${value} is above maximum ${schema.maximum}`);
++    if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) errors.push(`${at}: ${value} is not above exclusive minimum ${schema.exclusiveMinimum}`);
+   }
+ 
+   if (typeOf(value) === "array") {
+     if (schema.minItems !== undefined && value.length < schema.minItems) {
+       errors.push(`${at}: array has ${value.length} item(s), minimum ${schema.minItems}`);
+     }
++    if (schema.maxItems !== undefined && value.length > schema.maxItems) {
++      errors.push(`${at}: array has ${value.length} item(s), maximum ${schema.maxItems}`);
++    }
+     if (schema.items) {
+       value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, rootSchema)));
+     }
+@@ -147,6 +158,11 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
+     }
+   }
+ 
++  if (schema.oneOf !== undefined && Array.isArray(schema.oneOf)) {
++    const matching = schema.oneOf.filter(branch => validate(value, branch, pointer, rootSchema).length === 0).length;
++    if (matching !== 1) errors.push(`${at}: value must match exactly one oneOf branch; matched ${matching}`);
++  }
++
+   if (typeOf(value) === "object") {
+     if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) {
+       errors.push(`${at}: object has ${Object.keys(value).length} propert(ies), minimum ${schema.minProperties}`);
+diff --git a/build/tools/render_treatment_fixture.mjs b/build/tools/render_treatment_fixture.mjs
+index aa6d16d..eacf399 100644
+--- a/build/tools/render_treatment_fixture.mjs
++++ b/build/tools/render_treatment_fixture.mjs
+@@ -377,7 +377,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
+     number: { variant: "number", value: 300000, currency: "USD", locale: "en-US", sourceEvidence: { sourceId: "SYNTH-W279-stat", citation: "Synthetic number fixture; not factual evidence.", sha256: sha256Json({ sourceId: "SYNTH-W279-stat", value: 300000, currency: "USD" }) }, claimId: "SYNTH-W279-claim-stat", durationSec: DURATION, easing: "power3.out", missingDataPolicy: "error" },
+     date: { variant: "date", dateText: "OCT 2, 1925" },
+     quote: { variant: "quote", text: "The fixture stays bounded.", attribution: "Synthetic source" },
+-    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject" },
++    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject", entityId: "fixture-entity-ada-example", startWordId: "w-000001", endWordId: "w-000005", wordStartMs: 0, wordEndMs: 1500 },
+     "countdown-rank": { variant: "countdown-rank", rank: 7, title: "The fixture" },
+     verdict: { variant: "verdict", label: "PASS", tone: "safe" },
+   };
+diff --git a/build/tools/test_archival_sources.mjs b/build/tools/test_archival_sources.mjs
+index e071c4d..41c836f 100644
+--- a/build/tools/test_archival_sources.mjs
++++ b/build/tools/test_archival_sources.mjs
+@@ -49,21 +49,16 @@ assert.equal(isBotChallengeResponse({responseBody: "Please enable JavaScript and
+ assert.equal(isBotChallengeResponse({message: "403 Forbidden"}), false);
+ assert.ok(DPLA_ALLOWED_RIGHTS.includes("http://rightsstatements.org/vocab/NoC-US/1.0/"));
+ 
+-const recordedWikimedia = await searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
++await assert.rejects(() => searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
+   limit: 5, mediaType: "image", env: {DOCUMENTARY_USER_AGENT: "W209 fixture", WIKIMEDIA_ACCESS_TOKEN: "fixture-token"},
+   requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.wikimedia.search : recordedArchiveAdapters.wikimedia.info,
+-});
+-assert.equal(recordedWikimedia.totalAvailable, recordedArchiveAdapters.wikimedia.search.query.searchinfo.totalhits, "Wikimedia searchinfo.totalhits survives normalization");
+-assert.ok(recordedWikimedia.candidates.length > 0, "recorded Commons result pages normalize into reviewable candidates");
++}), error => error.code === "CAPABILITY_UNAVAILABLE",
++"the W270 provider-contract index requires an official documented query limit; Wikimedia remains ineligible while its contract has none");
+ 
+-let recordedEuropeanaUrl = "";
+-const recordedEuropeana = await searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
+-  limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async url => { recordedEuropeanaUrl = url; return recordedArchiveAdapters.europeana.search; },
+-});
+-assert.equal(recordedEuropeana.totalAvailable, recordedArchiveAdapters.europeana.search.totalResults, "Europeana totalResults survives normalization");
+-assert.ok(recordedEuropeana.candidates.length > 0, "recorded open-reuse Europeana rows normalize into candidates");
+-assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("query"), "Hoover Dam", "Europeana queries keep a broad named subject anchor");
+-assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("reusability"), "open", "Europeana keeps the open-reuse API filter");
++await assert.rejects(() => searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
++  limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async () => recordedArchiveAdapters.europeana.search,
++}), error => error.code === "CAPABILITY_UNAVAILABLE",
++"the provider-contract index requires a documented query-character ceiling before routing Europeana");
+ const recordedCommonsAgency = await searchCommonsAgency(recordedArchiveAdapters.commonsAgency.query, {
+   limit: 3, agency: "NOAA", env: {DOCUMENTARY_USER_AGENT: "W209 fixture"},
+   requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.commonsAgency.search : recordedArchiveAdapters.commonsAgency.info,
+diff --git a/build/tools/test_audio_timeline.mjs b/build/tools/test_audio_timeline.mjs
+index 4b660e4..3b9940c 100644
+--- a/build/tools/test_audio_timeline.mjs
++++ b/build/tools/test_audio_timeline.mjs
+@@ -5,13 +5,14 @@ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+ import {spawnSync} from "node:child_process";
++import {adaptRetainedS05,writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
+ import {buildAudioMixPlan,buildMusicMixPlan,validateAmbienceBeds,validateMusicTimeline,validateSfxOverlays} from "./lib/audio_timeline.mjs";
+ import {validateSfxPlan} from "./validate_sfx_plan.mjs";
+ 
+ const projectRoot=process.cwd(),episode=`EP${String(900).padStart(3,"0")}`,root=fs.mkdtempSync(path.join(os.tmpdir(),"audio-timeline-")),write=(rel,value)=>{const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;},sha=rel=>crypto.createHash("sha256").update(fs.readFileSync(path.join(root,rel))).digest("hex");
+ write("build/music_plan.json","plan");write("review.json","review");write("music/a.mp3","a-bytes");write("music/b.mp3","b-bytes");write("music/a-piano.wav","provider-stem");
+ write("build/config/ambience_policy.json",JSON.stringify({schemaVersion:2,roomToneBedRequired:true,roomToneContinuityToleranceSec:.05}));write("ambience/room.wav","room-tone-bytes");
+-write(`videos/${episode}/build/transcript/audio.json`,JSON.stringify({segments:[{start:0,end:180,text:"fixture"}]}));assert.deepEqual(validateSfxPlan({episode,cues:[]},root),{episode,cues:0,durationSec:180,maxGeneratedCues:2});assert.throws(()=>validateSfxPlan({episode,cues:[{name:"boom",text:"precise short impact",beatId:"beat-1",startSec:5,durationSeconds:2,volume:.4,priorMissEvidence:["owned miss","provider miss"]}]},root),/substantive owned-library/);
++const transcriptFile=write(`videos/${episode}/build/transcript/audio.json`,"");const voiceFile=write("voice-fixture.mp3","fixture narration bytes"),voiceHash=sha("voice-fixture.mp3"),transcript={audioSha256:voiceHash,audioDurationMs:180000,sampleRateHz:48000,audioFile:path.relative(root,voiceFile).replaceAll("\\","/"),words:[{text:"fixture",start:0.2,end:0.5,confidence:0.99}]};fs.writeFileSync(transcriptFile,JSON.stringify(transcript));const alignment=adaptRetainedS05({transcript,audio:{sha256:voiceHash,durationMs:180000,sampleRateHz:48000},chapters:[],episodeId:episode,engineCommit:"b".repeat(40)});writeNarrationAlignmentArtifact({root,episode,artifact:alignment});assert.deepEqual(validateSfxPlan({episode,cues:[]},root),{episode,cues:0,durationSec:180,maxGeneratedCues:2});assert.throws(()=>validateSfxPlan({episode,cues:[{name:"boom",text:"precise short impact",beatId:"beat-1",startSec:5,durationSeconds:2,volume:.4,priorMissEvidence:["owned miss","provider miss"]}]},root),/substantive owned-library/);
+ const manifest={schemaVersion:2,episode,planFile:"build/music_plan.json",planSha256:sha("build/music_plan.json"),reviewAttestation:"review.json",reviewAttestationSha256:sha("review.json"),cues:[
+   {id:"opening",mode:"owned-library",file:"music/a.mp3",fileSha256:sha("music/a.mp3"),stems:[{name:"piano",file:"music/a-piano.wav",fileSha256:sha("music/a-piano.wav"),providerSupplied:true}],startSec:0,endSec:4,status:"selected-owned",mix:{integratedLufs:-24,narrationDuckingDb:-10}},
+   {id:"breath",mode:"silence",startSec:4,endSec:6,status:"intentional-silence"},
+diff --git a/build/tools/test_capability_profile_validation.mjs b/build/tools/test_capability_profile_validation.mjs
+index b758388..98b73a2 100644
+--- a/build/tools/test_capability_profile_validation.mjs
++++ b/build/tools/test_capability_profile_validation.mjs
+@@ -32,6 +32,8 @@ function row(id, status, overrides = {}) {
+ }
+ 
+ const qualified = row("qualified", "enabled");
++qualified.requiredDataKinds = ["model"];
++qualified.rendererDependencies = [];
+ const registry = {
+   schemaVersion: 1,
+   treatments: [
+diff --git a/build/tools/test_capability_registry.mjs b/build/tools/test_capability_registry.mjs
+index 3f65c7e..33acd86 100644
+--- a/build/tools/test_capability_registry.mjs
++++ b/build/tools/test_capability_registry.mjs
+@@ -101,11 +101,13 @@ assert.deepEqual(configured.treatments.filter(row => row.enabledByDefault).map(r
+ for (const row of configured.treatments) {
+   assert.ok(["enabled", "blocked", "deprecated", "qualified"].includes(row.status), row.id);
+   assert.deepEqual(row.qualificationRefs, [], row.id);
+-  assert.equal(row.requiredDataKinds, null, row.id);
++  assert.ok(Object.hasOwn(row, "requiredDataKinds"), `${row.id} has an explicit requiredDataKinds field`);
++  assert.ok(row.requiredDataKinds === null || (Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.every(value => typeof value === "string" && value.trim())), `${row.id} requiredDataKinds must be null or a string list`);
+   assert.equal(row.rendererDependencies, null, row.id);
+   assert.deepEqual(row.fallbackTreatmentIds, [], row.id);
+   assert.equal(row.status, row.enabledByDefault ? "enabled" : "blocked", row.id + " preserves legacy enablement");
+ }
++assert.deepEqual(configured.treatments.find(row => row.id === "chart").requiredDataKinds, ["numeric-series"]);
+ const object3d = configured.treatments.find(row => row.id === "object-3d");
+ assert.equal(object3d.enabledByDefault, false);
+ assert.equal(object3d.status, "blocked");
+diff --git a/build/tools/test_comments_learn.mjs b/build/tools/test_comments_learn.mjs
+index 0f0fa4b..1258429 100644
+--- a/build/tools/test_comments_learn.mjs
++++ b/build/tools/test_comments_learn.mjs
+@@ -92,9 +92,23 @@ assert.equal(merged.retentionAdvisories[0].message, "Retention guidance stays.")
+ assert.equal(merged.advisories.length, 3);
+ 
+ const policy = JSON.parse(fs.readFileSync("build/config/retention_policy.json", "utf8"));
++const fixtureEpisode = `EP${"9".repeat(2)}0`;
++const transcript = {
++  artifactType: "NarrationAlignmentV1",
++  schemaVersion: "1.0.0",
++  audio: { sha256: "a".repeat(64), durationMs: 10000, sampleRateHz: 48000 },
++  words: [{ wordId: "w-000001", text: "Hello", startMs: 0, endMs: 400, confidence: 0.99 }],
++  chapters: [],
++  provenance: {
++    source: "S05", retained: true,
++    sourceArtifactPath: `videos/${fixtureEpisode}/build/transcript/audio.json`,
++    sourceArtifactHash: "b".repeat(64), adapter: "narration-alignment-v1", adapterVersion: "1.0.0",
++    engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64),
++  },
++};
+ const retained = learnRetention({
+   retentionExport: { schemaVersion: 1, channel: "fixture-channel", videoId: "retention-video", durationSec: 10, points: [{ timeSec: 0, retentionPct: 100 }, { timeSec: 10, retentionPct: 80 }] },
+-  transcript: { words: [{ text: "Hello", startSec: 0, endSec: 0.4 }] },
++  transcript,
+   storyboard: { beats: [{ id: "setup", kind: "setup", startSec: 0, endSec: 10, narration: "Hello viewers." }] },
+   channel: "fixture-channel", existingProfile: merged, policy,
+ });
+diff --git a/build/tools/test_entity_manifest_drift.mjs b/build/tools/test_entity_manifest_drift.mjs
+index 7623acd..eb8fda9 100644
+--- a/build/tools/test_entity_manifest_drift.mjs
++++ b/build/tools/test_entity_manifest_drift.mjs
+@@ -3,11 +3,14 @@ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+ import test from "node:test";
++import crypto from "node:crypto";
+ import { fileURLToPath } from "node:url";
+ 
+ import { loadEntities } from "./lib/entity_manifest.mjs";
++import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narration_alignment.mjs";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const EPISODE = `EP${"9".repeat(2)}0`;
+ 
+ function fixture(thirdBeatStartSec) {
+   const scratch = path.join(ROOT, ".tmp");
+@@ -18,7 +21,7 @@ function fixture(thirdBeatStartSec) {
+     { id: "beat-middle", narration: "Second marker appears beside it.", approxDurationSec: 20, visualAnchors: ["second marker", "harbour edge"], queryFamilies: ["harbour map"] },
+     { id: "beat-ending", narration: "Third marker closes this chapter.", approxDurationSec: 40, visualAnchors: ["third marker", "chapter end"], queryFamilies: ["chapter map"] },
+   ];
+-  const beatFile = path.join(root, "scripts", "EP900", "beats.json");
++  const beatFile = path.join(root, "scripts", EPISODE, "beats.json");
+   fs.mkdirSync(path.dirname(beatFile), { recursive: true });
+   fs.writeFileSync(beatFile, JSON.stringify({ beats }, null, 2));
+ 
+@@ -29,9 +32,19 @@ function fixture(thirdBeatStartSec) {
+     word("Third", thirdBeatStartSec, thirdBeatStartSec + 0.2), word("marker", thirdBeatStartSec + 0.3, thirdBeatStartSec + 0.5), word("closes", thirdBeatStartSec + 0.6, thirdBeatStartSec + 0.8), word("this", thirdBeatStartSec + 0.9, thirdBeatStartSec + 1.1), word("chapter.", thirdBeatStartSec + 1.2, thirdBeatStartSec + 1.5),
+     word("Final", 98.4, 98.6), word("words", 98.7, 98.9), word("end.", 99, 100),
+   ];
+-  const transcriptFile = path.join(root, "videos", "EP900", "build", "transcript", "audio.json");
++  const transcriptFile = path.join(root, "videos", EPISODE, "build", "transcript", "audio.json");
+   fs.mkdirSync(path.dirname(transcriptFile), { recursive: true });
+-  fs.writeFileSync(transcriptFile, JSON.stringify({ segments: [{ id: 0, words }] }, null, 2));
++  const audioFile = path.join(root, "fixture-audio.mp3");
++  fs.writeFileSync(audioFile, "fixture retained voice bytes");
++  const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
++  const transcript = {
++    audioSha256: audioHash, audioDurationMs: 100000, sampleRateHz: 48000,
++    audioFile: path.relative(root, audioFile).replaceAll("\\", "/"),
++    words: words.map(({word, start, end}) => ({text: word, start, end, confidence: 0.99})),
++  };
++  fs.writeFileSync(transcriptFile, JSON.stringify(transcript, null, 2));
++  const alignment = adaptRetainedS05({transcript, audio: {sha256: audioHash, durationMs: 100000, sampleRateHz: 48000}, chapters: [], episodeId: EPISODE, engineCommit: "a".repeat(40)});
++  writeNarrationAlignmentArtifact({root, episode: EPISODE, artifact: alignment});
+   return root;
+ }
+ 
+@@ -39,10 +52,10 @@ test("entity cue drift is measured from the previous spoken beat, not accumulate
+   const alignedRoot = fixture(82);
+   const driftedRoot = fixture(94);
+   try {
+-    const entities = loadEntities({ root: alignedRoot, episode: "EP900" });
++    const entities = loadEntities({ root: alignedRoot, episode: EPISODE });
+     assert.equal(entities[1].startSec, 45);
+     assert.equal(entities[2].startSec, 82, "82s is 17s from the previous-spoken-beat estimate but 22s from the cumulative estimate");
+-    assert.throws(() => loadEntities({ root: driftedRoot, episode: "EP900" }), /previous beat implies ~65\.0s \(drift 29\.0s > 20\.0s tolerance\)/);
++    assert.throws(() => loadEntities({ root: driftedRoot, episode: EPISODE }), /previous beat implies ~65\.0s \(drift 29\.0s > 20\.0s tolerance\)/);
+   } finally {
+     fs.rmSync(alignedRoot, { recursive: true, force: true });
+     fs.rmSync(driftedRoot, { recursive: true, force: true });
+diff --git a/build/tools/test_episode_flow.mjs b/build/tools/test_episode_flow.mjs
+index 898d45d..c0b089c 100644
+--- a/build/tools/test_episode_flow.mjs
++++ b/build/tools/test_episode_flow.mjs
+@@ -3,11 +3,13 @@
+ // chapter re-anchoring, un-cued time warping, and the active media-plan implementation continue to
+ // share the one fail-closed cue authority in lib/transcript_cue.mjs.
+ import assert from "node:assert/strict";
++import crypto from "node:crypto";
+ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+ import { buildWarp, loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
++import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narration_alignment.mjs";
+ 
+ const HERE = path.dirname(fileURLToPath(import.meta.url));
+ let failures = 0;
+@@ -16,6 +18,7 @@ const check = (name, fn) => {
+   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
+ };
+ const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "episode-flow-"));
++const episode = `EP${"9".repeat(2)}0`;
+ 
+ const narration = [
+   ["welcome back to the show", 0.4],
+@@ -40,11 +43,20 @@ const writeJson = (name, value) => {
+   return file;
+ };
+ const splitAt = wordLevel.findIndex(word => word.start >= 34.7);
+-const transcript = writeJson("transcript.json", {segments:[
+-  {id:0, words:wordLevel.slice(0, splitAt)},
+-  {id:1, words:wordLevel.slice(splitAt)},
+-]});
+-const segmentOnly = writeJson("segment_only.json", {segments:[
++const audioFile = path.join(tmpRoot, "fixture-audio.mp3");
++fs.writeFileSync(audioFile, "fixture audio bytes");
++const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
++const retainedTranscript = {
++  audioSha256: audioHash, audioDurationMs: 84000, sampleRateHz: 48000,
++  audioFile: path.relative(tmpRoot, audioFile).replaceAll("\\", "/"),
++  words: wordLevel.map(row => ({text: row.word, start: row.start, end: row.end, confidence: 0.99})),
++};
++const transcript = path.join(tmpRoot, "videos", episode, "build", "transcript", "audio.json");
++fs.mkdirSync(path.dirname(transcript), {recursive: true});
++fs.writeFileSync(transcript, JSON.stringify(retainedTranscript));
++const alignment = adaptRetainedS05({transcript: retainedTranscript, audio: {sha256: audioHash, durationMs: 84000, sampleRateHz: 48000}, chapters: [], episodeId: episode, engineCommit: "a".repeat(40)});
++const alignmentPath = writeNarrationAlignmentArtifact({root: tmpRoot, episode, artifact: alignment});
++const segmentOnly = writeJson(path.relative(tmpRoot, path.join(tmpRoot, "videos", episode, "build", "transcript", "segment_only.json")), {segments:[
+   {id:0,start:0.4,end:34.6,text:"welcome back ... mission phase three ..."},
+   {id:1,start:34.7,end:82,text:"mission phase two ... mission phase one ..."},
+ ]});
+@@ -68,11 +80,15 @@ check("fixture transcript yields word-level timings", () => {
+   assert.ok(loaded.durationSec > 81);
+   assert.match(loaded.hash, /^[a-f0-9]{16}$/);
+ });
+-check("segment-only timing is refused instead of guessed", () => assert.throws(() => loadWords(segmentOnly), /word-level/));
++check("segment-only timing is refused instead of guessed", () => {
++  fs.rmSync(alignmentPath, {force: true});
++  try { assert.throws(() => loadWords(segmentOnly), /NarrationAlignmentV1|word-level/); }
++  finally { writeNarrationAlignmentArtifact({root: tmpRoot, episode, artifact: alignment}); }
++});
+ check("silence segments are demonstrably not editorial sections", () => {
+-  const first = JSON.parse(fs.readFileSync(transcript, "utf8")).segments[0].words;
+-  assert.ok(first.some(row => row.word === "welcome"));
+-  assert.ok(first.some(row => row.word === "three"));
++  const retained = JSON.parse(fs.readFileSync(transcript, "utf8"));
++  assert.ok(retained.words.some(row => row.text === "welcome"));
++  assert.ok(retained.words.some(row => row.text === "three"));
+ });
+ 
+ console.log("\nSTAGE 2  SNAP");
+diff --git a/build/tools/test_gemini_embedding.mjs b/build/tools/test_gemini_embedding.mjs
+index 23a1e67..6429c9d 100644
+--- a/build/tools/test_gemini_embedding.mjs
++++ b/build/tools/test_gemini_embedding.mjs
+@@ -7,6 +7,8 @@ import {cosineSimilarity, deterministicEmbeddingRank, embedTextViaRest, embeddin
+ 
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-embedding-"));
+ try {
++  fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
++  fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
+   const testEpisode = ["EP", "002"].join("");
+   const candidates = [
+     {id: "bread", text: "whole wheat bread loaf"},
+diff --git a/build/tools/test_gemini_live_client.mjs b/build/tools/test_gemini_live_client.mjs
+index ebaedc1..14affee 100644
+--- a/build/tools/test_gemini_live_client.mjs
++++ b/build/tools/test_gemini_live_client.mjs
+@@ -12,6 +12,7 @@ import {recordProviderBackoff} from "./lib/provider_rate_limits.mjs";
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-client-"));
+ fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+ fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
++fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
+ fs.mkdirSync(path.join(root, path.dirname(GEMINI_LIVE_CAPABILITY_FILE)), {recursive: true});
+ fs.writeFileSync(path.join(root, GEMINI_LIVE_CAPABILITY_FILE), JSON.stringify({
+   schemaVersion: 1,
+@@ -38,6 +39,7 @@ try {
+   const delegationDir = path.join(qualificationRoot, "build", "runtime");
+   fs.mkdirSync(path.join(qualificationRoot, "build", "config"), {recursive: true});
+   fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(qualificationRoot, "build", "config", "llm_routing.json"));
++  fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(qualificationRoot, "build", "config", "provider_rate_limits.json"));
+   fs.mkdirSync(path.join(qualificationRoot, "node_modules", "@google", "genai"), {recursive: true});
+   fs.writeFileSync(path.join(qualificationRoot, "node_modules", "@google", "genai", "package.json"), JSON.stringify({version: "test-sdk"}));
+   fs.mkdirSync(delegationDir, {recursive: true});
+diff --git a/build/tools/test_llm_cost.mjs b/build/tools/test_llm_cost.mjs
+index a54867b..9e0eced 100644
+--- a/build/tools/test_llm_cost.mjs
++++ b/build/tools/test_llm_cost.mjs
+@@ -559,6 +559,8 @@ await checkAsync("runModelTask preserves typed completion failures and blocks an
+     fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+     fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
+     fs.copyFileSync(path.join(ROOT, "build", "config", "worker_orchestration.json"), path.join(root, "build", "config", "worker_orchestration.json"));
++    fs.mkdirSync(path.join(root, "build", "tools", "lib"), {recursive: true});
++    fs.copyFileSync(path.join(ROOT, "build", "tools", "lib", "model_worker_pool.mjs"), path.join(root, "build", "tools", "lib", "model_worker_pool.mjs"));
+     fs.writeFileSync(path.join(root, ".env"), "OPENCODE_API_KEY=offline-fixture-key\n");
+     const model = "opencode-go/mimo-v2";
+     fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_models.json"), JSON.stringify({
+@@ -628,6 +630,7 @@ await checkAsync("direct runLlmTask offline matrix keeps strict completion and r
+   try {
+     fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+     fs.copyFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
++    fs.copyFileSync(path.join(ROOT, "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
+     fs.writeFileSync(path.join(root, ".env"), "GEMINI_API_KEY=offline-fixture-key\n");
+     process.env.GEMINI_API_KEY = "offline-fixture-key";
+     let fetchCalls = 0;
+diff --git a/build/tools/test_object_3d.mjs b/build/tools/test_object_3d.mjs
+index 32ca466..359d50f 100644
+--- a/build/tools/test_object_3d.mjs
++++ b/build/tools/test_object_3d.mjs
+@@ -71,7 +71,10 @@ assert.deepEqual(cameraA, cameraB, "camera transform must be deterministic for e
+ assert.notDeepEqual(cameraA.position, cameraForProgress({ variant: "turntable", progress: 0.65, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } }).position);
+ for (const variant of ["turntable", "reveal", "callouts", "scale"]) {
+   for (const progress of [0, .25, .5, .75, 1]) {
+-    const camera = cameraForProgress({ variant, progress, radius: 2, params: {} });
++    const params = variant === "callouts" ? { callouts: [{ label: "A", point: [0, 0, 0] }] }
++      : variant === "scale" ? { modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1 }
++        : {};
++    const camera = cameraForProgress({ variant, progress, radius: 2, params });
+     const halfFov = 32 * Math.PI / 360;
+     const projectedHalfFrame = 2 / Math.sqrt(camera.distance ** 2 - 2 ** 2) / Math.tan(halfFov);
+     assert.ok((1 - projectedHalfFrame) / 2 >= .08 - 1e-6, `${variant}@${progress} must keep at least 8% vertical margin`);
+diff --git a/build/tools/test_p00_capability_snapshot.mjs b/build/tools/test_p00_capability_snapshot.mjs
+index 526c207..5d52942 100644
+--- a/build/tools/test_p00_capability_snapshot.mjs
++++ b/build/tools/test_p00_capability_snapshot.mjs
+@@ -60,6 +60,8 @@ function qualification(registryHash) {
+ }
+ 
+ const qualifiedRow = row("qualified", "enabled");
++qualifiedRow.requiredDataKinds = ["model"];
++qualifiedRow.rendererDependencies = [];
+ const registry = { schemaVersion: 1, treatments: [qualifiedRow] };
+ const registryHash = computeRegistryHash(registry);
+ const receipt = qualification(registryHash);
+diff --git a/build/tools/test_reuse_identity.mjs b/build/tools/test_reuse_identity.mjs
+index ad36135..86f06b7 100644
+--- a/build/tools/test_reuse_identity.mjs
++++ b/build/tools/test_reuse_identity.mjs
+@@ -63,8 +63,6 @@ function reuseIdentityGuard() {
+     ["export function analysisIdentity(", "build/tools/lib/analysis_envelope.mjs"],
+     ["export function computeStageInputFingerprint(", "build/tools/lib/stage_input_fingerprint.mjs"],
+     ["export function sourcingKeyOf(", "build/tools/fetch_history_media.mjs"],
+-    ["function checkpointPayload(", "build/tools/lib/media_pool_adapter.mjs"],
+-    ["function readCheckpoint(", "build/tools/lib/media_pool_adapter.mjs"],
+   ];
+   const walk = directory => fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
+     const absolute = path.join(directory, entry.name);
+@@ -84,6 +82,8 @@ function reuseIdentityGuard() {
+   assert(workerCache.includes("taskFingerprint(task,modelIdentity=null,root=process.cwd())"), "task cache fingerprints require the current root for engine and route binding");
+   const stages = fs.readFileSync(path.join(root, "build/tools/lib/stage_input_fingerprint.mjs"), "utf8");
+   assert(stages.includes("sha256: reuseIdentity.identitySha256"), "stage reuse consumes the shared identity digest");
++  const checkpoints = fs.readFileSync(path.join(root, "build/tools/lib/checkpoint_store.mjs"), "utf8");
++  assert.match(checkpoints, /isWorkUnitKey\(/, "W273 checkpoint records use validated shared work-unit keys");
+ }
+ reuseIdentityGuard();
+ 
+diff --git a/build/tools/test_s06_authoring.mjs b/build/tools/test_s06_authoring.mjs
+index 510ed8d..a500f44 100644
+--- a/build/tools/test_s06_authoring.mjs
++++ b/build/tools/test_s06_authoring.mjs
+@@ -81,6 +81,7 @@ try{
+   copy(path.join(process.cwd(),"build","config","domain_strategies.json"),"build/config/domain_strategies.json");
+   copy(path.join(process.cwd(),"build","tools","lib","domain_strategy.mjs"),"build/tools/lib/domain_strategy.mjs");
+   copy(path.join(process.cwd(),"build","tools","lib","files.mjs"),"build/tools/lib/files.mjs");
++  copy(path.join(process.cwd(),"build","tools","lib","streaming_json.mjs"),"build/tools/lib/streaming_json.mjs");
+   copy(path.join(process.cwd(),"build","tools","lib","secret_redaction.mjs"),"build/tools/lib/secret_redaction.mjs");
+   copy(path.join(process.cwd(),"build","tools","lib","env.mjs"),"build/tools/lib/env.mjs");
+   const researcherFile=copy(path.join(process.cwd(),"build","tools","research_evidence_generic.mjs"),"build/tools/research_evidence_generic.mjs");
+diff --git a/build/tools/test_s15_route_provenance.mjs b/build/tools/test_s15_route_provenance.mjs
+index b5dbc4b..e614814 100644
+--- a/build/tools/test_s15_route_provenance.mjs
++++ b/build/tools/test_s15_route_provenance.mjs
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env node
+ import assert from "node:assert/strict";
+ import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive, validateSealedReviewCapability, temporalAuthoritativeProvenanceValid, exactRouteCacheUsable, TEMPORAL_SCORECARD_COMPANION_ROLE} from "./lib/llm_client.mjs";
++import {GEMINI_LIVE_MODEL} from "./lib/gemini_live_client.mjs";
+ 
+ const routing = {multimodalModels: ["gemini-3.5-flash-lite", "gemma-4-31b-it"]};
+ const spec = {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"};
+@@ -59,7 +60,8 @@ assert.equal(typed.routeProvenance.providerProjectKeyBucket, "bucket:fixture");
+ 
+ assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.5-flash-lite"}), false, "a direct Flash-Lite temporal plan must not dispatch the unqualified Live websocket");
+ assert.equal(temporalRouteAllowsLive({requestedProvider: "omniroute", requestedModel: "gemini/gemini-3.1-flash-live-preview"}), false, "an OmniRoute Live plan requires a faithful native adapter before dispatch");
+-assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.1-flash-live-preview"}), true);
++assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: GEMINI_LIVE_MODEL}), true, "only the currently configured and qualified Live model may dispatch");
++assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.1-flash-live-preview"}), false, "a stale Live model is not routable after configuration changes");
+ 
+ const temporalUnit = {
+   allocationId: "fixture:allocation",
+@@ -72,7 +74,7 @@ const temporalRoute = {
+   requestedCapability: "temporal-video-review",
+   routeId: "direct-qualified-gemini-live-adapter",
+   requestedProvider: "gemini",
+-  requestedModel: "gemini-3.1-flash-live-preview",
++  requestedModel: GEMINI_LIVE_MODEL,
+   adapterContractVersion: "gemini-live-temporal-review-v1",
+   qualificationFingerprint: "live-qualification-fixture",
+   candidateId: temporalUnit.candidateId,
+@@ -101,7 +103,7 @@ assert.equal(validateSealedReviewCapability({route: {
+ const temporalParent = {
+   ...temporalRoute,
+   actualResolvedProvider: "gemini",
+-  actualResolvedModel: "gemini-3.1-flash-live-preview",
++  actualResolvedModel: GEMINI_LIVE_MODEL,
+   providerProjectKeyBucket: "bucket:temporal-fixture",
+ };
+ assert.equal(temporalAuthoritativeProvenanceValid(temporalParent, {
+diff --git a/build/tools/test_schema_check.mjs b/build/tools/test_schema_check.mjs
+index 40f238b..d1368fd 100644
+--- a/build/tools/test_schema_check.mjs
++++ b/build/tools/test_schema_check.mjs
+@@ -28,9 +28,18 @@ const readSchema = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, "build",
+ console.log("SCHEMA VALIDATOR");
+ 
+ check("an unimplemented keyword is REFUSED, not ignored", () => {
+-  const errors = validate({ a: 1 }, { type: "object", oneOf: [{ type: "object" }] });
+-  assert.ok(errors.length, "a schema using oneOf must not validate as if oneOf were absent");
+-  assert.match(errors[0], /oneOf/, "the error must name the offending keyword");
++  const errors = validate({ a: 1 }, { type: "object", not: { type: "null" } });
++  assert.ok(errors.length, "a schema using not must not validate as if not were absent");
++  assert.match(errors[0], /not/, "the error must name the offending keyword");
++});
++
++check("oneOf, maximum lengths, maximum items, and exclusiveMinimum are enforced", () => {
++  assert.deepEqual(validate({a: 1}, {oneOf: [{type: "object"}, {required: ["a"]}]}).length, 1);
++  assert.deepEqual(validate({a: 1}, {oneOf: [{type: "object"}, {type: "string"}]}), []);
++  assert.ok(validate("four", {type: "string", maxLength: 3}).length);
++  assert.ok(validate([1, 2], {type: "array", maxItems: 1}).length);
++  assert.ok(validate(2, {type: "number", exclusiveMinimum: 2}).length);
++  assert.deepEqual(validate(3, {type: "number", exclusiveMinimum: 2}), []);
+ });
+ 
+ check("$id is accepted as schema metadata", () => {
+diff --git a/build/tools/test_spoken_text.mjs b/build/tools/test_spoken_text.mjs
+index 0a9d041..9e5c64e 100644
+--- a/build/tools/test_spoken_text.mjs
++++ b/build/tools/test_spoken_text.mjs
+@@ -1,4 +1,5 @@
+ import assert from "node:assert/strict";
++import crypto from "node:crypto";
+ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+@@ -7,6 +8,7 @@ import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictio
+ import {assertSpokenTextAllowed, comparePronunciationLexicon, toSpokenText, validatePronunciationLexicon, validateSpokenText} from "./lib/spoken_text.mjs";
+ import {requireAi33NarrationProfile, validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
+ import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
++import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
+ 
+ assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
+ assert.equal(toSpokenText("5€"), "five euros");
+@@ -97,8 +99,15 @@ try {
+   fs.writeFileSync(path.join(episodeDir, "pronunciations.json"), JSON.stringify({entries: []}, null, 2));
+   fs.mkdirSync(path.join(tempRoot, "build", "intelligence"), {recursive: true});
+   fs.writeFileSync(path.join(tempRoot, "build", "intelligence", "channel_profile.json"), JSON.stringify({audience: {language: "en-US"}}));
+-  fs.mkdirSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript"), {recursive: true});
+-  fs.writeFileSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript", "audio.json"), JSON.stringify({segments: []}));
++  const transcriptDir = path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript");
++  fs.mkdirSync(transcriptDir, {recursive: true});
++  const audioFile = path.join(tempRoot, "fixture-voice.mp3");
++  fs.writeFileSync(audioFile, "fixture narration audio bytes");
++  const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
++  const retainedTranscript = {audioSha256: audioHash, audioDurationMs: 1000, sampleRateHz: 48000, audioFile: path.relative(tempRoot, audioFile).replaceAll("\\", "/"), words: [{text: "Bridge", start: 0, end: 0.3, confidence: 0.99}]};
++  fs.writeFileSync(path.join(transcriptDir, "audio.json"), JSON.stringify(retainedTranscript));
++  const alignment = adaptRetainedS05({transcript: retainedTranscript, audio: {sha256: audioHash, durationMs: 1000, sampleRateHz: 48000}, chapters: [], episodeId: fixtureEpisode, engineCommit: "a".repeat(40)});
++  writeNarrationAlignmentArtifact({root: tempRoot, episode: fixtureEpisode, artifact: alignment});
+   fs.mkdirSync(path.join(tempRoot, "research", fixtureEpisode), {recursive: true});
+   fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_queries.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, items: []}));
+   fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_research.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, results: []}));
+diff --git a/build/tools/test_treatment_carrythrough.mjs b/build/tools/test_treatment_carrythrough.mjs
+index 417e870..84e8c6c 100644
+--- a/build/tools/test_treatment_carrythrough.mjs
++++ b/build/tools/test_treatment_carrythrough.mjs
+@@ -21,7 +21,13 @@ const episode = `EP${String.fromCharCode(57)}01`;
+ const chartParams = {
+   variant: "bar",
+   series: [{ label: "Fixture", value: 42 }],
+-  source: "Bound fixture evidence",
++  source: { label: "Bound fixture evidence", evidenceRef: "fixture-source" },
++  claimId: "fixture-chart-claim",
++  locale: "en-GB",
++  numberFormat: { style: "decimal", maximumFractionDigits: 0 },
++  durationSec: 4,
++  easing: "power2.out",
++  missingDataPolicy: "error",
+ };
+ try {
+   fs.mkdirSync(path.join(root, "build"), { recursive: true });
+diff --git a/build/tools/test_w27_sound_design.mjs b/build/tools/test_w27_sound_design.mjs
+index 19beb5c..feb4f05 100644
+--- a/build/tools/test_w27_sound_design.mjs
++++ b/build/tools/test_w27_sound_design.mjs
+@@ -11,6 +11,7 @@ import { deriveSemanticCues } from "./lib/sfx_cues.mjs";
+ import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
+ import { buildAudioMixPlan } from "./lib/audio_timeline.mjs";
+ import { AUDIO_QA_TARGETS, measureSpeechBandLufs, measureSpeechBandWindow, remediateVoiceFirst, validateAudioMetrics, AudioQaError } from "./lib/audio_qa.mjs";
++import { NARRATION_ALIGNMENT_SCHEMA_VERSION, NARRATION_ALIGNMENT_VALIDATOR_ID } from "./lib/narration_alignment.mjs";
+ 
+ assert.equal(AMBIENCE_ROLES.length, 23);
+ assert.equal(chooseAmbienceRole({ entities: ["sonar buoy"], location: "deep sea trench", narration: "a signal below the ocean" }), "ocean-deep-sea");
+@@ -40,13 +41,19 @@ assert(genericAmbiencePrompt.length > 20, "generic ambience prompt retains usabl
+ assert.deepEqual(deriveSemanticCues({ beat: { location: "deep sea", subject: "sonar buoy" }, durationSec: 4 })[0].kind, "sonar-ping");
+ assert.deepEqual(deriveSemanticCues({ beat: { treatmentId: "document", subject: "court filing" }, durationSec: 4 })[0].kind, "paper-rustle");
+ const sfx = autoPlaceSfx({
+-  episode: ["EP", "990"].join(""),
++  episode: `EP${"9".repeat(2)}0`,
+   beats: [
+     { id: "map", startSec: 0, durationSec: 4, treatmentId: "map-route", subject: "deep sea sonar" },
+     { id: "doc", startSec: 4, durationSec: 4, treatmentId: "document", subject: "court filing" },
+     { id: "records", startSec: 8, durationSec: 4, treatmentId: "callout", subject: "archive index" },
+   ],
+-  transcript: { segments: [{ words: [{ start: 0.2, end: 0.6 }, { start: 4.2, end: 4.6 }, { start: 8.2, end: 8.6 }] }] },
++  transcript: {
++    artifactType: "NarrationAlignmentV1", schemaVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION,
++    audio: { sha256: "a".repeat(64), durationMs: 12000, sampleRateHz: 48000 },
++    words: [0, 4, 8].map((start, index) => ({ wordId: `w-${String(index + 1).padStart(6, "0")}`, text: "fixture", startMs: start * 1000 + 200, endMs: start * 1000 + 600, confidence: 0.99 })),
++    chapters: [],
++    provenance: { source: "S05", retained: true, sourceArtifactPath: `videos/EP${"9".repeat(2)}0/build/transcript/audio.json`, sourceArtifactHash: "b".repeat(64), adapter: NARRATION_ALIGNMENT_VALIDATOR_ID, adapterVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION, engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64) },
++  },
+   library: { cues: [], review: { reviewedCueNames: [] } },
+   look: { sonicIdentity: { densityCap: 6, intensity: 0.8 } },
+   maxPerMinute: 20,
+diff --git a/plan/orders/W277/receipts/qualification_coverage.json b/plan/orders/W277/receipts/qualification_coverage.json
+index 479b510..a94cabe 100644
+--- a/plan/orders/W277/receipts/qualification_coverage.json
++++ b/plan/orders/W277/receipts/qualification_coverage.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": "W277TreatmentQualificationCoverageV1",
+-  "registryHash": "0b41016b2eb4916a340e5fb0288a8094846308e6127e8c8712c0f12c62f099d2",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
+   "engineCommit": "cea2b5e824ff2f84ca23a72ec7f7dd5b34382208",
+   "treatments": [
+     {
+diff --git a/plan/orders/W283/qualification_index.json b/plan/orders/W283/qualification_index.json
+index 8cdd576..888f634 100644
+--- a/plan/orders/W283/qualification_index.json
++++ b/plan/orders/W283/qualification_index.json
+@@ -1,441 +1,441 @@
+ {
+   "schemaVersion": "TreatmentQualificationIndexV1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "treatmentCount": 62,
+   "treatments": [
+     {
+       "treatmentId": "animated-bar-chart",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/animated-bar-chart.json",
+-      "receiptHash": "c945ceee314f427ea9db0e7ee8ff2c52e98472478961f4c93bc070da22d6aa1c",
++      "receiptHash": "431206c2b86c231e3e8e6a5a060f39d673eafc453c038fc876cfb09e3d478df3",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "atmosphere",
+       "family": "atmosphere-v1",
+       "receiptPath": "plan/orders/W283/receipts/atmosphere.json",
+-      "receiptHash": "376f8e267fa1954b5d26696d5b40e2c027f4e31dd84e6ed644c2f8302ed15940",
++      "receiptHash": "b7545aafca2efaf19c2c9d085f9b566d16b674308fbda73bbff240a2782a5fb4",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "bar-chart-race",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/bar-chart-race.json",
+-      "receiptHash": "4f0e8493ef7d5c0faa8e12d792aca386125c7b31debd864150b7e97e30fc54b5",
++      "receiptHash": "523c0bad5b7020497ebe354d05b08d714fc31c1bb9ae29a32e96b0125250716a",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "before-after-wipe",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/before-after-wipe.json",
+-      "receiptHash": "9edc68d61dedfb8751e39d0b33a67359e45fee72cca11d1c984dd39e00c0f9a6",
++      "receiptHash": "51f9ca93792e3698c6d2deeb4e188b138822952bb1031d077b68f1d0381791e6",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "callout",
+       "family": "annotation-v1",
+       "receiptPath": "plan/orders/W283/receipts/callout.json",
+-      "receiptHash": "b53d9224a154cdde0c8eb17fa4c31695765b04cb534e35d7283ae5b9f03b5340",
++      "receiptHash": "55ebb940f54603208579c13fd0e97aabecb6fed41d903eddce0a3e6535730e47",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "camera-dolly-zoom",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/camera-dolly-zoom.json",
+-      "receiptHash": "07fa73a08d5ca81db7f58bcfcebfe4726d9762ebbd335f9dbbe19c086106b826",
++      "receiptHash": "6ce2e7583d35a3376bbaa72b9a2a5924f0a8d7bb1c7d68e42a2f67189f3a461f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "camera-rig-depth-stack",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/camera-rig-depth-stack.json",
+-      "receiptHash": "4abc11b061761c1287f50b8a0b4cf3d1a679e3419b82f3ad6a54accc764eef76",
++      "receiptHash": "b3dbe818ed2f7466e2e4df6317fa090b8ef1bd1f21110281e7162127afda36b9",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "chart",
+       "family": "chart-v1",
+       "receiptPath": "plan/orders/W283/receipts/chart.json",
+-      "receiptHash": "ae8f34522954fac8ed95deb902973d435243181acadd49e9e4fbd1949db5a980",
++      "receiptHash": "37c9742457dda3d7d7701d12e8fb8e829bf990246b519ee673baa8772d486ae8",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "comparison",
+       "family": "comparison-v1",
+       "receiptPath": "plan/orders/W283/receipts/comparison.json",
+-      "receiptHash": "1452a76293878e1993823d2e1133663a2aea44fc665d8dd72d9471ce8aabb769",
++      "receiptHash": "97f5aa81eee64ae36d4ffea1a986a771f00c51247e68f6455e610d0e77dfec77",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "comparison-split",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/comparison-split.json",
+-      "receiptHash": "8f521013b67c652d7251447205bb19fc59a2cb502089759e7c6eab77387b1d49",
++      "receiptHash": "d0b127b697fca97975a49d23738ceafab24006c809192034928823d6a69492fb",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "count-up",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/count-up.json",
+-      "receiptHash": "94da1dbc67a143315e14834b0127b8771f111b88c2f360ab022723594738039c",
++      "receiptHash": "80d719d5c6b84f4c0e0961464cd3abd3c9cec8f5bf750e8ded171cd73853e3d4",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "cut-the-curve",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/cut-the-curve.json",
+-      "receiptHash": "3616285db8e31c5c32ff85eafe7188dbac4b02ff7f0d2687b44cb81bf5a33ff1",
++      "receiptHash": "146c27ee5d25db23b3381f21039306ce85c4005cf0f6e20708ddd0be6f506b9c",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "decline-chart",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/decline-chart.json",
+-      "receiptHash": "69b1895cfa0581d97edbedcdcae2b5db6ec6fb74aa250dbe2f2e2a8d4fcac27d",
++      "receiptHash": "c0650ae6c894d8a43509b0b58db2761c8d3342600b6a478bf67ec71f87f5d2fd",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "designed-scene",
+       "family": "designed-scene-v1",
+       "receiptPath": "plan/orders/W283/receipts/designed-scene.json",
+-      "receiptHash": "3e69bb39592aab6a869b2ce1b93eb77d928bc233c17efbc603b372cd9bd8a9ec",
++      "receiptHash": "8591b64c6ce0fe87f934243866683def09d5ff828535db2255ef0e65daec75c4",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "diagram",
+       "family": "diagram-v1",
+       "receiptPath": "plan/orders/W283/receipts/diagram.json",
+-      "receiptHash": "267aecdef914df2f60e81b53b644bd0c35a16e4fdf6b2148ecf17a311161ad97",
++      "receiptHash": "4332462087f0a2e531912892d14ad4cc7ee4edac6b4f825a96114f250bb41de8",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "directional-wipe",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/directional-wipe.json",
+-      "receiptHash": "42ead466b6be8d4fa2570bdf6b7de83983de78b9181137f3430c4638295beb42",
++      "receiptHash": "ee535f62a3a687d9c310b09f3ef008efa1329df1d09cdcc7a94cef5c91e78b2b",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "evidence-card",
+       "family": "evidence-card-v1",
+       "receiptPath": "plan/orders/W283/receipts/evidence-card.json",
+-      "receiptHash": "5abf3f5c2267056ca3b601341e8a00178eabee90d5e66904c7a66dc39f7ebeec",
++      "receiptHash": "16e24e36f3b60dd73c2545f6ce024178afed1660cd9907a7c7ab09e20aaa5727",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "fade-through",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/fade-through.json",
+-      "receiptHash": "db27d33f4809ae7a26e0d9ecd200016141c7ae14bf209aa0cc5d7d582a4aa36c",
++      "receiptHash": "f3b901bff3180dd1e690aaad0bcdcb0e629bf05883e57b6684c6dd4df9ac538d",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "freeze-frame-dressing",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/freeze-frame-dressing.json",
+-      "receiptHash": "afd79bb0c123e81eae87a95c1cf5f711e6ca0c691a7f1544e8a2f2ab7fb6ab0c",
++      "receiptHash": "4db587f1ac3868cb380471212b39af645967a77509524b27ff482da4ceca1e7b",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "globe-corridor",
+       "family": "globe-v1",
+       "receiptPath": "plan/orders/W283/receipts/globe-corridor.json",
+-      "receiptHash": "2ceb71f4441a40adc1ea5715889862f5cb1f7beb96a9ac4ae9c36f5cdf3538d4",
++      "receiptHash": "bae75516b7ae959c787f8488e3c64926628c5fba90fc2c31f6d4abfc87da2faf",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "grade-split-reveal",
+       "family": "archival-texture",
+       "receiptPath": "plan/orders/W283/receipts/grade-split-reveal.json",
+-      "receiptHash": "85971d7377676c1ade68a56d756915ee1ead9f304930830476df937ee8871e27",
++      "receiptHash": "188f7f2026f0dc7634fa703bddcc5a89c00338059bc54eaa4951976995cda37a",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "grain-overlay",
+       "family": "archival-texture",
+       "receiptPath": "plan/orders/W283/receipts/grain-overlay.json",
+-      "receiptHash": "3fa0c0d3190386d877a47b167300a5dc39cc6a5a10b9710a87566c5f989111b8",
++      "receiptHash": "75437f859f57095ae4062907739524911c19ef0d2cecb6be60d14b2c22038f7f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "hw-arrow",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/hw-arrow.json",
+-      "receiptHash": "bc1a4c984c4607121506d62d0bef33b32623354bb60049d0b58e2211cae24369",
++      "receiptHash": "ee82500d885e20de80d9b40a47b53bd3132ad6791887b77b3690e8213aedbeed",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "hw-box-label",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/hw-box-label.json",
+-      "receiptHash": "c14edc6238665c9a90202b71b6422b7fce116c8b4cdc0818675c0b1c774e4354",
++      "receiptHash": "ea6b1ceaa3f54d0351a3376c113c280eef384743beb14ec39cf2fc35b7c5b8e3",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "hw-callout-circle",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/hw-callout-circle.json",
+-      "receiptHash": "baaf4c7641537f957b320fdcd33298fc51fcbf901a27bc0f25b4af7dc7175b0b",
++      "receiptHash": "8210c63ad8e95b20271ee42e70831eb5d3c156156a58834f6d6a1212ce324977",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "hw-path-text",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/hw-path-text.json",
+-      "receiptHash": "951c3062473f5ab25506e535119445a7bad18f824885bfa3f2d76b3aef7f6c98",
++      "receiptHash": "73595150cdb46caec8a4f1f7c78a3184dfedea74ea813819bf04a47c4bd0b986",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "light-sweep-pass",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/light-sweep-pass.json",
+-      "receiptHash": "4171986d4a5f557fbe7fdd861816d5267d4eeef02ebee3eed8fefd4e627510e6",
++      "receiptHash": "a3ed51ea3cdf326de03b0484e7998ae00fcfa48ad5d72ad67f486dc5e761d93b",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "lt-accent-underline",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/lt-accent-underline.json",
+-      "receiptHash": "2568ce85059820f38497d41da6813019b0328e15458fb825991299c9601ecac3",
++      "receiptHash": "d5939bf007070a7aee722c238dbe78031d37ede55940de35d641194779bf3e20",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "lt-side-rule",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/lt-side-rule.json",
+-      "receiptHash": "3cafe82c9ef6edfdb7839b015a32345d6518241bbd6de1e1f8718e073b4a6f7a",
++      "receiptHash": "96fdc5d361d88a6045419cbb88d964e4de23ab45100c9b7e6583d06fae329f21",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "map-choropleth",
+       "family": "map-v1",
+       "receiptPath": "plan/orders/W283/receipts/map-choropleth.json",
+-      "receiptHash": "fe1416fdac2977dbca600b193fbbd9bb02ca678e5b0e89480f418f7efcc70e91",
++      "receiptHash": "98b11349d8acbef63b8f67cf76f888034744ca8dcff571fcf6a450817bbf31e7",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "map-locator",
+       "family": "map-v1",
+       "receiptPath": "plan/orders/W283/receipts/map-locator.json",
+-      "receiptHash": "6e45ed0ace7d24c98f78ea36727b530b437be40791366eab5e1fb6360b1ed805",
++      "receiptHash": "2800bf549c4729e0262330d555e23e297d0a17bfd6a1988bf8f6503a299adbab",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "map-route",
+       "family": "map-v1",
+       "receiptPath": "plan/orders/W283/receipts/map-route.json",
+-      "receiptHash": "9b4467e33869fb8b1aa871cd382b0242ba100694ed3092b4bbd45adc628691f2",
++      "receiptHash": "51903e5804a2b3b74673e6dfd97e37518276528cfc2fd63e4c74e7bd1e3a5138",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "marker-highlight",
+       "family": "document",
+       "receiptPath": "plan/orders/W283/receipts/marker-highlight.json",
+-      "receiptHash": "e7e0612e864145e1830a251b596ea5ebde504a639aa872beb0d7fd3e2788909e",
++      "receiptHash": "672d6264f4d3aab1c610d8569af416f4c359c20fc9fa802b84ec9f87882c243c",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "match-cut",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/match-cut.json",
+-      "receiptHash": "0be5b70b8036f6cfdf7e05d68dd9f6cba1be9a89709e5c74cd78a64e4b5be560",
++      "receiptHash": "2b9ef03ace5dcef840722a6944bb47f1a833e968a2b612c171b06ca62483f410",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "mk-line-graph",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/mk-line-graph.json",
+-      "receiptHash": "c8bb95af9aad33a4dd45ccbba7c149e235f12c137e16d1bd49082a00c510e25f",
++      "receiptHash": "d12b9bcd582b372a05e56b1a5bf93a3a279aa50138f1970ddcb167b234a9d375",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "number-wheel",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/number-wheel.json",
+-      "receiptHash": "058963bc57e3105d83b73c93a4cb95fa6ff81e1ffcb49898322e8b549a9e04b1",
++      "receiptHash": "2ac2f30833f399747a5659297cb0de5322a7fa9e01ba164e40b99e97f03de01c",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "nyt-graph",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/nyt-graph.json",
+-      "receiptHash": "e0919b4af2550e7208a2ffb5eb20e09ff79f653e9e777bc53236afe9e0fa3531",
++      "receiptHash": "59e17d8d5b721426317f482b819bfe30da958fbbd01b31d40b1783e0f4b8936b",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "object-3d",
+       "family": "object-3d-v1",
+       "receiptPath": "plan/orders/W283/receipts/object-3d.json",
+-      "receiptHash": "fe07db45d887c4abc0e8e8716262701c55386f7479808d346a3481e8356b4b4f",
++      "receiptHash": "048d71817d5c310a980e6206edf9965306b63bf7dd4cec8b91d43c925f5c8fde",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "outline-draw",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/outline-draw.json",
+-      "receiptHash": "e4b08162fa7d1e86025f8d310d77a9d7fe3fb3f69f927a5f8ba1485016659ff6",
++      "receiptHash": "a97a1348cb0df62716416ec22dcfa9886596bcb54dad9ba3701fa272d112af8f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "pan-stations",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/pan-stations.json",
+-      "receiptHash": "7c732c3b722fc5852713201702ee45e21f7f6bbe9de37686cc9299282126ce81",
++      "receiptHash": "978da056e4f7e1c7d1f9760470dcaa91d2f3bcb5c2235b8a704f3fd9dd02fb00",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "parallax-unzoom",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/parallax-unzoom.json",
+-      "receiptHash": "ea94dd9bcc46d9717918149fa9638088f22194300d86d9e217c7db66f51cfebb",
++      "receiptHash": "3ca398c6b24c17d020e5b958232afb834aa61d6845b85ba8c3b2ed53f5fdc731",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "parallax-zoom",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/parallax-zoom.json",
+-      "receiptHash": "9c9493f228e0c6f20eaa6531a98e56ebd25edef69c438a17ab486c23af33307d",
++      "receiptHash": "8d3f91449d520c2745674318d57c3aa9e61be6875e3320b546625d28d4386dcd",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "pull-back-reveal",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/pull-back-reveal.json",
+-      "receiptHash": "3493ba56ffc2575213479d04ce87336c3d2844cc4a80f5260f1edd2ce01b3e1c",
++      "receiptHash": "18544a8defd5839f84114851390a00feffab7e2fa34939fc2f88ea9d85ca527f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "push-in",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/push-in.json",
+-      "receiptHash": "2a338cbe3a22c0327750dc38520bd50b17424e846dcb6babdf9822c6103245ca",
++      "receiptHash": "b62c7dbd0474c24f08b9cd9fe0480e1276cd0a3391e0bac37f16978fb654f294",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "rack-focus",
+       "family": "still-camera",
+       "receiptPath": "plan/orders/W283/receipts/rack-focus.json",
+-      "receiptHash": "66915184e7e1b8f69eeb60e0ed3009d0b39d844faadb622ad95bcadbe9196aef",
++      "receiptHash": "231987032d33d8c4543fe1f59159cc6067ab332a6efab56bae22f6625b03698d",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "scroll-camera-story",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/scroll-camera-story.json",
+-      "receiptHash": "f92b621f02b699f05a4d650a2881e3d20749bb471e5ce8b47515b67489965406",
++      "receiptHash": "39e44289b17ee94360982ceabef68df5ed4137055308f7b6db62a2a69a36a9de",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "split-flap-board",
+       "family": "data-viz",
+       "receiptPath": "plan/orders/W283/receipts/split-flap-board.json",
+-      "receiptHash": "003c7f3b47d209c389c2f418967f6d5ed3320cae9a018ca9df52da779ca812cc",
++      "receiptHash": "5102b8e74b66729472036484bff215d66a2fbfd666aa655894d7f197bb3c5d7f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "stat-callout",
+       "family": "stat-callout-v1",
+       "receiptPath": "plan/orders/W283/receipts/stat-callout.json",
+-      "receiptHash": "57298394f00d4b154fd8d0679fbb1479a872a02ee5bc3d1de025b4e79bd53419",
++      "receiptHash": "6aa382a73f6823fecdc620d19d5f7c620e4d75f1002e79c51ab136b0d2580655",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "still-motion",
+       "family": "still-motion-v1",
+       "receiptPath": "plan/orders/W283/receipts/still-motion.json",
+-      "receiptHash": "7b75322a1d32f0eba986b9141cc004550941e09c537d97888058e358d96ba4d1",
++      "receiptHash": "58f2a458669d983bed6a20268a27abbcf8e4f1b1603c4fa7530e44cc9338c688",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "strikethrough-replace",
+       "family": "document",
+       "receiptPath": "plan/orders/W283/receipts/strikethrough-replace.json",
+-      "receiptHash": "a20faf708726da2cf7b0bf08d24de5ff3c70b14de5d9c5c05c74ceabbe45c921",
++      "receiptHash": "5fd97dfd22a827956da24cebf324d5812a3d5c11b65b32ee0bf9281627765710",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "swiss-grid",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/swiss-grid.json",
+-      "receiptHash": "2a88309ba18560655c96677668becbae1783d9fa25a242df1788683f0cc978ae",
++      "receiptHash": "7bc5ea8aaaf8ba025954e11351668daed33424e0f16d6ee45469dc922c832dec",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "text-match-cut",
+       "family": "seam-transition",
+       "receiptPath": "plan/orders/W283/receipts/text-match-cut.json",
+-      "receiptHash": "8552e1bced1738d77b0e2c045516f5a5a55b91b8501df51bdfd2f2b9ee997d22",
++      "receiptHash": "2ba0aa39440a7a79bf0546ae9b6bf6e27f5ad778fbbdb4105923c51c128ca531",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "titlecard-calm",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/titlecard-calm.json",
+-      "receiptHash": "e54a38f1a458462641be0ff58239d932f4ddec5383418c760001fa68fa000fb9",
++      "receiptHash": "7e09201de1b04e40f72f61c2048edb77334641636c8516729bcc591bd1e0436c",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "tracked-annotation",
+       "family": "tracked-annotation-v1",
+       "receiptPath": "plan/orders/W283/receipts/tracked-annotation.json",
+-      "receiptHash": "2871ede845ea418a04c2f83a79e3de4e3e5a45c79515b5938efe7e70a028c726",
++      "receiptHash": "200bb4f105ba73289d5dde7b94d43ae27a4435af572a8fa97cea16f0a2d56bce",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "us-map",
+       "family": "map",
+       "receiptPath": "plan/orders/W283/receipts/us-map.json",
+-      "receiptHash": "28ff23a2a6316543d5d0e1f0e0964b9e00c9a600d15e94a72aa1b1d0ee13abfc",
++      "receiptHash": "c605e591a69424037bd3d71fe01d7230c401d5684cd228a0cd3ca89a3d06ef2f",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "us-map-flow",
+       "family": "map",
+       "receiptPath": "plan/orders/W283/receipts/us-map-flow.json",
+-      "receiptHash": "1311ec152ad8fd1b54251924e9aff472f9925a7c6be36655c5a52d5d5e9b5280",
++      "receiptHash": "3cd440730c7ac703aa2f3df88c3eb716473542c16c23cd4d5b58674a915e33c7",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "video",
+       "family": "video-v1",
+       "receiptPath": "plan/orders/W283/receipts/video.json",
+-      "receiptHash": "43f6793f0a625716cf5ae04a71a497340b73f5b0fb4710226f28627af42fa2a6",
++      "receiptHash": "890f0a21d54348194df0ae136d5b39ecd87a0e9c43337bf18a9b206ba93d0031",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "vignelli",
+       "family": "structure",
+       "receiptPath": "plan/orders/W283/receipts/vignelli.json",
+-      "receiptHash": "a15ad1e398d0eae79102aa9657f0d904d83806a53efe0829c5abf0fe0bffc45a",
++      "receiptHash": "59759ecf81b5dfba5e1e3b38bab7511b948f556d83b1f202d259c5ebd261b5b2",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "vignette",
+       "family": "archival-texture",
+       "receiptPath": "plan/orders/W283/receipts/vignette.json",
+-      "receiptHash": "a4bdff8d799964a3e32d9e34e4ed6c269f2fe5949b08eb7873128625cd892f6c",
++      "receiptHash": "ba0e19bad5cf6fd7b1c5233d0246f1c3c1b2723ddd960de08dbdf11557b304db",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "vox-annotate",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/vox-annotate.json",
+-      "receiptHash": "5def71c4209fdc1af4b45cdd050cbcdcc85bb16ee57e374c7d119e65bdf06630",
++      "receiptHash": "e2f25779ae1c29b9755bd7ba039aecf0fca19e4fa6c6555c367d61632490c40d",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "warm-grain",
+       "family": "archival-texture",
+       "receiptPath": "plan/orders/W283/receipts/warm-grain.json",
+-      "receiptHash": "3de7270c02ef8489e1d2027696fd60317c17e1f0fe5070869be95a9772193b64",
++      "receiptHash": "a89c08f716c099851ee8940fac1b29d95b52daf8d9cc0d8db84c346f5f58eaeb",
+       "verdict": "BLOCKED"
+     },
+     {
+       "treatmentId": "yt-circle-pointer",
+       "family": "annotation",
+       "receiptPath": "plan/orders/W283/receipts/yt-circle-pointer.json",
+-      "receiptHash": "ca94928d6cc6be0d5bb91c7a5a5e782f98595e881064d46c644c9b3c2a111b6b",
++      "receiptHash": "28f6aeb5e740a46f7bfc9697731796acc700a6c2ee3073aff9dae1fa3b407d38",
+       "verdict": "BLOCKED"
+     }
+   ]
+diff --git a/plan/orders/W283/receipts/animated-bar-chart.json b/plan/orders/W283/receipts/animated-bar-chart.json
+index 241d09c..6682b2c 100644
+--- a/plan/orders/W283/receipts/animated-bar-chart.json
++++ b/plan/orders/W283/receipts/animated-bar-chart.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "animated-bar-chart",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-animated-bar-chart-representative-v1",
+-  "fixtureHash": "5a80cf62410ecc3bc2dfa6b31c706ab621ac21d11a8468efd81e003864a84595",
++  "fixtureHash": "c1d2f66f3ff7dc8fde9ba0e731cae5263e98eaef3ec5b918c1caead9de5e6e95",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/atmosphere.json b/plan/orders/W283/receipts/atmosphere.json
+index c243fae..172f1f4 100644
+--- a/plan/orders/W283/receipts/atmosphere.json
++++ b/plan/orders/W283/receipts/atmosphere.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "atmosphere",
+   "family": "atmosphere-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/atmosphere.mjs",
+   "rendererHash": "994a260edaa40f15d2007e5e5934003e7700d8d8c2697730c9f0edceb34a7bfa",
+   "fixtureId": "w283-atmosphere-representative-v1",
+-  "fixtureHash": "42309123d038f914b797421c7c3958541ef7c4923421b12ac7e1f88b7f688fb7",
++  "fixtureHash": "d7c3102202406bb8a3929f27e09a507da2cdbfb49ccb4b85e9773de0b8138943",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/bar-chart-race.json b/plan/orders/W283/receipts/bar-chart-race.json
+index e5421aa..f1e384e 100644
+--- a/plan/orders/W283/receipts/bar-chart-race.json
++++ b/plan/orders/W283/receipts/bar-chart-race.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "bar-chart-race",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-bar-chart-race-representative-v1",
+-  "fixtureHash": "e9427b038923ce4adeabf250e84e5d659032edb529e5aacbe1f3e0095ae03e13",
++  "fixtureHash": "99883651c7b702ccf3e30a3a61b4a3b0cdf94072b59bf31ba54a273b777a2a1d",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/before-after-wipe.json b/plan/orders/W283/receipts/before-after-wipe.json
+index ed53f60..64faa3a 100644
+--- a/plan/orders/W283/receipts/before-after-wipe.json
++++ b/plan/orders/W283/receipts/before-after-wipe.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "before-after-wipe",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-before-after-wipe-representative-v1",
+-  "fixtureHash": "c36ec6ad8640f97d2d1943956141b74ae1378b509645953e9659918ba79e99a2",
++  "fixtureHash": "087ac02dccc04cf60047f7c90d0a30082026636e17d1abf05d21a8d51c90ee15",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/callout.json b/plan/orders/W283/receipts/callout.json
+index afe847c..6b1bb80 100644
+--- a/plan/orders/W283/receipts/callout.json
++++ b/plan/orders/W283/receipts/callout.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "callout",
+   "family": "annotation-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/callout.mjs",
+   "rendererHash": "b9bdc2d3410adeed8bf03e606e11bf39d0767aa556c493d1c7a3c2a3f468dd44",
+   "fixtureId": "w283-callout-representative-v1",
+-  "fixtureHash": "204ab26e979c427fe54d5d8ae8c94be8e46ebb55f08beae936b7804832820929",
++  "fixtureHash": "18286dd9410806f0e811ea0d63ed1072ffe2bed5c93bce7fdabf9ee911e4f077",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/camera-dolly-zoom.json b/plan/orders/W283/receipts/camera-dolly-zoom.json
+index 174e7a8..be7c1b0 100644
+--- a/plan/orders/W283/receipts/camera-dolly-zoom.json
++++ b/plan/orders/W283/receipts/camera-dolly-zoom.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "camera-dolly-zoom",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-camera-dolly-zoom-representative-v1",
+-  "fixtureHash": "1db787c8009a614ab10016be9864e9f87d1bbebff905cc4b0eccc438027cdbf4",
++  "fixtureHash": "f499861ecc146ff9145a5cf3f4f93598b6463dfb32ddda8ff1cd20efcb7379fc",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/camera-rig-depth-stack.json b/plan/orders/W283/receipts/camera-rig-depth-stack.json
+index 956916d..ee75369 100644
+--- a/plan/orders/W283/receipts/camera-rig-depth-stack.json
++++ b/plan/orders/W283/receipts/camera-rig-depth-stack.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "camera-rig-depth-stack",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-camera-rig-depth-stack-representative-v1",
+-  "fixtureHash": "d8b8065078c712877a9b562d42f24239ef6ecb68077014c6b6ebf51ee2adb91c",
++  "fixtureHash": "0b67df143ed54b201ede67683589c0f701d76d298e82a9993e5f4389d853fa1f",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/chart.json b/plan/orders/W283/receipts/chart.json
+index 417996a..fd3bdd6 100644
+--- a/plan/orders/W283/receipts/chart.json
++++ b/plan/orders/W283/receipts/chart.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "chart",
+   "family": "chart-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/chart.mjs",
+   "rendererHash": "1c06e2f835923571a60aee1203846fd66ced430988739f9c7ff78870f1a46e26",
+   "fixtureId": "w283-chart-representative-v1",
+-  "fixtureHash": "8c6f2932b09d9968917644dbda6a6ab57597978912c7909c5509cf9f1f0c88dd",
++  "fixtureHash": "1ca456a5136c85d9e144523f5cfa37a58e73eba62059978a75f6cb634916bfcc",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/comparison-split.json b/plan/orders/W283/receipts/comparison-split.json
+index 0673580..642590f 100644
+--- a/plan/orders/W283/receipts/comparison-split.json
++++ b/plan/orders/W283/receipts/comparison-split.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "comparison-split",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-comparison-split-representative-v1",
+-  "fixtureHash": "c60073bdf5aa422b2bfc04f502175aad0c97a681308cce8a7ff550298a5d8f2b",
++  "fixtureHash": "cf6fd1f40ec08c5d98416b0c20fc09720f56f136b666d0844eda65a314bf8874",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/comparison.json b/plan/orders/W283/receipts/comparison.json
+index 4befeae..896e3f9 100644
+--- a/plan/orders/W283/receipts/comparison.json
++++ b/plan/orders/W283/receipts/comparison.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "comparison",
+   "family": "comparison-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/comparison.mjs",
+   "rendererHash": "cf3f3c9843b16611a7aa6540a1b5aa2844c8f6b8e9ed4801b48bbe7581b01adf",
+   "fixtureId": "w283-comparison-representative-v1",
+-  "fixtureHash": "1e7932b36d9b0d68fd9e4d821420f92f17de5a136be787a14e0c4ed80224fda0",
++  "fixtureHash": "9eeb66730d394e71581e12d0d58426eea57a4205d2bb80a0b8a41d24c88e7abd",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/count-up.json b/plan/orders/W283/receipts/count-up.json
+index aa15d20..b9718ac 100644
+--- a/plan/orders/W283/receipts/count-up.json
++++ b/plan/orders/W283/receipts/count-up.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "count-up",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-count-up-representative-v1",
+-  "fixtureHash": "666bbf27edcca9cd1c064810d21adf3b9e2104d29e82fe27c3166da7f117b7fa",
++  "fixtureHash": "a1eabac95aa93b0b038103644bd0e991a16d654ef8866b743ac68bfc35589052",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/cut-the-curve.json b/plan/orders/W283/receipts/cut-the-curve.json
+index b4bde06..2b43edb 100644
+--- a/plan/orders/W283/receipts/cut-the-curve.json
++++ b/plan/orders/W283/receipts/cut-the-curve.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "cut-the-curve",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-cut-the-curve-representative-v1",
+-  "fixtureHash": "0b40bd2b50b698612b1a2536755d8a2a90a7b4890ef8b7b60c7e94fa1f22f2d2",
++  "fixtureHash": "581ef8b14561dcc075308fff8ac4d3b80c6aa6749e3d3ca973b6086372086737",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/decline-chart.json b/plan/orders/W283/receipts/decline-chart.json
+index 9703a13..655a4af 100644
+--- a/plan/orders/W283/receipts/decline-chart.json
++++ b/plan/orders/W283/receipts/decline-chart.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "decline-chart",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-decline-chart-representative-v1",
+-  "fixtureHash": "af916cac8b05273d16bfbdefc37634b6ffe093a71995b2441a1c6637d542a318",
++  "fixtureHash": "e2638c660681a6212b8e7a6c18f2dbc1b048db4364566b38e9987f6217bb758e",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/designed-scene.json b/plan/orders/W283/receipts/designed-scene.json
+index 093bc67..fe78ed5 100644
+--- a/plan/orders/W283/receipts/designed-scene.json
++++ b/plan/orders/W283/receipts/designed-scene.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "designed-scene",
+   "family": "designed-scene-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/gen.mjs",
+   "rendererHash": "b3a211898087fadd0c17ca1f853228680769888ebcaa912cab915120a7e0baea",
+   "fixtureId": "w283-designed-scene-representative-v1",
+-  "fixtureHash": "9b092860a24bcbe697435e799cd4b53a3be53e8ba5aa1c78e54a94eca8f5c4b5",
++  "fixtureHash": "bc155de006826ad7db237dfc40e7c2b3676d59876bd01fac3fa1d1fbf8defd8c",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/diagram.json b/plan/orders/W283/receipts/diagram.json
+index 823239e..bc18e04 100644
+--- a/plan/orders/W283/receipts/diagram.json
++++ b/plan/orders/W283/receipts/diagram.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "diagram",
+   "family": "diagram-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/diagram.mjs",
+   "rendererHash": "19b5bac576223555ef2fa6f6467994e537bbe4fe9f840c5837a9d03a19a7ec67",
+   "fixtureId": "w283-diagram-representative-v1",
+-  "fixtureHash": "fd5b56e579934a01efc1cd701e237288b429b1326ad4719d63667a3c641fdde1",
++  "fixtureHash": "c79fee0dc65464d78943253e38690888ce498722e2bf139814c10d702f4b9701",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/directional-wipe.json b/plan/orders/W283/receipts/directional-wipe.json
+index 3f23af7..973c7a0 100644
+--- a/plan/orders/W283/receipts/directional-wipe.json
++++ b/plan/orders/W283/receipts/directional-wipe.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "directional-wipe",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-directional-wipe-representative-v1",
+-  "fixtureHash": "03007f91c5d124ce9ca79c9264ec51f8a320bdd05d6a07704dfb18fce7305d6a",
++  "fixtureHash": "cb9c5f2fa3014724cf67847ecd3c5281cf0935d5c9f4b0b184d0e10615d343b9",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/evidence-card.json b/plan/orders/W283/receipts/evidence-card.json
+index 8c1a8e4..4b392a3 100644
+--- a/plan/orders/W283/receipts/evidence-card.json
++++ b/plan/orders/W283/receipts/evidence-card.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "evidence-card",
+   "family": "evidence-card-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/tools/lib/evidence_card.mjs",
+   "rendererHash": "e4c4478bd121df428b5b1cd07910756d4bad968e174301a8d2819f54aafad59e",
+   "fixtureId": "w283-evidence-card-representative-v1",
+-  "fixtureHash": "7624464d7a23626a7364dc33ffa3d18ef00fa8428caf6825b495f90284362fcf",
++  "fixtureHash": "2a3ed651fd7c40bb20ba8cb1fb2a3ac86b63b3793a8c3bdabc28ca94fe397fc6",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/fade-through.json b/plan/orders/W283/receipts/fade-through.json
+index d7f73b4..9553ae2 100644
+--- a/plan/orders/W283/receipts/fade-through.json
++++ b/plan/orders/W283/receipts/fade-through.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "fade-through",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-fade-through-representative-v1",
+-  "fixtureHash": "e5aea6f88eb9a2f06fc52d44faab205a26f9b0d91ee57a49ce13a173a85ccbd8",
++  "fixtureHash": "59b8107c85f90303642669ee98fe872d1f25c063bcb166cb5f697751e11fc252",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/freeze-frame-dressing.json b/plan/orders/W283/receipts/freeze-frame-dressing.json
+index 20b9a29..631c952 100644
+--- a/plan/orders/W283/receipts/freeze-frame-dressing.json
++++ b/plan/orders/W283/receipts/freeze-frame-dressing.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "freeze-frame-dressing",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-freeze-frame-dressing-representative-v1",
+-  "fixtureHash": "c5c6eb1273116a6b534db400095611b72e7d7e5e641f0a1b4e0dac5e928dc9f5",
++  "fixtureHash": "dd79ab086674f988209ec60d482f0944ac6ace2e0c3404f047e3b6ed9801f5e7",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/globe-corridor.json b/plan/orders/W283/receipts/globe-corridor.json
+index dae11fc..b5c8441 100644
+--- a/plan/orders/W283/receipts/globe-corridor.json
++++ b/plan/orders/W283/receipts/globe-corridor.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "globe-corridor",
+   "family": "globe-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/globe-corridor.mjs",
+   "rendererHash": "d6843a2c76c7443cb3a19205a082dbd2858ec2f3cd15ebccf1f650900043fa38",
+   "fixtureId": "w283-globe-corridor-representative-v1",
+-  "fixtureHash": "4961b3a33fae35ee67cd25be1b04893355ad9d2d80da2d518cf86b28ebe0345f",
++  "fixtureHash": "6de600e069c4740b1cb62464942dce778f9330a41b245a73967e5f93c09623f7",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/grade-split-reveal.json b/plan/orders/W283/receipts/grade-split-reveal.json
+index 609fe18..452d7c4 100644
+--- a/plan/orders/W283/receipts/grade-split-reveal.json
++++ b/plan/orders/W283/receipts/grade-split-reveal.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "grade-split-reveal",
+   "family": "archival-texture",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-grade-split-reveal-representative-v1",
+-  "fixtureHash": "17c37e9feeca4d2aad57b667ca46af589e4fcef227fe71b39f76eeb903f69289",
++  "fixtureHash": "f2582b8d1ebe53d68a1bdde4bc09b28d245452692dae4868dd2b210e3b7c42f9",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/grain-overlay.json b/plan/orders/W283/receipts/grain-overlay.json
+index 529123f..a42b8dc 100644
+--- a/plan/orders/W283/receipts/grain-overlay.json
++++ b/plan/orders/W283/receipts/grain-overlay.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "grain-overlay",
+   "family": "archival-texture",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-grain-overlay-representative-v1",
+-  "fixtureHash": "2e77ff9fdf14b53a50873bfa8c52e12dcd3087c26de897272efcc0849924599d",
++  "fixtureHash": "c8e0db3be357edb59dfa19482703931baa4a26ec4486488d72d351419d79bc1a",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/hw-arrow.json b/plan/orders/W283/receipts/hw-arrow.json
+index 2708c0d..9b5fecc 100644
+--- a/plan/orders/W283/receipts/hw-arrow.json
++++ b/plan/orders/W283/receipts/hw-arrow.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "hw-arrow",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-hw-arrow-representative-v1",
+-  "fixtureHash": "5bb6bb61ea0159565304c674be05ebf7c92f357050c67ccec4f90c47d276803a",
++  "fixtureHash": "9bfcb7b945bffac2829b68134bad96e1cab977d85f7977470aa53157130114e9",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/hw-box-label.json b/plan/orders/W283/receipts/hw-box-label.json
+index 7c94e5e..5014e4c 100644
+--- a/plan/orders/W283/receipts/hw-box-label.json
++++ b/plan/orders/W283/receipts/hw-box-label.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "hw-box-label",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-hw-box-label-representative-v1",
+-  "fixtureHash": "20cb24182100eacb39fb4782e59d897285b2eece419b1ae6cc92cd7782f4c784",
++  "fixtureHash": "03e34de38ea954bf0db827c17d6bbf08cfd2b9490a759bb98179e3d109ffb01f",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/hw-callout-circle.json b/plan/orders/W283/receipts/hw-callout-circle.json
+index f00039d..63ca73d 100644
+--- a/plan/orders/W283/receipts/hw-callout-circle.json
++++ b/plan/orders/W283/receipts/hw-callout-circle.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "hw-callout-circle",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-hw-callout-circle-representative-v1",
+-  "fixtureHash": "c1bcd657fea1d702591f1c8cfe0b86206b241f89efdf336937478ec33fa332af",
++  "fixtureHash": "a2d68e0be04b841baaff3d6f1d66c1b98fc334b358347faa3190ea246ee8da9e",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/hw-path-text.json b/plan/orders/W283/receipts/hw-path-text.json
+index f0868d0..fd3b548 100644
+--- a/plan/orders/W283/receipts/hw-path-text.json
++++ b/plan/orders/W283/receipts/hw-path-text.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "hw-path-text",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-hw-path-text-representative-v1",
+-  "fixtureHash": "0b4a2d0f42027b2822a94221475748fd55f536f2dfb6cc366ab551df567b8b0b",
++  "fixtureHash": "f45f2b0ea062cc987a48288ac83212bf4cb971225daa01a2ccc19310eb21f692",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/light-sweep-pass.json b/plan/orders/W283/receipts/light-sweep-pass.json
+index 0b11e5f..a672334 100644
+--- a/plan/orders/W283/receipts/light-sweep-pass.json
++++ b/plan/orders/W283/receipts/light-sweep-pass.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "light-sweep-pass",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-light-sweep-pass-representative-v1",
+-  "fixtureHash": "9c2fd120c928870bd55bf32708e9b9ede5a3c4975bb3f1f2358d5f70883baf72",
++  "fixtureHash": "7c9ba11c655c83344c7559bc1164135424e7e158d82a69460fbeaf7976cea6ac",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/lt-accent-underline.json b/plan/orders/W283/receipts/lt-accent-underline.json
+index e12149f..48b908b 100644
+--- a/plan/orders/W283/receipts/lt-accent-underline.json
++++ b/plan/orders/W283/receipts/lt-accent-underline.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "lt-accent-underline",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-lt-accent-underline-representative-v1",
+-  "fixtureHash": "1d80ceca407ea067951fe85a91bcb0e19a0c8cff2902ae185f409fdaaa8d6de4",
++  "fixtureHash": "c777742ceed28566029aa9409271570372d08c5501bfb54de255e3f368d91e54",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/lt-side-rule.json b/plan/orders/W283/receipts/lt-side-rule.json
+index dea0111..69e4463 100644
+--- a/plan/orders/W283/receipts/lt-side-rule.json
++++ b/plan/orders/W283/receipts/lt-side-rule.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "lt-side-rule",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-lt-side-rule-representative-v1",
+-  "fixtureHash": "4268ec6081634366f6eaabe0623dc3354c62e93972e7f062243775822d8c6c8c",
++  "fixtureHash": "a0704da7bbe9cca361f7e5f05477c8da9e891ebc5742e30a6c00cd862f3d2795",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/map-choropleth.json b/plan/orders/W283/receipts/map-choropleth.json
+index a50c298..0876dd1 100644
+--- a/plan/orders/W283/receipts/map-choropleth.json
++++ b/plan/orders/W283/receipts/map-choropleth.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "map-choropleth",
+   "family": "map-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/map-choropleth.mjs",
+   "rendererHash": "d81abcd939c990564d23c09517918dfaf172b7bdc844472de555cfadeeb7e940",
+   "fixtureId": "w283-map-choropleth-representative-v1",
+-  "fixtureHash": "8bbf83baa36b99317f0fd9ca32917255fd9e05fd50d5cee5a9d9831291ac5b3d",
++  "fixtureHash": "115ac507800c674d6326c79553c7feed91026b4ef3b80ba4ce23f85ea4c43baf",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/map-locator.json b/plan/orders/W283/receipts/map-locator.json
+index 92b5fa8..6e7fcc8 100644
+--- a/plan/orders/W283/receipts/map-locator.json
++++ b/plan/orders/W283/receipts/map-locator.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "map-locator",
+   "family": "map-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/map-locator.mjs",
+   "rendererHash": "c6ff81d28bffbcf8b11a44f8556b3e448523afbc4ae753f5ceae025eefc4edf1",
+   "fixtureId": "w283-map-locator-representative-v1",
+-  "fixtureHash": "9ef7da36b3e0b492a7a565e64204c03473441398899afd90028bc390a0e6d5e9",
++  "fixtureHash": "480b69b93b79580351b411cc1ec094be90ba9658ce6dbd77d7875d62df281fbd",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/map-route.json b/plan/orders/W283/receipts/map-route.json
+index d6f0d49..03c1194 100644
+--- a/plan/orders/W283/receipts/map-route.json
++++ b/plan/orders/W283/receipts/map-route.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "map-route",
+   "family": "map-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/map-route.mjs",
+   "rendererHash": "5f91e1932f5dcfd4e7c25ba661a95d10f1cf27bc62b03892dc3ebd6b4428e803",
+   "fixtureId": "w283-map-route-representative-v1",
+-  "fixtureHash": "14a2afd09b4138fdbd0d911b24a975a3028c7a3ec5a903c1352c1de67fc31563",
++  "fixtureHash": "10f15ae8ba59db27f6b2f0ece767d6dbb1cda79b3856f36d6fa22a0852b65dc7",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/marker-highlight.json b/plan/orders/W283/receipts/marker-highlight.json
+index 0437f20..935cc87 100644
+--- a/plan/orders/W283/receipts/marker-highlight.json
++++ b/plan/orders/W283/receipts/marker-highlight.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "marker-highlight",
+   "family": "document",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-marker-highlight-representative-v1",
+-  "fixtureHash": "0e3e25e61e1d326d1f6fe9bc78f958d6a69c8feda9c13a7617f6389c7b3b59a0",
++  "fixtureHash": "35917cb674cd7609f16422d74a9e261e8df4b0253bf6f699bf4248ac437b4da1",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/match-cut.json b/plan/orders/W283/receipts/match-cut.json
+index 57f5dc1..c524ecb 100644
+--- a/plan/orders/W283/receipts/match-cut.json
++++ b/plan/orders/W283/receipts/match-cut.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "match-cut",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-match-cut-representative-v1",
+-  "fixtureHash": "b5b258411203a3d1ea6d689919f6d63db0871cd49a463e609165fc1ccfbf6c36",
++  "fixtureHash": "c36e61d7d62e358155bfcda354cf157eef7f7c6331d3dc8ab08cd5a22563316d",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/mk-line-graph.json b/plan/orders/W283/receipts/mk-line-graph.json
+index 893c772..4ad62b0 100644
+--- a/plan/orders/W283/receipts/mk-line-graph.json
++++ b/plan/orders/W283/receipts/mk-line-graph.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "mk-line-graph",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-mk-line-graph-representative-v1",
+-  "fixtureHash": "ece8760a1f0daa8dc6ac22f32df1b0e0d506948d5582afd4f9273af6322b9803",
++  "fixtureHash": "063734124318776236d3a0df38f1a6d9437a00338f70346cd3d140099ce90939",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/number-wheel.json b/plan/orders/W283/receipts/number-wheel.json
+index bfa9d2b..8da1ed5 100644
+--- a/plan/orders/W283/receipts/number-wheel.json
++++ b/plan/orders/W283/receipts/number-wheel.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "number-wheel",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-number-wheel-representative-v1",
+-  "fixtureHash": "e57dd07efc79a9e6027c2f19ce7ae97c238b055f45715b20a7fa1afc112a69de",
++  "fixtureHash": "070cad39d43c6fdc474b7505db549891c444c5713ea758459004afaf49c07cbf",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/nyt-graph.json b/plan/orders/W283/receipts/nyt-graph.json
+index 32bbc38..d6bad38 100644
+--- a/plan/orders/W283/receipts/nyt-graph.json
++++ b/plan/orders/W283/receipts/nyt-graph.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "nyt-graph",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-nyt-graph-representative-v1",
+-  "fixtureHash": "9cd066f9f9edd22cbc10ee5b3b38c20914fd6fb05e5f599640d1bed6cb4c4038",
++  "fixtureHash": "f9015ee2b4b34a32f635116c52a47b0fc3252b0959ae67c7d8d11a5e645b1571",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/object-3d.json b/plan/orders/W283/receipts/object-3d.json
+index cd0f9cd..8982603 100644
+--- a/plan/orders/W283/receipts/object-3d.json
++++ b/plan/orders/W283/receipts/object-3d.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "object-3d",
+   "family": "object-3d-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/object-3d.mjs",
+   "rendererHash": "f118a382cf069593a251d2d6c426ad75d2a1b05e1dce88f4505695676f3bf860",
+   "fixtureId": "w283-object-3d-representative-v1",
+-  "fixtureHash": "11645167eb20ec80d9a0bb1c0785e44d9631d8bf9b42b78d9f3ae350a0387bbd",
++  "fixtureHash": "3fdd7fbcf698f482ff70fbeb6ac8d32336a1245cba30689b93fa0b7b5b6f8013",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/outline-draw.json b/plan/orders/W283/receipts/outline-draw.json
+index fa9dcd4..7f3ed8d 100644
+--- a/plan/orders/W283/receipts/outline-draw.json
++++ b/plan/orders/W283/receipts/outline-draw.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "outline-draw",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-outline-draw-representative-v1",
+-  "fixtureHash": "f252c90c708892d77daa7225e033dae4410b804b1af8f7d979c3e838c9d79880",
++  "fixtureHash": "727ed791cc5e31692d879e4582703dc7080f5ec1a991522210c9860d66bfb127",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/pan-stations.json b/plan/orders/W283/receipts/pan-stations.json
+index 351c980..5ce6119 100644
+--- a/plan/orders/W283/receipts/pan-stations.json
++++ b/plan/orders/W283/receipts/pan-stations.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "pan-stations",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-pan-stations-representative-v1",
+-  "fixtureHash": "fcf457c894ec9b535d9750170d8f47c434598b2604d478fc312932f70a17c9c3",
++  "fixtureHash": "b39552235a19a13ddc1c440973442f4469bce407c843ab7086f18760e4e202fa",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/parallax-unzoom.json b/plan/orders/W283/receipts/parallax-unzoom.json
+index f6a184b..276ffd9 100644
+--- a/plan/orders/W283/receipts/parallax-unzoom.json
++++ b/plan/orders/W283/receipts/parallax-unzoom.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "parallax-unzoom",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-parallax-unzoom-representative-v1",
+-  "fixtureHash": "2cbac61d132864f7e5c5f997cca6665eac73b2c31b3935b65638f8a6c68bee07",
++  "fixtureHash": "5ba95503a26a621bbf930af58b4cfc07622a2e66369e1e08bf667a322dda12a8",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/parallax-zoom.json b/plan/orders/W283/receipts/parallax-zoom.json
+index 921dcda..a51b849 100644
+--- a/plan/orders/W283/receipts/parallax-zoom.json
++++ b/plan/orders/W283/receipts/parallax-zoom.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "parallax-zoom",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-parallax-zoom-representative-v1",
+-  "fixtureHash": "f88d19303c480fc18d8dd7c03b6a7204c6e9efc4a1cd14fa70f65e454689e38a",
++  "fixtureHash": "88186269b039e46cce0e3273035a87dd39b967cd2a739ef313ecc7651dc155b5",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/pull-back-reveal.json b/plan/orders/W283/receipts/pull-back-reveal.json
+index 94b707b..1b348c8 100644
+--- a/plan/orders/W283/receipts/pull-back-reveal.json
++++ b/plan/orders/W283/receipts/pull-back-reveal.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "pull-back-reveal",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-pull-back-reveal-representative-v1",
+-  "fixtureHash": "2c180a8287aad5856a48ceedc07cf56790e6c4b75a772364935e7ec33ce0299b",
++  "fixtureHash": "3bbcc04793fbfdc374387551c2056f8d523750eb4aa1bba96dcc8b2e08946ac7",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/push-in.json b/plan/orders/W283/receipts/push-in.json
+index 1c2c429..5ba7aaf 100644
+--- a/plan/orders/W283/receipts/push-in.json
++++ b/plan/orders/W283/receipts/push-in.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "push-in",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-push-in-representative-v1",
+-  "fixtureHash": "a83aee8c7add76324e6feb617a400929d446e70a685ba977d91d6a89b71d615c",
++  "fixtureHash": "fa4904b6ddf20227c151cd6d1726bbc79bf2a327f99fc0324aca8685c970f864",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/rack-focus.json b/plan/orders/W283/receipts/rack-focus.json
+index 974a5ec..dd835f3 100644
+--- a/plan/orders/W283/receipts/rack-focus.json
++++ b/plan/orders/W283/receipts/rack-focus.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "rack-focus",
+   "family": "still-camera",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-rack-focus-representative-v1",
+-  "fixtureHash": "c3e443dddd89fda73da8869524a66ba23ff097a4df156f11c4d0798462e35f05",
++  "fixtureHash": "c2a3d721a1acd54abb72a4a78dae2ef9f56e5f5d7b362ca5158a7292d1c3f4c6",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/scroll-camera-story.json b/plan/orders/W283/receipts/scroll-camera-story.json
+index 0738162..a5e0c67 100644
+--- a/plan/orders/W283/receipts/scroll-camera-story.json
++++ b/plan/orders/W283/receipts/scroll-camera-story.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "scroll-camera-story",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-scroll-camera-story-representative-v1",
+-  "fixtureHash": "175875f1ddd279484e717f43503590ffdbbc1705449a4a954bd48e404ece8072",
++  "fixtureHash": "bb72e8c0e6bf32dbd48c0e1b45416bc3f4c3dedd9fc36e6d78cd5c0e3436f020",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/split-flap-board.json b/plan/orders/W283/receipts/split-flap-board.json
+index 52aef1d..296aa36 100644
+--- a/plan/orders/W283/receipts/split-flap-board.json
++++ b/plan/orders/W283/receipts/split-flap-board.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "split-flap-board",
+   "family": "data-viz",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-split-flap-board-representative-v1",
+-  "fixtureHash": "77a8d9aee1dbfd3f129259011f4b0764da71b653fede3f1df04208600152db8b",
++  "fixtureHash": "1de55820e4bf3e339e51c75f48de66f94a4d16e2a586a8528d288d8d7412e23e",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/stat-callout.json b/plan/orders/W283/receipts/stat-callout.json
+index be7d478..a82af32 100644
+--- a/plan/orders/W283/receipts/stat-callout.json
++++ b/plan/orders/W283/receipts/stat-callout.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "stat-callout",
+   "family": "stat-callout-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/stat-callout.mjs",
+   "rendererHash": "c939c23c313714383bcb43e12efab392aeb651565f8838f194f6ef12507b278b",
+   "fixtureId": "w283-stat-callout-representative-v1",
+-  "fixtureHash": "c96cb31b5ed5ed1de1298414636ad9ba9a20a3998ac70e797c26caede5772c6d",
++  "fixtureHash": "705cb115b2dac4ca94f9bd8b60e5017b3483d0952d488f8d7a0e9565d4132369",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/still-motion.json b/plan/orders/W283/receipts/still-motion.json
+index c90a6f5..ac27de5 100644
+--- a/plan/orders/W283/receipts/still-motion.json
++++ b/plan/orders/W283/receipts/still-motion.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "still-motion",
+   "family": "still-motion-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/still-motion.mjs",
+   "rendererHash": "1c5ed2d26c14466eee8f67cb58ba395b04e597f648cedabf7203a1e04041841b",
+   "fixtureId": "w283-still-motion-representative-v1",
+-  "fixtureHash": "8046f196ad3571f9182ef5c7e2c6e5b50aae7a99e8597010ca3021b14ae7e808",
++  "fixtureHash": "acf27816f7d0400206f9a065c23775b897616bf24e72ef1ed1c9aa0e575e59c6",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/strikethrough-replace.json b/plan/orders/W283/receipts/strikethrough-replace.json
+index b861c41..7cb4286 100644
+--- a/plan/orders/W283/receipts/strikethrough-replace.json
++++ b/plan/orders/W283/receipts/strikethrough-replace.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "strikethrough-replace",
+   "family": "document",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-strikethrough-replace-representative-v1",
+-  "fixtureHash": "5416b00fa9419904fd3281f7a35c082b5debddbfd5dde01b60215c15712fd53f",
++  "fixtureHash": "108b58ab6680603e7b08130ff3914ef961e7f2e6187c50f1b7d8f076595b31a7",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/swiss-grid.json b/plan/orders/W283/receipts/swiss-grid.json
+index d83af00..e54bf06 100644
+--- a/plan/orders/W283/receipts/swiss-grid.json
++++ b/plan/orders/W283/receipts/swiss-grid.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "swiss-grid",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-swiss-grid-representative-v1",
+-  "fixtureHash": "340d55e3ac8d03985db32ea2124677232eaa4bb4c95fbff2122ee5ec4bb28710",
++  "fixtureHash": "47d55854e8836075e0ca34f8dd3ce85cf80f0629466220adedcfd04edb88ed20",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/text-match-cut.json b/plan/orders/W283/receipts/text-match-cut.json
+index f7c377d..b30e26d 100644
+--- a/plan/orders/W283/receipts/text-match-cut.json
++++ b/plan/orders/W283/receipts/text-match-cut.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "text-match-cut",
+   "family": "seam-transition",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-text-match-cut-representative-v1",
+-  "fixtureHash": "cd903e2ac73a7af603173e16361914c2092dd06d12458d26d5dea0b0a35cfb9d",
++  "fixtureHash": "8af541502f75de3f361ff6288e75afe591d6240eef10378ea9b1e1f240fd24ea",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/titlecard-calm.json b/plan/orders/W283/receipts/titlecard-calm.json
+index e361127..02aa370 100644
+--- a/plan/orders/W283/receipts/titlecard-calm.json
++++ b/plan/orders/W283/receipts/titlecard-calm.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "titlecard-calm",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-titlecard-calm-representative-v1",
+-  "fixtureHash": "a72f483ccf25d7c201cbb8ee603872ffd8798afeb5f41c0f80fdc9da557b5a56",
++  "fixtureHash": "562fb1487dd3eaa351f0af71677cf961b633ea0f6eaf651075be3b157f58ef9b",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/tracked-annotation.json b/plan/orders/W283/receipts/tracked-annotation.json
+index a82f526..9a5d5da 100644
+--- a/plan/orders/W283/receipts/tracked-annotation.json
++++ b/plan/orders/W283/receipts/tracked-annotation.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "tracked-annotation",
+   "family": "tracked-annotation-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/tracked-annotation.mjs",
+   "rendererHash": "ecfaa73a5de82dcff7308d2434dfee44736446e306e58a2191d5467eb45cbf14",
+   "fixtureId": "w283-tracked-annotation-representative-v1",
+-  "fixtureHash": "70928a175d7cbae4bf3c0d2fd70ae921d58288a43013dabc78a5465655bdbdd8",
++  "fixtureHash": "4ce24ed712590d179c04297af9899b8b9868ab033bfe41a2d6f0027ce26cee34",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/us-map-flow.json b/plan/orders/W283/receipts/us-map-flow.json
+index a0a416a..823ba2a 100644
+--- a/plan/orders/W283/receipts/us-map-flow.json
++++ b/plan/orders/W283/receipts/us-map-flow.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "us-map-flow",
+   "family": "map",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-us-map-flow-representative-v1",
+-  "fixtureHash": "5bde34e7745c70ded755693c107564e8d0130659c07b171e86f60d7a2dabe35b",
++  "fixtureHash": "ac68a31cea9edeb77fdf92cbb88873a560a78fb95e204262f914f6ee4ddcf7c8",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/us-map.json b/plan/orders/W283/receipts/us-map.json
+index d7e0931..214b534 100644
+--- a/plan/orders/W283/receipts/us-map.json
++++ b/plan/orders/W283/receipts/us-map.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "us-map",
+   "family": "map",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-us-map-representative-v1",
+-  "fixtureHash": "4866ef939079de6c209db482f83f86e4869d024e9c4b1433eb0ca5221b848109",
++  "fixtureHash": "496b03a55a685bb8378ef64cb7885828993f9a86278dd8b860699d504d802512",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/video.json b/plan/orders/W283/receipts/video.json
+index 4b22084..53df27b 100644
+--- a/plan/orders/W283/receipts/video.json
++++ b/plan/orders/W283/receipts/video.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "video",
+   "family": "video-v1",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/gen.mjs",
+   "rendererHash": "b3a211898087fadd0c17ca1f853228680769888ebcaa912cab915120a7e0baea",
+   "fixtureId": "w283-video-representative-v1",
+-  "fixtureHash": "96765e50173f1bef09ca7c66b0d2b0c1eafd7bf5448baa6ad49b486c2fdafed2",
++  "fixtureHash": "111cbb981a43f314c07223283d10694b143cc1e7ea914824c9c84f56bdef5225",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/vignelli.json b/plan/orders/W283/receipts/vignelli.json
+index 982b509..e7db9ab 100644
+--- a/plan/orders/W283/receipts/vignelli.json
++++ b/plan/orders/W283/receipts/vignelli.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "vignelli",
+   "family": "structure",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-vignelli-representative-v1",
+-  "fixtureHash": "71c984ecd67f08716da1a2768a4157dbb5e5d0735ce2aa59aed6f778e5add2fe",
++  "fixtureHash": "7456a4c45cca6bebb4a6c4d4908dd6a73ef2f719af11c7e335236d89c1596613",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/vignette.json b/plan/orders/W283/receipts/vignette.json
+index 093be10..916609e 100644
+--- a/plan/orders/W283/receipts/vignette.json
++++ b/plan/orders/W283/receipts/vignette.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "vignette",
+   "family": "archival-texture",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-vignette-representative-v1",
+-  "fixtureHash": "c92bbbcdb4451f74fe79c1f8e3d791989ccca6516945e1822d2bb4a8607f124b",
++  "fixtureHash": "2e63e542c565e4f93acb4a36ff4b096871a8ee2a12585a5064ecf73efb51dbe4",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/vox-annotate.json b/plan/orders/W283/receipts/vox-annotate.json
+index 8f9827e..91145d6 100644
+--- a/plan/orders/W283/receipts/vox-annotate.json
++++ b/plan/orders/W283/receipts/vox-annotate.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "vox-annotate",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-vox-annotate-representative-v1",
+-  "fixtureHash": "79c3b75dd572816fb4d47f680fbb1bc09f26c2932d31adae67932b48f0b96f1b",
++  "fixtureHash": "7f237d4b99bdeef4c97091a1cde0e09d34729116b7671c522d5a322d36454578",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/warm-grain.json b/plan/orders/W283/receipts/warm-grain.json
+index 0abd5d6..b5b0340 100644
+--- a/plan/orders/W283/receipts/warm-grain.json
++++ b/plan/orders/W283/receipts/warm-grain.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "warm-grain",
+   "family": "archival-texture",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-warm-grain-representative-v1",
+-  "fixtureHash": "1a94e51180078f19f0af1cae3626df74fc54c6ea690fa8e901fa613899869db1",
++  "fixtureHash": "12c2e4fd7ed36aa5656a50429a42c3ee2b7939bb6187fefd5f1d0b117955c20d",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
+diff --git a/plan/orders/W283/receipts/yt-circle-pointer.json b/plan/orders/W283/receipts/yt-circle-pointer.json
+index 3db1506..332ffef 100644
+--- a/plan/orders/W283/receipts/yt-circle-pointer.json
++++ b/plan/orders/W283/receipts/yt-circle-pointer.json
+@@ -2,14 +2,14 @@
+   "schemaVersion": "TreatmentQualificationDispositionV1",
+   "treatmentId": "yt-circle-pointer",
+   "family": "annotation",
+-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
++  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
++  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+   "rendererPath": "build/treatments/catalog_adopted.mjs",
+   "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+   "fixtureId": "w283-yt-circle-pointer-representative-v1",
+-  "fixtureHash": "2441c1a0f7891cb832057d296ae70cc1e78f189c34acf151b2695330601d664b",
++  "fixtureHash": "74548699c6b6fb5a78d53120ca07bd26a2d3c310137221cd7a00d4304ad3033b",
+   "toolHashes": {
+-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
++    "renderFixture": "59f1e3bee52c5f14db40e5688c140b9005f202a81dc6e84d6d52f81fea16f820",
+     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+   },
+   "knownLimitations": [
