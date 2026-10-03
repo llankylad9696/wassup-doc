@@ -17,6 +17,7 @@ import {runApplySelections} from "../stages/S16/apply-selections/index.mjs";
 import {runMediaCensus} from "../stages/S18/media-census/index.mjs";
 import {computeCurrentEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
 import {loadSourcingMixBands} from "../../build/tools/lib/visual_fill_priority.mjs";
+import {removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = char => char.repeat(64);

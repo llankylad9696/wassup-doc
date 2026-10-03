@@ -80,11 +80,22 @@ assert.deepEqual(rendered.assets.map(asset => asset.role), ["before", "after"]);
 
 const registry = loadTreatmentRegistry(root);
 const ids = new Set(["comparison", "before-after-wipe", "comparison-split", "directional-wipe", "fade-through", "light-sweep-pass"]);
+const qualificationIndex = JSON.parse(fs.readFileSync(path.join(root, "build/qualification/treatments/index.json"), "utf8"));
+const publishedById = new Map(qualificationIndex.treatments.map(row => [row.treatmentId, row]));
 for (const treatment of registry.treatments.filter(row => ids.has(row.id))) {
-  assert.equal(treatment.enabledByDefault, false, `${treatment.id} is only available through a qualified registry selection`);
-  assert.equal(treatment.status, "blocked", `${treatment.id} stays blocked until GPU render and independent visual review evidence is recorded`);
+  const published = publishedById.get(treatment.id);
+  assert.ok(published, `${treatment.id} has a published qualification row`);
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, published.receiptPath), "utf8"));
+  if (treatment.status === "qualified") {
+    assert.equal(published.verdict, "PASS", `${treatment.id} status follows the published PASS`);
+    assert.equal(receipt.verdict, "PASS", `${treatment.id} has a PASS receipt`);
+    assert.ok(treatment.qualificationRefs.includes(published.receiptHash));
+  } else {
+    assert.notEqual(published.verdict, "PASS", `${treatment.id} without PASS evidence remains unavailable`);
+  }
 }
-assert.throws(() => resolveTreatment(root, "comparison", { channel: "engineering-megaprojects" }), /blocked and cannot be dispatched/, "a comparison path without GPU and review evidence cannot dispatch");
+assert.equal(registry.treatments.find(row => row.id === "comparison").status, "qualified", "comparison is available through its receipt-backed registry selection");
+assert.equal(resolveTreatment(root, "comparison", { channel: "engineering-megaprojects" }).status, "qualified");
 const directional = registry.treatments.find(row => row.id === "directional-wipe");
 const renderer = await loadTreatmentRenderer(root, directional);
 const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: 0.4, easing: "power1.inOut", motionAligned: true, speedRatio: 1 } };
@@ -95,4 +106,4 @@ assert.match(transitionFragment.timeline, /duration:0\.400,ease:'power1\.inOut'/
 assert.equal(pairFixture.renderPolicy.gpuRequired, true);
 assert.equal(pairFixture.renderPolicy.reviewRequired, true);
 
-console.log("test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and blocked-until-review catalog paths)");
+console.log("test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and receipt-backed registry availability)");

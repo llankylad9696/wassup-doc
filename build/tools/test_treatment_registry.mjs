@@ -2,6 +2,7 @@
 // Offline treatment-registry and channel-look contract tests. No provider, render, stage, or
 // production-state path is touched.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,6 +20,7 @@ import {
 } from "./lib/treatment_registry.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {assertTreatmentAvailable, buildCapabilitySnapshot, computeRegistryHash} from "./lib/capability_registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const registry = loadTreatmentRegistry(ROOT);
@@ -100,10 +102,42 @@ assert.ok(space.ids.includes("globe-corridor"), "space-explainer enables the glo
 assert.ok(!generic.ids.includes("globe-corridor"), "the generic strategy must not enable the deferred globe treatment");
 assert.ok(!landmark.ids.includes("globe-corridor"), "landmark-history keeps globe deferred");
 
-assert.ok(!pickTreatmentCandidates(ROOT, { intent: "numeric chart comparison", assetClass: "data" }, { channel: "space-explainer" }).some(row => row.id === "chart"), "stale fixture qualifications keep chart unavailable");
-assert.ok(!pickTreatmentCandidates(ROOT, { intent: "route geography movement", assetClass: "map-data" }, { channel: "landmark-history" }).some(row => row.id === "map-route"), "stale fixture qualifications keep map-route unavailable");
-assert.throws(() => resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }), /is blocked and cannot be dispatched/,
-  "stale fixture qualifications block renderer dispatch");
+// A stale receipt must block in an isolated, internally consistent fixture. Live published
+// treatments can legitimately be qualified and are checked against their own receipt below.
+const staleFixtureRoot = makeTestTempDir("treatment-registry-stale-");
+try {
+  const fixtureRegistry = structuredClone(registry);
+  const chart = fixtureRegistry.treatments.find(row => row.id === "chart");
+  chart.status = "qualified";
+  const sourceReceipt = JSON.parse(fs.readFileSync(path.join(ROOT, "build/qualification/treatments/receipts/chart.json"), "utf8"));
+  // The receipt is valid for the fixture registry but stale for the snapshot input identity.
+  const boundReceipt = {...sourceReceipt, registryHash: computeRegistryHash(fixtureRegistry)};
+  const canonical = value => value === null || typeof value !== "object" ? JSON.stringify(value) :
+    Array.isArray(value) ? `[${value.map(canonical).join(",")}]` : `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  chart.qualificationRefs = [crypto.createHash("sha256").update(canonical(boundReceipt)).digest("hex")];
+  const writeFixture = (relative, value) => {
+    const file = path.join(staleFixtureRoot, ...relative.split("/"));
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  };
+  writeFixture("build/config/treatment_registry.json", fixtureRegistry);
+  writeFixture("build/qualification/treatments/receipts/chart.json", boundReceipt);
+  const fixtureRegistryOnDisk = JSON.parse(fs.readFileSync(path.join(staleFixtureRoot, "build/config/treatment_registry.json"), "utf8"));
+  const fixtureReceiptOnDisk = JSON.parse(fs.readFileSync(path.join(staleFixtureRoot, "build/qualification/treatments/receipts/chart.json"), "utf8"));
+  const fixtureContext = {
+    registry: fixtureRegistryOnDisk,
+    qualifications: [fixtureReceiptOnDisk],
+    engineCommit: fixtureReceiptOnDisk.engineCommit,
+    profileId: "fixture-profile",
+    qualificationInputsHash: "c".repeat(64),
+  };
+  const snapshot = buildCapabilitySnapshot(fixtureContext);
+  assert.equal(snapshot.treatments.find(row => row.id === "chart").status, "blocked", "stale fixture receipt keeps chart unavailable");
+  assert.throws(() => assertTreatmentAvailable(snapshot, "chart", fixtureContext), /not currently qualified/,
+    "a stale receipt cannot make renderer dispatch available");
+} finally {
+  removeTempDirSafe(staleFixtureRoot);
+}
 
 const stagedRoot = makeTestTempDir("treatment-registry-stage-");
 try {

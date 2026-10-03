@@ -34,7 +34,7 @@ function assertNoLinks(directory) {
   for (const entry of fs.readdirSync(directory)) assertNoLinks(path.join(directory, entry));
 }
 
-export function removeTempDirSafe(dir) {
+export function removeTempDirSafe(dir, {maxRetries = 3, retryDelay = 50} = {}) {
   const resolved = assertInsideOsTemp(dir);
   try {
     fs.lstatSync(resolved);
@@ -42,14 +42,29 @@ export function removeTempDirSafe(dir) {
     if (error?.code === "ENOENT") return;
     throw error;
   }
-  removeLinks(resolved);
-  try {
-    fs.lstatSync(resolved);
-    assertNoLinks(resolved);
-    fs.rmSync(resolved, {recursive: true, force: true});
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
+  // Refuse junctions/symlinks before every recursive attempt. A locked Windows file can make
+  // rmSync transiently fail; that is cleanup noise, not a failed test.
+  let lastError;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      removeLinks(resolved);
+      try {
+        fs.lstatSync(resolved);
+        assertNoLinks(resolved);
+        fs.rmSync(resolved, {recursive: true, force: true});
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+      return;
+    } catch (error) {
+      if (error?.code === "ENOENT") return;
+      // Safety refusals and non-lock failures remain fatal.
+      if (/refusing recursive removal|refusing to remove/.test(error.message)) throw error;
+      lastError = error;
+      if (attempt < maxRetries) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, retryDelay);
+    }
   }
+  process.stderr.write(`test temp cleanup warning: could not remove ${resolved}: ${lastError?.message || "unknown error"}\n`);
 }
 
 export function makeTestTempDir(prefix) {

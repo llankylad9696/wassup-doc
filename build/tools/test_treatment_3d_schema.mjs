@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { loadTreatmentRegistry } from "./lib/treatment_registry.mjs";
 import { PARAMS_SCHEMA, TREATMENT_ID, render, validateParams } from "../treatments/object-3d.mjs";
 
@@ -7,9 +9,15 @@ const root = process.cwd();
 const registry = loadTreatmentRegistry(root);
 const registered = registry.treatments.find(row => row.id === TREATMENT_ID);
 assert.ok(registered, "object-3d is registered");
-assert.equal(registered.status, "blocked", "object-3d remains blocked until independent visual evidence is attached");
+const qualificationIndex = JSON.parse(fs.readFileSync(path.join(root, "build/qualification/treatments/index.json"), "utf8"));
+const published = qualificationIndex.treatments.find(row => row.treatmentId === TREATMENT_ID);
+assert.ok(published, "object-3d has a published qualification row");
+const receipt = JSON.parse(fs.readFileSync(path.join(root, published.receiptPath), "utf8"));
+assert.equal(published.verdict, "PASS", "object-3d has a published PASS receipt");
+assert.equal(receipt.verdict, "PASS");
+assert.equal(registered.status, "qualified", "object-3d status follows its independently reviewed receipt");
 assert.equal(registered.enabledByDefault, false);
-assert.deepEqual(registered.qualificationRefs, []);
+assert.ok(registered.qualificationRefs.includes(published.receiptHash));
 assert.equal(registered.renderer.module, "build/treatments/object-3d.mjs");
 assert.deepEqual(registered.paramsSchema, PARAMS_SCHEMA, "registry and renderer schemas stay aligned");
 assert.equal(PARAMS_SCHEMA.additionalProperties, false);
@@ -78,4 +86,4 @@ assert.ok(fallbackFragment.qa.expectElements.includes("[data-object3d-disclosure
 assert.throws(() => render({ params: { variant: "turntable" }, media: null }), /source model|proceduralFallback/i);
 assert.throws(() => render({ params: { ...fallback, reconstructionLabel: undefined }, media: null }), /reconstructionLabel/i);
 
-console.log("TREATMENT 3D SCHEMA PASS: source hashes, Poly Haven/NASA rights, disclosure, procedural fallback, and blocked qualification status verified");
+console.log("TREATMENT 3D SCHEMA PASS: source hashes, Poly Haven/NASA rights, disclosure, procedural fallback, and receipt-backed qualification verified");

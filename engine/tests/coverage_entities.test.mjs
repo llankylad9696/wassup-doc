@@ -14,6 +14,7 @@ import {
 import {FLOW_IDS, hashCanonical, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 import {validateMediaPlan} from "../../build/tools/validate_media_plan.mjs";
+import {removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 import {runMediaPlan} from "../stages/S09/media-plan/media_plan_stage.mjs";
 import {validateCoverageEntityProjection, validateMediaPlanOutput} from "../stages/S09/media-plan/media_plan_contract.mjs";
 

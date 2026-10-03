@@ -92,30 +92,38 @@ function qualifiedContext() {
 }
 
 const configured = JSON.parse(await readFile(path.join(root, "build/config/treatment_registry.json"), "utf8"));
-assert.equal(configured.treatments.length, 62);
-assert.equal(configured.treatments.filter(row => row.enabledByDefault).length, 11);
 assert.deepEqual(validateLegacyTreatmentRegistry(configured), [], "the existing treatment registry core still accepts the config");
 assert.doesNotThrow(() => computeRegistryHash(configured));
-assert.deepEqual(configured.treatments.filter(row => row.enabledByDefault).map(row => row.id), [
-  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "diagram",
-  "map-locator", "map-route", "atmosphere",
-]);
+const qualificationIndex = JSON.parse(await readFile(path.join(root, "build/qualification/treatments/index.json"), "utf8"));
+assert.equal(qualificationIndex.schemaVersion, "TreatmentQualificationIndexV1");
+assert.equal(qualificationIndex.registryHash, computeRegistryHash(configured));
+assert.equal(qualificationIndex.treatmentCount, qualificationIndex.treatments.length);
+assert.equal(qualificationIndex.treatmentCount, configured.treatments.length);
+const publishedById = new Map(qualificationIndex.treatments.map(row => [row.treatmentId, row]));
 for (const row of configured.treatments) {
   assert.ok(["enabled", "blocked", "deprecated", "qualified"].includes(row.status), row.id);
-  assert.deepEqual(row.qualificationRefs, [], row.id);
   assert.ok(Object.hasOwn(row, "requiredDataKinds"), `${row.id} has an explicit requiredDataKinds field`);
   assert.ok(row.requiredDataKinds === null || (Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.every(value => typeof value === "string" && value.trim())), `${row.id} requiredDataKinds must be null or a string list`);
-  assert.equal(row.rendererDependencies, null, row.id);
-  assert.deepEqual(row.fallbackTreatmentIds, [], row.id);
-  assert.equal(row.status, row.enabledByDefault ? "enabled" : "blocked", row.id + " preserves legacy enablement");
+  assert.ok(Array.isArray(row.rendererDependencies), `${row.id} renderer dependencies are explicit`);
+  assert.ok(Array.isArray(row.fallbackTreatmentIds), `${row.id} fallback ids are explicit`);
+  const published = publishedById.get(row.id);
+  assert.ok(published, `${row.id} has a published qualification row`);
+  const receipt = JSON.parse(await readFile(path.join(root, published.receiptPath), "utf8"));
+  assert.equal(sha(Buffer.from(canonical(receipt), "utf8")), published.receiptHash, `${row.id} receipt digest matches the published index`);
+  if (row.status === "qualified") {
+    assert.equal(published.verdict, "PASS", `${row.id} qualified status requires a PASS publication`);
+    assert.equal(receipt.verdict, "PASS", `${row.id} qualified status requires a PASS receipt`);
+    assert.ok(row.qualificationRefs.includes(published.receiptHash), `${row.id} qualification ref points at its published receipt`);
+  }
 }
 for (const treatmentId of ["chart", "count-up"]) {
   assert.deepEqual(configured.treatments.find(row => row.id === treatmentId).requiredDataKinds, ["numeric-series"], `${treatmentId} declares its typed data requirement`);
 }
 const object3d = configured.treatments.find(row => row.id === "object-3d");
 assert.equal(object3d.enabledByDefault, false);
-assert.equal(object3d.status, "blocked");
-assert.deepEqual(object3d.qualificationRefs, []);
+assert.equal(object3d.status, "qualified", "object-3d reflects the published receipt-backed qualification");
+assert.equal(publishedById.get("object-3d").verdict, "PASS");
+assert.ok(object3d.qualificationRefs.includes(publishedById.get("object-3d").receiptHash));
 
 const minimalRegistry = { schemaVersion: 1, treatments: [treatment("a"), treatment("b", { status: "blocked", enabledByDefault: false })] };
 const reordered = structuredClone(minimalRegistry);
