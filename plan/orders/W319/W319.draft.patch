@@ -1,0 +1,1138 @@
+diff --git a/build/config/llm_routing.json b/build/config/llm_routing.json
+index a6b930e..7a56fb9 100644
+--- a/build/config/llm_routing.json
++++ b/build/config/llm_routing.json
+@@ -288,8 +288,8 @@
+     "gemmaTokenMath": {
+       "textTokens": 1000,
+       "tokensPerImageOrFrame": 700,
+-      "maxOutputTokens": 1500,
+-      "worstCase": 5300,
++      "maxOutputTokens": 12000,
++      "worstCase": 15800,
+       "limit": 12800,
+       "headroomRatio": 0.5859375
+     }
+@@ -378,11 +378,14 @@
+       "provider": "gemini",
+       "model": "gemma-4-31b-it",
+       "fallbackModels": [
+-        "gemma-4-26b-a4b-it"
++        "gemma-4-26b-a4b-it",
++        "gemini-3.5-flash-lite",
++        "gemini-3.1-flash-lite"
+       ],
+       "requiresVision": true,
+-      "maxTokens": 1500,
+-      "mayAccept": false
++      "maxTokens": 4000,
++      "mayAccept": false,
++      "allowModelFallback": true
+     },
+     "snapshot-smoke-review": {
+       "provider": "gemini",
+diff --git a/build/config/rule_registry.json b/build/config/rule_registry.json
+index 2a3016c..c51d371 100644
+--- a/build/config/rule_registry.json
++++ b/build/config/rule_registry.json
+@@ -2424,11 +2424,21 @@
+       "statement": "build/config/treatment_qa_profiles.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_qa_profiles.json: \"schemaVersion\": 1,",
+       "enforcement": [
++        {
++          "kind": "validator",
++          "file": "build/tools/audit_semantic_frames_core.mjs",
++          "symbol": "readTreatmentQaProfiles"
++        },
+         {
+           "kind": "gate",
+           "file": "build/tools/lib/gate_integrity.mjs",
+           "symbol": "GATE_FILES_HARDCODED"
+         },
++        {
++          "kind": "test",
++          "file": "build/tools/test_treatment_qa_profiles.mjs",
++          "symbol": "references missing QA profile"
++        },
+         {
+           "kind": "test",
+           "file": "build/tools/test_rule_registry.mjs",
+diff --git a/build/config/treatment_qa_profiles.json b/build/config/treatment_qa_profiles.json
+index 9079e41..13535f9 100644
+--- a/build/config/treatment_qa_profiles.json
++++ b/build/config/treatment_qa_profiles.json
+@@ -10,8 +10,10 @@
+       ]
+     },
+     "stat-callout-v1": {
++      "completenessFrame": "final",
+       "checks": [
+         "The exact parameter-bound number or date text is present and readable.",
++        "The number or date reveal reaches its complete parameter-bound value by the final-state frame; earlier frames may show a legible partial reveal without glitches or clipping.",
+         "Countdown rule, headline, and subtitle do not overlap; the verdict rule clears the PASS box at every sampled frame."
+       ]
+     },
+@@ -22,9 +24,10 @@
+       ]
+     },
+     "diagram-v1": {
++      "completenessFrame": "final",
+       "checks": [
+-        "All parameter-bound diagram labels are present.",
+-        "Every visible diagram value matches the treatment parameters."
++        "All parameter-bound diagram labels are present in the final-state frame.",
++        "Every visible diagram value matches the treatment parameters; earlier timeline frames may reveal a legible partial state without glitches or clipping."
+       ]
+     },
+     "chart-v1": {
+@@ -44,7 +47,7 @@
+         "Map title, place/endpoint labels, and attribution remain readable when the 1080p frame is downscaled to a 390px mobile viewport.",
+         "The choropleth variant visibly shades the named countries with distinct region-fill colours.",
+         "Local PMTiles extract boundaries have continuous land fill matching the Natural Earth layer at left and right edges.",
+-        "Every route label keeps at least 16 pixels of clearance from the route stroke at 10%, 50%, and 90%."
++        "Every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples."
+       ]
+     },
+     "globe-v1": {
+@@ -86,6 +89,92 @@
+         "Text and caption legibility is unaffected at every sampled frame.",
+         "The resolved grade affects media only and does not recolor text or evidence cards."
+       ]
++    },
++    "video-v1": {
++      "checks": [
++        "The intended subject remains visible and recognizable throughout the sampled frames.",
++        "There are no black frames, blank frames, hard flashes, or unintended crop reveals.",
++        "Framing and motion remain stable and do not obscure the bound visual intent."
++      ]
++    },
++    "designed-scene-v1": {
++      "checks": [
++        "Every parameter-bound scene element is present and readable within safe frame margins.",
++        "The scene preserves a clear visual hierarchy and keeps captions and evidence readable.",
++        "No element is clipped, duplicated, or detached from its intended subject."
++      ]
++    },
++    "evidence-card-v1": {
++      "checks": [
++        "The displayed claim, date, and source credit match the bound evidence parameters.",
++        "Every source line and evidence label is legible and remains inside the frame.",
++        "The card does not add a factual claim that is absent from the bound parameters."
++      ]
++    },
++    "catalog-annotation-v1": {
++      "checks": [
++        "Every arrow, ring, highlight, or path remains anchored to its parameter-bound target.",
++        "Annotation labels are legible and remain fully inside the frame.",
++        "The treatment preserves enough of the source image to identify the marked subject."
++      ]
++    },
++    "catalog-still-camera-v1": {
++      "checks": [
++        "The subject stays in frame with visible margin throughout the move.",
++        "No image edge, source border, or black border is revealed at any sampled time.",
++        "Motion is smooth and monotonic, without sudden reversals or framing jumps.",
++        "A reconstruction carries a visible disclosure label."
++      ]
++    },
++    "catalog-data-viz-v1": {
++      "checks": [
++        "Every visible chart value and label matches its parameter-bound data.",
++        "Labels remain paired with their bars, lines, or comparison values and stay legible.",
++        "The visualization preserves its units, date basis, and source credit."
++      ]
++    },
++    "catalog-data-viz-reveal-v1": {
++      "completenessFrame": "final",
++      "checks": [
++        "All parameter-bound labels and values are complete in the final-state frame.",
++        "Earlier frames may show a legible partial count, date, or series reveal without glitches or clipping.",
++        "Every visible value matches the parameter-bound data and remains paired with its label."
++      ]
++    },
++    "catalog-map-v1": {
++      "checks": [
++        "The displayed geography, route, and named regions match the parameter-bound data.",
++        "Map labels and attribution remain legible and inside the frame.",
++        "No route, marker, or region fill appears on an unrelated location."
++      ]
++    },
++    "catalog-document-v1": {
++      "checks": [
++        "Highlights align with the parameter-bound source text and do not mark unrelated text.",
++        "Replacement and redline text match the supplied parameters and remain legible.",
++        "The document remains recognizable, readable, and inside the frame."
++      ]
++    },
++    "catalog-archival-texture-v1": {
++      "checks": [
++        "The texture or grade treatment does not obscure the source subject or evidence.",
++        "Before-and-after states match their parameter-bound labels and source identities.",
++        "Text and captions retain readable contrast at every sampled frame."
++      ]
++    },
++    "catalog-structure-v1": {
++      "checks": [
++        "The authored title, stations, or chapter labels match the treatment parameters.",
++        "The visual hierarchy and spatial relationships remain clear and readable.",
++        "No required structure or label is clipped, duplicated, or detached."
++      ]
++    },
++    "catalog-seam-transition-v1": {
++      "checks": [
++        "The transition follows its parameter-bound match axis and direction.",
++        "The incoming and outgoing subjects remain recognizable without black flashes or edge gaps.",
++        "The seam is smooth and does not introduce unrelated text or visual content."
++      ]
+     }
+   }
+ }
+diff --git a/build/config/treatment_registry.json b/build/config/treatment_registry.json
+index 49f780f..6e552fa 100644
+--- a/build/config/treatment_registry.json
++++ b/build/config/treatment_registry.json
+@@ -4700,7 +4700,7 @@
+         "kind": "subcomposition",
+         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
+       },
+-      "qaProfile": "catalog-data-viz-v1",
++      "qaProfile": "catalog-data-viz-reveal-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+       "enabledByDefault": false,
+@@ -4880,7 +4880,7 @@
+         "kind": "subcomposition",
+         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
+       },
+-      "qaProfile": "catalog-data-viz-v1",
++      "qaProfile": "catalog-data-viz-reveal-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+       "enabledByDefault": false,
+@@ -5064,7 +5064,7 @@
+         "kind": "subcomposition",
+         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
+       },
+-      "qaProfile": "catalog-data-viz-v1",
++      "qaProfile": "catalog-data-viz-reveal-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+       "enabledByDefault": false,
+@@ -5427,7 +5427,7 @@
+         "kind": "subcomposition",
+         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
+       },
+-      "qaProfile": "catalog-data-viz-v1",
++      "qaProfile": "catalog-data-viz-reveal-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+       "enabledByDefault": false,
+@@ -5834,7 +5834,7 @@
+         "kind": "subcomposition",
+         "module": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer"
+       },
+-      "qaProfile": "catalog-data-viz-v1",
++      "qaProfile": "catalog-data-viz-reveal-v1",
+       "costClass": "low",
+       "hardwareClass": "cpu-light",
+       "enabledByDefault": false,
+@@ -9222,4 +9222,4 @@
+       "fallbackTreatmentIds": []
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/build/tools/audit_semantic_frames.mjs b/build/tools/audit_semantic_frames.mjs
+index 26c69b2..f892eb0 100644
+--- a/build/tools/audit_semantic_frames.mjs
++++ b/build/tools/audit_semantic_frames.mjs
+@@ -20,7 +20,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
+ const ROOT = process.cwd();
+ const HERE = path.dirname(fileURLToPath(import.meta.url));
+ const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
+-const CORE_GIT_BLOB_SHA = "d1a6f56fc5b6f882bfea470e652be7c17dacb1a3";
++const CORE_GIT_BLOB_SHA = "abeb774324ffc919619a20f136c325a3ac36d857";
+ const argv = process.argv.slice(2);
+ const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
+ const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
+diff --git a/build/tools/audit_semantic_frames_core.mjs b/build/tools/audit_semantic_frames_core.mjs
+index d1a6f56..abeb774 100644
+--- a/build/tools/audit_semantic_frames_core.mjs
++++ b/build/tools/audit_semantic_frames_core.mjs
+@@ -88,6 +88,9 @@ function readTreatmentQaProfiles() {
+     if (!profile || !Array.isArray(profile.checks) || !profile.checks.length || profile.checks.some(check => typeof check !== "string" || !check.trim())) {
+       throw new Error(`SEMANTIC QA: treatment QA profile ${id} must declare non-empty checks`);
+     }
++    if (profile.completenessFrame !== undefined && profile.completenessFrame !== "final") {
++      throw new Error(`SEMANTIC QA: treatment QA profile ${id} has unsupported completenessFrame`);
++    }
+   }
+   return doc.profiles;
+ }
+@@ -110,6 +113,9 @@ function treatmentQaBindings(profiles) {
+     const profileId = String(row.qaProfileId || "").trim() || null;
+     if (current.profileId && profileId && current.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment QA profiles`);
+     current.profileId ||= profileId;
++    const completenessFrame = profileId ? profiles[profileId]?.completenessFrame || "all" : null;
++    if (current.completenessFrame && completenessFrame && current.completenessFrame !== completenessFrame) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment completeness frames`);
++    if (completenessFrame) current.completenessFrame ||= completenessFrame;
+     current.treatmentId ||= String(row.treatmentId || "").trim() || null;
+     current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
+     current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index f9a5468..c994a15 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -612,7 +612,9 @@ export const GATE_FILES_HARDCODED = [
+   "build/tools/test_hyperframes_catalog.mjs",
+   "build/tools/test_hyperframes_registry_watch.mjs",
+   "build/tools/test_treatment_fixture_render.mjs",
++  "build/tools/test_treatment_qa_profiles.mjs",
+   "build/tools/test_treatment_registry.mjs",
++  "build/tools/lib/treatment_qa_review.mjs",
+   "build/tools/render_chapter.mjs",
+   "build/gen.mjs",
+   "build/treatments/catalog_adopted.mjs",
+diff --git a/build/tools/lib/llm_client.mjs b/build/tools/lib/llm_client.mjs
+index 1efc31b..9168c3a 100644
+--- a/build/tools/lib/llm_client.mjs
++++ b/build/tools/lib/llm_client.mjs
+@@ -823,6 +823,16 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
+   });
+ }
+ 
++export function geminiReviewRetryPolicy(taskName) {
++  if (taskName === "semantic-frame-review") {
++    return {attemptCap: 2, maxPhysicalAttempts: 8, continueAfterTransportPair: true, retrySameKeyTransport: false};
++  }
++  if (["media-review", "media-review-structured", "media-review-strong"].includes(taskName)) {
++    return {attemptCap: 2, maxPhysicalAttempts: 4, continueAfterTransportPair: false, retrySameKeyTransport: true};
++  }
++  return {attemptCap: GEMINI_KEYS_PER_MODEL_ATTEMPT_CAP, maxPhysicalAttempts: null, continueAfterTransportPair: false, retrySameKeyTransport: true};
++}
++
+ /** Keep configured model order while trying the greatest predicted quota headroom first per
+  * model. Recency is a deterministic tie-breaker; it no longer starves a bucket with more room. */
+ export function orderGeminiAttemptCombos(combos = [], {modelRank = new Map(), headroomByCombo = new Map(), recency = []} = {}) {
+@@ -968,7 +978,7 @@ async function waitForDispatchSlot(handle) {
+ // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
+ // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
+ // key-minor and never bypass the persisted bucket/cooldown checks.
+-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
++async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [] }) {
+   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
+   if (!configuredPairs.length) {
+     const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+@@ -1156,7 +1166,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+         method: "POST",
+         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
+         body: JSON.stringify(body),
+-      }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
++      }, 120000, retrySameKeyTransport && !isLastCombo ? 1 : 0); // semantic-frame-review rotates to another key before trying again
+       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
+       // Tokens are known only on success (a failed request never returned usageMetadata).
+       await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
+@@ -1256,7 +1266,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+           eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-transport-cooldown",
+           confidence: "observed", retryable: true,
+         });
+-        if (attempts >= 2) {
++        if (attempts >= 2 && !continueAfterTransportPair) {
+           recordLimitObservation(root, {
+             provider: "gemini", model, endpoint: "generateContent", scope: "project-model-endpoint",
+             classification: "temporarily-unavailable", dimensions: [], retryAfterMs: cooldownMs,
+@@ -1560,7 +1570,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+   // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
+   // summary that explicitly selected direct Flash-Lite (or vice versa).
+   const creativeCacheIdentity = input.creativeReuseIdentity || (creativeBudgetRevisionId ? {sha256: creativeBudgetRevisionId} : null);
+-  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
++  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, outputBudget.requestedOutputTokens || spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
+   // A caller may disable the response cache when the cached answer cannot safely carry a
+   // typed evidence contract (notably action-required video windows).  This is deliberately
+   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
+@@ -1688,7 +1698,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+       // The rest of the free chain stays appended as a last safety net (each model has its own
+       // per-key quota) so a configured chain that is momentarily out of capacity degrades to other
+       // free models before the call returns a typed quota stop.
+-      const reviewTask = ["media-review", "media-review-structured", "media-review-strong"].includes(taskName);
++      const reviewTask = ["media-review", "media-review-structured", "media-review-strong", "semantic-frame-review"].includes(taskName);
+       const explicitChain = Array.isArray(spec.fallbackModels)
+         ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...(reviewTask ? [] : [...gemmaOrder, ...flashChain])])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
+         : null;
+@@ -1711,6 +1721,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+       const mediaReviewModels = (mediaReviewFallbackAllowed || structuredReviewFallbackAllowed)
+         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
+         : models;
++      const retryPolicy = geminiReviewRetryPolicy(taskName);
+       result = await callGemini({
+         root, env, models: mediaReviewModels,
+         userText: input.userText, media: input.media, maxTokens: outputBudget.providerOutputTokens,
+@@ -1719,11 +1730,13 @@ export async function runLlmTask(root, taskName, input = {}) {
+         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
+           ? resolvedRoute.allowedProviderProjectKeyBuckets
+           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
+-        attemptCap: reviewTask ? 2 : undefined,
++        attemptCap: retryPolicy.attemptCap,
+         // Recover key-local throttles across two independent buckets at the preferred model and
+         // two at its first fallback. Later frontier items use other keys through least-loaded
+         // selection rather than serially walking the full credential pool.
+-        maxPhysicalAttempts: reviewTask ? 4 : undefined,
++        maxPhysicalAttempts: retryPolicy.maxPhysicalAttempts,
++        continueAfterTransportPair: retryPolicy.continueAfterTransportPair,
++        retrySameKeyTransport: retryPolicy.retrySameKeyTransport,
+       });
+     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
+   } catch (error) {
+diff --git a/build/tools/lib/treatment_qa_review.mjs b/build/tools/lib/treatment_qa_review.mjs
+new file mode 100644
+index 0000000..9ce1dbc
+--- /dev/null
++++ b/build/tools/lib/treatment_qa_review.mjs
+@@ -0,0 +1,183 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {assertFixtureEpisode} from "./fixture_episode.mjs";
++import {runLlmTask} from "./llm_client.mjs";
++
++const digest = value => crypto.createHash("sha256").update(value).digest("hex");
++const inside = (parent, child) => {
++  const relative = path.relative(path.resolve(parent), path.resolve(child));
++  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
++};
++
++function blocked({treatmentId, qaProfile, errorClass, reason, contactSheet, contactSheetSha256 = null, qaProfileSha256 = null, reviewInputSha256 = null, retryCount = 0}) {
++  return {
++    treatmentId,
++    qaProfile,
++    verdict: "BLOCKED",
++    passed: false,
++    errorClass,
++    reason,
++    contactSheet,
++    contactSheetSha256,
++    qaProfileSha256,
++    reviewInputSha256,
++    retryCount,
++    mayAccept: false,
++    authoredBy: null,
++  };
++}
++
++function truncated(result) {
++  return result?.errorClass === "truncated-completion"
++    || result?.completionTelemetry?.failure && /terminated non-authoritatively \((?:length|max_tokens|truncated)\)/i.test(String(result.completionTelemetry.failure));
++}
++
++function reviewPrompt({treatmentId, qaProfile, profile}) {
++  const checks = profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n");
++  const completeness = profile.completenessFrame === "final"
++    ? "Completeness is judged at the 90% final-state column: all parameter-bound labels and values must be complete there. Judge the 10% and 50% columns for glitches, clipping, and legibility of the partial state."
++    : "Completeness is judged in every column: all parameter-bound labels and values must be present at 10%, 50%, and 90%.";
++  return `You are an independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nChecks:\n${checks}\n${completeness}\nThe columns are labelled 10%, 50%, and 90%. This review is an observation only; mayAccept is false and you do not qualify the treatment. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass or fail> | verdict because: <reason>"}.`;
++}
++
++/** Run one synthetic contact-sheet review through the configured S27 Gemini route and shared admission. */
++export async function reviewTreatmentContactSheet({
++  root = process.cwd(),
++  episode,
++  treatmentId,
++  qaProfile,
++  profile,
++  contactSheetFile,
++  contactSheetRelative = null,
++  contactSheetSha256 = null,
++  qaProfileSha256 = null,
++} = {}) {
++  const fixtureEpisode = assertFixtureEpisode(episode, "review a treatment qualification fixture");
++  const contactPath = path.resolve(String(contactSheetFile || ""));
++  const contactLabel = String(contactSheetRelative || path.relative(root, contactPath)).replaceAll("\\", "/");
++  if (!treatmentId || !qaProfile || !Array.isArray(profile?.checks) || !profile.checks.length) {
++    return blocked({treatmentId, qaProfile, errorClass: "qa-profile-missing", reason: "treatment QA profile is missing or malformed", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  }
++  if (!fs.existsSync(contactPath) || !fs.statSync(contactPath).isFile()) {
++    return blocked({treatmentId, qaProfile, errorClass: "contact-sheet-missing", reason: "current treatment contact sheet is missing", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  }
++  const resolvedRoot = path.resolve(root);
++  const resolvedTemp = path.resolve(os.tmpdir());
++  const realPath = fs.realpathSync(contactPath);
++  if (!inside(resolvedRoot, realPath) && !inside(resolvedTemp, realPath)) {
++    return blocked({treatmentId, qaProfile, errorClass: "contact-sheet-outside-fixture-roots", reason: "contact sheet is outside the repository and bounded fixture temp root", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  }
++
++  const routingPath = path.join(root, "build", "config", "llm_routing.json");
++  let routing;
++  try { routing = JSON.parse(fs.readFileSync(routingPath, "utf8")); }
++  catch { return blocked({treatmentId, qaProfile, errorClass: "review-route-invalid", reason: "semantic-frame-review routing is unreadable", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256}); }
++  const spec = routing.tasks?.["semantic-frame-review"];
++  const requestedOutputTokens = Math.max(4000, Number(spec?.maxTokens || 0));
++  const providerMaxOutputTokens = Number(routing.mediaPayloadCaps?.gemmaTokenMath?.maxOutputTokens || 0);
++  const retryOutputTokens = requestedOutputTokens * 2;
++  if (spec?.provider !== "gemini" || spec?.mayAccept !== false || spec?.allowModelFallback !== true
++      || !(providerMaxOutputTokens >= Math.ceil(retryOutputTokens * 1.35))) {
++    return blocked({treatmentId, qaProfile, errorClass: "review-route-invalid", reason: "semantic-frame-review route must be non-accepting, allow its configured fallbacks, and reserve the doubled output budget", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  }
++
++  const bytes = fs.readFileSync(realPath);
++  const observedContactHash = digest(bytes);
++  if (contactSheetSha256 && observedContactHash !== contactSheetSha256) {
++    return blocked({treatmentId, qaProfile, errorClass: "contact-sheet-hash-mismatch", reason: "contact sheet changed after fixture evidence was recorded", contactSheet: contactLabel, contactSheetSha256, qaProfileSha256});
++  }
++  const effectiveContactHash = contactSheetSha256 || observedContactHash;
++  const prompt = reviewPrompt({treatmentId, qaProfile, profile});
++  const routingSha256 = digest(fs.readFileSync(routingPath));
++  const effectiveProfileHash = qaProfileSha256 || digest(Buffer.from(JSON.stringify(profile)));
++  const reviewInputSha256 = digest(Buffer.from(JSON.stringify({
++    task: "semantic-frame-review",
++    fixtureEpisode,
++    treatmentId,
++    qaProfile,
++    qaProfileSha256: effectiveProfileHash,
++    routingSha256,
++    contactSheetSha256: effectiveContactHash,
++    prompt,
++  })));
++  const media = [{mimeType: path.extname(realPath).toLowerCase() === ".png" ? "image/png" : "image/jpeg", base64: bytes.toString("base64")}];
++  const request = budget => runLlmTask(root, "semantic-frame-review", {
++    userText: prompt,
++    media,
++    jsonMode: true,
++    episode: fixtureEpisode,
++    transmissionPurpose: "semantic-frame-review",
++    requestedOutputTokens: budget,
++    providerMaxOutputTokens,
++  });
++
++  let result = await request(requestedOutputTokens);
++  let retryCount = 0;
++  if (truncated(result)) {
++    retryCount = 1;
++    result = await request(retryOutputTokens);
++  }
++  const baseRow = {
++    treatmentId,
++    qaProfile,
++    contactSheet: contactLabel,
++    contactSheetSha256: effectiveContactHash,
++    qaProfileSha256: effectiveProfileHash,
++    reviewInputSha256,
++    retryCount,
++    mayAccept: false,
++  };
++  if (truncated(result)) {
++    return {
++      ...baseRow,
++      verdict: "BLOCKED",
++      passed: false,
++      errorClass: "truncated-completion",
++      reason: retryCount ? "semantic-frame-review completion was truncated after the doubled output budget" : "semantic-frame-review completion was truncated",
++      authoredBy: result?.authoredBy || null,
++      usage: result?.usage || null,
++      requestId: result?.requestId || result?.completionTelemetry?.requestId || null,
++      responseId: result?.responseId || result?.completionTelemetry?.responseId || null,
++      routeProvenance: result?.routeProvenance || null,
++    };
++  }
++  if (result?.fallback === true || result?.available === false || !result?.text) {
++    return {
++      ...baseRow,
++      verdict: "BLOCKED",
++      passed: false,
++      errorClass: result?.errorClass || "provider-error",
++      reason: retryCount && truncated(result) ? "semantic-frame-review completion was truncated after the doubled output budget" : result?.reason || "S27 review unavailable",
++      authoredBy: null,
++      usage: result?.usage || null,
++      requestId: result?.requestId || result?.completionTelemetry?.requestId || null,
++      responseId: result?.responseId || result?.completionTelemetry?.responseId || null,
++    };
++  }
++
++  let parsed;
++  try { parsed = JSON.parse(result.text); }
++  catch (error) {
++    return {...baseRow, verdict: "BLOCKED", passed: false, errorClass: "invalid-json", reason: error.message, authoredBy: result.authoredBy || null, usage: result.usage || null, requestId: result.requestId || null, responseId: result.responseId || null};
++  }
++  const verdict = String(parsed?.verdict || "").toUpperCase();
++  const note = String(parsed?.note || "").trim();
++  if (!["PASS", "FAIL"].includes(verdict) || !note) {
++    return {...baseRow, verdict: "BLOCKED", passed: false, errorClass: "invalid-review-output", reason: "review response did not contain a supported verdict and evidence note", authoredBy: result.authoredBy || null, usage: result.usage || null, requestId: result.requestId || null, responseId: result.responseId || null};
++  }
++  return {
++    ...baseRow,
++    verdict,
++    passed: verdict === "PASS",
++    note,
++    authoredBy: result.authoredBy || null,
++    usage: result.usage || null,
++    cacheHit: Boolean(result.cacheHit),
++    requestId: result.requestId || null,
++    responseId: result.responseId || null,
++    outputBudget: result.outputBudget || null,
++    routeProvenance: result.routeProvenance || null,
++  };
++}
+diff --git a/build/tools/llm_review_frames.mjs b/build/tools/llm_review_frames.mjs
+index ea2bd73..8c3996c 100644
+--- a/build/tools/llm_review_frames.mjs
++++ b/build/tools/llm_review_frames.mjs
+@@ -56,16 +56,25 @@ if (reviewerRunId === sheet.producerRunId) {
+   process.exit(1);
+ }
+ 
+-const promptFor = (frame) => `You are an independent semantic-QA reviewer for a documentary video frame.
++const promptFor = (frame) => {
++  const treatmentQa = frame.intent?.treatment_qa;
++  const completenessRule = treatmentQa?.completenessFrame === "final"
++    ? "This treatment reveals content over time. Completeness is checked at the final-state frame (90%): all parameter-bound labels and values must be visible there. The 10% and 50% frames are judged for glitches, clipping, and legibility of the partial state; do not fail a legible partial reveal for content that has not appeared yet."
++    : "This is a non-reveal treatment: all parameter-bound labels and values must be complete in every sampled frame.";
++  return `You are an independent semantic-QA reviewer for a documentary video frame.
+ Bound intent for this beat:
+   viewer_takeaway: ${frame.intent?.viewer_takeaway || "(none recorded)"}
+   must_show: ${JSON.stringify(frame.intent?.must_show || [])}
+   avoid: ${JSON.stringify(frame.intent?.avoid || [])}
+   visual_intent: ${frame.intent?.visual_intent || "(none recorded)"}
++Treatment QA profile: ${treatmentQa?.profileId || "none"}
++Treatment QA checks: ${JSON.stringify(treatmentQa?.checks || [])}
++Completeness timing: ${completenessRule}
+ 
+ Look at the attached frame. Reply with ONLY a JSON object:
+ {"verdict": "PASS"|"FAIL", "note": "shows: <concrete elements ACTUALLY visible in the frame, be literal> | intent: <restate the bound intent above> | verdict because: <why what you see satisfies or violates it>"}
+ The note MUST follow that exact three-part "shows: ... | intent: ... | verdict because: ..." format -- a reviewer who did not look at the frame cannot produce a plausible "shows:" clause, so this format is mechanically checked.`;
++};
+ 
+ // CONCURRENCY + INCREMENTAL FLUSH (2026-07-28, same fix as llm_triage_candidates.mjs): frames are
+ // independent of each other, and a plain serial loop leaves the same idle 7-key/5-model capacity on
+diff --git a/build/tools/publish_treatment_qualification.mjs b/build/tools/publish_treatment_qualification.mjs
+index 8f719e1..e19186c 100644
+--- a/build/tools/publish_treatment_qualification.mjs
++++ b/build/tools/publish_treatment_qualification.mjs
+@@ -40,6 +40,7 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
+   if (treatmentSummary.registryHash !== registryHash || treatmentSummary.producerHash !== treatmentProducer ||
+       treatmentSummary.engineCommit !== engineCommit ||
+       !validHash(treatmentSummary.fixtureManifestHash) || typeof treatmentSummary.fixtureId !== "string" || !treatmentSummary.fixtureId.trim() ||
++      treatmentSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
+       !validTimestamp(treatmentSummary.generatedAt) || !Array.isArray(treatmentSummary.results) ||
+       !treatmentSummary.pixelTreatmentPassed || typeof treatmentSummary.pixelTreatmentPassed !== "object" ||
+       !Array.isArray(treatmentSummary.s27?.rows)) {
+@@ -48,11 +49,32 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
+   if (!catalogSummary || catalogSummary.schemaVersion !== 1 || catalogSummary.status !== "passed" ||
+       catalogSummary.registryHash !== registryHash || catalogSummary.producerHash !== catalogProducer ||
+       catalogSummary.engineCommit !== engineCommit ||
++      catalogSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
+       !validTimestamp(catalogSummary.createdAt) || !Array.isArray(catalogSummary.results) ||
+       !Number.isInteger(catalogSummary.itemCount) || catalogSummary.itemCount !== catalogSummary.results.length ||
+-      !catalogSummary.results.length || catalogSummary.results.some(row => row?.rendered !== true)) {
++      catalogSummary.itemCount !== 46 || !catalogSummary.results.length || catalogSummary.results.some(row => row?.rendered !== true)) {
+     throw new Error("catalog-adopted fixture summary identity or render evidence is incomplete or stale");
+   }
++  const catalogIds = catalogSummary.results.map(row => String(row?.id || ""));
++  const catalogReviews = Array.isArray(catalogSummary.s27?.rows) ? catalogSummary.s27.rows : [];
++  const reviewIds = catalogReviews.map(row => String(row?.treatmentId || ""));
++  if (catalogSummary.s27?.status !== "passed" || catalogSummary.s27?.task !== "semantic-frame-review" || catalogSummary.s27?.mayAccept !== false ||
++      catalogReviews.length !== catalogSummary.itemCount || new Set(catalogIds).size !== catalogIds.length || new Set(reviewIds).size !== reviewIds.length ||
++      [...catalogIds].sort().join("\n") !== [...reviewIds].sort().join("\n") || catalogSummary.s27.rows.some(row =>
++        row?.verdict !== "PASS" || row?.passed !== true || row?.mayAccept !== false || !validHash(row?.contactSheetSha256) ||
++        !validHash(row?.reviewInputSha256) || !row?.authoredBy?.model || row?.authoredBy?.provider !== "gemini")) {
++    throw new Error("catalog-adopted fixture summary lacks complete, independent S27 review rows");
++  }
++  const reviewsByTreatment = new Map(catalogReviews.map(row => [row.treatmentId, row]));
++  for (const result of catalogSummary.results) {
++    const review = reviewsByTreatment.get(result.id);
++    const samples = Array.isArray(result.contactFrameSamples) ? result.contactFrameSamples.map(row => row.label) : [];
++    if (!validHash(result.contactSha256) || review.contactSheetSha256 !== result.contactSha256 ||
++        result.qaProfile !== review.qaProfile || !Array.isArray(result.qaChecks) || !result.qaChecks.length ||
++        samples.join(",") !== "10%,50%,90%") {
++      throw new Error(`catalog-adopted fixture summary for ${result.id} is not bound to its QA profile/contact sheet`);
++    }
++  }
+   const render = catalogSummary.render;
+   if (!render || render.gpu !== true || !validHash(render.sha256) || typeof render.outputFile !== "string" || !render.outputFile.trim()) {
+     throw new Error("catalog-adopted fixture summary lacks a current GPU output identity");
+@@ -130,17 +152,24 @@ function summaryRowsFor(summary, treatmentId) {
+   return summary.results.filter(row => row?.treatmentId === treatmentId && row.componentFixture !== true);
+ }
+ 
+-function blockedReasons({ treatmentId, treatmentSummary, outputProbe }) {
++function blockedReasons({ treatmentId, treatmentSummary, catalogSummary, outputProbe }) {
+   const reasons = [];
+-  const rows = summaryRowsFor(treatmentSummary, treatmentId);
+-  const pixelPassed = treatmentSummary.pixelTreatmentPassed[treatmentId] === true && rows.length > 0 &&
+-    rows.every(row => row.passed === true && Array.isArray(row.samples) && ["10%", "50%", "90%"].every(sample => row.samples.includes(sample)) &&
+-      row.checks && Object.keys(row.checks).length > 0 && Object.values(row.checks).every(value => value === true));
+-  if (!pixelPassed || treatmentSummary.treatmentPassed?.[treatmentId] !== true) reasons.push("PIXEL_CHECKS_FAILED_OR_MISSING");
+-  const semanticRows = treatmentSummary.s27.rows.filter(row => row?.treatmentId === treatmentId);
++  const catalogRows = catalogSummary.results.filter(row => row?.id === treatmentId);
++  const isCatalogAdopted = catalogRows.length > 0;
++  const rows = isCatalogAdopted ? catalogRows : summaryRowsFor(treatmentSummary, treatmentId);
++  const pixelPassed = isCatalogAdopted
++    ? catalogRows.length === 1 && catalogSummary.pixelsPassed === true && catalogRows[0].rendered === true &&
++      Array.isArray(catalogRows[0].contactFrameSamples) && ["10%", "50%", "90%"].every(sample => catalogRows[0].contactFrameSamples.some(row => row.label === sample))
++    : treatmentSummary.pixelTreatmentPassed[treatmentId] === true && rows.length > 0 &&
++      rows.every(row => row.passed === true && Array.isArray(row.samples) && ["10%", "50%", "90%"].every(sample => row.samples.includes(sample)) &&
++        row.checks && Object.keys(row.checks).length > 0 && Object.values(row.checks).every(value => value === true));
++  if (!pixelPassed || (!isCatalogAdopted && treatmentSummary.treatmentPassed?.[treatmentId] !== true)) reasons.push("PIXEL_CHECKS_FAILED_OR_MISSING");
++  const semanticRows = isCatalogAdopted
++    ? catalogSummary.s27.rows.filter(row => row?.treatmentId === treatmentId)
++    : treatmentSummary.s27.rows.filter(row => row?.treatmentId === treatmentId);
+   if (semanticRows.length !== 1 || semanticRows[0].passed !== true || semanticRows[0].verdict !== "PASS") reasons.push("S27_SEMANTIC_REVIEW_FAILED_OR_MISSING");
+   if (!outputProbe?.passed) reasons.push(outputProbe?.code || "OUTPUT_PROBE_UNAVAILABLE");
+-  return { reasons, rows, semanticRow: semanticRows[0] || null, pixelPassed };
++  return { reasons, rows, semanticRow: semanticRows[0] || null, pixelPassed, catalogAdopted: isCatalogAdopted };
+ }
+ 
+ function buildBlockedDisposition({ root, treatment, registryHash, engineCommit, fixtureId, fixtureManifestHash, reason, verdict = "BLOCKED" }) {
+@@ -167,8 +196,9 @@ function buildBlockedDisposition({ root, treatment, registryHash, engineCommit,
+ }
+ 
+ function buildQualification({ treatment, registryHash, engineCommit, treatmentSummary, catalogSummary, outputProbe, evidenceHashes, facts }) {
+-  const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: evidenceHashes.treatmentSummaryHash, rows: facts.rows})];
+-  const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: evidenceHashes.treatmentSummaryHash, review: facts.semanticRow})];
++  const sourceSummaryHash = facts.catalogAdopted ? evidenceHashes.catalogSummaryHash : evidenceHashes.treatmentSummaryHash;
++  const pixelRefs = [hashObject({kind: "treatment-pixel-results", treatmentId: treatment.id, summaryHash: sourceSummaryHash, rows: facts.rows})];
++  const semanticRefs = [hashObject({kind: "treatment-s27-review", treatmentId: treatment.id, summaryHash: sourceSummaryHash, review: facts.semanticRow})];
+   const probeRef = outputProbe.evidenceRefs?.[0] || hashObject({kind: "catalog-output-probe", summaryHash: evidenceHashes.catalogSummaryHash, renderHash: catalogSummary.render.sha256});
+   const renderHash = hashObject({treatmentId: treatment.id, treatmentSummaryHash: evidenceHashes.treatmentSummaryHash, catalogRenderHash: catalogSummary.render.sha256, pixelRefs, semanticRefs, probeRef});
+   const elapsedMs = Number(catalogSummary.render.elapsedSeconds) * 1000;
+@@ -226,7 +256,7 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry:
+   const receiptFiles = new Map();
+   for (const treatment of [...registry.treatments].sort((left, right) => left.id.localeCompare(right.id))) {
+     if (!/^[a-z0-9-]+$/.test(treatment.id)) throw new Error(`unsupported treatment id for qualification receipt path: ${treatment.id}`);
+-    const facts = blockedReasons({treatmentId: treatment.id, treatmentSummary, outputProbe: normalizedProbe});
++    const facts = blockedReasons({treatmentId: treatment.id, treatmentSummary, catalogSummary, outputProbe: normalizedProbe});
+     if (treatment.requiredDataKinds === null || treatment.rendererDependencies === null) facts.reasons.push("CAPABILITY_METADATA_UNDECLARED");
+     const originalStatus = treatment.status;
+     let receipt, verdict;
+diff --git a/build/tools/render_catalog_adopted_fixture.mjs b/build/tools/render_catalog_adopted_fixture.mjs
+index 953f70f..035fdef 100644
+--- a/build/tools/render_catalog_adopted_fixture.mjs
++++ b/build/tools/render_catalog_adopted_fixture.mjs
+@@ -11,6 +11,7 @@ import { computeRegistryHash } from "./lib/capability_registry.mjs";
+ import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
+ import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
+ import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
++import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
+ import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+@@ -143,11 +144,16 @@ export async function buildCatalogAdoptedFixtureComposition() {
+   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
+   const registry = loadTreatmentRegistry(ROOT);
+   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
++  const qaProfilesPath = path.join(ROOT, "build/config/treatment_qa_profiles.json");
++  const qaProfilesDoc = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
++  const qaProfilesHash = sha(fs.readFileSync(qaProfilesPath));
+   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
+   const rows = [], css = [], timelines = [], clips = [];
+   for (const [index, item] of approved.items.entries()) {
+     const treatment = registry.treatments.find(row => row.id === item.id);
+     if (!treatment) throw new Error(`fixture: missing treatment registry row ${item.id}`);
++    const qaProfile = qaProfilesDoc.profiles?.[treatment.qaProfile];
++    if (!qaProfile || !Array.isArray(qaProfile.checks) || !qaProfile.checks.length) throw new Error(`fixture: missing treatment QA profile ${treatment.qaProfile} for ${item.id}`);
+     const loaded = await loadTreatmentRenderer(ROOT, treatment);
+     const beat = { id: `${FIXTURE_EPISODE.toLowerCase()}-w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
+     const params = fixturePayload(item.id, item.family, sourceSha);
+@@ -165,6 +171,9 @@ export async function buildCatalogAdoptedFixtureComposition() {
+     rows.push({
+       id: item.id,
+       family: item.family,
++      qaProfile: treatment.qaProfile,
++      qaChecks: qaProfile.checks,
++      completenessFrame: qaProfile.completenessFrame || "all",
+       startSec: start,
+       durationSec: DURATION,
+       ...(item.id === "fade-through" ? { sampleOffsetSec: Math.ceil((Number(params.seam.transitionWindowSec) / 2) * FPS) / FPS } : {}),
+@@ -180,7 +189,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
+   const total = approved.items.length * DURATION;
+   const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
+   write(path.join(PROJECT, "index.html"), html);
+-  return { rows, total, registryHash };
++  return { rows, total, registryHash, qaProfilesHash };
+ }
+ 
+ function extractFrame(video, time, out) {
+@@ -188,6 +197,31 @@ function extractFrame(video, time, out) {
+   if (result.status !== 0 || !fs.existsSync(out)) throw new Error(`fixture frame extraction failed at ${time}s: ${result.stderr || result.error?.message || "no output"}`);
+ }
+ 
++async function makeSemanticContactSheet(row, video) {
++  const samples = [
++    {label: "10%", fraction: .1},
++    {label: "50%", fraction: .5},
++    {label: "90%", fraction: .9},
++  ];
++  const composite = [];
++  for (const [index, sample] of samples.entries()) {
++    const time = row.startSec + row.durationSec * sample.fraction;
++    const frame = path.join(FRAME_DIR, `${row.id}-${sample.label.replace("%", "")}.png`);
++    extractFrame(video, time, frame);
++    composite.push({input: await sharp(frame).resize(480, 270, {fit: "cover"}).png().toBuffer(), left: index * 480, top: 40});
++    const header = Buffer.from(`<svg width="480" height="40" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#071A2B"/><text x="18" y="28" fill="#fff" font-family="Arial" font-size="22" font-weight="700">${sample.label}</text></svg>`);
++    composite.push({input: header, left: index * 480, top: 0});
++    sample.timeSec = time;
++    sample.frameSha256 = sha(fs.readFileSync(frame));
++  }
++  const output = path.join(CONTACT_DIR, `${row.id}.jpg`);
++  await sharp({create: {width: 1440, height: 310, channels: 3, background: "#071A2B"}})
++    .composite(composite)
++    .jpeg({quality: 62, mozjpeg: true})
++    .toFile(output);
++  return {file: output, samples};
++}
++
+ async function frameVariance(file) {
+   const { data } = await sharp(file).resize(24, 14).greyscale().raw().toBuffer({ resolveWithObject: true });
+   const mean = data.reduce((sum, value) => sum + value, 0) / data.length;
+@@ -199,23 +233,43 @@ export async function buildAndRenderCatalogAdoptedFixture() {
+   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
+   const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
+   const results = [];
++  const reviewInputs = [];
+   for (const row of built.rows) {
+     const raw = path.join(FRAME_DIR, `${row.id}.png`);
+     const sampleOffset = Number.isFinite(row.sampleOffsetSec) ? row.sampleOffsetSec : row.id === "count-up" ? DURATION - .1 : row.id === "number-wheel" ? DURATION - 1 : ["bar-chart-race", "scroll-camera-story", "us-map-flow"].includes(row.id) ? DURATION * .75 : DURATION / 2;
+     const time = row.startSec + sampleOffset;
+     extractFrame(video, time, raw);
+-    const contact = path.join(CONTACT_DIR, `${row.id}.jpg`);
+-    await sharp(raw).resize(480, 270, { fit: "cover" }).jpeg({ quality: 65, mozjpeg: true }).toFile(contact);
+-    const variance = await frameVariance(contact);
+-    const stat = fs.statSync(contact);
++    const pixelSample = path.join(FRAME_DIR, `${row.id}-pixel-sample.jpg`);
++    await sharp(raw).resize(480, 270, {fit: "cover"}).jpeg({quality: 65, mozjpeg: true}).toFile(pixelSample);
++    const variance = await frameVariance(pixelSample);
++    const sheet = await makeSemanticContactSheet(row, video);
++    const stat = fs.statSync(sheet.file);
+     // This restrained grid card is text and hairline rules only, so its nonblank floor is calibrated to the actual 480px sample.
+     const nonBlankFloor = row.id === "swiss-grid" ? 4.5 : 5;
+-    results.push({ ...row, sampleTimeSec: time, lumaVariance: Number(variance.toFixed(2)), nonBlankFloor, contactSheet: path.relative(ROOT, contact).replaceAll("\\", "/"), contactSha256: sha(fs.readFileSync(contact)), contactBytes: stat.size, rendered: variance >= nonBlankFloor && stat.size < 180_000 });
++    const result = { ...row, sampleTimeSec: time, lumaVariance: Number(variance.toFixed(2)), nonBlankFloor, contactSheet: path.relative(ROOT, sheet.file).replaceAll("\\", "/"), contactSha256: sha(fs.readFileSync(sheet.file)), contactBytes: stat.size, contactFrameSamples: sheet.samples, rendered: variance >= nonBlankFloor && stat.size < 180_000 };
++    results.push(result);
++    reviewInputs.push({row, result, sheet});
++  }
++  const s27Rows = [];
++  for (const input of reviewInputs) {
++    s27Rows.push(await reviewTreatmentContactSheet({
++      root: ROOT,
++      episode: FIXTURE_EPISODE,
++      treatmentId: input.row.id,
++      qaProfile: input.row.qaProfile,
++      profile: {checks: input.row.qaChecks, completenessFrame: input.row.completenessFrame},
++      contactSheetFile: input.sheet.file,
++      contactSheetRelative: input.result.contactSheet,
++      contactSheetSha256: input.result.contactSha256,
++      qaProfileSha256: built.qaProfilesHash,
++    }));
+   }
++  const s27 = {status: s27Rows.every(row => row.passed) ? "passed" : s27Rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, rows: s27Rows};
+   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
+-  const summary = { schemaVersion: 1, status: results.length === 46 && results.every(row => row.rendered) ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, results, createdAt: new Date().toISOString() };
++  const pixelsPassed = results.length === 46 && results.every(row => row.rendered);
++  const summary = { schemaVersion: 1, status: pixelsPassed && s27.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, s27, results, createdAt: new Date().toISOString() };
+   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
+-  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: ${results.filter(row => !row.rendered).map(row => row.id).join(", ")}`);
++  if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; S27=${s27Rows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
+   return summary;
+ }
+ 
+diff --git a/build/tools/render_treatment_fixture.mjs b/build/tools/render_treatment_fixture.mjs
+index 430b4f6..9583170 100644
+--- a/build/tools/render_treatment_fixture.mjs
++++ b/build/tools/render_treatment_fixture.mjs
+@@ -29,6 +29,7 @@ import {
+   treatmentVendorHead,
+ } from "./lib/treatment_registry.mjs";
+ import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
++import {reviewTreatmentContactSheet} from "./lib/treatment_qa_review.mjs";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+ export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
+@@ -705,6 +706,38 @@ export async function probeFixtureMapInitialization() {
+   }
+ }
+ 
++function routePointRectDistance(point, box) {
++  return Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
++}
++
++function routePointSegmentDistance(point, a, b) {
++  const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
++  if (!length) return Math.hypot(point[0] - a[0], point[1] - a[1]);
++  const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length));
++  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
++}
++
++function routeSegmentsIntersect(a, b, c, d) {
++  const orientation = (p, q, r) => {
++    const value = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
++    return Math.abs(value) < 1e-7 ? 0 : value > 0 ? 1 : -1;
++  };
++  const onSegment = (p, q, r) => r[0] >= Math.min(p[0], q[0]) - 1e-7 && r[0] <= Math.max(p[0], q[0]) + 1e-7 && r[1] >= Math.min(p[1], q[1]) - 1e-7 && r[1] <= Math.max(p[1], q[1]) + 1e-7;
++  const abC = orientation(a, b, c), abD = orientation(a, b, d), cdA = orientation(c, d, a), cdB = orientation(c, d, b);
++  return abC * abD < 0 && cdA * cdB < 0 || abC === 0 && onSegment(a, b, c) || abD === 0 && onSegment(a, b, d) || cdA === 0 && onSegment(c, d, a) || cdB === 0 && onSegment(c, d, b);
++}
++
++function routeSegmentRectDistance(a, b, box) {
++  const corners = [[box.left, box.top], [box.right, box.top], [box.right, box.bottom], [box.left, box.bottom]];
++  if (routePointRectDistance(a, box) === 0 || routePointRectDistance(b, box) === 0 || corners.some((corner, index) => routeSegmentsIntersect(a, b, corner, corners[(index + 1) % 4]))) return 0;
++  return Math.min(routePointRectDistance(a, box), routePointRectDistance(b, box), ...corners.map(corner => routePointSegmentDistance(corner, a, b)));
++}
++
++function routeStrokeClearance(points, box, strokeWidth) {
++  if (!Array.isArray(points) || points.length < 2 || !Number.isFinite(strokeWidth) || strokeWidth < 0) return -Infinity;
++  return Math.min(...points.slice(1).map((point, index) => routeSegmentRectDistance(points[index], point, box))) - strokeWidth / 2;
++}
++
+ async function collectDomEvidence(cases) {
+   const browserInfo = resolveFixtureBrowser();
+   if (!browserInfo) throw Object.assign(new Error("no installed Chrome for DOM fixture proof"), { classification: "missing_dependency" });
+@@ -744,7 +777,7 @@ async function collectDomEvidence(cases) {
+       const samples = [];
+       for (const fraction of [.1, .5, .9]) {
+         const time = item.startSec + item.durationSec * fraction;
+-        samples.push(await page.evaluate(async ({ index, time, expected }) => {
++        const sample = await page.evaluate(async ({ index, time, expected }) => {
+           const timeline = window.__timelines?.["treatment-fixture"];
+           timeline?.seek(time, false);
+           const pending = [];
+@@ -794,8 +827,7 @@ async function collectDomEvidence(cases) {
+           const routeLabelPairsClear = routeLabels.every((label, index) => routeLabels.slice(index + 1).every(other => !overlaps(label.rect, other.rect)));
+           const routeGeometryValid = !mapRoot || routePoints.length >= 2;
+           const mapAttributionVisible = !mapRoot || mapTextRows.some(row => row.role === "map-attribution" && row.visible && /contributors|source|natural earth/i.test(row.text));
+-          const pointToRect = (point, box) => Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
+-          const routeLabelClearancePx = routeLabels.map(label => routePoints.length ? Math.min(...routePoints.map(point => pointToRect(point, label.rect))) : null);
++          const routeStrokeWidthPx = Number.parseFloat(mapRoot?.dataset.routeStrokeWidthPx);
+           const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
+           const stillBackground = treatmentRoot?.querySelector('[data-role="background"]');
+           const stillForeground = treatmentRoot?.querySelector('[data-role="foreground"]');
+@@ -820,7 +852,7 @@ async function collectDomEvidence(cases) {
+             mapExtractBoundarySamples: JSON.parse(mapRoot?.dataset.extractBoundarySamples || '[]'),
+             mapTextRows,
+             brandComponents,
+-            routeLabelClearancePx,
++            routeStrokeWidthPx,
+             routeLabels,
+             routeLabelPairsClear,
+             routeGeometryValid,
+@@ -829,7 +861,9 @@ async function collectDomEvidence(cases) {
+             stillBackgroundTransform: transformInfo(stillBackground),
+             stillForegroundTransform: transformInfo(stillForeground),
+           };
+-        }, { index: item.index, time, expected: item.qa?.expectText || [] }));
++        }, { index: item.index, time, expected: item.qa?.expectText || [] });
++        sample.routeLabelClearancePx = sample.routeLabels.map(label => routeStrokeClearance(sample.routePoints, label.rect, sample.routeStrokeWidthPx));
++        samples.push(sample);
+       }
+       const textPresent = samples.every(sample => sample.expectedText.every(row => row.present));
+       const labelVisible = item.treatmentId === "callout"
+@@ -1146,41 +1180,25 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
+ 
+ async function runS27FixtureReviews(contactSheets) {
+   const registry = loadTreatmentRegistry(ROOT);
+-  const qaProfiles = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "treatment_qa_profiles.json"), "utf8"));
+-  const { runLlmTask } = await import("./lib/llm_client.mjs");
++  const qaProfilesPath = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
++  const qaProfiles = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
++  const qaProfilesSha256 = sha256(qaProfilesPath);
+   const rows = [];
+-  const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+-  const providerMaxOutputTokens = Number(routing.mediaPayloadCaps?.gemmaTokenMath?.maxOutputTokens || routing.tasks?.["semantic-frame-review"]?.maxTokens || 0);
+-  if (!(providerMaxOutputTokens > 0)) throw new Error("S27 fixture review: configured provider output capacity is missing");
+   for (const [treatmentId, relative] of Object.entries(contactSheets)) {
+     const treatment = registry.treatments.find(row => row.id === treatmentId);
+     const profile = qaProfiles.profiles?.[treatment?.qaProfile];
+-    if (!treatment || !profile?.checks?.length) {
+-      rows.push({ treatmentId, qaProfile: treatment?.qaProfile || null, verdict: "FAIL", passed: false, errorClass: "qa-profile-missing" });
+-      continue;
+-    }
+     const file = path.join(FIXTURE_ROOT, ...relative.split("/"));
+-    const prompt = `You are the independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${treatment.qaProfile}\nChecks:\n${profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n")}\nThe sheet labels each variant row and shows 10%, 50%, and 90% frames. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass/fail> | verdict because: <reason>"}.`;
+-    const result = await runLlmTask(ROOT, "semantic-frame-review", {
+-      userText: prompt,
+-      media: [{ mimeType: "image/png", base64: fs.readFileSync(file).toString("base64") }],
+-      jsonMode: true,
+-      episode: FIXTURE_RANGE_LABEL.split("-").at(-1),
+-      transmissionPurpose: "semantic-frame-review",
+-      requestedOutputTokens: 900,
+-      providerMaxOutputTokens,
+-    });
+-    if (result?.fallback === true || result?.available === false || !result?.text) {
+-      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "BLOCKED", passed: false, errorClass: result?.errorClass || "provider-error", reason: result?.reason || "S27 review unavailable", authoredBy: result?.authoredBy || null });
+-      continue;
+-    }
+-    let parsed;
+-    try { parsed = JSON.parse(result.text); } catch (error) {
+-      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "FAIL", passed: false, errorClass: "invalid-json", reason: error.message, authoredBy: result.authoredBy || null });
+-      continue;
+-    }
+-    const verdict = String(parsed.verdict || "").toUpperCase();
+-    rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict, note: String(parsed.note || ""), passed: verdict === "PASS", authoredBy: result.authoredBy || null, usage: result.usage || null, cacheHit: Boolean(result.cacheHit) });
++    rows.push(await reviewTreatmentContactSheet({
++      root: ROOT,
++      episode: FIXTURE_EPISODE,
++      treatmentId,
++      qaProfile: treatment?.qaProfile || null,
++      profile,
++      contactSheetFile: file,
++      contactSheetRelative: relativeRoot(file),
++      contactSheetSha256: fs.existsSync(file) ? sha256(file) : null,
++      qaProfileSha256: qaProfilesSha256,
++    }));
+   }
+   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
+ }
+@@ -1222,6 +1240,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
+     schemaVersion: 5,
+     fixtureId: "treatment-fixture-v5",
+     fixtureManifestHash: sha256(path.join(FIXTURE_ROOT, "fixture-manifest.json")),
++    qaProfilesHash: sha256(path.join(ROOT, "build", "config", "treatment_qa_profiles.json")),
+     registryHash: built.registryHash,
+     producerHash: sha256(fileURLToPath(import.meta.url)),
+     engineCommit: currentEngineCommit(),
+diff --git a/build/tools/test_gemini_routing.mjs b/build/tools/test_gemini_routing.mjs
+index e56725a..602d619 100644
+--- a/build/tools/test_gemini_routing.mjs
++++ b/build/tools/test_gemini_routing.mjs
+@@ -1,6 +1,7 @@
+ ﻿import assert from "node:assert/strict";
+ import fs from "node:fs";
+ import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
++import {geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
+ const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
+ const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
+ const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
+@@ -15,6 +16,13 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
+ const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal(paused.pausedAtCheckpoint,true); assert.equal(checkpointReason,"opus-unavailable");
+ assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
+ const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
++const semantic=routing.tasks["semantic-frame-review"];
++assert.equal(semantic.maxTokens>=4000,true,"semantic frame reviews reserve at least four thousand output tokens");
++assert.deepEqual(semantic.fallbackModels,["gemma-4-26b-a4b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"semantic frame fallback tiers preserve the approved order");
++assert.equal(semantic.allowModelFallback,true);
++assert.equal(semantic.mayAccept,false);
++assert.ok(routing.mediaPayloadCaps.gemmaTokenMath.maxOutputTokens>=Math.ceil(semantic.maxTokens*2*1.35),"the doubled truncation retry retains output headroom");
++assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,maxPhysicalAttempts:8,continueAfterTransportPair:true,retrySameKeyTransport:false},"semantic reviews rotate to a second key before the next model tier");
+ // The authority exclusivity declaration is governance metadata, not a production model route.
+ const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
+ assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes))); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)));
+diff --git a/build/tools/test_treatment_qa_profiles.mjs b/build/tools/test_treatment_qa_profiles.mjs
+new file mode 100644
+index 0000000..d6cdcd3
+--- /dev/null
++++ b/build/tools/test_treatment_qa_profiles.mjs
+@@ -0,0 +1,49 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "validate treatment QA profile coverage");
++
++const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/treatment_registry.json"), "utf8"));
++const qa = JSON.parse(fs.readFileSync(path.join(root, "build/config/treatment_qa_profiles.json"), "utf8"));
++assert.equal(qa.schemaVersion, 1);
++assert.equal(registry.treatments.length, 62, "the current registry has sixty-two treatments");
++assert.ok(qa.profiles && typeof qa.profiles === "object" && !Array.isArray(qa.profiles));
++
++for (const treatment of registry.treatments) {
++  const profile = qa.profiles[treatment.qaProfile];
++  assert.ok(profile, `${treatment.id} references missing QA profile ${treatment.qaProfile}`);
++  assert.ok(Array.isArray(profile.checks) && profile.checks.length > 0, `${treatment.qaProfile} needs QA checks`);
++  assert.ok(profile.checks.every(check => typeof check === "string" && check.trim()), `${treatment.qaProfile} checks must be non-empty strings`);
++}
++
++for (const [profileId, profile] of Object.entries(qa.profiles)) {
++  if (profile.completenessFrame !== undefined) assert.equal(profile.completenessFrame, "final", `${profileId} completenessFrame must be final when set`);
++}
++const revealTreatmentIds = ["diagram", "stat-callout", "count-up", "number-wheel", "split-flap-board", "animated-bar-chart", "bar-chart-race"];
++for (const treatmentId of revealTreatmentIds) {
++  const treatment = registry.treatments.find(row => row.id === treatmentId);
++  assert.ok(treatment, `missing reveal treatment ${treatmentId}`);
++  assert.equal(qa.profiles[treatment.qaProfile]?.completenessFrame, "final", `${treatmentId} completeness is checked at the final-state frame`);
++}
++
++const cameraProfile = qa.profiles["catalog-still-camera-v1"];
++const cameraChecks = cameraProfile.checks.join(" ").toLowerCase();
++for (const phrase of ["subject stays in frame", "margin", "black border", "smooth and monotonic", "disclosure label"]) {
++  assert.ok(cameraChecks.includes(phrase), `catalog-still-camera-v1 must check ${phrase}`);
++}
++const cameraTreatmentIds = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"];
++for (const treatmentId of cameraTreatmentIds) {
++  const treatment = registry.treatments.find(row => row.id === treatmentId);
++  assert.ok(treatment, `missing camera treatment ${treatmentId}`);
++  assert.equal(treatment.qaProfile, "catalog-still-camera-v1", `${treatmentId} must use the camera QA profile`);
++}
++const mapChecks = qa.profiles["map-v1"].checks.join(" ").toLowerCase();
++assert.match(mapChecks, /at least 16 pixels/);
++assert.match(mapChecks, /whole animation/);
++
++console.log(`test_treatment_qa_profiles: PASS (${registry.treatments.length} treatments resolve a profile)`);
+diff --git a/build/treatments/map-choropleth.mjs b/build/treatments/map-choropleth.mjs
+index 2947faf..12ab9a6 100644
+--- a/build/treatments/map-choropleth.mjs
++++ b/build/treatments/map-choropleth.mjs
+@@ -5,6 +5,16 @@ import {
+ } from "./map-common.mjs";
+ 
+ export const TREATMENT_ID = "map-choropleth";
++function regionFillExpression(params, theme, low, high) {
++  const values = params.regions.flatMap((row) => [String(row.id), Number(row.value)]);
++  const valueByRegion = ["match", ["to-string", ["get", params.regionIdProperty]], ...values, null];
++  const valueFill = low === high
++    ? theme.accent
++    : ["interpolate", ["linear"], ["to-number", ["var", "wdRegionValue"], low], low, theme.land, (low + high) / 2, theme.accent, high, theme.accent2];
++  return ["let", "wdRegionValue", valueByRegion,
++    ["case", ["==", ["var", "wdRegionValue"], null], theme.land, valueFill]];
++}
++
+ export const PARAMS_SCHEMA = {
+   type: "object",
+   required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "regionsGeoJsonFile", "regionsGeoJsonSha256", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
+@@ -90,8 +100,9 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
+     `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
+     `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
+   const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
++  const runtimeParams = {...params, __regionValueFillExpression: regionFillExpression(params, theme, low, high)};
+   const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="choropleth-legend"]`)},{opacity:0,x:42},{opacity:1,x:0,duration:${Math.min(.5, duration * .18).toFixed(4)},ease:"power3.out"},t0+${Math.min(.18, duration * .08).toFixed(4)});` + sorted.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="legend-row"][data-index="${index}"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34 + index * .07, Math.max(0, duration - reveal)).toFixed(4)});`).join("") +
+-    mapRuntimeTimeline({ selector, rootId, mode: "choropleth", duration, params, theme });
++    mapRuntimeTimeline({ selector, rootId, mode: "choropleth", duration, params: runtimeParams, theme });
+   return {
+     html,
+     css: baseMapCss({ selector, theme, width: size.width, height: size.height }) + extraCss,
+diff --git a/build/treatments/map-common.mjs b/build/treatments/map-common.mjs
+index b3b81ed..aee4a12 100644
+--- a/build/treatments/map-common.mjs
++++ b/build/treatments/map-common.mjs
+@@ -11,6 +11,8 @@ const text = (value) => String(value ?? "").trim();
+ const finite = (value) => typeof value === "number" && Number.isFinite(value);
+ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+ export const MAP_COORDINATE_CRS = "OGC:CRS84";
++const ROUTE_STROKE_WIDTH_PX = 26;
++const ROUTE_LABEL_CLEARANCE_PX = 16;
+ const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+ export const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+ export const cssAttr = (value) => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+@@ -238,9 +240,17 @@ export function mapRuntimeTimeline({ selector, rootId, mode, duration, params, t
+       const addGeo=(id,data,type,paint,beforeId)=>{if(map.getSource(id))return;map.addSource(id,{type:"geojson",data});map.addLayer({id,type,source:id,paint},beforeId);};
+       const __wdWorldReady=__wdData.params.worldGeoJsonFile?__wdJson(__wdData.params.worldGeoJsonFile).then(world=>{const before=(style.layers||[]).some(layer=>layer.id==="map-land")?"map-water":undefined;addGeo("wd-world-base",world,"fill",{"fill-color":__wdData.theme.land,"fill-opacity":1},before);}).catch(error=>{__wdRoot.dataset.worldBaseError=String(error?.message||error);}):Promise.resolve();
+       let regionData=null;if(__wdData.mode==="locator"&&Array.isArray(__wdData.params.regionRing)){regionData={type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[__wdData.params.regionRing]}};addGeo("wd-region-ring",regionData,"line",{"line-color":__wdData.theme.accent,"line-width":6,"line-opacity":.9});}
+-      if(__wdData.mode==="route"){const full={type:"Feature",properties:{},geometry:{type:"LineString",coordinates:__wdData.params.coordinates}};addGeo("wd-route-ghost",full,"line",{"line-color":__wdData.theme.road,"line-width":9,"line-opacity":.42});addGeo("wd-route-live",full,"line",{"line-color":__wdData.theme.accent,"line-width":26,"line-opacity":1});}
+-      if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile),values=new Map(__wdData.params.regions.map(row=>[String(row.id),Number(row.value)]));for(const feature of geo.features||[]){const key=String(feature.properties?.[__wdData.params.regionIdProperty]);feature.properties={...(feature.properties||{}),__wdValue:values.get(key)??null};}map.addSource("wd-choropleth",{type:"geojson",data:geo});const nums=__wdData.params.regions.map(row=>Number(row.value)),low=Math.min(...nums),high=Math.max(...nums),mid=(low+high)/2,fill=low===high?__wdData.theme.accent:["interpolate",["linear"],["coalesce",["get","__wdValue"],low],low,__wdData.theme.land,mid,__wdData.theme.accent,high,__wdData.theme.accent2];map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-opacity":.78,"fill-outline-color":__wdData.theme.text}});}
+-      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};const __wdMarkSeam=()=>{const b=__wdData.params.extractBounds;if(!Array.isArray(b))return;const lons=[Number(b[0]),Number(b[2])],lats=[-33.76,-33.78,-34.035];__wdRoot.dataset.extractBoundarySamples=JSON.stringify(lons.flatMap((longitude,side)=>lats.map(lat=>{const p=map.project([longitude,lat]);return{x:p.x,y:p.y,lat,side:side===0?"west":"east"};})));};map.on("render",__wdMarkSeam);const renderAt=(time)=>{const progress=__wdClamp((Number(time)-Number(t0))/__wdData.duration,0,1);return __wdIdle(map,()=>{if(__wdData.mode==="locator"){const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();const pin=__wdRoot.querySelector('[data-role="map-pin"]'),label=__wdRoot.querySelector('[data-role="map-label"]');if(pin)place(pin,__wdData.params.targetCamera.center,0,0);if(label)place(label,__wdData.params.targetCamera.center,24,-54);}else if(__wdData.mode==="route"){const route=__wdPoint(__wdData.params.coordinates,progress);map.getSource("wd-route-live")?.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:route.prefix}});const first=__wdData.params.coordinates[0],last=__wdData.params.coordinates.at(-1),center=[__wdLon(Number(first[0]),Number(last[0]),.5),(Number(first[1])+Number(last[1]))/2],prior=route.prefix[Math.max(0,route.prefix.length-2)]||route.coordinate,dl=((route.coordinate[0]-prior[0]+540)%360)-180,followBearing=Math.atan2(dl,route.coordinate[1]-prior[1])*180/Math.PI,bearing=Number.isFinite(Number(__wdData.params.bearing))?Number(__wdData.params.bearing):(Number.isFinite(followBearing)?followBearing:0);map.jumpTo({center,zoom:__wdClamp(Number(__wdData.params.zoom)-.65,Number(__wdData.params.zoomBounds.minZoom),Number(__wdData.params.zoomBounds.maxZoom)),bearing,pitch:__wdData.params.pitch||0});__wdMarkSeam();const routeScreen=route.prefix.map(coordinate=>{const p=map.project(coordinate);return[p.x,p.y];});__wdRoot.dataset.routeScreenLine=JSON.stringify(routeScreen);for(const node of __wdRoot.querySelectorAll('[data-role="map-waypoint"]')){const kind=node.dataset.kind,offset=kind==="start"?[-370,-88]:kind==="end"?[28,-88]:[24,28];place(node,JSON.parse(node.dataset.coordinate),offset[0],offset[1]);}}else{const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();}}).then(__wdCopy);};
++      if(__wdData.mode==="route"){const full={type:"Feature",properties:{},geometry:{type:"LineString",coordinates:__wdData.params.coordinates}};addGeo("wd-route-ghost",full,"line",{"line-color":__wdData.theme.road,"line-width":9,"line-opacity":.42});addGeo("wd-route-live",full,"line",{"line-color":__wdData.theme.accent,"line-width":${ROUTE_STROKE_WIDTH_PX},"line-opacity":1});}
++      if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile);map.addSource("wd-choropleth",{type:"geojson",data:geo});const fill=__wdData.params.__regionValueFillExpression;if(!Array.isArray(fill))throw new Error("map-choropleth requires a per-region value fill expression");map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-opacity":.78,"fill-outline-color":__wdData.theme.text}});}
++      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};
++      const __wdPointRectDistance=(point,box)=>Math.hypot(Math.max(box.left-point[0],0,point[0]-box.right),Math.max(box.top-point[1],0,point[1]-box.bottom));
++      const __wdPointSegmentDistance=(point,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;if(!length)return Math.hypot(point[0]-a[0],point[1]-a[1]);const t=__wdClamp(((point[0]-a[0])*dx+(point[1]-a[1])*dy)/length,0,1);return Math.hypot(point[0]-(a[0]+t*dx),point[1]-(a[1]+t*dy));};
++      const __wdOrientation=(a,b,c)=>{const value=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);return Math.abs(value)<1e-7?0:value>0?1:-1;};
++      const __wdOnSegment=(a,b,p)=>p[0]>=Math.min(a[0],b[0])-1e-7&&p[0]<=Math.max(a[0],b[0])+1e-7&&p[1]>=Math.min(a[1],b[1])-1e-7&&p[1]<=Math.max(a[1],b[1])+1e-7;
++      const __wdSegmentsIntersect=(a,b,c,d)=>{const abC=__wdOrientation(a,b,c),abD=__wdOrientation(a,b,d),cdA=__wdOrientation(c,d,a),cdB=__wdOrientation(c,d,b);return abC*abD<0&&cdA*cdB<0||abC===0&&__wdOnSegment(a,b,c)||abD===0&&__wdOnSegment(a,b,d)||cdA===0&&__wdOnSegment(c,d,a)||cdB===0&&__wdOnSegment(c,d,b);};
++      const __wdSegmentRectDistance=(a,b,box)=>{const corners=[[box.left,box.top],[box.right,box.top],[box.right,box.bottom],[box.left,box.bottom]];if(__wdPointRectDistance(a,box)===0||__wdPointRectDistance(b,box)===0||corners.some((corner,index)=>__wdSegmentsIntersect(a,b,corner,corners[(index+1)%4])))return 0;return Math.min(__wdPointRectDistance(a,box),__wdPointRectDistance(b,box),...corners.map(corner=>__wdPointSegmentDistance(corner,a,b)));};
++      const __wdPolylineRectDistance=(line,box)=>line.length>=2?Math.min(...line.slice(1).map((point,index)=>__wdSegmentRectDistance(line[index],point,box))):-Infinity;
++      const __wdPlaceRouteLabels=(line)=>{const width=__wdRoot.clientWidth,height=__wdRoot.clientHeight,occupied=[],clearance=${ROUTE_LABEL_CLEARANCE_PX},strokeHalf=${ROUTE_STROKE_WIDTH_PX}/2;__wdRoot.dataset.routeStrokeWidthPx=String(${ROUTE_STROKE_WIDTH_PX});for(const node of __wdRoot.querySelectorAll('[data-role="map-waypoint"]')){const anchor=map.project(JSON.parse(node.dataset.coordinate)),boxWidth=Math.max(1,node.offsetWidth),boxHeight=Math.max(1,node.offsetHeight),kind=node.dataset.kind,directions=kind==="start"?["left","above","below","top-left","bottom-left","right","top-right","bottom-right"]:kind==="end"?["right","above","below","top-right","bottom-right","left","top-left","bottom-left"]:["below","above","right","left","bottom-right","top-right","bottom-left","top-left"],candidates=[];for(let gap=34;gap<=202;gap+=24){for(const direction of directions){let left=anchor.x-boxWidth/2,top=anchor.y-boxHeight/2;if(direction.includes("left"))left=anchor.x-boxWidth-gap;if(direction.includes("right"))left=anchor.x+gap;if((direction.includes("above")||direction.includes("top")))top=anchor.y-boxHeight-gap;if((direction.includes("below")||direction.includes("bottom")))top=anchor.y+gap;const rect={left,top,right:left+boxWidth,bottom:top+boxHeight},key=direction+":"+gap;candidates.push({rect,key});}}const previous=candidates.find(candidate=>candidate.key===node.dataset.routePlacement),ordered=previous?[previous,...candidates.filter(candidate=>candidate!==previous)]:candidates;let selected=null;for(const candidate of ordered){const rect=candidate.rect,inFrame=rect.left>=24&&rect.top>=24&&rect.right<=width-24&&rect.bottom<=height-24,routeClearance=__wdPolylineRectDistance(line,rect)-strokeHalf,labelsClear=occupied.every(other=>!(rect.left<other.right+8&&rect.right>other.left-8&&rect.top<other.bottom+8&&rect.bottom>other.top-8));if(inFrame&&routeClearance>=clearance&&labelsClear){selected=candidate;break;}}if(!selected)throw new Error("map-route could not keep every label at least "+clearance+"px clear of the full route stroke");node.style.left=selected.rect.left.toFixed(3)+"px";node.style.top=selected.rect.top.toFixed(3)+"px";node.style.marginLeft="0px";node.style.marginTop="0px";node.dataset.routePlacement=selected.key;occupied.push(selected.rect);}};const __wdMarkSeam=()=>{const b=__wdData.params.extractBounds;if(!Array.isArray(b))return;const lons=[Number(b[0]),Number(b[2])],lats=[-33.76,-33.78,-34.035];__wdRoot.dataset.extractBoundarySamples=JSON.stringify(lons.flatMap((longitude,side)=>lats.map(lat=>{const p=map.project([longitude,lat]);return{x:p.x,y:p.y,lat,side:side===0?"west":"east"};})));};map.on("render",__wdMarkSeam);const renderAt=(time)=>{const progress=__wdClamp((Number(time)-Number(t0))/__wdData.duration,0,1);return __wdIdle(map,()=>{if(__wdData.mode==="locator"){const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();const pin=__wdRoot.querySelector('[data-role="map-pin"]'),label=__wdRoot.querySelector('[data-role="map-label"]');if(pin)place(pin,__wdData.params.targetCamera.center,0,0);if(label)place(label,__wdData.params.targetCamera.center,24,-54);}else if(__wdData.mode==="route"){const route=__wdPoint(__wdData.params.coordinates,progress);map.getSource("wd-route-live")?.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:route.prefix}});const first=__wdData.params.coordinates[0],last=__wdData.params.coordinates.at(-1),center=[__wdLon(Number(first[0]),Number(last[0]),.5),(Number(first[1])+Number(last[1]))/2],prior=route.prefix[Math.max(0,route.prefix.length-2)]||route.coordinate,dl=((route.coordinate[0]-prior[0]+540)%360)-180,followBearing=Math.atan2(dl,route.coordinate[1]-prior[1])*180/Math.PI,bearing=Number.isFinite(Number(__wdData.params.bearing))?Number(__wdData.params.bearing):(Number.isFinite(followBearing)?followBearing:0);map.jumpTo({center,zoom:__wdClamp(Number(__wdData.params.zoom)-.65,Number(__wdData.params.zoomBounds.minZoom),Number(__wdData.params.zoomBounds.maxZoom)),bearing,pitch:__wdData.params.pitch||0});__wdMarkSeam();const fullRouteScreen=__wdData.params.coordinates.map(coordinate=>{const p=map.project(coordinate);return[p.x,p.y];});__wdRoot.dataset.routeScreenLine=JSON.stringify(fullRouteScreen);__wdPlaceRouteLabels(fullRouteScreen);}else{const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();}}).then(__wdCopy);};
+       return{map,renderAt,worldReady:__wdWorldReady};}finally{__wdInitRelease();}})();
+     window.__hf=window.__hf||{};window.__hf.buildReady=window.__hf.buildReady||{};window.__hf.buildReady["map-"+__wdData.rootId]=Promise.resolve();window.__hf.mapBuildReady=window.__hf.mapBuildReady||{};window.__hf.mapBuildReady["map-"+__wdData.rootId]=__wdReady;
+     window.addEventListener("hf-seek",event=>{const time=Number(event.detail.time);if(time<t0-0.0001||time>t0+__wdData.duration+0.0001)return;const pending=__wdReady.then(context=>context.renderAt(time));event.detail.waitUntil(pending);});
