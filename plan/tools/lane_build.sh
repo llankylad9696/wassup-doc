@@ -58,6 +58,13 @@ for round in 0 1 2; do
   run_luna "$order"
   # 2. Director-side verification outside the sandbox.
   res="$d/$id.verify$round.txt"; : > "$res"; fail=0
+  # Verify against main's complete dependencies: lane installs skip package install scripts, so ffmpeg-static,
+  # maplibre and similar were missing and failed renders/tests for environmental reasons (W318, 2026-10-03).
+  if [ ! -f "$wt/node_modules/.main-junction" ] && [ -d "$root/node_modules" ]; then
+    rm -rf "$wt/node_modules" 2>/dev/null
+    cmd //c mklink /J "$(cygpath -w "$wt/node_modules")" "$(cygpath -w "$root/node_modules")" >/dev/null 2>&1
+    : > "$root/node_modules/.main-junction"
+  fi
   cmds="$(grep -oE 'node build/tools/test_[A-Za-z0-9_]+\.mjs' "$schem" | sort -u)"
   for t in $(printf '%s\n' "$cmds" | awk '{print $2}') $guards; do
     if [ ! -f "$wt/$t" ]; then echo "[MISSING] $t" >> "$res"; fail=1; continue; fi
