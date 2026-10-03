@@ -117,10 +117,14 @@
     },
     "catalog-annotation-v1": {
       "completenessFrame": "final",
+      "legibilityFrames": [
+        "final"
+      ],
       "checks": [
         "Every arrow, ring, highlight, or path remains anchored to its parameter-bound target.",
         "Annotation labels are legible and remain fully inside the frame.",
-        "The treatment preserves enough of the source image to identify the marked subject."
+        "The treatment preserves enough of the source image to identify the marked subject.",
+        "Return the observation as one JSON object with exactly the verdict and evidence note fields requested; include visible evidence for each check."
       ]
     },
     "catalog-still-camera-v1": {
