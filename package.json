@@ -33,6 +33,7 @@
     "test:zero-touch": "node build/tools/test_zero_touch_delivery.mjs",
     "autopilot": "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs",
     "autopilot:status": "node build/tools/autopilot_status.mjs",
+    "mode": "node build/tools/stage_runner.mjs production-mode --evidence build/production_mode.json --evidence production/SUPERVISOR_POLICY.json --next \"run production preflight\" -- node build/tools/production_mode.mjs",
     "stage:timing": "node build/tools/stage_timing.mjs",
     "test:stage-timing": "node build/tools/test_stage_timing.mjs",
     "test:gates": "node build/tools/audit_gate_security.mjs",
