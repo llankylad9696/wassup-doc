@@ -7,6 +7,9 @@ import {widenQueryVariant, validateQueryVariant} from "./lib/query_builder.mjs";
 import {APPROVED_WIDENING_STEPS} from "./lib/query_builders/shared.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+import {pathToFileURL} from "node:url";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -210,6 +213,24 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
   return {resolutions: results, terminalLedger, deferred};
 }
+
+export async function produceP08(context){
+  const allocation=readPArtifact({context,stageId:"P07",role:"allocation",schema:"StoryboardAllocationV1"});
+  const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
+  const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
+  const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
+  if(optional.items.length){for(const gap of optional.items){const eligibility=adaptS17ResidualEligibility({context,gap,policy:context.policy});if(!eligibility.eligible)throw Object.assign(new Error(`P08 optional gap lacks an approved terminal decision: ${eligibility.reason}`),{code:"COVERAGE_BLOCK"});}throw Object.assign(new Error("P08 generation-eligible optional gaps still require an enumerated producer and independent review"),{code:"COVERAGE_BLOCK"});}
+  const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+  const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});
+  const cryptoMod=await import("node:crypto");
+  const terminal=buildTerminalGapLedger([]);
+  const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
+  const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
+  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:[]},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P08",argv,produce:produceP08});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
 
 function makeResolution(gap, completedVariants, providersTried, rejectionReasons, {terminalCode, selected, decision, requestId, budgetReservationId}) {
   const receipt = decision || null;

@@ -1,10 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath,pathToFileURL} from "node:url";
 import {sha256, canonicalJson} from "./lib/provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {createPRouteClients} from "./lib/p_route_clients.mjs";
+import {adaptS19S20AudioOptions,materializePAudioOption} from "./lib/p_media_adapters.mjs";
 
 const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
@@ -222,3 +225,34 @@ export function validateAudioCuePlan(value, context = {}) {
   } catch (error) { errors.push(error.message); }
   return {ok: errors.length === 0, errors};
 }
+
+const pHash=value=>sha(value);
+export async function produceP09(context){
+  const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
+  const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const candidates=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  const checks=readPArtifact({context,stageId:"P05",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+  const visualRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+  const requirements=allocation.beats.flatMap(beat=>beat.opportunityIds.flatMap(requirementId=>["music","sfx"].map(kind=>({requirementId,kind,beatId:beat.beatId}))));
+  const discovered=await adaptS19S20AudioOptions({context,requirements,candidates,checks});
+  const options=discovered.options;
+  const route=context.services?.pRouteClients||createPRouteClients({context});
+  const silencePolicies=context.profile?.audioSilencePolicies||[];
+  const selection=await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies});
+  const materialized=[];
+  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});materialized.push(resolved.asset);}
+  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music")});
+  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx")});
+  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
+  const routeInfo=selection.decisionReceipt;
+  const reviewRequest={task:"p09-independent-review",episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selection:selection.selections,music,sfx,reviewScope:"audio-cue-plans",reviewerInstructions:"Independently verify rights, provenance, word timing, intentional silence, and that no cue implies an unsupported event. Return strict JSON with verdict PASS or FAIL and findings."};
+  const response=await route.lunaClient.call("p09-independent-review",reviewRequest);let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
+  const reviewer=decision.authoredBy||decision.reviewerIdentity||{};if((reviewer.provider||decision.provider)!=="agent-space"||(reviewer.model||decision.model)!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!reviewer.sessionId||reviewer.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
+  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:"agent-space",model:"gpt-6-luna",sessionId:reviewer.sessionId,requestId:reviewer.requestId||decision.requestId},route:{provider:"agent-space",model:"gpt-6-luna",reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:reviewer.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
+  if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
+  const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
+  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"}],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P09",argv,produce:produceP09});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

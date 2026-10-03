@@ -6,7 +6,7 @@ import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOver
 
 const PROVIDER = "claude-local";
 const MODEL = "claude-opus-5-5";
-const TASK = "p07b-overlay-resolution";
+const TASK = "p07-overlay-resolution";
 const OVERLAY_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/OverlayResolutionV1.schema.json", import.meta.url), "utf8"));
 const ALIGNMENT_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/NarrationAlignmentV1.schema.json", import.meta.url), "utf8"));
 const OPTION_KEYS = ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];

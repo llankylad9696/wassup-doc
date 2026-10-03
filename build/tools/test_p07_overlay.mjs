@@ -53,7 +53,7 @@ const lowerThirdOption = {optionId: "option-lower-third", beatId: "beat-2", sele
 const clientFor = (decision, onRequest = () => {}) => async request => { onRequest(request); return {text: JSON.stringify(decision), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
 let overlayRoute;
 const valid = await resolveOverlays({baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third", "option-tracked"]}, request => {overlayRoute=request;})});
-assert.deepEqual([overlayRoute.task,overlayRoute.provider,overlayRoute.model,overlayRoute.reasoningEffort],["p07b-overlay-resolution","claude-local","claude-opus-5-5","high"]);
+assert.deepEqual([overlayRoute.task,overlayRoute.provider,overlayRoute.model,overlayRoute.reasoningEffort],["p07-overlay-resolution","claude-local","claude-opus-5-5","high"]);
 assert.equal(valid.episodeId, episodeId);
 assert.equal(valid.overlays.length, 2);
 assert.equal(valid.overlays[0].optionId, "option-lower-third", "output order is deterministic by option ID");

@@ -8,6 +8,12 @@ import {validateSpokenText} from "./spoken_text.mjs";
 import {deriveTreatmentOpportunities,validateRequirementDerivationReceipt} from "../p03_requirements.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
 import {validateCandidateCheck} from "./candidate_checks.mjs";
+import {validateStoryboardAllocation} from "../p07_base_allocation.mjs";
+import {validateOverlayResolution} from "../p07_overlay_resolution.mjs";
+import {validateGapResolution} from "../p08_gap_resolution.mjs";
+import {validateAudioCuePlan} from "../p09_audio_plan.mjs";
+import {validateRenderGraph,buildAssetClosure,renderGraphHash} from "./render_graph.mjs";
+import {validateChapterManifest} from "../p11_render_chapters.mjs";
 import {buildCoverageMatrix,validateInventoryGate} from "./inventory_summary.mjs";
 import {validate as validateJson} from "./schema_check.mjs";
 
@@ -87,4 +93,42 @@ export async function validateP06({context,outputs=[],phase="post"}={}){
   if(summary&&matrix&&gate){const computed=buildCoverageMatrix(summary);if(JSON.stringify(computed)!==JSON.stringify(matrix))errors.push("P06 coverage matrix differs from the effective inventory summary");const verified=validateInventoryGate({summary,coverageMatrix:matrix});if(verified.status!=="PASS"||gate.status!=="PASS")errors.push(...verified.errors,"P06 essential inventory coverage is blocked");}
   return result(errors);
 }
-export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06});
+export async function validateP07({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P06.json")))errors.push("missing prerequisite P06");return result(errors);}
+  const allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),tracking=byRole(outputs,"tracking"),review=byRole(outputs,"review"),gaps=byRole(outputs,"optional-gaps");
+  for(const [v,n] of [[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[tracking,"TrackingResultSetV1"],[review,"PIndependentReviewV1"],[gaps,"PGapSetV1"]])if(!v)errors.push(`P07 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  if(allocation&&overlays){try{const opportunities=readJson(path.join(context.root,byReceiptPath(context,"P03","opportunities")));const alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const candidates=readJson(path.join(context.root,byReceiptPath(context,"P06","candidates")));const inventory=readJson(path.join(context.root,byReceiptPath(context,"P06","inventory-summary")));const checked=validateStoryboardAllocation(allocation,{inventory:{...inventory,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot},opportunities:{episodeId:context.episode,requirements:opportunities.items},wordAlignment:alignment});if(!checked.ok)errors.push(...checked.errors);const overlayCheck=validateOverlayResolution(overlays,{baseAllocation:allocation,options:[],wordAlignment:alignment});if(!overlayCheck.valid)errors.push(...overlayCheck.errors);const ids=new Set(candidates.items.map(row=>row.candidateId));if(allocation.beats.some(row=>!ids.has(row.candidateId)))errors.push("P07 allocation selects a candidate outside P06");}catch(error){errors.push(`P07 input binding failed: ${error.message}`);}}
+  if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId||review.reviewerIdentity?.requestId===review.producerIdentity?.requestId))errors.push("P07 independent review is stale, rejected, or self-reviewed");
+  return result(errors);
+}
+export async function validateP08({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P07.json")))errors.push("missing prerequisite P07");return result(errors);}
+  const gaps=byRole(outputs,"gap-resolutions"),terminal=byRole(outputs,"terminal-gaps"),closure=byRole(outputs,"closure"),allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets"),census=byRole(outputs,"census");
+  for(const [v,n] of [[gaps,"PGapResolutionSetV1"],[terminal,"TerminalGapLedgerV1"],[closure,"PSelectionClosureV1"],[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"],[census,"SelectedMediaCensusV3"]])if(!v)errors.push(`P08 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  if(closure&&allocation&&overlays&&assets&&census){const hash=x=>crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");if(closure.episodeId!==context.episode||closure.runId!==context.runId||closure.closed!==true||closure.allocationHash!==hash(allocation)||closure.overlayHash!==hash(overlays)||closure.assetsHash!==hash(assets)||closure.censusHash!==census.censusHash)errors.push("P08 selection closure is stale");const payload={...census};delete payload.censusHash;delete payload.generatedAt;if(crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex")!==census.censusHash)errors.push("P08 selected census hash is stale");}
+  if(terminal?.rows?.length)errors.push("P08 has unresolved terminal gaps");
+  if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId))errors.push("P08 review binding is stale");
+  return result(errors);
+}
+export async function validateP09({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P08.json")))errors.push("missing prerequisite P08");return result(errors);}
+  const options=byRole(outputs,"options"),selection=byRole(outputs,"selection"),music=byRole(outputs,"music"),sfx=byRole(outputs,"sfx"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets");
+  for(const [v,n] of [[options,"PAudioOptionSetV1"],[selection,"PAudioSelectionV1"],[music,"MusicPlanV2"],[sfx,"SfxPlanV2"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"]])if(!v)errors.push(`P09 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  if(music&&sfx&&selection){try{const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const audio=readJson(path.join(context.root,byReceiptPath(context,"P09","options")));for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.selections.filter(row=>row.candidateId).map(row=>audio.options.find(option=>option.candidateId===row.candidateId)).filter(Boolean),wordAlignment:alignment,silencePolicies:context.profile?.audioSilencePolicies||[]});if(!check.ok)errors.push(...check.errors);}}catch(error){errors.push(`P09 audio bindings failed: ${error.message}`);}}
+  if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId))errors.push("P09 independent review is invalid");return result(errors);
+}
+export async function validateP10({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
+  const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input");
+  for(const [v,n] of [[lock,"StoryboardLockV2"],[graph,"RenderGraphV2"],[closure,"AssetClosureV1"],[census,"SelectedMediaCensusV3"],[input,"PChapterInputV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  if(graph&&closure){const checked=validateRenderGraph(graph,{root:context.root});if(!checked.ok)errors.push(...checked.errors);if(renderGraphHash(buildAssetClosure(graph))!==renderGraphHash(closure)||closure.graphHash!==graph.graphHash)errors.push("P10 asset closure differs from the current render graph");}
+  if(input&&(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash||!input.chapters.length))errors.push("P10 chapter input identity is stale");return result(errors);
+}
+export async function validateP11({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P10.json")))errors.push("missing prerequisite P10");return result(errors);}
+  const audit=byRole(outputs,"chapter-audit"),manifest=byRole(outputs,"chapter-render-manifest");for(const [v,n] of [[audit,"PChapterAuditV1"],[manifest,"ChapterRenderManifestV1"]])if(!v)errors.push(`P11 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+  if(audit&&manifest){const input=readJson(path.join(context.root,byReceiptPath(context,"P10","chapter-input")));const expected=input.chapters.map(row=>row.chapterId).sort(),actual=manifest.chapters.map(row=>row.id).sort();if(audit.status!=="PASS"||audit.chapters.some(row=>row.status!=="PASS")||JSON.stringify(expected)!==JSON.stringify(actual)||manifest.episodeId!==context.episode||manifest.runId!==context.runId||manifest.stageRunId!==context.stageRunId)errors.push("P11 audit or current render manifest does not cover every locked chapter");const legacy={episode:context.episode,chapters:manifest.chapters.map(row=>({id:row.id,dur:input.chapters.find(ch=>ch.chapterId===row.id)?.endMs/1000-input.chapters.find(ch=>ch.chapterId===row.id)?.startMs/1000}))};const checked=validateChapterManifest({manifest:legacy,root:context.root,episode:context.episode});if(!checked.ok)errors.push(...checked.errors);}
+  return result(errors);
+}
+function byReceiptPath(context,stageId,role){const file=path.join(context.paths.receipts,`${stageId}.json`);const receipt=readJson(file),row=receipt.outputs.find(item=>item.role===role);if(!row)throw new Error(`${stageId} lacks output ${role}`);return row.path;}
+export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11});

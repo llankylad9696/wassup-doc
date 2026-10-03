@@ -25,15 +25,16 @@ function censusRows(census) {
 }
 
 function assetsFromCensus(census) {
-  return censusRows(census).map(row => {
+  const byId=new Map();for(const row of censusRows(census)){
     const assetId = row.candidateId || row.allocationId;
     const sourceHash = row.selectedFileSha256 || row.fileSha256 || row.contentHash || row.sourceHash;
     const rightsReceipt = row.rightsReceipt || row.rightsHash || row.rightsEvidenceHash;
     if (typeof assetId !== "string" || !assetId || !HASH.test(sourceHash || "") || !HASH.test(rightsReceipt || "")) {
       throw new TypeError("census allocation " + (row.allocationId || "(unknown)") + " lacks asset ID, source hash, or rights receipt");
     }
-    return {assetId, sourceHash, rightsReceipt, geometry: row.geometry || row.mediaGeometry || null, allocationId: row.allocationId};
-  });
+    const asset={assetId, sourceHash, rightsReceipt, geometry: row.geometry || row.mediaGeometry || null, allocationId: row.allocationId};
+    const prior=byId.get(assetId);if(prior&&(prior.sourceHash!==asset.sourceHash||prior.rightsReceipt!==asset.rightsReceipt))throw new TypeError(`census repeats asset ${assetId} with conflicting source or rights hashes`);if(!prior)byId.set(assetId,asset);
+  }return [...byId.values()];
 }
 
 export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, root = ROOT} = {}) {
@@ -82,7 +83,7 @@ export function writeRenderInputAtomic({root = ROOT, renderGraph, assetClosure} 
   fs.mkdirSync(path.dirname(target), {recursive: true});
   const temp = target + "." + process.pid + "." + crypto.randomUUID() + ".tmp", closureTemp = closureTarget + "." + process.pid + "." + crypto.randomUUID() + ".tmp";
   try {
-    const graphResult = validateRenderGraph(renderGraph);
+    const graphResult = validateRenderGraph(renderGraph,{root:absoluteRoot});
     const closureErrors = validateSchema(assetClosure, JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/AssetClosureV1.schema.json"), "utf8")));
     if (!graphResult.ok || closureErrors.length) throw new TypeError(`render graph publication rejected: ${[...graphResult.errors, ...closureErrors].join("; ")}`);
     fs.writeFileSync(temp, JSON.stringify(renderGraph, null, 2) + "\n", {flag: "wx"});
@@ -96,3 +97,32 @@ export function writeRenderInputAtomic({root = ROOT, renderGraph, assetClosure} 
   }
   return target;
 }
+
+import {pathToFileURL} from "node:url";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {sha256File} from "./lib/render_fingerprint.mjs";
+import {adaptS22RenderGraphInputs} from "./lib/p_render_adapters.mjs";
+export async function produceP10(context){
+  const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
+  const overlays=readPArtifact({context,stageId:"P08",role:"overlays",schema:"OverlayResolutionV1"});
+  const census=readPArtifact({context,stageId:"P08",role:"census",schema:"SelectedMediaCensusV3"});
+  const assets=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
+  const music=readPArtifact({context,stageId:"P09",role:"music",schema:"MusicPlanV2"});
+  const sfx=readPArtifact({context,stageId:"P09",role:"sfx",schema:"SfxPlanV2"});
+  const audioAssets=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
+  const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
+  const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
+  const audio={music,sfx};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
+  const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,root:context.root});
+  writeRenderInputAtomic({root:context.root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
+  const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
+  const narrationPath=`videos/${context.episode}/build/transcript/audio.json`;
+  const transcript=JSON.parse(fs.readFileSync(path.join(context.root,narrationPath),"utf8"));
+  const narrationRelative=transcript.audioFile;if(typeof narrationRelative!=="string")throw Object.assign(new Error("P10 retained narration path is absent"),{code:"MISSING_FIELD"});
+  const input={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:alignment.provenance.inputFingerprint,narrationPath:narrationRelative,narrationSha256:sha256File(path.resolve(context.root,narrationRelative)),deliveryProfileHash:profile.sha256,assetManifestHash:`sha256:${crypto.createHash("sha256").update(JSON.stringify(combinedAssets.assets)).digest("hex")}`,chapters:alignment.chapters.map(ch=>{const beats=allocation.beats.filter(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs).sort((a,b)=>a.wordStartMs-b.wordStartMs);let cursor=ch.startMs;const presentationIntervals=beats.map((beat,index)=>{const next=beats[index+1];const interval={beatId:beat.beatId,chapterId:ch.chapterId,startMs:cursor,endMs:next?Math.min(ch.endMs,next.wordStartMs):ch.endMs};cursor=interval.endMs;return interval;});if(!presentationIntervals.length||cursor!==ch.endMs)throw Object.assign(new Error(`P10 has no complete visual hold partition for ${ch.chapterId}`),{code:"COVERAGE_BLOCK"});return {chapterId:ch.chapterId,startMs:ch.startMs,endMs:ch.endMs,presentationIntervals};})};
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
+  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input.json`,payload:input,schema:"PChapterInputV1"}],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P10",argv,produce:produceP10});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

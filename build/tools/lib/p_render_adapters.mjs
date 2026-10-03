@@ -14,7 +14,7 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
   const root=path.resolve(context?.root||""),episode=context?.episode;
   if(!root||renderGraph?.schemaVersion!=="RenderGraphV2"||chapterInput?.episodeId!==episode||chapterInput?.runId!==context?.runId||chapterInput?.graphHash!==renderGraph.graphHash||!Array.isArray(chapterInput.chapters)||!chapterInput.chapters.length)throw new TypeError("PChapterInput and closed graph identities are required");
   if(assetManifest?.episodeId!==episode||assetManifest?.runId!==context.runId||!Array.isArray(assetManifest.assets))throw new TypeError("current asset materialization manifest is required");
-  const assets=new Map(assetManifest.assets.map(asset=>[asset.assetId,asset]));
+  const assets=new Map(assetManifest.assets.flatMap(asset=>[[asset.assetId,asset],...(asset.candidateId?[[asset.candidateId,asset]]:[])]));
   for(const ref of renderGraph.assetRefs){const asset=assets.get(ref.assetId);if(!asset||asset.sourceHash!==ref.sourceHash||asset.rightsReceiptHash!==ref.rightsReceipt)throw new TypeError(`render graph asset ${ref.assetId} is absent or stale in P08 closure`);const file=projectFile(root,asset.path);if(hashFile(file)!==asset.sourceHash)throw new TypeError(`render source bytes changed for ${ref.assetId}`);}
   const outputs=[];
   for(const chapter of chapterInput.chapters){
@@ -24,7 +24,8 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
     const css=[],clips=[];let track=10;
     for(const node of nodes){
       const asset=assets.get(node.assetId),assetFile=projectFile(root,asset.path),src=path.relative(dir,assetFile).replaceAll("\\","/");
-      const localStart=Math.max(node.wordStartMs,chapter.startMs),localEnd=Math.min(node.wordEndMs,chapter.endMs),startSec=(localStart-chapter.startMs)/1000,durationSec=(localEnd-localStart)/1000;
+      const hold=node.kind==="visual"?chapter.presentationIntervals?.find(row=>row.beatId===node.beatId):null;
+      const localStart=Math.max(hold?.startMs??node.wordStartMs,chapter.startMs),localEnd=Math.min(hold?.endMs??node.wordEndMs,chapter.endMs),startSec=(localStart-chapter.startMs)/1000,durationSec=(localEnd-localStart)/1000;
       let content="";
       if(node.kind==="visual"){
         const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs});
@@ -56,4 +57,26 @@ export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure
   if(chapterInput?.deliveryProfileHash!==deliveryProfileHash)errors.push("chapter input delivery profile binding is stale");
   if(renderGraphHash(renderGraph)!==renderGraph?.graphHash)errors.push("chapter input graph content hash is invalid");
   return {ok:errors.length===0,errors};
+}
+
+export function adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets,census,capabilitySnapshot}={}){
+  if(!Array.isArray(assets?.assets)||!Array.isArray(census?.allocations))throw Object.assign(new Error("P10 requires selected visual/audio asset and census manifests"),{code:"MISSING_FIELD"});
+  const assetById=new Map(assets.assets.map(row=>[row.candidateId,row]));
+  const cueAssets=[...(audio?.music?.cues||[]),...(audio?.sfx?.cues||[])].filter(row=>row.candidateId!==null);
+  for(const cue of cueAssets)if(!assetById.has(cue.candidateId))throw Object.assign(new Error(`P10 non-silent audio asset ${cue.candidateId} is absent from current selected materializations`),{code:"COVERAGE_BLOCK"});
+  const rows=[...census.allocations];for(const asset of assets.assets){if(!rows.some(row=>row.candidateId===asset.candidateId)){if(asset.kind!=="audio"&&(!asset.geometry||!Number.isInteger(asset.geometry.width)||!Number.isInteger(asset.geometry.height)))throw Object.assign(new Error(`P10 visual asset ${asset.candidateId} lacks measured geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:asset.assetId,candidateId:asset.candidateId,beatId:allocation.beats[0]?.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry||null});}}
+  const readyCensus={...census,allocations:rows};delete readyCensus.censusHash;const hashPayload={...readyCensus};delete hashPayload.generatedAt;readyCensus.censusHash=crypto.createHash("sha256").update(JSON.stringify(hashPayload)).digest("hex");
+  return readyCensus;
+}
+
+export async function adaptS23ChapterComposition({context,renderGraph,chapterInput,assetManifest}={}){
+  return emitGraphChapters({context,renderGraph,chapterInput,assetManifest});
+}
+export function adaptS24ChapterAudit({context,renderGraph,chapterInput}){
+  const chapters=[];for(const chapter of chapterInput.chapters){const file=projectFile(context.root,`videos/${context.episode}/chapters/${chapter.chapterId}/index.html`),html=fs.readFileSync(file,"utf8"),expected=renderGraph.nodes.filter(node=>node.wordStartMs<chapter.endMs&&node.wordEndMs>chapter.startMs).map(node=>node.nodeId),missing=expected.filter(id=>!html.includes(`id="${id}"`)),findings=missing.map(id=>`missing locked graph node ${id}`);if(!html.includes("retained-narration-")||!/data-duration="[1-9][0-9]*(?:\.[0-9]+)?"/.test(html))findings.push("retained narration or positive-duration clips are missing");chapters.push({chapterId:chapter.chapterId,indexSha256:hashFile(file),status:findings.length?"FAIL":"PASS",findings});}
+  return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,graphHash:renderGraph.graphHash,chapters,status:chapters.every(row=>row.status==="PASS")?"PASS":"FAIL"};
+}
+export async function adaptS25GuardedChapterRender({context,renderGraph,renderAdapter,renderChild,issueGrant}={}){
+  if(typeof renderAdapter!=="function")throw new TypeError("P11 guarded render adapter is required");
+  return renderAdapter({renderGraph,root:context.root,episode:context.episode,runId:context.runId,stageRunId:context.stageRunId,...(renderChild?{renderChild}:{}),...(issueGrant?{issueGrant}:{})});
 }

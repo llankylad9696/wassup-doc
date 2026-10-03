@@ -8,6 +8,10 @@ import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
 import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
+import {pathToFileURL} from "node:url";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {adaptS23ChapterComposition,adaptS24ChapterAudit,adaptS25GuardedChapterRender,validateGraphChapterInput} from "./lib/p_render_adapters.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const HASH = /^[a-f0-9]{64}$/;
 const safeEpisode = value => {
@@ -104,3 +108,28 @@ export function renderChapters({renderGraph, root = process.cwd(), episode, runI
   renameWithRetry(temp, outputFile, {removeSourceOnFailure: true});
   return {...renderManifest, manifestPath: outputRelative};
 }
+
+export async function produceP11(context){
+  const graph=readPArtifact({context,stageId:"P10",role:"graph",schema:"RenderGraphV2"});
+  const closure=readPArtifact({context,stageId:"P10",role:"closure",schema:"AssetClosureV1"});
+  const chapterInput=readPArtifact({context,stageId:"P10",role:"chapter-input",schema:"PChapterInputV1"});
+  const visual=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
+  const audio=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
+  const manifest={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...visual.assets,...audio.assets]};
+  const assetManifestHash=`sha256:${crypto.createHash("sha256").update(JSON.stringify(manifest.assets)).digest("hex")}`;
+  if(chapterInput.assetManifestHash!==assetManifestHash)throw Object.assign(new Error("P11 asset materialization manifest hash is stale"),{code:"STALE_CHECKPOINT"});
+  const ready=validateGraphChapterInput({renderGraph:graph,chapterInput,assetClosure:closure,narrationHash:chapterInput.narrationSha256,deliveryProfileHash:context.deliveryProfile?.sha256});
+  if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+  await adaptS23ChapterComposition({context,renderGraph:graph,chapterInput,assetManifest:manifest});
+  const audit=adaptS24ChapterAudit({context,renderGraph:graph,chapterInput});
+  if(audit.status!=="PASS")throw Object.assign(new Error("P11 graph-backed chapter audit rejected emitted HTML"),{code:"QA_BLOCK"});
+  const renderer=context.services?.renderChapters||renderChapters;
+  const rendered=await adaptS25GuardedChapterRender({context,renderGraph:graph,renderAdapter:renderer,renderChild:context.services?.renderChild,issueGrant:context.services?.issueRenderGrant});
+  const renderManifest={...rendered};delete renderManifest.manifestPath;
+  const errs=validateSchema(renderManifest,JSON.parse(fs.readFileSync(path.join(context.root,"build/schemas/ChapterRenderManifestV1.schema.json"),"utf8")));
+  if(errs.length)throw Object.assign(new Error(`P11 render manifest is invalid: ${errs.join("; ")}`),{code:"SCHEMA_MISMATCH"});
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/render`;
+  return {outputs:[{role:"chapter-audit",relativePath:`${base}/audit.json`,payload:audit,schema:"PChapterAuditV1"},{role:"chapter-render-manifest",relativePath:`${base}/render_manifest.json`,payload:renderManifest,schema:"ChapterRenderManifestV1"}],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P11",argv,produce:produceP11});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
