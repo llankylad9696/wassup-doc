@@ -6,8 +6,8 @@ import {
 
 export const TREATMENT_ID = "map-choropleth";
 function regionFillExpression(params, theme, low, high) {
-  const values = params.regions.flatMap((row) => [String(row.id).trim().toUpperCase(), Number(row.value)]);
-  const valueByRegion = ["match", ["upcase", ["to-string", ["get", params.regionIdProperty]]], ...values, null];
+  const values = params.regions.flatMap((row) => [String(row.id), Number(row.value)]);
+  const valueByRegion = ["match", ["to-string", ["get", params.regionIdProperty]], ...values, null];
   if (low === high) return "#E4A11B";
   return ["interpolate", ["linear"], ["to-number", valueByRegion, low], low, "#007D8A", (low + high) / 2, "#E4A11B", high, "#E64A3B"];
 }
