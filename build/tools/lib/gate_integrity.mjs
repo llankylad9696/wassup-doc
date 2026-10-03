@@ -649,6 +649,7 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/channel_profile.mjs",
   "build/tools/p03_requirements.mjs",
   "build/tools/p04_discovery.mjs",
   "build/tools/p05_checks.mjs",

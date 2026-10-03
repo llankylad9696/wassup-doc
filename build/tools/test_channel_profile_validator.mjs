@@ -4,11 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {buildChannelProfileProposal, hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
-import {approveChannelProfile, profileHash, validateChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, approveChannelProfile, profileHash, validateChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
 
 const at = "2026-09-30T12:00:00.000Z";
+assert.equal(assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]), FIXTURE_RANGE_LABEL.split("-")[0]);
 const sourceRefs = [
   {sourceRefId: "source-a", kind: "metadata", uri: "urn:channel-note:profile-a", title: "A", publisher: "Fixture", accessedAt: at},
   {sourceRefId: "source-b", kind: "public-page", uri: "https://example.test/b", title: "B", publisher: "Fixture", accessedAt: at},
@@ -26,7 +28,7 @@ function evidence(signalOverrides = {}) {
   return collectChannelEvidence({channelId: "fixture-channel", sources: sourceRefs, observations: sourceRefs.map((source, index) => ({observationId: `observation-${index}`, sourceType: "competitor", sourceRefIds: [source.sourceRefId], observationType: "treatment", statement: "A repeated treatment pattern.", confidence: 0.9, signal})), policy: {collectedAt: at}});
 }
 function proposalFor(snapshotValue, signalOverrides) { return buildChannelProfileProposal({evidence: evidence(signalOverrides), registrySnapshot: snapshotValue, policy}); }
-function approval(statement = "I approve this channel profile proposal.") { return {statement, contentHash: crypto.createHash("sha256").update(statement).digest("hex")}; }
+function approval(statement = "I approve this channel profile proposal.", approvedAt = "2026-10-03") { return {statement, approvedAt, contentHash: approvalContentHash(statement, approvedAt)}; }
 function approved(snapshotValue = snapshot(), overrides = {}) {
   const proposal = proposalFor(snapshotValue, overrides);
   const profile = approveChannelProfile({proposal, userApproval: approval(), registrySnapshot: snapshotValue});
@@ -40,6 +42,13 @@ assert.equal(validateChannelProfile(profile, {proposal, registrySnapshot: curren
 assert.equal(profile.registrySnapshotHash, proposal.registrySnapshotHash);
 assert.deepEqual(profile.competitorEvidenceRefs, proposal.evidenceRefs);
 assert(profile.qualificationRefs.length > 0);
+assert.equal(profile.userApproval.contentHash, approvalContentHash(profile.userApproval.statement, profile.userApproval.approvedAt));
+assert(!validateChannelProfile({...profile, userApproval: {...profile.userApproval, approvedAt: "2026-10-02"}}, {proposal, registrySnapshot: current}).ok, "approval date is covered by the approval hash");
+const impossibleApprovalDate = structuredClone(profile);
+impossibleApprovalDate.userApproval.approvedAt = "2026-02-31";
+impossibleApprovalDate.userApproval.contentHash = approvalContentHash(impossibleApprovalDate.userApproval.statement, impossibleApprovalDate.userApproval.approvedAt);
+impossibleApprovalDate.profileHash = profileHash(impossibleApprovalDate);
+assert(!validateChannelProfile(impossibleApprovalDate, {proposal, registrySnapshot: current}).ok, "approval date must be a real calendar date");
 assert.throws(() => approveChannelProfile({proposal, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
 assert.throws(() => approveChannelProfile({proposal, userApproval: {...approval(), contentHash: "0".repeat(64)}, registrySnapshot: current}), error => error.code === "MISSING_OR_INVALID_APPROVAL");
 

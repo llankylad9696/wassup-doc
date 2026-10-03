@@ -52,10 +52,6 @@ function qualifiedEnabled(id, rows) {
   return row?.status === "qualified";
 }
 
-function capabilityFailure(ids, rows) {
-  return ids.some(id => !qualifiedEnabled(id, rows));
-}
-
 function validatePolicy(policy) {
   const fraction = value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
   return policy && policy.schemaVersion === 1 && Number.isInteger(policy.essentialMinDistinctSources) && policy.essentialMinDistinctSources > 0 &&
@@ -123,13 +119,19 @@ function proposalErrors(proposal, {evidence, registrySnapshot, policy} = {}) {
       const ids = kind === "forbidden" ? (rule.treatmentIds || []) : [...(rule.candidateTreatmentIds || []), ...(rule.fallbackTreatmentIds || [])];
       for (const id of ids) if (!rows.has(id)) errors.push(asError(`/visualSignature/${kind}Rules/${index}`, "UNSUPPORTED_EVIDENCE", `Unknown treatment ID ${id}`));
       if (kind === "essential") {
-        if (!(rule.candidateTreatmentIds?.length) || !(rule.fallbackTreatmentIds?.length) || rule.fallbackTreatmentIds.length > 2 || ids.some(id => !qualifiedEnabled(id, rows))) {
-          errors.push(asError(`/visualSignature/essentialRules/${index}`, "CAPABILITY_UNAVAILABLE", "Every essential candidate and fallback must be registered, enabled by default, and explicitly qualified"));
+        const pending = ids.filter(id => rows.has(id) && !qualifiedEnabled(id, rows));
+        const represented = pending.every(id => (proposal?.blockedSignals || []).some(block => block.reason === "CAPABILITY_UNAVAILABLE" && block.treatmentIds.includes(id) && block.evidenceRefs.some(ref => (rule.evidenceRefs || []).includes(ref))));
+        if (!(rule.candidateTreatmentIds?.length) || !(rule.fallbackTreatmentIds?.length) || rule.fallbackTreatmentIds.length > 2 ||
+            pending.length && (rule.qualificationRequired !== true || !represented)) {
+          errors.push(asError(`/visualSignature/essentialRules/${index}`, "CAPABILITY_UNAVAILABLE", "An unqualified essential treatment must remain in the rule and be explicitly represented as requiring qualification"));
         }
       }
     }
   }
-  for (const [index, block] of (proposal?.blockedSignals || []).entries()) for (const [refIndex, ref] of (block.evidenceRefs || []).entries()) if (!observationIds.has(ref)) errors.push(asError(`/blockedSignals/${index}/evidenceRefs/${refIndex}`, "INVALID_PROPOSAL", `Unknown evidence observation ${ref}`));
+  for (const [index, block] of (proposal?.blockedSignals || []).entries()) {
+    for (const [refIndex, ref] of (block.evidenceRefs || []).entries()) if (!observationIds.has(ref)) errors.push(asError(`/blockedSignals/${index}/evidenceRefs/${refIndex}`, "INVALID_PROPOSAL", `Unknown evidence observation ${ref}`));
+    for (const id of block.treatmentIds || []) if (!rows.has(id)) errors.push(asError(`/blockedSignals/${index}/treatmentIds`, "UNSUPPORTED_EVIDENCE", `Unknown treatment ID ${id}`));
+  }
   return errors;
 }
 
@@ -164,15 +166,18 @@ export function buildChannelProfileProposal({evidence, registrySnapshot, policy}
       blockedSignals.push({signalKey: group.key, evidenceRefs: group.evidenceRefs, reason: "NO_COVERAGE", treatmentIds: group.candidateIds});
       continue;
     }
-    const requestedIds = [...group.candidateIds, ...group.fallbackIds];
-    const unsupportedCapability = capabilityFailure(requestedIds, rows);
-    if (essential && unsupportedCapability) throw new ChannelProfileProposalError("CAPABILITY_UNAVAILABLE", `Essential signal ${group.key} uses a disabled or unqualified candidate/fallback`, {treatmentIds: requestedIds});
+    const requestedIds = [...new Set([...group.candidateIds, ...group.fallbackIds])];
+    const pendingIds = requestedIds.filter(id => !qualifiedEnabled(id, rows));
+    const unsupportedCapability = pendingIds.length > 0;
+    if (essential && unsupportedCapability) {
+      blockedSignals.push({signalKey: group.key, evidenceRefs: group.evidenceRefs, reason: "CAPABILITY_UNAVAILABLE", treatmentIds: pendingIds});
+    }
     if (optional && unsupportedCapability) {
       blockedSignals.push({signalKey: group.key, evidenceRefs: group.evidenceRefs, reason: "CAPABILITY_UNAVAILABLE", treatmentIds: requestedIds});
       continue;
     }
     const spacing = group.medianSpacingMs ?? policy.defaultMinSpacingMs;
-    const rule = {ruleId: `${essential ? "essential" : "optional"}-${digest(group.key).slice(0, 12)}`, scope: "trigger", trigger: group.trigger, treatmentFamily: group.treatmentFamily,
+    const rule = {ruleId: `${essential ? "essential" : "optional"}-${digest(group.key).slice(0, 12)}`, scope: group.treatmentFamily === "3d-cutaway" ? "chapter" : "trigger", trigger: group.trigger, treatmentFamily: group.treatmentFamily,
       candidateTreatmentIds: group.candidateIds, fallbackTreatmentIds: group.fallbackIds, minCount: 1, maxCount: essential ? 3 : group.observedCount,
       minSpacingMs: spacing, maxSpacingMs: null, minDurationMs: group.minDurationMs, cooldownGroup: group.cooldownGroup, requiredDataKinds: group.dataKinds,
       evidenceRefs: group.evidenceRefs, mustBeMeaningful: true, qualificationRequired: essential};

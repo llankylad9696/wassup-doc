@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {collectChannelEvidence, ChannelEvidenceError} from "./lib/channel_evidence_collector.mjs";
+import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {buildChannelProfileProposal, ChannelProfileProposalError, hashTreatmentRegistrySnapshot, validateChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
 
+assert.equal(assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]), FIXTURE_RANGE_LABEL.split("-")[0]);
 const at = "2026-09-30T12:00:00.000Z";
 const sources = [
   {sourceRefId: "src-b", kind: "public-page", uri: "https://example.test/second", title: "Second", publisher: "Fixture", accessedAt: at},
@@ -39,7 +41,9 @@ const optional = build(collect([observation({id: "optional", sourceRefId: "src-a
 assert.equal(optional.visualSignature.optionalRules.length, 1);
 const blocked = build(collect([observation({id: "blocked", sourceRefId: "src-a", confidence: 0.6, treatmentIds: ["object-3d"]})]), snapshot(["object-3d"]));
 assert.equal(blocked.blockedSignals[0].reason, "CAPABILITY_UNAVAILABLE");
-assert.throws(() => build(evidence, snapshot(["still-motion"])), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
+const pendingEssential = build(evidence, snapshot(["still-motion"]));
+assert(pendingEssential.visualSignature.essentialRules[0].candidateTreatmentIds.includes("still-motion"), "an unqualified essential treatment remains in the rule");
+assert(pendingEssential.blockedSignals.some(row => row.reason === "CAPABILITY_UNAVAILABLE" && row.treatmentIds.includes("still-motion")), "an unqualified essential treatment is explicitly flagged for qualification");
 
 const negative = build(collect([observation({id: "neg-a", sourceRefId: "src-a", polarity: "negative"}), observation({id: "neg-b", sourceRefId: "src-b", polarity: "negative"})]));
 assert.equal(negative.visualSignature.forbiddenRules.length, 1);

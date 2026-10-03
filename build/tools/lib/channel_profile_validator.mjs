@@ -18,6 +18,16 @@ export function profileHash(profile) {
   return digest(payload);
 }
 
+export function approvalContentHash(statement, approvedAt) {
+  return crypto.createHash("sha256").update(JSON.stringify({approvedAt, statement}), "utf8").digest("hex");
+}
+
+function validApprovalDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function registryRows(snapshot) {
   if (!snapshot || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(snapshot.treatments)) return null;
   const rows = new Map();
@@ -48,8 +58,11 @@ function semanticErrors(profile, context) {
       !Array.isArray(proposal.evidenceRefs) || JSON.stringify(profile.competitorEvidenceRefs) !== JSON.stringify(proposal.evidenceRefs)) {
     errors.push(error("/proposalId", "PROPOSAL_MISMATCH", "Profile proposal and evidence references do not match the supplied proposal"));
   }
-  if (profile.userApproval && crypto.createHash("sha256").update(profile.userApproval.statement, "utf8").digest("hex") !== profile.userApproval.contentHash) {
-    errors.push(error("/userApproval/contentHash", "APPROVAL_HASH_MISMATCH", "Approval content hash does not match its verbatim statement"));
+  if (profile.userApproval && !validApprovalDate(profile.userApproval.approvedAt)) {
+    errors.push(error("/userApproval/approvedAt", "INVALID_APPROVAL_DATE", "Approval date must be a valid calendar date"));
+  }
+  if (profile.userApproval && approvalContentHash(profile.userApproval.statement, profile.userApproval.approvedAt) !== profile.userApproval.contentHash) {
+    errors.push(error("/userApproval/contentHash", "APPROVAL_HASH_MISMATCH", "Approval content hash does not match its verbatim statement and approval date"));
   }
   const usedQualifications = new Set();
   const mandatoryIds = new Set();
@@ -64,9 +77,11 @@ function semanticErrors(profile, context) {
     for (const id of ids) {
       const row = rows.get(id);
       if (!row) { errors.push(error(base, "UNKNOWN_TREATMENT", `Unknown treatment ${id}`)); continue; }
-      if (row.status !== "qualified" || !Array.isArray(row.qualificationRefs) || !row.qualificationRefs.length) {
+      const explicitlyPending = rule.qualificationRequired === true && (proposal.blockedSignals || []).some(block =>
+        block.reason === "CAPABILITY_UNAVAILABLE" && block.treatmentIds.includes(id) && block.evidenceRefs.some(ref => (rule.evidenceRefs || []).includes(ref)));
+      if ((row.status !== "qualified" || !Array.isArray(row.qualificationRefs) || !row.qualificationRefs.length) && !explicitlyPending) {
         errors.push(error(base, "TREATMENT_UNQUALIFIED", `Treatment ${id} is not qualified in the current registry snapshot`));
-      } else for (const ref of row.qualificationRefs) usedQualifications.add(ref);
+      } else if (row.status === "qualified") for (const ref of row.qualificationRefs) usedQualifications.add(ref);
       if (isEssential) mandatoryIds.add(id);
     }
     if (isEssential) {
@@ -105,10 +120,11 @@ export function validateChannelProfile(profile, context = {}) {
 
 function approvalRecord(userApproval) {
   if (!userApproval || typeof userApproval !== "object" || typeof userApproval.statement !== "string" || !userApproval.statement.trim() ||
+      !validApprovalDate(userApproval.approvedAt) ||
       typeof userApproval.contentHash !== "string" || !hashPattern.test(userApproval.contentHash)) return null;
-  const observed = crypto.createHash("sha256").update(userApproval.statement, "utf8").digest("hex");
+  const observed = approvalContentHash(userApproval.statement, userApproval.approvedAt);
   if (observed !== userApproval.contentHash) return null;
-  return {statement: userApproval.statement, contentHash: observed};
+  return {statement: userApproval.statement, approvedAt: userApproval.approvedAt, contentHash: observed};
 }
 
 export function approveChannelProfile({proposal, userApproval, registrySnapshot} = {}) {
