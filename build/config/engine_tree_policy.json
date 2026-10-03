@@ -84,6 +84,7 @@
     "build/episode_cursor.json",
     "build/production_mode.json",
     "build/tool_invocation_log.json",
+    "build/tool_invocation_log.segments/**",
     "build/disk_budget_ledger.jsonl",
     "build/task_cache/**",
     "build/runtime/maintenance/**",

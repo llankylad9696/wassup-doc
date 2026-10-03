@@ -49,6 +49,11 @@ try {
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode, maxJsonBytes: 8}), /channel JSON exceeds safe size limit/);
   fs.rmSync(path.join(channelRoot, "build/runtime/large.json"));
 
+  // Sealed invocation-ledger segments are archives nothing loads; they never block a ship.
+  write("build/tool_invocation_log.segments/00000001.json", "x".repeat(1024 * 1024));
+  assert.equal(runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode, maxJsonBytes: 512 * 1024}).status, "ready");
+  fs.rmSync(path.join(channelRoot, "build/tool_invocation_log.segments"), {recursive: true, force: true});
+
   write("channel-owned.txt", "uncommitted");
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /channel tree has dirty channel-owned\/engine files; commit or review before syncing: channel-owned\.txt/);
   fs.rmSync(path.join(channelRoot, "channel-owned.txt"));

@@ -14,6 +14,8 @@ function channelJsonFiles(root) {
   const visit = directory => {
     for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
       if (entry.isSymbolicLink() || entry.name === ".git" || entry.name === "node_modules") continue;
+      // Sealed invocation-ledger segments are hash-chained archives; sync, adopt and the supervisor never load them.
+      if (entry.isDirectory() && entry.name === "tool_invocation_log.segments") continue;
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) visit(absolute);
       else if (entry.isFile() && entry.name.toLowerCase().endsWith(".json")) files.push(absolute);
