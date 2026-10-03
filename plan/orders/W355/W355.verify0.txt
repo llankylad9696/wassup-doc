@@ -1,0 +1,10 @@
+auto_tier_targets: added 0
+[ENV] node_modules junction to main could not be created
+[0] build/tools/test_affected_tests_pool.mjs :: test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting) test_affected_tests_pool: PASS (release marker env excluded from identity) test_affected_tests_pool: PASS (runtime state excluded from identity) 
+[0] build/tools/test_engine_gate.mjs :: ENGINE GATE P00-P13 TEST PASS 
+[0] build/tools/test_gate_evidence.mjs :: gate evidence content-addressing and migration passed 
+[0] build/tools/test_undefined_identifiers.mjs :: 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
