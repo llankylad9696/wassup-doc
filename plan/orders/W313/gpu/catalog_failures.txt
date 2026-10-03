@@ -1,0 +1,24 @@
+{"PASS":23,"FAIL":23}
+FAIL hw-box-label ::  the source image is entirely absent, meaning the treatment fails to preserve enough of the source to identify the marked subject.
+FAIL hw-callout-circle ::  the source image is a solid dark color with no identifiable subject, which fails check 3.
+FAIL outline-draw ::  the source image contains no identifiable subject, failing the requirement to preserve enough information to identify the marked subject.
+FAIL vox-annotate ::  the source image is entirely missing/black, so the subject cannot be identified.
+FAIL hw-path-text ::  the treatment fails to preserve any source image, making it impossible to identify a subject.
+FAIL freeze-frame-dressing ::  the source image lacks any discernible subject, making it impossible to verify if the treatment preserves the subject or if the annotation is anchored to a real entity.
+FAIL camera-rig-depth-stack ::  the contact sheet contains no subject or content to evaluate the camera-rig-depth-stack treatment.
+FAIL parallax-zoom ::  the contact sheet contains no imagery or subject matter, making it impossible to validate subject framing, border avoidance, or motion smoothness.
+FAIL parallax-unzoom ::  the treatment content is missing; there is no subject or image to perform a parallax-unzoom, and no parameter labels are present in the 90% column.
+FAIL push-in ::  the contact sheet contains no visual subject or image content to demonstrate the push-in treatment.
+FAIL pull-back-reveal ::  there is no subject or content present to evaluate the 'pull-back-reveal' movement and the 90% column lacks all required parameter-bound labels and values.
+FAIL camera-dolly-zoom ::  the contact sheet contains no visual content or subject to evaluate against the camera-dolly-zoom treatment.
+FAIL split-flap-board ::  the 10% frame contains a spelling glitch ('Capecity B') and fails the legibility requirement for early frames.
+FAIL us-map-flow ::  the 90% final-state frame is missing the required choropleth legend and any text-based region values or labels.
+FAIL us-map ::  the visual content fails to provide the 'us-map' specified by the treatment, lacking all required geographical and choropleth elements.
+FAIL marker-highlight ::  the 90% state is incomplete as it lacks all required parameter-bound content and the highlight does not align with any text.
+FAIL grain-overlay ::  the text in the 10% partial state fails the legibility requirement.
+FAIL warm-grain ::  the text at the 10% state is illegible due to extremely low contrast.
+FAIL vignette ::  text at the 10% sample does not retain readable contrast.
+FAIL grade-split-reveal ::  the absence of a visible subject or any discernible grade variation prevents verification of the grade-split-reveal treatment.
+FAIL scroll-camera-story ::  the visual hierarchy is destroyed at the 90% state due to label collision/clipping.
+FAIL match-cut ::  the subject exhibits significant edge gaps/discontinuities at the transition points, failing the requirement for a smooth transition without gaps.
+FAIL fade-through ::  the image contains no visual content, subjects, or labels to evaluate the treatment or its completeness.
