@@ -19,23 +19,25 @@ import * as choropleth from "../treatments/map-choropleth.mjs";
 import * as globe from "../treatments/globe-corridor.mjs";
 import {validateBrandComponentMarkup} from "../treatments/brand_components.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "validate map treatment fixtures");
 const ATTRIBUTION = "© OpenStreetMap contributors, Protomaps";
 const MAP_ASSETS = {
-  pmtilesFile: "assets/EP999/maps/fixture/basemap.pmtiles",
+  pmtilesFile: `assets/${FIXTURE_EPISODE}/maps/fixture/basemap.pmtiles`,
   pmtilesSha256: "a".repeat(64),
-  styleFile: "assets/EP999/maps/fixture/style.json",
+  styleFile: `assets/${FIXTURE_EPISODE}/maps/fixture/style.json`,
   styleSha256: "b".repeat(64),
-  spriteJsonFile: "assets/EP999/maps/fixture/sprites/sprite.json",
+  spriteJsonFile: `assets/${FIXTURE_EPISODE}/maps/fixture/sprites/sprite.json`,
   spriteJsonSha256: "c".repeat(64),
-  spritePngFile: "assets/EP999/maps/fixture/sprites/sprite.png",
+  spritePngFile: `assets/${FIXTURE_EPISODE}/maps/fixture/sprites/sprite.png`,
   spritePngSha256: "d".repeat(64),
-  glyphFontFile: "assets/EP999/maps/fixture/glyphs/LabelFont.woff2",
+  glyphFontFile: `assets/${FIXTURE_EPISODE}/maps/fixture/glyphs/LabelFont.woff2`,
   glyphFontSha256: "e".repeat(64),
   attribution: ATTRIBUTION,
   coordinateCrs: "OGC:CRS84",
-  geodataBinding: { bundleFile: "assets/EP999/maps/fixture/manifest.json", sha256: "f".repeat(64) },
+  geodataBinding: { bundleFile: `assets/${FIXTURE_EPISODE}/maps/fixture/manifest.json`, sha256: "f".repeat(64) },
   fallbackBehavior: "BLOCK",
   zoomBounds: { minZoom: 0, maxZoom: 16 },
 };
@@ -73,7 +75,7 @@ const routeParams = {
 const choroplethParams = {
   ...MAP_ASSETS,
   title: "Regional values",
-  regionsGeoJsonFile: "assets/EP999/maps/regions.geojson",
+  regionsGeoJsonFile: `assets/${FIXTURE_EPISODE}/maps/regions.geojson`,
   regionsGeoJsonSha256: "1".repeat(64),
   regionIdProperty: "region_id",
   regions: [{ id: "north", label: "North", value: 72 }, { id: "south", label: "South", value: 41 }],
@@ -87,7 +89,7 @@ const globeParams = {
   textureSha256: "2".repeat(64),
   textureAttribution: "Natural Earth public-domain 1:110m land geometry",
   coordinateCrs: "OGC:CRS84",
-  geodataBinding: { bundleFile: "assets/EP999/maps/fixture/manifest.json", sha256: "f".repeat(64) },
+  geodataBinding: { bundleFile: `assets/${FIXTURE_EPISODE}/maps/fixture/manifest.json`, sha256: "f".repeat(64) },
   fallbackBehavior: "BLOCK",
   title: "Global corridor",
   arcs: [
@@ -158,6 +160,9 @@ for (const fragment of [locatorFragment, routeFragment, choroplethFragment]) {
   assert.doesNotMatch(fragment.timeline, /queueMicrotask/);
 }
 assert.match(routeFragment.timeline, /setData/);
+assert.match(routeFragment.timeline, /nx=-dy\/length,ny=dx\/length/, "route label candidates follow both normals of the local route segment");
+assert.match(routeFragment.timeline, /normalGap<=202/);
+assert.match(routeFragment.timeline, /routeClearance>=clearance/);
 assert.match(globeFragment.timeline, /setDrawRange/);
 assert.match(globeFragment.timeline, /renderer\.render/);
 assert.match(globeFragment.timeline, /__hf\.buildReady/);
@@ -194,7 +199,7 @@ try {
   const fixtureTiles = new Map();
   const acquired = await acquireMapTileBundle({
     root: tempRoot,
-    episode: "EP999",
+    episode: FIXTURE_EPISODE,
     bundleId: "mock-map",
     params: { bbox: [-1, -1, 1, 1], minZoom: 2, maxZoom: 2, sourceId: "protomaps" },
     fontBytes: Buffer.from("authored-fixture-font"),
@@ -245,7 +250,7 @@ try {
 
   const satellite = await acquireMapTileBundle({
     root: tempRoot,
-    episode: "EP999",
+    episode: FIXTURE_EPISODE,
     bundleId: "mock-satellite",
     params: { bbox: [.1, .1, .2, .2], minZoom: 2, maxZoom: 2, sourceId: "nasa-blue-marble" },
     fontBytes: Buffer.from("authored-fixture-font"),

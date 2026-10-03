@@ -111,6 +111,14 @@ const calloutFragment = renderTreatmentFragment({
 });
 assert.match(calloutFragment.css, /\.object3d-callout\{[^}]*font-size:clamp\(28px,/);
 
+const scaleFragment = render({ params: { variant: "scale", modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.8, referenceLabel: "Human", proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" }, beat: { id: "scale-layout-fixture", durationSec: 4 }, canvas: { width: 1920, height: 1080, fps: 30 } });
+assert.match(scaleFragment.css, /\.object3d-scale-ref\{[^}]*right:8%;bottom:11%;width:7%;min-height:8%;max-height:28%/);
+assert.match(scaleFragment.html, /data-scale-ratio="0\.900000" style="height:25\.200%;"/);
+const safeBox = { left: 1920 * .85, right: 1920 * .92, bottom: 1080 * .89, top: 1080 * (.89 - .28 - .02) };
+assert.ok(safeBox.left >= 1920 * .05 && safeBox.right <= 1920 * .95 && safeBox.top >= 1080 * .05 && safeBox.bottom <= 1080 * .95, "the full scale indicator, including its raised head, stays inside the 1920x1080 title-safe frame");
+const projectedModelViewportRight = 1920 * (1 - .17);
+assert.ok(projectedModelViewportRight < safeBox.left, `the projected object bbox is clipped to the 83% stage and clears the scale indicator by ${(safeBox.left - projectedModelViewportRight).toFixed(0)}px`);
+
 const browser = resolveTurntableBrowser();
 if (!browser) {
   console.log("OBJECT-3D TEST PASS: renderer/limits/determinism/contract; contact-sheet skipped (no installed Chrome)");

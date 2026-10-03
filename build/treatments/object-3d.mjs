@@ -521,7 +521,7 @@ export function render({ params = {}, look = {}, media = null, beat = {}, canvas
   const html = `<div class="tr-object-3d" data-treatment="object-3d" data-beat="${esc(id)}" data-variant="${esc(params.variant)}" data-model-file="${esc(modelFile)}" data-object3d-stage>
   <div class="object3d-halo" aria-hidden="true"></div>
   <div class="object3d-stage" data-object3d-stage><canvas data-object3d-canvas width="${Number(canvas.width) || 1920}" height="${Number(canvas.height) || 1080}"></canvas></div>
-  ${params.variant === "scale" ? `<div class="object3d-scale-ref" data-scale-ratio="${scaleRatio.toFixed(6)}" style="height:${(38 * scaleRatio).toFixed(3)}%;"><span class="object3d-scale-head"></span><span class="object3d-scale-body"></span><span class="object3d-scale-label">${esc(params.referenceLabel || "Reference")}</span></div>` : ""}
+  ${params.variant === "scale" ? `<div class="object3d-scale-ref" data-scale-ratio="${scaleRatio.toFixed(6)}" style="height:${(28 * scaleRatio).toFixed(3)}%;"><span class="object3d-scale-head"></span><span class="object3d-scale-body"></span><span class="object3d-scale-label">${esc(params.referenceLabel || "Reference")}</span></div>` : ""}
   ${calloutSvg}${calloutLabels}
   <div class="object3d-copy">${title ? `<div class="object3d-kicker">${esc(title)}</div>` : ""}${subtitle ? `<div class="object3d-subtitle">${esc(subtitle)}</div>` : ""}</div>
   ${attribution ? `<div class="object3d-source-disclosure" data-object3d-source>Source: ${esc(attribution)}</div>` : ""}
@@ -542,7 +542,7 @@ ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;fon
 ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
 ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
 ${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
-${cssSelector} .object3d-scale-ref{position:absolute;z-index:3;right:7%;bottom:9%;width:7%;min-height:8%;border-left:3px solid ${palette.accent2};transform-origin:bottom center;}
+${cssSelector} .object3d-scale-ref{position:absolute;z-index:3;right:8%;bottom:11%;width:7%;min-height:8%;max-height:28%;border-left:3px solid ${palette.accent2};transform-origin:bottom center;}
 ${cssSelector} .object3d-scale-head{position:absolute;left:50%;top:0;width:18%;aspect-ratio:1;border-radius:50%;background:${palette.accent2};transform:translate(-50%,-110%);}
 ${cssSelector} .object3d-scale-body{position:absolute;left:50%;bottom:0;width:58%;height:78%;background:${palette.accent2};transform:translateX(-50%);clip-path:polygon(35% 0,65% 0,82% 36%,100% 100%,0 100%,18% 36%);}
 ${cssSelector} .object3d-scale-label{position:absolute;right:calc(100% + 12px);bottom:0;white-space:nowrap;color:${palette.accent2};font-size:clamp(14px,1vw,22px);font-weight:700;}

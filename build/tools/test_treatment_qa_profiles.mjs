@@ -73,6 +73,10 @@ for (const treatmentId of cameraTreatmentIds) {
 const mapChecks = qa.profiles["map-v1"].checks.join(" ").toLowerCase();
 assert.match(mapChecks, /at least 16 pixels/);
 assert.match(mapChecks, /whole animation/);
+assert.match(mapChecks, /normal to the local route segment/);
+assert.match(qa.profiles["object-3d-v1"].checks.join(" ").toLowerCase(), /at least 5 percent inside every edge/);
+assert.match(qa.profiles["tracked-annotation-v1"].checks.join(" ").toLowerCase(), /at or below 45 percent/);
+assert.match(qa.profiles["annotation-v1"].checks.join(" ").toLowerCase(), /no more than 24 pixels of gap/);
 
 const reviewIdentityBase = {
   contactSheetSha256: "a".repeat(64), qaProfile: "fixture-profile", qaProfileSha256: "b".repeat(64),

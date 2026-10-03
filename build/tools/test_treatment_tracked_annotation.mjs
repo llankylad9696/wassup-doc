@@ -51,6 +51,8 @@ for (const style of ["ring", "bracket", "label-follow", "spotlight"]) {
   if (style === "spotlight") {
     assert.match(fragment.html, /fill="white"/);
     assert.match(fragment.html, /data-role="tracked-hole"[^>]+fill="black"/);
+    assert.match(fragment.html, /feGaussianBlur stdDeviation="18"/, "spotlight edge stays soft around the tracked subject");
+    assert.match(fragment.html, /data-role="tracked-spotlight"[^>]+fill-opacity="\.72"/, "outside dimming is strong from the opening sample");
   }
 }
 

@@ -1242,7 +1242,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
   const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
   const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
   if (spotlight && ring) {
-    spotlight.checks.spotlightDimming = spotlight.metrics.outsideSubjectLuma[1] <= ring.metrics.outsideSubjectLuma[1] * .78;
+    spotlight.checks.spotlightDimming = spotlight.metrics.outsideSubjectLuma.every(luma => luma <= 255 * .45) && spotlight.metrics.outsideSubjectLuma.every((luma, index) => luma <= ring.metrics.outsideSubjectLuma[index] * .78);
     spotlight.passed = Object.values(spotlight.checks).every(Boolean);
   }
   return rows;

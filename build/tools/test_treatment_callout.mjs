@@ -33,6 +33,16 @@ for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surroun
   assert.match(output.html, /data-role="callout-target"/);
   assert.match(output.html, /data-role="(?:leader|shape)" class="(?:callout-leader|callout-arrow)"/, `${variant}: label must connect to its target`);
   assert.match(output.html, /data-role="label" class="callout-label"/, `${variant}: connected label must remain visible`);
+  const connectors = [...output.html.matchAll(/class="callout-(?:leader|arrow)"[^>]+x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)];
+  assert.equal(connectors.length, 2, `${variant}: every sequence target has a connector`);
+  const targets = [base.target, params.sequence[0].target].map(target => ({ x: target.x * canvas.width, y: target.y * canvas.height, w: target.w * canvas.width, h: target.h * canvas.height }));
+  for (const [index, connector] of connectors.entries()) {
+    const x = Number(connector[3]), y = Number(connector[4]), target = targets[index];
+    const touchesEdge = ((Math.abs(x - target.x) < .02 || Math.abs(x - target.x - target.w) < .02) && y >= target.y - .02 && y <= target.y + target.h + .02)
+      || ((Math.abs(y - target.y) < .02 || Math.abs(y - target.y - target.h) < .02) && x >= target.x - .02 && x <= target.x + target.w + .02);
+    assert.ok(touchesEdge, `${variant}: connector ${index} ends at the subject bbox edge`);
+  }
+  assert.match(output.html, /transform="translate\([\d.]+ [\d.]+\)"/, `${variant}: label is positioned beside its target`);
   assert.match(output.css, /#31D6C4/);
   assert.match(output.css, /Source Serif 4/);
   assert.deepEqual(output.assets, [{ role: "background", file: media.file, sha256: media.sha256 }]);

@@ -143,17 +143,25 @@ function circlePath(target, beatId, width, height) {
   return { path, length: Math.max(100, Math.round(2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2))) };
 }
 function annotationGeometry(label, target, width, height) {
-  const endX = target.x + target.w / 2, endY = target.y + target.h / 2;
   const labelWidth = clamp(54 + text(label).length * 18, 150, 520), labelHeight = 54, gap = 18;
-  const labelX = clamp(endX - labelWidth / 2, 18, width - labelWidth - 18);
-  const aboveY = target.y - labelHeight - gap;
-  const belowY = target.y + target.h + gap;
-  const above = aboveY >= 18 || belowY + labelHeight > height - 18;
-  const labelY = clamp(above ? aboveY : belowY, 18, height - labelHeight - 18);
-  const anchorX = clamp(endX, labelX + 12, labelX + labelWidth - 12);
-  const anchorY = above ? labelY + labelHeight : labelY;
-  const targetY = above ? target.y : target.y + target.h;
-  return { endX, endY, anchorX, anchorY, targetY, labelWidth, labelHeight, labelX, labelY };
+  const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
+  const candidates = [
+    { side: "right", x: target.x + target.w + gap, y: centerY - labelHeight / 2 },
+    { side: "left", x: target.x - gap - labelWidth, y: centerY - labelHeight / 2 },
+    { side: "above", x: centerX - labelWidth / 2, y: target.y - labelHeight - gap },
+    { side: "below", x: centerX - labelWidth / 2, y: target.y + target.h + gap },
+  ].map(candidate => ({ ...candidate, distance: Math.hypot(candidate.x + labelWidth / 2 - centerX, candidate.y + labelHeight / 2 - centerY) }))
+    .filter(candidate => candidate.x >= 18 && candidate.y >= 18 && candidate.x + labelWidth <= width - 18 && candidate.y + labelHeight <= height - 18)
+    .sort((a, b) => a.distance - b.distance);
+  if (!candidates.length) throw new RangeError("callout target leaves no title-safe room for an adjacent label");
+  const placement = candidates[0];
+  const labelX = placement.x, labelY = placement.y;
+  let anchorX, anchorY, endX, targetY;
+  if (placement.side === "right") { anchorX = labelX; anchorY = centerY; endX = target.x + target.w; targetY = clamp(anchorY, target.y, target.y + target.h); }
+  else if (placement.side === "left") { anchorX = labelX + labelWidth; anchorY = centerY; endX = target.x; targetY = clamp(anchorY, target.y, target.y + target.h); }
+  else if (placement.side === "above") { anchorX = clamp(centerX, labelX + 12, labelX + labelWidth - 12); anchorY = labelY + labelHeight; endX = anchorX; targetY = target.y; }
+  else { anchorX = clamp(centerX, labelX + 12, labelX + labelWidth - 12); anchorY = labelY; endX = anchorX; targetY = target.y + target.h; }
+  return { endX, anchorX, anchorY, targetY, labelWidth, labelHeight, labelX, labelY, side: placement.side, gap };
 }
 function annotationLabel(label, target, width, height, colors, beatId, variant) {
   if (!text(label).trim()) return "";

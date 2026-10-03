@@ -7,7 +7,8 @@
         "The highlight or arrow is visibly anchored to the intended target region.",
         "Every parameter-bound annotation label is complete, readable, and inside the frame by the final-state frame; any partial label at earlier samples remains legible and unclipped.",
         "For the callout fixture, the label Named detail is visibly connected to the cyan circular subject rather than empty background in the final-state frame.",
-        "Callout and arrow source images cover every frame edge with no white source-border pixels at 10%, 50%, or 90%."
+        "Callout and arrow source images cover every frame edge with no white source-border pixels at 10%, 50%, or 90%.",
+        "Every callout and arrow connector endpoint touches the intended subject bounding-box edge, and its label sits outside and adjacent to the subject with no more than 24 pixels of gap."
       ]
     },
     "stat-callout-v1": {
@@ -50,7 +51,8 @@
         "Map title, place/endpoint labels, and attribution remain readable when the 1080p frame is downscaled to a 390px mobile viewport.",
         "The choropleth variant visibly shades the named countries with distinct region-fill colours.",
         "Local PMTiles extract boundaries have continuous land fill matching the Natural Earth layer at left and right edges.",
-        "Every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples."
+        "Every route label keeps at least 16 pixels of clearance from the route stroke over the whole animation, including the 10%, 50%, and 90% samples.",
+        "Route labels are placed along a normal to the local route segment, with collision avoidance against the full route polyline."
       ]
     },
     "globe-v1": {
@@ -68,7 +70,8 @@
         "The WebGL render is neither black nor clipped, and authored labels remain readable.",
         "Lighting and colour remain neutral and stable without a late pink cast.",
         "The reveal grows toward its final hero framing.",
-        "Every callout label is at least 28 pixels at 1080p and visible whenever its leader line is visible."
+        "Every callout label is at least 28 pixels at 1080p and visible whenever its leader line is visible.",
+        "The scale indicator, including its labels and projected head, remains at least 5 percent inside every edge of the 1920 by 1080 title-safe frame throughout the animation and clears the object's projected bounding box."
       ]
     },
     "tracked-annotation-v1": {
@@ -76,7 +79,8 @@
         "The ring, bracket, leader, and label-follow geometry hugs the cyan moving square across sampled frames rather than sitting below or at its lower-left.",
         "The annotation label stays anchored to the intended moving subject, remains readable, and never leaves the visible frame.",
         "The spotlight variant visibly dims the area outside the moving subject while keeping the subject clear.",
-        "No ghost copy of the tracked subject appears outside the current tracked target."
+        "No ghost copy of the tracked subject appears outside the current tracked target.",
+        "The spotlight keeps outside-subject luminance at or below 45 percent from the first sample, with a soft transition around the tracked subject."
       ]
     },
     "still-motion-v1": {
