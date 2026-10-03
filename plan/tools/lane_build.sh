@@ -90,7 +90,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
     git add -- plan/orders ':!plan/orders/*/*.log' >/dev/null 2>&1
     git diff --cached --quiet || git commit -qm "plan: lane records before merging $id" >/dev/null 2>&1
     if git cherry-pick "$sha" >/dev/null 2>&1; then
-      rmdir "$root/.tmp/merge.lock"; git rev-parse HEAD > "$d/$id.MERGED"; echo "$id MERGED $(cat "$d/$id.MERGED")"; exit 0
+      # Commit the marker under the lock: an untracked marker failed preship's clean-tree check (2026-10-03).
+      git rev-parse HEAD > "$d/$id.MERGED"; git add "$d/$id.MERGED" >/dev/null 2>&1
+      git commit -qm "plan: $id merged" -- "$d/$id.MERGED" >/dev/null 2>&1
+      rmdir "$root/.tmp/merge.lock"; echo "$id MERGED $(cat "$d/$id.MERGED")"; exit 0
     fi
     git cherry-pick --abort >/dev/null 2>&1; rmdir "$root/.tmp/merge.lock"
     # Parallel lanes in one family edit the same files. Rebase this lane onto current main with a 3-way apply (conflict
