@@ -46,7 +46,10 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
       !Array.isArray(treatmentSummary.s27?.rows)) {
     throw new Error("treatment fixture summary identity or evidence is incomplete or stale");
   }
-  if (!catalogSummary || catalogSummary.schemaVersion !== 1 || catalogSummary.status !== "passed" ||
+  // Per-treatment qualification (user 2026-10-03): a catalog run with some FAIL/BLOCKED reviews still publishes. Only
+  // PASS rows qualify; every other treatment receives a blocked disposition below. Render evidence stays all-or-nothing.
+  if (!catalogSummary || catalogSummary.schemaVersion !== 1 || !["passed", "failed"].includes(catalogSummary.status) ||
+      catalogSummary.pixelsPassed !== true ||
       catalogSummary.registryHash !== registryHash || catalogSummary.producerHash !== catalogProducer ||
       catalogSummary.engineCommit !== engineCommit ||
       catalogSummary.qaProfilesHash !== fileHash(path.join(root, "build/config/treatment_qa_profiles.json")) ||
@@ -58,18 +61,21 @@ function assertCurrentSummaryIdentity({ root, registryHash, engineCommit, treatm
   const catalogIds = catalogSummary.results.map(row => String(row?.id || ""));
   const catalogReviews = Array.isArray(catalogSummary.s27?.rows) ? catalogSummary.s27.rows : [];
   const reviewIds = catalogReviews.map(row => String(row?.treatmentId || ""));
-  if (catalogSummary.s27?.status !== "passed" || catalogSummary.s27?.task !== "semantic-frame-review" || catalogSummary.s27?.mayAccept !== false ||
+  if (!["passed", "failed"].includes(catalogSummary.s27?.status) || catalogSummary.s27?.task !== "semantic-frame-review" || catalogSummary.s27?.mayAccept !== false ||
       catalogReviews.length !== catalogSummary.itemCount || new Set(catalogIds).size !== catalogIds.length || new Set(reviewIds).size !== reviewIds.length ||
       [...catalogIds].sort().join("\n") !== [...reviewIds].sort().join("\n") || catalogSummary.s27.rows.some(row =>
-        row?.verdict !== "PASS" || row?.passed !== true || row?.mayAccept !== false || !validHash(row?.contactSheetSha256) ||
-        !validHash(row?.reviewInputSha256) || !row?.authoredBy?.model || row?.authoredBy?.provider !== "gemini")) {
+        !["PASS", "FAIL", "BLOCKED"].includes(row?.verdict) || row?.mayAccept !== false ||
+        (row.verdict === "PASS" && (row?.passed !== true || !validHash(row?.contactSheetSha256) ||
+          !validHash(row?.reviewInputSha256) || !row?.authoredBy?.model || row?.authoredBy?.provider !== "gemini")))) {
     throw new Error("catalog-adopted fixture summary lacks complete, independent S27 review rows");
   }
   const reviewsByTreatment = new Map(catalogReviews.map(row => [row.treatmentId, row]));
   for (const result of catalogSummary.results) {
     const review = reviewsByTreatment.get(result.id);
     const samples = Array.isArray(result.contactFrameSamples) ? result.contactFrameSamples.map(row => row.label) : [];
-    if (!validHash(result.contactSha256) || review.contactSheetSha256 !== result.contactSha256 ||
+    // A BLOCKED review may carry no contact-sheet hash; it can never qualify, so only a present hash must match.
+    const sheetUnbound = review.verdict === "PASS" || review.contactSheetSha256 != null ? review.contactSheetSha256 !== result.contactSha256 : false;
+    if (!validHash(result.contactSha256) || sheetUnbound ||
         result.qaProfile !== review.qaProfile || !Array.isArray(result.qaChecks) || !result.qaChecks.length ||
         samples.join(",") !== "10%,50%,90%") {
       throw new Error(`catalog-adopted fixture summary for ${result.id} is not bound to its QA profile/contact sheet`);
