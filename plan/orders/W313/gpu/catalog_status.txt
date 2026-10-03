@@ -1,4 +1,3 @@
-catalog rc=1 secs=2
-Error: fixture input invalid for camera-dolly-zoom: camera-dolly-zoom subject bbox must fit inside the requested object margin before motion
+catalog rc=1
 
 Node.js v24.16.0

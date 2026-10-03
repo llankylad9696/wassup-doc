@@ -1,3 +1,5 @@
-module rc=1 secs=10
-render_treatment_fixture: FAIL classification=treatment_bug
-Error: treatment camera-dolly-zoom beat fixture-camera-dolly-zoom-default: invalid params: camera-dolly-zoom subject bbox must fit inside the requested object margin before motion
+module rc=1
+✗  Render failed
+
+   map treatment render did not settle within 15s
+   Try --docker for containerized rendering
