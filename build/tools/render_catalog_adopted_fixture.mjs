@@ -330,9 +330,7 @@ export async function buildAndRenderCatalogAdoptedFixture() {
     results.push(result);
     reviewInputs.push({row, result, sheet});
   }
-  const s27Rows = [];
-  for (const input of reviewInputs) {
-    s27Rows.push(await reviewTreatmentContactSheet({
+  const s27Rows = await Promise.all(reviewInputs.map(input => reviewTreatmentContactSheet({
       root: ROOT,
       episode: FIXTURE_EPISODE,
       treatmentId: input.row.id,
@@ -342,8 +340,7 @@ export async function buildAndRenderCatalogAdoptedFixture() {
       contactSheetRelative: input.result.contactSheet,
       contactSheetSha256: input.result.contactSha256,
       qaProfileSha256: built.qaProfilesHash,
-    }));
-  }
+    })));
   const s27 = {status: s27Rows.every(row => row.passed) ? "passed" : s27Rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, rows: s27Rows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
   const pixelsPassed = results.length === 46 && results.every(row => row.rendered);

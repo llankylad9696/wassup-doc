@@ -23,7 +23,8 @@ function blocked({treatmentId, qaProfile, errorClass, reason, contactSheet, cont
     contactSheetSha256,
     qaProfileSha256,
     reviewInputSha256,
-    retryCount,
+    retryCount: chosen?.retryCount ?? attempts[0]?.retryCount ?? 0,
+    voteRetryCount: Math.max(0, attempts.length - 3),
     mayAccept: false,
     authoredBy: null,
   };
@@ -59,7 +60,7 @@ export function buildTreatmentQaReviewPrompt({treatmentId, qaProfile, profile}) 
 
 const promptTemplateSha256 = digest(buildTreatmentQaReviewPrompt.toString());
 
-export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaProfile, qaProfileSha256, profile, routingSha256, modelIds, prompt = null} = {}) {
+export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaProfile, qaProfileSha256, profile, routingSha256, modelIds, prompt = null, voteIndex = 0} = {}) {
   const reviewText = prompt || buildTreatmentQaReviewPrompt({treatmentId: "cache-identity", qaProfile, profile});
   const completenessFrame = profile?.completenessFrame || "final";
   const legibilityFrames = legibilityFramesFor(profile || {});
@@ -73,11 +74,12 @@ export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaPro
     legibilityFrames,
     modelIds: [...new Set((Array.isArray(modelIds) ? modelIds : []).map(value => String(value || "").trim()).filter(Boolean))],
     routingSha256: String(routingSha256 || "").toLowerCase(),
+    voteIndex: Number.isSafeInteger(voteIndex) && voteIndex >= 0 ? voteIndex : 0,
   };
   return {identity, sha256: digest(JSON.stringify(identity))};
 }
 
-/** Run one synthetic contact-sheet review through the configured S27 Gemini route and shared admission. */
+/** Run three independent synthetic contact-sheet reviews through shared Gemini admission. */
 export async function reviewTreatmentContactSheet({
   root = process.cwd(),
   episode,
@@ -138,7 +140,7 @@ export async function reviewTreatmentContactSheet({
   const prompt = buildTreatmentQaReviewPrompt({treatmentId, qaProfile, profile});
   const routingSha256 = digest(fs.readFileSync(routingPath));
   const effectiveProfileHash = qaProfileSha256 || digest(Buffer.from(JSON.stringify(profile)));
-  const reviewCacheIdentity = buildSemanticFrameReviewCacheIdentity({
+  const baseReviewCacheIdentity = {
     contactSheetSha256: effectiveContactHash,
     qaProfile,
     qaProfileSha256: effectiveProfileHash,
@@ -146,26 +148,9 @@ export async function reviewTreatmentContactSheet({
     routingSha256,
     modelIds: reviewModels,
     prompt,
-  });
-  const reviewInputSha256 = digest(Buffer.from(JSON.stringify({task: "semantic-frame-review", fixtureEpisode, treatmentId, ...reviewCacheIdentity.identity})));
+  };
+  const reviewInputSha256 = digest(Buffer.from(JSON.stringify({task: "semantic-frame-review", fixtureEpisode, treatmentId, ...buildSemanticFrameReviewCacheIdentity(baseReviewCacheIdentity).identity})));
   const media = [{mimeType: path.extname(realPath).toLowerCase() === ".png" ? "image/png" : "image/jpeg", base64: bytes.toString("base64")}];
-  const request = budget => runLlmTask(root, "semantic-frame-review", {
-    userText: prompt,
-    media,
-    jsonMode: true,
-    episode: fixtureEpisode,
-    transmissionPurpose: "semantic-frame-review",
-    requestedOutputTokens: budget,
-    providerMaxOutputTokens,
-    requestCacheIdentity: reviewCacheIdentity.sha256,
-  });
-
-  let result = await request(requestedOutputTokens);
-  let retryCount = 0;
-  if (truncated(result)) {
-    retryCount = 1;
-    result = await request(retryOutputTokens);
-  }
   const baseRow = {
     treatmentId,
     qaProfile,
@@ -176,55 +161,61 @@ export async function reviewTreatmentContactSheet({
     retryCount,
     mayAccept: false,
   };
-  if (truncated(result)) {
-    return {
-      ...baseRow,
-      verdict: "BLOCKED",
-      passed: false,
-      errorClass: "truncated-completion",
-      reason: retryCount ? "semantic-frame-review completion was truncated after the doubled output budget" : "semantic-frame-review completion was truncated",
-      authoredBy: result?.authoredBy || null,
-      usage: result?.usage || null,
-      requestId: result?.requestId || result?.completionTelemetry?.requestId || null,
-      responseId: result?.responseId || result?.completionTelemetry?.responseId || null,
-      routeProvenance: result?.routeProvenance || null,
-    };
-  }
-  if (result?.fallback === true || result?.available === false || !result?.text) {
-    return {
-      ...baseRow,
-      verdict: "BLOCKED",
-      passed: false,
-      errorClass: result?.errorClass || "provider-error",
-      reason: retryCount && truncated(result) ? "semantic-frame-review completion was truncated after the doubled output budget" : result?.reason || "S27 review unavailable",
-      authoredBy: null,
-      usage: result?.usage || null,
-      requestId: result?.requestId || result?.completionTelemetry?.requestId || null,
-      responseId: result?.responseId || result?.completionTelemetry?.responseId || null,
-    };
-  }
+  const reviewVote = async voteIndex => {
+    const reviewCacheIdentity = buildSemanticFrameReviewCacheIdentity({...baseReviewCacheIdentity, voteIndex});
+    const request = budget => runLlmTask(root, "semantic-frame-review", {
+      userText: prompt, media, jsonMode: true, episode: fixtureEpisode,
+      transmissionPurpose: "semantic-frame-review", requestedOutputTokens: budget,
+      providerMaxOutputTokens, requestCacheIdentity: reviewCacheIdentity.sha256,
+    });
+    let result = await request(requestedOutputTokens);
+    let retryCount = 0;
+    if (truncated(result)) { retryCount = 1; result = await request(retryOutputTokens); }
+    const requestId = result?.requestId || result?.completionTelemetry?.requestId || null;
+    const model = result?.authoredBy?.model || result?.routeProvenance?.actualResolvedModel || result?.model || spec?.model || null;
+    const invalid = (errorClass, reason) => ({valid: false, vote: {model, verdict: "INVALID", note: null, requestId}, errorClass, reason, requestId, responseId: result?.responseId || result?.completionTelemetry?.responseId || null, result, retryCount});
+    if (truncated(result)) return invalid("truncated-completion", "semantic-frame-review completion was truncated after the output-budget retry");
+    if (result?.fallback === true || result?.available === false || !result?.text) return invalid(result?.errorClass || "provider-error", result?.reason || "S27 review unavailable");
+    let parsed;
+    try { parsed = JSON.parse(result.text); }
+    catch (error) { return invalid("invalid-json", error.message); }
+    const verdict = String(parsed?.verdict || "").toUpperCase();
+    const note = String(parsed?.note || "").trim();
+    if (!["PASS", "FAIL"].includes(verdict) || !note) return invalid("invalid-review-output", "review response did not contain a supported verdict and evidence note");
+    return {valid: true, vote: {model, verdict, note, requestId}, result, retryCount};
+  };
 
-  let parsed;
-  try { parsed = JSON.parse(result.text); }
-  catch (error) {
-    return {...baseRow, verdict: "BLOCKED", passed: false, errorClass: "invalid-json", reason: error.message, authoredBy: result.authoredBy || null, usage: result.usage || null, requestId: result.requestId || null, responseId: result.responseId || null};
+  // Initial reviews and any replacement votes are launched together. Admission remains the
+  // shared scheduler's responsibility, so unrelated treatments can use the same bounded path.
+  const attempts = await Promise.all([0, 1, 2].map(reviewVote));
+  let valid = attempts.filter(attempt => attempt.valid);
+  let retryCount = attempts.reduce((sum, attempt) => sum + attempt.retryCount, 0);
+  if (valid.length < 2) {
+    const replacements = await Promise.all(Array.from({length: Math.min(2, 2 - valid.length)}, (_, offset) => reviewVote(3 + offset)));
+    attempts.push(...replacements);
+    valid = attempts.filter(attempt => attempt.valid);
+    retryCount += replacements.reduce((sum, attempt) => sum + attempt.retryCount, 0);
   }
-  const verdict = String(parsed?.verdict || "").toUpperCase();
-  const note = String(parsed?.note || "").trim();
-  if (!["PASS", "FAIL"].includes(verdict) || !note) {
-    return {...baseRow, verdict: "BLOCKED", passed: false, errorClass: "invalid-review-output", reason: "review response did not contain a supported verdict and evidence note", authoredBy: result.authoredBy || null, usage: result.usage || null, requestId: result.requestId || null, responseId: result.responseId || null};
-  }
+  const tally = {PASS: valid.filter(attempt => attempt.vote.verdict === "PASS").length, FAIL: valid.filter(attempt => attempt.vote.verdict === "FAIL").length};
+  const majority = valid.length >= 2 && (tally.PASS > valid.length / 2 || tally.FAIL > valid.length / 2) ? (tally.PASS > valid.length / 2 ? "PASS" : "FAIL") : null;
+  const chosen = majority ? valid.find(attempt => attempt.vote.verdict === majority) : null;
+  const lastInvalid = [...attempts].reverse().find(attempt => !attempt.valid);
+  const firstResult = valid[0]?.result || attempts[0]?.result || {};
   return {
     ...baseRow,
-    verdict,
-    passed: verdict === "PASS",
-    note,
-    authoredBy: result.authoredBy || null,
-    usage: result.usage || null,
-    cacheHit: Boolean(result.cacheHit),
-    requestId: result.requestId || null,
-    responseId: result.responseId || null,
-    outputBudget: result.outputBudget || null,
-    routeProvenance: result.routeProvenance || null,
+    verdict: majority || "BLOCKED",
+    passed: majority === "PASS",
+    ...(chosen ? {note: chosen.vote.note} : {}),
+    votes: attempts.map(attempt => attempt.vote),
+    majority,
+    retryCount,
+    ...(majority ? {} : {errorClass: lastInvalid?.errorClass || "insufficient-valid-votes", reason: valid.length < 2 ? "fewer than two valid independent semantic-frame verdicts after two replacement attempts" : "valid semantic-frame verdicts did not produce a majority"}),
+    authoredBy: chosen?.result?.authoredBy || firstResult?.authoredBy || null,
+    usage: attempts.map(attempt => attempt.result?.usage || null),
+    requestId: chosen?.vote.requestId || firstResult?.requestId || firstResult?.completionTelemetry?.requestId || null,
+    responseId: chosen?.result?.responseId || chosen?.result?.completionTelemetry?.responseId || null,
+    cacheHit: attempts.every(attempt => Boolean(attempt.result?.cacheHit)),
+    outputBudget: chosen?.result?.outputBudget || null,
+    routeProvenance: chosen?.result?.routeProvenance || null,
   };
 }

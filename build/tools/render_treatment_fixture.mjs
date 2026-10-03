@@ -1253,12 +1253,12 @@ async function runS27FixtureReviews(contactSheets) {
   const qaProfilesPath = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
   const qaProfiles = JSON.parse(fs.readFileSync(qaProfilesPath, "utf8"));
   const qaProfilesSha256 = sha256(qaProfilesPath);
-  const rows = [];
-  for (const [treatmentId, relative] of Object.entries(contactSheets)) {
+  const entries = Object.entries(contactSheets);
+  const rows = await Promise.all(entries.map(async ([treatmentId, relative]) => {
     const treatment = registry.treatments.find(row => row.id === treatmentId);
     const profile = qaProfiles.profiles?.[treatment?.qaProfile];
     const file = path.join(FIXTURE_ROOT, ...relative.split("/"));
-    rows.push(await reviewTreatmentContactSheet({
+    return reviewTreatmentContactSheet({
       root: ROOT,
       episode: FIXTURE_EPISODE,
       treatmentId,
@@ -1268,8 +1268,8 @@ async function runS27FixtureReviews(contactSheets) {
       contactSheetRelative: relativeRoot(file),
       contactSheetSha256: fs.existsSync(file) ? sha256(file) : null,
       qaProfileSha256: qaProfilesSha256,
-    }));
-  }
+    });
+  }));
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
 

@@ -84,6 +84,8 @@ const reviewIdentityBase = {
   routingSha256: "c".repeat(64), modelIds: ["gemini-fixture"], prompt: "Review the final frame.",
 };
 const reviewIdentity = buildSemanticFrameReviewCacheIdentity(reviewIdentityBase).sha256;
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, voteIndex: 1}).sha256, reviewIdentity,
+  "semantic-frame votes must use independent cache identities");
 assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfile: "other-profile"}).sha256, reviewIdentity,
   "QA profile changes invalidate semantic-frame review cache entries");
 assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfileSha256: "d".repeat(64)}).sha256, reviewIdentity,
