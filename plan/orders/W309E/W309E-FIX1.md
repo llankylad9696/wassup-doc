@@ -20,7 +20,7 @@ Tests must use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs)
 auto_tier_targets: added 0
 [0] build/tools/test_acceptance_matrix.mjs :: test_acceptance_matrix: PASS 
 [0] build/tools/test_alignment_gate.mjs :: test_alignment_gate: PASS (P02 receipt boundary, P03-P12 timing gate, and legacy-stage refusal) 
-[1] build/tools/test_architecture_regressions.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [1] build/tools/test_autopilot_supervisor.mjs :: {const calls=[];const adapter=createReasoningAdapter({root,env:{PATH:process.env.PATH||"",PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher:()=>({found:true,runnable:true,executable:"fixture-codex",prefixArgs:[]}),spawn:(_file,args)=>{calls.push(args);return {status:0,stdout:"",stderr:""};}});const task={jobDir:path.join(root,"production/jobs/job-one"),runId:"live-search-test",model:{model:"fixture"},webSearch:"live"};assert.equal(adapter.run(task).ok,true,"30b injected reasoning adapter succeeds");assert.equal(calls[0][0],"--search","30c live webSearch adds global search before exec");call
 [0] build/tools/test_autopilot_workflow_resume_integration.mjs :: test_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing) 
 [0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
@@ -31,7 +31,7 @@ auto_tier_targets: added 0
 [0] build/tools/test_stage_input_fingerprint.mjs :: test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and distinct retry limits) 
 [0] build/tools/test_stage_timing.mjs :: test_stage_timing: PASS (heartbeat retention, per-episode bound, attempts, failures, sinks, budgets) 
 [0] build/tools/test_zero_touch_delivery.mjs :: test_zero_touch_delivery: PASS (synthetic S26-S30 profile, QA, upload-master, and integrity coverage) 
-[1] build/tools/test_architecture_regressions.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
 [0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
