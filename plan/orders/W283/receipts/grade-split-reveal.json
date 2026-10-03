@@ -2,19 +2,19 @@
   "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "grade-split-reveal",
   "family": "archival-texture",
-  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
-  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
   "rendererPath": "build/treatments/catalog_adopted.mjs",
-  "rendererHash": "196d3eb1c96617b8d75b01dfd365225aa5c96f2056aa63651485cfac40409778",
-  "fixtureId": "w283-grade-split-reveal-representative-v1",
-  "fixtureHash": "f2582b8d1ebe53d68a1bdde4bc09b28d245452692dae4868dd2b210e3b7c42f9",
+  "rendererHash": "850ed9c0360024fa9be8c5fc6106bd11337e308d22e1e4cb192dcebf0f9e83d9",
+  "fixtureId": "treatment-fixture-v5",
+  "fixtureHash": "bc17344b4b6259a1b2d2ad77b5d59a9f4dcd636ba4f9795c0a8e5c2140a0b6cc",
   "toolHashes": {
-    "renderFixture": "1a4a116df9691b4b61384acc4a3174defdda775c9a5881d5cd7ed5a661c72422",
+    "renderFixture": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
   },
   "knownLimitations": [
-    "GPU fixture render and independent post-render visual review are pending director integration."
+    "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
   ],
   "verdict": "BLOCKED",
-  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+  "reason": "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
 }

@@ -1,20 +1,51 @@
 {
-  "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "hw-arrow",
-  "family": "annotation",
-  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
-  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
-  "rendererPath": "build/treatments/catalog_adopted.mjs",
-  "rendererHash": "196d3eb1c96617b8d75b01dfd365225aa5c96f2056aa63651485cfac40409778",
-  "fixtureId": "w283-hw-arrow-representative-v1",
-  "fixtureHash": "9bfcb7b945bffac2829b68134bad96e1cab977d85f7977470aa53157130114e9",
-  "toolHashes": {
-    "renderFixture": "1a4a116df9691b4b61384acc4a3174defdda775c9a5881d5cd7ed5a661c72422",
-    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "fixtureId": "treatment-fixture-v5",
+  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
+  "renderHash": "8a9d181594885e902ef8201c63c19c1c8375b6c97ba7835caf428d6d5f2e7d87",
+  "outputProbe": {
+    "passed": true,
+    "evidenceRefs": [
+      "4edf3e656adf2c8ebbe412e774975dcf85b444d561e2cc8138eaf0c31c5e351d"
+    ],
+    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
+    "width": 1920,
+    "height": 1080,
+    "durationMs": 276000,
+    "frameRate": 2,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p"
+  },
+  "timingChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "bd9d45878601d8037d3d190f282b123c0c5b655ac93cbfa43a62f02661e1231e"
+    ]
+  },
+  "dataFidelityChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "bd9d45878601d8037d3d190f282b123c0c5b655ac93cbfa43a62f02661e1231e"
+    ]
+  },
+  "visualReview": {
+    "passed": true,
+    "evidenceRefs": [
+      "7d7f50477780383c38e8de94e7e586568ed1495386f0d9cbfa514e2d90b1c1aa"
+    ]
+  },
+  "performanceMetrics": {
+    "renderWallTimeMs": 54300.8152,
+    "peakMemoryBytes": 0,
+    "evidenceRefs": [
+      "042a763f6f431d682fc1301d5aff967a31b005175953420e290cb76264315f22"
+    ]
   },
   "knownLimitations": [
-    "GPU fixture render and independent post-render visual review are pending director integration."
+    "Peak-memory telemetry was unavailable in the renderer summary."
   ],
-  "verdict": "BLOCKED",
-  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+  "verdict": "PASS",
+  "qualifiedAt": "2026-10-03T19:29:09.063Z"
 }

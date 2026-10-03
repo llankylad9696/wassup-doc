@@ -114,8 +114,10 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "3d5af9f1ea394c82e1a6d9dc82d0d2cd1bf4cc4c64b4cbbcafc66c02fd097abd"
+      ],
       "requiredDataKinds": [
         "image",
         "numeric-series",
@@ -152,7 +154,7 @@
       "costClass": "medium",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "video"
@@ -190,7 +192,7 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "text"
@@ -234,7 +236,7 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "text"
@@ -416,7 +418,7 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "image",
@@ -534,8 +536,10 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "enabled",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "a3f7389479fec213590573f60622379edf4a98d6b5d98c8378510abea73c4c22"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -832,8 +836,10 @@
       "costClass": "zero",
       "hardwareClass": "light",
       "enabledByDefault": true,
-      "status": "enabled",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "a00752c579777ec3e214ddca8f112b05720fcb21ed58b78d734e9a130eb39d8d"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -1007,8 +1013,10 @@
       "costClass": "zero",
       "hardwareClass": "light",
       "enabledByDefault": false,
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "8fb8bae5f3372ceca389b6a1860383b1d157048ac3cfb922599bae04b45ff992"
+      ],
       "requiredDataKinds": [
         "image"
       ],
@@ -1114,7 +1122,7 @@
       "costClass": "zero",
       "hardwareClass": "light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "text"
@@ -1285,8 +1293,10 @@
       "costClass": "medium",
       "hardwareClass": "webgl-light",
       "enabledByDefault": true,
-      "status": "enabled",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "c5d414b8f57c1030b3e668e8c012a93e1907f221b1514e2879b43a20889ee559"
+      ],
       "requiredDataKinds": [
         "geo",
         "text"
@@ -1474,7 +1484,7 @@
       "costClass": "medium",
       "hardwareClass": "webgl-light",
       "enabledByDefault": true,
-      "status": "enabled",
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
         "geo",
@@ -1854,8 +1864,10 @@
       "costClass": "medium",
       "hardwareClass": "webgl-light",
       "enabledByDefault": false,
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "5d87ee2ea26a295771f7b8c668ab9f2802988d09fe39452348361ccd0c7d4454"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -1929,8 +1941,10 @@
       "costClass": "zero",
       "hardwareClass": "light",
       "enabledByDefault": true,
-      "status": "enabled",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "70b49a462db6a103cd65c0f001193f6f87fee07fa67fdf3a25c8d4c208c89de0"
+      ],
       "requiredDataKinds": [
         "image"
       ],
@@ -1997,8 +2011,10 @@
         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
         "since": "2026-09-23"
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "140d337f626b3d47f7c822485902a290ce79fedf4466dfaa58e4591a59ffad27"
+      ],
       "requiredDataKinds": [
         "text",
         "tracking",
@@ -2395,8 +2411,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "757b674927eeaccc8488f3651b1d6dfd64742c337dc2b37033e23d57d919e1b1"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -2534,8 +2552,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "df0d8b8d4dd103b0adc13560f3887134b75d387249ccd8533e6e9f252c82a5d1"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -2673,8 +2693,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "a5a94d5a1f7b08e183b2532cf5847ba41c2d4f4762f34a792f42dfa6b0ad216a"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -2828,8 +2850,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "e743a28612e3eb8cd57f096508d10106949a5210b30f79a38c8d20562070f2e1"
+      ],
       "requiredDataKinds": [
         "image",
         "numeric-series",
@@ -2968,8 +2992,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "a5ad04f691eb41086a3b24dadda8fe8ea2c4b52df2e15967095967f7f31c8850"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -3123,8 +3149,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "12aea7b9acfe05847fc1917908529d0489fef74cb405a68fa25177d9d7190258"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -3262,8 +3290,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "2390e20869218b7435a1d2b3c02f4da687eb939f7a636b843e581f45f654910b"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -3401,8 +3431,10 @@
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "48654db66b233b3021cd16b1bfff56f8ba31db702afc305961021eb832792e5c"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -3574,8 +3606,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "e626173f8c0da50a98a5b1eb5851246f5a9f8905910416db681169fd6d1e8942"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -3749,8 +3783,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "74547b21558af9d68aa7d2859d6f5386301e90fceed6723abc54aab0c719c00c"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -3924,8 +3960,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "26caec2909d544222fa6ba4837f21f505ebd22be6db22d63dafcfffe279a684c"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -4096,8 +4134,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "e12c6ef95fb7812f10a5bd76b06d74a03ee514b8c46770ca14b09f365d57e852"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -4444,8 +4484,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "e2c6ba43bfc5167f840248cc4f5a987808dda9f23464fc3515001963702b57db"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -4624,8 +4666,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "33b50d66032959b875521bd670b0dd8811a70630d753823f31d7f50cdeb61931"
+      ],
       "requiredDataKinds": [
         "geo",
         "image",
@@ -4811,8 +4855,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "c79145a8e63cf244dc64818db0c50a723525f07525029c99d950e7e24db271bd"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -4997,8 +5043,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "f44182d76c0b041ed23499a28c577ce10fcc4ddfa47db50a1a60a638193a8348"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -5373,8 +5421,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "2dffb71230860cc8f7a47b9c6b608c9ed14f005c63e4f6f0beb47f65d301d8f6"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -5558,8 +5608,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "f27529d54cfe1853353ee69157d9813201718cd26abba9f46a1052806210c78b"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -5748,8 +5800,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "314cb5b77e4402f3b6cff5ec4652013e46da4e19da4c54acb7f0bdfc374a9602"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -5928,8 +5982,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "9fa04bb8a60f2ec35bc74a2cb7e6ba0e33f99ffb8cd5f561e747d1e40086198e"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -6169,8 +6225,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "492d9338571153feff9f803560952d8187276a8bfd8ef0dcc58c329ba541c610"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text",
@@ -6411,8 +6469,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "1ef5117fca6ad2945ad20cb698bccfd1556a9d5f5b493ce05fc7b5fdadb1a55e"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -6727,8 +6787,10 @@
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "aa8124e31b1086894c5e6bcda8b2fa39209d8029bf3405552bce56c1a637e50c"
+      ],
       "requiredDataKinds": [
         "numeric-series",
         "text"
@@ -7332,8 +7394,10 @@
         "maxEpisodeShare": 0.14,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "a12f7670ba33b4b931d5e882fd31030bec7827aa7d02f74ad790741bddd408da"
+      ],
       "requiredDataKinds": [
         "image",
         "text"
@@ -7434,8 +7498,10 @@
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "0e83ed24807735a5760c2860ae509e4e90ce63e3a3ee5da5e51e5f9116d668f7"
+      ],
       "requiredDataKinds": [
         "image",
         "text",
@@ -7537,8 +7603,10 @@
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "6ac54c558605f4d59fd4936679726de606180c4f8837f7762e3e844eeb18fade"
+      ],
       "requiredDataKinds": [
         "image",
         "text",
@@ -7947,8 +8015,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "72fa4b0a1d99013b9bed873226b5619ea09ffb15786f27a1c6b24293667684be"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8210,8 +8280,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "4d134234480b0917a18b1672a17cc901fc6e878bfc12cafae9972c7aeac5ea01"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8333,8 +8405,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "97b9aef7d9fad4321999691e735c3281bb97c1945d98ea318ef0e1d0850d4d82"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8456,8 +8530,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "474553366f7c6d66ed62a7a297bc021abc826a12b1221dc0302cad7c290c5293"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8579,8 +8655,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "f4a82af9ff85c20d10825db71dd493ccc5a879435b65ef803a09bd36900d5078"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8702,8 +8780,10 @@
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "7228c4722d8f2822f5a42a328c7c8c7a0b3524eefa760769e31c136cfbd140ab"
+      ],
       "requiredDataKinds": [
         "text"
       ],
@@ -8873,8 +8953,10 @@
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "d967ec0962bf2409ec1a9386c2fd3f4b0c8bc4fad49b0cfce6a3cc420e015b3a"
+      ],
       "requiredDataKinds": [
         "text",
         "video"
@@ -9043,8 +9125,10 @@
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "0f8d16f67240b24efcccb4c86068e0896e52c4be404e8989115dfdcf0d6a87f7"
+      ],
       "requiredDataKinds": [
         "text",
         "video"
@@ -9215,8 +9299,10 @@
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "02ceea74fad0b7d1eb6d549fa3c6bfb53d0864e48fe1b0d02929e47e6381e463"
+      ],
       "requiredDataKinds": [
         "text",
         "video"
@@ -9556,8 +9642,10 @@
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
       },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "e4ba080395e3dd4c461b3befd1e4cf94eb61a3b3b06720486d5adaff57e04b5c"
+      ],
       "requiredDataKinds": [
         "text",
         "video"

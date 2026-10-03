@@ -1,442 +1,442 @@
 {
   "schemaVersion": "TreatmentQualificationIndexV1",
-  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
-  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
   "treatmentCount": 62,
   "treatments": [
     {
       "treatmentId": "animated-bar-chart",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/animated-bar-chart.json",
-      "receiptHash": "349ceba78a13026ae998edec031d238d35b93dda60fd71b31e82ad062e099be3",
-      "verdict": "BLOCKED"
+      "receiptHash": "652848ea0eaa1ebd7f0309ee63400502a6e764126a5dc1c82612d499b1c6cf25",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "atmosphere",
       "family": "atmosphere-v1",
       "receiptPath": "plan/orders/W283/receipts/atmosphere.json",
-      "receiptHash": "a13a4714cc18ee1af6bae39f74ba77991c1f1507053c05f5765b3655bee56c4b",
-      "verdict": "BLOCKED"
+      "receiptHash": "749c34c3c4bd570047580fbf946f4e2299cf8b4be0044bbe34f8483d7f6b29aa",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "bar-chart-race",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/bar-chart-race.json",
-      "receiptHash": "c7f33e41746f36a73bb9d97c80706b0772b5f0f8754cb7e67037a23165299b18",
-      "verdict": "BLOCKED"
+      "receiptHash": "d7267f5c51438fc968e7429b29db27441e27b4cf0cf9d002bc1422f14698f985",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "before-after-wipe",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/before-after-wipe.json",
-      "receiptHash": "faa41384ea40eb8841933e5b8726c8d37a0cc84b73a2855f6c01197a1daede46",
-      "verdict": "BLOCKED"
+      "receiptHash": "4ec46707903dd8bc40d3913bc8069224adfac815a01e2a74327c4388fe555979",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "callout",
       "family": "annotation-v1",
       "receiptPath": "plan/orders/W283/receipts/callout.json",
-      "receiptHash": "8b087645f8f17c09afd67a17c8e3728c52e57ce8f6f9677f786edf49e7e6c98b",
+      "receiptHash": "ec53a8833e9c07cd0e098c36373a2523fcc22cfa49c1ea084a92190e44da21c0",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "camera-dolly-zoom",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/camera-dolly-zoom.json",
-      "receiptHash": "cd97e4f3d26458cb936c25a28d4a9be3129f21862760ee6f597d55756ea96bcc",
-      "verdict": "BLOCKED"
+      "receiptHash": "176aa7aa70bec13cf932c3c3e4c0b07312dc6a97cd092bc29b3e0fdfa6810b3c",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "camera-rig-depth-stack",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/camera-rig-depth-stack.json",
-      "receiptHash": "9aadc6b02aaeada4f528aad319e56a439adf91ac3d8ff94e73512ab9dd199037",
-      "verdict": "BLOCKED"
+      "receiptHash": "4eec93491145352e892e26e0f93f398a032ac501fde338393af7b63ef0d051e3",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "chart",
       "family": "chart-v1",
       "receiptPath": "plan/orders/W283/receipts/chart.json",
-      "receiptHash": "d61533b3f9332a5fb2f338236a798fad61cf0a877cd3ed2260362ede88793277",
-      "verdict": "BLOCKED"
+      "receiptHash": "ead3fd7a10006ceecb39bc47f3d0d1d49a369b0308724fc866cb24a793e75f25",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "comparison",
       "family": "comparison-v1",
       "receiptPath": "plan/orders/W283/receipts/comparison.json",
-      "receiptHash": "d86ffcbde9218e3ee65724da0797595536e12ef0ede8b607b3222e306017686e",
-      "verdict": "BLOCKED"
+      "receiptHash": "f618dffec69f65ce757fb3426e90b24c626cc7685ec69853c275b34bb8b6587d",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "comparison-split",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/comparison-split.json",
-      "receiptHash": "04b919c63a7712078966576c2150a54d643a7b0b55d272dd570cb9052a1e2b4c",
-      "verdict": "BLOCKED"
+      "receiptHash": "f4be524b2dda6af39ccd4b59d7b99280382960be0f93e88fcb10271c298e7a01",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "count-up",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/count-up.json",
-      "receiptHash": "8d053a0ae9c78a45b07f2ed0bece2b16c2889731b9836d8bfff0b8663f2edbc5",
-      "verdict": "BLOCKED"
+      "receiptHash": "6bfef9b75b06ef326e0397d0c72cb9eb3ac170741581fc7ffa86fe5e0309ccf6",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "cut-the-curve",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/cut-the-curve.json",
-      "receiptHash": "e6cf218f9d669cfb11535b1cc198b6d64c03f6f18dbaa48c33d9f30d53ac565f",
-      "verdict": "BLOCKED"
+      "receiptHash": "34052248b2e867599ad24e9ce346a0bfcd172c5a8e127569882e4f9d0dd91509",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "decline-chart",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/decline-chart.json",
-      "receiptHash": "8d84d32ef29331da3e6e52ec1290fb555492c30be93d970a4048717db9ab5a9b",
-      "verdict": "BLOCKED"
+      "receiptHash": "2fef6aeb2c1d89e28e41828efc11090bb3afdc3ffa4a4cb9b3532e94d0a3745a",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "designed-scene",
       "family": "designed-scene-v1",
       "receiptPath": "plan/orders/W283/receipts/designed-scene.json",
-      "receiptHash": "ea8e03f86d06bf2dcbab6fe7fb2f8e35d88157406507d91dcf4b4fdc69d8ba43",
+      "receiptHash": "8066cc849ac0f2871a0a33ed6b3aa386cd5a7eb9220217dedfe99741cde399b8",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "diagram",
       "family": "diagram-v1",
       "receiptPath": "plan/orders/W283/receipts/diagram.json",
-      "receiptHash": "2a3d2902492a5bde1de283a93967a2da8cdde44e6324e1e75fc0d79d1de369a7",
+      "receiptHash": "68eccc39d602eade85a331ed811e517e062237b5f9df1d8a0db5e76b03bb1f50",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "directional-wipe",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/directional-wipe.json",
-      "receiptHash": "dcaaa1d831d1643be8cdb60516ad4a09d3246b3289c3435fbdbdedb367dc5e30",
+      "receiptHash": "012a9ae5952a33b94f91606aa4382be7e899a76e413b82588fe2c004f9f53fdc",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "evidence-card",
       "family": "evidence-card-v1",
       "receiptPath": "plan/orders/W283/receipts/evidence-card.json",
-      "receiptHash": "5660eddbeeab544b1bca351532da47e0e27381896e3129b5073a5e2a59b983f0",
+      "receiptHash": "da9d13d8844a614dfccc467bf35c1b002a00281f08e13d7989c71498b42420f0",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "fade-through",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/fade-through.json",
-      "receiptHash": "b3601937d72678b5049f83de0a86045517c8f78380d556f9f4b33d2cbec00762",
-      "verdict": "BLOCKED"
+      "receiptHash": "fc21fb02e01055f796f09c1780e47d0c7f500868eea6848e5970f0ae4b0b3b11",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "freeze-frame-dressing",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/freeze-frame-dressing.json",
-      "receiptHash": "a626ee556eeffe72afb7926b02028bd63c4e1667c68e071036635c2be71f1bc9",
-      "verdict": "BLOCKED"
+      "receiptHash": "469133aabdfdfcd6c51dcd82021b938c4521b6af183de0fa59c503170a14caa1",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "globe-corridor",
       "family": "globe-v1",
       "receiptPath": "plan/orders/W283/receipts/globe-corridor.json",
-      "receiptHash": "99221eaa724f7c1a8aeb88fbe38d9eade50688fe80cf1ec6faf5a1b442ab0e75",
-      "verdict": "BLOCKED"
+      "receiptHash": "57fbcbe397099c0070dd60dca2a85d2e17621dd63f352f0dbe7a0c956341cea4",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "grade-split-reveal",
       "family": "archival-texture",
       "receiptPath": "plan/orders/W283/receipts/grade-split-reveal.json",
-      "receiptHash": "200983f6a5dd541105c36ae354d6c06d87216aa2859cb91bc1ac06b78012a9ca",
+      "receiptHash": "e923d5009b0a4631240e53facf63f9b729c1e8eb8e5bfb81abbaad842b7ea3ee",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "grain-overlay",
       "family": "archival-texture",
       "receiptPath": "plan/orders/W283/receipts/grain-overlay.json",
-      "receiptHash": "970e51ab9e908e8782b5459e657f56410164dcff0c984cbae70cafac3d0dbd37",
-      "verdict": "BLOCKED"
+      "receiptHash": "bae6fe7d1014643ef9f983b2b1c5cd41dc89513f7db451966d632ee4828ce22a",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-arrow",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/hw-arrow.json",
-      "receiptHash": "9fac5c795701964d30cce54b66b84a1e2bbd39438f23dc1be9cbd14891aeb130",
-      "verdict": "BLOCKED"
+      "receiptHash": "7182cbc7ab95e148af0f6357cca1735418e5d8baf56b8ebe689be20312326435",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-box-label",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/hw-box-label.json",
-      "receiptHash": "dad0ea548672fb63b1818060ed2535b21b1bbdb9e1bf090cbcbf703cc4b48375",
-      "verdict": "BLOCKED"
+      "receiptHash": "53840326a54768fa06542e40dd96edac30f82781d48229e84cc3b0a121980430",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-callout-circle",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/hw-callout-circle.json",
-      "receiptHash": "011db9b8f2229fec5f8b349b0787ac776d74ca8c3c44e8ed7c59b68e70adca0a",
-      "verdict": "BLOCKED"
+      "receiptHash": "7cdb9478f284acf58a97cafa63fbe1435595f566ebbd634793fd1641c09aaaa6",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-path-text",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/hw-path-text.json",
-      "receiptHash": "fcc326634001b0d8b91a3199cfbc49ffe59efe0dc5217d16279d95b325e8b192",
-      "verdict": "BLOCKED"
+      "receiptHash": "f0d12e7d7db11b76826972dbdd0e0bd94f9a054133decbedfc12476caaeb8519",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "light-sweep-pass",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/light-sweep-pass.json",
-      "receiptHash": "f7d9aad8bae7fb105eab7589d362e878873208296f9b0429f3c1784d66f184fe",
+      "receiptHash": "2aa8d28fe0b33f21f6742d6794701dd261f9d5e5da7f425028d643fad7d47f2f",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "lt-accent-underline",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/lt-accent-underline.json",
-      "receiptHash": "72e6b3195dab94c69a340440d5de8aabf375d79a2bcedbb85346d058ed585a35",
-      "verdict": "BLOCKED"
+      "receiptHash": "e03ff7bbc8c28e351f914faebfdb32b794e02e4751067e1166a5f0405094b950",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "lt-side-rule",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/lt-side-rule.json",
-      "receiptHash": "6fac735e951f2a7c617897905d4b0e351c13243d4592e3ae899559493b5fc73a",
-      "verdict": "BLOCKED"
+      "receiptHash": "71b7239edffe451abc5ca92fcfdea7409e5644122cb35b00d97fd46be51a65fb",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "map-choropleth",
       "family": "map-v1",
       "receiptPath": "plan/orders/W283/receipts/map-choropleth.json",
-      "receiptHash": "bd674946f22355830b6125e8316481bc0bd5161e40f654ff8f53647ff3f1a7f4",
+      "receiptHash": "39e767490734c7ca249c703520b3150a64e519bf4783a0f379c5a289ff580167",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "map-locator",
       "family": "map-v1",
       "receiptPath": "plan/orders/W283/receipts/map-locator.json",
-      "receiptHash": "231062a94e45981ad4e06c358c9d06c35a51f0cc7e24ea367ca2c17b406a2341",
-      "verdict": "BLOCKED"
+      "receiptHash": "09459673cd082002a40b0d76fc401f3ea00c739789a2686e1f3f43c1a027f081",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "map-route",
       "family": "map-v1",
       "receiptPath": "plan/orders/W283/receipts/map-route.json",
-      "receiptHash": "0c753606c35dafc7b9417f8006c28b06eef26f6d0e113ed07687c10d9495a865",
+      "receiptHash": "28801fcb67ff5881f650aa02f12c8c833c94f67b1448b0be52999f87d8dde3ee",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "marker-highlight",
       "family": "document",
       "receiptPath": "plan/orders/W283/receipts/marker-highlight.json",
-      "receiptHash": "a383728515877c77a187fc59b9bfbb2d56432f08f18784ec254170d1c422492d",
+      "receiptHash": "59e396afdfae1c1df881e125632463284b96e11306a3098c6519ff1b786eac42",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "match-cut",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/match-cut.json",
-      "receiptHash": "efa8e86436ca3bb9ca1642957f5fa71c114248b14365037674802b9e7879e932",
-      "verdict": "BLOCKED"
+      "receiptHash": "cb41ec4ffe5f24a7c6c6811dbca8f0119414d7af9209cbbe2094ae9b5b490379",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "mk-line-graph",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/mk-line-graph.json",
-      "receiptHash": "832ac5eac055d959ecf8614d32e710da651f7412e93b429ab99fa855abdf8b8c",
-      "verdict": "BLOCKED"
+      "receiptHash": "58d609a70b20018e6f0b1a06e1f776330fb1a98a44525d55faad6d0c8e82cf03",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "number-wheel",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/number-wheel.json",
-      "receiptHash": "7f3a3fb8de7c8ac6893354dc862fe6a3b3b2f04a35b21bc9bbfebb246352fba2",
+      "receiptHash": "0edf541df52e78f9cb8da87efd8bbdc110d3da18e8a0065cbcee141f0c8b3e16",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "nyt-graph",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/nyt-graph.json",
-      "receiptHash": "67c0f4ff35d4aee73c039d04a516720a2ec09f9bc50562e5d987969607cc74b1",
-      "verdict": "BLOCKED"
+      "receiptHash": "7fbeb3a0c5184f5dc4d462f0237eaaf605c61695631316dc83aabb321d63d309",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "object-3d",
       "family": "object-3d-v1",
       "receiptPath": "plan/orders/W283/receipts/object-3d.json",
-      "receiptHash": "88c4a69ed0c2088cae3a4208fc02858837b95a25c163f4190c119f68a20898ae",
+      "receiptHash": "8ff192960809210e302750e2699055092002bbdb8b651d09fb86e37c2af9ef5b",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "outline-draw",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/outline-draw.json",
-      "receiptHash": "2cf6d9e2d271f70e8d6daa32ede327334b5d07d63bbcf8350d9c9554ddc97660",
-      "verdict": "BLOCKED"
+      "receiptHash": "2df793d29b1bc49a43767b6d979fab0d8279f9f1f975573e9855625d3374e837",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "pan-stations",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/pan-stations.json",
-      "receiptHash": "fb999a8bb55e9f40bd019d7a1ec9dc482f7d8fbb3691d23dfa7659360df1fb90",
-      "verdict": "BLOCKED"
+      "receiptHash": "ca095cd12f615f3d03b132cee6a3b2612a9c4f3ba00ec665229ffd8ed7f99e67",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "parallax-unzoom",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/parallax-unzoom.json",
-      "receiptHash": "738f65cd993f9982aacf845773b3a786445bbd283f39378716207989e9f885db",
-      "verdict": "BLOCKED"
+      "receiptHash": "49e6fd05ff28642fd9904dbb0e6b44b95d62822d8db84b755a980e972bf39104",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "parallax-zoom",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/parallax-zoom.json",
-      "receiptHash": "bac37f67e9a82e99bf686c697ffc4d875a6703652b817c900155db1957c373a6",
-      "verdict": "BLOCKED"
+      "receiptHash": "bbb1664ce60ed486751996be5f3713bdedcb7261aafde0d220914c1887a27ec2",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "pull-back-reveal",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/pull-back-reveal.json",
-      "receiptHash": "550f94a67f47d13121440d6966814424f809779378feb3df815f65c4f97cb2d7",
+      "receiptHash": "9481b03218cac237ff86f9485eee1a1b2c2d31c8d3887904940071cc4b6fe4e8",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "push-in",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/push-in.json",
-      "receiptHash": "0cefa63f37f16dff0c94cb20222ef91f5cd083c123584d1097eab18cfea93940",
-      "verdict": "BLOCKED"
+      "receiptHash": "10bd23ba428ba5212793e8b8174ea0a1560a84fac5db4cebfdf13f1655f22790",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "rack-focus",
       "family": "still-camera",
       "receiptPath": "plan/orders/W283/receipts/rack-focus.json",
-      "receiptHash": "7d9d7653bc1065b7b4e0973d492c22cb84cd191f6abbce55d1acd3a022e6c1da",
-      "verdict": "BLOCKED"
+      "receiptHash": "e057ec2ec9c4ada732d86f262477055bd6feff529cb48f755747faf2de3df06b",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "scroll-camera-story",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/scroll-camera-story.json",
-      "receiptHash": "4b53718e3275fe9b344ec6023b63cf9341f2ce350b3772ec364a79161b850148",
+      "receiptHash": "22c3608599590e9daebef51ce32ebfbf9d6bfed7d4ba6cde99e8d2983ddc90bc",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "split-flap-board",
       "family": "data-viz",
       "receiptPath": "plan/orders/W283/receipts/split-flap-board.json",
-      "receiptHash": "3144dd1ee1464835bcd216cb1a4fd6dfa4b37da969e26aebbf8107d2be502238",
-      "verdict": "BLOCKED"
+      "receiptHash": "ae5700a0e3bb14ac8f3faf604bbb5c65fae6d65c9fb4f3e3689a09ff8b794b4c",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "stat-callout",
       "family": "stat-callout-v1",
       "receiptPath": "plan/orders/W283/receipts/stat-callout.json",
-      "receiptHash": "472f7ff57b44d797db473f4ca9230bb0b101cbc95255b8676e90cd5a325e8c74",
-      "verdict": "BLOCKED"
+      "receiptHash": "395437c45de283910f57e38b9e9a6ed7a942e7294f9dffd2ff6fe95207fc6759",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "still-motion",
       "family": "still-motion-v1",
       "receiptPath": "plan/orders/W283/receipts/still-motion.json",
-      "receiptHash": "e670d11336ce93e5f2c95139cee02497e82909cc5e0a6039c1cb964ddfa80a4f",
-      "verdict": "BLOCKED"
+      "receiptHash": "5e05947f0fb8e74ae50f60998ac579032a0f347814c7ce9604a470567fd743fa",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "strikethrough-replace",
       "family": "document",
       "receiptPath": "plan/orders/W283/receipts/strikethrough-replace.json",
-      "receiptHash": "5dfcb7a0e05a6a93840c5f8ca6a6a85c2027242d6bfd1ea65597184118b84819",
-      "verdict": "BLOCKED"
+      "receiptHash": "bc00597c2f5c5ee3f9292b38f85d42478bca3269510876495839d286ef51e5b0",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "swiss-grid",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/swiss-grid.json",
-      "receiptHash": "7ad2b1769eb39bb5afce97e8d37a2b89c80f57f6a4d7d609b706c5ebf3edd9aa",
-      "verdict": "BLOCKED"
+      "receiptHash": "d201f23b91760c6fbe073da9844ce6971b31b95f93c2df0edd2f43aab8844a5e",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "text-match-cut",
       "family": "seam-transition",
       "receiptPath": "plan/orders/W283/receipts/text-match-cut.json",
-      "receiptHash": "abec87c1ea618d1fab177d9296f8de0babc20c539b5de8f06e2a6f7b1cbe5bb0",
-      "verdict": "BLOCKED"
+      "receiptHash": "2aba03aa361eb613db320843f00476690b36cebd63fd6f2c0432a45b531a28bd",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "titlecard-calm",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/titlecard-calm.json",
-      "receiptHash": "b49be219947c0714d461fa2fd98a0778d9d9bd6fd302aa26593c36e397e9a2f6",
-      "verdict": "BLOCKED"
+      "receiptHash": "372c464a94300d59ef6d856f617186ee707a7245c80f5d7c23e6d408dcf4f4a0",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "tracked-annotation",
       "family": "tracked-annotation-v1",
       "receiptPath": "plan/orders/W283/receipts/tracked-annotation.json",
-      "receiptHash": "053d88112350fc638b110785e65bbb979d45e541ad9d9cc10c81a4ac4f7d6944",
-      "verdict": "BLOCKED"
+      "receiptHash": "9a74e5a3fa337c2b13facce4905482c46f870177af633486847d1b4e796462fa",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "us-map",
       "family": "map",
       "receiptPath": "plan/orders/W283/receipts/us-map.json",
-      "receiptHash": "24ebe04d5c8a0768cd61c7f178d2209914b5916ad60143a4e7e61dcd74697622",
+      "receiptHash": "c53fcbe13711bef3e2dbd45812d0c604f482926b521bc36edbc89b6d047569ef",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "us-map-flow",
       "family": "map",
       "receiptPath": "plan/orders/W283/receipts/us-map-flow.json",
-      "receiptHash": "0534aa6c5cd3a0b94fe21fda23d2df1dfa752b2248b7ab3e876c8726ba4173c4",
+      "receiptHash": "46ba87156faac82dbeab21727338d325af288190f1ca90e7600e06fe701c6ad4",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "video",
       "family": "video-v1",
       "receiptPath": "plan/orders/W283/receipts/video.json",
-      "receiptHash": "09fbf1bae20b1b671f617aa9adb5fe0a7559f2455f18b130077e836a3154669a",
+      "receiptHash": "803bac90860ae29ca683f8c40163cc3fe39542e5058567ed0f2c56874ef82023",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "vignelli",
       "family": "structure",
       "receiptPath": "plan/orders/W283/receipts/vignelli.json",
-      "receiptHash": "8d6a66adcf8b19d450779037368d503cb0e7627d41558e73c05bb5bd90451af2",
-      "verdict": "BLOCKED"
+      "receiptHash": "25302c8351f39ef4bcea115776b5d79072ff216561adce3411b2d566db060339",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "vignette",
       "family": "archival-texture",
       "receiptPath": "plan/orders/W283/receipts/vignette.json",
-      "receiptHash": "e233b846dee2930739cf8f1779d45fbd863d6a452194d33dcd2f579e00df97d0",
+      "receiptHash": "98455d1290c465cc709499f4b42e477637cd69c52a91076822083b20fcb06ce9",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "vox-annotate",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/vox-annotate.json",
-      "receiptHash": "e5b0516eceefa9b7714bf5b612efd48d3e506ea137d260e4bdacde235156e37b",
-      "verdict": "BLOCKED"
+      "receiptHash": "8ae4ecf4745da9a56a2ac8c1e01208057b6eb8a6f1b5442249c17cec9fce86e2",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "warm-grain",
       "family": "archival-texture",
       "receiptPath": "plan/orders/W283/receipts/warm-grain.json",
-      "receiptHash": "c09d26225ab4a1fb952644c7aa91a5b0b178d6d85b7be7041720a8d5a07e36c1",
-      "verdict": "BLOCKED"
+      "receiptHash": "8bf4e7128ff960a29fc15c0e87010acad0d7cfc10d36ba20d9743b31b200335d",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "yt-circle-pointer",
       "family": "annotation",
       "receiptPath": "plan/orders/W283/receipts/yt-circle-pointer.json",
-      "receiptHash": "cf6529d613fe67f172750ddc3edbcaccb289cc401c8d1571d3b909c54cf96d31",
-      "verdict": "BLOCKED"
+      "receiptHash": "dd7e8b221a050c0a47ce8f81aa35df809e5d347048eefbff06e0b225b1b6cc40",
+      "verdict": "PASS"
     }
   ]
 }

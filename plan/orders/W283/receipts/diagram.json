@@ -2,19 +2,19 @@
   "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "diagram",
   "family": "diagram-v1",
-  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
-  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
+  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
   "rendererPath": "build/treatments/diagram.mjs",
-  "rendererHash": "19b5bac576223555ef2fa6f6467994e537bbe4fe9f840c5837a9d03a19a7ec67",
-  "fixtureId": "w283-diagram-representative-v1",
-  "fixtureHash": "c79fee0dc65464d78943253e38690888ce498722e2bf139814c10d702f4b9701",
+  "rendererHash": "34a5efc0125b309acb9ad9795fe0b986b9508b148ffccd12e81906a3206401bd",
+  "fixtureId": "treatment-fixture-v5",
+  "fixtureHash": "1c7e89915f7e497c985227ad556e64f1b7e2d6c18b2c4e00380df48172fabf2f",
   "toolHashes": {
-    "renderFixture": "1a4a116df9691b4b61384acc4a3174defdda775c9a5881d5cd7ed5a661c72422",
+    "renderFixture": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
   },
   "knownLimitations": [
-    "GPU fixture render and independent post-render visual review are pending director integration."
+    "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING"
   ],
   "verdict": "BLOCKED",
-  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+  "reason": "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING"
 }
