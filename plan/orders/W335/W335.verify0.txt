@@ -1,0 +1,9 @@
+auto_tier_targets: added 0
+[0] build/tools/test_camera_parameters.mjs :: CAMERA PARAMETERS PASS: radius, progress, angle, FOV, margins, disclosure, and catalog camera render bounds verified 
+[0] build/tools/test_treatment_dispatch.mjs :: test_treatment_dispatch: PASS (62 registry renderers; dynamic import, hard validation, fragment injection bindings, and S27 QA profiles) 
+[0] build/tools/test_treatment_planner.mjs :: test_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny) 
+[0] build/tools/test_treatment_qa_profiles.mjs :: test_treatment_qa_profiles: PASS (62 treatments resolve a profile) 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
