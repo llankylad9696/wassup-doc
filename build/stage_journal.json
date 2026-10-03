@@ -2,9 +2,130 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": null,
-  "updatedAt": "2026-09-25T03:03:34.337Z",
-  "lastCompleted": null,
+  "updatedAt": "2026-10-03T11:00:18.078Z",
+  "lastCompleted": {
+    "runId": "6b9b3f17-efbf-414f-984c-483582921b6a",
+    "stage": "channel-profile-propose",
+    "status": "completed",
+    "agent": "claude",
+    "episode": null,
+    "pid": 25408,
+    "parentRunId": null,
+    "startedAt": "2026-10-03T11:00:17.858Z",
+    "updatedAt": "2026-10-03T11:00:18.078Z",
+    "next": "Build the requested channel profile proposal",
+    "command": [
+      "node",
+      "build/tools/channel_profile.mjs",
+      "propose",
+      "--channel",
+      "titanic-works",
+      "--channel-root",
+      "../channels/titanic-works"
+    ],
+    "details": {
+      "internalTokenHash": "9e0b29d51ee229c511a6cefa31a991d813ac8b73d0f3420a2e11da819e762736",
+      "approvedScript": "channel:propose",
+      "timingTool": "channel:propose",
+      "allowDescendants": true
+    },
+    "summary": "command exited 0",
+    "evidence": [],
+    "completedAt": "2026-10-03T11:00:18.078Z"
+  },
   "active": {},
-  "terminalIndex": {},
-  "history": []
+  "terminalIndex": {
+    "__GLOBAL__": {
+      "channel-profile-propose": {
+        "runId": "6b9b3f17-efbf-414f-984c-483582921b6a",
+        "stage": "channel-profile-propose",
+        "status": "completed",
+        "agent": "claude",
+        "episode": null,
+        "pid": 25408,
+        "parentRunId": null,
+        "startedAt": "2026-10-03T11:00:17.858Z",
+        "updatedAt": "2026-10-03T11:00:18.078Z",
+        "next": "Build the requested channel profile proposal",
+        "command": [
+          "node",
+          "build/tools/channel_profile.mjs",
+          "propose",
+          "--channel",
+          "titanic-works",
+          "--channel-root",
+          "../channels/titanic-works"
+        ],
+        "details": {
+          "internalTokenHash": "9e0b29d51ee229c511a6cefa31a991d813ac8b73d0f3420a2e11da819e762736",
+          "approvedScript": "channel:propose",
+          "timingTool": "channel:propose",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      }
+    }
+  },
+  "history": [
+    {
+      "runId": "6b9b3f17-efbf-414f-984c-483582921b6a",
+      "stage": "channel-profile-propose",
+      "status": "started",
+      "agent": "claude",
+      "episode": null,
+      "pid": 25408,
+      "parentRunId": null,
+      "startedAt": "2026-10-03T11:00:17.858Z",
+      "updatedAt": "2026-10-03T11:00:17.859Z",
+      "next": "Build the requested channel profile proposal",
+      "command": [
+        "node",
+        "build/tools/channel_profile.mjs",
+        "propose",
+        "--channel",
+        "titanic-works",
+        "--channel-root",
+        "../channels/titanic-works"
+      ],
+      "details": {
+        "internalTokenHash": "9e0b29d51ee229c511a6cefa31a991d813ac8b73d0f3420a2e11da819e762736",
+        "approvedScript": "channel:propose",
+        "timingTool": "channel:propose",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "6b9b3f17-efbf-414f-984c-483582921b6a",
+      "stage": "channel-profile-propose",
+      "status": "completed",
+      "agent": "claude",
+      "episode": null,
+      "pid": 25408,
+      "parentRunId": null,
+      "startedAt": "2026-10-03T11:00:17.858Z",
+      "updatedAt": "2026-10-03T11:00:18.078Z",
+      "next": "Build the requested channel profile proposal",
+      "command": [
+        "node",
+        "build/tools/channel_profile.mjs",
+        "propose",
+        "--channel",
+        "titanic-works",
+        "--channel-root",
+        "../channels/titanic-works"
+      ],
+      "details": {
+        "internalTokenHash": "9e0b29d51ee229c511a6cefa31a991d813ac8b73d0f3420a2e11da819e762736",
+        "approvedScript": "channel:propose",
+        "timingTool": "channel:propose",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [],
+      "event": "completed"
+    }
+  ]
 }

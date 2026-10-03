@@ -1,12 +1,16 @@
 # STAGE STATUS — Wassup Doc
+Updated: 2026-10-03T11:00:18.078Z
 
-Updated: 2026-09-25T03:03:34.337Z
+This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- none
+- channel-profile-propose by claude at 2026-10-03T11:00:18.078Z
+- Next: Build the requested channel profile proposal
 
 ## Active or interrupted work
 - none
 
-## Next
-- declare a new episode through the persistent supervisor
+## Recovery rule
+1. If an active record is fresh, do not duplicate it.
+2. If it is stale, inspect its command/evidence, then resume from the last completed stage or rerun only the interrupted idempotent stage.
+3. Read PIPELINE_STATE.md for committed production truth and this file for the most recent tool boundary.
