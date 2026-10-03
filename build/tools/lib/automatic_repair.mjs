@@ -32,6 +32,22 @@ function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
 
+export function resolveAutomaticRepairRoute(root, {quotaLive = false} = {}) {
+  const engineRoot = resolveEngineRoot(root);
+  const orchestration = readJson(path.join(engineRoot, "build/config/worker_orchestration.json"));
+  const routing = readJson(path.join(engineRoot, "build/config/llm_routing.json"));
+  const local = orchestration?.routingContract?.localLuna;
+  const fallback = local?.fallback;
+  const maxOutputTokens = routing?.ceilings?.perCallMaxTokens;
+  const adapter = quotaLive ? fallback?.adapter : local?.primaryAdapter;
+  const model = quotaLive ? fallback?.model : local?.model;
+  const reasoningEffort = local?.reasoningEffort;
+  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || !["medium", "high"].includes(reasoningEffort) || model !== "gpt-6-luna" || !["codex-subscription", "agent-space"].includes(adapter) || quotaLive && fallback?.condition !== "codex-quota-exhausted") {
+    throw new Error("automatic repair route or per-call ceiling is missing or invalid in the declared routing configuration");
+  }
+  return {model, adapter, reasoningEffort, maxOutputTokens};
+}
+
 function inputRows(failure = {}) {
   const files = failure.inputFingerprint?.files;
   if (!files || typeof files !== "object") return [];
@@ -138,6 +154,7 @@ export function writeAutomaticRepairOrder({
     inputFingerprint: failure.inputFingerprint?.sha256 || null,
     stageJournalPath: log.source,
   };
+  const repairRoute = resolveAutomaticRepairRoute(engineRoot);
   const order = `# Automatic engine repair ${repairId}\n\n` +
     `Repair id: \`${repairId}\`  \nEpisode: \`${job.episode}\`  \nStage: \`${stage.id}\`  \nFailure fingerprint: \`${fingerprint}\`  \nSource revision: \`${sourceRevision}\`  \nSource engine tree: \`${engineTreeHash}\`\n\n` +
     `## Failure evidence\n\n\`\`\`json\n${JSON.stringify(failureEvidence, null, 2)}\n\`\`\`\n\n` +
@@ -148,11 +165,11 @@ export function writeAutomaticRepairOrder({
     `- Authority packet: .codex/control-packet.json plus runtime identity .codex/control-packet.runtime.json; bounded authorizing work order: W68-FAILUREPOLICY. Reload the effective packet and order before work; stop if live head, authority mode, order, or delegation does not validate.\n` +
     `- Evidence paths: ${queueRelative}, ${log.source}, and stage-input paths listed above. The Markdown order and final JSON report are the durable lane checkpoint.\n` +
     `- The dispatcher requires the active protected-engineering-repair capability scoped to this episode.\n` +
-    `- Use \`gpt-6-luna\` at \`xhigh\` with \`workspace-write\`; use Agent.Space only while the shared Codex quota marker is live.\n` +
+    `- Use \`gpt-6-luna\` at \`${repairRoute.reasoningEffort}\` with \`workspace-write\`; use Agent.Space only while the shared Codex quota marker is live.\n` +
     `- Do not change gates, validators, policy, delegation, authorization, production state, or the control packet. Never commit or re-pin.\n` +
     `- Explicitly authorized policy-file edits: none. A policy, threshold, rights, or creative policy file is forbidden unless the relevant order section names its exact path.\n` +
     `- Fix only the engine source proven by the test; add the regression fixture under \`os.tmpdir()\`.\n` +
-    `- Return strict compact JSON only. \`max_output_tokens=8000\`; reserve at least 35% for the final report. Include requested/returned model and effort, protocol, authority mode, request/response ids when available, exact usage or unavailable status, completion status, changed paths, tests, evidence hashes, unresolved blockers, and next permitted action.\n\n` +
+    `- Return strict compact JSON only. \`max_output_tokens=${repairRoute.maxOutputTokens}\`; reserve at least 35% for the final report. Include requested/returned model and effort, protocol, authority mode, request/response ids when available, exact usage or unavailable status, completion status, changed paths, tests, evidence hashes, unresolved blockers, and next permitted action.\n\n` +
     `## Required report\n\nReport path: \`${queueRelative.replace(`${QUEUE_ROOT}/`, `${QUEUE_ROOT}/`)}.report.json\`\n\nThe supervisor parks this job until a newer validated engine release/tree hash is adopted. A repeated identical fingerprint or the per-stage repair bound escalates to human review.\n`;
   const queue = {
     schemaVersion: 1,
@@ -206,7 +223,7 @@ export function readRepairQueue(root = process.cwd()) {
     .map(entry => readJson(path.join(directory, entry.name))).filter(Boolean).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || String(a.repairId).localeCompare(String(b.repairId)));
 }
 
-export function validateRepairReport(report) {
+export function validateRepairReport(report, {maxOutputTokens, reasoningEffort} = {}) {
   if (!report || typeof report !== "object" || Array.isArray(report)) return {ok: false, reason: "repair report is not a JSON object"};
   const required = ["sourceRevision", "requestedModel", "returnedModel", "requestedEffort", "returnedEffort", "protocol", "authorityMode", "requestId", "responseId", "completionStatus", "changedPaths", "tests", "evidenceHashes", "unresolvedBlockers", "nextPermittedAction", "usage", "maxOutputTokens", "reservedHeadroomPercent", "outputCeiling"];
   const missing = required.filter(key => !Object.prototype.hasOwnProperty.call(report, key));
@@ -214,10 +231,11 @@ export function validateRepairReport(report) {
   const identityFields = ["requestedModel", "returnedModel", "requestedEffort", "returnedEffort", "protocol", "authorityMode"];
   if (!/^[a-f0-9]{40,64}$/i.test(String(report.sourceRevision || "")) || identityFields.some(key => typeof report[key] !== "string" || !report[key].trim()) || ![null, undefined].includes(report.requestId) && typeof report.requestId !== "string" || ![null, undefined].includes(report.responseId) && typeof report.responseId !== "string") return {ok: false, reason: "repair report has invalid revision, route, or request identity"};
   if (!Array.isArray(report.changedPaths) || !Array.isArray(report.tests) || !Array.isArray(report.unresolvedBlockers) || !report.evidenceHashes || typeof report.evidenceHashes !== "object" || Array.isArray(report.evidenceHashes) || typeof report.nextPermittedAction !== "string" || !report.nextPermittedAction.trim()) return {ok: false, reason: "repair report has invalid completion fields"};
-  if (Number(report.maxOutputTokens) !== 8000 || Number(report.reservedHeadroomPercent) < 35 || Number(report.reservedHeadroomPercent) > 100 || !report.outputCeiling || typeof report.outputCeiling !== "object") return {ok: false, reason: "repair report violates the output-ceiling contract"};
+  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || !["medium", "high"].includes(reasoningEffort) || Number(report.maxOutputTokens) !== maxOutputTokens || report.requestedEffort !== reasoningEffort || report.returnedEffort !== reasoningEffort || Number(report.reservedHeadroomPercent) < 35 || Number(report.reservedHeadroomPercent) > 100 || !report.outputCeiling || typeof report.outputCeiling !== "object") return {ok: false, reason: "repair report violates the configured effort or output-ceiling contract"};
   if (report.outputCeiling.truncated !== false || report.outputCeiling.complete !== true || typeof report.outputCeiling.finishReason !== "string" || !report.outputCeiling.finishReason.trim() || /length|limit|truncat|ceiling|token/i.test(report.outputCeiling.finishReason)) return {ok: false, reason: "repair report does not attest complete, non-truncated termination"};
   if (report.completionStatus === "completed" && (!Array.isArray(report.tests) || report.tests.length === 0 || !Object.values(report.evidenceHashes).some(value => /^[a-f0-9]{64}$/i.test(String(value || ""))))) return {ok: false, reason: "completed repair requires test results and hash-bound evidence"};
   if (!report.usage || !((Number.isFinite(report.usage.inputTokens) && report.usage.inputTokens >= 0) || report.usage.status === "unavailable") || !((Number.isFinite(report.usage.outputTokens) && report.usage.outputTokens >= 0) || report.usage.status === "unavailable")) return {ok: false, reason: "repair report usage must be exact or explicitly unavailable"};
+  if (Number.isFinite(report.usage.outputTokens) && report.usage.outputTokens > maxOutputTokens) return {ok: false, reason: "repair report usage exceeds the declared output-token ceiling"};
   if (!["completed", "blocked"].includes(report.completionStatus)) return {ok: false, reason: "repair report completionStatus must be completed or blocked"};
   return {ok: true};
 }
@@ -245,7 +263,7 @@ export function markRepairRetry({root = process.cwd(), job, queue, adoptedReleas
   const reportPath = queue.reportPath ? path.join(root, queue.reportPath) : null;
   const storedReportPath = queue.repairReport?.path ? path.join(root, queue.repairReport.path) : null;
   const report = readJson(storedReportPath || reportPath);
-  const reportCheck = validateRepairReport(report);
+  const reportCheck = validateRepairReport(report, {maxOutputTokens: queue.dispatch?.maxOutputTokens, reasoningEffort: queue.dispatch?.effort});
   const hashPath = storedReportPath || reportPath;
   const expectedReportHash = queue.repairReport?.sha256 || queue.reportSha256;
   if (!reportCheck.ok || report.sourceRevision !== queue.sourceRevision || !hashPath || !expectedReportHash || expectedReportHash !== sha(fs.readFileSync(hashPath))) return {ok: false, reason: reportCheck.reason || "repair report identity or content hash differs from the queued report"};

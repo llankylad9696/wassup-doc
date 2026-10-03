@@ -169,26 +169,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   }
   if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra authority calls must use Agent.Space; the local Codex worker cannot dispatch gpt-6-astra"};
   if (localLuna && task.model?.adapter && task.model.adapter !== "codex-subscription") return {ok:false,classification:"routing-policy-violation",error:"gpt-6-luna uses the Codex subscription; Agent.Space is available only through the quota-gated fallback"};
-  if (task.model?.adapter === "opencode-go" && task.webSearch !== "live" && task.requiresFileAccess !== true) {
-    const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
-    const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
-    fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
-    const child=spawn(process.execPath,[path.join(root,"build/tools/episode_worker_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
-    const launchError=child.status===null&&child.error;
-    let bridge={}; try { bridge=JSON.parse(fs.readFileSync(resultFile,"utf8")); } catch {}
-    // A bridge launch can fail before its own finally path writes a result.  The
-    // caller declared both sidecars, so persist a literal failure sidecar here
-    // rather than turning an infrastructure error into false provenance drift.
-    if (!Object.keys(bridge).length) {
-      bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`OpenCode worker bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`OpenCode worker bridge exited ${child.status} without a result sidecar`};
-      fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);
-    }
-    const result={ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"opencode-go-direct",model:bridge.model||null,selectedModels:bridge.selectedModels||[],stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`OpenCode worker bridge failed: ${child.error.message}`:bridge.error,proposal:bridge.proposal||null,infrastructureWrites:bridge.infrastructureWrites||[],taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
-    // Sidecar provenance is literal: persist the exact result object returned
-    // to the supervisor, not the bridge's intermediate response.
-    fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);
-    return result;
-  }
+  if (task.model?.adapter === "opencode-go") return {ok:false,classification:"routing-policy-violation",error:"OpenCode catalog models are restricted to isolated engineering diagnostics and cannot produce episode artifacts"};
   const codex=resolveLauncher();
   if (!codex.found) return {ok:false,classification:"credential-blocked",error:codex.error};
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};

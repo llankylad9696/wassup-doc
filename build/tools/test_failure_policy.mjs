@@ -70,11 +70,11 @@ function report(overrides = {}) {
   return {
     sourceRevision,
     requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna",
-    requestedEffort: "xhigh", returnedEffort: "xhigh", protocol: "codex-subscription", authorityMode: "opus-fallback",
+    requestedEffort: "high", returnedEffort: "high", protocol: "codex-subscription", authorityMode: "opus-fallback",
     requestId: null, responseId: null, completionStatus: "completed",
     changedPaths: ["build/tools/fixture_engine.mjs"], tests: ["fixture test passed"],
     evidenceHashes: {test: "c".repeat(64)}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption",
-    usage: {status: "available", inputTokens: 100, outputTokens: 80}, maxOutputTokens: 8000,
+    usage: {status: "available", inputTokens: 100, outputTokens: 80}, maxOutputTokens: 6000,
     reservedHeadroomPercent: 35, outputCeiling: {complete: true, truncated: false, finishReason: "stop"},
     ...overrides,
   };
@@ -406,9 +406,12 @@ try {
   const redactionOrder = writeAutomaticRepairOrder({root: tempRoot, job: engineFixture.job, stage: {id: "S02", script: "fixture:stage"}, failure: {classification: "engineering-repair-required", stage: "S02", message: secretFixture}, policy: projectPolicy, now: new Date("2026-09-25T12:00:00.000Z"), journal: {history: [{stage: "S02", status: "failed", summary: secretFixture}]}, getEngineTreeHash: () => engineTreeHash, getSourceRevision: () => sourceRevision});
   const redactionText = fs.readFileSync(path.join(tempRoot, redactionOrder.orderPath), "utf8");
   assert.doesNotMatch(redactionText, /SECRET_JSON_(?:API_7721|TOKEN_8832)/, "JSON-shaped secrets are removed from repair evidence and diagnostics");
-  assert.equal(validateRepairReport(report()).ok, true);
-  assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "length"}})).ok, false);
-  assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "max_output_tokens"}})).ok, false, "token-ceiling completion is rejected");
+  const repairRoute = {maxOutputTokens: 6000, reasoningEffort: "high"};
+  assert.equal(validateRepairReport(report(), repairRoute).ok, true);
+  assert.equal(validateRepairReport(report(), {}).ok, false, "repair report validation requires an explicit effort and token ceiling");
+  assert.equal(validateRepairReport(report({usage: {status: "available", inputTokens: 100, outputTokens: 6001}}), repairRoute).ok, false, "reported usage cannot exceed the declared output ceiling");
+  assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "length"}}), repairRoute).ok, false);
+  assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "max_output_tokens"}}), repairRoute).ok, false, "token-ceiling completion is rejected");
 
   const fingerprint = computeRepairFingerprint({job: engineFixture.job, stage: {id: "S01", script: "fixture:stage"}, failure: {classification: "engineering-repair-required", stage: "S01", message: "same issue", inputFingerprint: {files: {"input.json": {sha256: "1".repeat(64)}}}}, reproduction: {command: "fixture"}, logExcerpt: {excerpt: "first timestamp"}});
   const sameFingerprint = computeRepairFingerprint({job: engineFixture.job, stage: {id: "S01", script: "fixture:stage"}, failure: {classification: "engineering-repair-required", stage: "S01", message: "same issue", inputFingerprint: {files: {"input.json": {sha256: "1".repeat(64)}}}}, reproduction: {command: "fixture"}, logExcerpt: {excerpt: "later timestamp"}});
@@ -429,18 +432,19 @@ try {
   fs.mkdirSync(path.join(dispatchRoot, "plan/tools"), {recursive: true});
   fs.mkdirSync(path.join(dispatchRoot, "plan/orders/auto"), {recursive: true});
   fs.copyFileSync(path.join(projectRoot, "build/config/worker_orchestration.json"), path.join(dispatchRoot, "build/config/worker_orchestration.json"));
+  fs.copyFileSync(path.join(projectRoot, "build/config/llm_routing.json"), path.join(dispatchRoot, "build/config/llm_routing.json"));
   fs.copyFileSync(path.join(projectRoot, "plan/tools/lane.sh"), path.join(dispatchRoot, "plan/tools/lane.sh"));
   fs.copyFileSync(path.join(projectRoot, "build/config/engine_tree_policy.json"), path.join(dispatchRoot, "build/config/engine_tree_policy.json"));
   fs.writeFileSync(path.join(dispatchRoot, "build/tools/fixture_engine.mjs"), "export const value = 1;\n");
   fs.writeFileSync(path.join(dispatchRoot, "build/tools/lib/automatic_repair.mjs"), "export const protectedFixture = 1;\n");
   fs.writeFileSync(path.join(dispatchRoot, "plan/orders/auto/fixture.md"), "fixture order\n");
   fs.writeFileSync(path.join(dispatchRoot, ".gitignore"), "/build/runtime/\n");
-  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: "0".repeat(40), authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 8000, reserved_headroom_percent: 35});
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: "0".repeat(40), authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 6000, reserved_headroom_percent: 35});
   git(dispatchRoot, "init", "-b", "main");
   git(dispatchRoot, "config", "user.name", "Fixture");
   git(dispatchRoot, "config", "user.email", "fixture@example.invalid");
   const finalDispatchRevision = commit(dispatchRoot, "repair dispatch fixture");
-  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: finalDispatchRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 8000, reserved_headroom_percent: 35});
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: finalDispatchRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 6000, reserved_headroom_percent: 35});
   const dispatchOrderRelative = "plan/orders/auto/fixture.md";
   const dispatchQueue = {schemaVersion: 1, repairId: "repair-ep901-s01-0123456789abcdef", episode: "EP901", stage: "S01", status: "pending", sourceRevision: finalDispatchRevision, orderPath: dispatchOrderRelative, reportPath: `${REPAIR_QUEUE_ROOT}/dispatch.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/dispatch.log`};
   writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`), dispatchQueue);
@@ -451,6 +455,8 @@ try {
     assert.ok(args[0].startsWith(options.cwd), "lane script is loaded from the isolated checkout");
     assert.equal(options.env.LANE_ROUTE, "codex-subscription");
     assert.equal(options.env.LANE_REPAIR_WORKER, "1", "repair lanes carry the hard no-network execution mode");
+    assert.equal(options.env.LANE_EFFORT, "high", "repair effort is explicitly bound to the configured high route");
+    assert.equal(options.env.LANE_MAX_OUTPUT_TOKENS, "6000", "repair output is bounded by the declared per-call ceiling");
     assert.equal(options.env.PRODUCTION_AGENT, "agent", "repair lane runs as the delegated agent, never as user");
     assert.equal(options.env.AGENT_SPACE_API_KEY, undefined);
     assert.equal(options.env.OPENAI_API_KEY, undefined);
@@ -530,6 +536,7 @@ try {
   const retryQueueFile = path.join(tempRoot, queue.reportPath.replace(/\.report\.json$/, ".json"));
   const retryQueue = readJson(retryQueueFile);
   retryQueue.status = "awaiting-engine-release";
+  retryQueue.dispatch = {adapter: "codex-subscription", actualAdapter: "codex-subscription", effort: "high", maxOutputTokens: 6000};
   const reportFile = path.join(tempRoot, retryQueue.reportPath);
   writeJson(reportFile, report({sourceRevision: retryQueue.sourceRevision}));
   retryQueue.reportSha256 = sha(fs.readFileSync(reportFile));

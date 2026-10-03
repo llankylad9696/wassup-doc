@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {selectWorkers} from "./lib/model_worker_pool.mjs";
+import {resolveAutomaticRepairRoute, validateRepairReport} from "./lib/automatic_repair.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const readJson = relative => JSON.parse(fs.readFileSync(path.join(ROOT, relative), "utf8"));
@@ -38,6 +40,12 @@ function findForbiddenRoutes(sources) {
   return findings;
 }
 
+function findUnboundedEfforts(value, route = "root", key = "") {
+  if (Array.isArray(value)) return value.flatMap((child, index) => findUnboundedEfforts(child, `${route}[${index}]`, key));
+  if (!value || typeof value !== "object") return key === "reasoningEffort" && !["medium", "high"].includes(value) ? [`${route}=${value}`] : [];
+  return Object.entries(value).flatMap(([name, child]) => findUnboundedEfforts(child, `${route}.${name}`, name));
+}
+
 const routeSources = {
   "build/config/llm_routing.json": readJson("build/config/llm_routing.json"),
   "build/config/worker_orchestration.json": readJson("build/config/worker_orchestration.json"),
@@ -49,6 +57,34 @@ function assertAllowed(sources) {
 }
 
 assertAllowed(routeSources);
+assert.deepEqual(findUnboundedEfforts(routeSources), [], "production routes must reject unbounded xhigh/max effort");
+const allowedDecisionRoutes = new Set(["claude-local/claude-opus-5-5", "codex-subscription/gpt-6-luna", "agent-space/gpt-6-luna"]);
+for (const [taskName, route] of Object.entries(routeSources["build/config/llm_routing.json"].tasks || {})) {
+  const key = `${route.provider}/${route.model}`;
+  if (route.provider === "gemini") assert.equal(route.mayAccept, false, `${taskName} Gemini observation route must be non-authoritative`);
+  else assert(allowedDecisionRoutes.has(key), `${taskName} must use an approved production route, found ${key}`);
+  for (const model of route.fallbackModels || []) assert(!/astra|gpt-6-sol|opencode/i.test(model), `${taskName} fallback must reject ${model}`);
+}
+for (const route of routeSources["build/config/worker_orchestration.json"].productionRoutes?.boundedWorkerRoute?.routes || []) {
+  assert(allowedDecisionRoutes.has(`${route.adapter}/${route.model}`), `bounded worker route ${route.id} is outside the Opus/Luna allowlist`);
+}
+assert.deepEqual((routeSources["build/config/worker_orchestration.json"].productionRoutes?.boundedWorkerRoute?.routes || []).map(route => route.id), ["codex-a", "codex-b", "agent-space-overflow"], "Luna quota fallback order is Codex A, Codex B, then Agent.Space");
+assert.equal(routeSources["build/config/worker_orchestration.json"].routingContract?.localLuna?.fallback?.condition, "codex-quota-exhausted", "Agent.Space Luna overflow is quota-gated");
+assert.equal(routeSources["build/config/worker_orchestration.json"].productionRoutes?.geminiObserverRoutes?.mayAccept, false, "Gemini observers cannot accept or decide");
+assert.equal(routeSources["build/config/worker_orchestration.json"].productionRoutes?.opusOutageAction, "PAUSE_CHECKPOINT", "Opus outage must park the checkpoint without substitution");
+assert(!routeSources["build/config/worker_orchestration.json"].director?.delegatesTo?.some(value => /dynamic-opencode|opencode/i.test(value)), "OpenCode catalog workers are not production delegates");
+assert.equal(routeSources["build/config/worker_orchestration.json"].director?.freeModelDiscovery?.enabled, false, "episode tasks cannot turn on dynamic OpenCode catalog routing");
+assert.deepEqual(resolveAutomaticRepairRoute(ROOT), {model: "gpt-6-luna", adapter: "codex-subscription", reasoningEffort: "high", maxOutputTokens: routeSources["build/config/llm_routing.json"].ceilings.perCallMaxTokens}, "repair route must require the declared Luna effort and per-call ceiling");
+assert.equal(resolveAutomaticRepairRoute(ROOT, {quotaLive: true}).adapter, "agent-space", "repair overflow selects Agent.Space only under a live quota marker");
+const repairReportFixture = {sourceRevision: "a".repeat(40), requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", requestedEffort: "high", returnedEffort: "high", protocol: "codex-subscription", authorityMode: "opus-fallback", requestId: null, responseId: null, completionStatus: "completed", changedPaths: ["build/tools/fixture.mjs"], tests: ["route fixture"], evidenceHashes: {test: "b".repeat(64)}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption", usage: {inputTokens: 10, outputTokens: 10}, maxOutputTokens: routeSources["build/config/llm_routing.json"].ceilings.perCallMaxTokens, reservedHeadroomPercent: 35, outputCeiling: {complete: true, truncated: false, finishReason: "stop"}};
+const configuredRepairRoute = resolveAutomaticRepairRoute(ROOT);
+assert.equal(validateRepairReport(repairReportFixture, configuredRepairRoute).ok, true, "repair reports validate against an explicit configured route");
+assert.equal(validateRepairReport(repairReportFixture).ok, false, "repair reports cannot inherit an effort or token default");
+const ordinaryWorkerTask = {taskId: "route-fixture", role: "producer", risk: "normal", modality: "text", dependencies: [], requiredCapabilities: ["text"], outputSchema: {type: "object"}, promptVersion: "route-fixture", dynamicPool: false};
+assert.equal(selectWorkers({root: ROOT, task: ordinaryWorkerTask}).selected.length, 0, "episode worker tasks cannot select dynamic OpenCode catalog models");
+assert.throws(() => selectWorkers({root: ROOT, task: {...ordinaryWorkerTask, dynamicPool: true}}), /isolated engineering diagnostic/, "dynamic catalog selection requires explicit isolated diagnostic scope");
+const diagnosticTask = {...ordinaryWorkerTask, dynamicPool: true, engineeringDiagnostic: true, isolatedWorktreeRoot: ROOT, writesEpisodeArtifacts: false, mayAccept: false, gateAuthority: false};
+assert.doesNotThrow(() => selectWorkers({root: ROOT, task: diagnosticTask}), "OpenCode remains available to an explicitly isolated engineering diagnostic");
 assert.deepEqual(
   {provider: routeSources["build/config/llm_routing.json"].tasks?.["script-critique"]?.provider, model: routeSources["build/config/llm_routing.json"].tasks?.["script-critique"]?.model},
   {provider: "claude-local", model: "claude-opus-5-5"},

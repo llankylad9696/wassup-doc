@@ -2247,7 +2247,7 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
       canonicalReducer: independentReview ? "supervisor" : null,
       canonicalWriter: "codex-subscription-luna",
       specialistBoundary: "isolated-worktree-only",
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "gpt-6-luna"] : ["authority-approved-gpt-6-luna", "dynamic-catalog-specialist"],
+      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "gpt-6-luna"] : ["authority-approved-gpt-6-luna"],
     },
     restrictions: [
       "Never commit.",

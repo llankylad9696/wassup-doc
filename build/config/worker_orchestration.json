@@ -30,14 +30,13 @@
     "preferZeroCost": true,
     "preferredModels": [],
     "delegatesTo": [
-      "gpt-6-luna-specialist",
-      "dynamic-opencode-catalog-workers"
+      "gpt-6-luna-specialist"
     ],
     "fallbackFamilies": [
       "mimo"
     ],
     "freeModelDiscovery": {
-      "enabled": true,
+      "enabled": false,
       "catalogOnly": true,
       "allowAsEngineeringSpecialists": true,
       "allowPaidCatalogModels": false,

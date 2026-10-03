@@ -6,7 +6,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {requireActiveBuildDelegation} from "./build_delegation.mjs";
-import {REPAIR_QUEUE_ROOT, validateRepairReport} from "./automatic_repair.mjs";
+import {REPAIR_QUEUE_ROOT, resolveAutomaticRepairRoute, validateRepairReport} from "./automatic_repair.mjs";
 import {GATE_FILES_HARDCODED} from "./gate_integrity.mjs";
 import {isEngineOwnedPath} from "./engine_tree.mjs";
 import {readControlPacket, CONTROL_PACKET_RUNTIME_PATH} from "./control_packet.mjs";
@@ -174,19 +174,12 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
   if (head && head !== liveHead) throw new Error("injected dispatch head differs from live repository identity");
   if (queue.sourceRevision !== liveHead) throw new Error("repair order source revision differs from live HEAD; a fresh authority-bound order is required");
   const delegation = requireCapability(engineRoot, "agent", {capability: "protected-engineering-repair", episode: queue.episode});
-  const routing = readJson(path.join(engineRoot, "build/config/worker_orchestration.json"));
   const quotaMarker = path.join(engineRoot, ".tmp/codex_quota_exhausted_until");
   let quotaUntil = NaN;
   try { quotaUntil = Date.parse(fs.readFileSync(quotaMarker, "utf8").trim()); } catch {}
   const quotaLive = Number.isFinite(quotaUntil) && quotaUntil > Date.now();
-  const selectedRoute = requestedRoute || routing?.repairLane || routing?.routingContract?.repairLane || {};
-  const normalizedRoute = {
-    model: selectedRoute.model || "gpt-6-luna",
-    adapter: quotaLive ? "agent-space" : (selectedRoute.adapter || "codex-subscription"),
-    reasoningEffort: selectedRoute.reasoningEffort || "xhigh",
-    maxOutputTokens: selectedRoute.maxOutputTokens ?? 8000,
-  };
-  if (!/^gpt-6-luna$/i.test(String(normalizedRoute.model || "")) || normalizedRoute.reasoningEffort !== "xhigh" || Number(normalizedRoute.maxOutputTokens) !== 8000 || !["codex-subscription", "agent-space"].includes(normalizedRoute.adapter) || (normalizedRoute.adapter === "agent-space" && !quotaLive)) throw new Error("automatic repair Luna lane policy is missing, invalid, or selects Agent.Space without a live shared quota marker");
+  const normalizedRoute = resolveAutomaticRepairRoute(engineRoot, {quotaLive});
+  if (requestedRoute && JSON.stringify(requestedRoute) !== JSON.stringify(normalizedRoute)) throw new Error("automatic repair requested route differs from the declared route or live quota state");
   const route = normalizedRoute;
   const agentSpaceKey = String(environment.AGENT_SPACE_API_KEY || credential(loadEnv(engineRoot), "AGENT_SPACE_API_KEY") || "").trim();
   if (route.adapter === "agent-space" && !agentSpaceKey) throw new Error("Codex quota marker is live but Agent.Space repair credential is unavailable");
@@ -226,11 +219,11 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
 
   const startedAt = now.toISOString();
   const dispatchId = sha(`${repairId}\n${liveHead}\n${startedAt}`).slice(0, 24);
-  const dispatching = {...queue, status: "dispatching", isolatedWorktree: worktreeRoot, isolatedWorktreeLinks: runtimeLinks.map(file => path.relative(worktreeRoot, file).replaceAll("\\", "/")), outcomeHistory: [...(queue.outcomeHistory || []), {status: "dispatched", dispatchId, head: liveHead, authorityMode: mode, delegationId: delegation.delegationId, model: route.model, effort: route.reasoningEffort, adapter: route.adapter, at: startedAt}], dispatch: {dispatchId, head: liveHead, authorityMode: mode, delegationId: delegation.delegationId, model: route.model, effort: route.reasoningEffort, adapter: route.adapter, startedAt}};
+  const dispatching = {...queue, status: "dispatching", isolatedWorktree: worktreeRoot, isolatedWorktreeLinks: runtimeLinks.map(file => path.relative(worktreeRoot, file).replaceAll("\\", "/")), outcomeHistory: [...(queue.outcomeHistory || []), {status: "dispatched", dispatchId, head: liveHead, authorityMode: mode, delegationId: delegation.delegationId, model: route.model, effort: route.reasoningEffort, maxOutputTokens: route.maxOutputTokens, adapter: route.adapter, at: startedAt}], dispatch: {dispatchId, head: liveHead, authorityMode: mode, delegationId: delegation.delegationId, model: route.model, effort: route.reasoningEffort, maxOutputTokens: route.maxOutputTokens, adapter: route.adapter, startedAt}};
   atomicJson(queueFile, dispatching);
   const sharedQuotaMarker = quotaMarker;
   const lane = path.join(worktreeRoot, "plan/tools/lane.sh");
-  const env = {...environment, LANE_ROUTE: route.adapter, LANE_REPAIR_WORKER: "1", LANE_CODEX_MODEL: route.model, LANE_SERVICE_TIER: "priority", LANE_MAX_OUTPUT_TOKENS: "8000", LANE_CODEX_QUOTA_MARKER: sharedQuotaMarker};
+  const env = {...environment, LANE_ROUTE: route.adapter, LANE_REPAIR_WORKER: "1", LANE_CODEX_MODEL: route.model, LANE_EFFORT: route.reasoningEffort, LANE_SERVICE_TIER: "priority", LANE_MAX_OUTPUT_TOKENS: String(route.maxOutputTokens), LANE_CODEX_QUOTA_MARKER: sharedQuotaMarker};
   env.PRODUCTION_AGENT = "agent";
   for (const key of Object.keys(env)) if (/^(?:AGENT_SPACE_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i.test(key)) delete env[key];
   delete env.AGENT_SPACE_API_KEY;
@@ -247,7 +240,7 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
   const actualAdapter = actualRoute;
   let report = null;
   try { report = readJson(isolatedReportPath); } catch { /* missing or malformed report is a typed blocker below */ }
-  const reportCheck = validateRepairReport(report);
+  const reportCheck = validateRepairReport(report, route);
   const actualChangedPaths = changedWorktreePaths(worktreeRoot, [isolatedOrderPath, isolatedReportPath, isolatedLogPath, path.join(worktreeRoot, ".codex/control-packet.json")]);
   const reportChangedPaths = Array.isArray(report?.changedPaths) ? [...new Set(report.changedPaths.map(normalize))].sort() : [];
   const reportedAndActualMatch = JSON.stringify(reportChangedPaths) === JSON.stringify(actualChangedPaths);

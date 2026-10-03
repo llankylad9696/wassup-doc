@@ -133,7 +133,8 @@ assert.equal(workerPolicy.director?.canonicalWriter,true,"local Luna must remain
 assert.equal(workerPolicy.director?.writesCanonicalCheckout,true,"the local execution host must own canonical checkout through the guarded writer");
 assert.equal(workerPolicy.director?.directRepairDefault,true,"ordinary engineering repairs must default to the Astra-authorized local executor");
 assert.equal(workerPolicy.director?.readOnly,false,"the active execution coordinator must not be frozen into a read-only role");
-assert.deepEqual(workerPolicy.director?.delegatesTo,["gpt-6-luna-specialist","dynamic-opencode-catalog-workers"],"Codex Luna must be first while optional catalog specialists remain isolated");
+assert.deepEqual(workerPolicy.director?.delegatesTo,["gpt-6-luna-specialist"],"production episode routing must delegate only to the bounded Luna specialist");
+assert.equal(workerPolicy.director?.freeModelDiscovery?.enabled,false,"production episode routing must not discover OpenCode catalog workers");
 assert.equal(workerPolicy.routingContract?.schemaVersion,1,"model routing contract schema must be explicit");
 assert.deepEqual(workerPolicy.routingContract?.authority,{model:"claude-opus-5-5",provider:"claude-local",protocol:"claude-code-cli",command:"claude",sameBuild1Scope:true,authorityCapabilities:["architecture","engineering","orchestration","policy","work-order-authorization","full-overhaul-scope"],auditOnly:false,exclusiveWith:["gpt-6-astra"],requiresAuthorityMode:"opus-fallback"},"production authority must retain the full, exclusive Build-1 Opus authority contract");
 assert.equal(workerPolicy.routingContract?.fallbackAuthority,undefined,"the removed Opus-during-Astra-outage fallback must not remain after Opus promotion");

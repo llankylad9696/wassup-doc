@@ -32,6 +32,8 @@ function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = `${FIXTURE_E
   command(root, ["config", "user.email", "repair-runner@example.invalid"]);
   write(path.join(root, ".gitignore"), "/build/runtime/\n/plan/orders/auto/\n/.worktrees/\n/.tmp/\n");
   json(path.join(root, "build/config/engine_tree_policy.json"), {schemaVersion: 1, channelOwnedPaths: ["production/CHANNEL_PROFILE.md", "videos/**", "scripts/EP*/**", "build/channel_project.json"], runtimeStatePaths: ["build/runtime/**"], releaseArtifactPaths: ["build/releases/**"], directorPaths: ["plan/**", ".codex/**"]});
+  json(path.join(root, "build/config/worker_orchestration.json"), {routingContract: {localLuna: {model: "gpt-6-luna", primaryAdapter: "codex-subscription", fallback: {adapter: "agent-space", model: "gpt-6-luna", condition: "codex-quota-exhausted"}, reasoningEffort: "high"}}});
+  json(path.join(root, "build/config/llm_routing.json"), {ceilings: {perCallMaxTokens: 6000}});
   json(path.join(root, "build/channel_project.json"), {schemaVersion: 1, slug: "fixture-channel", engineRoot: "."});
   write(path.join(root, "build/tools/engine.mjs"), "export const value = 1;\n");
   write(path.join(root, "production/CHANNEL_PROFILE.md"), "fixture channel\n");
@@ -51,7 +53,7 @@ function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = `${FIXTURE_E
   return {root, queue, queues, head};
 }
 function report(queue, paths, overrides = {}) {
-  return {sourceRevision: queue.sourceRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", requestedEffort: "xhigh", returnedEffort: "xhigh", protocol: "codex-subscription", authorityMode: "opus-fallback", requestId: null, responseId: null, completionStatus: "completed", changedPaths: paths, tests: ["offline fixture regression passed"], evidenceHashes: {test: sha("offline test evidence")}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption", usage: {status: "unavailable"}, maxOutputTokens: 8000, reservedHeadroomPercent: 35, outputCeiling: {complete: true, truncated: false, finishReason: "stop"}, ...overrides};
+  return {sourceRevision: queue.sourceRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", requestedEffort: "high", returnedEffort: "high", protocol: "codex-subscription", authorityMode: "opus-fallback", requestId: null, responseId: null, completionStatus: "completed", changedPaths: paths, tests: ["offline fixture regression passed"], evidenceHashes: {test: sha("offline test evidence")}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption", usage: {status: "unavailable"}, maxOutputTokens: 6000, reservedHeadroomPercent: 35, outputCeiling: {complete: true, truncated: false, finishReason: "stop"}, ...overrides};
 }
 function laneDispatch({writePath = "build/tools/engine.mjs", invalid = false, duringDispatch = null, protectedPaths = [], protocol = null} = {}) {
   return ({root, repairId, now, route}) => {
@@ -65,7 +67,7 @@ function laneDispatch({writePath = "build/tools/engine.mjs", invalid = false, du
     const actualAdapter = protocol || route.adapter;
     const laneReport = report(queued, [writePath], {protocol: actualAdapter, ...(invalid ? {outputCeiling: {complete: false, truncated: true, finishReason: "length"}} : {})});
     json(path.join(laneRoot, queued.reportPath), laneReport);
-    const dispatching = {...queued, status: "dispatching", outcomeHistory: [{status: "dispatched", at: now.toISOString()}], dispatch: {head: queued.sourceRevision, authorityMode: "opus-fallback", model: route.model, effort: route.reasoningEffort, adapter: route.adapter, actualAdapter, startedAt: now.toISOString()}};
+    const dispatching = {...queued, status: "dispatching", outcomeHistory: [{status: "dispatched", at: now.toISOString()}], dispatch: {head: queued.sourceRevision, authorityMode: "opus-fallback", model: route.model, effort: route.reasoningEffort, maxOutputTokens: route.maxOutputTokens, adapter: route.adapter, actualAdapter, startedAt: now.toISOString()}};
     json(queueFile, dispatching);
     const waiting = {...dispatching, status: "awaiting-engine-release", workerReport: path.join(laneRoot, queued.reportPath), reportSha256: sha(fs.readFileSync(path.join(laneRoot, queued.reportPath))), isolatedWorktree: laneRoot, completedAt: now.toISOString()};
     json(queueFile, waiting);
