@@ -28,8 +28,8 @@ try {
     const preshipStarted = ship.indexOf('say "preship check"');
     assert.ok(w103Publication >= 0 && w103Publication < preshipStarted && preshipStarted < preshipCompleted, "every release publishes W103 before preship validates the final release tree");
     assert.match(ship, /W103 gate publication FAILED \(release not started\)/, "a rejected W103 publication stops the release before engine:release");
-    assert.match(ship, /if adopt_output="\$\(cd "\$channel" && PRODUCTION_AGENT=agent npm\.cmd run mode -- --adopt-release --episode "\$episode" 2>&1\)"; then/, "adoption checks npm's exit status before printing only its final output line");
-    assert.doesNotMatch(ship, /npm\.cmd run mode -- --adopt-release[^\n]*\| tail -1/, "adoption does not mask npm failure with tail's exit status");
+    assert.match(ship, /if adopt_output="\$\(cd "\$channel" && PRODUCTION_AGENT=agent node build\/tools\/production_mode\.mjs --adopt-release --episode "\$episode" 2>&1\)"; then/, "adoption checks the adopt exit status before printing only its final output line");
+    assert.doesNotMatch(ship, /--adopt-release[^\n]*\| tail -1/, "adoption does not mask an adopt failure with tail's exit status");
     assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
     assert.match(ship, /export TQP_SHIP_PARENT_PID/, "the release marker records its ship parent so a stopped ship leaves no orphan release holding the marker");
     assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
