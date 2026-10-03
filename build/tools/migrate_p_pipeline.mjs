@@ -1,4 +1,5 @@
 import {pathToFileURL} from "node:url";
+import path from "node:path";
 import {planLegacyMigration,applyLegacyMigration} from "./lib/p_pipeline_migration.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
