@@ -1,0 +1,20 @@
+FAIL  callout                  px:[overlayAligned,s27:shows: 'callout / arrow' shows a label connected by an arrow]  the 'Named detail' labels in the highlight, underline, circle, and dim-surround rows are not visibly connected to the cyan circular subject and instead reside in the emp
+PASS  chart                    px:[] 
+PASS  stat-callout             px:[] 
+FAIL  comparison               px:[s27:shows: comparison/before-after 50% and 90% columns are missi]  the comparison/before-after frame is incomplete in its 90% final state as it lacks the 'FIXTURE 1' header, whereas the 'FIXTURE 2' header is visible.
+PASS  diagram                  px:[motionPresent] 
+PASS  map-locator              px:[deterministic] 
+PASS  map-route                px:[] 
+FAIL  map-choropleth           px:[mapExtractNoSeam,choroplethFill,s27:shows: a map with road networks and a legend that populates ]  the choropleth shading is not visible on the map; the country regions are not filled with the distinct colors indicated in the fixture measure legend.
+PASS  globe-corridor           px:[] 
+FAIL  object-3d                px:[s27:shows: turntable rotation, reveal progression, vertex callou]  the Vertex callout label is undersized and fails the minimum 28px legibility requirement.
+PASS  camera-rig-depth-stack   px:[] 
+PASS  parallax-zoom            px:[] 
+PASS  parallax-unzoom          px:[] 
+PASS  push-in                  px:[] 
+PASS  pull-back-reveal         px:[] 
+PASS  rack-focus               px:[] 
+FAIL  camera-dolly-zoom        px:[s27:shows: the top of the subject's head is clipped in the 90% f]  the subject does not stay in frame with a visible margin, resulting in head clipping at the 90% state.
+PASS  tracked-annotation       px:[] 
+PASS  still-motion             px:[] 
+PASS  atmosphere               px:[] 
