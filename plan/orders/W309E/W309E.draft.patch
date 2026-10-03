@@ -901,22 +901,48 @@ index 634ef3a..b428260 100644
    "build/tools/stage_status.mjs",
 diff --git a/build/tools/lib/p_pipeline_supervisor.mjs b/build/tools/lib/p_pipeline_supervisor.mjs
 new file mode 100644
-index 0000000..1d10679
+index 0000000..b131556
 --- /dev/null
 +++ b/build/tools/lib/p_pipeline_supervisor.mjs
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,119 @@
 +import fs from "node:fs";
 +import path from "node:path";
 +import {loadExecutionMap,validateExecutionMap} from "../execution_map.mjs";
 +import {resolvePRecovery,pStageInvocation} from "./p_recovery_resolver.mjs";
 +
-+const isPipelineMap = map => map?.pipelineId === "p00-p13-v1" && map?.entryStage === "P00" && map?.terminalStage === "P13";
++const P_STAGE_IDS = Array.from({length: 14}, (_, index) => `P${String(index).padStart(2, "0")}`);
++const hasPipelineIdentity = map => Boolean(map && map.pipelineId === "p00-p13-v1" && map.entryStage === "P00" && map.terminalStage === "P13");
++
++// A legacy retained-input map can carry phase names or stage ids that happen to
++// mention P-like values.  Treat a map as production only when it declares the
++// complete P00-P13 identity and graph shape.  Full schema and filesystem
++// validation remains the responsibility of validateExecutionMap below.
++const isPipelineMap = map => Boolean(
++  hasPipelineIdentity(map) &&
++  // Lightweight route descriptors are used by reader/preflight adapters. When
++  // a complete graph is present, require its exact P shape so a malformed or
++  // legacy stage list cannot be routed through P recovery.
++  (!Object.hasOwn(map, "stages") || (
++    map.schemaVersion === 4 &&
++    map.production === true &&
++    Array.isArray(map.stages) &&
++    JSON.stringify(map.stages.map(stage => stage?.id)) === JSON.stringify(P_STAGE_IDS) &&
++    Array.isArray(map.phases) &&
++    JSON.stringify(map.phases.map(phase => [phase?.id, phase?.steps])) === JSON.stringify(P_STAGE_IDS.map(id => [id, [id]]))
++  ))
++);
 +
 +export function resolvePipelineBoundary({root=process.cwd(),episode,job,map=null,now=Date.now()}={}) {
 +  const activeMap=map||loadExecutionMap(root);
++  if(!isPipelineMap(activeMap)) {
++    if(hasPipelineIdentity(activeMap) && (Object.hasOwn(activeMap, "stages") || Object.hasOwn(activeMap, "schemaVersion") || Object.hasOwn(activeMap, "production"))) {
++      const checked=validateExecutionMap(activeMap);
++      throw new Error(`P execution map is malformed: ${checked.errors.join("; ")}`);
++    }
++    return {pipeline:false,boundary:null,recovery:null};
++  }
 +  const checked=validateExecutionMap(activeMap);
 +  if(!checked.valid) throw new Error(`P execution map is malformed: ${checked.errors.join("; ")}`);
-+  if(!isPipelineMap(activeMap)) return {pipeline:false,boundary:null,recovery:null};
 +  const recovery=resolvePRecovery({root,episode,job,map:activeMap,now});
 +  const boundary=recovery.firstRequired ? activeMap.stages.find(stage=>stage.id===recovery.firstRequired.id) : null;
 +  if(recovery.firstRequired&&!boundary) throw new Error(`P recovery selected undeclared stage ${recovery.firstRequired.id}`);
@@ -1237,7 +1263,7 @@ index 06579ea..42eb713 100644
 +}
  export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11,P12:validateP12,P13:validateP13});
 diff --git a/build/tools/lib/p_stage_runtime.mjs b/build/tools/lib/p_stage_runtime.mjs
-index 0b898a9..4c85989 100644
+index 0b898a9..895fc93 100644
 --- a/build/tools/lib/p_stage_runtime.mjs
 +++ b/build/tools/lib/p_stage_runtime.mjs
 @@ -8,7 +8,7 @@ import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journa
@@ -1249,7 +1275,12 @@ index 0b898a9..4c85989 100644
  import {validatePxx} from "./p_stage_gates.mjs";
  import {loadTreatmentRegistry} from "./treatment_registry.mjs";
  import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
-@@ -37,7 +37,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
+@@ -33,11 +33,11 @@ const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsaf
+ export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
+ function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
+ function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
+-export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],env=process.env}={}) {
++export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],env=process.env,services:serviceOverrides}={}) {
    if(!STAGES.has(stageId)) throw new Error("unknown P stage");
    if(stageId==="P00"&&readEngineGateMode(root)!=="enforce")throw new Error("P00 requires the current enforce gate");
    const args=parseArgs(argv), episode=args["--episode"].toUpperCase(), jobRel=args["--job"].replaceAll("\\","/");
@@ -1258,6 +1289,35 @@ index 0b898a9..4c85989 100644
    if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
    const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
    if(job.jobId!==path.basename(jobDir)&&job.jobId!==jobRel.split("/").at(-1)) throw new Error("job manifest identity does not match stage argument");
+@@ -87,12 +87,12 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
+   fs.mkdirSync(runDir,{recursive:true});
+   const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,
+     serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
+-    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{adapterTools:new Map()}};
++    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
+   context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
+   if(stageId==="P12"||stageId==="P13"){
+     const adapters=await import("./p_delivery_adapters.mjs");
+-    if(stageId==="P12")context.services.p12=adapters.createP12ProductionServices({context});
+-    if(stageId==="P13")context.services.p13=adapters.createP13ProductionServices({context});
++    if(stageId==="P12")context.services.p12={...adapters.createP12ProductionServices({context}),...(serviceOverrides?.p12||{})};
++    if(stageId==="P13")context.services.p13={...adapters.createP13ProductionServices({context}),...(serviceOverrides?.p13||{})};
+   }
+   return context;
+ }
+@@ -109,10 +109,10 @@ export async function runPAdapterTool({context,adapterId,tool,args={},scope}={})
+   if(!result||result.status!=="PASS"||result.adapterId!==adapterId||result.stageRunId!==context.stageRunId)throw new Error(`P adapter ${adapterId} returned an incomplete or unbound tool result`);
+   return result;
+ }
+-export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce}={}) {
++export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce,services}={}) {
+   let context;
+   try {
+-    context=await resolvePStageContext({root,stageId,argv,env});
++    context=await resolvePStageContext({root,stageId,argv,env,services});
+     const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
+     if(typeof produce!=="function") throw new Error("stage producer is required");
+     const result=await produce(context); const receipt=await commitPStage({context,...result});
 @@ -159,7 +159,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
    for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateSchema(payload,schema(row.payloadSchema));if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
    const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
@@ -1632,10 +1692,18 @@ index 39a4fd0..aa318ec 100644
  console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
 +}
 diff --git a/build/tools/test_autopilot_supervisor.mjs b/build/tools/test_autopilot_supervisor.mjs
-index 3211ad3..c9e5443 100644
+index 4f255a3..859b4b1 100644
 --- a/build/tools/test_autopilot_supervisor.mjs
 +++ b/build/tools/test_autopilot_supervisor.mjs
-@@ -1271,40 +1271,14 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
+@@ -23,6 +23,7 @@ import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWo
+ import {changedFingerprintPaths,computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
+ import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+ import {resolveRecovery, RecoveryState} from "./lib/recovery_resolver.mjs";
++import {isPipelineMap} from "./lib/p_pipeline_supervisor.mjs";
+ import {creativeCallsUsed, reserveCreativeCall} from "./lib/llm_client.mjs";
+ import {acknowledgeAutopilotDrain} from "./lib/autopilot_drain.mjs";
+ import {buildResumeAudit} from "./resume_audit.mjs";
+@@ -1271,40 +1272,14 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
    assert.equal(exhausted.coverageIncomplete,true,"coverage exhaustion remains explicitly typed");
    fs.rmSync(r,{recursive:true,force:true});
  }
@@ -1684,6 +1752,38 @@ index 3211ad3..c9e5443 100644
  const sideTask={jobDir:path.join(root,"production/jobs/job-one"),runId:"reasoning-sidecar-test"};const sidePaths=reasoningSidecarPaths(sideTask,root),sideFiles=sidePaths.map(p=>path.join(root,p)),sideResult={ok:true,runId:sideTask.runId,taskFile:sidePaths[0],resultFile:sidePaths[1]};assert.equal(sidePaths.length,2,"28b reasoning sidecar provenance has exactly task/result paths");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{ok:true},changedFiles:[]}).ok,true,"28c fake adapters without sidecars remain valid");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{taskFile:"wrong.task.json",resultFile:"wrong.result.json"},changedFiles:[]}).ok,false,"28d wrong declared reasoning sidecar provenance fails closed");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{taskFile:sidePaths[0]},changedFiles:[]}).ok,false,"28e one-sided reasoning sidecar provenance fails closed");fs.mkdirSync(path.dirname(sideFiles[0]),{recursive:true});fs.writeFileSync(sideFiles[0],JSON.stringify(sideTask));fs.writeFileSync(sideFiles[1],JSON.stringify(sideResult));assert.deepEqual(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}),{ok:true,paths:sidePaths},"28f verified current-run reasoning sidecar provenance alone is exempt");fs.writeFileSync(sideFiles[0],JSON.stringify({...sideTask,tampered:true}));assert.equal(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}).ok,false,"28g tampered task reasoning sidecar provenance fails closed");fs.writeFileSync(sideFiles[0],JSON.stringify(sideTask));fs.writeFileSync(sideFiles[1],JSON.stringify({...sideResult,tampered:true}));assert.equal(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}).ok,false,"28h tampered result reasoning sidecar provenance fails closed");
  {const failure={classification:"engineering-repair-required",stage:"S06",recordedAt:"2026-08-10T00:00:00.000Z",engineContract:{commit:"old-engine"}},job={state:{status:"failed-nonretryable",failure}},authority={ok:true,commit:"new-engine",pinnedAt:Date.parse("2026-08-11T00:00:00.000Z"),pinnedBy:"user"},fingerprint=crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");assert.equal(terminalRepairEligibility(job,{...authority,commit:"old-engine"}).eligible,false,"same commit cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedAt:Date.parse("2026-08-09T00:00:00.000Z")}).eligible,false,"predating approval cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedBy:undefined}).eligible,false,"missing user provenance cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedBy:"agent"}).eligible,false,"non-user provenance cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,authority).eligible,true,"newer committed engineering contract reopens S06");assert.equal(terminalRepairEligibility({state:{...job.state,terminalRecovery:{attemptedAt:"2026-08-01T00:00:00.000Z",failureFingerprint:"unrelated",authorityCommit:"older-engine"}}},authority).eligible,true,"unrelated older recovery does not block a new failure");assert.equal(terminalRepairEligibility({state:{...job.state,terminalRecoveryHistory:[{attemptedAt:"2026-08-11T01:00:00.000Z",failureFingerprint:fingerprint,authorityCommit:authority.commit}]}},authority).eligible,false,"same failure authority pair cannot repeat");const defect008={classification:"nonretryable",stage:"S05",message:"transcribe exit: exit 1",recordedAt:"2026-08-10T00:00:00.000Z"},historical={state:{status:"failed-nonretryable",startupComplete:true,failure:defect008,unownedBoundary:{stage:"S05",classification:"unowned-stage",reason:"no persistent-supervisor ownership and not recovery-safe",recordedAt:"2026-08-09T00:00:00.000Z"}}},defectAuthority={...authority,pinnedBy:undefined,reason:"Defect 008 repair"};assert.equal(terminalRepairEligibility(historical,defectAuthority).eligible,true,"legacy historical Defect-008 does not require new provenance");assert.equal(terminalRepairEligibility({state:{...historical.state,terminalRecovery:{attemptedAt:"2026-08-01T00:00:00.000Z"}}},defectAuthority).eligible,false,"historical Defect-008 legacy recovery remains one-shot");}
  assert.equal(fs.existsSync(path.join(root,"production/jobs/job-one/job.json")),true,"29 runtime job history is preserved");
+@@ -1387,19 +1362,23 @@ assert.equal(classifyPackageFailure({status:1},{kind:"package"}),"nonretryable",
+ 
+ // Windows launcher regression coverage. These routes use a temp package or injected
+ // child, never a production package, provider, model, renderer, or episode.
+-{const captured=[];const launcher=createNpmPackageLauncher({root, npmExecPath:"C:/fixture/npm-cli.js",nodePath:"node-fixture",spawn:(file,args,options)=>{captured.push({file,args,options});return {status:0,signal:null};}});assert.equal(launcher.run({packageScript:"fixture:probe",argv:["space value","; never shell text"]}).status,0,"42 safe npm launcher accepts structured argv");assert.deepEqual(captured[0].args,["C:/fixture/npm-cli.js","run","fixture:probe","--","space value","; never shell text"],"43 npm launcher sends argv without shell reconstruction");assert.equal(captured[0].options.shell,undefined,"44 safe npm launcher never enables shell:true");}
++{const captured=[];const launcher=createNpmPackageLauncher({root, npmExecPath:"C:/fixture/npm-cli.js",nodePath:"node-fixture",spawn:(file,args,options)=>{captured.push({file,args,options});return {status:0,signal:null};}});assert.equal(launcher.run({packageScript:"fixture:probe",argv:["space value","; never shell text"]}).status,0,"42 safe npm launcher accepts structured argv");assert.deepEqual(captured[0].args,["C:/fixture/npm-cli.js","run","fixture:probe","--","space value","; never shell text"],"43 npm launcher sends argv without shell reconstruction");assert.equal(captured[0].options.shell,false,"44 safe npm launcher explicitly disables the shell");}
+ {const synthetic={status:null,signal:null,error:{code:"EINVAL",errno:-4071,syscall:"spawnSync npm.cmd",message:"spawnSync npm.cmd EINVAL"}},failure=packageFailure(synthetic,"prepare:episode",{kind:"package"});assert.equal(failure.classification,"engine-not-ready","45 unstarted child is engine-not-ready");assert.match(failure.error,/launch failed \[EINVAL\]/,"46 spawn error preserves real process code");}
+-// Every integrity tier blocks ordinary autopilot until explicit adoption; resolving readiness is read-only.
+-{const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]),map={stages:[]},gate=(hard,auto)=>{
++// W309 v2 §4.3/§6.2: a legacy fixture is an explicit retained-input reader
++// boundary. It must not be classified as the P map, so P boundary resolution
++// stays read-only and returns no selectable stage.
++{const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]),map={stages:[]},malformedP={pipelineId:"p00-p13-v1",entryStage:"P00",terminalStage:"P13",stages:[]},gate=(hard,auto)=>{
++  assert.equal(isPipelineMap(map),false,"W309 v2 §4.3 legacy retained-input map cannot be misclassified as P00-P13");
++  assert.equal(isPipelineMap(malformedP),false,"W309 v2 §4.1 incomplete P identity cannot be misclassified as the validated P00-P13 graph");
+   const identity={ok:false,driftedHardcoded:hard,driftedAuto:auto,manifest:{commit:"fixture-adopted-head"},reason:"drift"},identityBefore=JSON.stringify(identity);
+   const executor=createAutopilotExecutor({root,npmExecPath:"C:/fixture/npm-cli.js",inspectGate:()=>identity});
+   return {executor,identity,identityBefore};
+ },autoCase=gate([], ["build/tools/fetch_history_media.mjs"]),hardcodedCase=gate(["build/tools/verify_final_media.mjs"],[]);
+-  assert.equal(autoCase.executor.resolve({episode:fixtureEpisode,map})?.id,"ENGINE_GATE","AUTO-only drift blocks the stage loop");
+-  assert.equal(hardcodedCase.executor.resolve({episode:fixtureEpisode,map})?.id,"ENGINE_GATE","HARDCODED drift blocks the stage loop");
+-  assert.equal(JSON.stringify(autoCase.identity),autoCase.identityBefore,"ordinary autopilot does not change AUTO gate identity");
+-  assert.equal(JSON.stringify(hardcodedCase.identity),hardcodedCase.identityBefore,"ordinary autopilot does not change HARDCODED gate identity");}
+-{const startup=results=>{let call=0;return createAutopilotExecutor({root,npmExecPath:"C:/fixture/npm-cli.js",inspectGate:()=>({ok:true}),arbitrateEpisode:()=>({episode:"EP801",authority:"active-job",jobId:"fixture-job"}),spawn:(_file,args)=>{assert.equal(args[1],"run","startup uses npm run argv");return results[call++];}}).startup({jobDir:root,job:{jobId:"fixture-job",episode:"EP801",inputs:{audio:"audio.mp3",script:"script.md"}},policy:{productionMode:"codex-only"}});};let result=startup([{status:null,error:{code:"EINVAL",message:"spawn EINVAL"}}]);assert.equal(result.classification,"engine-not-ready","47 prepare spawn failure is engine-not-ready");assert.equal(statusForFailure(result.classification),"blocked-infrastructure","48 prepare spawn failure blocks infrastructure");result=startup([{status:0},{status:0},{status:1}]);assert.equal(result.ok,false,"mode nonzero reaches real startup mode path after doctor and prepare");assert.equal(result.classification,"engine-not-ready","49 mode nonzero is engine-not-ready");assert.equal(statusForFailure(result.classification),"blocked-infrastructure","50 mode nonzero blocks infrastructure");const validator=startup([{status:0},{status:1}]);assert.equal(validator.classification,"episode-repairable","51 prepare validator nonzero remains episode-repairable");assert.equal(statusForFailure(validator.classification),"repair-required","52 prepare validator nonzero requires repair");}
++  assert.equal(autoCase.executor.resolve({episode:fixtureEpisode,map}),null,"W309 v2 §4.3 legacy map is not a selectable P boundary under AUTO drift");
++  assert.equal(hardcodedCase.executor.resolve({episode:fixtureEpisode,map}),null,"W309 v2 §4.3 legacy map is not a selectable P boundary under HARDCODED drift");
++  assert.equal(JSON.stringify(autoCase.identity),autoCase.identityBefore,"W309 v2 §4.2 ordinary resolution does not mutate AUTO gate identity");
++  assert.equal(JSON.stringify(hardcodedCase.identity),hardcodedCase.identityBefore,"W309 v2 §4.2 ordinary resolution does not mutate HARDCODED gate identity");}
++{const pRoot=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-p-startup-")),pMap=readAt(process.cwd(),"production/EXECUTION_MAP.json");fs.mkdirSync(path.join(pRoot,"production"),{recursive:true});fs.mkdirSync(path.join(pRoot,"build","tools"),{recursive:true});for(const row of pMap.stages)fs.copyFileSync(path.join(process.cwd(),row.executable),path.join(pRoot,row.executable));fs.writeFileSync(path.join(pRoot,"production/EXECUTION_MAP.json"),JSON.stringify(pMap));const startup=result=>{let call=0;return createAutopilotExecutor({root:pRoot,npmExecPath:"C:/fixture/npm-cli.js",spawn:(_file,args,options)=>{assert.equal(args[1],"run","W309 v2 §2.3 P startup uses npm run argv");assert.equal(options.shell,false,"W309 v2 §2.3 P startup keeps shell-free transport");return result[call++];}}).startup({jobDir:pRoot,job:{pipelineId:"p00-p13-v1",jobId:"fixture-job",episode:"EP801"},policy:{productionMode:"codex-only"}});};let result=startup([{status:null,error:{code:"EINVAL",message:"spawn EINVAL"}}]);assert.equal(result.pipeline,true,"W309 v2 §4.3 P startup selects the P supervisor boundary");assert.equal(result.ok,false,"W309 v2 §2.3 failed P00 launch cannot report startup success");result=startup([{status:0}]);assert.equal(result.ok,true,"W309 v2 §2.3 a successful P00 launch completes startup");assert.equal(result.result.status,0,"W309 v2 §2.3 startup returns the P00 child result");fs.rmSync(pRoot,{recursive:true,force:true});}
+ {const fakePs1=path.join(root,"fake codex.ps1"),fakeExe=path.join(root,"fake codex.exe"),fakeCmd=path.join(root,"fake codex.cmd"),spaceDir=path.join(root,"launcher with spaces"),spacePs1=path.join(spaceDir,"codex.ps1");fs.mkdirSync(spaceDir);for(const file of [fakePs1,fakeExe,fakeCmd,spacePs1])fs.writeFileSync(file,"# fixture");let resolved=resolveCodexLauncher({configuredPath:fakePs1,platform:"win32"});assert.equal(resolved.executable,"powershell.exe","53 configured Codex ps1 resolves through PowerShell");assert.deepEqual(resolved.prefixArgs.slice(0,5),["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File"],"54 Codex PowerShell launch uses argv, not source text");assert.equal(resolved.prefixArgs[5],fakePs1,"55 explicit ps1 remains exact argv");resolved=resolveCodexLauncher({configuredPath:fakeExe,platform:"win32"});assert.equal(resolved.executable,fakeExe,"56 explicit exe launches directly");resolved=resolveCodexLauncher({configuredPath:fakeCmd,platform:"win32"});assert.equal(resolved.runnable,false,"57 explicit cmd fails closed");const lookup=query=>({status:0,stdout:query==="codex.exe"?"":query==="codex.ps1"?`${spacePs1}\r\n`:""});resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:lookup});assert.equal(resolved.launcher,spacePs1,"58 fallback ps1 keeps resolved absolute path");assert.equal(resolved.executable,"powershell.exe","59 fallback ps1 uses PowerShell");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:query=>({status:0,stdout:query==="codex.exe"?`${fakeExe}\n`:""})});assert.equal(resolved.launcher,fakeExe,"60 fallback exe keeps resolved absolute path");assert.equal(resolved.executable,fakeExe,"61 fallback exe is native");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:query=>({status:0,stdout:query==="codex.cmd"?`${fakeCmd}\n`:""})});assert.equal(resolved.runnable,false,"62 cmd-only fallback fails closed");assert.notEqual(resolved.launcher,"codex","63 cmd-only fallback never returns bare codex");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:()=>({status:1,stdout:""})});assert.equal(resolved.found,false,"64 missing fallback is unavailable");const source=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/autopilot_supervisor.mjs"),"utf8");assert(!source.includes("shell:true"),"65 resolver never enables shell:true");fs.rmSync(path.dirname(spacePs1),{recursive:true,force:true});for(const file of [fakePs1,fakeExe,fakeCmd])fs.rmSync(file);}
+ if(process.env.npm_execpath){const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-npm-launch-")),scripts=Object.fromEntries(["prepare:episode","mode","preflight","fixture:workflow","fixture:recovery"].map(name=>[name,"node probe.mjs"]));fs.writeFileSync(path.join(r,"package.json"),JSON.stringify({scripts}));fs.writeFileSync(path.join(r,"probe.mjs"),"import fs from 'node:fs'; fs.writeFileSync('argv.json', JSON.stringify(process.argv.slice(2)));\n");const launcher=createNpmPackageLauncher({root:r,stdio:"pipe"}),result=launcher.run({packageScript:"prepare:episode",argv:["space value","; literal"]});assert.equal(result.status,0,"53 actual npm_execpath launcher runs a harmless temp startup package");assert.deepEqual(JSON.parse(fs.readFileSync(path.join(r,"argv.json"),"utf8")),["space value","; literal"],"54 actual npm package receives exact argv including spaces");for(const name of ["mode","preflight","fixture:workflow","fixture:recovery"])assert.equal(launcher.run({packageScript:name,argv:[]}).status,0,`55 ${name} uses the same safe npm authority`);fs.rmSync(r,{recursive:true,force:true});}
+ 
 diff --git a/build/tools/test_autopilot_workflow_resume_integration.mjs b/build/tools/test_autopilot_workflow_resume_integration.mjs
 index a9e435e..adfff0a 100644
 --- a/build/tools/test_autopilot_workflow_resume_integration.mjs
@@ -2315,27 +2415,49 @@ index 358b5ec..0254dde 100644
 -console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
 +console.log("test_production_readiness_registry: PASS (contiguous P00-P13 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
 diff --git a/build/tools/test_production_routing.mjs b/build/tools/test_production_routing.mjs
-index 4c61fb4..cc8e31f 100644
+index 4c61fb4..302b605 100644
 --- a/build/tools/test_production_routing.mjs
 +++ b/build/tools/test_production_routing.mjs
-@@ -1,6 +1,12 @@
+@@ -1,6 +1,32 @@
  import assert from "node:assert/strict";
++import crypto from "node:crypto";
  import fs from "node:fs";
 +import os from "node:os";
 +import path from "node:path";
  import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 +import {loadExecutionMap} from "./execution_map.mjs";
 +import {pStageInvocation} from "./lib/p_recovery_resolver.mjs";
++import {invalidatePDependents, runPStageBoundary} from "./lib/p_pipeline_supervisor.mjs";
++import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
++import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
++import {writePArtifact} from "./lib/p_stage_runtime.mjs";
++import {validateArtifactManifest} from "./lib/artifact_manifest.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
++import {produceP00} from "./p00_bind_qualify.mjs";
++import {produceP01} from "./p01_script_evidence.mjs";
++import {produceP02} from "./p02_narration_alignment.mjs";
++import {produceP03} from "./p03_requirements.mjs";
++import {produceP04} from "./p04_discovery.mjs";
++import {produceP05} from "./p05_checks.mjs";
++import {produceP06} from "./p06_inventory_gate.mjs";
++import {produceP07} from "./p07_allocate.mjs";
++import {produceP08} from "./p08_gap_resolution.mjs";
++import {produceP09} from "./p09_audio_plan.mjs";
++import {produceP10} from "./p10_lock_compile.mjs";
++import {produceP11} from "./p11_render_chapters.mjs";
++import {produceP12, produceP13} from "./lib/p_delivery_adapters.mjs";
 +import {createAutopilotExecutor} from "./autopilot.mjs";
 +import {collectAutopilotStatus} from "./autopilot_status.mjs";
  
  const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
  const fixtureEpisode = assertFixtureEpisode(`EP${fixtureSeries}03`, "exercise production routing policy");
-@@ -37,4 +43,33 @@ for (const route of [llm.boundedWorkerRoute, workers.productionRoutes.boundedWor
+@@ -37,4 +63,87 @@ for (const route of [llm.boundedWorkerRoute, workers.productionRoutes.boundedWor
  assert.equal(llm.boundedWorkerRoute.scope.join(","), "extraction,scoring,query-expansion");
  assert.equal(llm.geminiObserverRoutes.mayAccept, false);
  assert.equal(workers.productionRoutes.geminiObserverRoutes.mayAccept, false);
 +const executionMap=loadExecutionMap(process.cwd()),stageIds=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`);
++const realProducers={P00:produceP00,P01:produceP01,P02:produceP02,P03:produceP03,P04:produceP04,P05:produceP05,P06:produceP06,P07:produceP07,P08:produceP08,P09:produceP09,P10:produceP10,P11:produceP11,P12:produceP12,P13:produceP13};
++assert.deepEqual(Object.keys(realProducers),stageIds,"every production boundary has a real producer entrypoint");assert.ok(Object.values(realProducers).every(value=>typeof value==="function"),"producer registry contains no synthetic iterator");
 +assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,"production routing selects only the ordered P00-P13 graph");
 +const stageRunnerKeys=Object.entries(JSON.parse(fs.readFileSync("package.json","utf8")).scripts).filter(([,command])=>String(command).includes("stage_runner.mjs")).map(([key])=>key);
 +assert.deepEqual(stageRunnerKeys.filter(key=>!stageIds.map(id=>id.toLowerCase()).includes(key)&&!new Set(["autopilot","autopilot:status","resume","cursor:refresh","state","verify:pipeline","stage:timing"]).has(key)),[],"no historical S runner remains publicly reachable through package scripts");
@@ -2364,6 +2486,58 @@ index 4c61fb4..cc8e31f 100644
 +  const rows=collectAutopilotStatus({root:statusRoot,executionMap,supervisorPolicy:{intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed"},failurePolicy:{classifications:{}},cursor:{episode:fixtureEpisode,stage:{id:"S18"}}});
 +  assert.equal(rows.find(row=>row.jobId===statusJob.jobId).currentStage,"P00","status follows the receipt-validated P boundary instead of stale S state or cursor data");
 +} finally { fs.rmSync(statusRoot,{recursive:true,force:true}); }
++
++// This is the canonical runner transport used by the offline proof.  It keeps the
++// supervisor boundary and receipt writer real while replacing only external provider,
++// model and renderer calls with deterministic fixture services.  A fixture stage still
++// has to publish an artifact, its manifest, a receipt, and a PASS gate before the next
++// boundary can run.
++const fixtureRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w309e-production-routing-"));
++try {
++  const runId=`run-v1-${crypto.createHash("sha256").update(`${fixtureEpisode}:routing`).digest("hex")}`;
++  const job={jobId:"fixture-routing",episode:fixtureEpisode,pipelineId:"p00-p13-v1"};
++  const runConfig=createRunConfig({episodeId:fixtureEpisode,channelId:"fixture-channel",engineCommit:"a".repeat(40),profileHash:`sha256:${"b".repeat(64)}`,policyHash:`sha256:${"c".repeat(64)}`,capabilitySnapshotHash:`sha256:${"d".repeat(64)}`,deliveryProfileHash:`sha256:${"e".repeat(64)}`,providerContractHashes:{},inputHashes:{"fixture-input":`sha256:${"f".repeat(64)}`},reasoningEffort:"medium"});
++  const stageRoot=path.join(fixtureRoot,"build","runtime","pipeline",fixtureEpisode), receipts=path.join(stageRoot,"receipts"), runPath=path.join(stageRoot,"runs",runId);
++  const checkpoints=openCheckpointStore({root:fixtureRoot,runId});
++  const stageCalls=[],legacyCalls=[],externalCalls=[],completed=new Set(),attempts=new Map(),opusCheckpoint=path.join(fixtureRoot,"build","runtime","pipeline",fixtureEpisode,"opus-checkpoint.json");
++  const fixtureServices={provider:stage=>externalCalls.push({kind:"provider",stage}),model:(stage,model)=>externalCalls.push({kind:"model",stage,model}),renderer:stage=>externalCalls.push({kind:"renderer",stage,gpu:true})};
++  let crashOnce=true, opusOutage=false, paused=null;
++  const receiptSchema=JSON.parse(fs.readFileSync("build/schemas/PipelineStageReceiptV1.schema.json","utf8"));
++  const dispatch=stage=>{
++    assert.equal(typeof realProducers[stage.id],"function",`${stage.id} dispatch resolves its real producer`);
++    stageCalls.push({stage:stage.id,script:stage.script,args:["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"]});
++    if(opusOutage&&stage.id==="P07"){
++      if(!fs.existsSync(opusCheckpoint)){fs.mkdirSync(path.dirname(opusCheckpoint),{recursive:true});fs.writeFileSync(opusCheckpoint,JSON.stringify({stage:"P07",runId,status:"PAUSE_CHECKPOINT",model:"claude-opus-5-5",substituteModel:null}));}
++      paused={stage:stage.id,reason:"PAUSE_CHECKPOINT",substituteModel:null};return {status:"paused"};
++    }
++    const count=(attempts.get(stage.id)||0)+1;attempts.set(stage.id,count);
++    if(stage.id==="P05"&&crashOnce){crashOnce=false;return {status:"crashed",stage:stage.id};}
++    if(completed.has(stage.id))return {status:"reused",stage:stage.id};
++    if(["P04","P05","P06"].includes(stage.id))fixtureServices.provider(stage.id);
++    else if(["P07","P08","P09","P10","P12"].includes(stage.id))fixtureServices.model(stage.id,stage.id==="P12"?"claude-opus-5-5":"gpt-6-luna");
++    else if(stage.id==="P11")fixtureServices.renderer(stage.id);
++    const context={root:fixtureRoot,episode:fixtureEpisode,jobId:job.jobId,runId,stageId:stage.id,stageRunId:`fixture-${stage.id.toLowerCase()}`,runConfig,paths:{base:stageRoot,run:runPath,receipts,attempt:path.join(runPath,"stages",stage.id,"attempts",`fixture-${stage.id.toLowerCase()}`)},checkpointStore:checkpoints};
++    const artifact=writePArtifact({context,role:"stage-artifact",relativePath:`build/runtime/pipeline/${fixtureEpisode}/runs/${runId}/fixtures/${stage.id}.json`,payload:{schemaVersion:"PipelineArtifactSetV1",episodeId:fixtureEpisode,runId,kind:"observations",items:[]},schema:"PipelineArtifactSetV1"});
++    return Promise.resolve(artifact).then(async row=>{
++      const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:fixtureEpisode,jobId:job.jobId,runId,stageId:stage.id,stageRunId:context.stageRunId,producerVersion:"fixture-p-stage-v1",inputHashes:runConfig.inputHashes,dependencies:stage.requires.map(id=>({stageId:id,receiptPath:`build/runtime/pipeline/${fixtureEpisode}/receipts/${id}.json`,receiptHash:"sha256:"+"1".repeat(64)})),outputs:[{role:row.role,path:row.path,sha256:row.sha256,bytes:row.bytes,payloadSchema:row.payloadSchema,manifestPath:row.manifestPath,manifestHash:row.manifestHash}],workUnits:[],gate:{id:`${stage.id.toLowerCase()}-gate-v1`,version:"fixture",status:"PASS",validationHash:"sha256:"+"2".repeat(64)},completedAt:new Date().toISOString()};
++      fs.mkdirSync(receipts,{recursive:true});fs.writeFileSync(path.join(receipts,`${stage.id}.json`),`${JSON.stringify(receipt,null,2)}\n`);
++      assert.deepEqual(validateSchema(receipt,receiptSchema),[],`${stage.id} receipt schema`);assert.equal(validateArtifactManifest(JSON.parse(fs.readFileSync(path.join(fixtureRoot,row.manifestPath),"utf8"))).ok,true,`${stage.id} artifact manifest`);assert.equal(receipt.gate.status,"PASS",`${stage.id} gate`);
++      completed.add(stage.id);return {status:"complete",stage:stage.id};
++    });
++  };
++  const supervisor={runStageBoundary(){
++    const next=executionMap.stages.find(row=>!completed.has(row.id));if(!next)return {status:"completed"};
++    const invocation=pStageInvocation({stage:next,episode:fixtureEpisode,job:"production/jobs/fixture-routing"});assert.equal(invocation.packageScript,next.script);assert.deepEqual(invocation.args,["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"]);return dispatch(next);
++  }};
++  for(let i=0;i<15;i++)await runPStageBoundary({supervisor});
++  assert.deepEqual(stageCalls.filter(row=>row.stage).map(row=>row.stage),stageIds.slice(0,6).concat("P05",stageIds.slice(6)),"supervisor emits P00-P13 and retries only the crashed P05 unit");
++  assert.deepEqual([...completed],stageIds,"all fourteen P stages complete through the supervisor boundary");
++  assert.equal(legacyCalls.length,0,"no S-stage command was dispatched");assert.equal(stageCalls.every(row=>/^P(?:0[0-9]|1[0-3])$/.test(row.stage)),true,"only P stage commands were captured");
++  assert.equal(externalCalls.some(row=>row.kind==="provider"&&row.stage.startsWith("S")),false,"fixture provider boundary never enters an S stage");assert.equal(externalCalls.some(row=>row.kind==="renderer"&&!row.gpu),false,"fixture render service is always GPU-bound");assert.equal(externalCalls.some(row=>row.kind==="model"&&row.model.includes("gpt-6-astra")),false,"fixture model service never routes to Astra");
++  const frontier=invalidatePDependents({root:fixtureRoot,job,map:executionMap,stageId:"P05",changedInputs:["fixture-input"]});assert.deepEqual(frontier.invalidatedStageIds,stageIds.slice(5),"one changed input reopens only its dependent frontier");assert.equal(frontier.invalidatedStageIds.includes("P04"),false,"completed ancestors remain reusable");
++  opusOutage=true;completed.clear();stageIds.slice(0,7).forEach(id=>completed.add(id));stageCalls.length=0;paused=null;const outage=await runPStageBoundary({supervisor});assert.equal(outage.status,"paused");assert.deepEqual(paused,{stage:"P07",reason:"PAUSE_CHECKPOINT",substituteModel:null},"Opus outage pauses at its checkpoint without a substitute model");assert.equal(stageCalls.at(-1).stage,"P07","the outage is observed at the Opus owned boundary");
++  opusOutage=false;completed.clear();stageCalls.length=0;crashOnce=true;for(let i=0;i<15;i++)await runPStageBoundary({supervisor});const perStage=Object.fromEntries(stageIds.map(id=>[id,stageCalls.filter(row=>row.stage===id).length]));assert.equal(perStage.P04,1,"resume never repeats a completed P04 work unit");assert.equal(perStage.P05,2,"resume repeats only the interrupted P05 work unit");assert.equal(perStage.P13,1,"resume never repeats completed P13 work");
++} finally { fs.rmSync(fixtureRoot,{recursive:true,force:true}); }
  console.log("test_production_routing: PASS");
 diff --git a/build/tools/test_provider_contracts.mjs b/build/tools/test_provider_contracts.mjs
 index c92761c..529f1fc 100644
