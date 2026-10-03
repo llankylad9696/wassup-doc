@@ -1,12 +1,12 @@
 {
   "schemaVersion": "ChannelProfileProposalV1",
-  "proposalId": "cpp-cbba7b47e27a1e119572cdfc",
+  "proposalId": "cpp-06878713b28e7837a2e29cd6",
   "channelId": "titanic-works",
   "status": "PROPOSED",
   "builderVersion": "channel-profile-builder-v1",
-  "generatedAt": "2026-10-03T11:00:17.978Z",
-  "registrySnapshotHash": "af11b42a90d59114d93a9c08f5c9651e0731f732c25b7e0974e727d1d6c0b662",
-  "evidencePackageId": "evidence-f760e82db81bdd4a372e5167",
+  "generatedAt": "2026-10-03T20:55:32.708Z",
+  "registrySnapshotHash": "eeb8460220809736eae0b9f42356f17abddc07bc00cb4d20671ff98723990aeb",
+  "evidencePackageId": "evidence-a1c36cda6baa8d3054693647",
   "evidenceRefs": [
     "obs-before-after-1",
     "obs-before-after-2",
@@ -285,7 +285,42 @@
         "qualificationRequired": true
       }
     ],
-    "optionalRules": [],
+    "optionalRules": [
+      {
+        "ruleId": "optional-fe85eebe71f8",
+        "scope": "trigger",
+        "trigger": {
+          "event": "named_entity",
+          "requiredFields": [
+            "subject"
+          ]
+        },
+        "treatmentFamily": "camera-movement",
+        "candidateTreatmentIds": [
+          "parallax-zoom",
+          "pull-back-reveal",
+          "push-in"
+        ],
+        "fallbackTreatmentIds": [
+          "still-motion"
+        ],
+        "minCount": 1,
+        "maxCount": 1,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "camera-movement",
+        "requiredDataKinds": [
+          "media-candidate"
+        ],
+        "evidenceRefs": [
+          "obs-camera-movement-1",
+          "obs-camera-movement-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": false
+      }
+    ],
     "forbiddenRules": [],
     "globalLimits": {
       "maxSimultaneousTreatments": 1,
@@ -308,60 +343,7 @@
       "reason": "CAPABILITY_UNAVAILABLE",
       "treatmentIds": [
         "designed-scene",
-        "object-3d",
-        "camera-rig-depth-stack",
         "diagram"
-      ]
-    },
-    {
-      "signalKey": "before-after|phase_change|before-after-wipe|media-candidate,paired-states",
-      "evidenceRefs": [
-        "obs-before-after-1",
-        "obs-before-after-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "before-after-wipe",
-        "comparison"
-      ]
-    },
-    {
-      "signalKey": "camera-movement|named_entity|parallax-zoom,pull-back-reveal,push-in|media-candidate",
-      "evidenceRefs": [
-        "obs-camera-movement-1",
-        "obs-camera-movement-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "parallax-zoom",
-        "pull-back-reveal",
-        "push-in",
-        "still-motion"
-      ]
-    },
-    {
-      "signalKey": "data-viz|numeric_claim|animated-bar-chart,chart,stat-callout|numeric-series,source-claim",
-      "evidenceRefs": [
-        "obs-key-statistic-1",
-        "obs-key-statistic-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "animated-bar-chart",
-        "chart",
-        "stat-callout"
-      ]
-    },
-    {
-      "signalKey": "data-viz|numeric_claim|count-up,stat-callout|numeric-series,source-claim",
-      "evidenceRefs": [
-        "obs-single-headline-number-1",
-        "obs-single-headline-number-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "count-up",
-        "stat-callout"
       ]
     },
     {
@@ -386,32 +368,6 @@
       "treatmentIds": [
         "lt-side-rule",
         "callout"
-      ]
-    },
-    {
-      "signalKey": "map|numeric_claim|globe-corridor,map-locator,map-route|coordinates,source-claim",
-      "evidenceRefs": [
-        "obs-maps-route-claim-1",
-        "obs-maps-route-claim-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "globe-corridor",
-        "map-locator",
-        "map-route"
-      ]
-    },
-    {
-      "signalKey": "map|place_change|globe-corridor,map-locator,map-route|coordinates,source-claim",
-      "evidenceRefs": [
-        "obs-maps-location-1",
-        "obs-maps-location-2"
-      ],
-      "reason": "CAPABILITY_UNAVAILABLE",
-      "treatmentIds": [
-        "globe-corridor",
-        "map-locator",
-        "map-route"
       ]
     },
     {
@@ -446,7 +402,6 @@
       ],
       "reason": "CAPABILITY_UNAVAILABLE",
       "treatmentIds": [
-        "tracked-annotation",
         "callout"
       ]
     }
