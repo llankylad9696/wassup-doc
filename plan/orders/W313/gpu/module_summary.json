@@ -3,15 +3,15 @@
   "fixtureId": "treatment-fixture-v5",
   "fixtureManifestHash": "98bc43ec019150dde1f1bd621084c30a7ad65a95cba4d6de2da41eb65edfe452",
   "qaProfilesHash": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-  "registryHash": "8af7d09c12cfd69800f8d14f298d9c4a852a91f13a6ded107aef617a871b644b",
+  "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
   "producerHash": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
-  "engineCommit": "d24ad06dd4d37a6f501a3f2808efa068d1bda0b7",
+  "engineCommit": "0f91a31d56849dd265698e432e4d55f9f5fdce8e",
   "status": "failed",
   "pixelOnly": false,
   "fast": false,
   "hooverFixtures": false,
   "pixelChecksPassed": false,
-  "generatedAt": "2026-10-03T16:43:28.075Z",
+  "generatedAt": "2026-10-03T17:17:45.068Z",
   "fixtureRoot": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render",
   "composition": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/composition/index.html",
   "fps": 25,
@@ -23,16 +23,16 @@
   "durationSec": 107,
   "renders": [
     {
-      "elapsedSeconds": 326.9545022,
+      "elapsedSeconds": 296.71614129999995,
       "outputFile": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/render-a.mp4",
-      "bytes": 12700787,
-      "secondsPerBeat": 6.67254086122449
+      "bytes": 12701167,
+      "secondsPerBeat": 6.05543145510204
     },
     {
-      "elapsedSeconds": 260.3306480999999,
+      "elapsedSeconds": 260.0489731,
       "outputFile": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/render-b.mp4",
       "bytes": 12701047,
-      "secondsPerBeat": 5.3128703693877535
+      "secondsPerBeat": 5.3071219
     }
   ],
   "peakMemoryBytes": null,
@@ -124,24 +124,24 @@
   "treatmentPassed": {
     "callout": false,
     "chart": false,
-    "stat-callout": false,
-    "comparison": true,
+    "stat-callout": true,
+    "comparison": false,
     "diagram": false,
-    "map-locator": true,
-    "map-route": false,
+    "map-locator": false,
+    "map-route": true,
     "map-choropleth": false,
     "globe-corridor": true,
-    "object-3d": true,
-    "camera-rig-depth-stack": true,
-    "parallax-zoom": true,
-    "parallax-unzoom": true,
-    "push-in": true,
-    "pull-back-reveal": true,
-    "rack-focus": true,
-    "camera-dolly-zoom": true,
+    "object-3d": false,
+    "camera-rig-depth-stack": false,
+    "parallax-zoom": false,
+    "parallax-unzoom": false,
+    "push-in": false,
+    "pull-back-reveal": false,
+    "rack-focus": false,
+    "camera-dolly-zoom": false,
     "tracked-annotation": true,
-    "still-motion": true,
-    "atmosphere": true
+    "still-motion": false,
+    "atmosphere": false
   },
   "stillMotionModuleApproved": true,
   "globeEnabledByDefault": false,
@@ -9862,14 +9862,13 @@
         "treatmentId": "callout",
         "qaProfile": "annotation-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/callout.png",
-        "contactSheetSha256": "d9364a01bdaccec5993c8f7085a72a042ec309c2d1d1b59446799dc46461e8d1",
+        "contactSheetSha256": "7b62453b56ce6f3cfe5a67208f4ff3c69b9ab58ba7665e3ff0a4de1c8048ff84",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "74b3082e96f486b5ef61242c3af842e3d3b268292e1aee9949dc125a8b4d9b65",
+        "reviewInputSha256": "c31fde8d4600a355410751c43fa606f844aecc04266e781e55734a786c63cb2e",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: all callout fixtures display correct labels anchored properly to the cyan circular subjects with no clipping, correct text legibility at 90%, and proper edge coverage across all columns | checks: 1, 2, 3, 4, 5 pass | verdict because: all requirements for the callout QA profile are fully met.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -9878,251 +9877,106 @@
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all callout fixtures display correct labels anchored properly to the cyan circular subjects with no clipping, correct text legibility at 90%, and proper edge coverage across all columns | checks: 1, 2, 3, 4, 5 pass | verdict because: all requirements for the callout QA profile are fully met.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all callout highlights, underlines, circles, arrows, and dim-surrounds correctly anchor to the cyan circular subjects with legible 'Named detail' labels at 90% and properly formatted edges across 10%, 50%, and 90% | checks: 1, 2, 3, 4, 5 pass | verdict because: all requirements for semantic framing, label completeness, anchoring, and border coverage are fully satisfied.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "fd3844961e89466932eb3056b18651dfe62969a3842788857d6776c2abe4fae6",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
           {},
-          {
-            "promptTokens": 1494,
-            "completionTokens": 88,
-            "totalTokens": 1582,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1494,
-            "completionTokens": 104,
-            "totalTokens": 1598,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {},
+          {},
+          {},
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "chart",
         "qaProfile": "chart-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/chart.png",
-        "contactSheetSha256": "d3bb796d12c53f78bbc8c96806b0ce62665a494b0287ba3f40877af57b23c5a1",
+        "contactSheetSha256": "f09ec5869e528bf687056d23656e9fa0d0bbd10f95b079193f0c7fcc41a18dd5",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "0a138d26f192ebf43cc7a6b636e3e4762ce73b6091f5c9065b4b6d71b5cc7033",
+        "reviewInputSha256": "94effc7d47faed656a9b5dbf285c39075f239d38f5ab5c01a4069bc81f6ff4a5",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
+        "verdict": "BLOCKED",
         "passed": false,
-        "note": "shows: bar chart shows premature value label '10 kg' on bar A in 10% column before bar B appears; line chart shows line present from 10%; donut shows complete states; stacked-bar shows complete states | checks: checks 1, 2, 3 pass; check 4 fails | verdict because: bar value label appears before the corresponding sequence is fully revealed.",
         "votes": [
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: bar chart shows premature value label '10 kg' on bar A in 10% column before bar B appears; line chart shows line present from 10%; donut shows complete states; stacked-bar shows complete states | checks: checks 1, 2, 3 pass; check 4 fails | verdict because: bar value label appears before the corresponding sequence is fully revealed.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: bar, line, donut, and stacked-bar charts progressing correctly across 10%, 50%, and 90% columns with matching labels and values | checks: checks 1, 2, 3, and 4 all pass | verdict because: all chart axes, category labels, values, line variants, and value appearance timings match the expected parameters completely at the 90% final-state without any visible glitches or errors.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: Bar chart shows progressive reveal across 10%, 50%, 90% columns. Line chart shows connected polyline. Donut chart completes. Stacked-bar shows values appearing inside/with bars. However, in the stacked-bar chart at 10% and 50%, the text labels appear before their respective bars are fully revealed or positioned correctly, and in the bar chart at 10% the value label is missing while the bar is already present. | checks: Checks 1, 2, and 3 pass; Check 4 fails. | verdict because: Bar value labels appear before bars are fully revealed in the stacked-bar sequence and fail timing rules.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "FAIL",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "28694e38ab0e7066a313336745416e1f50e4ac5a96d41173c241a110b7a61bdc",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
-          {
-            "promptTokens": 1431,
-            "completionTokens": 94,
-            "totalTokens": 1525,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1431,
-            "completionTokens": 103,
-            "totalTokens": 1534,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1431,
-            "completionTokens": 163,
-            "totalTokens": 1594,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {},
+          {},
+          {},
+          {},
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "stat-callout",
@@ -10130,12 +9984,12 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/stat-callout.png",
         "contactSheetSha256": "eaacc93a5ab22831f9e97811ab7dc46afd2b61b125264975560bdc7794f500a9",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "e4c28588ed7dbcac1739924c70a1f5f6ff9db1d0e73a17bc643977083379ded4",
+        "reviewInputSha256": "54888131ce820f6da044c52f4d6aa3efefdb45e93100b981c2aefe7e7a73a65f",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
-        "passed": false,
-        "note": "shows: stat-callout/date 50% frame displays 'OCT 2, 192' instead of the intended final value | checks: 2 fails | verdict because: The date value in the 50% frame is incomplete/truncated, failing the completeness progression rule.",
+        "verdict": "PASS",
+        "passed": true,
+        "note": "shows: consistent display of parameter-bound numbers, dates, and text across all variations | checks: 1, 2, 3 pass | verdict because: All requirements are met; final-state values are complete and legible, and there is no evidence of clipping, overlap, or malformed text.",
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -10144,19 +9998,25 @@
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: stat-callout/date 50% frame displays 'OCT 2, 192' instead of the intended final value | checks: 2 fails | verdict because: The date value in the 50% frame is incomplete/truncated, failing the completeness progression rule.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
             "model": "gemini-3.1-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: 'OCT 2, 192' in 50% column instead of 'OCT 2, 1925'. | checks: Check 2 fails. | verdict because: The 'stat-callout / date' sequence contains a typo/incomplete value in the 50% frame ('OCT 2, 192' vs expected full value 'OCT 2, 1925'), indicating an error in the frame interpolation.",
+            "verdict": "PASS",
+            "note": "shows: consistent display of parameter-bound numbers, dates, and text across all variations | checks: 1, 2, 3 pass | verdict because: All requirements are met; final-state values are complete and legible, and there is no evidence of clipping, overlap, or malformed text.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "PASS",
+            "note": "shows: number $300,000.00, date OCT 2, 1925, quote \"The fixture stays bounded.\", lower-third \"Ada Example\", countdown-rank \"#7\", and verdict \"PASS\" at 90% | checks: 1: PASS, 2: PASS, 3: PASS | verdict because: all parameter-bound values reach their complete state by the 90% frame, and no clipping, glitches, or overlaps are present in the 10%, 50%, or 90% columns.",
             "requestId": null
           }
         ],
-        "majority": "FAIL",
+        "majority": "PASS",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemini-3.1-flash-lite",
@@ -10168,7 +10028,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10177,31 +10037,26 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "c741e1e345be112c0738f575e179bd872937648e0b7b69d09358b65b5ebbc2a7",
+          "promptSha256": "92620e3694aebb9920c6a9b7eb8da2d9e5bca885e975f3de25fb86166f441941",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
           {
-            "promptTokens": 1432,
-            "completionTokens": 155,
-            "totalTokens": 1587,
+            "promptTokens": 1470,
+            "completionTokens": 80,
+            "totalTokens": 1550,
             "thoughtsTokens": 0,
             "inputTokenSource": "gemini-countTokens"
           },
           {
-            "promptTokens": 1432,
-            "completionTokens": 79,
-            "totalTokens": 1511,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1432,
-            "completionTokens": 117,
-            "totalTokens": 1549,
-            "thoughtsTokens": 0,
+            "promptTokens": 626,
+            "completionTokens": 141,
+            "totalTokens": 2379,
+            "thoughtsTokens": 1612,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
@@ -10243,7 +10098,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10264,14 +10119,13 @@
         "treatmentId": "comparison",
         "qaProfile": "comparison-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/comparison.png",
-        "contactSheetSha256": "9af3784e0f36113aeb3c06ddcff9b2a1b494ed2fb67a701496c42a633d12dd89",
+        "contactSheetSha256": "ab71f7e2e9c578f5e801ab76326c14b82c0c36bf386279359c61810b306b1676",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "bf9fa46dffc02b4da46ea01d7970679e6193e3b2cb9212dd2c0d8c6ae3514801",
+        "reviewInputSha256": "d2dee51515d13a8ea1f2a49504e2d4c4f2e0f59810cd240bb9edd51cb5e0a865",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: all comparison sub-types (split, grid, before-after, ranked-strip) display complete and correctly matched parameter-bound labels and values in the 90% final-state column; earlier columns (10%, 50%) show clean entrance transitions for samples and fixtures without clipping or malformed glyphs. | checks: 1. PASS, 2. PASS | verdict because: all visible evidence confirms completeness and label accuracy across all treatment sub-types and columns.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -10293,116 +10147,33 @@
           },
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: all comparison sub-types (split, grid, before-after, ranked-strip) display complete and correctly matched parameter-bound labels and values in the 90% final-state column; earlier columns (10%, 50%) show clean entrance transitions for samples and fixtures without clipping or malformed glyphs. | checks: 1. PASS, 2. PASS | verdict because: all visible evidence confirms completeness and label accuracy across all treatment sub-types and columns.",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: comparison / split (2 fixtures), comparison / grid (4 fixtures), comparison / before-after (2 samples), and comparison / ranked-strip (4 samples) across 10%, 50%, and 90% columns. | checks: check 1 (completeness) passes as all frames are fully populated by the 90% column; check 2 (label match) passes as all text labels (e.g., Sample 1, Fixture 1, etc.) match their corresponding visual parameters in the 90% column; no glitches or clipping are visible in the 10% or 50% columns. | verdict because: all parameter-bound labels and values are complete and match their targets in the 90% final-state column for all treatments.",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "4138c3d648cdd3dba7b8195329d0de9d9ad8fdedf5b9801d02c076b9f14f402b",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
           {},
           {},
           {},
-          {
-            "promptTokens": 548,
-            "completionTokens": 119,
-            "totalTokens": 5083,
-            "thoughtsTokens": 4416,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 548,
-            "completionTokens": 186,
-            "totalTokens": 3240,
-            "thoughtsTokens": 2506,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {},
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemma-4-26b-a4b-it"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "diagram",
@@ -10410,12 +10181,11 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/diagram.png",
         "contactSheetSha256": "80ac6512adb1225e3d135f56a8fcb65112a791d1d3a28b9f265b3a9088f81cdd",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "c565d349a5113b774caaf66e22ba42aab9d2d74ec0a2f2074cce642c7abc8001",
+        "reviewInputSha256": "14f7ec137c64508cffb7a0eaa0aef799cb0008f16f716f5724f4dcfda99d5e29",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: all diagrams exhibit consistent rendering and label progression with no clipping or glyph errors; checks: 1 and 2 pass; verdict because: all diagrams are fully complete, legible, and accurate at the 90% mark with no defects in intermediate states.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -10424,12 +10194,6 @@
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all diagrams exhibit consistent rendering and label progression with no clipping or glyph errors; checks: 1 and 2 pass; verdict because: all diagrams are fully complete, legible, and accurate at the 90% mark with no defects in intermediate states.",
-            "requestId": null
-          },
-          {
             "model": "gemma-4-26b-a4b-it",
             "verdict": "INVALID",
             "note": null,
@@ -10438,14 +10202,22 @@
           {
             "model": "gemma-4-26b-a4b-it",
             "verdict": "PASS",
-            "note": "shows: depth-scale (Sunlit, Twilight, Marker) with values (200m, 1,000m, 42m), scale-ladder (One, Ten) with values (1m, 10m), size-compare (Small, Large, Human) with values (1m, 2m, 1.8m), and timeline (First, Second) with values (-400, 1200) all present and correct in the 90% column; no glitches or clipping observed in 10% or 50% columns | checks: 1 pass, 2 pass | verdict because: all parameter-bound labels and values are fully present and accurate in the final state, and no visual defects are present in earlier frames.",
+            "note": "shows: depth-scale 90% has Sunlit (0m-200m), Twilight (200m-1000m), and Marker (42m); scale-ladder 90% has One (1m) and Ten (10m); size-compare 90% has Small (1m), Large (2m), and Human (1.8m); timeline 90% has First (-400) and Second (1200). | checks: check 1 pass, check 2 pass | verdict because: all parameter-bound labels and values are present, legible, and match the target states in the 90% column without clipping or glitches.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
         "authoredBy": {
           "provider": "gemini",
-          "model": "gemini-3.1-flash-lite",
+          "model": "gemma-4-26b-a4b-it",
           "requestedCapability": null,
           "inferenceRole": "authoritative",
           "parentTemporalProvenance": null,
@@ -10453,8 +10225,8 @@
           "omniRoute": null,
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "actualResolvedModel": "gemma-4-26b-a4b-it",
+          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10463,95 +10235,28 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "6fc9a8c3f4d9b076dcb66dc4dd0853842b301ed0fb179580fc9a8f1202ac91b6",
+          "promptSha256": "5bff8fdf5160e395091808f1f8fa63c4d2b302e0901b1930a22e0e91bb19e4ed",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
           {
-            "promptTokens": 548,
-            "completionTokens": 152,
-            "totalTokens": 1564,
-            "thoughtsTokens": 864,
+            "promptTokens": 586,
+            "completionTokens": 170,
+            "totalTokens": 3318,
+            "thoughtsTokens": 2562,
             "inputTokenSource": "gemini-countTokens"
           },
-          {
-            "promptTokens": 1406,
-            "completionTokens": 62,
-            "totalTokens": 1468,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 548,
-            "completionTokens": 347,
-            "totalTokens": 2666,
-            "thoughtsTokens": 1771,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 548,
-            "completionTokens": 177,
-            "totalTokens": 1489,
-            "thoughtsTokens": 764,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "map-locator",
@@ -10559,29 +10264,131 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-locator.png",
         "contactSheetSha256": "7243c4297214b621b0a4b913d4f941c8f522763236a63da2f550b5e4c26097eb",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "ec253a02cfde9310e62f33221760231cc0d7e755c46657a55b359bdf9a43385c",
+        "reviewInputSha256": "1f5e48763bb52f16033af81b0476873a250e3738480e33b6e6ec0a636c4182a7",
+        "retryCount": 0,
+        "mayAccept": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "votes": [
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "PASS",
+            "note": "shows: growing yellow route line from 10% to 90%, clear rendering of land, water, and road features, and legible title, place, and attribution text | checks: 1, 2, 3, 4, 5, 7, 8, 9 pass | verdict because: the route animation is visible, map features are clearly rendered, and all text elements are legible and correctly placed.",
+            "requestId": null
+          }
+        ],
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": {
+          "provider": "gemini",
+          "model": "gemma-4-26b-a4b-it",
+          "requestedCapability": null,
+          "inferenceRole": "authoritative",
+          "parentTemporalProvenance": null,
+          "payloadArtifactHash": null,
+          "omniRoute": null,
+          "requestedModel": "gemma-4-26b-a4b-it",
+          "actualResolvedProvider": "gemini",
+          "actualResolvedModel": "gemma-4-26b-a4b-it",
+          "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
+          "adapterContractVersion": "llm-client-v1",
+          "qualificationFingerprint": null,
+          "fallbackReason": null,
+          "candidateId": null,
+          "artifactHash": null,
+          "directBypassReason": null,
+          "thinking": false,
+          "inputTokenSource": "gemini-countTokens",
+          "promptSha256": "f428cf91ea327b4df160505e33d001e26231e4637963a5d48ab8ca5fab3b4ab2",
+          "requestId": "",
+          "costUsd": 0,
+          "priced": true
+        },
+        "usage": [
+          {},
+          {},
+          {},
+          {},
+          {
+            "promptTokens": 782,
+            "completionTokens": 107,
+            "totalTokens": 3147,
+            "thoughtsTokens": 2258,
+            "inputTokenSource": "gemini-countTokens"
+          }
+        ],
+        "requestId": null,
+        "responseId": null,
+        "cacheHit": false,
+        "outputBudget": null,
+        "routeProvenance": null
+      },
+      {
+        "treatmentId": "map-route",
+        "qaProfile": "map-v1",
+        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-route.png",
+        "contactSheetSha256": "585d4c53780af7c7d83546a27635eb086113acb48575bc32bbc31fe12f0dfa4e",
+        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
+        "reviewInputSha256": "b1b188a6c83296a62cab76b7e9d3be54fece5eca0d413617a0deb1a131129a87",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: map attribution at the bottom right, 'Cape Town' location label, clear land, water, and road features, and a yellow route line that visibly expands from the 10% to the 90% frame | checks: 1, 2, 3, 4, 5, 7 pass; 6, 8, 9 N/A",
+        "note": "shows: growing yellow route line from 10% to 90%, clear land/water/road features, visible attribution, and correctly placed route labels (Atlantic edge, City Bowl, Cape Flats). | checks: 1, 2, 3, 4, 5, 7, 8, 9 pass | verdict because: The route animation progresses smoothly, map features are clearly rendered, and labels maintain sufficient clearance and legibility throughout the frames.",
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: map attribution at the bottom right, 'Cape Town' location label, clear land, water, and road features, and a yellow route line that visibly expands from the 10% to the 90% frame | checks: 1, 2, 3, 4, 5, 7 pass; 6, 8, 9 N/A",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: map attribution '© OpenStreetMap contributors, Protomaps' visible at bottom right in all frames, title 'Where it happened' and place label 'Cape Town' match parameters, map canvas shows land, water, and road features, yellow bounding box expands correctly across 10%, 50%, and 90% frames, and text is readable | checks: 1, 2, 3, 5 pass; 4, 6, 7, 8, 9 not applicable | verdict because: all applicable checks pass and visible evidence matches treatment parameters completely.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
             "verdict": "PASS",
-            "note": "shows: map attribution '© OpenStreetMap contributors, Protomaps' visible at bottom right, title 'Where it happened' top left, and target place 'Cape Town' with an expanding yellow square bounding box across the 10%, 50%, and 90% frames | checks: 1, 2, 3, 5 pass (other route/choropleth checks N/A for default variant) | verdict because: all applicable map-locator checks pass successfully and elements are correct and readable",
+            "note": "shows: growing yellow route line from 10% to 90%, clear land/water/road features, visible attribution, and correctly placed route labels (Atlantic edge, City Bowl, Cape Flats). | checks: 1, 2, 3, 4, 5, 7, 8, 9 pass | verdict because: The route animation progresses smoothly, map features are clearly rendered, and labels maintain sufficient clearance and legibility throughout the frames.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "PASS",
+            "note": "shows: continuous growth of the yellow route line from 10% to 90%, clearly rendered land, water, and road features, and legible place labels and attribution | checks: 1, 2, 3, 4, 5, 7, 8, 9 pass",
             "requestId": null
           }
         ],
@@ -10597,7 +10404,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10606,31 +10413,27 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "96b056b29796ef3c99afafb0cad7d73499674be4f401879463df5cb116d5282d",
+          "promptSha256": "1da41a156e16f42c202146d4252cf04523223327146329d10d7d031795eae429",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
+          {},
           {
-            "promptTokens": 744,
-            "completionTokens": 98,
-            "totalTokens": 2732,
-            "thoughtsTokens": 1890,
+            "promptTokens": 782,
+            "completionTokens": 115,
+            "totalTokens": 2319,
+            "thoughtsTokens": 1422,
             "inputTokenSource": "gemini-countTokens"
           },
           {
-            "promptTokens": 1566,
-            "completionTokens": 134,
-            "totalTokens": 1700,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1566,
-            "completionTokens": 118,
-            "totalTokens": 1684,
-            "thoughtsTokens": 0,
+            "promptTokens": 782,
+            "completionTokens": 81,
+            "totalTokens": 2387,
+            "thoughtsTokens": 1524,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
@@ -10672,7 +10475,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10687,142 +10490,6 @@
           "reviewUnits": [],
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it"
-        }
-      },
-      {
-        "treatmentId": "map-route",
-        "qaProfile": "map-v1",
-        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-route.png",
-        "contactSheetSha256": "585d4c53780af7c7d83546a27635eb086113acb48575bc32bbc31fe12f0dfa4e",
-        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "ab09ca7fefdb288bc3c804a5a70b6bb955f7b3f8e2f147cd019c8040a5e61274",
-        "retryCount": 0,
-        "mayAccept": false,
-        "verdict": "FAIL",
-        "passed": false,
-        "note": "shows: Map attribution visible, Cape Town route shown with growing yellow route line from 10% to 90%, but land and water features are missing as the map canvas only shows white road vectors on a dark background | checks: passes 1, 2, 4; fails 3 | verdict because: The map canvas lacks clearly rendered land and water features, showing only road overlays on a dark background.",
-        "votes": [
-          {
-            "model": "gemma-4-31b-it",
-            "verdict": "PASS",
-            "note": "shows: map-route treatment for Cape Town with route labels 'City Bowl', 'Atlantic edge', and 'Cape Flats' and a yellow route line that grows across 10%, 50%, and 90% frames; attribution '© OpenStreetMap contributors, Protomaps' is clearly visible. | checks: 1, 2, 3, 4, 5, 7, 8, 9 pass; 6 is N/A. | verdict because: all visible evidence satisfies the map-v1 QA profile for the route variant.",
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: Map attribution visible, Cape Town route shown with growing yellow route line from 10% to 90%, but land and water features are missing as the map canvas only shows white road vectors on a dark background | checks: passes 1, 2, 4; fails 3 | verdict because: The map canvas lacks clearly rendered land and water features, showing only road overlays on a dark background.",
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: Map attribution visible, route endpoints and labels match Cape Town route parameters, land/water/road features present, yellow route line grows from 10% to 50% and 90% frames, but the yellow route stroke overlaps directly with the endpoint marker/label box for 'Atlantic edge' and 'City Bowl' failing clearance checks. | checks: 1, 2, 3, 4, 5, 7, 8 pass; 6 N/A; 9 fail | verdict because: Route stroke fails clearance checks with labels/endpoints at 10%, 50%, and 90%.",
-            "requestId": null
-          }
-        ],
-        "majority": "FAIL",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "7cd6c0421a7b7eb62cca03276f7e75e304a2e50a3822b0dc4220761b3e07e6ff",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": [
-          {
-            "promptTokens": 744,
-            "completionTokens": 130,
-            "totalTokens": 1661,
-            "thoughtsTokens": 787,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1566,
-            "completionTokens": 103,
-            "totalTokens": 1669,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1566,
-            "completionTokens": 153,
-            "totalTokens": 1719,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
-        ],
-        "requestId": null,
-        "responseId": null,
-        "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
         }
       },
       {
@@ -10831,36 +10498,48 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-choropleth.png",
         "contactSheetSha256": "d1df558b6b95087276874097fc0237dfe7c5ec7cca1999b5175f3d1d0d0bca13",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "117317fae92dcca4a6fbcdf64a694e36e81e5d01a43e86e66cd8590e1882be03",
+        "reviewInputSha256": "c80a3e50c2f0d8fc76ecc2fd001d07e6a66d8873b9c262f3e1c7704903a7e037",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "FAIL",
         "passed": false,
-        "note": "shows: map canvas with roads and land masses, fixture measure card fading in across 10%, 50%, and 90% frames, but missing distinct choropleth region-fill colors on the map | checks: passes 1, 2, 3, 5; fails 6 | verdict because: the choropleth variant fails to visibly shade the named countries with distinct region-fill colours as required by check 6.",
+        "note": "shows: legend with country names and values (South Africa, Zimbabwe, Namibia, Lesotho) in the 50% and 90% frames, but the map landmass remains a uniform dark color without any regional shading | checks: 1, 2, 3, 5, 7 pass; 6 fails; 4, 8, 9 are N/A | verdict because: the choropleth shading is completely missing from the map despite being defined in the legend.",
         "votes": [
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: map canvas with roads and land masses, fixture measure card fading in across 10%, 50%, and 90% frames, but missing distinct choropleth region-fill colors on the map | checks: passes 1, 2, 3, 5; fails 6 | verdict because: the choropleth variant fails to visibly shade the named countries with distinct region-fill colours as required by check 6.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemma-4-31b-it",
-            "verdict": "FAIL",
-            "note": "shows: map canvas with road networks and a legend for Southern Africa values, but the map landmass lacks distinct region-fill colors for the countries listed in the legend | checks: 1, 2, 3, 5, 7 pass; 6 fails | verdict because: the choropleth variant does not visibly shade the named countries with distinct region-fill colors on the map canvas.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
             "verdict": "FAIL",
-            "note": "shows: The map displays lines, but fails to show any choropleth shading on the regions mentioned in the legend (South Africa, Zimbabwe, Namibia, Lesotho). | checks: 1 PASS, 2 PASS, 3 PASS, 4 N/A, 5 PASS, 6 FAIL, 7 PASS, 8 N/A, 9 N/A | verdict because: The treatment is missing the required choropleth region-fill colors, which are essential to the 'map-choropleth' treatment type.",
+            "note": "shows: legend with country names and values (South Africa, Zimbabwe, Namibia, Lesotho) in the 50% and 90% frames, but the map landmass remains a uniform dark color without any regional shading | checks: 1, 2, 3, 5, 7 pass; 6 fails; 4, 8, 9 are N/A | verdict because: the choropleth shading is completely missing from the map despite being defined in the legend.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "FAIL",
+            "note": "shows: road lines and a legend with country values | checks: 1-pass, 2-pass, 3-fail, 4-n/a, 6-fail, 7-fail, 8-n/a, 9-n/a | verdict because: the map fails to visibly shade the named countries with distinct region-fill colours as required by check 6, and the map canvas lacks clearly rendered land and water features as required by check 3.",
             "requestId": null
           }
         ],
         "majority": "FAIL",
         "authoredBy": {
           "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
+          "model": "gemma-4-26b-a4b-it",
           "requestedCapability": null,
           "inferenceRole": "authoritative",
           "parentTemporalProvenance": null,
@@ -10868,8 +10547,8 @@
           "omniRoute": null,
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "actualResolvedModel": "gemma-4-26b-a4b-it",
+          "providerProjectKeyBucket": "bucket:0dc6f2a14e0c5705785c56a8",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10878,31 +10557,27 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "5ba07fe4669287f9ced54d06a711432e52fc2d92b6f20095ff383901482aa8d1",
+          "promptSha256": "861c92ed5c29f7c5df0d852a00d3e33e7b3e0f15b179a2c3b9564e1794a0a39a",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
+          {},
           {
-            "promptTokens": 1568,
-            "completionTokens": 101,
-            "totalTokens": 1669,
-            "thoughtsTokens": 0,
+            "promptTokens": 784,
+            "completionTokens": 120,
+            "totalTokens": 2771,
+            "thoughtsTokens": 1867,
             "inputTokenSource": "gemini-countTokens"
           },
           {
-            "promptTokens": 746,
-            "completionTokens": 91,
-            "totalTokens": 1320,
-            "thoughtsTokens": 483,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1568,
-            "completionTokens": 119,
-            "totalTokens": 1687,
-            "thoughtsTokens": 0,
+            "promptTokens": 784,
+            "completionTokens": 120,
+            "totalTokens": 2894,
+            "thoughtsTokens": 1990,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
@@ -10944,7 +10619,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "providerProjectKeyBucket": "bucket:0dc6f2a14e0c5705785c56a8",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10958,7 +10633,7 @@
           "verifierExclusions": null,
           "reviewUnits": [],
           "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
+          "actualResolvedModel": "gemma-4-26b-a4b-it"
         }
       },
       {
@@ -10967,29 +10642,35 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/globe-corridor.png",
         "contactSheetSha256": "b1390db72e314ee5656230dfc4e9ae30952cafd1e840846b96958247576682a8",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "1d64553d15e2e3d7343dd5ad0bc499488ef89dd60e8c4aace02f386c04ac87ca",
+        "reviewInputSha256": "bfa1b0e72ebe2d4b16991a2a43a61aeb1a7500476d8d22ce3d58221dd331bd2b",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: Natural Earth continent silhouettes, orange endpoint markers, an orange great-circle corridor, and legible parameter-bound labels ('New York to Harare' and 'Harare') in the 90% frame | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: All visual components including textures, geometry, and labels are complete and correctly rendered at the 90% final-state, and endpoint visibility is maintained from the 10% sample.",
+        "note": "shows: recognizable Natural Earth continent silhouettes, orange endpoint markers, a yellow corridor line, and labels 'New York to Harare' and 'Harare' | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all visual components, including texture, geometry, label completeness, and framing, are correctly rendered and visible.",
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: Natural Earth continent silhouettes, orange endpoint markers, an orange great-circle corridor, and legible parameter-bound labels ('New York to Harare' and 'Harare') in the 90% frame | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: All visual components including textures, geometry, and labels are complete and correctly rendered at the 90% final-state, and endpoint visibility is maintained from the 10% sample.",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: complete globe rendering with identifiable Natural Earth silhouettes, clearly defined corridor geometry, and accurate text labels including 'New York to Harare' | checks: all checks pass | verdict because: all geometry renders correctly, the camera alignment captures all endpoints throughout the sequence, and the final 90% frame exhibits fully legible and correct text attribution.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
             "model": "gemma-4-26b-a4b-it",
             "verdict": "PASS",
-            "note": "shows: Natural Earth continent silhouettes, a continuous yellow corridor, two visible endpoint markers, and complete labels ('New York to Harare', 'Harare') with texture attribution in the 90% frame | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all geometry is rendered without artifacts, the camera framing includes both endpoints at 10%, and all parameter-bound labels and texture attributions are complete in the 90% final-state.",
+            "note": "shows: recognizable Natural Earth continent silhouettes, orange endpoint markers, a yellow corridor line, and labels 'New York to Harare' and 'Harare' | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all visual components, including texture, geometry, label completeness, and framing, are correctly rendered and visible.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "PASS",
+            "note": "shows: globe with Natural Earth continent silhouettes, orange endpoint markers, a yellow corridor, and labels 'New York to Harare' and 'Harare' | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: the globe texture is recognizable, markers and corridor geometry are complete without glitches, all text labels are legible and complete in the 90% frame, and endpoints are visible in the 10% sample.",
             "requestId": null
           }
         ],
@@ -11005,7 +10686,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11014,31 +10695,26 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "6448bec305e706bd451df0f86d5f1c9f3c4641b764127c2e392c1520cdf17701",
+          "promptSha256": "6baf6af681bb844731d9198d37277ae62096e183be96da37d5ac4a53d0a67e83",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
           {
-            "promptTokens": 597,
-            "completionTokens": 124,
-            "totalTokens": 1689,
-            "thoughtsTokens": 968,
+            "promptTokens": 635,
+            "completionTokens": 91,
+            "totalTokens": 1526,
+            "thoughtsTokens": 800,
             "inputTokenSource": "gemini-countTokens"
           },
           {
-            "promptTokens": 1419,
-            "completionTokens": 77,
-            "totalTokens": 1496,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 597,
-            "completionTokens": 120,
-            "totalTokens": 1590,
-            "thoughtsTokens": 873,
+            "promptTokens": 635,
+            "completionTokens": 116,
+            "totalTokens": 1569,
+            "thoughtsTokens": 818,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
@@ -11080,7 +10756,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11103,36 +10779,49 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/object-3d.png",
         "contactSheetSha256": "61d69778580069cf72c8f01757ff923e7c3bdb6288c35575eb2fab1c79165729",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "eaaf94160254d27d90d46217e6bc874a1f08563bb6d7e2cfcadc3c0835608c67",
+        "reviewInputSha256": "99741f54780ade2b1733f5ad444871e9d10d711ac54a321e8c3b1cb3fac955ab",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: turntable, reveal, callouts, and scale treatments remaining within the frame across all sampled 10%, 50%, and 90% columns with readable text, stable neutral lighting, and proper scale indicator clearance | checks: 1, 2, 3, 4, 5, 6 pass | verdict because: all visual evidence confirms the model stays within margins, lighting is neutral, elements are legible at 90%, and scale indicators maintain safe distance throughout",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: turntable, reveal, callouts, and scale treatments remaining within the frame across all sampled 10%, 50%, and 90% columns with readable text, stable neutral lighting, and proper scale indicator clearance | checks: 1, 2, 3, 4, 5, 6 pass | verdict because: all visual evidence confirms the model stays within margins, lighting is neutral, elements are legible at 90%, and scale indicators maintain safe distance throughout",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: the 3d object rotates, reveals, displays callouts, and includes a scale indicator across 10%, 50%, and 90% columns without clipping or errors | checks: 1, 2, 3, 4, 5, 6 pass | verdict because: all visual criteria, margins, lighting, scales, and text legibility requirements are fully met across all treatment variants.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all test cases (turntable, reveal, callouts, scale) display the 3D model correctly with neutral lighting and no clipping. Labels are legible and complete at 90%. Scale indicator maintains required margins. | checks: 1, 2, 3, 4, 5, 6 all pass | verdict because: All requirements for the object-3d-v1 profile are satisfied across all columns.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "FAIL",
+            "note": "shows: object-3d / scale 90% column shows the scale indicator (human icon/text) is significantly clipped by the bottom edge of the frame. | checks: 1. PASS; 2. PASS; 3. PASS; 4. PASS; 5. PASS; 6. FAIL | verdict because: The scale indicator in the 90% state for 'object-3d / scale' fails check 6 as it is not at least 5 percent inside the bottom edge of the frame.",
             "requestId": null
           }
         ],
-        "majority": "PASS",
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
         "authoredBy": {
           "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
+          "model": "gemma-4-26b-a4b-it",
           "requestedCapability": null,
           "inferenceRole": "authoritative",
           "parentTemporalProvenance": null,
@@ -11140,8 +10829,8 @@
           "omniRoute": null,
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "actualResolvedModel": "gemma-4-26b-a4b-it",
+          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11150,30 +10839,20 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "eb4a8579a07bb78669dca4c7e0db7d35f1cc6f4a2f9cb6ddfb4481e2a810bc48",
+          "promptSha256": "3f4c63792a395bc27cad74a8abec28d7a9997ca095e08881bc017f875112d444",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
+          {},
+          {},
           {
-            "promptTokens": 1522,
-            "completionTokens": 112,
-            "totalTokens": 1634,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1522,
-            "completionTokens": 105,
-            "totalTokens": 1627,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1522,
-            "completionTokens": 109,
-            "totalTokens": 1631,
+            "promptTokens": 702,
+            "completionTokens": 128,
+            "totalTokens": 830,
             "thoughtsTokens": 0,
             "inputTokenSource": "gemini-countTokens"
           }
@@ -11181,57 +10860,8 @@
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "camera-rig-depth-stack",
@@ -11239,12 +10869,11 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/camera-rig-depth-stack.png",
         "contactSheetSha256": "05640eb692e7eb214f2b20fb9d3c793f092cdd73607592d08f2cbe4101f4c571",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "3454639dfce446f7ea5d3d5cb78c97d250582d09cf768c7c88d91a3c5f1b75bf",
+        "reviewInputSha256": "bad9bb4814d3d74410aec35c756afd0be0966af365149caadb6a1c38a7dada57",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: subject remains properly framed across 10%, 50%, and 90% columns with visible margin, no source borders or black edges revealed, smooth progressive depth-stack shift, visible disclosure labels ('Illustrative reconstruction' and 'Synthetic source still') complete and legible in the 90% column | checks: checks 1, 2, 3, and 4 pass | verdict because: all spatial, motion, and labeling criteria specified in the QA profile are successfully met without any visible artifacts or omissions.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -11253,9 +10882,9 @@
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: subject remains properly framed across 10%, 50%, and 90% columns with visible margin, no source borders or black edges revealed, smooth progressive depth-stack shift, visible disclosure labels ('Illustrative reconstruction' and 'Synthetic source still') complete and legible in the 90% column | checks: checks 1, 2, 3, and 4 pass | verdict because: all spatial, motion, and labeling criteria specified in the QA profile are successfully met without any visible artifacts or omissions.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
@@ -11266,109 +10895,33 @@
           },
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: subject remains centered with visible margins in 10%, 50%, and 90% frames; 'Illustrative reconstruction' and 'Synthetic source still' labels are clearly legible; no image edges or black borders are visible; no glitches or clipping detected | checks: 1. pass, 2. pass, 3. pass, 4. pass | verdict because: all visual framing, border, and labeling requirements are met across all sampled columns.",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "ea35a6f76ef7fd9d99a8fc2ecba68111df66b88f99543a78dd50976b01ff1345",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
           {},
-          {
-            "promptTokens": 1398,
-            "completionTokens": 117,
-            "totalTokens": 1515,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
           {},
-          {
-            "promptTokens": 576,
-            "completionTokens": 114,
-            "totalTokens": 1540,
-            "thoughtsTokens": 850,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {},
+          {},
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "parallax-zoom",
@@ -11376,23 +10929,34 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/parallax-zoom.png",
         "contactSheetSha256": "62e59c1c99fe4dd26d388f603d310fd76ac483729a9ccaf6eee8a14d1a765390",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "3e538fe40422414ab667f0d138ebb9e68d48253a6c347c34af08cd3734e0f5e2",
+        "reviewInputSha256": "d49712ed76442cced24c1960c2a01cdd114d36c9cb32b168433124be5f5ae663",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: consistent parallax zoom applied with correct disclosure labels | checks: all checks pass | verdict because: The zoom effect maintains subject framing, no borders are revealed, motion appears smooth and monotonic, and all labels are legible and correct at the 90% mark.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: consistent parallax zoom applied with correct disclosure labels | checks: all checks pass | verdict because: The zoom effect maintains subject framing, no borders are revealed, motion appears smooth and monotonic, and all labels are legible and correct at the 90% mark.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: subject remains in frame across all columns with smooth parallax zoom, disclosure label 'Illustrative reconstruction' is clearly visible and legible at the 90% column | checks: checks 1, 2, 3, and 4 pass | verdict because: all spatial, motion, and text criteria are fully met without clipping, edge revealing, or text errors.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
@@ -11402,103 +10966,22 @@
             "requestId": null
           }
         ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.1-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "b292c54df76b1eb8bcae61c0d153dd7c6c145147a589cfb7643635eaba748d4e",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
-          {
-            "promptTokens": 1394,
-            "completionTokens": 71,
-            "totalTokens": 1465,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1394,
-            "completionTokens": 87,
-            "totalTokens": 1481,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
+          {},
+          {},
+          {},
+          {},
           {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "parallax-unzoom",
@@ -11506,154 +10989,16 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/parallax-unzoom.png",
         "contactSheetSha256": "8ad7cd369e98bdd095708f20a8f354d63861732b589c54d7ef6ae9c5183cf15c",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "9427e24f4dcf35882a86339681b9a64a42ae6eda468228b01823cad9731378f3",
+        "reviewInputSha256": "ad6809516a9f76fd78249b424c7f32c1527cfb1dfbb57f87d7a7fa64810c9c82",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: subject centered with visible margins across all columns, disclosure labels 'Illustrative reconstruction' and 'Synthetic source still' present and legible, no borders revealed | checks: checks 1, 2, 3, 4 pass | verdict because: all requirements for the parallax-unzoom treatment under catalog-still-camera-v1 are fully satisfied across 10%, 50%, and 90% columns.",
-        "votes": [
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "INVALID",
-            "note": null,
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: subject centered with visible margins across all columns, disclosure labels 'Illustrative reconstruction' and 'Synthetic source still' present and legible, no borders revealed | checks: checks 1, 2, 3, 4 pass | verdict because: all requirements for the parallax-unzoom treatment under catalog-still-camera-v1 are fully satisfied across 10%, 50%, and 90% columns.",
-            "requestId": null
-          },
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "INVALID",
-            "note": null,
-            "requestId": null
-          },
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: subject remains centered with visible margins throughout the unzoom; no image edges or black borders are visible; disclosure labels 'Illustrative reconstruction' and 'Synthetic source still' are present and legible in the 90% state; | checks: 1. pass, 2. pass, 3. pass, 4. pass | verdict because: the treatment adheres to all framing, motion, and labeling constraints.",
-            "requestId": null
-          }
-        ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "da44f9627c301f3e1fd01e7ae1017c16df1927c93938187ea47cbe9426d4a515",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": [
-          {},
-          {
-            "promptTokens": 1395,
-            "completionTokens": 100,
-            "totalTokens": 1495,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {},
-          {
-            "promptTokens": 573,
-            "completionTokens": 104,
-            "totalTokens": 1510,
-            "thoughtsTokens": 833,
-            "inputTokenSource": "gemini-countTokens"
-          }
-        ],
-        "requestId": null,
-        "responseId": null,
-        "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
-      },
-      {
-        "treatmentId": "push-in",
-        "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/push-in.png",
-        "contactSheetSha256": "585a472e6af3949380c807f91320d1f841972de2658b7a5cd4f0728f744894c2",
-        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "3dfb717f71888c26ba8755a0de12c57ed9d81c459737dc0366cb42bc7ff7ddc5",
-        "retryCount": 0,
-        "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: consistent subject framing across all states | checks: checks 1, 2, 3, and 4 pass | verdict because: the push-in transition is smooth, maintains subject integrity with no border artifacts, and includes the required disclosure label which is legible at the final state.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
             "model": "gemini-3.1-flash-lite",
             "verdict": "PASS",
-            "note": "shows: consistent subject framing across all states | checks: checks 1, 2, 3, and 4 pass | verdict because: the push-in transition is smooth, maintains subject integrity with no border artifacts, and includes the required disclosure label which is legible at the final state.",
+            "note": "shows: parallax-unzoom effect applied to source image with required disclosure labels 'Illustrative reconstruction' and 'Synthetic source still' present. | checks: all checks pass. | verdict because: The treatment is smooth, avoids cropping/edge exposure, and carries all mandatory labels with correct legibility at 90%.",
             "requestId": null
           },
           {
@@ -11670,12 +11015,14 @@
           },
           {
             "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: subject remains centered with visible margins, no image edges or borders revealed, smooth monotonic zoom, and visible disclosure labels 'push-in / default' and 'Synthetic source still' | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: all criteria for the push-in treatment and disclosure requirements were met.",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemini-3.1-flash-lite",
@@ -11687,7 +11034,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11696,83 +11043,88 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "87b585e5d37e9da33d2cd84a70a69a69981d7cf84c3147c2d1c88307a6bb0693",
+          "promptSha256": "4ff1e6374f8aba82ad8193b165e685a0a38ba1f4b688203620ff2f4f513808f5",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
           {
-            "promptTokens": 1394,
-            "completionTokens": 68,
-            "totalTokens": 1462,
+            "promptTokens": 1433,
+            "completionTokens": 74,
+            "totalTokens": 1507,
             "thoughtsTokens": 0,
             "inputTokenSource": "gemini-countTokens"
           },
           {},
           {},
-          {
-            "promptTokens": 572,
-            "completionTokens": 86,
-            "totalTokens": 1263,
-            "thoughtsTokens": 605,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
+      },
+      {
+        "treatmentId": "push-in",
+        "qaProfile": "catalog-still-camera-v1",
+        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/push-in.png",
+        "contactSheetSha256": "585a472e6af3949380c807f91320d1f841972de2658b7a5cd4f0728f744894c2",
+        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
+        "reviewInputSha256": "67612a055cf452fdfdabd65105fcb36a9493c2bb444db0298a22730f2daf4fa1",
+        "retryCount": 0,
+        "mayAccept": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "votes": [
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          }
+        ],
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
+        "usage": [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        "requestId": null,
+        "responseId": null,
+        "cacheHit": false,
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "pull-back-reveal",
@@ -11780,12 +11132,252 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/pull-back-reveal.png",
         "contactSheetSha256": "82be4fb00ad2d84ee6a9f33227fd0181e1ccdbb3cb96279c11c93a4f988bb6a4",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "457a9729751972273a5b5b1d1a8671df659ad7560fb6b87dba956fe112a1d714",
+        "reviewInputSha256": "4fad3cdbb60f6fd0420cff3d3af07f6f9c2b1a280964d346655b4c9d24304c9e",
+        "retryCount": 0,
+        "mayAccept": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "votes": [
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          }
+        ],
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
+        "usage": [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        "requestId": null,
+        "responseId": null,
+        "cacheHit": false,
+        "outputBudget": null,
+        "routeProvenance": null
+      },
+      {
+        "treatmentId": "rack-focus",
+        "qaProfile": "catalog-still-camera-v1",
+        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/rack-focus.png",
+        "contactSheetSha256": "720add1ff5e9591e3696a751a991444e31673b6fd0d793ce6fb1d126bb944660",
+        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
+        "reviewInputSha256": "726fc2c5c61fb540e93257c96f9119a90058b4f00212534e142230e4b816e076",
+        "retryCount": 0,
+        "mayAccept": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "votes": [
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-31b-it",
+            "verdict": "PASS",
+            "note": "shows: rack-focus transitioning from blurred to sharp on the subject; checks: all checks pass; verdict because: the subject remains centered with clear margins, no borders are revealed, the focus shift is smooth and monotonic, and disclosure labels are present.",
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          }
+        ],
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": {
+          "provider": "gemini",
+          "model": "gemma-4-31b-it",
+          "requestedCapability": null,
+          "inferenceRole": "authoritative",
+          "parentTemporalProvenance": null,
+          "payloadArtifactHash": null,
+          "omniRoute": null,
+          "requestedModel": "gemma-4-26b-a4b-it",
+          "actualResolvedProvider": "gemini",
+          "actualResolvedModel": "gemma-4-31b-it",
+          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
+          "adapterContractVersion": "llm-client-v1",
+          "qualificationFingerprint": null,
+          "fallbackReason": null,
+          "candidateId": null,
+          "artifactHash": null,
+          "directBypassReason": null,
+          "thinking": false,
+          "inputTokenSource": "gemini-countTokens",
+          "promptSha256": "1ddab1edb61df358deb5b2f7219edb94318703d9903ac23433f14a8461626519",
+          "requestId": "",
+          "costUsd": 0,
+          "priced": true
+        },
+        "usage": [
+          {},
+          {},
+          {},
+          {
+            "promptTokens": 610,
+            "completionTokens": 59,
+            "totalTokens": 1104,
+            "thoughtsTokens": 435,
+            "inputTokenSource": "gemini-countTokens"
+          },
+          {}
+        ],
+        "requestId": null,
+        "responseId": null,
+        "cacheHit": false,
+        "outputBudget": null,
+        "routeProvenance": null
+      },
+      {
+        "treatmentId": "camera-dolly-zoom",
+        "qaProfile": "catalog-still-camera-v1",
+        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/camera-dolly-zoom.png",
+        "contactSheetSha256": "8f462f5d4d973a21020d26148d1722b8b9af0f48df1e24444e4a55b4936183b7",
+        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
+        "reviewInputSha256": "048f2d117725f28f2055e26b28721e80d7d2a49a6e8b99d2786b35b059635f1d",
+        "retryCount": 0,
+        "mayAccept": false,
+        "verdict": "BLOCKED",
+        "passed": false,
+        "votes": [
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "PASS",
+            "note": "shows: subject remains centered with visible margins in all frames, no image edges or black borders are revealed, the transition between samples appears monotonic, and the 'Illustrative reconstruction' disclosure label is clearly visible and legible in the 90% column | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all required checks and completeness criteria for the camera-dolly-zoom treatment are satisfied.",
+            "requestId": null
+          }
+        ],
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": {
+          "provider": "gemini",
+          "model": "gemma-4-26b-a4b-it",
+          "requestedCapability": null,
+          "inferenceRole": "authoritative",
+          "parentTemporalProvenance": null,
+          "payloadArtifactHash": null,
+          "omniRoute": null,
+          "requestedModel": "gemma-4-26b-a4b-it",
+          "actualResolvedProvider": "gemini",
+          "actualResolvedModel": "gemma-4-26b-a4b-it",
+          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
+          "adapterContractVersion": "llm-client-v1",
+          "qualificationFingerprint": null,
+          "fallbackReason": null,
+          "candidateId": null,
+          "artifactHash": null,
+          "directBypassReason": null,
+          "thinking": false,
+          "inputTokenSource": "gemini-countTokens",
+          "promptSha256": "1c594a8a3765a086834cd84c2bdc0af818d136abf858c62954265b853d91aa3b",
+          "requestId": "",
+          "costUsd": 0,
+          "priced": true
+        },
+        "usage": [
+          {},
+          {},
+          {},
+          {},
+          {
+            "promptTokens": 613,
+            "completionTokens": 107,
+            "totalTokens": 2195,
+            "thoughtsTokens": 1475,
+            "inputTokenSource": "gemini-countTokens"
+          }
+        ],
+        "requestId": null,
+        "responseId": null,
+        "cacheHit": false,
+        "outputBudget": null,
+        "routeProvenance": null
+      },
+      {
+        "treatmentId": "tracked-annotation",
+        "qaProfile": "tracked-annotation-v1",
+        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/tracked-annotation.png",
+        "contactSheetSha256": "a90b5b82a01417b67b1c1a5708cb09914a254bdbf4daf46d25d0872b83763bb8",
+        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
+        "reviewInputSha256": "fd673631143a523e2731d4e86cf3e00c4403dbb34a7d1064d8a2657d6256baa9",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: subject remains centered with visible margins in all columns, no image edges or black borders are revealed, and the disclosure label 'pull-back-reveal / default' is visible and legible in the 90% column | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: all framing, border, and disclosure labeling requirements are satisfied.",
+        "note": "shows: ring, bracket, and label-follow cyan geometry hugging the pink moving square; labels 'Moving square' are anchored, legible, and match in the 90% column; spotlight variant successfully dims the background while maintaining subject clarity with no ghosting | checks: 1. PASS, 2. PASS, 3. PASS, 4. PASS, 5. PASS | verdict because: all tracking geometry, labeling, and spotlight luminance requirements are satisfied.",
         "votes": [
           {
             "model": "gemma-4-26b-a4b-it",
@@ -11808,13 +11400,13 @@
           {
             "model": "gemma-4-26b-a4b-it",
             "verdict": "PASS",
-            "note": "shows: subject remains centered with visible margins in all columns, no image edges or black borders are revealed, and the disclosure label 'pull-back-reveal / default' is visible and legible in the 90% column | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: all framing, border, and disclosure labeling requirements are satisfied.",
+            "note": "shows: ring, bracket, and label-follow cyan geometry hugging the pink moving square; labels 'Moving square' are anchored, legible, and match in the 90% column; spotlight variant successfully dims the background while maintaining subject clarity with no ghosting | checks: 1. PASS, 2. PASS, 3. PASS, 4. PASS, 5. PASS | verdict because: all tracking geometry, labeling, and spotlight luminance requirements are satisfied.",
             "requestId": null
           },
           {
             "model": "gemma-4-26b-a4b-it",
             "verdict": "PASS",
-            "note": "shows: subject stays centered with adequate margins throughout the zoom-out; no image edges or black borders are revealed; disclosure labels 'Synthetic source still' and 'pull-back-reveal / default' are present and legible in the 90% frame; checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: the treatment follows a smooth, monotonic pull-back progression without frame glitches or border reveals, and all required labeling is complete and legible.",
+            "note": "shows: ring, bracket, and label-follow geometry correctly hug the pink square; labels are anchored, legible, and in-frame; spotlight dims background area; no ghost copies present | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS, 5: PASS | verdict because: all geometric elements follow the target across all time steps, text is settled and legible in the 90% column, and the spotlight achieves the required luminance reduction.",
             "requestId": null
           }
         ],
@@ -11830,7 +11422,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11839,7 +11431,7 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "f9cce8f759395be9d97f43156fbb6b717de09bb1ff385b64ad3ed967898879ce",
+          "promptSha256": "6f1246d40f01b6a6bd1a664855990037df155f3af8098c6e2e09301de6950763",
           "requestId": "",
           "costUsd": 0,
           "priced": true
@@ -11849,17 +11441,17 @@
           {},
           {},
           {
-            "promptTokens": 574,
-            "completionTokens": 102,
-            "totalTokens": 1803,
-            "thoughtsTokens": 1127,
+            "promptTokens": 672,
+            "completionTokens": 114,
+            "totalTokens": 1891,
+            "thoughtsTokens": 1105,
             "inputTokenSource": "gemini-countTokens"
           },
           {
-            "promptTokens": 574,
-            "completionTokens": 109,
-            "totalTokens": 1602,
-            "thoughtsTokens": 919,
+            "promptTokens": 672,
+            "completionTokens": 119,
+            "totalTokens": 1712,
+            "thoughtsTokens": 921,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
@@ -11901,7 +11493,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11919,444 +11511,54 @@
         }
       },
       {
-        "treatmentId": "rack-focus",
-        "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/rack-focus.png",
-        "contactSheetSha256": "720add1ff5e9591e3696a751a991444e31673b6fd0d793ce6fb1d126bb944660",
-        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "138a48ffe0ff362ea1462c3b095f2dcc8ed47a8c12f6ded4017f4962b8cf069e",
-        "retryCount": 0,
-        "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: standard rack-focus transition from out-of-focus to in-focus with legible labels | checks: 1, 2, 3, 4 pass | verdict because: all constraints are met including clear label legibility at 90% and stable framing throughout.",
-        "votes": [
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "INVALID",
-            "note": null,
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: standard rack-focus transition from out-of-focus to in-focus with legible labels | checks: 1, 2, 3, 4 pass | verdict because: all constraints are met including clear label legibility at 90% and stable framing throughout.",
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: clear rack-focus transition from blur to sharp; all text labels present and readable at 90% | checks: checks 1, 2, 3, 4 pass | verdict because: The rack-focus effect is smooth, correctly framed, and all semantic labels are correctly placed and readable.",
-            "requestId": null
-          }
-        ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.1-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "ee7b46b570334165a0e52e564d7f63b3a425b5dacd5e95f5d2635c756cd4831d",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": [
-          {},
-          {
-            "promptTokens": 1394,
-            "completionTokens": 67,
-            "totalTokens": 1461,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1394,
-            "completionTokens": 73,
-            "totalTokens": 1467,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
-        ],
-        "requestId": null,
-        "responseId": null,
-        "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
-      },
-      {
-        "treatmentId": "camera-dolly-zoom",
-        "qaProfile": "catalog-still-camera-v1",
-        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/camera-dolly-zoom.png",
-        "contactSheetSha256": "8f462f5d4d973a21020d26148d1722b8b9af0f48df1e24444e4a55b4936183b7",
-        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "4e14ff505b8152d939649b0900eeb9a3c01fa018475dcc64b1afc0b8d77259e6",
-        "retryCount": 0,
-        "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: subject remains properly framed throughout the dolly-zoom effect; the disclosure label 'Illustrative reconstruction' and status 'Synthetic source still' are present and legible | checks: 1, 2, 3, 4 pass | verdict because: The dolly-zoom motion is smooth, the subject remains well-framed, and all mandatory labels are present and correctly rendered.",
-        "votes": [
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "INVALID",
-            "note": null,
-            "requestId": null
-          },
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "INVALID",
-            "note": null,
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: subject remains properly framed throughout the dolly-zoom effect; the disclosure label 'Illustrative reconstruction' and status 'Synthetic source still' are present and legible | checks: 1, 2, 3, 4 pass | verdict because: The dolly-zoom motion is smooth, the subject remains well-framed, and all mandatory labels are present and correctly rendered.",
-            "requestId": null
-          },
-          {
-            "model": "gemma-4-26b-a4b-it",
-            "verdict": "PASS",
-            "note": "shows: subject centered with sufficient margins in all frames, no visible borders or edges, smooth perspective shifts characteristic of a dolly zoom, and a clear 'Illustrative reconstruction' label | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all visible criteria for framing, border absence, motion, and disclosure are met.",
-            "requestId": null
-          }
-        ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.1-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "3c6b11629d23446366122afc27ddb45ed5cb4e7c7ccdceca3dc7744c59dbcd13",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": [
-          {},
-          {},
-          {
-            "promptTokens": 1397,
-            "completionTokens": 85,
-            "totalTokens": 1482,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 575,
-            "completionTokens": 82,
-            "totalTokens": 1348,
-            "thoughtsTokens": 691,
-            "inputTokenSource": "gemini-countTokens"
-          }
-        ],
-        "requestId": null,
-        "responseId": null,
-        "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
-      },
-      {
-        "treatmentId": "tracked-annotation",
-        "qaProfile": "tracked-annotation-v1",
-        "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/tracked-annotation.png",
-        "contactSheetSha256": "a90b5b82a01417b67b1c1a5708cb09914a254bdbf4daf46d25d0872b83763bb8",
-        "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "aa68c741f833b8a4f7c76e6fe7f00785bf7808fb05c08acb6246f9876f4cedb5",
-        "retryCount": 0,
-        "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: cyan ring, bracket, leader, label-follow, and spotlight variants tracking the pink square correctly across 10%, 50%, and 90% columns with complete labels and no clipping or ghosting | checks: check 1 passes, check 2 passes, check 3 passes, check 4 passes, check 5 passes | verdict because: all tracked annotation geometry correctly hugs the moving subject, labels remain readable and anchored, spotlight dims the outside correctly without ghost copies, and final states are complete",
-        "votes": [
-          {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: cyan ring, bracket, leader, label-follow, and spotlight variants tracking the pink square correctly across 10%, 50%, and 90% columns with complete labels and no clipping or ghosting | checks: check 1 passes, check 2 passes, check 3 passes, check 4 passes, check 5 passes | verdict because: all tracked annotation geometry correctly hugs the moving subject, labels remain readable and anchored, spotlight dims the outside correctly without ghost copies, and final states are complete",
-            "requestId": null
-          },
-          {
-            "model": "gemma-4-31b-it",
-            "verdict": "PASS",
-            "note": "shows: ring, bracket, label-follow, and spotlight variants across 10%, 50%, and 90% columns | checks: all pass | verdict because: the cyan geometry consistently hugs the moving subject across all variants, the 'Moving square' label remains anchored and readable throughout, and the spotlight correctly dims the background while keeping the subject clear with no ghosting.",
-            "requestId": null
-          },
-          {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "FAIL",
-            "note": "shows: the ring, bracket, leader, and label geometry sits below or at the lower-left of the cyan moving square across sampled frames rather than hugging it | checks: check 1 fails, checks 2, 3, 4, 5 pass | verdict because: the annotation geometry does not correctly hug the moving square across sampled frames",
-            "requestId": null
-          }
-        ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "3173e73bbe26d51af6c0f5d7e756c26ea5d54196e242a72f7ff66e5ced4d98b8",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
-        "usage": [
-          {
-            "promptTokens": 1492,
-            "completionTokens": 115,
-            "totalTokens": 1607,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 634,
-            "completionTokens": 87,
-            "totalTokens": 1517,
-            "thoughtsTokens": 796,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1492,
-            "completionTokens": 82,
-            "totalTokens": 1574,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
-        ],
-        "requestId": null,
-        "responseId": null,
-        "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
-      },
-      {
         "treatmentId": "still-motion",
         "qaProfile": "still-motion-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/still-motion.png",
         "contactSheetSha256": "2c690287b61317ed2a8a2dd21d530a52741bc9d1f8aaf11702bfc637244a0a3e",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "d53eb69a0907e4be07af2dc064bb49259a0a51b3d0a8cd76abb0c0770cdce893",
+        "reviewInputSha256": "a36d028b7682c4f6f451012f7b011f0fb6786b27b36429c21dbbb61ffdd84117",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: all rows (push-in, pull-out, pan, parallax, legacy-baseline) display proper subject containment and motion across 10%, 50%, and 90% columns without edge/background reveals or border color issues | checks: checks 1, 2, 3, and 4 pass | verdict because: all visible evidence conforms to the still-motion-v1 QA profile requirements across all sampled frames.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all rows (push-in, pull-out, pan, parallax, legacy-baseline) display proper subject containment and motion across 10%, 50%, and 90% columns without edge/background reveals or border color issues | checks: checks 1, 2, 3, and 4 pass | verdict because: all visible evidence conforms to the still-motion-v1 QA profile requirements across all sampled frames.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: all rows (push-in, pull-out, pan, parallax, legacy-baseline) display proper framing across 10%, 50%, and 90% columns with no edges or page backgrounds revealed, subjects remain fully inside the frame, text and contrast are correct in the final state | checks: 1, 2, 3, 4 pass | verdict because: all visual criteria for the still-motion-v1 QA profile are successfully met without any discernible glitches or clipping.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.5-flash-lite",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-31b-it",
             "verdict": "PASS",
-            "note": "shows: all rows (push-in, pull-out, pan, parallax, legacy-baseline) display proper framing, clear text 'FIXTURE 1' and tags, subjects remain inside the frame, no edges or page backgrounds revealed, and correct motion without source-border color | checks: 1, 2, 3, 4 pass | verdict because: all specified QA checks are fully satisfied across all variants and columns.",
+            "note": "shows: push-in, pull-out, pan, parallax, and legacy-baseline variants with consistent 'FIXTURE 1' text and centered subjects | checks: 1, 2, 3, 4 all pass | verdict because: no image edges are revealed, the subject remains framed, and the parallax variant demonstrates clear foreground/background separation.",
             "requestId": null
           }
         ],
-        "majority": "PASS",
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
         "authoredBy": {
           "provider": "gemini",
-          "model": "gemini-3.5-flash-lite",
+          "model": "gemma-4-31b-it",
           "requestedCapability": null,
           "inferenceRole": "authoritative",
           "parentTemporalProvenance": null,
@@ -12364,8 +11566,8 @@
           "omniRoute": null,
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "actualResolvedModel": "gemma-4-31b-it",
+          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -12374,88 +11576,29 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "05fe38e944264d4937c0c93b14320c5c3cc75e37278df021455e2c27873efbd2",
+          "promptSha256": "94be5053dcfcf947a062dfd14accdc764cb6b8463883be4bbc438d33fd18bb5c",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": [
+          {},
+          {},
+          {},
+          {},
           {
-            "promptTokens": 1409,
-            "completionTokens": 110,
-            "totalTokens": 1519,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1409,
-            "completionTokens": 123,
-            "totalTokens": 1532,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1409,
-            "completionTokens": 108,
-            "totalTokens": 1517,
-            "thoughtsTokens": 0,
+            "promptTokens": 617,
+            "completionTokens": 83,
+            "totalTokens": 1405,
+            "thoughtsTokens": 705,
             "inputTokenSource": "gemini-countTokens"
           }
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.5-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       },
       {
         "treatmentId": "atmosphere",
@@ -12463,135 +11606,59 @@
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/atmosphere.png",
         "contactSheetSha256": "ea4473131953243da42f293e57c1cd9aeeb8c625d3ada5cf707e7ba0fe5ae1e6",
         "qaProfileSha256": "bbaa5bb5b34692eb16473bb1f1b0d178814a71bd3f33554ec634c812f2eccbac",
-        "reviewInputSha256": "59517ecbe280f3c20224ba718cc8e2b7dff6e52e2820a23eb958a19db92d015f",
+        "reviewInputSha256": "d7015fc45f5349bd686985a51efdda6972346140d17e1cca3e8abde6954dd6e9",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: consistent atmospheric layer application across all columns with text and evidence card elements unaffected | checks: 1, 2, 3 pass | verdict because: atmospheric effects are correctly layered beneath text and UI elements, text remains legible at the 90% state, and the color grade does not bleed into the UI components.",
+        "verdict": "BLOCKED",
+        "passed": false,
         "votes": [
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: consistent atmospheric layer application across all columns with text and evidence card elements unaffected | checks: 1, 2, 3 pass | verdict because: atmospheric effects are correctly layered beneath text and UI elements, text remains legible at the 90% state, and the color grade does not bleed into the UI components.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: consistent atmospheric layering and text clarity across 10%, 50%, and 90% frames | checks: checks 1, 2, 3 pass | verdict because: all atmospheric effects remain correctly layered behind text and UI elements, text remains legible throughout, and the treatment successfully isolates the effect to the media background without affecting foreground labels or fixture cards.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           },
           {
-            "model": "gemini-3.1-flash-lite",
-            "verdict": "PASS",
-            "note": "shows: atmosphere effect applied as a subtle layer beneath the text and evidence graphic; checks: 1, 2, 3 pass; verdict because: The atmosphere treatment is correctly layered behind the text and evidence elements, exhibits no clipping or glitches, and maintains full legibility and color integrity at the final state.",
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
+            "requestId": null
+          },
+          {
+            "model": "gemma-4-26b-a4b-it",
+            "verdict": "INVALID",
+            "note": null,
             "requestId": null
           }
         ],
-        "majority": "PASS",
-        "authoredBy": {
-          "provider": "gemini",
-          "model": "gemini-3.1-flash-lite",
-          "requestedCapability": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "payloadArtifactHash": null,
-          "omniRoute": null,
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "directBypassReason": null,
-          "thinking": false,
-          "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "f5a7ee5e16df2c2ea5b1cfa8fde4c40ae257d18828cb681a4b91a1dff76cbe1a",
-          "requestId": "",
-          "costUsd": 0,
-          "priced": true
-        },
+        "majority": null,
+        "errorClass": "unknown",
+        "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts",
+        "authoredBy": null,
         "usage": [
-          {
-            "promptTokens": 1377,
-            "completionTokens": 75,
-            "totalTokens": 1452,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1377,
-            "completionTokens": 85,
-            "totalTokens": 1462,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          },
-          {
-            "promptTokens": 1377,
-            "completionTokens": 72,
-            "totalTokens": 1449,
-            "thoughtsTokens": 0,
-            "inputTokenSource": "gemini-countTokens"
-          }
+          {},
+          {},
+          {},
+          {},
+          {}
         ],
         "requestId": null,
         "responseId": null,
         "cacheHit": false,
-        "outputBudget": {
-          "schemaVersion": 1,
-          "requestedOutputTokens": 4000,
-          "providerMaxOutputTokens": 8192,
-          "providerOutputTokens": 5400,
-          "dispatchOutputTokens": 5400,
-          "reservedOutputTokens": 5400,
-          "reservedHeadroomTokens": 1400,
-          "headroomRatio": 0.35,
-          "minimumHeadroomRatio": 0.35,
-          "inputTokens": 0,
-          "provider": "gemini",
-          "model": "gemma-4-26b-a4b-it",
-          "requestId": null,
-          "reservationControl": "maxOutputTokens",
-          "reservationSupported": true,
-          "capacitySource": "caller-authoritative",
-          "capacityVerified": true,
-          "admitted": true,
-          "failure": null
-        },
-        "routeProvenance": {
-          "schemaVersion": 1,
-          "taskName": "semantic-frame-review",
-          "requestedCapability": null,
-          "omniRoute": null,
-          "routeId": "gemini/gemma-4-26b-a4b-it",
-          "requestedProvider": "gemini",
-          "requestedModel": "gemma-4-26b-a4b-it",
-          "adapterContractVersion": "llm-client-v1",
-          "qualificationFingerprint": null,
-          "fallbackReason": null,
-          "candidateId": null,
-          "artifactHash": null,
-          "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
-          "allowedProviderProjectKeyBuckets": [],
-          "allowedProviderProjectKeyBucketsDigest": null,
-          "providerMaxOutputTokens": 8192,
-          "providerMaxOutputTokensSource": "routing-config",
-          "providerContextWindow": null,
-          "rotationOwner": null,
-          "directBypassReason": null,
-          "inferenceRole": "authoritative",
-          "parentTemporalProvenance": null,
-          "dispatchSeal": null,
-          "verifierExclusions": null,
-          "reviewUnits": [],
-          "actualResolvedProvider": "gemini",
-          "actualResolvedModel": "gemini-3.1-flash-lite"
-        }
+        "outputBudget": null,
+        "routeProvenance": null
       }
     ]
   },
@@ -13608,32 +12675,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 76.76189902162388,
-            "lumaVariance": 1925.0296474260133,
-            "backgroundDistance": 113.57865226337069,
+            "lumaMean": 76.75968958180954,
+            "lumaVariance": 1925.0501941653351,
+            "backgroundDistance": 113.58138631686764,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.12264150943396226
           },
           {
-            "lumaMean": 48.57367323918374,
-            "lumaVariance": 2188.045211246572,
-            "backgroundDistance": 120.30528549384809,
+            "lumaMean": 48.59583761111541,
+            "lumaVariance": 2187.1876534837324,
+            "backgroundDistance": 120.27287808643996,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.918800539083558
+            "edgeRevealFraction": 0.9186320754716981
           },
           {
-            "lumaMean": 48.57366171603559,
-            "lumaVariance": 2188.0452429824345,
-            "backgroundDistance": 120.30529063788101,
+            "lumaMean": 48.59582608796726,
+            "lumaVariance": 2187.187685726882,
+            "backgroundDistance": 120.27288323047289,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.918800539083558
+            "edgeRevealFraction": 0.9186320754716981
           }
         ],
-        "motionMad": 33.38572273662552,
+        "motionMad": 33.347968106995886,
         "determinismPsnr": [
-          52.66184332099825,
-          51.65504220737027,
-          51.65504220737027
+          99,
+          99,
+          99
         ],
         "sourceBorder": [
           {
@@ -13857,9 +12924,9 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 43.26395984418265,
-            "lumaVariance": 1468.8218590890626,
-            "backgroundDistance": 119.65219650198695,
+            "lumaMean": 43.25578756794151,
+            "lumaVariance": 1469.015215558158,
+            "backgroundDistance": 119.63574331270333,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
@@ -13878,9 +12945,9 @@
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 29.934279835390946,
+        "motionMad": 29.933881172839506,
         "determinismPsnr": [
-          62.12558984083951,
+          99,
           99,
           99
         ],
@@ -17132,25 +16199,25 @@
             "edgeRevealFraction": 0.33962264150943394
           },
           {
-            "lumaMean": 53.48459060494216,
-            "lumaVariance": 788.560145398785,
-            "backgroundDistance": 112.4570936214216,
+            "lumaMean": 53.48519411265822,
+            "lumaVariance": 788.6095677551397,
+            "backgroundDistance": 112.45702674899347,
             "subjectPixels": 497,
             "edgeRevealFraction": 0.33962264150943394
           },
           {
-            "lumaMean": 53.57620194907793,
-            "lumaVariance": 803.315739868124,
-            "backgroundDistance": 112.44943672841774,
+            "lumaMean": 53.5752204120407,
+            "lumaVariance": 803.3355944229917,
+            "backgroundDistance": 112.4495061728621,
             "subjectPixels": 474,
             "edgeRevealFraction": 0.33962264150943394
           }
         ],
-        "motionMad": 9.852546296296296,
+        "motionMad": 9.852543724279835,
         "determinismPsnr": [
           99,
-          64.9690285090553,
-          56.15679253040036
+          99,
+          99
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -17662,25 +16729,25 @@
             "edgeRevealFraction": 0.2944743935309973
           },
           {
-            "lumaMean": 76.73154429165264,
-            "lumaVariance": 1062.531882912393,
-            "backgroundDistance": 104.5814763374535,
-            "subjectPixels": 1029,
+            "lumaMean": 76.72899220214697,
+            "lumaVariance": 1062.91124904444,
+            "backgroundDistance": 104.5957278806631,
+            "subjectPixels": 1030,
             "edgeRevealFraction": 0.2944743935309973
           },
           {
-            "lumaMean": 76.82203889504693,
-            "lumaVariance": 1071.9144256830723,
-            "backgroundDistance": 104.58946244856352,
-            "subjectPixels": 1029,
+            "lumaMean": 76.8207909691211,
+            "lumaVariance": 1072.5138402339355,
+            "backgroundDistance": 104.60189557613491,
+            "subjectPixels": 1030,
             "edgeRevealFraction": 0.2944743935309973
           }
         ],
-        "motionMad": 27.433171296296297,
+        "motionMad": 27.423413065843622,
         "determinismPsnr": [
           99,
-          53.72486261031381,
-          51.93629518605381
+          99,
+          99
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -26910,32 +25977,116 @@
       }
     },
     {
+      "treatmentId": "callout",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
       "treatmentId": "chart",
       "kind": "s27",
-      "verdict": "FAIL",
-      "errorClass": null,
-      "reason": "shows: bar chart shows premature value label '10 kg' on bar A in 10% column before bar B appears; line chart shows line present from 10%; donut shows complete states; stacked-bar shows complete states | checks: checks 1, 2, 3 pass; check 4 fails | verdict because: bar value label appears before the corresponding sequence is fully revealed."
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
     },
     {
-      "treatmentId": "stat-callout",
+      "treatmentId": "comparison",
       "kind": "s27",
-      "verdict": "FAIL",
-      "errorClass": null,
-      "reason": "shows: stat-callout/date 50% frame displays 'OCT 2, 192' instead of the intended final value | checks: 2 fails | verdict because: The date value in the 50% frame is incomplete/truncated, failing the completeness progression rule."
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
     },
     {
-      "treatmentId": "map-route",
+      "treatmentId": "diagram",
       "kind": "s27",
-      "verdict": "FAIL",
-      "errorClass": null,
-      "reason": "shows: Map attribution visible, Cape Town route shown with growing yellow route line from 10% to 90%, but land and water features are missing as the map canvas only shows white road vectors on a dark background | checks: passes 1, 2, 4; fails 3 | verdict because: The map canvas lacks clearly rendered land and water features, showing only road overlays on a dark background."
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "map-locator",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
     },
     {
       "treatmentId": "map-choropleth",
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: map canvas with roads and land masses, fixture measure card fading in across 10%, 50%, and 90% frames, but missing distinct choropleth region-fill colors on the map | checks: passes 1, 2, 3, 5; fails 6 | verdict because: the choropleth variant fails to visibly shade the named countries with distinct region-fill colours as required by check 6."
+      "reason": "shows: legend with country names and values (South Africa, Zimbabwe, Namibia, Lesotho) in the 50% and 90% frames, but the map landmass remains a uniform dark color without any regional shading | checks: 1, 2, 3, 5, 7 pass; 6 fails; 4, 8, 9 are N/A | verdict because: the choropleth shading is completely missing from the map despite being defined in the legend."
+    },
+    {
+      "treatmentId": "object-3d",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "camera-rig-depth-stack",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "parallax-zoom",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "parallax-unzoom",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "push-in",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "pull-back-reveal",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "rack-focus",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "camera-dolly-zoom",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "still-motion",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
+    },
+    {
+      "treatmentId": "atmosphere",
+      "kind": "s27",
+      "verdict": "BLOCKED",
+      "errorClass": "unknown",
+      "reason": "fewer than two valid independent semantic-frame verdicts after two replacement attempts"
     }
   ]
 }
