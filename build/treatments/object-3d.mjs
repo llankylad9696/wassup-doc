@@ -200,10 +200,15 @@ function smoothstep(value) { const t = clamp(value, 0, 1); return t * t * (3 - 2
 
 /** Pure camera contract used by the browser scene and by deterministic unit tests. */
 export function cameraForProgress({ variant = "turntable", progress = 0, radius = 1, params = {} } = {}) {
-  if (!finite(progress) || progress < 0 || progress > 1) throw new RangeError("camera progress must be finite and between 0 and 1");
-  if (!finite(radius) || radius <= 0 || radius > 1_000_000) throw new RangeError("camera radius must be positive, finite, and at most 1000000");
   const cameraParams = validateParams({ variant, ...params });
   if (!cameraParams.valid) throw new RangeError(`invalid camera parameters: ${cameraParams.errors.join("; ")}`);
+  return cameraPoseForProgress({ variant, progress, radius, params });
+}
+
+// Pure pose maths, inlined into the browser page: it may use only finite/clamp/smoothstep (defined in the page script).
+export function cameraPoseForProgress({ variant = "turntable", progress = 0, radius = 1, params = {} } = {}) {
+  if (!finite(progress) || progress < 0 || progress > 1) throw new RangeError("camera progress must be finite and between 0 and 1");
+  if (!finite(radius) || radius <= 0 || radius > 1_000_000) throw new RangeError("camera radius must be positive, finite, and at most 1000000");
   const p = progress;
   const r = radius;
   const elevation = (params.elevationDegrees ?? 12) * Math.PI / 180;
@@ -270,7 +275,7 @@ const CONFIG = ${jsonForScript(sceneConfig)};
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
-const cameraForProgress = ${cameraForProgress.toString()};
+const cameraForProgress = ${cameraPoseForProgress.toString()};
 const root = document.querySelector('.tr-object-3d[data-beat="${esc(id)}"]');
 const canvas = root?.querySelector('[data-object3d-canvas]');
 const loading = root?.querySelector('[data-object3d-loading]');
