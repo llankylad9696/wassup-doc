@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "hyperframesVersion": "0.8.67",
+  "registryHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "producerHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "engineCommit": "0000000000000000000000000000000000000000",
+  "render": {
+    "elapsedSeconds": 3.2,
+    "outputFile": "recorded-gpu-render.mp4",
+    "bytes": 128,
+    "gpu": true,
+    "fps": 2,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "itemCount": 1,
+  "contactSheets": 1,
+  "results": [
+    {"id":"recorded-render-probe","rendered":true}
+  ],
+  "createdAt": "2026-10-02T12:05:00.000Z"
+}

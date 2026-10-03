@@ -3,10 +3,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { loadTreatmentRegistry, loadTreatmentRenderer, renderTreatmentFragment, stageTreatmentFragmentAssets } from "./lib/treatment_registry.mjs";
+import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
@@ -141,6 +142,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   write(path.join(PROTO_ROOT, foregroundRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><circle cx="970" cy="480" r="128" fill="#f2a900" stroke="#e7f2f5" stroke-width="10"/><rect x="1040" y="365" width="330" height="250" rx="42" fill="#496b7d" stroke="#e7f2f5" stroke-width="8"/></svg>`);
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
+  const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
   const rows = [], css = [], timelines = [], clips = [];
   for (const [index, item] of approved.items.entries()) {
@@ -169,7 +171,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   const total = approved.items.length * DURATION;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   write(path.join(PROJECT, "index.html"), html);
-  return { rows, total };
+  return { rows, total, registryHash };
 }
 
 function extractFrame(video, time, out) {
@@ -201,7 +203,8 @@ export async function buildAndRenderCatalogAdoptedFixture() {
     const nonBlankFloor = row.id === "swiss-grid" ? 4.5 : 5;
     results.push({ ...row, sampleTimeSec: time, lumaVariance: Number(variance.toFixed(2)), nonBlankFloor, contactSheet: path.relative(ROOT, contact).replaceAll("\\", "/"), contactSha256: sha(fs.readFileSync(contact)), contactBytes: stat.size, rendered: variance >= nonBlankFloor && stat.size < 180_000 });
   }
-  const summary = { schemaVersion: 1, status: results.length === 46 && results.every(row => row.rendered) ? "passed" : "failed", hyperframesVersion: "0.8.67", render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, results, createdAt: new Date().toISOString() };
+  const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
+  const summary = { schemaVersion: 1, status: results.length === 46 && results.every(row => row.rendered) ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: ${results.filter(row => !row.rendered).map(row => row.id).join(", ")}`);
   return summary;

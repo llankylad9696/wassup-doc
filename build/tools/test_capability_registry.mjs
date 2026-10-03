@@ -107,7 +107,9 @@ for (const row of configured.treatments) {
   assert.deepEqual(row.fallbackTreatmentIds, [], row.id);
   assert.equal(row.status, row.enabledByDefault ? "enabled" : "blocked", row.id + " preserves legacy enablement");
 }
-assert.deepEqual(configured.treatments.find(row => row.id === "chart").requiredDataKinds, ["numeric-series"]);
+for (const treatmentId of ["chart", "count-up"]) {
+  assert.deepEqual(configured.treatments.find(row => row.id === treatmentId).requiredDataKinds, ["numeric-series"], `${treatmentId} declares its typed data requirement`);
+}
 const object3d = configured.treatments.find(row => row.id === "object-3d");
 assert.equal(object3d.enabledByDefault, false);
 assert.equal(object3d.status, "blocked");

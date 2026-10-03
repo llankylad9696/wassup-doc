@@ -9,7 +9,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
@@ -28,7 +28,7 @@ import {
   stageTreatmentVendors,
   treatmentVendorHead,
 } from "./lib/treatment_registry.mjs";
-import { validateTreatmentQualification } from "./lib/capability_registry.mjs";
+import { computeRegistryHash, validateTreatmentQualification } from "./lib/capability_registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
@@ -135,6 +135,10 @@ function recordHyperframesDoctor() {
     throw Object.assign(new Error(`HyperFrames doctor required checks failed: ${requiredFailures.map(check => `${check.name}: ${check.detail}`).join("; ")}`), { classification: "missing_dependency", doctor: record });
   }
   return record;
+}
+
+function currentEngineCommit() {
+  return execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
 }
 
 function hyperframesRender(outputFile, {fps = PROJECT_FPS} = {}) {
@@ -531,6 +535,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   const video = makeSyntheticVideo({buildOnly});
   const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
+  const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline && !item.componentFixture).map(item => item.treatmentId))]) {
     const treatment = registry.treatments.find(row => row.id === id);
@@ -586,7 +591,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   const html = `<!doctype html><html><head><meta charset="utf-8">${buildOnly ? "" : treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   fs.writeFileSync(path.join(COMPOSITION_DIR, "index.html"), html);
   fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest.json"), `${JSON.stringify({ schemaVersion: 1, fps: PROJECT_FPS, width: 1920, height: 1080, durationSec: total, cases: cases.map(({ params: _params, media: _media, ...row }) => row) }, null, 2)}\n`);
-  return { cases, total, trackingCacheHit: video.cacheHit };
+  return { cases, total, trackingCacheHit: video.cacheHit, registryHash };
 }
 
 export async function probeFixtureMapInitialization() {
@@ -1190,6 +1195,11 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const allPassed = pixelChecksPassed && s27.status === "passed" && Object.values(treatmentPassed).every(Boolean);
   const summary = {
     schemaVersion: 5,
+    fixtureId: "treatment-fixture-v5",
+    fixtureManifestHash: sha256(path.join(FIXTURE_ROOT, "fixture-manifest.json")),
+    registryHash: built.registryHash,
+    producerHash: sha256(fileURLToPath(import.meta.url)),
+    engineCommit: currentEngineCommit(),
     status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
     pixelOnly,
     fast,

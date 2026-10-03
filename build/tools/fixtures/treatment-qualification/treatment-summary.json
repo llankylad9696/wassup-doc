@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 5,
+  "status": "failed",
+  "pixelOnly": false,
+  "fixtureId": "w313-recorded-treatment-fixture-v1",
+  "fixtureManifestHash": "7777777777777777777777777777777777777777777777777777777777777777",
+  "registryHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "producerHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "engineCommit": "0000000000000000000000000000000000000000",
+  "generatedAt": "2026-10-02T12:00:00.000Z",
+  "pixelTreatmentPassed": {
+    "object-3d": true,
+    "map-route": true,
+    "chart": true,
+    "count-up": true,
+    "tracked-annotation": true,
+    "comparison": true,
+    "still-motion": false
+  },
+  "treatmentPassed": {
+    "object-3d": true,
+    "map-route": true,
+    "chart": true,
+    "count-up": true,
+    "tracked-annotation": true,
+    "comparison": true,
+    "still-motion": false
+  },
+  "s27": {
+    "status": "failed",
+    "rows": [
+      {"treatmentId":"object-3d","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"map-route","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"chart","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"count-up","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"tracked-annotation","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"comparison","verdict":"PASS","passed":true,"note":"Recorded visual review pass."},
+      {"treatmentId":"still-motion","verdict":"FAIL","passed":false,"note":"Recorded visual review failure."}
+    ]
+  },
+  "results": [
+    {"treatmentId":"object-3d","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"map-route","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"chart","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"count-up","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"tracked-annotation","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"comparison","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":true,"frame50":true,"frame90":true},"passed":true},
+    {"treatmentId":"still-motion","variant":"representative","samples":["10%","50%","90%"],"checks":{"frame10":false,"frame50":true,"frame90":true},"passed":false}
+  ],
+  "peakMemoryBytes": null
+}
