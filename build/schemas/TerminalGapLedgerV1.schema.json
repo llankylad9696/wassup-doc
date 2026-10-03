@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalGapLedgerV1.schema.json",
+  "title": "TerminalGapLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "rows"],
+  "properties": {"schemaVersion": {"const": "TerminalGapLedgerV1"}, "rows": {"type": "array", "items": {"$ref": "#/$defs/gap"}}},
+  "$defs": {
+    "receipt": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "requestId", "budgetReservationId", "decisionHash"], "properties": {"provider": {"const": "claude-local"}, "model": {"const": "claude-opus-5-5"}, "requestId": {"type": "string", "minLength": 1}, "budgetReservationId": {"type": "string", "minLength": 1}, "decisionHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+    "gap": {"type": "object", "additionalProperties": false, "required": ["schemaVersion", "gapId", "originalRequirement", "completedVariants", "providersTried", "rejectionReasons", "protectedContext", "allowableWidening", "opusDecisionReceipt", "terminalCode"], "properties": {"schemaVersion": {"const": "GapResolutionV1"}, "gapId": {"type": "string", "minLength": 1}, "originalRequirement": {"type": "object", "minProperties": 1}, "completedVariants": {"type": "array", "items": {"type": "object", "minProperties": 1}}, "providersTried": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "rejectionReasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "reason"], "properties": {"code": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}}}}, "protectedContext": {"type": "object", "minProperties": 1}, "allowableWidening": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "opusDecisionReceipt": {"$ref": "#/$defs/receipt"}, "terminalCode": {"enum": ["NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "RESIDUAL_BLOCKED"]}, "selectedCandidateId": {"type": "string", "minLength": 1}, "selectedFallbackId": {"type": "string", "minLength": 1}, "selectedGeneratedResidualId": {"type": "string", "minLength": 1}}}
+  }
+}

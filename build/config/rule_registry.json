@@ -1612,6 +1612,16 @@
       "configTier": "HARDCODED"
     },
     {
+      "id": "p08-gap-resolution-is-bounded-and-opus-owned",
+      "statement": "P08 may widen only current affected gaps through enumerated protected-context-preserving query steps; Opus selects only listed provider results or qualified residuals, and outages pause at a receipt without fabricating evidence or action.",
+      "source": "plan/orders/W270/SCHEMATICS/W300.astra.md: P08 bounded widening, terminal receipts, and Opus outage pause.",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/p08_gap_resolution.mjs", "symbol": "resolveGaps"},
+        {"kind": "test", "file": "build/tools/test_p08_gap_resolution.mjs", "symbol": "P08 bounded gap resolution tests passed"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-maintenance-policy",
       "statement": "build/config/maintenance_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/maintenance_policy.json: \"schemaVersion\": 1,",

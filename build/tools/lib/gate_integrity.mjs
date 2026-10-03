@@ -801,6 +801,11 @@ export const GATE_FILES_AUTO = [
   // P07a makes the production editorial allocation over bounded, current inventory options.
   "build/tools/p07_base_allocation.mjs",
   "build/tools/test_p07_base_allocation.mjs",
+  // P08 resolves only current gaps through protected-context-preserving widening and Opus receipts.
+  "build/schemas/GapResolutionV1.schema.json",
+  "build/schemas/TerminalGapLedgerV1.schema.json",
+  "build/tools/p08_gap_resolution.mjs",
+  "build/tools/test_p08_gap_resolution.mjs",
   // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
   // deterministic policy and direct proofs together so their schema and checks cannot drift apart.
   "build/schemas/OverlayResolutionV1.schema.json",

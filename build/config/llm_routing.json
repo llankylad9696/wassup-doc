@@ -472,6 +472,14 @@
       "mayAccept": false,
       "onUnavailable": "PAUSE_CHECKPOINT"
     },
+    "p08-gap-resolution": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 3000,
+      "reasoningEffort": "medium",
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT"
+    },
     "creative-media-plan-intent-draft": {
       "provider": "claude-local",
       "model": "claude-opus-5-5",

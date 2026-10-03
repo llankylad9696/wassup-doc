@@ -1,0 +1,197 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+import {widenQueryVariant, validateQueryVariant} from "./lib/query_builder.mjs";
+import {APPROVED_WIDENING_STEPS} from "./lib/query_builders/shared.mjs";
+import {loadProviderContract} from "./lib/provider_contracts.mjs";
+
+const TASK = "p08-gap-resolution";
+const PROVIDER = "claude-local";
+const MODEL = "claude-opus-5-5";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const GAP_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/GapResolutionV1.schema.json"), "utf8"));
+const TERMINAL_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/TerminalGapLedgerV1.schema.json"), "utf8"));
+const hash = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const text = value => typeof value === "string" && value.trim().length > 0;
+const stable = value => Array.isArray(value) ? `[${value.map(stable).join(",")}]` : isObject(value) ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}` : JSON.stringify(value);
+const parseJson = value => {
+  if (isObject(value) && typeof value.text === "string") return JSON.parse(value.text);
+  if (typeof value === "string") return JSON.parse(value);
+  return value;
+};
+
+function gapShapeErrors(gap) {
+  if (!isObject(gap)) return ["gap must be an object"];
+  const keys = ["gapId", "originalRequirement", "completedVariants", "providersTried", "rejectionReasons", "protectedContext", "allowableWidening"];
+  const errors = [];
+  if (Object.keys(gap).some(key => !keys.includes(key)) || keys.some(key => !Object.hasOwn(gap, key))) errors.push("gap has missing or additional fields");
+  if (!text(gap.gapId)) errors.push("gapId must be a nonempty string");
+  if (!isObject(gap.originalRequirement) || !text(gap.originalRequirement.requirementId ?? gap.originalRequirement.id)) errors.push("originalRequirement must be a current typed requirement");
+  if (!Array.isArray(gap.completedVariants) || gap.completedVariants.some(row => !validateQueryVariant(row).ok)) errors.push("completedVariants must contain valid QueryVariantV1 rows");
+  if (!Array.isArray(gap.providersTried) || gap.providersTried.some(id => !text(id)) || new Set(gap.providersTried).size !== gap.providersTried.length) errors.push("providersTried must be unique provider IDs");
+  if (!Array.isArray(gap.rejectionReasons) || gap.rejectionReasons.some(row => !isObject(row) || !text(row.code) || !text(row.reason))) errors.push("rejectionReasons must contain typed codes and reasons");
+  if (!isObject(gap.protectedContext)) errors.push("protectedContext is required");
+  if (!Array.isArray(gap.allowableWidening) || gap.allowableWidening.some(step => !text(step))) errors.push("allowableWidening must be an array of steps");
+  return errors;
+}
+
+function assertCurrentGap(gap, frontier) {
+  const errors = gapShapeErrors(gap);
+  if (errors.length) throw new TypeError(`invalid P08 gap: ${errors.join("; ")}`);
+  const requirementId = gap.originalRequirement.requirementId ?? gap.originalRequirement.id;
+  const current = frontier?.requirements instanceof Map ? frontier.requirements.get(requirementId) : frontier?.requirements?.[requirementId];
+  if (!current || stable(current) !== stable(gap.originalRequirement)) throw Object.assign(new Error(`gap ${gap.gapId} has stale or missing requirement lineage`), {code: "STALE_CHECKPOINT"});
+  for (const variant of gap.completedVariants) {
+    if (variant.requirementId !== requirementId || stable(variant.protectedContext) !== stable(gap.protectedContext)) throw Object.assign(new Error(`gap ${gap.gapId} completed variant lineage is stale`), {code: "STALE_CHECKPOINT"});
+  }
+  return requirementId;
+}
+
+function reserveBudget(budget, policy) {
+  if (typeof budget?.reserve === "function") {
+    const result = budget.reserve({task: TASK, provider: PROVIDER, model: MODEL, estimatedUsd: Number(policy.estimatedUsd)});
+    if (!result || result.ok !== true || !text(result.reservationId)) throw Object.assign(new Error("Opus gap-resolution quota is exhausted"), {code: "QUOTA_EXHAUSTED", action: "DEFER"});
+    return result.reservationId;
+  }
+  if (!text(budget?.reservationId) || !Number.isFinite(Number(budget?.remainingUsd)) || Number(budget.remainingUsd) < Number(policy.estimatedUsd))
+    throw Object.assign(new Error("Opus gap-resolution quota is exhausted"), {code: "QUOTA_EXHAUSTED", action: "DEFER"});
+  return budget.reservationId;
+}
+
+function validateChoice(choice, options, gap, policy) {
+  if (!isObject(choice) || !["candidateId", "terminalCode", "fallbackId", "generatedResidualId"].some(key => Object.hasOwn(choice, key))) throw new TypeError("Opus returned no bounded choice");
+  const selected = [choice.candidateId, choice.fallbackId, choice.generatedResidualId].filter(text);
+  if (selected.length > 1) throw new TypeError("Opus choice must select only one option");
+  if (text(choice.candidateId) && !options.includes(choice.candidateId)) throw new TypeError("Opus selected a candidate outside the completed provider variants");
+  if (text(choice.fallbackId) && !policy.qualifiedFallbackIds?.includes(choice.fallbackId)) throw new TypeError("Opus selected a fallback not qualified by policy");
+  if (text(choice.generatedResidualId)) {
+    const allowed = new Set(policy.generatedResidualIds || []);
+    const requirement = gap.originalRequirement;
+    const prohibited = requirement.evidenceRequired === true || requirement.actionRequired === true || requirement.namedEntityRequired === true;
+    if (prohibited || !allowed.has(choice.generatedResidualId)) throw new TypeError("gap residual is not eligible for policy-qualified generation");
+  }
+  const terminalCode = choice.terminalCode ?? (selected.length ? "RESOLVED" : null);
+  if (!terminalCode || !["RESOLVED", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "RESIDUAL_BLOCKED"].includes(terminalCode)) throw new TypeError("Opus choice requires an enumerated terminalCode");
+  if (terminalCode === "RESOLVED" && selected.length !== 1) throw new TypeError("RESOLVED requires exactly one enumerated option");
+  if (terminalCode !== "RESOLVED" && selected.length) throw new TypeError("terminal gap cannot also select an option");
+  if (terminalCode === "RESIDUAL_BLOCKED" && (!gap.originalRequirement.evidenceRequired && !gap.originalRequirement.actionRequired && !gap.originalRequirement.namedEntityRequired)) throw new TypeError("RESIDUAL_BLOCKED is only valid for evidence, action, or named-entity gaps");
+  return {candidateId: choice.candidateId ?? null, fallbackId: choice.fallbackId ?? null, generatedResidualId: choice.generatedResidualId ?? null, terminalCode};
+}
+
+export function validateGapResolution(value, context = {}) {
+  const errors = validateJsonSchema(value, GAP_SCHEMA);
+  if (!Array.isArray(value?.completedVariants) || value.completedVariants.some(row => !validateQueryVariant(row).ok)) errors.push("completedVariants contains an invalid query variant");
+  if (context.gap) {
+    if (stable(value.originalRequirement) !== stable(context.gap.originalRequirement)) errors.push("originalRequirement differs from current gap");
+    if (stable(value.protectedContext) !== stable(context.gap.protectedContext)) errors.push("protectedContext differs from current gap");
+  }
+  const selected = [value?.selectedCandidateId, value?.selectedFallbackId, value?.selectedGeneratedResidualId].filter(text);
+  if (value?.terminalCode === "RESOLVED" && selected.length !== 1) errors.push("RESOLVED requires exactly one selected option");
+  if (value?.terminalCode !== "RESOLVED" && selected.length) errors.push("terminal gap cannot contain a selected option");
+  if (context.frontier) {
+    try { assertCurrentGap({gapId: value.gapId, originalRequirement: value.originalRequirement, completedVariants: value.completedVariants, providersTried: value.providersTried, rejectionReasons: value.rejectionReasons, protectedContext: value.protectedContext, allowableWidening: value.allowableWidening}, context.frontier); }
+    catch (error) { errors.push(error.message); }
+  }
+  return {ok: errors.length === 0, errors};
+}
+
+export function buildTerminalGapLedger(rows) {
+  const value = {schemaVersion: "TerminalGapLedgerV1", rows: structuredClone(rows)};
+  const errors = validateJsonSchema(value, TERMINAL_SCHEMA);
+  if (errors.length) throw new TypeError(`terminal gap ledger is invalid: ${errors.join("; ")}`);
+  return value;
+}
+
+export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
+  if (!Array.isArray(gaps) || !gaps.length) throw new TypeError("gaps must be a nonempty array");
+  if (!isObject(policy) || !Array.isArray(policy.wideningSteps) || policy.wideningSteps.some(step => !APPROVED_WIDENING_STEPS.includes(step)) || !Number.isFinite(Number(policy.estimatedUsd))) throw new TypeError("P08 policy must declare only enumerated wideningSteps and a finite estimatedUsd");
+  if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+  if (!frontier || !Array.isArray(frontier.queries) || typeof frontier.recordPage !== "function") throw new TypeError("a current checkpointed provider frontier is required");
+  const seenGapIds = new Set();
+  const results = [];
+  for (const gap of gaps) {
+    if (seenGapIds.has(gap?.gapId)) throw new TypeError("duplicate gapId in P08 input");
+    seenGapIds.add(gap?.gapId);
+    const requirementId = assertCurrentGap(gap, frontier);
+    const completed = [...gap.completedVariants];
+    const seenKeys = new Set(completed.map(row => row.canonicalKey));
+    const providersTried = new Set(gap.providersTried);
+    const rejectionReasons = [...gap.rejectionReasons];
+    const discovered = [];
+    for (const previous of [...completed]) {
+      const contract = loadProviderContract(frontier.root, previous.providerId);
+      const steps = policy.wideningSteps.filter(step => gap.allowableWidening.includes(step) && contract.query?.wideningSteps?.includes(step));
+      for (const step of steps) {
+        let variant;
+        try { variant = widenQueryVariant({previous, step, contract}); }
+        catch (error) { rejectionReasons.push({code: error.code || "WIDENING_REJECTED", reason: String(error.message)}); continue; }
+        if (seenKeys.has(variant.canonicalKey) || frontier.queries.some(row => row.canonicalKey === variant.canonicalKey)) { rejectionReasons.push({code: "DUPLICATE_QUERY", reason: `query variant ${variant.variantId} was already completed or present in the frontier`}); continue; }
+        seenKeys.add(variant.canonicalKey);
+        completed.push(variant);
+        providersTried.add(variant.providerId);
+        const queryIndex = frontier.queries.findIndex(row => row.requirementId === requirementId && row.providerId === variant.providerId && row.canonicalKey === previous.canonicalKey);
+        if (queryIndex >= 0) frontier.queries.push(variant);
+        const work = frontier.nextPageWork?.();
+        if (!work || work.query?.canonicalKey !== variant.canonicalKey || !work.adapter?.fn) { rejectionReasons.push({code: "CAPABILITY_UNAVAILABLE", reason: `provider ${variant.providerId} has no ready checkpointed query work`}); continue; }
+        try {
+          const options = {filters: Object.fromEntries(variant.filters.map(row => [row.name, row.value])), cursor: variant.cursor, queryVariant: variant};
+          const search = work.adapter.fn;
+          const response = search.length === 2 ? await search(variant.query, options) : await search(variant.providerId, variant.query, options);
+          const checkpoint = frontier.recordPage(work, response);
+          const candidateIds = checkpoint?.pageResponse?.candidateIds;
+          if (!Array.isArray(candidateIds)) throw Object.assign(new Error("provider checkpoint is missing normalized candidate IDs"), {code: "PROVIDER_SHAPE_ERROR"});
+          for (const candidateId of candidateIds) discovered.push({candidateId, providerId: variant.providerId, variantId: variant.variantId});
+          if (!candidateIds.length) rejectionReasons.push({code: "NO_COVERAGE", reason: `provider ${variant.providerId} returned no candidates for ${variant.variantId}`});
+        } catch (error) {
+          rejectionReasons.push({code: error.code || "TRANSPORT_FAILURE", reason: String(error.message || "provider request failed")});
+        }
+      }
+    }
+    let budgetReservationId;
+    try { budgetReservationId = reserveBudget(policy.opusBudget, policy); }
+    catch (error) {
+      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "QUOTA_EXHAUSTED", selected: null, decision: null, requestId: null, budgetReservationId: null}));
+      continue;
+    }
+    const requestId = `p08-${hash({gapId: gap.gapId, variants: completed.map(row => row.canonicalKey), options: discovered}).slice(0, 24)}`;
+    const prompt = [
+      "Resolve this current visual gap using only the compact enumerated options below.",
+      "Return strict JSON: {candidateId?,fallbackId?,generatedResidualId?,terminalCode}. Never invent evidence, action, entity, candidate, fallback, or residual IDs.",
+      "Choose a candidateId only from provider options; fallbackId only from qualifiedFallbackIds; generatedResidualId only from generatedResidualIds. Use terminalCode NO_COVERAGE when unresolved. Evidence, action, and named-entity requirements cannot use generated residuals.",
+      JSON.stringify({gapId: gap.gapId, requirement: gap.originalRequirement, options: discovered, qualifiedFallbackIds: policy.qualifiedFallbackIds || [], generatedResidualIds: policy.generatedResidualIds || [], rejectionReasons}),
+    ].join("\n");
+    let response;
+    try {
+      const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+      response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: discovered, maxOutputTokens: Number(policy.maxOutputTokens || 3000), reasoningEffort: "medium"});
+    } catch (error) {
+      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
+      continue;
+    }
+    if (response?.errorClass || response?.error) {
+      const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();
+      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: code === "QUOTA_EXHAUSTED" ? "QUOTA_EXHAUSTED" : "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
+      continue;
+    }
+    if ((response?.authoredBy?.provider || response?.provider) !== PROVIDER || (response?.authoredBy?.model || response?.model) !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("P08 decision did not come from the configured production Opus route");
+    const decision = parseJson(response);
+    const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, policy);
+    const receipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, budgetReservationId, decisionHash: hash(decision)};
+    results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
+  }
+  const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
+  return {resolutions: results, terminalLedger};
+}
+
+function makeResolution(gap, completedVariants, providersTried, rejectionReasons, {terminalCode, selected, decision, requestId, budgetReservationId}) {
+  const receipt = decision || {provider: PROVIDER, model: MODEL, requestId: requestId || `p08-paused-${hash(gap.gapId).slice(0, 16)}`, budgetReservationId: budgetReservationId || "unreserved", decisionHash: hash({gapId: gap.gapId, terminalCode})};
+  const row = {schemaVersion: "GapResolutionV1", gapId: gap.gapId, originalRequirement: gap.originalRequirement, completedVariants, providersTried, rejectionReasons,
+    protectedContext: gap.protectedContext, allowableWidening: gap.allowableWidening, opusDecisionReceipt: receipt, terminalCode,
+    ...(selected?.candidateId ? {selectedCandidateId: selected.candidateId} : {}), ...(selected?.fallbackId ? {selectedFallbackId: selected.fallbackId} : {}), ...(selected?.generatedResidualId ? {selectedGeneratedResidualId: selected.generatedResidualId} : {})};
+  const validation = validateGapResolution(row, {gap});
+  if (!validation.ok) throw new TypeError(`P08 resolution failed validation: ${validation.errors.join("; ")}`);
+  return row;
+}
