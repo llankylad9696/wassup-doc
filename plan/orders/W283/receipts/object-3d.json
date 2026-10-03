@@ -2,14 +2,14 @@
   "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "object-3d",
   "family": "object-3d-v1",
-  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
-  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "registryHash": "c3c8be683e2d2ee91a6801044e16fd362a7c68e91bc6cd0a78336753e1ef9083",
+  "engineCommit": "df6137597a214f897b35fb41ed06ebca9d19cf7f",
   "rendererPath": "build/treatments/object-3d.mjs",
   "rendererHash": "f118a382cf069593a251d2d6c426ad75d2a1b05e1dce88f4505695676f3bf860",
   "fixtureId": "w283-object-3d-representative-v1",
-  "fixtureHash": "11645167eb20ec80d9a0bb1c0785e44d9631d8bf9b42b78d9f3ae350a0387bbd",
+  "fixtureHash": "3fdd7fbcf698f482ff70fbeb6ac8d32336a1245cba30689b93fa0b7b5b6f8013",
   "toolHashes": {
-    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "renderFixture": "1a4a116df9691b4b61384acc4a3174defdda775c9a5881d5cd7ed5a661c72422",
     "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
   },
   "knownLimitations": [

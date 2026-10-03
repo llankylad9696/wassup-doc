@@ -21,7 +21,13 @@ const episode = `EP${String.fromCharCode(57)}01`;
 const chartParams = {
   variant: "bar",
   series: [{ label: "Fixture", value: 42 }],
-  source: "Bound fixture evidence",
+  source: { label: "Bound fixture evidence", evidenceRef: "fixture-source" },
+  claimId: "fixture-chart-claim",
+  locale: "en-GB",
+  numberFormat: { style: "decimal", maximumFractionDigits: 0 },
+  durationSec: 4,
+  easing: "power2.out",
+  missingDataPolicy: "error",
 };
 try {
   fs.mkdirSync(path.join(root, "build"), { recursive: true });

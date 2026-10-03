@@ -388,7 +388,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     number: { variant: "number", value: 300000, currency: "USD", locale: "en-US", sourceEvidence: { sourceId: "SYNTH-W279-stat", citation: "Synthetic number fixture; not factual evidence.", sha256: sha256Json({ sourceId: "SYNTH-W279-stat", value: 300000, currency: "USD" }) }, claimId: "SYNTH-W279-claim-stat", durationSec: DURATION, easing: "power3.out", missingDataPolicy: "error" },
     date: { variant: "date", dateText: "OCT 2, 1925" },
     quote: { variant: "quote", text: "The fixture stays bounded.", attribution: "Synthetic source" },
-    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject", entityId: `${FIXTURE_EPISODE}:fixture-subject`, startWordId: "fixture-word-start", endWordId: "fixture-word-end", wordStartMs: 0, wordEndMs: 1200 },
+    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject", entityId: `${FIXTURE_EPISODE}:fixture-subject`, startWordId: "w-000001", endWordId: "w-000005", wordStartMs: 0, wordEndMs: 1500 },
     "countdown-rank": { variant: "countdown-rank", rank: 7, title: "The fixture" },
     verdict: { variant: "verdict", label: "PASS", tone: "safe" },
   };

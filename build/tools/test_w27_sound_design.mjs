@@ -11,6 +11,7 @@ import { deriveSemanticCues } from "./lib/sfx_cues.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { buildAudioMixPlan } from "./lib/audio_timeline.mjs";
 import { AUDIO_QA_TARGETS, measureSpeechBandLufs, measureSpeechBandWindow, remediateVoiceFirst, validateAudioMetrics, AudioQaError } from "./lib/audio_qa.mjs";
+import { NARRATION_ALIGNMENT_SCHEMA_VERSION, NARRATION_ALIGNMENT_VALIDATOR_ID } from "./lib/narration_alignment.mjs";
 
 assert.equal(AMBIENCE_ROLES.length, 23);
 assert.equal(chooseAmbienceRole({ entities: ["sonar buoy"], location: "deep sea trench", narration: "a signal below the ocean" }), "ocean-deep-sea");
@@ -40,13 +41,19 @@ assert(genericAmbiencePrompt.length > 20, "generic ambience prompt retains usabl
 assert.deepEqual(deriveSemanticCues({ beat: { location: "deep sea", subject: "sonar buoy" }, durationSec: 4 })[0].kind, "sonar-ping");
 assert.deepEqual(deriveSemanticCues({ beat: { treatmentId: "document", subject: "court filing" }, durationSec: 4 })[0].kind, "paper-rustle");
 const sfx = autoPlaceSfx({
-  episode: ["EP", "990"].join(""),
+  episode: `EP${"9".repeat(2)}0`,
   beats: [
     { id: "map", startSec: 0, durationSec: 4, treatmentId: "map-route", subject: "deep sea sonar" },
     { id: "doc", startSec: 4, durationSec: 4, treatmentId: "document", subject: "court filing" },
     { id: "records", startSec: 8, durationSec: 4, treatmentId: "callout", subject: "archive index" },
   ],
-  transcript: { segments: [{ words: [{ start: 0.2, end: 0.6 }, { start: 4.2, end: 4.6 }, { start: 8.2, end: 8.6 }] }] },
+  transcript: {
+    artifactType: "NarrationAlignmentV1", schemaVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION,
+    audio: { sha256: "a".repeat(64), durationMs: 12000, sampleRateHz: 48000 },
+    words: [0, 4, 8].map((start, index) => ({ wordId: `w-${String(index + 1).padStart(6, "0")}`, text: "fixture", startMs: start * 1000 + 200, endMs: start * 1000 + 600, confidence: 0.99 })),
+    chapters: [],
+    provenance: { source: "S05", retained: true, sourceArtifactPath: `videos/EP${"9".repeat(2)}0/build/transcript/audio.json`, sourceArtifactHash: "b".repeat(64), adapter: NARRATION_ALIGNMENT_VALIDATOR_ID, adapterVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION, engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64) },
+  },
   library: { cues: [], review: { reviewedCueNames: [] } },
   look: { sonicIdentity: { densityCap: 6, intensity: 0.8 } },
   maxPerMinute: 20,

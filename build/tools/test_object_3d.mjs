@@ -71,7 +71,10 @@ assert.deepEqual(cameraA, cameraB, "camera transform must be deterministic for e
 assert.notDeepEqual(cameraA.position, cameraForProgress({ variant: "turntable", progress: 0.65, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } }).position);
 for (const variant of ["turntable", "reveal", "callouts", "scale"]) {
   for (const progress of [0, .25, .5, .75, 1]) {
-    const camera = cameraForProgress({ variant, progress, radius: 2, params: {} });
+    const params = variant === "callouts" ? { callouts: [{ label: "A", point: [0, 0, 0] }] }
+      : variant === "scale" ? { modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1 }
+        : {};
+    const camera = cameraForProgress({ variant, progress, radius: 2, params });
     const halfFov = 32 * Math.PI / 360;
     const projectedHalfFrame = 2 / Math.sqrt(camera.distance ** 2 - 2 ** 2) / Math.tan(halfFov);
     assert.ok((1 - projectedHalfFrame) / 2 >= .08 - 1e-6, `${variant}@${progress} must keep at least 8% vertical margin`);

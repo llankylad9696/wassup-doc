@@ -7,6 +7,8 @@ import {cosineSimilarity, deterministicEmbeddingRank, embedTextViaRest, embeddin
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-embedding-"));
 try {
+  fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+  fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
   const testEpisode = ["EP", "002"].join("");
   const candidates = [
     {id: "bread", text: "whole wheat bread loaf"},

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive, validateSealedReviewCapability, temporalAuthoritativeProvenanceValid, exactRouteCacheUsable, TEMPORAL_SCORECARD_COMPANION_ROLE} from "./lib/llm_client.mjs";
+import {GEMINI_LIVE_MODEL} from "./lib/gemini_live_client.mjs";
 
 const routing = {multimodalModels: ["gemini-3.5-flash-lite", "gemma-4-31b-it"]};
 const spec = {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"};
@@ -59,7 +60,8 @@ assert.equal(typed.routeProvenance.providerProjectKeyBucket, "bucket:fixture");
 
 assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.5-flash-lite"}), false, "a direct Flash-Lite temporal plan must not dispatch the unqualified Live websocket");
 assert.equal(temporalRouteAllowsLive({requestedProvider: "omniroute", requestedModel: "gemini/gemini-3.1-flash-live-preview"}), false, "an OmniRoute Live plan requires a faithful native adapter before dispatch");
-assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.1-flash-live-preview"}), true);
+assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: GEMINI_LIVE_MODEL}), true, "only the currently configured and qualified Live model may dispatch");
+assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.1-flash-live-preview"}), false, "a stale Live model is not routable after configuration changes");
 
 const temporalUnit = {
   allocationId: "fixture:allocation",
@@ -72,7 +74,7 @@ const temporalRoute = {
   requestedCapability: "temporal-video-review",
   routeId: "direct-qualified-gemini-live-adapter",
   requestedProvider: "gemini",
-  requestedModel: "gemini-3.1-flash-live-preview",
+  requestedModel: GEMINI_LIVE_MODEL,
   adapterContractVersion: "gemini-live-temporal-review-v1",
   qualificationFingerprint: "live-qualification-fixture",
   candidateId: temporalUnit.candidateId,
@@ -101,7 +103,7 @@ assert.equal(validateSealedReviewCapability({route: {
 const temporalParent = {
   ...temporalRoute,
   actualResolvedProvider: "gemini",
-  actualResolvedModel: "gemini-3.1-flash-live-preview",
+  actualResolvedModel: GEMINI_LIVE_MODEL,
   providerProjectKeyBucket: "bucket:temporal-fixture",
 };
 assert.equal(temporalAuthoritativeProvenanceValid(temporalParent, {

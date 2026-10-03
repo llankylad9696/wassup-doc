@@ -63,8 +63,6 @@ function reuseIdentityGuard() {
     ["export function analysisIdentity(", "build/tools/lib/analysis_envelope.mjs"],
     ["export function computeStageInputFingerprint(", "build/tools/lib/stage_input_fingerprint.mjs"],
     ["export function sourcingKeyOf(", "build/tools/fetch_history_media.mjs"],
-    ["function checkpointPayload(", "build/tools/lib/media_pool_adapter.mjs"],
-    ["function readCheckpoint(", "build/tools/lib/media_pool_adapter.mjs"],
   ];
   const walk = directory => fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const absolute = path.join(directory, entry.name);
@@ -84,6 +82,8 @@ function reuseIdentityGuard() {
   assert(workerCache.includes("taskFingerprint(task,modelIdentity=null,root=process.cwd())"), "task cache fingerprints require the current root for engine and route binding");
   const stages = fs.readFileSync(path.join(root, "build/tools/lib/stage_input_fingerprint.mjs"), "utf8");
   assert(stages.includes("sha256: reuseIdentity.identitySha256"), "stage reuse consumes the shared identity digest");
+  const checkpoints = fs.readFileSync(path.join(root, "build/tools/lib/checkpoint_store.mjs"), "utf8");
+  assert.match(checkpoints, /isWorkUnitKey\(/, "W273 checkpoint records use validated shared work-unit keys");
 }
 reuseIdentityGuard();
 

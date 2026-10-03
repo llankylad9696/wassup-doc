@@ -92,9 +92,23 @@ assert.equal(merged.retentionAdvisories[0].message, "Retention guidance stays.")
 assert.equal(merged.advisories.length, 3);
 
 const policy = JSON.parse(fs.readFileSync("build/config/retention_policy.json", "utf8"));
+const fixtureEpisode = `EP${"9".repeat(2)}0`;
+const transcript = {
+  artifactType: "NarrationAlignmentV1",
+  schemaVersion: "1.0.0",
+  audio: { sha256: "a".repeat(64), durationMs: 10000, sampleRateHz: 48000 },
+  words: [{ wordId: "w-000001", text: "Hello", startMs: 0, endMs: 400, confidence: 0.99 }],
+  chapters: [],
+  provenance: {
+    source: "S05", retained: true,
+    sourceArtifactPath: `videos/${fixtureEpisode}/build/transcript/audio.json`,
+    sourceArtifactHash: "b".repeat(64), adapter: "narration-alignment-v1", adapterVersion: "1.0.0",
+    engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64),
+  },
+};
 const retained = learnRetention({
   retentionExport: { schemaVersion: 1, channel: "fixture-channel", videoId: "retention-video", durationSec: 10, points: [{ timeSec: 0, retentionPct: 100 }, { timeSec: 10, retentionPct: 80 }] },
-  transcript: { words: [{ text: "Hello", startSec: 0, endSec: 0.4 }] },
+  transcript,
   storyboard: { beats: [{ id: "setup", kind: "setup", startSec: 0, endSec: 10, narration: "Hello viewers." }] },
   channel: "fixture-channel", existingProfile: merged, policy,
 });

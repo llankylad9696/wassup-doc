@@ -12,6 +12,7 @@ import {recordProviderBackoff} from "./lib/provider_rate_limits.mjs";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-client-"));
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
+fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
 fs.mkdirSync(path.join(root, path.dirname(GEMINI_LIVE_CAPABILITY_FILE)), {recursive: true});
 fs.writeFileSync(path.join(root, GEMINI_LIVE_CAPABILITY_FILE), JSON.stringify({
   schemaVersion: 1,
@@ -38,6 +39,7 @@ try {
   const delegationDir = path.join(qualificationRoot, "build", "runtime");
   fs.mkdirSync(path.join(qualificationRoot, "build", "config"), {recursive: true});
   fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(qualificationRoot, "build", "config", "llm_routing.json"));
+  fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(qualificationRoot, "build", "config", "provider_rate_limits.json"));
   fs.mkdirSync(path.join(qualificationRoot, "node_modules", "@google", "genai"), {recursive: true});
   fs.writeFileSync(path.join(qualificationRoot, "node_modules", "@google", "genai", "package.json"), JSON.stringify({version: "test-sdk"}));
   fs.mkdirSync(delegationDir, {recursive: true});

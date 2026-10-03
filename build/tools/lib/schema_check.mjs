@@ -25,7 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 // precisely the silent-no-op this design exists to prevent.
 const SUPPORTED_KEYWORDS = new Set([
   "type", "properties", "required", "items", "enum", "const", "$ref", "$defs",
-  "minItems", "minLength", "minProperties", "minimum", "maximum", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
+  "minItems", "maxItems", "minLength", "maxLength", "minProperties", "minimum", "maximum", "exclusiveMinimum", "oneOf", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
   "$schema", "$id", "title", "description",
 ]);
@@ -59,6 +59,10 @@ function inspectSchema(schema, pointer = "(root)") {
     if (childSchemas && typeof childSchemas === "object" && !Array.isArray(childSchemas)) {
       for (const [name, child] of Object.entries(childSchemas)) errors.push(...inspectSchema(child, `${pointer}/${keyword}/${name}`));
     }
+  }
+  if (schema.oneOf !== undefined) {
+    if (!Array.isArray(schema.oneOf) || schema.oneOf.length < 1) errors.push(`${pointer}/oneOf: must be a non-empty schema array`);
+    else schema.oneOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/oneOf/${index}`)));
   }
   if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
   if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
@@ -125,6 +129,9 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     if (schema.minLength !== undefined && value.length < schema.minLength) {
       errors.push(`${at}: string is ${value.length} character(s), minimum ${schema.minLength}`);
     }
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) {
+      errors.push(`${at}: string is ${value.length} character(s), maximum ${schema.maxLength}`);
+    }
     if (schema.pattern !== undefined && !new RegExp(schema.pattern).test(value)) {
       errors.push(`${at}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
     }
@@ -133,11 +140,15 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (typeOf(value) === "number") {
     if (schema.minimum !== undefined && value < schema.minimum) errors.push(`${at}: ${value} is below minimum ${schema.minimum}`);
     if (schema.maximum !== undefined && value > schema.maximum) errors.push(`${at}: ${value} is above maximum ${schema.maximum}`);
+    if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) errors.push(`${at}: ${value} is not above exclusive minimum ${schema.exclusiveMinimum}`);
   }
 
   if (typeOf(value) === "array") {
     if (schema.minItems !== undefined && value.length < schema.minItems) {
       errors.push(`${at}: array has ${value.length} item(s), minimum ${schema.minItems}`);
+    }
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) {
+      errors.push(`${at}: array has ${value.length} item(s), maximum ${schema.maxItems}`);
     }
     if (schema.items) {
       value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, rootSchema)));
@@ -145,6 +156,11 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     if (schema.uniqueItems && value.some((item, index) => value.slice(0, index).some(previous => isDeepStrictEqual(previous, item)))) {
       errors.push(`${at}: array items must be unique`);
     }
+  }
+
+  if (schema.oneOf !== undefined && Array.isArray(schema.oneOf)) {
+    const matching = schema.oneOf.filter(branch => validate(value, branch, pointer, rootSchema).length === 0).length;
+    if (matching !== 1) errors.push(`${at}: value must match exactly one oneOf branch; matched ${matching}`);
   }
 
   if (typeOf(value) === "object") {

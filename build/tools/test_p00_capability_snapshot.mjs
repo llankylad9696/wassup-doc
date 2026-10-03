@@ -60,6 +60,8 @@ function qualification(registryHash) {
 }
 
 const qualifiedRow = row("qualified", "enabled");
+qualifiedRow.requiredDataKinds = ["model"];
+qualifiedRow.rendererDependencies = [];
 const registry = { schemaVersion: 1, treatments: [qualifiedRow] };
 const registryHash = computeRegistryHash(registry);
 const receipt = qualification(registryHash);

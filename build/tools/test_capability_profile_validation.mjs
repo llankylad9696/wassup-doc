@@ -32,6 +32,8 @@ function row(id, status, overrides = {}) {
 }
 
 const qualified = row("qualified", "enabled");
+qualified.requiredDataKinds = ["model"];
+qualified.rendererDependencies = [];
 const registry = {
   schemaVersion: 1,
   treatments: [

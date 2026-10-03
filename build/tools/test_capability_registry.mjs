@@ -101,11 +101,13 @@ assert.deepEqual(configured.treatments.filter(row => row.enabledByDefault).map(r
 for (const row of configured.treatments) {
   assert.ok(["enabled", "blocked", "deprecated", "qualified"].includes(row.status), row.id);
   assert.deepEqual(row.qualificationRefs, [], row.id);
-  assert.equal(row.requiredDataKinds, null, row.id);
+  assert.ok(Object.hasOwn(row, "requiredDataKinds"), `${row.id} has an explicit requiredDataKinds field`);
+  assert.ok(row.requiredDataKinds === null || (Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.every(value => typeof value === "string" && value.trim())), `${row.id} requiredDataKinds must be null or a string list`);
   assert.equal(row.rendererDependencies, null, row.id);
   assert.deepEqual(row.fallbackTreatmentIds, [], row.id);
   assert.equal(row.status, row.enabledByDefault ? "enabled" : "blocked", row.id + " preserves legacy enablement");
 }
+assert.deepEqual(configured.treatments.find(row => row.id === "chart").requiredDataKinds, ["numeric-series"]);
 const object3d = configured.treatments.find(row => row.id === "object-3d");
 assert.equal(object3d.enabledByDefault, false);
 assert.equal(object3d.status, "blocked");

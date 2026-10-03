@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +8,7 @@ import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictio
 import {assertSpokenTextAllowed, comparePronunciationLexicon, toSpokenText, validatePronunciationLexicon, validateSpokenText} from "./lib/spoken_text.mjs";
 import {requireAi33NarrationProfile, validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
+import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
 
 assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
 assert.equal(toSpokenText("5€"), "five euros");
@@ -97,8 +99,15 @@ try {
   fs.writeFileSync(path.join(episodeDir, "pronunciations.json"), JSON.stringify({entries: []}, null, 2));
   fs.mkdirSync(path.join(tempRoot, "build", "intelligence"), {recursive: true});
   fs.writeFileSync(path.join(tempRoot, "build", "intelligence", "channel_profile.json"), JSON.stringify({audience: {language: "en-US"}}));
-  fs.mkdirSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript"), {recursive: true});
-  fs.writeFileSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript", "audio.json"), JSON.stringify({segments: []}));
+  const transcriptDir = path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript");
+  fs.mkdirSync(transcriptDir, {recursive: true});
+  const audioFile = path.join(tempRoot, "fixture-voice.mp3");
+  fs.writeFileSync(audioFile, "fixture narration audio bytes");
+  const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
+  const retainedTranscript = {audioSha256: audioHash, audioDurationMs: 1000, sampleRateHz: 48000, audioFile: path.relative(tempRoot, audioFile).replaceAll("\\", "/"), words: [{text: "Bridge", start: 0, end: 0.3, confidence: 0.99}]};
+  fs.writeFileSync(path.join(transcriptDir, "audio.json"), JSON.stringify(retainedTranscript));
+  const alignment = adaptRetainedS05({transcript: retainedTranscript, audio: {sha256: audioHash, durationMs: 1000, sampleRateHz: 48000}, chapters: [], episodeId: fixtureEpisode, engineCommit: "a".repeat(40)});
+  writeNarrationAlignmentArtifact({root: tempRoot, episode: fixtureEpisode, artifact: alignment});
   fs.mkdirSync(path.join(tempRoot, "research", fixtureEpisode), {recursive: true});
   fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_queries.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, items: []}));
   fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_research.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, results: []}));

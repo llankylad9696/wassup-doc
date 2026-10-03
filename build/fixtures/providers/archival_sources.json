@@ -94,9 +94,7 @@
             "@id": "https://example.test/dpla/map-full.jpg"
           }
         ],
-        "rights": [
-          "http://rightsstatements.org/vocab/NoC-US/1.0/"
-        ],
+        "rights": "http://rightsstatements.org/vocab/NoC-US/1.0/",
         "mediaMaster": "https://example.test/dpla/map-full.jpg",
         "width": 2400,
         "height": 1600
@@ -116,9 +114,7 @@
             "@id": "https://example.test/dpla/restricted.jpg"
           }
         ],
-        "rights": [
-          "http://rightsstatements.org/vocab/InC/1.0/"
-        ]
+        "rights": "http://rightsstatements.org/vocab/InC/1.0/"
       },
       {
         "id": "dpla-3",
@@ -130,9 +126,7 @@
           ],
           "type": "image"
         },
-        "rights": [
-          "http://creativecommons.org/publicdomain/mark/1.0/"
-        ]
+        "rights": "http://creativecommons.org/publicdomain/mark/1.0/"
       },
       {
         "id": "dpla-4",
@@ -163,9 +157,7 @@
           ],
           "type": "image"
         },
-        "rights": [
-          "http://creativecommons.org/publicdomain/mark/1.0/"
-        ]
+        "rights": "http://creativecommons.org/publicdomain/mark/1.0/"
       }
     ]
   },
@@ -220,7 +212,8 @@
         "title": "Deep sea submersible",
         "url": "https://oceanexplorer.noaa.gov/image/noaa-1",
         "image": "https://oceanexplorer.noaa.gov/images/noaa-1.jpg",
-        "credit": "NOAA Ocean Exploration"
+        "credit": "NOAA Ocean Exploration",
+        "rights": "U.S. Government work; public domain"
       }
     ]
   },
@@ -235,7 +228,8 @@
             "url": "https://www.usgs.gov/media/images/earthquake.jpg"
           }
         ],
-        "credits": "U.S. Geological Survey"
+        "credits": "U.S. Geological Survey",
+        "rights": "U.S. Government work; public domain"
       }
     ]
   },

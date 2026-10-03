@@ -28,9 +28,18 @@ const readSchema = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, "build",
 console.log("SCHEMA VALIDATOR");
 
 check("an unimplemented keyword is REFUSED, not ignored", () => {
-  const errors = validate({ a: 1 }, { type: "object", oneOf: [{ type: "object" }] });
-  assert.ok(errors.length, "a schema using oneOf must not validate as if oneOf were absent");
-  assert.match(errors[0], /oneOf/, "the error must name the offending keyword");
+  const errors = validate({ a: 1 }, { type: "object", not: { type: "null" } });
+  assert.ok(errors.length, "a schema using not must not validate as if not were absent");
+  assert.match(errors[0], /not/, "the error must name the offending keyword");
+});
+
+check("oneOf, maximum lengths, maximum items, and exclusiveMinimum are enforced", () => {
+  assert.deepEqual(validate({a: 1}, {oneOf: [{type: "object"}, {required: ["a"]}]}).length, 1);
+  assert.deepEqual(validate({a: 1}, {oneOf: [{type: "object"}, {type: "string"}]}), []);
+  assert.ok(validate("four", {type: "string", maxLength: 3}).length);
+  assert.ok(validate([1, 2], {type: "array", maxItems: 1}).length);
+  assert.ok(validate(2, {type: "number", exclusiveMinimum: 2}).length);
+  assert.deepEqual(validate(3, {type: "number", exclusiveMinimum: 2}), []);
 });
 
 check("$id is accepted as schema metadata", () => {

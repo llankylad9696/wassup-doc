@@ -49,21 +49,16 @@ assert.equal(isBotChallengeResponse({responseBody: "Please enable JavaScript and
 assert.equal(isBotChallengeResponse({message: "403 Forbidden"}), false);
 assert.ok(DPLA_ALLOWED_RIGHTS.includes("http://rightsstatements.org/vocab/NoC-US/1.0/"));
 
-const recordedWikimedia = await searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
+await assert.rejects(() => searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
   limit: 5, mediaType: "image", env: {DOCUMENTARY_USER_AGENT: "W209 fixture", WIKIMEDIA_ACCESS_TOKEN: "fixture-token"},
   requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.wikimedia.search : recordedArchiveAdapters.wikimedia.info,
-});
-assert.equal(recordedWikimedia.totalAvailable, recordedArchiveAdapters.wikimedia.search.query.searchinfo.totalhits, "Wikimedia searchinfo.totalhits survives normalization");
-assert.ok(recordedWikimedia.candidates.length > 0, "recorded Commons result pages normalize into reviewable candidates");
+}), error => error.code === "CAPABILITY_UNAVAILABLE",
+"the W270 provider-contract index requires an official documented query limit; Wikimedia remains ineligible while its contract has none");
 
-let recordedEuropeanaUrl = "";
-const recordedEuropeana = await searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
-  limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async url => { recordedEuropeanaUrl = url; return recordedArchiveAdapters.europeana.search; },
-});
-assert.equal(recordedEuropeana.totalAvailable, recordedArchiveAdapters.europeana.search.totalResults, "Europeana totalResults survives normalization");
-assert.ok(recordedEuropeana.candidates.length > 0, "recorded open-reuse Europeana rows normalize into candidates");
-assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("query"), "Hoover Dam", "Europeana queries keep a broad named subject anchor");
-assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("reusability"), "open", "Europeana keeps the open-reuse API filter");
+await assert.rejects(() => searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
+  limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async () => recordedArchiveAdapters.europeana.search,
+}), error => error.code === "CAPABILITY_UNAVAILABLE",
+"the provider-contract index requires a documented query-character ceiling before routing Europeana");
 const recordedCommonsAgency = await searchCommonsAgency(recordedArchiveAdapters.commonsAgency.query, {
   limit: 3, agency: "NOAA", env: {DOCUMENTARY_USER_AGENT: "W209 fixture"},
   requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.commonsAgency.search : recordedArchiveAdapters.commonsAgency.info,

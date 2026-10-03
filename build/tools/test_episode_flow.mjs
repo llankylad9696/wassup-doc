@@ -3,11 +3,13 @@
 // chapter re-anchoring, un-cued time warping, and the active media-plan implementation continue to
 // share the one fail-closed cue authority in lib/transcript_cue.mjs.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWarp, loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
+import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narration_alignment.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let failures = 0;
@@ -16,6 +18,7 @@ const check = (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "episode-flow-"));
+const episode = `EP${"9".repeat(2)}0`;
 
 const narration = [
   ["welcome back to the show", 0.4],
@@ -40,11 +43,20 @@ const writeJson = (name, value) => {
   return file;
 };
 const splitAt = wordLevel.findIndex(word => word.start >= 34.7);
-const transcript = writeJson("transcript.json", {segments:[
-  {id:0, words:wordLevel.slice(0, splitAt)},
-  {id:1, words:wordLevel.slice(splitAt)},
-]});
-const segmentOnly = writeJson("segment_only.json", {segments:[
+const audioFile = path.join(tmpRoot, "fixture-audio.mp3");
+fs.writeFileSync(audioFile, "fixture audio bytes");
+const audioHash = crypto.createHash("sha256").update(fs.readFileSync(audioFile)).digest("hex");
+const retainedTranscript = {
+  audioSha256: audioHash, audioDurationMs: 84000, sampleRateHz: 48000,
+  audioFile: path.relative(tmpRoot, audioFile).replaceAll("\\", "/"),
+  words: wordLevel.map(row => ({text: row.word, start: row.start, end: row.end, confidence: 0.99})),
+};
+const transcript = path.join(tmpRoot, "videos", episode, "build", "transcript", "audio.json");
+fs.mkdirSync(path.dirname(transcript), {recursive: true});
+fs.writeFileSync(transcript, JSON.stringify(retainedTranscript));
+const alignment = adaptRetainedS05({transcript: retainedTranscript, audio: {sha256: audioHash, durationMs: 84000, sampleRateHz: 48000}, chapters: [], episodeId: episode, engineCommit: "a".repeat(40)});
+const alignmentPath = writeNarrationAlignmentArtifact({root: tmpRoot, episode, artifact: alignment});
+const segmentOnly = writeJson(path.relative(tmpRoot, path.join(tmpRoot, "videos", episode, "build", "transcript", "segment_only.json")), {segments:[
   {id:0,start:0.4,end:34.6,text:"welcome back ... mission phase three ..."},
   {id:1,start:34.7,end:82,text:"mission phase two ... mission phase one ..."},
 ]});
@@ -68,11 +80,15 @@ check("fixture transcript yields word-level timings", () => {
   assert.ok(loaded.durationSec > 81);
   assert.match(loaded.hash, /^[a-f0-9]{16}$/);
 });
-check("segment-only timing is refused instead of guessed", () => assert.throws(() => loadWords(segmentOnly), /word-level/));
+check("segment-only timing is refused instead of guessed", () => {
+  fs.rmSync(alignmentPath, {force: true});
+  try { assert.throws(() => loadWords(segmentOnly), /NarrationAlignmentV1|word-level/); }
+  finally { writeNarrationAlignmentArtifact({root: tmpRoot, episode, artifact: alignment}); }
+});
 check("silence segments are demonstrably not editorial sections", () => {
-  const first = JSON.parse(fs.readFileSync(transcript, "utf8")).segments[0].words;
-  assert.ok(first.some(row => row.word === "welcome"));
-  assert.ok(first.some(row => row.word === "three"));
+  const retained = JSON.parse(fs.readFileSync(transcript, "utf8"));
+  assert.ok(retained.words.some(row => row.text === "welcome"));
+  assert.ok(retained.words.some(row => row.text === "three"));
 });
 
 console.log("\nSTAGE 2  SNAP");

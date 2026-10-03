@@ -559,6 +559,8 @@ await checkAsync("runModelTask preserves typed completion failures and blocks an
     fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
     fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
     fs.copyFileSync(path.join(ROOT, "build", "config", "worker_orchestration.json"), path.join(root, "build", "config", "worker_orchestration.json"));
+    fs.mkdirSync(path.join(root, "build", "tools", "lib"), {recursive: true});
+    fs.copyFileSync(path.join(ROOT, "build", "tools", "lib", "model_worker_pool.mjs"), path.join(root, "build", "tools", "lib", "model_worker_pool.mjs"));
     fs.writeFileSync(path.join(root, ".env"), "OPENCODE_API_KEY=offline-fixture-key\n");
     const model = "opencode-go/mimo-v2";
     fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_models.json"), JSON.stringify({
@@ -628,6 +630,7 @@ await checkAsync("direct runLlmTask offline matrix keeps strict completion and r
   try {
     fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
     fs.copyFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
+    fs.copyFileSync(path.join(ROOT, "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
     fs.writeFileSync(path.join(root, ".env"), "GEMINI_API_KEY=offline-fixture-key\n");
     process.env.GEMINI_API_KEY = "offline-fixture-key";
     let fetchCalls = 0;
