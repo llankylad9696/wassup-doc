@@ -7,7 +7,9 @@ function sameHex(left,right){
   return crypto.timingSafeEqual(Buffer.from(left,"hex"),Buffer.from(right,"hex"));
 }
 
-export function requireStageContext(toolName,{episode=null,jobId=null}={}){
+// bindStage: P00-P13 producers must run under their own declared stage. Generic tools (gate pinning,
+// audits, delivery) name themselves, not the wrapping stage, so they keep the capability/heartbeat/parent checks.
+export function requireStageContext(toolName,{episode=null,jobId=null,bindStage=false}={}){
   const root=process.cwd(),runId=String(process.env.STAGE_RUN_ID||""),token=String(process.env.PIPELINE_INTERNAL_TOKEN||""),file=path.join(root,"build","stage_journal.json");
   let journal=null;try{journal=JSON.parse(fs.readFileSync(file,"utf8"));}catch{}
   const active=journal?.active?.[runId],age=active?Date.now()-Date.parse(active.updatedAt||active.startedAt||0):Infinity;
@@ -17,7 +19,7 @@ export function requireStageContext(toolName,{episode=null,jobId=null}={}){
   const delegatedDescendant=active?.details?.allowDescendants===true&&Number(process.env.PIPELINE_STAGE_OWNER_PID)===Number(active?.pid);
   const activeStage=String(active?.details?.declaredStage||active?.stage||"");
   const activeEpisode=String(active?.episode||"").toUpperCase();
-  const stageMatches=activeStage===String(toolName||"")||String(active?.stage||"")===String(toolName||"");
+  const stageMatches=!bindStage||activeStage===String(toolName||"")||String(active?.stage||"")===String(toolName||"");
   const episodeMatches=episode==null||activeEpisode===String(episode).toUpperCase();
   const command=Array.isArray(active?.command)?active.command:[];
   const jobArg=command.findIndex(value=>value==="--job");
@@ -43,5 +45,5 @@ export function requirePStageContext({stageId,episode,jobId}={}) {
     let lease;try{lease=JSON.parse(fs.readFileSync(leasePath,"utf8"));}catch{throw new Error("P stage lease is malformed");}
     if(lease.jobId!==jobId||lease.episode!==episode||!lease.ownerPid||Date.now()-Date.parse(lease.heartbeatAt||lease.acquiredAt||0)>120000)throw new Error("P stage lease is stale or belongs to another job");
   }
-  return requireStageContext(stageId,{episode,jobId});
+  return requireStageContext(stageId,{episode,jobId,bindStage:true});
 }
