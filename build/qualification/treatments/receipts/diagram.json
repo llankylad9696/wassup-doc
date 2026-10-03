@@ -3,14 +3,14 @@
   "treatmentId": "diagram",
   "family": "diagram-v1",
   "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
-  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "engineCommit": "616e2f1856496da6bed0a6f5e29ec71b1d7882b3",
   "rendererPath": "build/treatments/diagram.mjs",
   "rendererHash": "34a5efc0125b309acb9ad9795fe0b986b9508b148ffccd12e81906a3206401bd",
   "fixtureId": "treatment-fixture-v5",
   "fixtureHash": "1c7e89915f7e497c985227ad556e64f1b7e2d6c18b2c4e00380df48172fabf2f",
   "toolHashes": {
-    "renderFixture": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
-    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+    "renderFixture": "d6b15b4f57cdaab3fdc5d9b2c654d534ca8ee926507670f844f1615bfa28d909",
+    "capabilityRegistry": "79775156d02519a0cb81b07aaae4eac08795ff866d87f9f4a56249473da482bc"
   },
   "knownLimitations": [
     "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING"

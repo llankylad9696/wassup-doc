@@ -3,14 +3,14 @@
   "treatmentId": "designed-scene",
   "family": "designed-scene-v1",
   "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
-  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "engineCommit": "616e2f1856496da6bed0a6f5e29ec71b1d7882b3",
   "rendererPath": "build/gen.mjs",
   "rendererHash": "b3a211898087fadd0c17ca1f853228680769888ebcaa912cab915120a7e0baea",
   "fixtureId": "treatment-fixture-v5",
   "fixtureHash": "7d083512b242ee46e26ae19705d5aef84014b5fd66529b47bfe2399822edae8b",
   "toolHashes": {
-    "renderFixture": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
-    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+    "renderFixture": "d6b15b4f57cdaab3fdc5d9b2c654d534ca8ee926507670f844f1615bfa28d909",
+    "capabilityRegistry": "79775156d02519a0cb81b07aaae4eac08795ff866d87f9f4a56249473da482bc"
   },
   "knownLimitations": [
     "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING+S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"

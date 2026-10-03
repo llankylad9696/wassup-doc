@@ -1,14 +1,15 @@
 {
   "treatmentId": "cut-the-curve",
   "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
-  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "engineCommit": "616e2f1856496da6bed0a6f5e29ec71b1d7882b3",
+  "qualificationInputsHash": "26f24198025b8c224c1d60a9c01cf04a7b2dcf3f05a5d159e7f568ce53786e73",
   "fixtureId": "treatment-fixture-v5",
   "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
-  "renderHash": "27a2bad34fbc717b679f6e77d2d9bcd15086bf3728d0bb83a2a698a3d05b8f17",
+  "renderHash": "71a1530344932686f17e122dc5a186a699e401928a1a5c052fda60024e08e04f",
   "outputProbe": {
     "passed": true,
     "evidenceRefs": [
-      "4edf3e656adf2c8ebbe412e774975dcf85b444d561e2cc8138eaf0c31c5e351d"
+      "eb0d025d6c7bac0bcf7022eec8052da906b10605132f14ebe353c82fb2763173"
     ],
     "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
     "width": 1920,
@@ -21,32 +22,31 @@
   "timingChecks": {
     "passed": true,
     "evidenceRefs": [
-      "a1f23dcc0260ea0d77922fd7d23ccd62c3e014ca100cd26a9f17c1d97f2d388b"
+      "96df49311940e919fd55ffef51dbf2e418cc0384db917a9e2a64360754a29c49"
     ]
   },
   "dataFidelityChecks": {
     "passed": true,
     "evidenceRefs": [
-      "a1f23dcc0260ea0d77922fd7d23ccd62c3e014ca100cd26a9f17c1d97f2d388b"
+      "96df49311940e919fd55ffef51dbf2e418cc0384db917a9e2a64360754a29c49"
     ]
   },
   "visualReview": {
     "passed": true,
     "evidenceRefs": [
-      "656ddd3f03cf6168b6b025e0c7f124b6b04fbbf8d7bb8867f742136a38cb91eb"
+      "da68d741c98611b12905939c82abf7922d9b356163a4513da1352295c387998a"
     ]
   },
   "performanceMetrics": {
-    "renderWallTimeMs": 54300.8152,
+    "renderWallTimeMs": 72394.6342,
     "peakMemoryBytes": 0,
     "evidenceRefs": [
-      "042a763f6f431d682fc1301d5aff967a31b005175953420e290cb76264315f22"
+      "390ae100acb82dbfaaff8c1fe0ac093dcee8d4687938e27302968d58e5251e07"
     ]
   },
   "knownLimitations": [
     "Peak-memory telemetry was unavailable in the renderer summary."
   ],
   "verdict": "PASS",
-  "qualifiedAt": "2026-10-03T19:29:09.063Z",
-  "qualificationInputsHash": "c30fda567d201efe52f492f90e0e96bd456299fb5fcabc166af29ec2a06e1dcc"
+  "qualifiedAt": "2026-10-03T20:32:18.644Z"
 }

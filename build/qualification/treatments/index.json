@@ -1,443 +1,443 @@
 {
   "schemaVersion": "TreatmentQualificationIndexV1",
   "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
-  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
+  "engineCommit": "616e2f1856496da6bed0a6f5e29ec71b1d7882b3",
+  "qualificationInputsHash": "26f24198025b8c224c1d60a9c01cf04a7b2dcf3f05a5d159e7f568ce53786e73",
   "treatmentCount": 62,
   "treatments": [
     {
       "treatmentId": "animated-bar-chart",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/animated-bar-chart.json",
-      "receiptHash": "6de83d9565051dac88ab95d482d20bf68c6bc3b68c3eb6fe2ee802902346e23d",
-      "verdict": "BLOCKED"
+      "receiptHash": "4892b248ab18be4c713f9128136a6597bab4a249fde09cbca9fba4515b6eb247",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "atmosphere",
       "family": "atmosphere-v1",
       "receiptPath": "build/qualification/treatments/receipts/atmosphere.json",
-      "receiptHash": "5ac7719f45b1caa1b1f2767b7c048d35af4b21b8343e3dce4171371c6971688d",
-      "verdict": "BLOCKED"
+      "receiptHash": "1f614371018ce581cd2734197cb0c5a4b4c33d985d3598dbbaf7befcb312dbda",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "bar-chart-race",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/bar-chart-race.json",
-      "receiptHash": "b6c59fa277ebd70eb47c852653df8876b7d2453e284e64290a6e5c86f3cededd",
-      "verdict": "BLOCKED"
+      "receiptHash": "6158d030af04dd1fb6704067bbf4c37f12b9307794ec87a01ae3d8f774f0db56",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "before-after-wipe",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/before-after-wipe.json",
-      "receiptHash": "7fbbb2423519000f6b1c6a567631d37ad6b65126b1d404030c28c963f05a5af8",
-      "verdict": "BLOCKED"
+      "receiptHash": "3c82ccbc2d1d8c01a7fc05538a224d76d800f80b3c6879a3ce53d1ed84426d67",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "callout",
       "family": "annotation-v1",
       "receiptPath": "build/qualification/treatments/receipts/callout.json",
-      "receiptHash": "ee2e9ef3fdef73ea51c2edb38daae54f298e0f8d8fa2ac166b59ae6cf3a76a27",
+      "receiptHash": "5defdbb2d47a1b7f5e5765cbf0b67ce7cf125180f9ac3186022b365c92bb897d",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "camera-dolly-zoom",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/camera-dolly-zoom.json",
-      "receiptHash": "b0e7bf437430ce4783fe62af4155557b8bdfb80f7bcffd246d6d26617d5763a1",
-      "verdict": "BLOCKED"
+      "receiptHash": "ad57e6492c26439ea30668f934e6139dbf6bfae272b02e32df54b6c25427bff0",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "camera-rig-depth-stack",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/camera-rig-depth-stack.json",
-      "receiptHash": "2104cd29f28bc3f86838a24e85430f5f2500f3ca04be355320999682c048ae1e",
-      "verdict": "BLOCKED"
+      "receiptHash": "c913c8aa89d644f53bcb3d0d8f946d7f0202d032eb8ba067ea49305abac69540",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "chart",
       "family": "chart-v1",
       "receiptPath": "build/qualification/treatments/receipts/chart.json",
-      "receiptHash": "e8c49953beedb98b1d7242a2c54016a1bb585d099de4dfe7cef609a17a3e1a15",
-      "verdict": "BLOCKED"
+      "receiptHash": "7a017771204d0a0e3b07e7e115de6d3ac7bffb2260d67823d769be25df0de606",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "comparison",
       "family": "comparison-v1",
       "receiptPath": "build/qualification/treatments/receipts/comparison.json",
-      "receiptHash": "f6ef2646d51bc4ba90ef08522d25effe8ecd398d45ca34c319b32a9bd2a0ccd1",
-      "verdict": "BLOCKED"
+      "receiptHash": "6c8a9532f9d42277ed8f8388114fa56b208087d2084d6388189ea6a288de996a",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "comparison-split",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/comparison-split.json",
-      "receiptHash": "60e3da07c6c05fc8203c244c366c6177df325c1f0213ecf85c7b430592f6ca0d",
-      "verdict": "BLOCKED"
+      "receiptHash": "38c9596a61fdd218a8434fafa71355e0afbaf0b7cd905cc762b59510f9812bcf",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "count-up",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/count-up.json",
-      "receiptHash": "4e78c47fe18764499a3738ec66b81b4838f37735eaaef3aff38f95fd86152243",
-      "verdict": "BLOCKED"
+      "receiptHash": "a3d4046aae5df1a9c71abe58c0bc5ba4ff2cd4a2e9ff0eb199b83679b22b4d07",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "cut-the-curve",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/cut-the-curve.json",
-      "receiptHash": "fb255f09d0b52383ab4b77c0e2cac772f2f6e44d309b358857e03a78bddb17b2",
-      "verdict": "BLOCKED"
+      "receiptHash": "4997161925186607f7117a38fa289f15227444f03b10ff685827bd754777a419",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "decline-chart",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/decline-chart.json",
-      "receiptHash": "6b819a8f417971ca41f050a539429717629ffb35691c849af47ee60341be1989",
-      "verdict": "BLOCKED"
+      "receiptHash": "27ea6737e86784f2227a2c29a1c95864013b0f6ab66d9aa27b010944463a6791",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "designed-scene",
       "family": "designed-scene-v1",
       "receiptPath": "build/qualification/treatments/receipts/designed-scene.json",
-      "receiptHash": "e7792324770735b87ccbea0642afcae2d54f16137823e3872b88c4a2933ccd87",
+      "receiptHash": "87cb90958f475dceebd24f8964969f058a37ef435ac772e03ef70fbd692b04c0",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "diagram",
       "family": "diagram-v1",
       "receiptPath": "build/qualification/treatments/receipts/diagram.json",
-      "receiptHash": "8a297e081a332925f3fa3820d85ccf871162218e1c4e1a502ead86a6b45bbda7",
+      "receiptHash": "17ec8ef8e67bba5af044f6f5bdae703220f9bdb4f2788f2b97bd167c29896c00",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "directional-wipe",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/directional-wipe.json",
-      "receiptHash": "f2dcf383acb978e4f5e168f55c1cd9461c3915a66cf8d4518790ea35ee4073c3",
-      "verdict": "BLOCKED"
+      "receiptHash": "13351a2ada0f202b54e7700b504d22f2d292e5f44776c5262f4c1ac366e614a9",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "evidence-card",
       "family": "evidence-card-v1",
       "receiptPath": "build/qualification/treatments/receipts/evidence-card.json",
-      "receiptHash": "b7d8e5610f68bd346097c90d4188556ea92d9ed536e94e1eb6ea6c246ed61440",
+      "receiptHash": "5fdece079d983994c76c8fcd08b92565ae48c8c7baed83cd790dc71ecbfdba3a",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "fade-through",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/fade-through.json",
-      "receiptHash": "49ed9da20701c9fac7e6ba4e2f1fd27e1ef5f4ef46f9c1b10f4b51a22f8b77d2",
-      "verdict": "BLOCKED"
+      "receiptHash": "51b02050066d1322a32d6ae0d4f939af6abc35ce0ef21f1d27c1504b003a84c8",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "freeze-frame-dressing",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/freeze-frame-dressing.json",
-      "receiptHash": "dcc18b501a39ce2e6cdf6ff06e3bfd319d29ac28038c2c7e9b408e14c0598b10",
-      "verdict": "BLOCKED"
+      "receiptHash": "26b92e9dd8dca534a788ed587ab99a60bb545c72cd66b2033e81f35839d3af3d",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "globe-corridor",
       "family": "globe-v1",
       "receiptPath": "build/qualification/treatments/receipts/globe-corridor.json",
-      "receiptHash": "0f18672141f43cabe8ddc72ea2db819fe85c9d9dbaf190a6ac364fb8d1960c25",
-      "verdict": "BLOCKED"
+      "receiptHash": "38e66bc3a01ab0bb3c02af686d1f278c99290a08da75b4f6cc372aceef9eb63f",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "grade-split-reveal",
       "family": "archival-texture",
       "receiptPath": "build/qualification/treatments/receipts/grade-split-reveal.json",
-      "receiptHash": "12a590eef37b4911b10e1bdb51d1bd218a92d809a5804edff4c91f889842f261",
-      "verdict": "BLOCKED"
+      "receiptHash": "d7abc0465f84621a68057b6889a21c4a9ae0e9d6f917d5595a50006ce78fbc6f",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "grain-overlay",
       "family": "archival-texture",
       "receiptPath": "build/qualification/treatments/receipts/grain-overlay.json",
-      "receiptHash": "1e80e6b2a4d3c98bf57f4d36e98629d73405d6a6c166380bdffd6bfe3bb7691b",
-      "verdict": "BLOCKED"
+      "receiptHash": "747b091d879ca3f70436b80a68927bbddeb83ebcdf153450f9b3b46444f3b46c",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-arrow",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/hw-arrow.json",
-      "receiptHash": "87dbfa0032449918a31e231ff15ff139ad2743291e6934267c852ce12702d125",
-      "verdict": "BLOCKED"
+      "receiptHash": "17ebb6de1405297d35c625b403949ebe645e2dba639d7bfc76187a4bd0596aa0",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-box-label",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/hw-box-label.json",
-      "receiptHash": "4af26e2cc841ff31fb76110ad30346a2c93bb4d1f15a900b59dfbea737863bba",
-      "verdict": "BLOCKED"
+      "receiptHash": "9a394e116a5cd6ba98a444d4467d379746b47319a281565a50ea3baa7174c6a1",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-callout-circle",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/hw-callout-circle.json",
-      "receiptHash": "54d4793534f41fe2fa09c9ab305a91d8a55ca4862af319ae56bf6891ab8bf58a",
-      "verdict": "BLOCKED"
+      "receiptHash": "8c3df756f4e6fd5b059acc5c81ecdd7722cea46d2939eac3b3a8140fe7ebcfde",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "hw-path-text",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/hw-path-text.json",
-      "receiptHash": "6891dccee1d83051cd29341715af0046caa775792723e49e40e3a78275ae9d29",
-      "verdict": "BLOCKED"
+      "receiptHash": "f94da5952edf45d3594d346dbfa26f1abd92939b2c81e5c3084c1e20fd9d8872",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "light-sweep-pass",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/light-sweep-pass.json",
-      "receiptHash": "cad3fb9ed618d382cd185f964d78104adfffcf5636a29dda7fd07242d6b3f247",
-      "verdict": "BLOCKED"
+      "receiptHash": "edadeb842c0deebdd2ee7662719d5fb7f3501adff3a14baedbe4f24895a504e7",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "lt-accent-underline",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/lt-accent-underline.json",
-      "receiptHash": "3e65c536adcbe9dc4512ae10054e957a0eb3ebd50abf2a14416c3bf10c187c30",
-      "verdict": "BLOCKED"
+      "receiptHash": "b8cfff463cb3a625ef30f0fd2e096804e217a0727bd548dd24665b745c0e89c0",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "lt-side-rule",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/lt-side-rule.json",
-      "receiptHash": "0bd71226de8537b3a056a149e32023751f06c8f3c2a00b27765807dbdf14a3c8",
-      "verdict": "BLOCKED"
+      "receiptHash": "1cd491862a89a17f2b5f6db3d0e6dedc84b1e60302a1e7150b412bbbe8cdc873",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "map-choropleth",
       "family": "map-v1",
       "receiptPath": "build/qualification/treatments/receipts/map-choropleth.json",
-      "receiptHash": "a5531f8991e69c35864648eb589591bb78bedeb2d04713d5e9040c983a6bf05d",
+      "receiptHash": "b531175347e029d1d30046175e16d382435ea82e7057bab477588596cfcf51f3",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "map-locator",
       "family": "map-v1",
       "receiptPath": "build/qualification/treatments/receipts/map-locator.json",
-      "receiptHash": "0398415a78d619ce050abfe3810b3c434bb32267654d8e6d1c060abc1f5f1933",
-      "verdict": "BLOCKED"
+      "receiptHash": "7582ee0ddff0e9565d8e8141326f7d00aff150c61a82227e6808e24f96eae320",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "map-route",
       "family": "map-v1",
       "receiptPath": "build/qualification/treatments/receipts/map-route.json",
-      "receiptHash": "48908015a8a0534416be4e8f78f0b2aaaec65cd0a1c0f87cdd261a4a9b3912bf",
-      "verdict": "BLOCKED"
+      "receiptHash": "7a27b67f14486b2a0c5ca30dc501a4017d162d645be14ff9b2517cedf2852f60",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "marker-highlight",
       "family": "document",
       "receiptPath": "build/qualification/treatments/receipts/marker-highlight.json",
-      "receiptHash": "29e5891e3535012066a233ff6cfd9d791aa89382c6ba63bb16b5d57a1687f929",
-      "verdict": "BLOCKED"
+      "receiptHash": "34221fea71426059b8f9c9e8929f3e56983b8b80b674e14b936dee88ab22ca0b",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "match-cut",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/match-cut.json",
-      "receiptHash": "5e41b4f96288f20c8cf9cf50fb85b5cfaea9578f4b74b2dc5ca296a82dd354b4",
-      "verdict": "BLOCKED"
+      "receiptHash": "3e8efcf064de143aaf39e3e1df77c05f60c420062e199955dbfe055b4d434071",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "mk-line-graph",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/mk-line-graph.json",
-      "receiptHash": "0c145f0cd8f2994c14b6ac2319e192c0ed109f9194116b593ab13c5304ed84ab",
-      "verdict": "BLOCKED"
+      "receiptHash": "aea14f0d38576c01ad1a59eec385a506e0c9ae0c783830010341e15d77bd48bc",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "number-wheel",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/number-wheel.json",
-      "receiptHash": "00363656d3a4bfcf5c85bfb58f2ab096d4462bf393f784cfbfb7dfb83f264c28",
-      "verdict": "BLOCKED"
+      "receiptHash": "c67ba37adcd32bd3e3c675ebac7e09a345307548570d0858bd736a875d415508",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "nyt-graph",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/nyt-graph.json",
-      "receiptHash": "d8a5a3bdb82e1764f530c89db567319f61d91cf4d5125946db90bc020197839f",
-      "verdict": "BLOCKED"
+      "receiptHash": "c1a71e46513b8d6fd382e12b2ee778a86b7842bf747bd684055e70cf8a175297",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "object-3d",
       "family": "object-3d-v1",
       "receiptPath": "build/qualification/treatments/receipts/object-3d.json",
-      "receiptHash": "cf48bdb7615def3802d16d91dd0c39cb32ea6056035dcf4838e5fcc6abe7b8e3",
+      "receiptHash": "7f40796a0828a30f2195e442277cff6367a2f2135dc992b931ffe778317a721d",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "outline-draw",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/outline-draw.json",
-      "receiptHash": "d83d7f45f2565aedd2f4436dc0d5df16b3260b0b76d08c514aeebed4153873b0",
-      "verdict": "BLOCKED"
+      "receiptHash": "b8de4d4c34427ce34347b3ee0a9922f1561ac778c342f2bbfd543921812286cf",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "pan-stations",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/pan-stations.json",
-      "receiptHash": "7396b9f8857c322c41379f4b1c319d4eef52fb3ed5ec4e88f4cf79e570e6e066",
-      "verdict": "BLOCKED"
+      "receiptHash": "6bcbcf443d312dbc1d76cb6a5ac603d23b872324b317c2289db2e7d806fb8132",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "parallax-unzoom",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/parallax-unzoom.json",
-      "receiptHash": "3ace13813ed20aec6dd5cd1fc92d72b41812c93a732298036f37eb24d16c7279",
-      "verdict": "BLOCKED"
+      "receiptHash": "9e05668f7e5e9448c5faac848f5b721c4127b749e716763872aa1f49d87c2304",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "parallax-zoom",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/parallax-zoom.json",
-      "receiptHash": "1b797665ec8f1c94ed7335c3e608070b0a5b45aa9f3b221ac8f8117be9f99044",
-      "verdict": "BLOCKED"
+      "receiptHash": "835073a4d860187110eab0daf0f58e8c8818f69e857337677018dd7097fba322",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "pull-back-reveal",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/pull-back-reveal.json",
-      "receiptHash": "d0e4a5d10041cf2f98bde66c58456a118d7de09e487f7595e3faec333209ffe4",
-      "verdict": "BLOCKED"
+      "receiptHash": "a675512eea02630cc284274768a2041474e1a1abcf6b4627c6097c473c118a6c",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "push-in",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/push-in.json",
-      "receiptHash": "886611debf82db0b4cb9189efb3495a23fc508dd5babaf22311a1405015613a9",
-      "verdict": "BLOCKED"
+      "receiptHash": "791b6fd90cb9754e9d926c27c4f857c6bf3e642f5935afc692728e88df2485d9",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "rack-focus",
       "family": "still-camera",
       "receiptPath": "build/qualification/treatments/receipts/rack-focus.json",
-      "receiptHash": "26a81d263a27a56ffabf8f3a64b559af451ab6390ee8d0bf9fc958837073f8d1",
-      "verdict": "BLOCKED"
+      "receiptHash": "b817c91530c7d05f6b335b084cb46768923b908ebfda51abf15c7085a837d6ed",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "scroll-camera-story",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/scroll-camera-story.json",
-      "receiptHash": "ca84504e7cb30e45e81beaacdd71c9cd0af0ad6d688a8ae02031e10a1fef3a7e",
+      "receiptHash": "408fa200fd1854ff49d5ae78c0ac056daef061328db118a5c0ca37ea0cad4204",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "split-flap-board",
       "family": "data-viz",
       "receiptPath": "build/qualification/treatments/receipts/split-flap-board.json",
-      "receiptHash": "cfbbeefc49119bb7fa60549d46f33c765bcc2f39cc75621be2e7ba39d0319d32",
-      "verdict": "BLOCKED"
+      "receiptHash": "22c24a9e9e566fb64fb7e392b0e8e1d32fac1bd45e97d58fc30b76c318b1822b",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "stat-callout",
       "family": "stat-callout-v1",
       "receiptPath": "build/qualification/treatments/receipts/stat-callout.json",
-      "receiptHash": "24084e74f9ca4d600fac2a9947ea94d1d076fdf2c8ac146ce7e714cb439e5b9a",
-      "verdict": "BLOCKED"
+      "receiptHash": "8ca4c8e9126db6a86fa3c7180969aadc7b07008d5f0c912d959197ad22cdb4ca",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "still-motion",
       "family": "still-motion-v1",
       "receiptPath": "build/qualification/treatments/receipts/still-motion.json",
-      "receiptHash": "48b9ca930b3e20a8c5e05c3c31cdaf3c7cff3662689238cc0c0e1e6639473b14",
-      "verdict": "BLOCKED"
+      "receiptHash": "503793b15cfa27c901480b8b3f835eeb10fcf8b9428f5201b9bf8c081e371043",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "strikethrough-replace",
       "family": "document",
       "receiptPath": "build/qualification/treatments/receipts/strikethrough-replace.json",
-      "receiptHash": "7202b601128f6b8d4d2b0da1769c8fdfb26e1afbde4dd3b31b587a1d6ddfbd41",
-      "verdict": "BLOCKED"
+      "receiptHash": "e31a417cb745dd757eaf033ccc10b5e48b5cfe011beb81530e52a241e161878b",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "swiss-grid",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/swiss-grid.json",
-      "receiptHash": "ca4664b3009ac79c33d6350c24137858c1970aca985ad9aab2dfbb83317cb42e",
-      "verdict": "BLOCKED"
+      "receiptHash": "a19d9cc1d20172b3782f2a1a975edcb50575bad1ae1a6ce6f18814e2d53baec3",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "text-match-cut",
       "family": "seam-transition",
       "receiptPath": "build/qualification/treatments/receipts/text-match-cut.json",
-      "receiptHash": "1a57ccdd998306d77d47fd1f7beea7b1247c1e674f729a55a85d7b06b53a8b56",
-      "verdict": "BLOCKED"
+      "receiptHash": "1b2221610c10efa4e285f6fb0d855fe94f49c59589e1cfb6978d4e278d1d8cbd",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "titlecard-calm",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/titlecard-calm.json",
-      "receiptHash": "d163ff6d021bffacda8d9237b80e8e80b9d2aeea25ee6b54ea78ec9be37e67d9",
-      "verdict": "BLOCKED"
+      "receiptHash": "97c9efd3f98b94e97935844c120cd213bc86f1e014fdbda94db94e7ebf9bc89d",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "tracked-annotation",
       "family": "tracked-annotation-v1",
       "receiptPath": "build/qualification/treatments/receipts/tracked-annotation.json",
-      "receiptHash": "452d72667b36fc80bd853e3e5a34b7b9cb8b866c316cdbc93f998e7811f29044",
-      "verdict": "BLOCKED"
+      "receiptHash": "367ebc98c66a183c18de9d36f1a088853873b6ee2cda20ffec6f032b346ff4ef",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "us-map",
       "family": "map",
       "receiptPath": "build/qualification/treatments/receipts/us-map.json",
-      "receiptHash": "62abcaa7eb21de1cfe9bd5da1df60c1ffe0f16d30e2685619b68996b6834b1cf",
+      "receiptHash": "194086c9919080395cc272fd6e7efa54b8e7e9c303baf550bc1dca1960f2ffb3",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "us-map-flow",
       "family": "map",
       "receiptPath": "build/qualification/treatments/receipts/us-map-flow.json",
-      "receiptHash": "6b8212466efa20b0e0e8a20944bcc95b0f509f744d66200a7df01b16ba96aa7e",
+      "receiptHash": "8fbf767fb2def5c510a2c9dc1dc7cb582f3e26b6f2dc91c2c14025b4b24a8196",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "video",
       "family": "video-v1",
       "receiptPath": "build/qualification/treatments/receipts/video.json",
-      "receiptHash": "470e9360b727c15e9a6315292467ae40ba2d24db2a203662b5fbabb86d0f7649",
+      "receiptHash": "b25657e95e7c8f7561411e101af963d3084a7c3d696fc4475da603956032be46",
       "verdict": "BLOCKED"
     },
     {
       "treatmentId": "vignelli",
       "family": "structure",
       "receiptPath": "build/qualification/treatments/receipts/vignelli.json",
-      "receiptHash": "4a834c500a37eeb626b7374a7e68e4947b80e7d62738193994c75d072f14b50a",
-      "verdict": "BLOCKED"
+      "receiptHash": "a386973bb4e93d45ae355c568a38a568a2c8a8d1d8b0ffe237ccc2c64569e7cf",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "vignette",
       "family": "archival-texture",
       "receiptPath": "build/qualification/treatments/receipts/vignette.json",
-      "receiptHash": "bec26f995472079c9502e0c825051adbc6303327c521c49900d9ae33ec6b65c0",
-      "verdict": "BLOCKED"
+      "receiptHash": "15dff1603c1d746a1c268894e0f2947f8d8ad8f5c68019bd6900805b43d7502f",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "vox-annotate",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/vox-annotate.json",
-      "receiptHash": "d703c53a5bc64a879d01c501dafdf85c79ae6ce61a67ce148a386e26e5b28512",
-      "verdict": "BLOCKED"
+      "receiptHash": "489774c82eecbfa3ba7f2c0a0f9393f55d17eaa2434f71d2cbe01f8c8bb69d8f",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "warm-grain",
       "family": "archival-texture",
       "receiptPath": "build/qualification/treatments/receipts/warm-grain.json",
-      "receiptHash": "c0145501b41768816701f5ff3d73fea77dceacd698f88208ebd2eb0b272731ea",
-      "verdict": "BLOCKED"
+      "receiptHash": "18323672e4ac3c2077ceedaf0a4792f8f4383d63b3e6f2b59bfc5923a35a6b98",
+      "verdict": "PASS"
     },
     {
       "treatmentId": "yt-circle-pointer",
       "family": "annotation",
       "receiptPath": "build/qualification/treatments/receipts/yt-circle-pointer.json",
-      "receiptHash": "c5644a71d420d342a6d00a3435473be400ad1bb3ff87db37d02cd1bd70935bc4",
-      "verdict": "BLOCKED"
+      "receiptHash": "a85693b68e3375b838e8667606567b2900d01a69edf16676f3aaaaee2db93422",
+      "verdict": "PASS"
     }
-  ],
-  "qualificationInputsHash": "c30fda567d201efe52f492f90e0e96bd456299fb5fcabc166af29ec2a06e1dcc"
+  ]
 }

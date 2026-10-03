@@ -1,20 +1,52 @@
 {
-  "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "marker-highlight",
-  "family": "document",
   "registryHash": "98852b669e50bff98e22122cb5f81e4be29d8a5ae9720f4027ab0f288d78d430",
-  "engineCommit": "9c1f0ba48127bab0b76850465f867adc526ff912",
-  "rendererPath": "build/treatments/catalog_adopted.mjs",
-  "rendererHash": "850ed9c0360024fa9be8c5fc6106bd11337e308d22e1e4cb192dcebf0f9e83d9",
+  "engineCommit": "616e2f1856496da6bed0a6f5e29ec71b1d7882b3",
+  "qualificationInputsHash": "26f24198025b8c224c1d60a9c01cf04a7b2dcf3f05a5d159e7f568ce53786e73",
   "fixtureId": "treatment-fixture-v5",
-  "fixtureHash": "a21518b332235ed7cb7d24cff26d67ccbadba5b940c7ff2cd07e10b7b291717b",
-  "toolHashes": {
-    "renderFixture": "b9e7eccfcd44378de94d4a68e8cf226ee8c29f157e6f31fc79c0361feee0c83c",
-    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
+  "renderHash": "a29c92e344ebfba7723f47a873fb03f489d7edf07b192213349c9bbd0921fad1",
+  "outputProbe": {
+    "passed": true,
+    "evidenceRefs": [
+      "eb0d025d6c7bac0bcf7022eec8052da906b10605132f14ebe353c82fb2763173"
+    ],
+    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
+    "width": 1920,
+    "height": 1080,
+    "durationMs": 276000,
+    "frameRate": 2,
+    "videoCodec": "h264",
+    "pixelFormat": "yuv420p"
+  },
+  "timingChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "1f1d8da1e42326697080746cf897014204f7d70e2c78963c8906b54128b57c8a"
+    ]
+  },
+  "dataFidelityChecks": {
+    "passed": true,
+    "evidenceRefs": [
+      "1f1d8da1e42326697080746cf897014204f7d70e2c78963c8906b54128b57c8a"
+    ]
+  },
+  "visualReview": {
+    "passed": true,
+    "evidenceRefs": [
+      "0e719163e8709f4085dff39cfe85d62549cd82be32c6bed43218e90ea787a809"
+    ]
+  },
+  "performanceMetrics": {
+    "renderWallTimeMs": 72394.6342,
+    "peakMemoryBytes": 0,
+    "evidenceRefs": [
+      "390ae100acb82dbfaaff8c1fe0ac093dcee8d4687938e27302968d58e5251e07"
+    ]
   },
   "knownLimitations": [
-    "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
+    "Peak-memory telemetry was unavailable in the renderer summary."
   ],
-  "verdict": "BLOCKED",
-  "reason": "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
+  "verdict": "PASS",
+  "qualifiedAt": "2026-10-03T20:32:18.644Z"
 }
