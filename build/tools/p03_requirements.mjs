@@ -1,12 +1,14 @@
-import crypto from "node:crypto";
+﻿import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath,pathToFileURL} from "node:url";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateScriptPackage} from "./lib/script_package.mjs";
 import {validateNarrationAlignment} from "./lib/narration_alignment.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -362,7 +364,20 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     sourceSpan.wordIds = wordIds;
     sourceSpan.startMs = firstWord.startMs;
     sourceSpan.endMs = lastWord.endMs;
-    for (const {rule, requiredness} of validatedRules) {
+    const baseChoices = baseTreatmentsForBeat({channelProfile, treatmentById, context});
+    const baseOpportunityId = `opp-${hashValue({episodeId: scriptPackage.episodeId, beatId: beat.beatId, ruleId: `base:${beat.beatId}`, kind: "base"}).slice(0, 24)}`;
+    const factual = beat.claimIds.length > 0;
+    const baseRequirement = {
+      schemaVersion:"1.0.0",opportunityId:baseOpportunityId,ruleId:`base:${beat.beatId}`,beatId:beat.beatId,chapterId:chapter.chapterId,
+      sourceSpan,trigger:{event:"primary-visual",requiredFields:[]},purpose:beat.purpose||"Maintain a primary visual for this narrated beat",context,
+      dataRefs:factual?[{kind:"source-claim",refIds:dataRefIds("source-claim",beat,chapter.chapterId,context)}]:[],requiredness:"essential",kind:"base",
+      evidenceRequired:factual,actionRequired:beat.actionIds.length>0,namedEntityRequired:beat.entityIds.length>0,
+      candidateTreatmentIds:baseChoices,fallbackTreatmentIds:baseChoices,
+      timing:{startWordId:firstWord.wordId,endWordId:lastWord.wordId,startMs:firstWord.startMs,endMs:lastWord.endMs,durationMs:lastWord.endMs-firstWord.startMs},
+      inventoryQuery:{protectedContext:protectedQueryContext(context),negativeContext:unique(context.negativeContext.flatMap(row=>row.mustAvoid)).sort(lexical)},status:"DERIVED",
+    };
+    requireSchema(baseRequirement, REQUIREMENT_SCHEMA, "VisualRequirementV1"); requirements.push(baseRequirement);
+  for (const {rule, requiredness} of validatedRules) {
       if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId)) continue;
       const inventoryQuery = {
         protectedContext: protectedQueryContext(context),
@@ -381,6 +396,10 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
         context,
         dataRefs: rule.requiredDataKinds.map(kind => ({kind, refIds: dataRefIds(kind, beat, chapter.chapterId, context)})),
         requiredness,
+        kind:rule.kind||(rule.requiredDataKinds.includes("source-claim")?"data":rule.treatmentFamily==="overlay"?"overlay":"signature"),
+        evidenceRequired:beat.claimIds.length>0||rule.requiredDataKinds.includes("source-claim"),
+        actionRequired:beat.actionIds.length>0||rule.trigger.requiredFields.includes("action"),
+        namedEntityRequired:beat.entityIds.length>0||rule.trigger.requiredFields.includes("entity"),
         candidateTreatmentIds: [...rule.candidateTreatmentIds],
         fallbackTreatmentIds: [...rule.fallbackTreatmentIds],
         timing: {
@@ -398,6 +417,18 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     }
   }
 
+  // The base visual holds across pauses and chapter silence. Word IDs and sourceSpan remain
+  // attached only to spoken words; timing records the presentation interval through the next beat.
+  const baseRows=requirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
+  for(let index=0;index<baseRows.length;index++){
+    const row=baseRows[index],next=baseRows[index+1];
+    row.timing.startMs=index===0?0:row.sourceSpan.startMs;
+    row.timing.endMs=next?next.sourceSpan.startMs:narrationAlignment.audio.durationMs;
+    row.timing.durationMs=row.timing.endMs-row.timing.startMs;
+    if(row.timing.durationMs<1)throw fail("COVERAGE_BLOCK",`Base visual interval for ${row.beatId} has no positive presentation duration`);
+    requireSchema(row,REQUIREMENT_SCHEMA,"VisualRequirementV1");
+  }
+
   const set = {
     schemaVersion: "1.0.0",
     episodeId: scriptPackage.episodeId,
@@ -408,7 +439,22 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   return set;
 }
 
-function assertCurrentTiming(requirement, narrationAlignment, byWordId) {
+function baseTreatmentsForBeat({channelProfile,treatmentById,context}) {
+  const forbidden=new Set((channelProfile.forbiddenRules||[]).flatMap(rule=>rule.candidateTreatmentIds||[]));
+  const availableKinds=new Set([
+    ...(context.entities.length?["entity","model3d"]:[]),
+    ...(context.claims.length&&context.sources.length?["source-claim","numeric-series"]:[]),
+    ...(context.claims.length&&context.actions.length?["paired-states"]:[]),
+    ...(context.claims.length&&context.places.length?["coordinates"]:[]),
+    "media-candidate","chapter-boundary",
+  ]);
+  const choices=unique([...treatmentById.keys(),...(channelProfile.essentialRules||[]),...(channelProfile.optionalRules||[])].flatMap(row=>typeof row==="string"?row:[...(row.candidateTreatmentIds||[]),...(row.fallbackTreatmentIds||[])])).filter(id=>{
+    const treatment=treatmentById.get(id);return treatment?.status==="qualified"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
+  }).sort(lexical);
+  if(!choices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");return choices;
+}
+
+function assertCurrentTiming(requirement, narrationAlignment, byWordId, baseIntervals = new Map()) {
   const ids = requirement.sourceSpan.wordIds;
   const start = byWordId.get(ids[0]);
   const end = byWordId.get(ids.at(-1));
@@ -416,11 +462,13 @@ function assertCurrentTiming(requirement, narrationAlignment, byWordId) {
     throw fail("STALE_CHECKPOINT", `Requirement ${requirement.opportunityId} references a missing or non-contiguous word span`);
   }
   const currentWords = narrationAlignment.words.slice(start, end + 1);
+  const expectedPresentation=requirement.kind==="base"?baseIntervals.get(requirement.opportunityId):null;
+  const timingMatches=expectedPresentation
+    ? requirement.timing.startMs===expectedPresentation.startMs&&requirement.timing.endMs===expectedPresentation.endMs&&requirement.timing.durationMs===expectedPresentation.endMs-expectedPresentation.startMs
+    : requirement.timing.startMs===currentWords[0].startMs&&requirement.timing.endMs===currentWords.at(-1).endMs&&requirement.timing.durationMs===currentWords.at(-1).endMs-currentWords[0].startMs;
   if (currentWords.some((word, index) => word.wordId !== ids[index]) ||
-      requirement.timing.startWordId !== currentWords[0].wordId || requirement.timing.endWordId !== currentWords.at(-1).wordId ||
-      requirement.timing.startMs !== currentWords[0].startMs || requirement.timing.endMs !== currentWords.at(-1).endMs ||
-      requirement.sourceSpan.startMs !== currentWords[0].startMs || requirement.sourceSpan.endMs !== currentWords.at(-1).endMs ||
-      requirement.timing.durationMs !== currentWords.at(-1).endMs - currentWords[0].startMs) {
+      requirement.timing.startWordId !== currentWords[0].wordId || requirement.timing.endWordId !== currentWords.at(-1).wordId || !timingMatches ||
+      requirement.sourceSpan.startMs !== currentWords[0].startMs || requirement.sourceSpan.endMs !== currentWords.at(-1).endMs) {
     throw fail("STALE_CHECKPOINT", `Requirement ${requirement.opportunityId} timing does not match NarrationAlignmentV1`);
   }
   const contained = narrationAlignment.chapters.some(chapter => {
@@ -444,12 +492,14 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
     treatmentById.set(treatment.id, treatment);
   }
   const byWordId = wordIndex(narrationAlignment);
+  const bases=requirements.filter(row=>row?.kind==="base").sort((left,right)=>byWordId.get(left?.sourceSpan?.wordIds?.[0])-byWordId.get(right?.sourceSpan?.wordIds?.[0]));
+  const baseIntervals=new Map(bases.map((row,index)=>[row.opportunityId,{startMs:index===0?0:row.sourceSpan.startMs,endMs:bases[index+1]?.sourceSpan.startMs??narrationAlignment.audio.durationMs}]));
   const seenIds = new Set();
   const opportunities = requirements.map(requirement => {
     requireSchema(requirement, REQUIREMENT_SCHEMA, "VisualRequirementV1");
     if (seenIds.has(requirement.opportunityId)) throw fail("SCHEMA_MISMATCH", `Requirements repeat opportunity ID ${requirement.opportunityId}`);
     seenIds.add(requirement.opportunityId);
-    assertCurrentTiming(requirement, narrationAlignment, byWordId);
+    assertCurrentTiming(requirement, narrationAlignment, byWordId, baseIntervals);
     for (const id of [...requirement.candidateTreatmentIds, ...requirement.fallbackTreatmentIds]) {
       const row = treatmentById.get(id);
       if (!row) throw fail("SCHEMA_MISMATCH", `Requirement ${requirement.opportunityId} references unknown treatment ID ${id}`);
@@ -467,6 +517,7 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
       context: requirement.context,
       dataRefs: requirement.dataRefs,
       requiredness: requirement.requiredness,
+      kind:requirement.kind,evidenceRequired:requirement.evidenceRequired,actionRequired:requirement.actionRequired,namedEntityRequired:requirement.namedEntityRequired,
       candidateTreatmentIds: requirement.candidateTreatmentIds,
       fallbackTreatmentIds: requirement.fallbackTreatmentIds,
       timing: requirement.timing,
@@ -503,3 +554,20 @@ export function validateRequirementDerivationReceipt(value) {
   }
   return {valid: errors.length === 0, errors};
 }
+
+export async function produceP03(context){
+  const scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"});
+  const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
+  const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
+  if(!coverage.complete||coverage.beatIds.length!==scriptPackage.beats.length)throw Object.assign(new Error("base visual requirement coverage is incomplete"),{code:"COVERAGE_BLOCK"});
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}`;
+  return {outputs:[
+    {role:"requirements",relativePath:`${base}/requirements.json`,payload:set,schema:"VisualRequirementSetV1"},
+    {role:"opportunities",relativePath:`${base}/opportunities.json`,payload:{schemaVersion:"PipelineArtifactSetV1",episodeId:context.episode,runId:context.runId,kind:"opportunities",items:opportunities},schema:"PipelineArtifactSetV1"},
+    {role:"requirement-derivation-receipt",relativePath:`${base}/requirement_derivation_receipt.json`,payload:set.receipt,schema:"RequirementDerivationReceiptV1"},
+  ],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P03",argv,produce:produceP03});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

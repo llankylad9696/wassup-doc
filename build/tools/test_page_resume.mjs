@@ -63,6 +63,7 @@ try {
   assert.equal(resumedWork.status, "resume-candidates");
   assert.equal(resumedWork.response.rawResponseHash, responseHash);
   assert.equal(resumedWork.response.nextCursor, "page-two");
+  assert.equal(resumedWork.response.candidates[0].candidateId,"candidate-before-crash","full normalized CandidateV2 record survives the process restart");
 
   const result = await runDiscoveryFrontier(args);
   assert.deepEqual(providerCalls, ["page-two"], "resume completes the saved page and requests only its next cursor");
@@ -70,6 +71,7 @@ try {
   assert.deepEqual(result.queryLedger.map(row => row.cursor), [null, "page-two"]);
   assert.deepEqual(result.queryLedger.map(row => row.candidateIds), [["candidate-before-crash"], ["candidate-after-resume"]]);
   assert.equal(result.candidateLedger.length, 2);
+  assert.equal(result.candidateRecords.length,2,"the complete CandidateV2 set is returned from durable page checkpoints");
   console.log("PAGE RESUME PASS: raw page response and cursor survive interruption; recorded candidates resume before the next provider page");
 } finally {
   fs.rmSync(testRoot, {recursive: true, force: true});

@@ -19,7 +19,7 @@ const candidate = {
   fieldStates: Object.fromEntries(["mediaType", "sourceUrl", "directUrl", "thumbnailUrl", "rights", "mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels", "contentHash"].map(key => [key, "VALUE"])),
   provenance: {contractHash: hash("contract"), requestHash: hash("request"), rawRecordHash: hash("raw"), queryVariantId: "query-1", retrievedAt: "2026-10-03T10:00:00.000Z"},
 };
-const requirement = {opportunityId: "requirement-1", relevanceRubric: {minimumScore: 50, minimumCoverage: 0.5}, candidateTreatmentIds: ["documentary-cut"], dataRefs: []};
+const requirement = {opportunityId: "requirement-1", relevanceRubric: {minimumScore: 50, minimumCoverage: 0.5, observationRequired: true}, candidateTreatmentIds: ["documentary-cut"], dataRefs: []};
 const capabilitySnapshot = {schemaVersion: "CapabilitySnapshotV1", registryHash: hash("registry"), engineCommit: "a".repeat(40), profileId: "test", treatments: [{id: "documentary-cut", status: "qualified", qualificationRefs: [], requiredDataKinds: [], rendererDependencies: [], fallbackTreatmentIds: []}]};
 const mediaProbe = {status: "PASS", measured: {durationMs: 5000, width: 1920, height: 1080, fileSha256: hash("media")}, evidenceRef: {kind: "media-probe", sha256: hash("media"), source: "local-file"}};
 const observation = {schemaVersion: "1.0.0", observationId: "obs-1", requestId: "req-1", task: "candidate-observation", model: "gemini-test", keyFingerprint: "a".repeat(16), mediaHashes: [candidate.contentHash], observedAt: "2026-10-03T10:00:00.000Z", findings: [], confidence: 0.8, usage: {inputTokens: 1, outputTokens: 1, mediaTokens: 1}, providerRequestId: null, mayAccept: false};

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ProviderPreflightV1.schema.json",
+  "title": "ProviderPreflightV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "current",
+    "providers",
+    "checkedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "ProviderPreflightV1"
+    },
+    "current": {
+      "const": true
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "providerId",
+          "enabled",
+          "routeState",
+          "status",
+          "reason"
+        ],
+        "properties": {
+          "providerId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "routeState": {
+            "enum": [
+              "QUALIFIED",
+              "INELIGIBLE",
+              "DISABLED"
+            ]
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "policy-ineligible"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checkedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

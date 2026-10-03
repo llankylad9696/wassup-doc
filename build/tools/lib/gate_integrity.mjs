@@ -626,6 +626,10 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/p03_requirements.mjs",
+  "build/tools/p04_discovery.mjs",
+  "build/tools/p05_checks.mjs",
+  "build/tools/p06_inventory_gate.mjs",
   "build/tools/p00_bind_qualify.mjs",
   "build/tools/p01_script_evidence.mjs",
   "build/tools/p02_narration_alignment.mjs",

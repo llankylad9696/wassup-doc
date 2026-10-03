@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2, isCandidateV2Publishable} from "./candidate_normalizer.mjs";
-import {validateCandidateCheck} from "./candidate_checks.mjs";
+import {validateCandidateCheck, buildCandidateCheckContext} from "./candidate_checks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -29,7 +29,7 @@ function opportunityKind(opportunity) {
   return String(opportunity?.kind ?? opportunity?.type ?? opportunity?.layer ?? "").toLowerCase();
 }
 function isSignature(opportunity) {
-  return opportunity?.signature === true || Boolean(id(opportunity?.signatureRuleId)) ||
+  return opportunityKind(opportunity)==="signature"||opportunity?.signature === true || Boolean(id(opportunity?.signatureRuleId)) ||
     (String(opportunity?.requiredness ?? "").toUpperCase() === "MANDATORY" && Boolean(id(opportunity?.ruleId)));
 }
 function isOverlay(opportunity) {
@@ -40,16 +40,34 @@ function isData(opportunity) {
   return opportunityKind(opportunity) === "data" || (Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
 }
 function isRequired(opportunity) { return ["MANDATORY", "REQUIRED"].includes(String(opportunity?.requiredness ?? "").toUpperCase()); }
+function required(opportunity) { return opportunity?.requiredness === "essential" || isRequired(opportunity); }
 
-function checkIndex(checks) {
+function checkIndex(checks, checkContexts) {
+  if (!Array.isArray(checkContexts)) throw new TypeError("checkContexts must be supplied so rubric identity can be reproduced");
+  const contexts = new Map();
+  for (const row of checkContexts) {
+    if (!object(row) || !row.requirement || !id(row.requirement.opportunityId)) throw new TypeError("checkContexts must bind each original P03 requirement");
+    const built = buildCandidateCheckContext(row);
+    if (built.contextHash !== row.contextHash) throw new TypeError("stale rubric/check context hash");
+    if (contexts.has(row.requirement.opportunityId)) throw new TypeError("check context opportunity IDs must be unique");
+    contexts.set(row.requirement.opportunityId, built);
+  }
   const indexed = new Map();
   for (const check of checks) {
     if (!object(check) || validateCandidateCheck(check).length) throw new TypeError("checks must contain only valid CandidateCheckV1 records");
     const key = String(check.candidateId) + "\0" + String(check.requirementId);
     const rows = new Map(check.checks.map(row => [row.type, row.status]));
     if (indexed.has(key)) indexed.set(key, null);
-    else indexed.set(key, check.decision === "ELIGIBLE_FOR_EDITORIAL_REVIEW" &&
-      [...USABLE_CHECKS].every(type => rows.get(type) === "PASS") ? check : null);
+    else {
+      const context = contexts.get(check.requirementId);
+      const contextMatches = context && context.contextHash === check.checkContextHash && hash(context.requirement) === check.requirementHash;
+      const adjudication = rows.get("adjudication");
+      const validAdjudication = adjudication === "PASS" || adjudication === "NOT_APPLICABLE" && check.checks.find(row => row.type === "adjudication")?.reason === "no ambiguity requires editorial adjudication";
+      const gemini = check.checks.find(row => row.type === "gemini");
+      const validObservation = gemini?.status === "PASS" || gemini?.status === "NOT_APPLICABLE" && gemini.reason === "no mandatory observation route applies";
+      indexed.set(key, contextMatches && validAdjudication && check.decision === "ELIGIBLE_FOR_EDITORIAL_REVIEW" &&
+        [...USABLE_CHECKS].filter(type => !["adjudication","gemini"].includes(type)).every(type => rows.get(type) === "PASS") && validObservation ? check : null);
+    }
   }
   return indexed;
 }
@@ -68,7 +86,7 @@ function capabilityIndex(snapshot) {
 }
 
 /** Summarize current, schema-valid candidates with current positive checks only. */
-export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot} = {}) {
+export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot, checkContexts} = {}) {
   if (!Array.isArray(candidates) || !Array.isArray(checks) || !Array.isArray(opportunities)) throw new TypeError("candidates, checks, and opportunities must be arrays");
   if (!opportunities.length) throw new TypeError("opportunities must contain the current plan inventory requirements");
   const opportunityIds = new Set();
@@ -81,7 +99,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
       (!Array.isArray(opportunity.dataRefs) || !opportunity.dataRefs.every(ref => object(ref) && id(ref.kind)))) throw new TypeError("opportunity dataRefs must contain typed data kinds");
   }
   const capabilities = capabilityIndex(capabilitySnapshot);
-  const checkByPair = checkIndex(checks);
+  const checkByPair = checkIndex(checks, checkContexts);
   const byCandidate = new Map();
   for (const candidate of candidates) {
     if (validateCandidateV2(candidate).length) throw new TypeError("candidates must contain only valid CandidateV2 records");
@@ -130,11 +148,12 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     const rows = opportunities.filter(object).filter(predicate).map(opportunity => {
       const entries = usableByOpportunity.get(opportunity.opportunityId) || [];
       const covered = satisfy(opportunity, entries);
-      return {opportunityId: opportunity.opportunityId, required: isRequired(opportunity), status: covered ? "COVERED" : "GAP", candidateIds: sorted(entries.map(entry => entry.candidateId))};
+      const isReq = required(opportunity);
+      return {opportunityId: opportunity.opportunityId, required: isReq, status: covered ? "COVERED" : isReq ? "GAP" : "OMITTED", candidateIds: sorted(entries.map(entry => entry.candidateId)), ...(!covered && !isReq ? {omissionEligible: true} : {})};
     });
     return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
   };
-  const baseCoverage = coverage(op => !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
+  const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
   const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const overlayCoverage = coverage(isOverlay, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const dataCoverage = coverage(isData, (op, rows) => {
@@ -143,7 +162,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
   });
   const qualifiedTreatmentCoverage = coverage(op => (op.candidateTreatmentIds || []).length > 0,
     (op, rows) => rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
-  const terminalGap = opportunities.filter(object).filter(isRequired).flatMap(op => {
+  const terminalGap = opportunities.filter(object).filter(required).flatMap(op => {
     const entries = usableByOpportunity.get(op.opportunityId) || [];
     const treatmentIds = Array.isArray(op.candidateTreatmentIds) ? op.candidateTreatmentIds : [];
     const qualified = treatmentIds.filter(treatmentId => capabilities?.get(treatmentId)?.status === "qualified" &&
@@ -152,7 +171,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     if (entries.length && (!treatmentIds.length || qualified.length) &&
       (!isSignature(op) && !isOverlay(op) || qualified.length) && (!isData(op) || hasData)) return [];
     const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";
-    return [{opportunityId: op.opportunityId, code, requiredness: String(op.requiredness ?? "MANDATORY").toUpperCase(), candidateIds: sorted(entries.map(entry => entry.candidateId)), treatmentIds: sorted(treatmentIds.filter(id))}];
+    return [{opportunityId: op.opportunityId, code, requiredness: String(op.requiredness ?? "MANDATORY").toUpperCase() === "ESSENTIAL" ? "REQUIRED" : String(op.requiredness ?? "MANDATORY").toUpperCase(), candidateIds: sorted(entries.map(entry => entry.candidateId)), treatmentIds: sorted(treatmentIds.filter(id))}];
   });
   const summary = {
     schemaVersion: "InventorySummaryV1",

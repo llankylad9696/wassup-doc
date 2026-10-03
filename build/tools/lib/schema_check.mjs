@@ -51,7 +51,7 @@ function inspectSchema(schema, pointer = "(root)") {
       errors.push(`${pointer}: schema uses "${keyword}", which build/tools/lib/schema_check.mjs does not implement. ` +
         `Refusing to validate, because ignoring it would report PASS on a constraint nobody is checking.`);
     }
-    if (keyword === "format" && value !== "date-time") {
+    if (keyword === "format" && !["date-time", "uri"].includes(value)) {
       errors.push(`${pointer}: schema format "${value}" is not implemented`);
     }
   }
@@ -97,13 +97,15 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (!schema || typeof schema !== "object") {
     return [`${at}: schema is not an object -- refusing to report valid against a schema that is not one`];
   }
+  // A collection may embed a reusable schema with its own local $defs.
+  const effectiveRoot = schema.$id && schema.$defs ? schema : rootSchema;
   if (!pointer) errors.push(...inspectSchema(schema, at));
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
 
   if (schema.$ref !== undefined) {
-    const target = resolveLocalRef(rootSchema, schema.$ref);
+    const target = resolveLocalRef(effectiveRoot, schema.$ref);
     if (!target) return [`${at}: unsupported or unresolved local schema reference ${JSON.stringify(schema.$ref)}`];
-    errors.push(...validate(value, target, pointer, rootSchema));
+    errors.push(...validate(value, target, pointer, effectiveRoot));
   }
 
   if (schema.type !== undefined) {
@@ -123,6 +125,9 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (schema.format === "date-time" && typeOf(value) === "string" &&
       (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(value) || !Number.isFinite(Date.parse(value)))) {
     errors.push(`${at}: ${JSON.stringify(value)} is not a valid date-time`);
+  }
+  if (schema.format === "uri" && typeOf(value) === "string") {
+    try { new URL(value); } catch { errors.push(`${at}: ${JSON.stringify(value)} is not an absolute URI`); }
   }
 
   if (typeOf(value) === "string") {
@@ -151,7 +156,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
       errors.push(`${at}: array has ${value.length} item(s), maximum ${schema.maxItems}`);
     }
     if (schema.items) {
-      value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, rootSchema)));
+      value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, effectiveRoot)));
     }
     if (schema.uniqueItems && value.some((item, index) => value.slice(0, index).some(previous => isDeepStrictEqual(previous, item)))) {
       errors.push(`${at}: array items must be unique`);
@@ -159,7 +164,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   }
 
   if (schema.oneOf !== undefined && Array.isArray(schema.oneOf)) {
-    const matching = schema.oneOf.filter(branch => validate(value, branch, pointer, rootSchema).length === 0).length;
+    const matching = schema.oneOf.filter(branch => validate(value, branch, pointer, effectiveRoot).length === 0).length;
     if (matching !== 1) errors.push(`${at}: value must match exactly one oneOf branch; matched ${matching}`);
   }
 
@@ -173,12 +178,12 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
       if (value[key] === undefined) errors.push(`${at}: missing required property "${key}"`);
     }
     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
-      if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, rootSchema));
+      if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
     }
     const patternEntries = Object.entries(schema.patternProperties || {}).map(([pattern, subSchema]) => [new RegExp(pattern, "u"), subSchema]);
     const matchesPattern = key => patternEntries.some(([re]) => re.test(key));
     for (const key of Object.keys(value)) {
-      for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, rootSchema));
+      for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, effectiveRoot));
     }
     if (schema.additionalProperties === false) {
       const declared = new Set(Object.keys(schema.properties || {}));
@@ -188,7 +193,7 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
       const declared = new Set(Object.keys(schema.properties || {}));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key) && !matchesPattern(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, rootSchema));
+        if (!declared.has(key) && !matchesPattern(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, effectiveRoot));
       }
     }
   }

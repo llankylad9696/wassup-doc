@@ -6,6 +6,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {widenQueryVariant, validateQueryVariant} from "./lib/query_builder.mjs";
 import {APPROVED_WIDENING_STEPS} from "./lib/query_builders/shared.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
+import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -112,7 +113,9 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
   if (!frontier || !Array.isArray(frontier.queries) || typeof frontier.recordPage !== "function") throw new TypeError("a current checkpointed provider frontier is required");
   const seenGapIds = new Set();
   const results = [];
+  const deferred = [];
   for (const gap of gaps) {
+    const deferredAtStart=deferred.length;
     if (seenGapIds.has(gap?.gapId)) throw new TypeError("duplicate gapId in P08 input");
     seenGapIds.add(gap?.gapId);
     const requirementId = assertCurrentGap(gap, frontier);
@@ -121,35 +124,57 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     const providersTried = new Set(gap.providersTried);
     const rejectionReasons = [...gap.rejectionReasons];
     const discovered = [];
+    const protectedContextHash=hash(gap.protectedContext);
+    const budgetInputHashes={gap:`sha256:${hash({requirement:gap.originalRequirement,protectedContext:gap.protectedContext})}`};
+    const budgetWorkUnitId=computeWorkUnitKey({runId:frontier.runId,stageId:"P08",unitType:"gap-widening-budget",unitId:`${gap.gapId}/${protectedContextHash}`,producerVersion:"p08-gap-v2",inputHashes:budgetInputHashes});
+    let budgetCheckpoint=frontier.checkpointStore?.readCheckpoint(budgetWorkUnitId)||null;
+    let wideningRounds=Number(budgetCheckpoint?.wideningRounds)||0;
+    if(frontier.checkpointStore&&!budgetCheckpoint){budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{runId:frontier.runId,workUnitId:budgetWorkUnitId,inputHashes:budgetInputHashes,status:"running",attempt:1,retryClass:"none",wideningRounds:0});}
+    const maxRounds=Math.min(2,Number.isInteger(policy.maxWideningRounds)?policy.maxWideningRounds:2);
     for (const previous of [...completed]) {
       const contract = loadProviderContract(frontier.root, previous.providerId);
       const steps = policy.wideningSteps.filter(step => gap.allowableWidening.includes(step) && contract.query?.wideningSteps?.includes(step));
       for (const step of steps) {
+        if(wideningRounds>=maxRounds)break;
         let variant;
         try { variant = widenQueryVariant({previous, step, contract}); }
         catch (error) { rejectionReasons.push({code: error.code || "WIDENING_REJECTED", reason: String(error.message)}); continue; }
         if (seenKeys.has(variant.canonicalKey) || frontier.queries.some(row => row.canonicalKey === variant.canonicalKey)) { rejectionReasons.push({code: "DUPLICATE_QUERY", reason: `query variant ${variant.variantId} was already completed or present in the frontier`}); continue; }
         seenKeys.add(variant.canonicalKey);
-        completed.push(variant);
         providersTried.add(variant.providerId);
-        const queryIndex = frontier.queries.findIndex(row => row.requirementId === requirementId && row.providerId === variant.providerId && row.canonicalKey === previous.canonicalKey);
-        if (queryIndex >= 0) frontier.queries.push(variant);
-        const work = frontier.nextPageWork?.();
+        frontier.queries.push({...variant,requirementId,providerId:variant.providerId});
+        const work = frontier.nextPageWork?.({requirementId,queryVariantId:variant.variantId});
         if (!work || work.query?.canonicalKey !== variant.canonicalKey || !work.adapter?.fn) { rejectionReasons.push({code: "CAPABILITY_UNAVAILABLE", reason: `provider ${variant.providerId} has no ready checkpointed query work`}); continue; }
         try {
+          if(frontier.checkpointStore)budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{...budgetCheckpoint,pendingVariantKeys:[...(budgetCheckpoint.pendingVariantKeys||[]),variant.canonicalKey],status:"running",retryClass:"none"});
           const options = {filters: Object.fromEntries(variant.filters.map(row => [row.name, row.value])), cursor: variant.cursor, queryVariant: variant};
           const search = work.adapter.fn;
           const response = search.length === 2 ? await search(variant.query, options) : await search(variant.providerId, variant.query, options);
           const checkpoint = frontier.recordPage(work, response);
           const candidateIds = checkpoint?.pageResponse?.candidateIds;
           if (!Array.isArray(candidateIds)) throw Object.assign(new Error("provider checkpoint is missing normalized candidate IDs"), {code: "PROVIDER_SHAPE_ERROR"});
-          for (const candidateId of candidateIds) discovered.push({candidateId, providerId: variant.providerId, variantId: variant.variantId});
+          for (const candidate of checkpoint.pageResponse.candidates||[]) frontier.recordCandidate(work,candidate);
+          const finalCheckpoint=frontier.checkpointStore?.readCheckpoint(work.workUnitId)||checkpoint;
+          if(finalCheckpoint.status==="deferred"||finalCheckpoint.pageEntry?.status==="deferred")throw Object.assign(new Error("widened provider page is deferred"),{code:"TRANSPORT_FAILURE"});
+          if(finalCheckpoint.status==="running"||finalCheckpoint.pageEntry?.status==="running")throw Object.assign(new Error("widened provider page is incomplete"),{code:"TRANSPORT_FAILURE"});
+          completed.push(variant);wideningRounds++;
+          if(frontier.checkpointStore)budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{...budgetCheckpoint,pendingVariantKeys:(budgetCheckpoint.pendingVariantKeys||[]).filter(key=>key!==variant.canonicalKey),wideningRounds,status:"running",retryClass:"none"});
+          for (const candidate of checkpoint.pageResponse.candidates||[]) {
+            const checker=frontier.checkCandidate||policy.checkCandidate;
+            if(typeof checker!=="function") { rejectionReasons.push({code:"P05_CHECK_REQUIRED",reason:`candidate ${candidate.candidateId} is not an editorial option until P05 checks it`});continue; }
+            const checked=await checker({candidate,requirement:gap.originalRequirement,variant});
+            if(checked===true||checked?.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&checked.checks?.every(row=>["PASS","NOT_APPLICABLE"].includes(row.status)))discovered.push({candidateId:candidate.candidateId,providerId:variant.providerId,variantId:variant.variantId});
+          }
           if (!candidateIds.length) rejectionReasons.push({code: "NO_COVERAGE", reason: `provider ${variant.providerId} returned no candidates for ${variant.variantId}`});
         } catch (error) {
-          rejectionReasons.push({code: error.code || "TRANSPORT_FAILURE", reason: String(error.message || "provider request failed")});
+          if(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(error.code)){frontier.deferFrontier?.(work,error);deferred.push({gapId:gap.gapId,requirementId,providerId:variant.providerId,variantId:variant.variantId,code:error.code,nextEligibleAt:error.nextEligibleAt||null});}
+          else rejectionReasons.push({code: error.code || "PROVIDER_SHAPE_ERROR", reason: String(error.message || "provider request failed")});
+          if(deferred.length>deferredAtStart)break;
         }
       }
+      if(deferred.length>deferredAtStart||wideningRounds>=maxRounds)break;
     }
+    if(deferred.length>deferredAtStart)continue;
     let budgetReservationId;
     try { budgetReservationId = reserveBudget(policy.opusBudget, policy); }
     catch (error) {
@@ -166,7 +191,7 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     let response;
     try {
       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-      response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: discovered, maxOutputTokens: Number(policy.maxOutputTokens || 3000), reasoningEffort: "medium"});
+      response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: discovered, maxOutputTokens: Number(policy.maxOutputTokens || 3000), reasoningEffort: "high"});
     } catch (error) {
       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
       continue;
@@ -183,11 +208,11 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
-  return {resolutions: results, terminalLedger};
+  return {resolutions: results, terminalLedger, deferred};
 }
 
 function makeResolution(gap, completedVariants, providersTried, rejectionReasons, {terminalCode, selected, decision, requestId, budgetReservationId}) {
-  const receipt = decision || {provider: PROVIDER, model: MODEL, requestId: requestId || `p08-paused-${hash(gap.gapId).slice(0, 16)}`, budgetReservationId: budgetReservationId || "unreserved", decisionHash: hash({gapId: gap.gapId, terminalCode})};
+  const receipt = decision || null;
   const row = {schemaVersion: "GapResolutionV1", gapId: gap.gapId, originalRequirement: gap.originalRequirement, completedVariants, providersTried, rejectionReasons,
     protectedContext: gap.protectedContext, allowableWidening: gap.allowableWidening, opusDecisionReceipt: receipt, terminalCode,
     ...(selected?.candidateId ? {selectedCandidateId: selected.candidateId} : {}), ...(selected?.fallbackId ? {selectedFallbackId: selected.fallbackId} : {}), ...(selected?.generatedResidualId ? {selectedGeneratedResidualId: selected.generatedResidualId} : {})};

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PRecoveryLedgerV1.schema.json",
+  "title": "PRecoveryLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "episodeId",
+    "runId",
+    "entries"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "PRecoveryLedgerV1"
+    },
+    "episodeId": {
+      "type": "string",
+      "pattern": "^EP[0-9]{3}$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run-v1-[a-f0-9]{64}$"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parentStageId",
+        "requirementId",
+        "protectedContextHash",
+        "round",
+        "variantKeys",
+        "inputManifestHashes",
+        "outputManifestHashes",
+        "actualDecisionReceipt",
+        "disposition",
+        "error"
+      ],
+      "properties": {
+        "parentStageId": {
+          "const": "P06"
+        },
+        "requirementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protectedContextHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "variantKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "inputManifestHashes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        },
+        "outputManifestHashes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        },
+        "actualDecisionReceipt": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "RESOLVED",
+            "DEFERRED",
+            "BLOCKED"
+          ]
+        },
+        "error": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

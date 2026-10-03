@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {convertRetainedScript} from "./lib/script_package.mjs";
+import {NARRATION_ALIGNMENT_ARTIFACT_TYPE,NARRATION_ALIGNMENT_SCHEMA_VERSION,NARRATION_ALIGNMENT_VALIDATOR_ID} from "./lib/narration_alignment.mjs";
+import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
+import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {writePArtifact,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {validatePxx} from "./lib/p_stage_gates.mjs";
+import {produceP03} from "./p03_requirements.mjs";
+import {produceP04} from "./p04_discovery.mjs";
+import {produceP05} from "./p05_checks.mjs";
+import {produceP06} from "./p06_inventory_gate.mjs";
+import {buildCandidateCheckContext,runCandidateChecks} from "./lib/candidate_checks.mjs";
+import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
+import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
+
+const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
+const episode=assertFixtureEpisode(`EP${String(900+(process.pid%100)).padStart(3,"0")}`);
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"w309b-pipeline-"));
+const runId=`run-v1-${hash(`W309B:${episode}:${process.pid}`)}`;
+const jobId=`fixture-${process.pid}`;
+const paths={base:path.join(root,"build/runtime/pipeline",episode),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(root,"attempt")};
+const capabilitySnapshot={schemaVersion:"CapabilitySnapshotV1",registryHash:hash("registry"),engineCommit:"c".repeat(40),profileId:"fixture-profile",treatments:[{id:"still-motion",status:"qualified",qualificationRefs:[hash("qualification")],requiredDataKinds:[],rendererDependencies:[],fallbackTreatmentIds:[]}]};
+const profile={schemaVersion:"ChannelProfileV2",profileId:capabilitySnapshot.profileId,version:2,status:"APPROVED",proposalId:"proposal-fixture",channelId:"fixture-channel",evidencePackageId:"evidence-fixture",competitorEvidenceRefs:["evidence-fixture"],userApproval:{statement:"Approved synthetic pipeline fixture",contentHash:""},profileHash:"",registrySnapshotHash:hashTreatmentRegistrySnapshot(capabilitySnapshot),qualificationRefs:[hash("qualification")],rightsPolicy:{default:"commercial-editorial-cleared",unknownRights:"BLOCK"},fallbackPolicy:{maxDepth:2,allowCrossFamily:false,terminalAction:"BLOCKED"},globalLimits:{maxSimultaneousTreatments:1,maxOverlayCountPerMinute:1,defaultMinSpacingMs:1000},essentialRules:[],optionalRules:[],forbiddenRules:[]};
+profile.userApproval.contentHash=hash(profile.userApproval.statement);profile.profileHash=profileHash(profile);
+const context={root,episode,jobId,runId,stageRunId:`test-${process.pid}`,paths,profile,capabilitySnapshot,policy:{maxWideningRounds:2},runConfig:{inputHashes:{}},checkpointStore:openCheckpointStore({root,runId}),services:{}};
+const writeStage=async(stageId,outputs)=>{
+  const normalized=[];
+  for(const output of outputs){const row=await writePArtifact({context:{...context,stageId},...output});const {manifest,...plain}=row;normalized.push(plain);}
+  fs.mkdirSync(paths.receipts,{recursive:true});
+  const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:episode,jobId,runId,stageId,stageRunId:`test-${stageId}`,producerVersion:"p-stage-v1",inputHashes:{},dependencies:[],outputs:normalized,workUnits:[],gate:{id:`${stageId.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash:`sha256:${hash(normalized)}`},completedAt:new Date().toISOString()};
+  fs.writeFileSync(path.join(paths.receipts,`${stageId}.json`),JSON.stringify(receipt,null,2));
+  return receipt;
+};
+const persist=async(stageId,result)=>{await writeStage(stageId,result.outputs);return result.outputs.map(row=>({...row,payload:row.payload}));};
+
+try{
+  const scriptText="Workers build a dam.";
+  const scriptPackage=convertRetainedScript({scriptText,beats:{episodeId:episode,beats:[{id:"opening",narration:scriptText,sectionStart:true,sectionTitle:"Opening",claimIds:[],entityIds:["workers"],dateIds:["era"],placeIds:["site"],actionIds:["build"],sourceRefIds:[],negativeContextIds:["avoid"]}]},claims:[],entities:[{entityId:"workers",name:"Workers",type:"group",conflictsWith:[]}],aliases:[],dates:[{dateId:"era",label:"Construction era",startYear:1930,endYear:1940}],places:[{placeId:"site",label:"Dam site"}],actions:[{actionId:"build",label:"Build"}],sourceRefs:[],negativeContext:[{negativeContextId:"avoid",mustAvoid:["modern machinery"]}],standards:{status:"PASS"}});
+  const words=scriptText.split(" ").map((word,index)=>({wordId:`w-${String(index+1).padStart(6,"0")}`,text:word.replace(".",""),startMs:index*200,endMs:index*200+150,confidence:0.99}));
+  const alignment={artifactType:NARRATION_ALIGNMENT_ARTIFACT_TYPE,schemaVersion:NARRATION_ALIGNMENT_SCHEMA_VERSION,audio:{sha256:hash("audio"),durationMs:1000,sampleRateHz:48000},words,chapters:[{chapterId:"opening",startMs:0,endMs:words.at(-1).endMs,startWordId:words[0].wordId,endWordId:words.at(-1).wordId}],provenance:{source:"S05",retained:true,sourceArtifactPath:`videos/${episode}/build/transcript/audio.json`,sourceArtifactHash:hash("audio-artifact"),adapter:NARRATION_ALIGNMENT_VALIDATOR_ID,adapterVersion:NARRATION_ALIGNMENT_SCHEMA_VERSION,engineCommit:"c".repeat(40),inputFingerprint:hash("alignment-input")}};
+  fs.mkdirSync(path.join(root,"scripts",episode),{recursive:true});fs.writeFileSync(path.join(root,"scripts",episode,"script_package.v2.json"),JSON.stringify(scriptPackage));
+  fs.mkdirSync(path.join(root,"videos",episode,"build/transcript"),{recursive:true});fs.writeFileSync(path.join(root,"videos",episode,"build/transcript/narration_alignment.v1.json"),JSON.stringify(alignment));
+  await writeStage("P00",[]);
+  await writeStage("P01",[{role:"script-package",relativePath:`build/runtime/pipeline/${episode}/inputs/script_package.json`,payload:scriptPackage,schema:"ScriptPackageV2"}]);
+  await writeStage("P02",[{role:"narration-alignment",relativePath:`build/runtime/pipeline/${episode}/inputs/alignment.json`,payload:alignment,schema:"NarrationAlignmentV1"}]);
+
+  const trace=[];
+  trace.push("P03");
+  const p03=await produceP03(context);const p03Rows=await persist("P03",p03);assert.equal((await validatePxx.P03({context,outputs:p03Rows,phase:"post"})).ok,true);
+  const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+  assert.equal(opportunities.length,1);
+
+  trace.push("P04");
+  context.services.ownedInventory=()=>({schemaVersion:"OwnedInventoryV1",roots:[],assets:[],metadataRecipes:[],requirementsHash:hash(opportunities.map(x=>x.opportunityId))});
+  context.services.providerFrontier=({context:ctx})=>({frontier:{runId:ctx.runId,status:"completed",queryLedger:[],candidateLedger:[],candidateRecords:[]},providerPreflight:{schemaVersion:"ProviderPreflightV1",current:true,providers:[],checkedAt:new Date().toISOString()},allProviderIds:[],eligibleProviderIds:[]});
+  const p04=await produceP04(context);const p04Rows=await persist("P04",p04);assert.equal((await validatePxx.P04({context,outputs:p04Rows,phase:"post"})).ok,true);
+
+  trace.push("P05");
+  const p05=await produceP05(context);const p05Rows=await persist("P05",p05);assert.equal((await validatePxx.P05({context,outputs:p05Rows,phase:"post"})).ok,true);
+  const priorReceiptHashes=["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`))));
+
+  const opportunity=opportunities[0];let checksRun=0,recoveryCalls=0;
+  const candidate={schemaVersion:"2.0.0",candidateId:"candidate:recovered",providerId:"test-provider",providerItemId:"recovered-item",mediaType:"image",sourceUrl:"https://media.example.test/recovered",directUrl:"https://media.example.test/recovered.jpg",thumbnailUrl:null,rights:{status:"KNOWN",license:"cc-by",statement:"Attribution permitted",evidenceUri:"https://media.example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:1000,width:1920,height:1080,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},relevance:{queryTerms:["workers","dam"],matchedTerms:["workers"],coverage:1,score:90,warning:false},contentHash:hash("candidate-content"),requestHash:hash("candidate-request"),fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},provenance:{contractHash:hash("provider-contract"),requestHash:hash("candidate-request"),rawRecordHash:hash("raw-candidate"),queryVariantId:"recovery-query",retrievedAt:new Date().toISOString()}};
+  const rubric={minimumScore:1,minimumCoverage:0,observationRequired:false};
+  context.services.candidateChecks=({candidate:current,requirement,capabilitySnapshot:capabilities})=>{checksRun++;const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:null});const check=runCandidateChecks({candidate:current,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:{status:"PASS",measured:{width:1920,height:1080,fileSha256:hash("candidate-bytes")},evidenceRef:{kind:"media-probe",sha256:hash("candidate-bytes"),source:"fixture-local-file"}}});return {check,checkContext};};
+  const recoveredOption={optionId:`motion-v1-${hash("recovery-option").slice(0,32)}`,providerId:"test-provider",queryVariantId:"recovery-query",pageKey:`page-v1-${hash("recovery-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(capabilitySnapshot)};
+  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{disposition:"RESOLVED",variantKeys:["recovery-query"],inputManifestHashes:[`sha256:${hash("recovery-input")}`],outputManifestHashes:[`sha256:${hash("recovery-output")}`],actualDecisionReceipt:{kind:"fixture-recovery-decision",sha256:hash("decision")},candidates:[candidate],motionOptions:[{requirementId:opportunity.opportunityId,options:[recoveredOption]}]}];};
+  const originalResolver=context.services.p06GapRecovery;
+  context.services.p06GapRecovery=async args=>{const [row]=await originalResolver(args);return [{...row,candidates:[candidate],motionOptions:[{requirementId:opportunity.opportunityId,options:[recoveredOption]}]}];};
+  trace.push("P06");
+  const p06=await produceP06(context);const p06Rows=await persist("P06",p06);assert.equal((await validatePxx.P06({context,outputs:p06Rows,phase:"post"})).ok,true);
+  assert.equal(recoveryCalls,1,"resource miss invokes one bounded recovery round");assert.equal(checksRun,1,"recovered candidate is independently rechecked");
+  assert.equal(p06.outputs.find(row=>row.role==="inventory-gate").payload.status,"PASS");
+  assert(p06.outputs.find(row=>row.role==="checks").payload.items.some(row=>row.candidateId===candidate.candidateId));
+  assert.deepEqual(["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`)))),priorReceiptHashes,"recovery retains earlier stage receipt hashes");
+  assert.deepEqual(trace,["P03","P04","P05","P06"]);
+
+  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{}};
+  const deferred=await recoverPInventory({context:deferredContext,gaps:[opportunity],round:1});assert.equal(deferred.status,"DEFERRED");
+  const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${hash(opportunity.inventoryQuery?.protectedContext||{})}`,producerVersion:"p06-recovery-v1",inputHashes:{requirement:`sha256:${hash({requirement:opportunity,protectedContextHash:hash(opportunity.inventoryQuery?.protectedContext||{})})}`}});
+  assert.equal(deferredStore.readCheckpoint(workUnitId).semanticRounds,0,"transport deferral consumes zero semantic rounds");
+
+  const boundedRun=`run-v1-${hash("bounded-recovery")}`;const boundedStore=openCheckpointStore({root,runId:boundedRun});const boundedContext={...context,runId:boundedRun,checkpointStore:boundedStore,services:{p06GapRecovery:async()=>[{disposition:"BLOCKED"}]}};
+  await recoverPInventory({context:boundedContext,gaps:[opportunity],round:1});await recoverPInventory({context:boundedContext,gaps:[opportunity],round:2});
+  await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
+  assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
+  console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");
+}finally{fs.rmSync(root,{recursive:true,force:true});}

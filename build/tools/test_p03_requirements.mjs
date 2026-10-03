@@ -11,6 +11,7 @@ import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {deriveTreatmentOpportunities, deriveVisualRequirementSet, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
+import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 
 const schemaDir = fileURLToPath(new URL("../schemas/", import.meta.url));
 const readSchema = name => JSON.parse(fs.readFileSync(path.join(schemaDir, name), "utf8"));
@@ -67,7 +68,7 @@ const snapshot = {
   treatments: ["designed-scene", "still-motion"].map(id => ({
     id, status: "qualified", qualificationRefs: [qualification], requiredDataKinds: ["entity", "source-claim"],
     rendererDependencies: [], fallbackTreatmentIds: [],
-  })),
+  })).concat([{id:"base-treatment",status:"qualified",qualificationRefs:[qualification],requiredDataKinds:[],rendererDependencies:[],fallbackTreatmentIds:[]}]).sort((a,b)=>a.id.localeCompare(b.id)),
 };
 const rule = {
   ruleId: "essential-named-entity", scope: "trigger",
@@ -92,30 +93,53 @@ profile.profileHash = profileHash(profile);
 
 const set = deriveVisualRequirementSet({scriptPackage, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot});
 assert.equal(set.episodeId, episode);
-assert.equal(set.requirements.length, 2);
-assert.equal(set.requirements[0].requiredness, "essential", "mandatory signature stays explicit in the requirement set");
-assert.equal(set.requirements[1].requiredness, "optional", "optional treatment coverage remains separate from the mandatory signature");
-assert.deepEqual(set.requirements[0].context.entities.map(row => row.name), ["Construction workers"]);
-assert.deepEqual(set.requirements[0].inventoryQuery.protectedContext.entities, ["Construction workers", "Hoover workers"]);
-assert(set.requirements[0].inventoryQuery.protectedContext.exclusions.includes("office workers"));
-assert(set.requirements[0].inventoryQuery.protectedContext.exclusions.includes("modern construction equipment"));
-assert.deepEqual(set.requirements[0].sourceSpan.claimIds, ["claim-workers"]);
-assert.deepEqual(set.requirements[0].sourceSpan.sourceRefIds, ["source-dam"]);
-assert.deepEqual(set.requirements[0].sourceSpan.wordIds, words.map(row => row.wordId));
-assert.equal(set.requirements[0].timing.startMs, words[0].startMs);
-assert.equal(set.requirements[0].timing.endMs, words.at(-1).endMs);
+assert.equal(set.requirements.length, 3, "every beat receives a base requirement even when profile rules are sparse");
+const base = set.requirements.find(row => row.kind === "base");
+const essential = set.requirements.find(row => row.ruleId === rule.ruleId);
+const optional = set.requirements.find(row => row.ruleId === optionalRule.ruleId);
+assert(base && essential && optional);
+assert.equal(base.requiredness, "essential");
+assert.equal(essential.requiredness, "essential", "essential signature cannot become optional");
+assert.equal(optional.requiredness, "optional", "optional treatment coverage remains separate from the mandatory signature");
+assert.deepEqual(essential.context.entities.map(row => row.name), ["Construction workers"]);
+assert.deepEqual(essential.inventoryQuery.protectedContext.entities, ["Construction workers", "Hoover workers"]);
+assert(essential.inventoryQuery.protectedContext.exclusions.includes("office workers"));
+assert(essential.inventoryQuery.protectedContext.exclusions.includes("modern construction equipment"));
+assert.deepEqual(essential.sourceSpan.claimIds, ["claim-workers"]);
+assert.deepEqual(essential.sourceSpan.sourceRefIds, ["source-dam"]);
+assert.deepEqual(essential.sourceSpan.wordIds, words.map(row => row.wordId));
+assert.equal(essential.timing.startMs, words[0].startMs);
+assert.equal(essential.timing.endMs, words.at(-1).endMs);
 assert.match(set.receipt.alignmentHash, /^[a-f0-9]{64}$/);
 assert.match(set.receipt.inputFingerprint, /^[a-f0-9]{64}$/);
 assert.deepEqual(validateRequirementDerivationReceipt(set.receipt), {valid: true, errors: []});
 assert.deepEqual(validateJsonSchema(set, readSchema("VisualRequirementSetV1.schema.json")), []);
-assert.deepEqual(validateJsonSchema(set.requirements[0], readSchema("VisualRequirementV1.schema.json")), []);
+assert.deepEqual(validateJsonSchema(base, readSchema("VisualRequirementV1.schema.json")), []);
 
 const opportunities = deriveTreatmentOpportunities({requirements: set.requirements, narrationAlignment: alignment, capabilitySnapshot: snapshot});
-assert.equal(opportunities.length, 2);
-assert.deepEqual(opportunities[0].candidateTreatmentIds, ["still-motion"]);
-assert.deepEqual(opportunities[0].fallbackTreatmentIds, ["designed-scene"]);
+assert.equal(opportunities.length, 3);
+assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).candidateTreatmentIds, ["still-motion"]);
+assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).fallbackTreatmentIds, ["designed-scene"]);
 assert.equal(opportunities[0].status, "DERIVED", "derivation does not accept or allocate a treatment");
 assert.deepEqual(validateJsonSchema(opportunities[0], readSchema("TreatmentOpportunityV2.schema.json")), []);
+assert.equal(opportunities.find(row=>row.kind==="base").evidenceRequired,true);
+assert.equal(opportunities.find(row=>row.ruleId===rule.ruleId).actionRequired,true);
+assert.equal(opportunities.find(row=>row.ruleId===rule.ruleId).namedEntityRequired,true);
+const planningCoverage=adaptS09RequirementCoverage({context:{episode},requirements:set.requirements,scriptPackage,alignment});
+assert.equal(planningCoverage.complete,true);
+assert.equal(planningCoverage.beatIds[0],scriptPackage.beats[0].beatId,"evidence/action/named flags survive the planning adapter unchanged");
+
+const sparseProfile=structuredClone(profile);sparseProfile.essentialRules=[];sparseProfile.optionalRules=[];sparseProfile.profileHash=profileHash(sparseProfile);
+const sparse=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
+assert.equal(sparse.requirements.filter(row=>row.kind==="base").length,scriptPackage.beats.length,"sparse profiles still plan a primary visual for every base beat");
+assert.equal(sparse.requirements.every(row=>row.requiredness==="essential"),true);
+
+const nonfactual=structuredClone(scriptPackage);nonfactual.beats[0].claimIds=[];nonfactual.beats[0].sourceRefIds=[];nonfactual.claims=[];nonfactual.sourceRefs=[];
+const nonfactualSet=deriveVisualRequirementSet({scriptPackage:nonfactual,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
+assert.equal(nonfactualSet.requirements[0].evidenceRequired,false,"a base visual with no factual claim needs no invented citation");
+assert.deepEqual(nonfactualSet.requirements[0].dataRefs,[]);
+const mismatchedInterval=structuredClone(set.requirements[0]);mismatchedInterval.timing.endMs++;
+assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedInterval],narrationAlignment:alignment,capabilitySnapshot:snapshot}),error=>error.code==="STALE_CHECKPOINT");
 
 const changedProfile = structuredClone(profile);
 changedProfile.essentialRules[0].minCount = 2;

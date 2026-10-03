@@ -11,7 +11,7 @@ const protectedContext = requirement.protectedContext;
 const contract = loadProviderContract(process.cwd(), "fixture-local");
 const variant = buildQueryVariants({requirement, providerId: "fixture-local", contract, protectedContext})[0];
 const makeGap = (overrides = {}) => ({gapId: "gap-a", originalRequirement: structuredClone(requirement), completedVariants: [structuredClone(variant)], providersTried: ["fixture-local"], rejectionReasons: [], protectedContext: structuredClone(protectedContext), allowableWidening: [], ...overrides});
-const makeFrontier = (overrides = {}) => ({root: process.cwd(), requirements: new Map([[requirement.requirementId, structuredClone(requirement)]]), queries: [structuredClone(variant)], providers: new Map(), recordPage() {}, nextPageWork() { return null; }, ...overrides});
+const makeFrontier = (overrides = {}) => ({root: process.cwd(),runId:`run-v1-${"9".repeat(64)}`, requirements: new Map([[requirement.requirementId, structuredClone(requirement)]]), queries: [structuredClone(variant)], providers: new Map(), recordPage() {}, nextPageWork() { return null; }, ...overrides});
 const opus = decision => async () => ({...decision, authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: "opus-request"}, provider: "claude-local", model: "claude-opus-5-5", routeProvenance: {routeId: "claude-local/claude-opus-5-5"}});
 const policy = {wideningSteps: [], estimatedUsd: 0.1, maxOutputTokens: 1200, opusBudget: {reservationId: "reservation-a", remainingUsd: 1}};
 
@@ -34,12 +34,12 @@ let quotaCalls = 0;
 const quota = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: async () => { quotaCalls++; }, policy: {...policy, opusBudget: {reservationId: "empty", remainingUsd: 0}}});
 assert.equal(quotaCalls, 0);
 assert.equal(quota.resolutions[0].terminalCode, "QUOTA_EXHAUSTED");
-assert.equal(quota.terminalLedger.rows[0].opusDecisionReceipt.budgetReservationId, "unreserved");
+assert.equal(quota.terminalLedger.rows[0].opusDecisionReceipt,null,"quota exhaustion records no fabricated editorial decision receipt");
 
 // An Opus outage pauses at a durable explicit terminal receipt; it never selects a substitute.
 const paused = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: async () => { throw Object.assign(new Error("unavailable"), {code: "AUTH_UNAVAILABLE"}); }, policy});
 assert.equal(paused.resolutions[0].terminalCode, "PAUSED_OPUS_UNAVAILABLE");
-assert.equal(paused.terminalLedger.rows[0].opusDecisionReceipt.provider, "claude-local");
+assert.equal(paused.terminalLedger.rows[0].opusDecisionReceipt,null,"Opus outage is an explicit non-decision and carries no synthetic receipt");
 
 // Evidence or action gaps cannot be filled with generated residual IDs, even if a policy lists one.
 const evidenceGap = makeGap({originalRequirement: {...requirement, evidenceRequired: true}});
@@ -52,6 +52,6 @@ await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: staleFrontier, op
 
 // The terminal ledger accepts only terminal rows, with all shared index receipt fields present.
 const ledger = buildTerminalGapLedger([paused.resolutions[0]]);
-assert.deepEqual(Object.keys(ledger.rows[0].opusDecisionReceipt).sort(), ["budgetReservationId", "decisionHash", "model", "provider", "requestId"]);
+assert.equal(ledger.rows[0].opusDecisionReceipt,null,"terminal pauses preserve absence of a real decision");
 assert.equal(validateGapResolution(noRepeat.resolutions[0], {gap: makeGap(), frontier: makeFrontier()}).ok, true);
 console.log("P08 bounded gap resolution tests passed");

@@ -4,42 +4,158 @@
   "title": "CoverageMatrixV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "planHash", "candidateHash", "baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage", "terminalGap"],
+  "required": [
+    "schemaVersion",
+    "planHash",
+    "candidateHash",
+    "baseCoverage",
+    "signatureCoverage",
+    "overlayCoverage",
+    "dataCoverage",
+    "qualifiedTreatmentCoverage",
+    "terminalGap"
+  ],
   "properties": {
-    "schemaVersion": {"const": "CoverageMatrixV1"},
-    "planHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-    "candidateHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-    "baseCoverage": {"$ref": "#/$defs/coverage"},
-    "signatureCoverage": {"$ref": "#/$defs/coverage"},
-    "overlayCoverage": {"$ref": "#/$defs/coverage"},
-    "dataCoverage": {"$ref": "#/$defs/coverage"},
-    "qualifiedTreatmentCoverage": {"$ref": "#/$defs/coverage"},
-    "terminalGap": {"type": "array", "items": {"$ref": "#/$defs/gap"}}
+    "schemaVersion": {
+      "const": "CoverageMatrixV1"
+    },
+    "planHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidateHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "baseCoverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "signatureCoverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "overlayCoverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "dataCoverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "qualifiedTreatmentCoverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "terminalGap": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gap"
+      }
+    }
   },
   "$defs": {
     "opportunityCoverage": {
-      "type": "object", "additionalProperties": false, "required": ["opportunityId", "required", "status", "candidateIds"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opportunityId",
+        "required",
+        "status",
+        "candidateIds"
+      ],
       "properties": {
-        "opportunityId": {"type": "string", "minLength": 1}, "required": {"type": "boolean"},
-        "status": {"enum": ["COVERED", "GAP"]},
-        "candidateIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+        "opportunityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "COVERED",
+            "GAP",
+            "OMITTED"
+          ]
+        },
+        "candidateIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "omissionEligible": {
+          "type": "boolean"
+        }
       }
     },
     "coverage": {
-      "type": "object", "additionalProperties": false, "required": ["covered", "total", "opportunities"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "covered",
+        "total",
+        "opportunities"
+      ],
       "properties": {
-        "covered": {"type": "integer", "minimum": 0}, "total": {"type": "integer", "minimum": 0},
-        "opportunities": {"type": "array", "items": {"$ref": "#/$defs/opportunityCoverage"}}
+        "covered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "opportunities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opportunityCoverage"
+          }
+        }
       }
     },
     "gap": {
-      "type": "object", "additionalProperties": false, "required": ["opportunityId", "code", "requiredness", "candidateIds", "treatmentIds"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opportunityId",
+        "code",
+        "requiredness",
+        "candidateIds",
+        "treatmentIds"
+      ],
       "properties": {
-        "opportunityId": {"type": "string", "minLength": 1},
-        "code": {"enum": ["NO_VALIDATED_INVENTORY", "CAPABILITY_SNAPSHOT_INVALID", "NO_QUALIFIED_TREATMENT"]},
-        "requiredness": {"enum": ["MANDATORY", "REQUIRED"]},
-        "candidateIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
-        "treatmentIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+        "opportunityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "enum": [
+            "NO_VALIDATED_INVENTORY",
+            "CAPABILITY_SNAPSHOT_INVALID",
+            "NO_QUALIFIED_TREATMENT"
+          ]
+        },
+        "requiredness": {
+          "enum": [
+            "MANDATORY",
+            "REQUIRED"
+          ]
+        },
+        "candidateIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "treatmentIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     }
   }

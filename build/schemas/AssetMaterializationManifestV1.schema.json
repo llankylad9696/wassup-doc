@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AssetMaterializationManifestV1.schema.json",
+  "title": "AssetMaterializationManifestV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "episodeId",
+    "runId",
+    "assets"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "AssetMaterializationManifestV1"
+    },
+    "episodeId": {
+      "type": "string",
+      "pattern": "^EP[0-9]{3}$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run-v1-[a-f0-9]{64}$"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    }
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId",
+        "candidateId",
+        "kind",
+        "path",
+        "sourceHash",
+        "rightsReceiptHash",
+        "recipe",
+        "geometry",
+        "probeHash",
+        "lifetime",
+        "inputHashes"
+      ],
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidateId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "video",
+            "image",
+            "audio",
+            "data",
+            "designed"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "rightsReceiptHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recipe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "providerId",
+            "sourceUrl",
+            "providerItemId",
+            "contractHash",
+            "parametersHash"
+          ],
+          "properties": {
+            "providerId": {
+              "type": "string"
+            },
+            "sourceUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "providerItemId": {
+              "type": "string"
+            },
+            "contractHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "parametersHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "geometry": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "probeHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "lifetime": {
+          "enum": [
+            "transient-candidate",
+            "selected-asset",
+            "render-intermediate",
+            "owned-input"
+          ]
+        },
+        "inputHashes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

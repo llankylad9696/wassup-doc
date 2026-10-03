@@ -109,7 +109,9 @@ export function validateScriptPackage(value, context = {}) {
     for (const [field] of fields) if (!(field in row) || row[field] == null || row[field] === "") errors.push(fail("MISSING_FIELD", `$.${collection}[${index}].${field}`, `${field} is required`));
   for (const [index, beat] of array(value.beats).entries()) {
     for (const field of ["claimIds", "entityIds", "dateIds", "placeIds", "actionIds", "sourceRefIds", "negativeContextIds"]) {
-      if (!Array.isArray(beat[field]) || !beat[field].length) errors.push(fail("KEYWORD_ONLY_CONTEXT", `$.beats[${index}].${field}`, `every beat requires nonempty ${field}`));
+      const collection={claimIds:"claims",entityIds:"entities",dateIds:"dates",placeIds:"places",actionIds:"actions",sourceRefIds:"sourceRefs",negativeContextIds:"negativeContext"}[field];
+      const emptyAllowed=(field==="claimIds"||field==="sourceRefIds")&&array(value[collection]).length===0;
+      if (!Array.isArray(beat[field]) || !beat[field].length&&!emptyAllowed) errors.push(fail("KEYWORD_ONLY_CONTEXT", `$.beats[${index}].${field}`, `every beat requires nonempty ${field} when the retained package declares that context`));
       for (const id of array(beat[field])) if (!refMap.get(field)?.has(id)) errors.push(fail("MISSING_FIELD", `$.beats[${index}].${field}`, `unresolved ${field} reference ${id}`));
     }
     if (!nonEmpty(beat.beatId) || !nonEmpty(beat.narration)) errors.push(fail("MISSING_FIELD", `$.beats[${index}]`, "beatId and narration are required"));

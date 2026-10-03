@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {buildCoverageMatrix, buildInventorySummary, validateInventoryGate} from "./lib/inventory_summary.mjs";
-import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+import {validateCandidateCheck,buildCandidateCheckContext} from "./lib/candidate_checks.mjs";
 
 const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build inventory test fixtures");
 const sha = value => crypto.createHash("sha256").update(canonical(value)).digest("hex");
@@ -40,9 +40,10 @@ const capabilitySnapshot = {
 function checkFor(item, candidateValue, overrides = {}) {
   const types = ["rights", "technical", "relevance", "capability", "gemini", "adjudication"];
   const checks = types.map(type => ({type, status: "PASS", reason: "fixture validated", evidenceRef: {kind: type, sha256: hash(type + candidateValue.candidateId), source: "fixture"}}));
+  const checkContext=buildCandidateCheckContext({requirement:item,rubric:{minimumScore:50,minimumCoverage:0.5,observationRequired:false}});
   return {
     schemaVersion: "CandidateCheckV1", candidateId: candidateValue.candidateId, candidateHash: sha(candidateValue),
-    requirementId: item.opportunityId, requirementHash: sha(item), checks,
+    requirementId: item.opportunityId, requirementHash: sha(item), checkContextHash:checkContext.contextHash, checks,
     luna: {score: 90, coverage: 1, matchedTerms: ["test"]}, geminiObservationRef: {kind: "fixture-observation", sha256: hash("observation"), source: "fixture"},
     geminiStatus: "OBSERVED", opusAdjudicationReceipt: null, decision: "ELIGIBLE_FOR_EDITORIAL_REVIEW", ...overrides,
   };
@@ -54,12 +55,27 @@ const validChecks = opportunities.flatMap(item => {
   return [checkFor(item, current)];
 });
 assert(validChecks.every(value => validateCandidateCheck(value).length === 0));
-const complete = buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot});
+const checkContexts=opportunities.map(item=>buildCandidateCheckContext({requirement:item,rubric:{minimumScore:50,minimumCoverage:0.5,observationRequired:false}}));
+const complete = buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot,checkContexts});
 assert.equal(complete.usable.length, 2);
 assert.equal(complete.baseCoverage.covered, 1);
 assert.equal(complete.signatureCoverage.covered, 1, "signature is covered only by its own treatment opportunity");
 assert.equal(complete.terminalGap.length, 0);
 assert.equal(validateInventoryGate({summary: complete, coverageMatrix: buildCoverageMatrix(complete)}).status, "PASS");
+
+const nonAmbiguousNA=checkFor(opportunities[0],baseCandidate);
+nonAmbiguousNA.checks.find(row=>row.type==="adjudication").status="NOT_APPLICABLE";
+nonAmbiguousNA.checks.find(row=>row.type==="adjudication").reason="no ambiguity requires editorial adjudication";
+nonAmbiguousNA.checks.find(row=>row.type==="gemini").status="NOT_APPLICABLE";
+nonAmbiguousNA.checks.find(row=>row.type==="gemini").reason="no mandatory observation route applies";
+const naSummary=buildInventorySummary({candidates:[baseCandidate],checks:[nonAmbiguousNA],opportunities:[opportunities[0]],capabilitySnapshot,checkContexts:[checkContexts[0]]});
+assert.equal(naSummary.usable.length,1,"documented non-ambiguous NOT_APPLICABLE checks are usable");
+const staleContexts=structuredClone(checkContexts);staleContexts[0].rubric.minimumScore++;
+assert.throws(()=>buildInventorySummary({candidates:[baseCandidate],checks:[nonAmbiguousNA],opportunities:[opportunities[0]],capabilitySnapshot,checkContexts:staleContexts}),/stale rubric\/check context/);
+const optionalOnly={...opportunities[0],opportunityId:"optional-omission",requiredness:"optional",kind:"signature",ruleId:"optional-signature"};
+const omission=buildInventorySummary({candidates:[],checks:[],opportunities:[optionalOnly],capabilitySnapshot,checkContexts:[buildCandidateCheckContext({requirement:optionalOnly,rubric:{minimumScore:50,minimumCoverage:0.5}})]});
+assert.equal(omission.signatureCoverage.opportunities[0].status,"OMITTED");
+assert.equal(omission.signatureCoverage.opportunities[0].omissionEligible,true,"optional absence stays explicit downstream");
 
 const proxy = candidate("proxy-candidate", {directUrl: null, fieldStates: {...candidate("proxy-candidate").fieldStates, directUrl: "UNKNOWN"}});
 const rejected = checkFor(opportunities[0], candidate("rejected-candidate"), {decision: "REJECT"});
@@ -74,18 +90,19 @@ const filtered = buildInventorySummary({
   ],
   opportunities,
   capabilitySnapshot,
+  checkContexts,
 });
 assert.equal(filtered.usable.length, 0, "proxy-only, pending, rejected, and stale candidate checks are excluded");
 assert(filtered.terminalGap.length > 0, "mandatory gaps remain visible instead of being skipped");
 assert.equal(validateInventoryGate({summary: filtered, coverageMatrix: buildCoverageMatrix(filtered)}).status, "BLOCKED");
 
 const unqualifiedSnapshot = {...capabilitySnapshot, treatments: [{...capabilitySnapshot.treatments[0], status: "blocked"}]};
-const unqualified = buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot: unqualifiedSnapshot});
+const unqualified = buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot: unqualifiedSnapshot,checkContexts});
 assert.equal(unqualified.signatureCoverage.covered, 0, "base footage cannot satisfy a mandatory signature treatment");
 assert(unqualified.terminalGap.some(gap => gap.code === "NO_QUALIFIED_TREATMENT"));
 
 const tamperedMatrix = {...buildCoverageMatrix(complete), planHash: hash("different-plan")};
 assert.equal(validateInventoryGate({summary: complete, coverageMatrix: tamperedMatrix}).status, "BLOCKED", "coverage is bound to the plan and candidate hashes");
-assert.throws(() => buildInventorySummary({candidates: [null], checks: validChecks, opportunities, capabilitySnapshot}), /valid CandidateV2/);
-assert.throws(() => buildInventorySummary({candidates: [], checks: [], opportunities: [], capabilitySnapshot}), /opportunities/);
+assert.throws(() => buildInventorySummary({candidates: [null], checks: validChecks, opportunities, capabilitySnapshot,checkContexts}), /valid CandidateV2/);
+assert.throws(() => buildInventorySummary({candidates: [], checks: [], opportunities: [], capabilitySnapshot,checkContexts:[]}), /opportunities/);
 console.log("INVENTORY SUMMARY PASS: current validated inventory, independent coverage, stale/pending/proxy exclusion, and terminal gaps verified.");

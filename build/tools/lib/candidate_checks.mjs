@@ -21,6 +21,19 @@ function check(type, status, reason, value, source) {
   return {type, status, reason, evidenceRef: evidence(type, value, source)};
 }
 
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
+/** Freeze rubric and adjudication inputs separately from the immutable P03 opportunity. */
+export function buildCandidateCheckContext({requirement, rubric, adjudicationReceipt = null} = {}) {
+  if (!requirement || typeof requirement !== "object" || Array.isArray(requirement)) throw new TypeError("base P03 requirement is required");
+  const value = {requirement: structuredClone(requirement), rubric: structuredClone(rubric ?? requirement.relevanceRubric ?? null), adjudicationReceipt: structuredClone(adjudicationReceipt)};
+  return {...value, contextHash: sha256(value)};
+}
+
 function validateGeminiObservation(observation, contentHash) {
   if (observation == null) return {ok: false, reason: "no Gemini observation supplied"};
   const schemaPath = path.join(SCHEMAS, "GeminiObservationV1.schema.json");
@@ -44,9 +57,14 @@ function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
 }
 
 /** Independent deterministic candidate checks; this never makes an editorial selection. */
-export function runCandidateChecks({candidate, requirement, capabilitySnapshot, mediaProbe, observation} = {}) {
+export function runCandidateChecks({candidate, requirement, checkContext, capabilitySnapshot, mediaProbe, observation} = {}) {
   const candidateHash = sha256(candidate ?? null);
   const requirementHash = sha256(requirement ?? null);
+  const frozenContext = checkContext || buildCandidateCheckContext({requirement, rubric: requirement?.relevanceRubric, adjudicationReceipt: requirement?.opusAdjudicationReceipt || null});
+  const contextValue = {requirement: frozenContext.requirement, rubric: frozenContext.rubric, adjudicationReceipt: frozenContext.adjudicationReceipt ?? null};
+  const contextHash = sha256(contextValue);
+  if (frozenContext.contextHash !== contextHash || sha256(frozenContext.requirement) !== requirementHash) throw Object.assign(new Error("candidate check context is stale or does not bind the original P03 requirement"), {code: "STALE_CHECKPOINT"});
+  const checkedRequirement = {...requirement, relevanceRubric: frozenContext.rubric, opusAdjudicationReceipt: frozenContext.adjudicationReceipt};
   const candidateErrors = validateCandidateV2(candidate);
   const requirementId = requirement?.opportunityId || requirement?.requirementId || requirement?.id || null;
   const checks = [];
@@ -72,7 +90,7 @@ export function runCandidateChecks({candidate, requirement, capabilitySnapshot, 
   }
 
   const relevance = candidate?.relevance;
-  const rubric = requirement?.relevanceRubric;
+  const rubric = frozenContext.rubric;
   const minimumScore = Number(rubric?.minimumScore);
   const minCoverage = Number(rubric?.minimumCoverage);
   const scoreValid = Number.isFinite(relevance?.score) && Number.isFinite(minimumScore);
@@ -81,15 +99,17 @@ export function runCandidateChecks({candidate, requirement, capabilitySnapshot, 
   const relevanceStatus = candidateErrors.length || !rubric || (!scoreValid && !coverageValid) ? "UNKNOWN" : irrelevant ? "REJECT" : "PASS";
   checks.push(check("relevance", relevanceStatus, relevanceStatus === "PASS" ? "Luna score/extraction meets the supplied relevance rubric" : relevanceStatus === "REJECT" ? "candidate fails the supplied relevance rubric" : "supplied relevance rubric or bounded Luna score/extraction is missing", {relevance, rubric}));
 
-  const treatmentIds = requirement?.candidateTreatmentIds || requirement?.treatmentIds;
-  const requiredDataKinds = requirement?.dataRefs?.map(row => row.kind).filter(Boolean) || requirement?.requiredDataKinds || [];
+  const treatmentIds = checkedRequirement?.candidateTreatmentIds || checkedRequirement?.treatmentIds;
+  const requiredDataKinds = checkedRequirement?.dataRefs?.map(row => row.kind).filter(Boolean) || checkedRequirement?.requiredDataKinds || [];
   const capability = capabilityStatus(capabilitySnapshot, treatmentIds, requiredDataKinds);
   checks.push(check("capability", capability.status, capability.reason, {capabilitySnapshotHash: capabilitySnapshot?.registryHash || null, treatmentIds: treatmentIds || null, requiredDataKinds}));
 
   const observationResult = validateGeminiObservation(observation, candidate?.contentHash || null);
-  checks.push(check("gemini", observationResult.ok ? "PASS" : "UNKNOWN", observationResult.ok ? "Gemini supplied a schema-valid observation with mayAccept false" : observationResult.reason, observation || {missing: true}, "gemini"));
-  const ambiguous = relevance?.warning === true || checks.some(row => row.status === "UNKNOWN");
-  const receipt = requirement?.opusAdjudicationReceipt || null;
+  const observationRequired = frozenContext.rubric?.observationRequired === true;
+  const observationStatus = observationResult.ok ? "PASS" : observationRequired ? "UNKNOWN" : "NOT_APPLICABLE";
+  checks.push(check("gemini", observationStatus, observationResult.ok ? "Gemini supplied a schema-valid observation with mayAccept false" : observationRequired ? observationResult.reason : "no mandatory observation route applies", observation || {missing: true, required: observationRequired}, "gemini"));
+  const ambiguous = relevance?.warning === true || checks.some(row => row.type !== "gemini" && row.status === "UNKNOWN") || observationRequired && !observationResult.ok;
+  const receipt = frozenContext.adjudicationReceipt || null;
   const receiptValid = receipt && typeof receipt === "object" && typeof receipt.receiptId === "string" && receipt.receiptId.length > 0 && HASH.test(String(receipt.sha256 || ""));
   const adjudicationStatus = ambiguous ? (receiptValid ? "PASS" : "UNKNOWN") : "NOT_APPLICABLE";
   checks.push(check("adjudication", adjudicationStatus, ambiguous ? receiptValid ? "ambiguity has a hash-bound Opus adjudication receipt" : "ambiguous candidate requires a hash-bound Opus adjudication receipt" : "no ambiguity requires editorial adjudication", receipt || {required: ambiguous}));
@@ -101,6 +121,7 @@ export function runCandidateChecks({candidate, requirement, capabilitySnapshot, 
     candidateHash,
     requirementId,
     requirementHash,
+    checkContextHash: contextHash,
     checks,
     luna: {score: Number.isFinite(relevance?.score) ? relevance.score : null, coverage: Number.isFinite(relevance?.coverage) ? relevance.coverage : null, matchedTerms: Array.isArray(relevance?.matchedTerms) ? relevance.matchedTerms : []},
     geminiObservationRef: observationResult.ref || null,

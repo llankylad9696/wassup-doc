@@ -5,6 +5,11 @@ import {validate as validateSchema} from "./schema_check.mjs";
 import {validateScriptPackage} from "./script_package.mjs";
 import {validateNarrationAlignment} from "./narration_alignment.mjs";
 import {validateSpokenText} from "./spoken_text.mjs";
+import {deriveTreatmentOpportunities,validateRequirementDerivationReceipt} from "../p03_requirements.mjs";
+import {validateCandidateV2} from "./candidate_normalizer.mjs";
+import {validateCandidateCheck} from "./candidate_checks.mjs";
+import {buildCoverageMatrix,validateInventoryGate} from "./inventory_summary.mjs";
+import {validate as validateJson} from "./schema_check.mjs";
 
 const schema=name=>JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`,import.meta.url),"utf8"));
 const digest=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
@@ -52,4 +57,34 @@ export async function validateP02({context,outputs=[],phase="post"}={}) {
   return result(errors);
 }
 
-export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02});
+function setPayload(outputs,role){return byRole(outputs,role);}
+function itemErrors(value,schemaName){return !value? [`missing ${schemaName}`]:validateJson(value,schema(schemaName));}
+export async function validateP03({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){for(const id of ["P00","P01","P02"])if(!fs.existsSync(path.join(context.paths.receipts,`${id}.json`)))errors.push(`missing prerequisite ${id}`);return result(errors);}
+  const set=setPayload(outputs,"requirements"),opps=setPayload(outputs,"opportunities"),receipt=setPayload(outputs,"requirement-derivation-receipt");
+  errors.push(...itemErrors(set,"VisualRequirementSetV1"),...itemErrors(opps,"PipelineArtifactSetV1"),...itemErrors(receipt,"RequirementDerivationReceiptV1"));
+  if(set&&opps&&receipt){const align=JSON.parse(fs.readFileSync(path.join(context.root,"videos",context.episode,"build","transcript","narration_alignment.v1.json"),"utf8"));if(set.episodeId!==context.episode||opps.episodeId!==context.episode||opps.runId!==context.runId||opps.kind!=="opportunities")errors.push("P03 output identity or opportunity collection kind is stale");const receiptCheck=validateRequirementDerivationReceipt(receipt);if(!receiptCheck.valid||receipt.episodeId!==context.episode||set.receipt.inputFingerprint!==receipt.inputFingerprint)errors.push("P03 requirement derivation receipt is invalid or differs from output");const expected=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:align,capabilitySnapshot:context.capabilitySnapshot});if(JSON.stringify(expected)!==JSON.stringify(opps.items))errors.push("P03 opportunities do not derive from the immutable requirements");const base=new Map(set.requirements.filter(row=>row.kind==="base").map(row=>[row.beatId,row]));const pkg=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));if(base.size!==pkg.beats.length||pkg.beats.some(row=>!base.has(row.beatId)))errors.push("P03 does not cover every primary beat");}
+  return result(errors);
+}
+export async function validateP04({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P03.json")))errors.push("missing prerequisite P03");return result(errors);}
+  const preflight=setPayload(outputs,"provider-preflight"),candidates=setPayload(outputs,"candidates"),queries=setPayload(outputs,"query-ledger"),ledger=setPayload(outputs,"candidate-ledger"),material=setPayload(outputs,"source-materializations");
+  for(const [value,name] of [[preflight,"ProviderPreflightV1"],[candidates,"PipelineArtifactSetV1"],[queries,"PipelineArtifactSetV1"],[ledger,"PipelineArtifactSetV1"],[material,"AssetMaterializationManifestV1"]])errors.push(...itemErrors(value,name));
+  if(preflight){if(preflight.current!==true||preflight.providers.some(row=>!row.providerId||!['eligible','policy-ineligible'].includes(row.status)))errors.push("P04 provider preflight is stale or incomplete");}
+  if(candidates&&queries&&ledger){if(candidates.kind!=="candidates"||queries.kind!=="queryLedger"||ledger.kind!=="candidateLedger")errors.push("P04 collection kind is invalid");if(queries.items.some(row=>["running","deferred"].includes(row.status)))errors.push("P04 transport-deferred or running provider page cannot be treated as exhausted");const byId=new Map(candidates.items.map(row=>[`${row.providerId}\0${row.candidateId}`,row]));if(candidates.items.some(row=>validateCandidateV2(row).length)||ledger.items.some(row=>row.status==="completed"&&row.candidateIds.some(id=>!byId.has(`${row.providerId}\0${id}`))))errors.push("P04 completed candidate ledger lacks its full CandidateV2 record");}
+  return result(errors);
+}
+export async function validateP05({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P04.json")))errors.push("missing prerequisite P04");return result(errors);}
+  const checks=setPayload(outputs,"checks"),contexts=setPayload(outputs,"check-contexts"),candidates=setPayload(outputs,"candidates"),options=setPayload(outputs,"motion-options");
+  for(const [value,name] of [[checks,"PipelineArtifactSetV1"],[contexts,"PipelineArtifactSetV1"],[candidates,"PipelineArtifactSetV1"],[options,"PipelineArtifactSetV1"]])errors.push(...itemErrors(value,name));
+  if(checks&&contexts&&candidates&&options){const candidateIds=new Set(candidates.items.map(row=>row.candidateId)),expected=new Set(options.items.flatMap(row=>row.options.map(option=>`${option.candidateId}\0${row.requirementId}`)));const seen=new Set();for(const check of checks.items){if(validateCandidateCheck(check).length)errors.push("P05 contains a malformed CandidateCheckV1");const key=`${check.candidateId}\0${check.requirementId}`;if(seen.has(key))errors.push("P05 repeats a candidate/requirement check");seen.add(key);if(!candidateIds.has(check.candidateId))errors.push("P05 check references a candidate outside P04");}if(expected.size!==seen.size||[...expected].some(key=>!seen.has(key)))errors.push("P05 check census does not cover every P04 option candidate/requirement pair");}
+  return result(errors);
+}
+export async function validateP06({context,outputs=[],phase="post"}={}){
+  const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P05.json")))errors.push("missing prerequisite P05");return result(errors);}
+  const summary=setPayload(outputs,"inventory-summary"),matrix=setPayload(outputs,"coverage-matrix"),gate=setPayload(outputs,"inventory-gate"),recovery=setPayload(outputs,"recovery");for(const [value,name] of [[summary,"InventorySummaryV1"],[matrix,"CoverageMatrixV1"],[gate,"InventoryGateV1"],[recovery,"PRecoveryLedgerV1"]])errors.push(...itemErrors(value,name));
+  if(summary&&matrix&&gate){const computed=buildCoverageMatrix(summary);if(JSON.stringify(computed)!==JSON.stringify(matrix))errors.push("P06 coverage matrix differs from the effective inventory summary");const verified=validateInventoryGate({summary,coverageMatrix:matrix});if(verified.status!=="PASS"||gate.status!=="PASS")errors.push(...verified.errors,"P06 essential inventory coverage is blocked");}
+  return result(errors);
+}
+export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06});

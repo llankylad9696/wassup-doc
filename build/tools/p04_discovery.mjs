@@ -1,11 +1,14 @@
-import crypto from "node:crypto";
+﻿import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath,pathToFileURL} from "node:url";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {QUERY_LEDGER_V2_SCHEMA, CANDIDATE_LEDGER_V2_SCHEMA, runDiscoveryFrontier as runFrontier} from "./lib/provider_frontier.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {illustrativeResidualEligibility} from "./lib/terminal_review_recovery.mjs";
+import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
+import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_adapters.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -104,6 +107,8 @@ function validateInputs({requirements, providerFrontier, channelProfile, capabil
     if (reqById.has(id)) throw fail("SCHEMA_MISMATCH", `duplicate requirement identity ${id}`);
     reqById.set(id, requirement);
   }
+  if(!Array.isArray(providerFrontier.candidateRecords))throw fail("MISSING_FIELD","providerFrontier must persist complete CandidateV2 records");
+  const fullRecords=new Map();for(const candidate of providerFrontier.candidateRecords){const errors=validateCandidateV2(candidate);if(errors.length)throw fail("SCHEMA_MISMATCH",`persisted candidate is malformed: ${errors.join("; ")}`);const key=`${candidate.providerId}\0${candidate.candidateId}`;if(fullRecords.has(key)&&digest(fullRecords.get(key))!==digest(candidate))throw fail("SCHEMA_MISMATCH","duplicate candidate identity has conflicting payload or rights bytes");fullRecords.set(key,candidate);}
   const queries = new Map();
   for (const row of providerFrontier.queryLedger) {
     assertSchema(row, QUERY_LEDGER_V2_SCHEMA, "QueryLedgerV2");
@@ -124,10 +129,11 @@ function validateInputs({requirements, providerFrontier, channelProfile, capabil
       const identity = `${row.requirementId}\0${row.providerId}\0${candidateId}`;
       if (candidateKeys.has(identity)) throw fail("SCHEMA_MISMATCH", `duplicate candidate identity ${candidateId}`);
       candidateKeys.add(identity);
+      if(row.status==="completed"&&!fullRecords.has(`${row.providerId}\0${candidateId}`))throw fail("STALE_CHECKPOINT",`candidate ${candidateId} has no durable CandidateV2 record`);
       candidates.push({row, candidateId, query});
     }
   }
-  return {reqById, queries, candidates};
+  return {reqById, queries, candidates,fullRecords};
 }
 
 function treatmentsFor(requirement, capabilitySnapshot, kind) {
@@ -175,7 +181,7 @@ function frontierEvidence(query) {
 
 /** Bind completed frontier candidates to requirement, provider, query, page and qualified treatments. */
 export function discoverMotionOptions({requirements, providerFrontier, channelProfile, capabilitySnapshot} = {}) {
-  const {reqById, queries, candidates} = validateInputs({requirements, providerFrontier, channelProfile, capabilitySnapshot});
+  const {reqById, queries, candidates,fullRecords} = validateInputs({requirements, providerFrontier, channelProfile, capabilitySnapshot});
   const optionsByRequirement = new Map([...reqById.keys()].map(id => [id, []]));
   const dataSources = [];
   const dataSourceKeys = new Set();
@@ -189,7 +195,8 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
       ? [...new Set(matchedKinds.flatMap(kind => treatmentsFor(requirement, capabilitySnapshot, kind)))]
       : treatmentsFor(requirement, capabilitySnapshot, "media-candidate");
     const kind = sourceKind(requirement, candidateId, row.providerId);
-    const dataSourceHash = digest({runId: row.runId, requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey, candidateId, kind});
+    const candidateRecord=fullRecords.get(`${row.providerId}\0${candidateId}`);
+    const dataSourceHash = digest({runId: row.runId, requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey, candidateId, kind,contentHash:candidateRecord?.contentHash||null,requestHash:candidateRecord?.requestHash||null,rawRecordHash:candidateRecord?.provenance?.rawRecordHash||null});
     if (matchedKinds.length) {
       const sourceKey = `${row.requirementId}\0${dataSourceHash}`;
       if (dataSourceKeys.has(sourceKey)) throw fail("SCHEMA_MISMATCH", `duplicate data source identity ${dataSourceHash}`);
@@ -245,3 +252,26 @@ export function validateMotionOptionLedger(value) {
   }
   return {ok: errors.length === 0, errors};
 }
+
+const artifactSet=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
+export async function produceP04(context){
+  const requirements=readPArtifact({context,stageId:"P03",role:"requirements",schema:"VisualRequirementSetV1"});
+  const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
+  const ownedInventory=await adaptS10OwnedInventory({context,requirements:requirements.requirements});
+  const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=acquisition.frontier;
+  if(["running","deferred"].includes(frontier.status)){const row=frontier.queryLedger.find(item=>["running","deferred"].includes(item.status));const cause=row?.errors?.at(-1)||{};throw Object.assign(new Error(cause.message||"provider frontier has unfinished work"),{code:cause.code||"TRANSPORT_FAILURE",nextEligibleAt:cause.nextEligibleAt||undefined});}
+  const discovered=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
+  return {outputs:[
+    {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},
+    {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:artifactSet(context.episode,context.runId,"candidateLedger",frontier.candidateLedger),schema:"PipelineArtifactSetV1"},
+    {role:"candidates",relativePath:`${base}/candidates.json`,payload:artifactSet(context.episode,context.runId,"candidates",frontier.candidateRecords),schema:"PipelineArtifactSetV1"},
+    {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:artifactSet(context.episode,context.runId,"motionOptions",discovered.motionOptionLedgers),schema:"PipelineArtifactSetV1"},
+    {role:"data-sources",relativePath:`${base}/data_sources.json`,payload:discovered.dataSourceLedger,schema:"DataSourceLedgerV1"},
+    {role:"owned-inventory",relativePath:`${base}/owned_inventory.json`,payload:ownedInventory,schema:"OwnedInventoryV1"},
+    {role:"provider-preflight",relativePath:`${base}/provider_preflight.json`,payload:acquisition.providerPreflight,schema:"ProviderPreflightV1"},
+    {role:"source-materializations",relativePath:`${base}/source_materializations.json`,payload:material,schema:"AssetMaterializationManifestV1"},
+  ],workUnits:[]};
+}
+export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P04",argv,produce:produceP04});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

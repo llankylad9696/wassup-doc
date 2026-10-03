@@ -222,14 +222,14 @@ function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(qu
     }
     if (checkpoint.pageResponse) {
       const pageResponse = checkpoint.pageResponse;
-      if (!HASH.test(String(pageResponse.rawResponseHash || "")) || !Array.isArray(pageResponse.candidateIds) || new Set(pageResponse.candidateIds).size !== pageResponse.candidateIds.length || pageResponse.candidateIds.some(id => typeof id !== "string" || !id.trim()))
+      if (!HASH.test(String(pageResponse.rawResponseHash || "")) || !Array.isArray(pageResponse.candidateIds) || !Array.isArray(pageResponse.candidates) || new Set(pageResponse.candidateIds).size !== pageResponse.candidateIds.length || pageResponse.candidateIds.some(id => typeof id !== "string" || !id.trim()) || pageResponse.candidates.length !== pageResponse.candidateIds.length || pageResponse.candidates.some((candidate,index) => validateCandidateV2(candidate).length || candidate.candidateId !== pageResponse.candidateIds[index]))
         throw errorWithCode("STALE_CHECKPOINT", "saved provider page response is malformed");
       if (checkpoint.pageEntry?.rawResponseHash !== pageResponse.rawResponseHash || cursorKey(checkpoint.pageEntry?.nextCursor) !== cursorKey(pageResponse.nextCursor) || stable(checkpoint.pageEntry?.candidateIds) !== stable(pageResponse.candidateIds))
         throw errorWithCode("STALE_CHECKPOINT", "saved provider page response differs from its ledger entry");
     }
     if (!Array.isArray(checkpoint.candidateRows || []) || (checkpoint.candidateRows || []).some(row => validateJsonSchema(row, CANDIDATE_SCHEMA).length))
       throw errorWithCode("STALE_CHECKPOINT", "saved candidate ledger rows are malformed");
-    if (checkpoint.status === "completed" && checkpoint.outputManifestHash !== `sha256:${sha256({pageEntry: checkpoint.pageEntry, candidateRows: checkpoint.candidateRows || []})}`)
+    if (checkpoint.status === "completed" && checkpoint.outputManifestHash !== `sha256:${sha256({pageEntry: checkpoint.pageEntry, candidateRows: checkpoint.candidateRows || [], candidateRecords: checkpoint.pageResponse?.candidates || []})}`)
       throw errorWithCode("STALE_CHECKPOINT", "completed page output hash does not match its ledger rows");
   }
   return {...identity, checkpoint};
@@ -358,9 +358,10 @@ export function openProviderFrontier(config = {}) {
 }
 
 /** Return the first resumable page, skipping independent provider frontiers in cooldown. */
-export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now()} = {}) {
+export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),requirementId=null,queryVariantId=null} = {}) {
   if (!frontier || !Array.isArray(frontier.queries)) throw new TypeError("provider frontier is required");
   for (const query of frontier.queries) {
+    if(requirementId&&query.requirementId!==requirementId||queryVariantId&&(query.variantId!==queryVariantId&&query.queryVariantId!==queryVariantId))continue;
     const adapter = providerAdapter(query.providerId, frontier.providers);
     let cursor = query.cursor ?? null;
     const visited = new Set();
@@ -393,7 +394,7 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now()} =
 }
 
 function fromSavedResponse(checkpoint) {
-  return checkpoint?.pageResponse || null;
+  return checkpoint?.pageResponse ? {rawResponseHash: checkpoint.pageResponse.rawResponseHash, nextCursor:checkpoint.pageResponse.nextCursor,page: {nextCursor: checkpoint.pageResponse.nextCursor}, candidates: checkpoint.pageResponse.candidates} : null;
 }
 
 function extractRawCandidates(response) {
@@ -492,13 +493,13 @@ export function recordPage(frontier, work, response) {
     pageKey: work.pageKey,
     queryVariantId,
     pageEntry: entry,
-    // Only normalized IDs are durable here. Candidate metadata (especially signed media URLs)
-    // remains transient and is owned by the later candidate materialization/check stage.
-    pageResponse: {rawResponseHash, nextCursor, candidateIds: expectedCandidates.map(candidate => candidate.candidateId)},
+    // Persist the exact normalized response records so a crash after this write resumes without
+    // asking the provider again or losing source, rights, and technical fields.
+    pageResponse: {rawResponseHash, nextCursor, candidateIds: expectedCandidates.map(candidate => candidate.candidateId), candidates: expectedCandidates},
     candidateRows: [],
     recordedCandidateIds: [],
     failureHistory,
-    ...(empty ? {outputManifestHash: `sha256:${sha256(entry)}`} : {}),
+    ...(empty ? {outputManifestHash: `sha256:${sha256({pageEntry: entry, candidateRows: [], candidateRecords: []})}`} : {}),
   });
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
   return frontier.checkpointStore.readCheckpoint(work.workUnitId);
@@ -582,7 +583,7 @@ export function recordCandidate(frontier, work, candidateValue) {
       retryClass: "transport",
     });
     if (allRecorded) {
-      const manifestHash = `sha256:${sha256({pageEntry, candidateRows})}`;
+      const manifestHash = `sha256:${sha256({pageEntry, candidateRows, candidateRecords: current.pageResponse.candidates || []})}`;
       frontier.checkpointStore.completeCheckpoint(work.workUnitId, manifestHash);
     }
   }
@@ -745,7 +746,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     }
     if (work.status === "resume-candidates") {
       const response = work.response || fromSavedResponse(work.checkpoint);
-      for (const candidateId of response.candidateIds) recordCandidate(frontier, work, {candidateId, providerId: work.query.providerId});
+      for (const candidate of response.candidates) recordCandidate(frontier, work, candidate);
       continue;
     }
     let response;
@@ -762,15 +763,25 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     }
     if (checkpoint.status === "running") {
       const savedWork = pageWorkFromCheckpoint(frontier, work.query, work.cursor, work.adapter);
-      for (const candidateId of checkpoint.pageResponse.candidateIds) recordCandidate(frontier, savedWork, {candidateId, providerId: work.query.providerId});
+      for (const candidate of checkpoint.pageResponse.candidates) recordCandidate(frontier, savedWork, candidate);
     }
   }
   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
   const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
+  const candidateRecords = [];
+  const seenCandidates = new Set();
+  for (const query of frontier.queries) {
+    const adapter = providerAdapter(query.providerId, frontier.providers); let cursor = query.cursor ?? null; const visited = new Set();
+    for (;;) { const key = cursorKey(cursor); if (visited.has(key)) break; visited.add(key); const page = getPageCheckpoint(frontier, query, cursor, adapter);
+      for (const record of page.checkpoint?.pageResponse?.candidates || []) { const identity = `${record.providerId}\0${record.candidateId}`; if (!seenCandidates.has(identity)) { seenCandidates.add(identity); candidateRecords.push(record); } }
+      if (!page.checkpoint?.pageEntry || ["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break; cursor = page.checkpoint.pageEntry.nextCursor;
+    }
+  }
   return {
     runId: frontier.runId,
     queryLedger: queriesOut,
     candidateLedger: candidatesOut,
+    candidateRecords,
     status: queriesOut.some(row => row.status === "deferred") ? "deferred"
       : queriesOut.some(row => row.status === "running") ? "running"
         : queriesOut.some(row => row.status === "terminal") ? "terminal" : "completed",

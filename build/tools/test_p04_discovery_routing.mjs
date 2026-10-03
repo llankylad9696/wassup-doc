@@ -30,12 +30,20 @@ const requirements = [
 ];
 const queryLedger = [];
 const candidateLedger = [];
+const candidateRecords=[];
+function fullCandidate(providerId,candidateId,contentHash=hash(`${providerId}:${candidateId}:payload`)){
+  const h=hash(`${providerId}:${candidateId}`);return {schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType:"image",sourceUrl:`https://media.example.test/${candidateId}`,directUrl:`https://media.example.test/${candidateId}.jpg`,thumbnailUrl:null,
+    rights:{status:"KNOWN",license:"cc-by",statement:"fixture rights",evidenceUri:"https://media.example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:100,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},
+    relevance:{queryTerms:["dam"],matchedTerms:["dam"],coverage:1,score:90,warning:false},contentHash,requestHash:h,
+    fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},
+    provenance:{contractHash:hash("contract"),requestHash:h,rawRecordHash:h,queryVariantId:`${providerId}-variant`,retrievedAt:"2026-10-03T00:00:00.000Z"}};
+}
 function page(requirementId, providerId, candidateId, status = "completed", errors = []) {
   const queryVariantId = `${requirementId}-${providerId}-query`;
   const pageKey = `page-v1-${hash(`${requirementId}:${providerId}`)}`;
   const row = {runId, requirementId, providerId, queryVariantId, pageKey, cursor: null, rawResponseHash: hash(`${providerId}:response`), status, attempt: 1, nextCursor: null, candidateIds: candidateId ? [candidateId] : [], errors};
   queryLedger.push(row);
-  if (candidateId) candidateLedger.push({...row});
+  if (candidateId) {candidateLedger.push({...row});candidateRecords.push(fullCandidate(providerId,candidateId));}
 }
 page("hoover-map", "protomaps", "hoover-map-candidate");
 page("hoover-3d", "model3d-catalog", "hoover-model-candidate");
@@ -45,7 +53,8 @@ page("hoover-action", "nara", "hoover-action-candidate");
 page("hoover-residual", "openverse", "hoover-context-candidate");
 page("hoover-map", "wikidata", null, "deferred", [{code: "RATE_LIMIT", action: "BACKOFF", message: "provider rate limit; this frontier is deferred", retryAfterMs: 30000, nextEligibleAt: "2026-10-03T12:00:00.000Z"}]);
 
-const result = discoverMotionOptions({requirements, providerFrontier: {runId, queryLedger, candidateLedger}, channelProfile, capabilitySnapshot});
+const providerFrontier={runId,queryLedger,candidateLedger,candidateRecords};
+const result = discoverMotionOptions({requirements, providerFrontier, channelProfile, capabilitySnapshot});
 const byRequirement = new Map(result.motionOptionLedgers.map(row => [row.requirementId, row]));
 assert.equal(byRequirement.get("hoover-map").options[0].providerId, "protomaps", "map requirement routes through the map provider frontier");
 assert.equal(byRequirement.get("hoover-map").options[0].treatmentId, "map-route");
@@ -60,5 +69,9 @@ for (const ledger of result.motionOptionLedgers) assert.equal(validateMotionOpti
 const duplicate = structuredClone(byRequirement.get("hoover-map"));
 duplicate.options.push(structuredClone(duplicate.options[0]));
 assert.equal(validateMotionOptionLedger(duplicate).ok, false, "duplicate option identity is rejected");
-assert.throws(() => discoverMotionOptions({requirements: [{...requirements[0], candidateTreatmentIds: ["unknown-treatment"]}], providerFrontier: {runId, queryLedger: [queryLedger[0]], candidateLedger: [candidateLedger[0]]}, channelProfile, capabilitySnapshot}), /not qualified/);
+assert.throws(() => discoverMotionOptions({requirements: [{...requirements[0], candidateTreatmentIds: ["unknown-treatment"]}], providerFrontier: {runId, queryLedger: [queryLedger[0]], candidateLedger: [candidateLedger[0]],candidateRecords}, channelProfile, capabilitySnapshot}), /not qualified/);
+const firstHash=result.dataSourceLedger.sources.find(row=>row.candidateId==="hoover-map-candidate")?.dataSourceHash;
+const changedRecords=candidateRecords.map(row=>row.candidateId==="hoover-map-candidate"?{...row,contentHash:hash("different fetched payload bytes")}:row);
+const changed=discoverMotionOptions({requirements,providerFrontier:{...providerFrontier,candidateRecords:changedRecords},channelProfile,capabilitySnapshot});
+assert.notEqual(changed.dataSourceLedger.sources.find(row=>row.candidateId==="hoover-map-candidate")?.dataSourceHash,firstHash,"different fetched payload bytes invalidate the data-source identity");
 console.log("P04 discovery routing fixtures passed");
