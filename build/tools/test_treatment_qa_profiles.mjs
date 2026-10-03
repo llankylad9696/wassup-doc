@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
+import {buildSemanticFrameReviewCacheIdentity} from "./lib/treatment_qa_review.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "validate treatment QA profile coverage");
@@ -49,5 +50,26 @@ for (const treatmentId of cameraTreatmentIds) {
 const mapChecks = qa.profiles["map-v1"].checks.join(" ").toLowerCase();
 assert.match(mapChecks, /at least 16 pixels/);
 assert.match(mapChecks, /whole animation/);
+
+const reviewIdentityBase = {
+  contactSheetSha256: "a".repeat(64), qaProfile: "fixture-profile", qaProfileSha256: "b".repeat(64),
+  profile: {checks: ["Visible labels are legible."], completenessFrame: "final"},
+  routingSha256: "c".repeat(64), modelIds: ["gemini-fixture"], prompt: "Review the final frame.",
+};
+const reviewIdentity = buildSemanticFrameReviewCacheIdentity(reviewIdentityBase).sha256;
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfile: "other-profile"}).sha256, reviewIdentity,
+  "QA profile changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, qaProfileSha256: "d".repeat(64)}).sha256, reviewIdentity,
+  "QA profile content changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, prompt: "Review every frame."}).sha256, reviewIdentity,
+  "review prompt changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, contactSheetSha256: "e".repeat(64)}).sha256, reviewIdentity,
+  "contact-sheet render changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, profile: {...reviewIdentityBase.profile, completenessFrame: "all"}}).sha256, reviewIdentity,
+  "completeness policy changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, modelIds: ["gemini-other"]}).sha256, reviewIdentity,
+  "review model changes invalidate semantic-frame review cache entries");
+assert.notEqual(buildSemanticFrameReviewCacheIdentity({...reviewIdentityBase, routingSha256: "f".repeat(64)}).sha256, reviewIdentity,
+  "routing config changes invalidate semantic-frame review cache entries");
 
 console.log(`test_treatment_qa_profiles: PASS (${registry.treatments.length} treatments resolve a profile)`);

@@ -205,7 +205,7 @@ export function mediaFingerprintOf(media) {
   return crypto.createHash("sha256").update(media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex");
 }
 
-export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "", responseFormat = null, responseJsonSchema = null, creativeReuseIdentity = null) {
+export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "", responseFormat = null, responseJsonSchema = null, creativeReuseIdentity = null, requestCacheIdentity = null) {
   const key = JSON.stringify({
     task,
     model,
@@ -217,6 +217,7 @@ export function cacheFile(root, task, model, promptText, schemaVersion, maxToken
     responseFormat: responseFormat || null,
     responseJsonSchema: responseJsonSchema || null,
     creativeReuseIdentity: creativeReuseIdentity?.sha256 || creativeReuseIdentity || null,
+    requestCacheIdentity: requestCacheIdentity?.sha256 || requestCacheIdentity || null,
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   // Production checkouts share exact LLM responses through LocalAppData so a repeated prompt+
@@ -1580,7 +1581,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
   // summary that explicitly selected direct Flash-Lite (or vice versa).
   const creativeCacheIdentity = input.creativeReuseIdentity || (creativeBudgetRevisionId ? {sha256: creativeBudgetRevisionId} : null);
-  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, outputBudget.requestedOutputTokens || spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
+  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, outputBudget.requestedOutputTokens || spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity, input.requestCacheIdentity || null);
   // A caller may disable the response cache when the cached answer cannot safely carry a
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a

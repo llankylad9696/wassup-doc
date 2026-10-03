@@ -1,7 +1,34 @@
 ﻿import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import {createGeminiAdmission, RpmExceededError, TpmExceededError, SessionLimitError, UnavailableModelError, IdempotencyConflictError, losAngelesDate} from "./lib/gemini_admission.mjs";
+import {spawn} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {createGeminiAdmission, RpmExceededError, TpmExceededError, SessionLimitError, UnavailableModelError, IdempotencyConflictError, StorageOutageError, losAngelesDate} from "./lib/gemini_admission.mjs";
+const scriptPath = fileURLToPath(import.meta.url);
+const concurrentConfig = {publishedLimits:{"gemma-test":{"rpm":500,"tpm":100000,"rpd":500}},geminiAdmission:{tpmFactor:.95,rpdFactor:.98,finalReviewReservation:false,leaseTtlMs:1000}};
+
+if (process.argv[2] === "--concurrent-writer") {
+  const admission = createGeminiAdmission({root: process.cwd(), config: concurrentConfig});
+  const writer = process.argv[3];
+  for (let n = 0; n < 30; n++) admission.reserve({requestId:`${writer}-${n}`,task:"review",model:"gemma-test",candidates:[{projectId:"concurrent-project",keyFingerprint:"concurrent-fingerprint",keyLabel:"fixture-key"}],inputTokens:1,maxOutputTokens:1});
+  process.exit(0);
+}
+if (process.argv[2] === "--concurrent-reader") {
+  const admission = createGeminiAdmission({root: process.cwd(), config: concurrentConfig});
+  for (let n = 0; n < 60; n++) admission.getMetrics({model:"gemma-test"});
+  process.exit(0);
+}
+
+function runConcurrentChild(root, mode, label = "") {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [scriptPath, mode, label], {cwd: root, stdio: ["ignore", "pipe", "pipe"], shell: false});
+    let stderr = "";
+    child.stderr.setEncoding("utf8"); child.stderr.on("data", chunk => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("exit", (code, signal) => code === 0 ? resolve() : reject(new Error(`Gemini admission concurrency child failed (${code ?? signal}): ${stderr}`)));
+  });
+}
 const root = process.cwd(); const stateDir = path.join(root, "build/runtime/test-gemini-admission"); fs.rmSync(stateDir,{recursive:true,force:true});
 let time = Date.parse("2026-11-01T08:30:00Z"); const clock = {now:()=>time};
 const config = {publishedLimits:{"gemma-test":{"rpm":2,"tpm":100,"rpd":4}},geminiAdmission:{tpmFactor:.95,rpdFactor:.98,finalReviewReservation:false,leaseTtlMs:1000}};
@@ -32,4 +59,49 @@ const metrics=a.metrics({model:"gemma-test"}); assert.equal(metrics.scopes.lengt
 assert.equal(losAngelesDate("2026-03-08T09:59:59Z"),"2026-03-08"); assert.equal(losAngelesDate("2026-03-08T10:00:00Z"),"2026-03-08");
 assert.equal(losAngelesDate("2026-03-09T06:59:59Z"),"2026-03-08"); assert.equal(losAngelesDate("2026-03-09T07:00:00Z"),"2026-03-09");
 assert.ok(fs.existsSync(path.join(stateDir,"state.json"))); assert.ok(fs.existsSync(path.join(stateDir,"journal.jsonl")));
-fs.rmSync(stateDir,{recursive:true,force:true}); console.log("test_gemini_admission: PASS");
+fs.rmSync(stateDir,{recursive:true,force:true});
+
+const tornTailRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-admission-torn-tail-"));
+try {
+  const journalDir = path.join(tornTailRoot, "build", "runtime", "gemini_admission");
+  fs.mkdirSync(journalDir, {recursive: true});
+  const journalFile = path.join(journalDir, "journal.jsonl");
+  fs.writeFileSync(journalFile, '{"schemaVersion":1,"offset":0', "utf8");
+  createGeminiAdmission({root: tornTailRoot, config: concurrentConfig}).getMetrics({model:"gemma-test"});
+  const journalAfterRecovery = fs.readFileSync(journalFile, "utf8");
+  assert.ok(journalAfterRecovery.endsWith("\n"));
+  assert.doesNotMatch(journalAfterRecovery, /\{"schemaVersion":1,"offset":0\{"schemaVersion"/);
+
+  const snapshotFile = path.join(journalDir, "state.json");
+  const snapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+  snapshot.journalOffset = 0;
+  fs.writeFileSync(snapshotFile, `${JSON.stringify(snapshot)}\n`, "utf8");
+  const validRecord = JSON.stringify({schemaVersion:1,offset:0,state:{...snapshot,journalOffset:0}});
+  fs.writeFileSync(journalFile, `${validRecord}\nnot-json\n${validRecord}\n`, "utf8");
+  assert.throws(() => createGeminiAdmission({root: tornTailRoot, config: concurrentConfig}).getMetrics({model:"gemma-test"}), error => {
+    assert.ok(error instanceof StorageOutageError);
+    assert.equal(error.repairPath, journalFile);
+    return true;
+  }, "corrupt complete middle records fail with a typed error and repair path");
+} finally {
+  fs.rmSync(tornTailRoot, {recursive: true, force: true});
+}
+
+const concurrentRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-admission-concurrency-"));
+try {
+  const concurrentDir = path.join(concurrentRoot, "build", "runtime", "gemini_admission");
+  fs.mkdirSync(concurrentDir, {recursive: true});
+  fs.appendFileSync(path.join(concurrentDir, "journal.jsonl"), '{"schemaVersion":1,"offset":0', "utf8");
+  const reader = runConcurrentChild(concurrentRoot, "--concurrent-reader");
+  const writerOne = runConcurrentChild(concurrentRoot, "--concurrent-writer", "writer-one");
+  const writerTwo = runConcurrentChild(concurrentRoot, "--concurrent-writer", "writer-two");
+  await Promise.all([reader, writerOne, writerTwo]);
+  const journal = fs.readFileSync(path.join(concurrentDir, "journal.jsonl"), "utf8");
+  assert.ok(journal.endsWith("\n"), "concurrent writers leave a newline-terminated journal");
+  assert.doesNotMatch(journal, /\{"schemaVersion":1,"offset":0\{"schemaVersion"/, "a torn trailing record is removed before the next append");
+  const finalAdmission = createGeminiAdmission({root: concurrentRoot, config: concurrentConfig});
+  assert.ok(finalAdmission.getMetrics({model:"gemma-test"}).perKeyModel[0].requests >= 60, "reader sees both concurrent append streams");
+} finally {
+  fs.rmSync(concurrentRoot, {recursive: true, force: true});
+}
+console.log("test_gemini_admission: PASS");

@@ -19,6 +19,8 @@ export const GEMINI_TPM_WINDOW_MS = 60_000;
 const DEFAULT_LOCK_TIMEOUT_MS = 5_000;
 const LEASE_TTL_MS = 5 * 60_000;
 const LOCK_STALE_MS = 30_000;
+const JOURNAL_READ_ATTEMPTS = 3;
+const JOURNAL_READ_BACKOFF_MS = Object.freeze([10, 25]);
 const syncSleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const finiteLimit = value => value === "unlimited" || value === Infinity || value == null ? null : Number.isFinite(Number(value)) ? Number(value) : null;
@@ -124,19 +126,27 @@ function withLock(directory, timeoutMs, action) {
 }
 
 function readJournal(file, startAt, state) {
-  if (!fs.existsSync(file)) return state;
   let bytes;
-  try { bytes = fs.readFileSync(file); }
-  catch (error) { throw new StorageOutageError("Gemini admission journal read failed", {causeCode: error.code || null}); }
+  let lastError = null;
+  for (let attempt = 0; attempt < JOURNAL_READ_ATTEMPTS; attempt++) {
+    try { bytes = fs.readFileSync(file); lastError = null; break; }
+    catch (error) {
+      if (error.code === "ENOENT") return state;
+      lastError = error;
+      if (attempt + 1 < JOURNAL_READ_ATTEMPTS) syncSleep(JOURNAL_READ_BACKOFF_MS[attempt] || JOURNAL_READ_BACKOFF_MS.at(-1));
+    }
+  }
+  if (lastError) throw new StorageOutageError("Gemini admission journal read failed after bounded retries", {causeCode: lastError.code || null, repairPath: file});
   let offset = Math.max(0, Math.min(startAt, bytes.length));
   while (offset < bytes.length) {
     const end = bytes.indexOf(0x0a, offset);
-    if (end < 0) break; // Ignore a torn final record; the next transaction will append a fresh line.
+    if (end < 0) break; // A concurrent append may still be writing this final record; ignore it until the next read.
     const line = bytes.subarray(offset, end).toString("utf8");
     if (!line) { offset = end + 1; continue; }
     let record;
-    try { record = JSON.parse(line); } catch { throw new StorageOutageError("Gemini admission journal contains a malformed complete record"); }
-    if (record?.schemaVersion !== 1 || !Number.isInteger(record.offset) || !record.state) throw new StorageOutageError("Gemini admission journal record is invalid");
+    try { record = JSON.parse(line); }
+    catch { throw new StorageOutageError("Gemini admission journal contains a corrupt complete middle record; preserve the journal and repair from its last valid snapshot before retrying", {repairPath: file, corruptOffset: offset}); }
+    if (record?.schemaVersion !== 1 || !Number.isInteger(record.offset) || !record.state) throw new StorageOutageError("Gemini admission journal record is invalid; preserve the journal and repair from its last valid snapshot before retrying", {repairPath: file, corruptOffset: offset});
     if (record.offset >= startAt) state = validateState(record.state);
     offset = end + 1;
   }
@@ -172,6 +182,13 @@ function persistState(files, state, now) {
   ensureDir(files.directory);
   let fd;
   try {
+    if (fs.existsSync(files.journal)) {
+      const existing = fs.readFileSync(files.journal);
+      if (existing.length && existing.at(-1) !== 0x0a) {
+        const lastComplete = existing.lastIndexOf(0x0a);
+        fs.truncateSync(files.journal, lastComplete + 1);
+      }
+    }
     fd = fs.openSync(files.journal, "a", 0o600);
     const current = fs.fstatSync(fd).size;
     const record = JSON.stringify({schemaVersion: 1, offset: current, state: {...state, journalOffset: current}}) + "\n";

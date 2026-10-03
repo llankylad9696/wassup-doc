@@ -43,6 +43,24 @@ function reviewPrompt({treatmentId, qaProfile, profile}) {
   return `You are an independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${qaProfile}\nChecks:\n${checks}\n${completeness}\nThe columns are labelled 10%, 50%, and 90%. This review is an observation only; mayAccept is false and you do not qualify the treatment. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass or fail> | verdict because: <reason>"}.`;
 }
 
+const promptTemplateSha256 = digest(reviewPrompt.toString());
+
+export function buildSemanticFrameReviewCacheIdentity({contactSheetSha256, qaProfile, qaProfileSha256, profile, routingSha256, modelIds, prompt = null} = {}) {
+  const reviewText = prompt || reviewPrompt({treatmentId: "cache-identity", qaProfile, profile});
+  const completenessFrame = profile?.completenessFrame || "final";
+  const identity = {
+    contactSheetSha256: String(contactSheetSha256 || "").toLowerCase(),
+    qaProfile: String(qaProfile || ""),
+    qaProfileSha256: String(qaProfileSha256 || "").toLowerCase(),
+    promptTemplateSha256,
+    promptSha256: digest(reviewText),
+    completenessFrame,
+    modelIds: [...new Set((Array.isArray(modelIds) ? modelIds : []).map(value => String(value || "").trim()).filter(Boolean))],
+    routingSha256: String(routingSha256 || "").toLowerCase(),
+  };
+  return {identity, sha256: digest(JSON.stringify(identity))};
+}
+
 /** Run one synthetic contact-sheet review through the configured S27 Gemini route and shared admission. */
 export async function reviewTreatmentContactSheet({
   root = process.cwd(),
@@ -100,16 +118,16 @@ export async function reviewTreatmentContactSheet({
   const prompt = reviewPrompt({treatmentId, qaProfile, profile});
   const routingSha256 = digest(fs.readFileSync(routingPath));
   const effectiveProfileHash = qaProfileSha256 || digest(Buffer.from(JSON.stringify(profile)));
-  const reviewInputSha256 = digest(Buffer.from(JSON.stringify({
-    task: "semantic-frame-review",
-    fixtureEpisode,
-    treatmentId,
+  const reviewCacheIdentity = buildSemanticFrameReviewCacheIdentity({
+    contactSheetSha256: effectiveContactHash,
     qaProfile,
     qaProfileSha256: effectiveProfileHash,
+    profile,
     routingSha256,
-    contactSheetSha256: effectiveContactHash,
+    modelIds: reviewModels,
     prompt,
-  })));
+  });
+  const reviewInputSha256 = digest(Buffer.from(JSON.stringify({task: "semantic-frame-review", fixtureEpisode, treatmentId, ...reviewCacheIdentity.identity})));
   const media = [{mimeType: path.extname(realPath).toLowerCase() === ".png" ? "image/png" : "image/jpeg", base64: bytes.toString("base64")}];
   const request = budget => runLlmTask(root, "semantic-frame-review", {
     userText: prompt,
@@ -119,6 +137,7 @@ export async function reviewTreatmentContactSheet({
     transmissionPurpose: "semantic-frame-review",
     requestedOutputTokens: budget,
     providerMaxOutputTokens,
+    requestCacheIdentity: reviewCacheIdentity.sha256,
   });
 
   let result = await request(requestedOutputTokens);
