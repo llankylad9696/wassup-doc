@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PipelineStageResultV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "jobId", "runId", "stageId", "stageRunId", "status", "receiptPath", "receiptHash", "error", "nextEligibleAt"],
+  "properties": {
+    "schemaVersion": {"const": "PipelineStageResultV1"},
+    "episodeId": {"type": ["string", "null"]},
+    "jobId": {"type": ["string", "null"]},
+    "runId": {"type": ["string", "null"], "pattern": "^run-v1-[0-9a-f]{64}$"},
+    "stageId": {"enum": ["P00", "P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P12", "P13"]},
+    "stageRunId": {"type": "string", "minLength": 1},
+    "status": {"enum": ["COMPLETE", "DEFERRED", "BACKOFF", "BLOCKED"]},
+    "receiptPath": {"type": ["string", "null"]},
+    "receiptHash": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+    "error": {"type": ["object", "null"], "additionalProperties": false, "required": ["schemaVersion", "code", "action", "message", "retryable"], "properties": {
+      "schemaVersion": {"const": "CommonErrorV1"},
+      "code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "RENDER_FAILURE", "PROVIDER_SHAPE_ERROR", "RIGHTS_REJECT", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "COVERAGE_BLOCK", "CAPABILITY_BLOCK", "QA_BLOCK", "QUOTA_EXHAUSTED", "STALE_CHECKPOINT"]},
+      "action": {"enum": ["REPAIR_INPUT", "DEFER", "BACKOFF", "RETRY", "QUARANTINE_UNIT", "REJECT_UNIT", "BLOCK_RUN", "REOPEN_CHECKPOINT"]},
+      "message": {"type": "string", "maxLength": 500},
+      "retryable": {"type": "boolean"}
+    }},
+    "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}
+  }
+}

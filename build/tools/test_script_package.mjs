@@ -3,10 +3,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {convertRetainedScript, validateScriptPackage, writeScriptPackageAtomic} from "./lib/script_package.mjs";
 
 const scriptText = "# Hoover Dam\r\n\r\nConstruction workers excavate the Hoover Dam site.\r\n";
-const episode = `EP${String(293).padStart(3, "0")}`;
+const episode = `EP9${String(Date.now()%100).padStart(2,"0")}`;
+assert.match(episode,FIXTURE_EPISODE_RE);
 const beats = {episode, beats: [{id: "workers", narration: "Construction workers excavate the Hoover Dam site.", sectionStart: true, sectionTitle: "The workers", claimIds: ["claim-workers"], entityIds: ["construction-workers"], dateIds: ["dam-era"], placeIds: ["dam-site"], actionIds: ["excavate"], sourceIds: ["source-dam"], negativeContextIds: ["avoid-anachronisms"]}]};
 const records = {
   claims: [{claimId: "claim-workers", text: "Construction workers worked at the Hoover Dam site during construction.", sourceRefIds: ["source-dam"]}],

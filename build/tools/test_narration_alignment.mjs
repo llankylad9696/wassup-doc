@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {
   NARRATION_ALIGNMENT_ARTIFACT_TYPE,
   NARRATION_ALIGNMENT_SCHEMA_VERSION,
@@ -17,7 +18,8 @@ import {
 } from "./lib/narration_alignment.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "narration-alignment-"));
-const episodeId = "EP742";
+const episodeId = `EP9${String(Date.now()%100).padStart(2,"0")}`;
+assert.match(episodeId,FIXTURE_EPISODE_RE);
 const audioFile = path.join(root, "assets", "voice.mp3");
 fs.mkdirSync(path.dirname(audioFile), {recursive: true});
 fs.writeFileSync(audioFile, "fixture audio bytes");

@@ -1,0 +1,53 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
+import {readCurrentInputBinding} from "./episode_intake.mjs";
+import {scriptAuthoringPaths} from "../validate_script_package.mjs";
+import {requireAi33NarrationProfile} from "./narration_profile.mjs";
+import {createPRouteClients} from "./p_route_clients.mjs";
+
+const hash=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
+const safe=(root,file)=>{const rel=path.relative(root,file);if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.lstatSync(file).isFile())throw new Error("retained artifact must be a contained regular file");return rel.replaceAll("\\","/");};
+export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
+  const root=path.resolve(context.root), episode=context.episode, job=JSON.parse(fs.readFileSync(path.join(context.jobDir,"job.json"),"utf8"));
+  const artifacts=[], add=(legacyStageId,role,file,required=false,validator="file")=>{const normalized=file?path.resolve(file):null,prior=artifacts.find(item=>item.role===role);if(prior){if(prior.path!==(normalized?path.relative(root,normalized).replaceAll("\\","/"):null))throw new Error(`retained role ${role} resolves to multiple files`);prior.required ||= required;return;}let row;if(file&&fs.existsSync(file)){const stat=fs.lstatSync(file);if(stat.isSymbolicLink()||!stat.isFile())throw new Error(`retained ${role} must be a regular file`);row={legacyStageId,role,path:safe(root,file),bytes:stat.size,sha256:hash(file),availability:"present",validator};}else row={legacyStageId,role,path:file?path.relative(root,file).replaceAll("\\","/"):null,bytes:null,sha256:null,availability:"missing",validator};artifacts.push({...row,required});};
+  add("S01","pipeline-status",path.join(root,"PIPELINE_STATE.md"),false,"historical-status"); add("S01","stage-status",path.join(root,"build","STAGE_STATUS.md"),false,"historical-status");
+  add("S02","production-mode",path.join(root,"build","production_mode.json"),false,"historical-mode");
+  add("S03","preflight-result",path.join(root,"build","preflight.json"),false,"historical-preflight");
+  for(const [role,file] of [["reservation",path.join(root,"production","reservations",episode,"reservation.json")],["intake-record",path.join(root,"build","intake",`${episode}.json` )],["current-input-binding",path.join(root,"build","intake","current_input_binding.json")]]) add("S04",role,file,true,"retained-input");
+  const binding=readCurrentInputBinding(root); if(!binding||binding.episode!==episode||binding.jobId!==job.jobId) throw new Error("retained intake binding does not belong to the active job");
+  const audioPath=path.join(root,"assets","TH_Converted.mp3"),scriptPath=path.join(root,"scripts",episode,"script.md");
+  if(!fs.existsSync(audioPath)||hash(audioPath).slice(7)!==binding.audio.sha256)throw new Error("retained audio bytes differ from the current intake binding");
+  if(!fs.existsSync(scriptPath)||hash(scriptPath).slice(7)!==binding.script.sha256)throw new Error("retained script bytes differ from the current intake binding");
+  add("S05","audio",path.join(root,"assets","TH_Converted.mp3"),true,"audio-bytes"); add("S05","audio-metadata",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"AudioMetadataV1"); add("S05","transcript",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"RetainedTranscript"); add("S05","narration-alignment",path.join(root,"videos",episode,"build","transcript","narration_alignment.v1.json"),false,"NarrationAlignmentV1");
+  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile))requireAi33NarrationProfile(JSON.parse(fs.readFileSync(voiceFile,"utf8")));
+  let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={inputs:[]};}
+  for(const rel of paths.inputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
+  for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add("S06",`script-${name}`,path.join(root,"scripts",episode,name),true,"script-authoring");
+  add("S06","episode-youtube-metadata",path.join(root,"metadata",episode,"youtube.md"),false,"historical-metadata");
+  add("S07","briefing-acknowledgement",path.join(root,"build","briefing_ack.json"),false,"historical-briefing");
+  add("S08","provider-preflight",path.join(root,"build","provider_preflight.json"),false,"historical-preflight");
+  for(const row of inventory) add(row.legacyStageId||"S06",row.role,row.path?path.resolve(root,row.path):null,row.required===true,row.validator||"retained-input");
+  const complete=artifacts.every(a=>!a.required||a.availability==="present");
+  return {schemaVersion:"RetainedBoundaryV1",episodeId:episode,sourceJobId:job.jobId,sourceEngineCommit:context.runConfig.engineCommit,sourceMapHash:context.runConfig.inputHashes?.["production/EXECUTION_MAP.json"]||"sha256:"+"0".repeat(64),capturedAt:new Date().toISOString(),artifacts:artifacts.map(({required,...a})=>a),requiredRoles:artifacts.filter(a=>a.required).map(a=>a.role),availability:complete?"COMPLETE":"INCOMPLETE"};
+}
+export const adaptS01S04Intake=({context,job,inventory}={})=>adaptS01S08RetainedBoundary({context,inventory});
+export const adaptS07S08Readiness=({context,retained}={})=>({schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"sha256:"+"0".repeat(64),engineGateHash:context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit,profileHash:context.runConfig.profileHash,capabilityHash:context.runConfig.capabilitySnapshotHash,routePolicyHash:context.runConfig.policyHash,status:"PASS"});
+function contentHash(value){return `sha256:${crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;}
+function parseLunaResult(result){if(!result||typeof result.text!=="string")throw new Error("P01 context extraction did not return structured text");let value;try{value=JSON.parse(result.text);}catch{throw new Error("P01 context extraction returned malformed JSON");}return {value,receipt:{provider:result.authoredBy?.provider||result.provider||"agent-space",model:result.authoredBy?.model||result.model||"gpt-6-luna",sessionId:result.authoredBy?.sessionId||result.sessionId||"",requestId:result.requestId||"",usage:result.usage||{status:"unavailable"}}};}
+export async function extractRetainedContext({context,script,evidence,lunaClient,opusClient}={}) {
+  if(typeof script!=="string"||!script.trim()||!evidence||typeof evidence!=="object")throw new Error("P01 requires retained script and source evidence");
+  const clients=lunaClient&&opusClient?{lunaClient,opusClient}:createPRouteClients({context});
+  const result=await clients.lunaClient.call("p01-context-extract",{systemText:"Extract only explicitly supported script context. Return one JSON object with claims, entities, aliases, dates, places, actions, sourceRefs, negativeContext, beatContext, and ambiguities arrays. Do not add citations, facts, or identifiers absent from supplied evidence. Do not emit phonemes.",userText:JSON.stringify({script,evidence}),jsonMode:true,requestedOutputTokens:3000});
+  const {value,receipt}=parseLunaResult(result);const required=["claims","entities","aliases","dates","places","actions","sourceRefs","negativeContext","beatContext","ambiguities"];
+  for(const key of required)if(!Array.isArray(value[key]))throw new Error(`P01 extraction is missing ${key}[]`);
+  if(Object.hasOwn(value,"phonemes"))throw new Error("P01 word-level context may not contain phonemes");
+  let adjudicationReceipt=null;
+  if(value.ambiguities.length){const adjudication=await clients.opusClient.call("p01-context-adjudicate",{systemText:"Resolve only the listed ambiguities against the supplied retained script and source evidence. Return JSON with resolvedAmbiguities; do not invent facts or sources.",userText:JSON.stringify({script,evidence,ambiguities:value.ambiguities}),jsonMode:true,requestedOutputTokens:3000});const parsed=parseLunaResult(adjudication);if(!Array.isArray(parsed.value.resolvedAmbiguities))throw new Error("Opus context adjudication did not return resolvedAmbiguities[]");adjudicationReceipt=parsed.receipt;value.ambiguities=[];}
+  const allowedSourceIds=new Set((evidence.sources||evidence.sourceRefs||[]).map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
+  const evidenceHashes=Object.fromEntries(Object.entries(evidence).filter(([,v])=>v!==undefined).map(([key,v])=>[key,contentHash(v)]));
+  return {schemaVersion:"RetainedScriptContextV1",episodeId:context.episode,scriptHash:`sha256:${crypto.createHash("sha256").update(script).digest("hex")}`,evidenceHashes,claims:value.claims,entities:value.entities,aliases:value.aliases,dates:value.dates,places:value.places,actions:value.actions,sourceRefs:value.sourceRefs,negativeContext:value.negativeContext,beatContext:value.beatContext,extractionReceipt:receipt,adjudicationReceipt};
+}
+export async function adaptS06ScriptPackage({context,retained}={}) {return extractRetainedContext({context,script:retained.scriptText,evidence:{beats:retained.beats,claims:retained.claims,sources:retained.sources,pronunciations:retained.pronunciations},lunaClient:retained.lunaClient,opusClient:retained.opusClient});}
+export const adaptS05WordAlignment=async({context,retained}={})=>({context,retained});

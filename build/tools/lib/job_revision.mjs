@@ -135,6 +135,14 @@ export function publishJobRevision({root = process.cwd(), jobId, episode, revisi
   const active = jobDirectoryForEpisode(root, episode, jobId), activeFile = path.join(active, "job.json");
   if (!fs.existsSync(activeFile)) throw new Error(`active job does not exist: ${jobId}`);
   const current = JSON.parse(fs.readFileSync(activeFile, "utf8"));
+  if (current.pipelineId !== undefined && current.pipelineId !== "p00-p13-v1") throw new Error("job pipeline identity is unsupported");
+  if (current.pipelineId === "p00-p13-v1") {
+    for (const field of ["retainedBoundaryPath", "migrationReceiptPath"]) {
+      const value = current[field];
+      if (typeof value !== "string" || !value || path.isAbsolute(value) || path.win32.isAbsolute(value) || value.split(/[\\/]/).some(part => !part || part === "." || part === ".."))
+        throw new Error(`migrated P job is missing a safe ${field}`);
+    }
+  }
   if (current.jobId !== jobId || !episode || !current.episode || String(episode).toUpperCase() !== String(current.episode).toUpperCase() || current.state?.status === "completed") throw new Error("revision target must be the matching in-flight active job and episode");
   const expectedRevision = Number(current.revision || 0) + 1;
   if (revision !== expectedRevision) throw new Error(`revision must be monotonically next (${expectedRevision}); got ${revision}`);

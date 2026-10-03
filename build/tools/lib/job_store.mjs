@@ -23,6 +23,15 @@ export function jobWorkOrderFile(root, jobId) {
   return path.join(jobStoreDirectory(root, jobId), "work_orders.json");
 }
 
+export function jobPipelineMigrationDirectory(root, jobId, {base = "production/jobs"} = {}) {
+  const directory = jobStoreDirectory(root, jobId, {base});
+  const manifest = path.join(directory, "job.json");
+  if (!fs.existsSync(manifest)) throw new Error(`job manifest is missing for migration owner ${jobId}`);
+  const job = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  if (job.jobId !== jobId) throw new Error("job migration owner identity mismatch");
+  return path.join(directory, "migrations");
+}
+
 export function jobDirectoryForEpisode(root, episode, jobId, {requireMatch = false} = {}) {
   return resolveJobDirectory(root, "production/jobs", episode, jobId, jobStoreDirectory(root, jobId), {requireMatch});
 }

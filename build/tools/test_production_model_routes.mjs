@@ -8,6 +8,9 @@ import {resolveAutomaticRepairRoute, validateRepairReport} from "./lib/automatic
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const readJson = relative => JSON.parse(fs.readFileSync(path.join(ROOT, relative), "utf8"));
+const routes=readJson("build/config/llm_routing.json"),workerRoutes=readJson("build/config/worker_orchestration.json");
+for(const [name,provider,model,effort] of [["p01-context-extract","agent-space","gpt-6-luna","medium"],["p01-context-adjudicate","claude-local","claude-opus-5-5","high"],["p05-relevance","agent-space","gpt-6-luna","medium"],["p05-adjudicate","claude-local","claude-opus-5-5","high"],["p07-overlay-resolution","claude-local","claude-opus-5-5","high"],["p09-audio-selection","claude-local","claude-opus-5-5","high"],["p07-independent-review","agent-space","gpt-6-luna","high"],["p09-independent-review","agent-space","gpt-6-luna","high"],["p12-independent-review","agent-space","gpt-6-luna","high"],["p12-creative-acceptance","claude-local","claude-opus-5-5","high"]]) {const task=routes.tasks?.[name];assert.equal(task?.provider,provider,`${name} provider`);assert.equal(task?.model,model,`${name} model`);assert.equal(task?.reasoningEffort,effort,`${name} effort`);assert.equal(task?.mayAccept,false,`${name} acceptance authority`);assert.equal(task?.fallbackModels,undefined,`${name} may not overflow to another route`);}
+assert.deepEqual(routes.independentReviewerRoute.tasks,["p07-independent-review","p09-independent-review","p12-independent-review"]);assert.equal(routes.independentReviewerRoute.reasoningEffort,"high");assert.deepEqual(workerRoutes.productionRoutes.independentReviewerRoute.tasks,routes.independentReviewerRoute.tasks);
 const forbiddenPattern = /astra|gpt-6-sol|5\.6-sol/i;
 const isForbiddenModel = value => typeof value === "string" && forbiddenPattern.test(value);
 

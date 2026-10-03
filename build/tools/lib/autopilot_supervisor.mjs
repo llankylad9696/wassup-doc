@@ -2029,6 +2029,21 @@ export function validateManifest(root, jobDir) {
   for(const key of ["structure","transcript"]) if(job.inputs[key]!==undefined){const rel=job.inputs[key];if(typeof rel!=="string"||!rel||path.isAbsolute(rel)||path.win32.isAbsolute(rel)||rel.includes("..")||rel.includes("\0"))throw new Error(`inputs.${key} must be a relative file inside the job`);const input=path.resolve(jobDir,rel);if(!input.startsWith(`${path.resolve(jobDir)}${path.sep}`)||!fs.existsSync(input)||!fs.statSync(input).isFile())throw new Error(`inputs.${key} is missing: ${rel}`);}
   if (job.episode && !/^EP\d{3,}$/i.test(job.episode))
     throw new Error("episode must match EP### when supplied");
+  if (job.pipelineId !== undefined && job.pipelineId !== "p00-p13-v1") throw new Error("job pipelineId is unsupported");
+  for (const field of ["retainedBoundaryPath", "migrationReceiptPath"]) {
+    if (job[field] !== undefined && (typeof job[field] !== "string" || !job[field] || path.isAbsolute(job[field]) || path.win32.isAbsolute(job[field]) || job[field].split(/[\\/]/).some(part => !part || part === "." || part === "..")))
+      throw new Error(`job ${field} must be a safe project-relative path`);
+  }
+  const migrationEvents = job.state?.pipelineMigrationEvents;
+  if (migrationEvents !== undefined) {
+    if (!Array.isArray(migrationEvents)) throw new Error("pipelineMigrationEvents must be an array");
+    const ids = new Set();
+    for (const event of migrationEvents) {
+      if (event?.pipelineId !== "p00-p13-v1" || event.episodeId !== String(job.episode || "").toUpperCase() || !/^pipeline-migration-[a-f0-9]{64}$/.test(event.eventId || "") || ids.has(event.eventId))
+        throw new Error("job pipeline migration event is malformed or duplicated");
+      ids.add(event.eventId);
+    }
+  }
   return job;
 }
 export function isProtectedPath(relative) {

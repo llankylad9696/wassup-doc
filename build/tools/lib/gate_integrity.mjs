@@ -626,6 +626,10 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/p00_bind_qualify.mjs",
+  "build/tools/p01_script_evidence.mjs",
+  "build/tools/p02_narration_alignment.mjs",
+  "build/tools/migrate_p_pipeline.mjs",
   // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
   // transition is a real-world observation). HARDCODED pinning made every legitimate transition a gate
   // stop (2026-09-26, NOAA/USGS degraded); AUTO keeps them tracked and ledger-logged without blocking.

@@ -1,0 +1,159 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {createRunConfig, sha256Hex, canonicalizeForHash} from "./stage_input_fingerprint.mjs";
+import {createArtifactManifest, validateArtifactManifest} from "./artifact_manifest.mjs";
+import {computeWorkUnitKey} from "./work_unit_key.mjs";
+import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journal.mjs";
+import {openCheckpointStore} from "./checkpoint_store.mjs";
+import {validate as validateSchema} from "./schema_check.mjs";
+import {renameWithRetry} from "./files.mjs";
+import {requireStageContext} from "./stage_context.mjs";
+import {validatePxx} from "./p_stage_gates.mjs";
+import {loadTreatmentRegistry} from "./treatment_registry.mjs";
+import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
+import {loadDeliveryProfile} from "./delivery_profiles.mjs";
+import {profileHash as approvedProfileHash} from "./channel_profile_validator.mjs";
+import {scriptAuthoringPaths} from "../validate_script_package.mjs";
+import {execFileSync} from "node:child_process";
+import {redactSecretText} from "./secret_redaction.mjs";
+import {readEngineGateMode} from "./engine_gate.mjs";
+
+const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
+const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
+const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const hashFile = file => `sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
+const safeRelative = p => typeof p === "string" && p.length > 0 && !p.includes("\0") && !path.isAbsolute(p) && !path.win32.isAbsolute(p) && !/^[a-z]:/i.test(p) && p.replaceAll("\\","/").split("/").every(x=>x && x!=="." && x!=="..");
+const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsafe project-relative artifact path"); const f=path.resolve(root,rel); if(!f.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("artifact path escapes project root"); return f; };
+export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
+function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
+function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
+export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],env=process.env}={}) {
+  if(!STAGES.has(stageId)) throw new Error("unknown P stage");
+  if(stageId==="P00"&&readEngineGateMode(root)!=="enforce")throw new Error("P00 requires the current enforce gate");
+  const args=parseArgs(argv), episode=args["--episode"].toUpperCase(), jobRel=args["--job"].replaceAll("\\","/");
+  requireStageContext(stageId,{episode,jobId:jobRel.split("/").at(-1)});
+  if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
+  const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
+  if(job.jobId!==path.basename(jobDir)&&job.jobId!==jobRel.split("/").at(-1)) throw new Error("job manifest identity does not match stage argument");
+  if(String(job.episode||"").toUpperCase()!==episode) throw new Error("stage episode differs from claimed job");
+  if(!env.STAGE_RUN_ID||!env.PIPELINE_INTERNAL_TOKEN) throw new Error("stage context token is required");
+  const journal=json(path.join(root,"build","stage_journal.json"));
+  if(!journal.active?.[env.STAGE_RUN_ID]) throw new Error("active stage journal entry is missing");
+  const bdir=path.join(root,"build","runtime","pipeline",episode), pointerFile=path.join(bdir,"current.json");
+  let pointer=null, runConfig=null,contextPolicy=null,contextCapability=null,contextProfile=null,contextDelivery=null;
+  if(stageId!=="P00") {
+    pointer=json(pointerFile);
+    if(pointer.jobId!==job.jobId||pointer.episodeId!==episode) throw new Error("pipeline pointer owner mismatch");
+    runConfig=json(contained(root,pointer.runConfigPath));
+    if(runConfig.runId!==pointer.runId||hashFile(contained(root,pointer.runConfigPath))!==pointer.runConfigHash) throw new Error("pipeline pointer run identity or bytes mismatch");
+    const p00File=path.join(bdir,"receipts","P00.json"),p00=json(p00File);
+    const p00Check=await validatePStageReceipt({root,episode,jobId:job.jobId,runId:pointer.runId,stageId:"P00",receipt:p00,phase:"pre"});
+    if(!p00Check.ok) throw new Error(`current P00 receipt is invalid: ${p00Check.errors.join("; ")}`);
+    const loadRole=role=>{const row=p00.outputs.find(item=>item.role===role);if(!row)throw new Error(`P00 receipt lacks frozen ${role}`);const file=contained(root,row.path);if(hashFile(file)!==row.sha256)throw new Error(`frozen P00 ${role} bytes changed`);return json(file);};
+    contextPolicy=loadRole("policy"); contextCapability=loadRole("capability-snapshot");
+    if(contextPolicy.pipelineId!=="p00-p13-v1"||contextPolicy.gateMode!=="enforce"||contextPolicy.paidApiBudgetUsd!==0) throw new Error("frozen P00 policy is not current enforce/zero-paid policy");
+    const frozenInputs=loadRole("input-set");
+    if(frozenInputs.episodeId!==episode||frozenInputs.jobId!==job.jobId) throw new Error("frozen P00 input set owner mismatch");
+    const channel=json(contained(root,"build/channel_project.json")),profileId=frozenInputs.profileId;
+    if(!profileId||profileId!==(channel.profileId||channel.channelProfileId))throw new Error("frozen P00 profile identity differs from channel configuration");
+    const profilePointer=json(contained(root,"build/config/channel_profiles.json")).profiles?.[profileId];
+    if(!profilePointer||!safeRelative(profilePointer.path)||hashFile(contained(root,profilePointer.path))!==profilePointer.sha256)throw new Error("frozen approved profile pointer is stale");
+    contextProfile=json(contained(root,profilePointer.path));
+    contextDelivery=loadDeliveryProfile(root,channel.deliveryProfileId||null);
+    if(contextPolicy.profileHash&&contextPolicy.profileHash!==contextProfile.profileHash)throw new Error("frozen P00 profile hash mismatch");
+  }
+  else {
+    const channel=json(contained(root,"build/channel_project.json")), profileId=String(channel.profileId||channel.channelProfileId||"").trim();if(!profileId)throw new Error("channel project must explicitly select profileId");
+    const profileConfig=json(contained(root,"build/config/channel_profiles.json")), pointer=profileConfig.profiles?.[profileId];if(!pointer||Object.keys(pointer).sort().join(",")!=="path,sha256"||!safeRelative(pointer.path)||!/^sha256:[0-9a-f]{64}$/.test(pointer.sha256))throw new Error("selected channel profile pointer is missing or malformed");
+    const profileFile=contained(root,pointer.path);if(hashFile(profileFile)!==pointer.sha256)throw new Error("selected channel profile bytes do not match the approved pointer");const profile=json(profileFile);if(profile.schemaVersion!=="ChannelProfileV2"||profile.status!=="APPROVED"||profile.profileId!==profileId||profile.profileHash!==approvedProfileHash(profile))throw new Error("selected channel profile is not a current approved profile");
+    const approvalHash=crypto.createHash("sha256").update(profile.userApproval?.statement||"").digest("hex");if(approvalHash!==profile.userApproval?.contentHash)throw new Error("channel profile approval is not a verbatim hash-bound statement");
+    let engineCommit="";try{engineCommit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{throw new Error("current engine commit could not be resolved");}
+    const registry=loadTreatmentRegistry(root),capabilitySnapshot=buildCapabilitySnapshot({registry,qualifications:[],engineCommit,profileId});const capCheck=validateCapabilitySnapshot(capabilitySnapshot,{registry,qualifications:[],engineCommit,profileId});if(!capCheck.ok)throw new Error(`capability snapshot is invalid: ${capCheck.errors.join("; ")}`);
+    for(const rule of profile.essentialRules||[])if(rule.qualificationRequired)for(const id of rule.candidateTreatmentIds||[]){const row=capabilitySnapshot.treatments.find(t=>t.id===id);if(!row||row.status!=="qualified")throw new Error(`essential treatment ${id} lacks a current qualification`);}
+    const delivery=loadDeliveryProfile(root,channel.deliveryProfileId||null);const policy={schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
+    const authoring=scriptAuthoringPaths({root,episode}),inputHashes={};const addHash=(name,file)=>{if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw new Error(`required P00 input is missing: ${name}`);inputHashes[name]=hashFile(file);};
+    const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));addHash(pointer.path,profileFile);addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));addHash("build/gate_manifest.json",contained(root,"build/gate_manifest.json"));
+    for(const rel of authoring.inputs){if(path.basename(rel)==="narration_alignment.v1.json"&&!fs.existsSync(contained(root,rel)))continue;addHash(rel,contained(root,rel));}for(const rel of ["assets/TH_Converted.mp3",`videos/${episode}/build/transcript/audio.json`,"build/config/narration_profile.json",`build/intake/${episode}.json`,`build/intake/current_input_binding.json`,...(["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`))])addHash(rel,contained(root,rel));
+    const contracts=json(contained(root,"build/config/provider_contracts.json"));const contractHash=hashFile(contained(root,"build/config/provider_contracts.json"));const identity={episodeId:episode,channelId:channel.channelId||channel.channelSlug||channel.slug,engineCommit,profileHash:`sha256:${crypto.createHash("sha256").update(fs.readFileSync(profileFile)).digest("hex")}`,policyHash:sha256Hex(canonicalizeForHash(policy)),capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capabilitySnapshot)),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:contractHash},inputHashes,reasoningEffort:"medium"};
+    runConfig=createRunConfig(identity);contextPolicy=policy;contextCapability=capabilitySnapshot;contextProfile=profile;contextDelivery=delivery;void contracts;
+  }
+  const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
+  fs.mkdirSync(runDir,{recursive:true});
+  return {root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{}};
+}
+export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce}={}) {
+  let context;
+  try {
+    context=await resolvePStageContext({root,stageId,argv,env});
+    const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
+    if(typeof produce!=="function") throw new Error("stage producer is required");
+    const result=await produce(context); const receipt=await commitPStage({context,...result});
+    const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
+    const receiptHash=hashFile(contained(root,receiptPath));
+    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:context.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
+    const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
+    atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
+  } catch(error) {
+    let attempt=Number(error?.attempt)||1;try{const journalFile=path.join(root,"build","stage_journal.json");if(context?.stageRunId&&fs.existsSync(journalFile))attempt=Number(json(journalFile).active?.[context.stageRunId]?.attempt)||attempt;}catch{/* retain the conservative first-attempt classification */}
+    const classified=classifyPFailure({error,attempt,policy:context?.policy||{},now:Date.now()});
+    const code=classified.error.code;
+    const err={...classified.error,message:redactSecretText(String(classified.error.message||"stage failed"),{env}).slice(0,500)};
+    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context?.episode||null,jobId:context?.jobId||null,runId:context?.runId||null,stageId,stageRunId:context?.stageRunId||String(env.STAGE_RUN_ID||"unknown"),status:classified.status,receiptPath:null,receiptHash:null,error:err,nextEligibleAt:classified.nextEligibleAt};
+    const resultCheck=validatePStageResult(payload);
+    if(!resultCheck.ok) throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
+    if(context) atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
+  }
+}
+export function readPArtifact({context,stageId,role,schema:schemaName}={}) {
+  const receiptFile=path.join(context.paths.receipts,`${stageId}.json`), receipt=json(receiptFile);
+  const check=awaitlessValidateReceipt(context,stageId,receipt); if(!check.ok) throw new Error(check.errors.join("; "));
+  const row=receipt.outputs.find(o=>o.role===role); if(!row) throw new Error(`stage ${stageId} lacks output role ${role}`);
+  if(schemaName&&row.payloadSchema!==schemaName) throw new Error("artifact payload schema mismatch");
+  const file=contained(context.root,row.path); if(hashFile(file)!==row.sha256) throw new Error("artifact bytes no longer match receipt"); return json(file);
+}
+function awaitlessValidateReceipt(context,stageId,receipt) {const errors=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(receipt.stageId!==stageId||receipt.episodeId!==context.episode||receipt.jobId!==context.jobId||receipt.runId!==context.runId) errors.push("receipt identity mismatch"); for(const o of receipt.outputs||[]) try{if(hashFile(contained(context.root,o.path))!==o.sha256) errors.push(`output hash mismatch: ${o.role}`); if(hashFile(contained(context.root,o.manifestPath))!==o.manifestHash) errors.push(`manifest hash mismatch: ${o.role}`);}catch(e){errors.push(e.message);} return {ok:errors.length===0,errors};}
+export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
+  if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
+  const payloadErrors=validateSchema(payload,schema(schemaName));if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
+  const f=contained(context.root,relativePath); const bytes=`${JSON.stringify(payload,null,2)}\n`; const digest=sha256Hex(bytes);
+  if(fs.existsSync(f)&&hashFile(f)!==digest){const error=new Error(`STALE_CHECKPOINT: refusing to replace changed output ${relativePath} under the same run identity`);error.code="STALE_CHECKPOINT";throw error;}
+  if(!fs.existsSync(f))atomic(f,bytes);
+  const schemaVersion=schemaName.match(/V(\d+)$/)?.[1];if(!schemaVersion)throw new TypeError(`artifact schema name has no version suffix: ${schemaName}`);
+  const manifest=createArtifactManifest({runId:context.runId,artifactType:role,producerVersion:"p-stage-v1",contentHash:digest,payloadSchema:{name:schemaName,version:`V${schemaVersion}`},sourceRefs,metadata:{stageId:context.stageId,episodeId:context.episode}}); const mrel=`${path.relative(context.root,f).replaceAll("\\","/")}.manifest.json`; const manifestFile=contained(context.root,mrel),manifestBytes=`${JSON.stringify(manifest,null,2)}\n`;
+  if(fs.existsSync(manifestFile)&&hashFile(manifestFile)!==hashFileBytes(manifestBytes)){const error=new Error(`STALE_CHECKPOINT: refusing to replace changed manifest ${mrel}`);error.code="STALE_CHECKPOINT";throw error;}
+  if(!fs.existsSync(manifestFile))atomic(manifestFile,manifestBytes);
+  return {role,path:relativePath,sha256:digest,bytes:Buffer.byteLength(bytes),payloadSchema:schemaName,manifestPath:mrel,manifestHash:hashFile(manifestFile),manifest};
+}
+const hashFileBytes=bytes=>`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
+  if(!context||!STAGES.has(context.stageId)||!Array.isArray(outputs)||!Array.isArray(workUnits)) throw new TypeError("invalid stage commit");
+  const normalized=[];
+  for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateSchema(payload,schema(row.payloadSchema));if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
+  const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
+  const deps=[];
+  if(context.stageId!=="P00") for(let i=0;i<Number(context.stageId.slice(1));i++) {const id=`P${String(i).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"pre"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
+  const inputHashes=Object.fromEntries(Object.entries(context.runConfig.inputHashes||{})); const now=new Date().toISOString();
+  for(const unit of workUnits) {const workUnitId=typeof unit==="string"?unit:unit.workUnitId; const cp=context.checkpointStore.readCheckpoint(workUnitId); if(!cp) throw new Error("work unit checkpoint must be opened before commit"); const manifestHash=normalized.find(x=>x.role===(typeof unit==="string"?null:unit.outputRole))?.manifestHash||(typeof unit==="string"?null:unit.outputManifestHash)||cp.outputManifestHash; if(!manifestHash)throw new Error("work unit must bind an output manifest hash");if(cp.status==="completed"&&cp.outputManifestHash!==manifestHash){const error=new Error("STALE_CHECKPOINT: completed work unit output manifest changed");error.code="STALE_CHECKPOINT";throw error;}if(cp.status!=="completed")context.checkpointStore.completeCheckpoint(workUnitId,manifestHash); const entry={schemaVersion:"ArtifactJournalEntryV1",journalEntryId:`${workUnitId}:${cp.attempt}:completed`,workUnitId,inputHashes:cp.inputHashes,outputManifestHash:manifestHash,status:"completed",attempt:cp.attempt,recoveryAction:"none",startedAt:cp.startedAt||now,completedAt:now}; appendArtifactJournalEntry({root:context.root,entry});}
+  const validationHash=context._gateValidationHash||sha256Hex(canonicalizeForHash({stageId:context.stageId,runId:context.runId,outputs:normalized,dependencies:deps}));
+  const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId:context.stageId,stageRunId:context.stageRunId,producerVersion:"p-stage-v1",inputHashes,dependencies:deps,outputs:normalized,workUnits:workUnits.map(x=>typeof x==="string"?x:x.workUnitId),gate:{id:`${context.stageId.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash},completedAt:now};
+  const errs=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(errs.length) throw new Error(`stage receipt invalid: ${errs.join("; ")}`);
+  const receiptFile=path.join(context.paths.run,"stages",context.stageId,"receipt.json"); atomic(receiptFile,`${JSON.stringify(receipt,null,2)}\n`); fs.mkdirSync(context.paths.receipts,{recursive:true}); atomic(path.join(context.paths.receipts,`${context.stageId}.json`),`${JSON.stringify(receipt,null,2)}\n`);
+  if(context.stageId==="P00") {const config=normalized.find(row=>row.role==="run-config");if(!config)throw new Error("P00 must persist RunConfigV1");const pointer={schemaVersion:"PipelinePointerV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,runConfigPath:config.path,runConfigHash:config.sha256};const errors=validateSchema(pointer,schema("PipelinePointerV1"));if(errors.length)throw new Error(`pipeline pointer invalid: ${errors.join("; ")}`);atomic(path.join(context.paths.base,"current.json"),`${JSON.stringify(pointer,null,2)}\n`);}
+  return receipt;
+}
+export async function validatePStageReceipt({root,episode,jobId,runId,stageId,receipt,phase="post"}={}) {const errors=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stageId) errors.push("receipt identity mismatch"); for(const o of receipt?.outputs||[])try{if(hashFile(contained(root,o.path))!==o.sha256)errors.push(`output hash mismatch:${o.role}`); const m=json(contained(root,o.manifestPath));if(hashFile(contained(root,o.manifestPath))!==o.manifestHash||!validateArtifactManifest(m).ok||m.contentHash!==o.sha256)errors.push(`manifest invalid:${o.role}`);}catch(e){errors.push(e.message);} return {ok:!errors.length,errors,phase};}
+export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
+  const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT"]);
+  const code=allowed.has(error?.code)?error.code:(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"MISSING_FIELD");
+  const message=String(error?.message||code).replace(/[\r\n]+/g," ").slice(0,500);
+  if(["AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(code)) {const parsed=error?.nextEligibleAt?new Date(error.nextEligibleAt):null;const nextEligibleAt=parsed&&Number.isFinite(parsed.getTime())?parsed.toISOString():null;return {error:{schemaVersion:"CommonErrorV1",code,action:"DEFER",message,retryable:true},nextEligibleAt,status:"DEFERRED"};}
+  if(["TRANSPORT_FAILURE","RATE_LIMIT","RENDER_FAILURE"].includes(code)&&attempt<(code==="RENDER_FAILURE"?2:(policy.maxTransportAttempts||3))) {
+    const delay=code==="RENDER_FAILURE"?60_000:attempt===1?60_000:300_000;
+    const retryAt=new Date(now+delay),providerAt=error?.nextEligibleAt?new Date(error.nextEligibleAt):null;
+    const nextEligibleAt=providerAt&&Number.isFinite(providerAt.getTime())&&providerAt>retryAt?providerAt.toISOString():retryAt.toISOString();
+    return {error:{schemaVersion:"CommonErrorV1",code,action:code==="RENDER_FAILURE"?"RETRY":"BACKOFF",message,retryable:true},nextEligibleAt,status:"BACKOFF"};
+  }
+  const action=code==="STALE_CHECKPOINT"?"REOPEN_CHECKPOINT":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"DEFER":code==="RATE_LIMIT"?"BACKOFF":code==="TRANSPORT_FAILURE"||code==="RENDER_FAILURE"?"RETRY":code==="PROVIDER_SHAPE_ERROR"?"QUARANTINE_UNIT":["RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT"].includes(code)?"REJECT_UNIT":["COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK"].includes(code)?"BLOCK_RUN":"REPAIR_INPUT";
+  return {error:{schemaVersion:"CommonErrorV1",code,action,message,retryable:false},nextEligibleAt:null,status:"BLOCKED"};
+}
