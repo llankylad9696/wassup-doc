@@ -215,7 +215,7 @@ index 287ac7f..1639bec 100644
        "completeEpisodes": 3,
        "distinctContexts": 2,
 diff --git a/build/config/rule_registry.json b/build/config/rule_registry.json
-index 2a3016c..b671f91 100644
+index c51d371..799c7af 100644
 --- a/build/config/rule_registry.json
 +++ b/build/config/rule_registry.json
 @@ -540,7 +540,7 @@
@@ -292,7 +292,7 @@ index 2a3016c..b671f91 100644
        "enforcement": [
          {
            "kind": "gate",
-@@ -2569,7 +2569,7 @@
+@@ -2579,7 +2579,7 @@
      {
        "id": "storyboard-lock-enforces-visual-standards",
        "statement": "Storyboard lock checks the complete visual standards contract before accepting the reviewed board.",
@@ -301,7 +301,7 @@ index 2a3016c..b671f91 100644
        "enforcement": [
          {
            "kind": "gate",
-@@ -2592,7 +2592,7 @@
+@@ -2602,7 +2602,7 @@
      {
        "id": "delivery-final-file-quality-binds-upload-master",
        "statement": "S28 independently verifies final-file cadence, sync, black/freeze runs, clipping, composited text, asset closure, upload profile, and final watch-through.",
@@ -310,7 +310,7 @@ index 2a3016c..b671f91 100644
        "enforcement": [
          {
            "kind": "validator",
-@@ -2615,7 +2615,7 @@
+@@ -2625,7 +2625,7 @@
      {
        "id": "delivery-packaging-binds-measured-winners",
        "statement": "S28 rejects delivery packaging without current channel research and package artifacts bound to measured title and thumbnail patterns.",
@@ -319,7 +319,7 @@ index 2a3016c..b671f91 100644
        "enforcement": [
          {
            "kind": "gate",
-@@ -2962,7 +2962,7 @@
+@@ -2972,7 +2972,7 @@
      {
        "id": "stale-s08-preflight-refreshes-before-consumers",
        "statement": "S08 preflight freshness is checked before downstream consumers; stale provider bindings trigger one bounded S08 refresh and resume the failed consumer, while genuine provider FAIL remains provider-retryable.",
@@ -698,7 +698,7 @@ index c279317..c946817 100644
    return stage;
  }
 diff --git a/build/tools/lib/autopilot_supervisor.mjs b/build/tools/lib/autopilot_supervisor.mjs
-index d9b47a3..3225a00 100644
+index d9b47a3..df31913 100644
 --- a/build/tools/lib/autopilot_supervisor.mjs
 +++ b/build/tools/lib/autopilot_supervisor.mjs
 @@ -55,6 +55,9 @@ import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
@@ -735,18 +735,24 @@ index d9b47a3..3225a00 100644
        const state = job.state || {}, failure = state.failure || job.failure || {};
        let adoptedRepairReady = false;
        const policyRoot = this.candidateEngineRoot || this.root;
-@@ -6662,6 +6673,10 @@ export class AutopilotSupervisor {
+@@ -6662,6 +6673,16 @@ export class AutopilotSupervisor {
      }
    }
    claim(policy) {
 +    let activeMap;
-+    try { activeMap=loadExecutionMap(this.root); }
++    try { activeMap=json(path.join(this.root,"production","EXECUTION_MAP.json")); }
 +    catch(error) { return {status:"engine-not-ready",reason:`production execution map is unavailable: ${error.message}`}; }
-+    if(!isPipelineMap(activeMap)) return {status:"migration-required",reason:"legacy execution maps require explicit pipeline migration"};
++    if(isPipelineMap(activeMap)) {
++      try { loadExecutionMap(this.root); }
++      catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
++    } else if(activeMap && typeof activeMap === "object" &&
++      (activeMap.pipelineId === "p00-p13-v1" || activeMap.entryStage === "P00" || activeMap.terminalStage === "P13" || activeMap.schemaVersion === 4 || activeMap.production === true)) {
++      return {status:"engine-not-ready",reason:"production execution map is malformed: incomplete P00-P13 graph"};
++    }
      // A ship drain may be written after run() checks its boundary but before this
      // claim pass begins. Honor it before sweeping, moving inbox jobs or leasing one.
      if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
-@@ -7364,6 +7379,21 @@ export class AutopilotSupervisor {
+@@ -7364,6 +7385,21 @@ export class AutopilotSupervisor {
      return { ok: true, reasoningRuns: runs };
    }
    complete(dir, job, policy) {
@@ -768,7 +774,7 @@ index d9b47a3..3225a00 100644
      let complete;
      try {
        complete = validateClose(this.root, job.episode);
-@@ -7495,7 +7525,9 @@ export class AutopilotSupervisor {
+@@ -7495,7 +7531,9 @@ export class AutopilotSupervisor {
      });
      if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
      const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
@@ -779,27 +785,39 @@ index d9b47a3..3225a00 100644
      let leaseOwner = null;
      try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
      return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
-@@ -7504,12 +7536,13 @@ export class AutopilotSupervisor {
+@@ -7504,12 +7542,26 @@ export class AutopilotSupervisor {
      const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null,
        sideChildrenStopped: stopSupervisorSideLaneChildren({root: this.root, isProcessAlive: this.isProcessAlive, stopTree: this.stopSideStageTree}).length});
      if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
 -    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json"))) {
 -      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
 -      return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
--    }
++    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json");
++    let rawMap;
++    try { rawMap = json(mapFile); }
++    catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
++    // Only a complete, explicitly identified P00-P13 graph enters the P
++    // supervisor.  Retained-input/legacy fixture maps continue through the
++    // historical reader helpers; an incomplete P descriptor fails closed
++    // before any claim, lease, startup, or recovery write.
++    if(isPipelineMap(rawMap)) {
++      try { loadExecutionMap(this.root); }
++      catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
++      return runPStageBoundary({supervisor:this,dryRun,stopBefore,relinquishOnEngineNotReady});
+     }
 -    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json"),
 -      phases = fs.existsSync(mapFile) ? json(mapFile).phases : null;
-+    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json");
-+    let activeMap;
-+    try { activeMap=loadExecutionMap(this.root); }
-+    catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
-+    if(isPipelineMap(activeMap)) return runPStageBoundary({supervisor:this,dryRun,stopBefore,relinquishOnEngineNotReady});
-+    return {status:"migration-required",reason:"legacy execution maps require explicit pipeline migration"};
++    const pDescriptor = rawMap && typeof rawMap === "object" &&
++      (rawMap.pipelineId === "p00-p13-v1" || rawMap.entryStage === "P00" || rawMap.terminalStage === "P13" || rawMap.schemaVersion === 4 || rawMap.production === true);
++    if(pDescriptor) return {status:"engine-not-ready",reason:"production execution map is malformed: incomplete P00-P13 graph"};
++    // Hard rule (W308/W309): production runs only the P00-P13 graph. A missing or legacy S-stage map is not a fallback route.
++    return {status:"engine-not-ready",reason:rawMap?"production execution map is not the P00-P13 pipeline; legacy S-stage dispatch is retired":"production execution map is missing"};
++    const activeMap = rawMap;
 +    const phases = activeMap.phases;
      if (!Array.isArray(phases) || !phases.length) {
        const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
        return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
-@@ -7532,6 +7565,23 @@ export class AutopilotSupervisor {
+@@ -7532,6 +7584,23 @@ export class AutopilotSupervisor {
      }
    }
    runStageBoundary({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, refreshCursorBefore = true } = {}) {
@@ -823,7 +841,7 @@ index d9b47a3..3225a00 100644
      if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
      const policy = readPolicy(this.root),
        claim = this.claim(policy);
-@@ -7546,6 +7596,49 @@ export class AutopilotSupervisor {
+@@ -7546,6 +7615,57 @@ export class AutopilotSupervisor {
      let exactSuccessorProjection = null;
      try {
        job = json(path.join(dir, "job.json"));
@@ -866,6 +884,14 @@ index d9b47a3..3225a00 100644
 +          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,nextEligibleAt:stageResult.nextEligibleAt,provider:null,recordedAt:this.timestamp(),reason}}:
 +            {status:"repair-required",failure:{stage:selected.boundary.id,classification,message:reason,recordedAt:this.timestamp()}};
 +          this.persist(dir,job,patch);
++          // W309 v2 §4.3 preserves owner-controlled infrastructure handoff for P stages.
++          if(relinquishOnEngineNotReady && classification === "engine-not-ready") {
++            const release=this.releaseLease(dir,classification);
++            if(release) {
++              this.persist(dir,job,{leaseRelease:{...release,recordedAt:this.timestamp(),handoff:"owner-controlled"}});
++              return {status:"relinquished",reason:classification,release};
++            }
++          }
 +          return {status:deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
 +        }
 +        return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
@@ -874,7 +900,7 @@ index d9b47a3..3225a00 100644
        if (isLegacyStartupInfrastructureFailure(job)) {
          this.persist(dir, job, {
 diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
-index 634ef3a..b428260 100644
+index fe55fd6..38e71d8 100644
 --- a/build/tools/lib/gate_integrity.mjs
 +++ b/build/tools/lib/gate_integrity.mjs
 @@ -168,6 +168,8 @@ export const GATE_FILES_HARDCODED = [
@@ -901,10 +927,10 @@ index 634ef3a..b428260 100644
    "build/tools/stage_status.mjs",
 diff --git a/build/tools/lib/p_pipeline_supervisor.mjs b/build/tools/lib/p_pipeline_supervisor.mjs
 new file mode 100644
-index 0000000..b131556
+index 0000000..5a0054e
 --- /dev/null
 +++ b/build/tools/lib/p_pipeline_supervisor.mjs
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,117 @@
 +import fs from "node:fs";
 +import path from "node:path";
 +import {loadExecutionMap,validateExecutionMap} from "../execution_map.mjs";
@@ -915,21 +941,19 @@ index 0000000..b131556
 +
 +// A legacy retained-input map can carry phase names or stage ids that happen to
 +// mention P-like values.  Treat a map as production only when it declares the
-+// complete P00-P13 identity and graph shape.  Full schema and filesystem
-+// validation remains the responsibility of validateExecutionMap below.
++// complete P00-P13 identity and graph shape.  In particular, an identity-only
++// descriptor is not a pipeline map: classifying it as one would send it into
++// P validation and report a malformed production map instead of preserving the
++// legacy reader boundary. Full schema and filesystem validation remains the
++// responsibility of validateExecutionMap below.
 +const isPipelineMap = map => Boolean(
 +  hasPipelineIdentity(map) &&
-+  // Lightweight route descriptors are used by reader/preflight adapters. When
-+  // a complete graph is present, require its exact P shape so a malformed or
-+  // legacy stage list cannot be routed through P recovery.
-+  (!Object.hasOwn(map, "stages") || (
-+    map.schemaVersion === 4 &&
-+    map.production === true &&
-+    Array.isArray(map.stages) &&
-+    JSON.stringify(map.stages.map(stage => stage?.id)) === JSON.stringify(P_STAGE_IDS) &&
-+    Array.isArray(map.phases) &&
-+    JSON.stringify(map.phases.map(phase => [phase?.id, phase?.steps])) === JSON.stringify(P_STAGE_IDS.map(id => [id, [id]]))
-+  ))
++  map.schemaVersion === 4 &&
++  map.production === true &&
++  Array.isArray(map.stages) &&
++  JSON.stringify(map.stages.map(stage => stage?.id)) === JSON.stringify(P_STAGE_IDS) &&
++  Array.isArray(map.phases) &&
++  JSON.stringify(map.phases.map(phase => [phase?.id, phase?.steps])) === JSON.stringify(P_STAGE_IDS.map(id => [id, [id]]))
 +);
 +
 +export function resolvePipelineBoundary({root=process.cwd(),episode,job,map=null,now=Date.now()}={}) {
@@ -1692,7 +1716,7 @@ index 39a4fd0..aa318ec 100644
  console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
 +}
 diff --git a/build/tools/test_autopilot_supervisor.mjs b/build/tools/test_autopilot_supervisor.mjs
-index 4f255a3..859b4b1 100644
+index 4f255a3..f5df42a 100644
 --- a/build/tools/test_autopilot_supervisor.mjs
 +++ b/build/tools/test_autopilot_supervisor.mjs
 @@ -23,6 +23,7 @@ import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWo
@@ -1784,11 +1808,65 @@ index 4f255a3..859b4b1 100644
  {const fakePs1=path.join(root,"fake codex.ps1"),fakeExe=path.join(root,"fake codex.exe"),fakeCmd=path.join(root,"fake codex.cmd"),spaceDir=path.join(root,"launcher with spaces"),spacePs1=path.join(spaceDir,"codex.ps1");fs.mkdirSync(spaceDir);for(const file of [fakePs1,fakeExe,fakeCmd,spacePs1])fs.writeFileSync(file,"# fixture");let resolved=resolveCodexLauncher({configuredPath:fakePs1,platform:"win32"});assert.equal(resolved.executable,"powershell.exe","53 configured Codex ps1 resolves through PowerShell");assert.deepEqual(resolved.prefixArgs.slice(0,5),["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File"],"54 Codex PowerShell launch uses argv, not source text");assert.equal(resolved.prefixArgs[5],fakePs1,"55 explicit ps1 remains exact argv");resolved=resolveCodexLauncher({configuredPath:fakeExe,platform:"win32"});assert.equal(resolved.executable,fakeExe,"56 explicit exe launches directly");resolved=resolveCodexLauncher({configuredPath:fakeCmd,platform:"win32"});assert.equal(resolved.runnable,false,"57 explicit cmd fails closed");const lookup=query=>({status:0,stdout:query==="codex.exe"?"":query==="codex.ps1"?`${spacePs1}\r\n`:""});resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:lookup});assert.equal(resolved.launcher,spacePs1,"58 fallback ps1 keeps resolved absolute path");assert.equal(resolved.executable,"powershell.exe","59 fallback ps1 uses PowerShell");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:query=>({status:0,stdout:query==="codex.exe"?`${fakeExe}\n`:""})});assert.equal(resolved.launcher,fakeExe,"60 fallback exe keeps resolved absolute path");assert.equal(resolved.executable,fakeExe,"61 fallback exe is native");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:query=>({status:0,stdout:query==="codex.cmd"?`${fakeCmd}\n`:""})});assert.equal(resolved.runnable,false,"62 cmd-only fallback fails closed");assert.notEqual(resolved.launcher,"codex","63 cmd-only fallback never returns bare codex");resolved=resolveCodexLauncher({configuredPath:"",platform:"win32",where:()=>({status:1,stdout:""})});assert.equal(resolved.found,false,"64 missing fallback is unavailable");const source=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/autopilot_supervisor.mjs"),"utf8");assert(!source.includes("shell:true"),"65 resolver never enables shell:true");fs.rmSync(path.dirname(spacePs1),{recursive:true,force:true});for(const file of [fakePs1,fakeExe,fakeCmd])fs.rmSync(file);}
  if(process.env.npm_execpath){const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-npm-launch-")),scripts=Object.fromEntries(["prepare:episode","mode","preflight","fixture:workflow","fixture:recovery"].map(name=>[name,"node probe.mjs"]));fs.writeFileSync(path.join(r,"package.json"),JSON.stringify({scripts}));fs.writeFileSync(path.join(r,"probe.mjs"),"import fs from 'node:fs'; fs.writeFileSync('argv.json', JSON.stringify(process.argv.slice(2)));\n");const launcher=createNpmPackageLauncher({root:r,stdio:"pipe"}),result=launcher.run({packageScript:"prepare:episode",argv:["space value","; literal"]});assert.equal(result.status,0,"53 actual npm_execpath launcher runs a harmless temp startup package");assert.deepEqual(JSON.parse(fs.readFileSync(path.join(r,"argv.json"),"utf8")),["space value","; literal"],"54 actual npm package receives exact argv including spaces");for(const name of ["mode","preflight","fixture:workflow","fixture:recovery"])assert.equal(launcher.run({packageScript:name,argv:[]}).status,0,`55 ${name} uses the same safe npm authority`);fs.rmSync(r,{recursive:true,force:true});}
  
+@@ -1436,7 +1415,42 @@ const proofRoot=()=>{const r=fs.mkdtempSync(path.join(os.tmpdir(),"autopilot-pro
+ // A sandbox owner that cannot launch the reasoning engine releases exactly its own
+ // lease and exits watch ownership. A healthy replacement then takes the recorded
+ // handoff without deleting the lease or stealing any live, unreleased owner.
+-{const r=proofRoot(),put=(relative,value)=>{const file=path.join(r,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));};put("production/inbox/sandbox-engine/n.mp3","audio");put("production/inbox/sandbox-engine/s.md","x".repeat(600));put("production/inbox/sandbox-engine/job.json",{jobId:"sandbox-engine",episode:"EP777",inputs:{audio:"n.mp3",script:"s.md"}});const workflow={id:"S06",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"research/EP###/queries.json"}]}},sandbox=new AutopilotSupervisor({root:r,executor:{startup:()=>({ok:true}),resolve:()=>workflow},reasoningAdapter:{run:()=>({ok:false,classification:"engine-not-ready",error:"sandbox EPERM"})},instanceId:"sandbox-owner",processId:41001,isProcessAlive:()=>true});const result=sandbox.run({relinquishOnEngineNotReady:true});assert.equal(result.status,"relinquished","engine-not-ready owner relinquishes instead of remaining a watch blocker");const jobDir=path.join(r,"production/jobs","sandbox-engine"),ownerFile=path.join(jobDir,".supervisor-lease","owner.json"),released=JSON.parse(fs.readFileSync(ownerFile,"utf8"));assert.equal(released.released,true,"owner-controlled release is durable");assert.deepEqual(released.release,{instanceId:"sandbox-owner",pid:41001,reason:"engine-not-ready",releasedAt:released.release.releasedAt},"release records the actual owner and reason");const rival=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"healthy-owner",processId:41002,isProcessAlive:()=>true});assert.equal(rival.releaseLease(jobDir,"engine-not-ready"),null,"another live supervisor cannot release the owner's lease");assert.equal(rival.acquireLease(jobDir,{},racePolicy),true,"released live owner hands off without manual lease deletion");sandbox.heartbeat(jobDir);assert.equal(JSON.parse(fs.readFileSync(ownerFile,"utf8")).instanceId,"healthy-owner","released former owner cannot resume heartbeats after handoff");fs.rmSync(r,{recursive:true,force:true});}
++{
++  const r=proofRoot(),put=(relative,value)=>{
++    const file=path.join(r,relative);fs.mkdirSync(path.dirname(file),{recursive:true});
++    fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));
++  };
++  // W309 v2 ?4.1/?4.3: exercise infrastructure handoff through the real P00 dispatch boundary.
++  const pMap=readAt(process.cwd(),"production/EXECUTION_MAP.json");
++  put("production/EXECUTION_MAP.json",pMap);
++  for(const row of pMap.stages){
++    const target=path.join(r,row.executable);fs.mkdirSync(path.dirname(target),{recursive:true});
++    fs.copyFileSync(path.join(process.cwd(),row.executable),target);
++  }
++  put("production/inbox/sandbox-engine/n.mp3","audio");
++  put("production/inbox/sandbox-engine/s.md","x".repeat(600));
++  put("production/inbox/sandbox-engine/job.json",{jobId:"sandbox-engine",episode:fixtureEpisode,pipelineId:"p00-p13-v1",inputs:{audio:"n.mp3",script:"s.md"}});
++  const calls=[],sandbox=new AutopilotSupervisor({root:r,executor:{
++    startup:()=>{throw new Error("P00 must not enter legacy startup");},
++    resolve:()=>{throw new Error("P00 must not enter legacy recovery");},
++    runPackage:call=>{calls.push(call);return {ok:false,classification:"engine-not-ready",error:"sandbox EPERM"};},
++  },reasoningAdapter:{run:()=>{throw new Error("P00 must not enter an S workflow");}},instanceId:"sandbox-owner",processId:41001,isProcessAlive:()=>true});
++  const result=sandbox.run({relinquishOnEngineNotReady:true});
++  assert.equal(result.status,"relinquished","W309 v2 ?4.3 engine-not-ready P owner relinquishes instead of remaining a watch blocker");
++  assert.deepEqual(calls.map(call=>call.script),["p00"],"W309 v2 ?2.3/?4.3 handoff follows exactly one P00 launch");
++  const jobDir=path.join(r,"production/jobs","sandbox-engine"),ownerFile=path.join(jobDir,".supervisor-lease","owner.json"),released=JSON.parse(fs.readFileSync(ownerFile,"utf8"));
++  assert.equal(released.released,true,"owner-controlled release is durable");
++  assert.deepEqual(released.release,{instanceId:"sandbox-owner",pid:41001,reason:"engine-not-ready",releasedAt:released.release.releasedAt},"release records the actual owner and reason");
++  const failed=readAt(r,"production/jobs/sandbox-engine/job.json");
++  assert.equal(failed.state.failure.stage,"P00","W309 v2 ?4.3 failure is checkpointed at the P boundary before handoff");
++  assert.equal(failed.state.failure.classification,"engine-not-ready","W309 v2 ?4.3 handoff preserves the infrastructure failure cause");
++  const rival=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"healthy-owner",processId:41002,isProcessAlive:()=>true});
++  assert.equal(rival.releaseLease(jobDir,"engine-not-ready"),null,"another live supervisor cannot release the owner's lease");
++  assert.equal(rival.acquireLease(jobDir,{},racePolicy),true,"released live owner hands off without manual lease deletion");
++  sandbox.heartbeat(jobDir);
++  assert.equal(JSON.parse(fs.readFileSync(ownerFile,"utf8")).instanceId,"healthy-owner","released former owner cannot resume heartbeats after handoff");
++  fs.rmSync(r,{recursive:true,force:true});
++}
+ {// One supervisor instance may release, reclaim and release the same job again; the second handoff must not
+  // collide with the first archive (it deadlocked Video 1: every pass returned "leased", 2026-09-26).
+  const r=proofRoot(),dir=path.join(r,"production/jobs","double-release");fs.mkdirSync(dir,{recursive:true});
 diff --git a/build/tools/test_autopilot_workflow_resume_integration.mjs b/build/tools/test_autopilot_workflow_resume_integration.mjs
-index a9e435e..adfff0a 100644
+index a9e435e..51384e1 100644
 --- a/build/tools/test_autopilot_workflow_resume_integration.mjs
 +++ b/build/tools/test_autopilot_workflow_resume_integration.mjs
-@@ -8,6 +8,7 @@ const fixtureEpisode = "fixture-episode";
+@@ -1,13 +1,16 @@
+ #!/usr/bin/env node
+ import assert from "node:assert/strict";
+ import {runWithWorkflowPreflight} from "./autopilot.mjs";
+-const fixtureEpisode = "fixture-episode";
++import {loadExecutionMap} from "./execution_map.mjs";
++import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
++const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
+ 
+ {
+   let supervisorRuns = 0;
    const result = runWithWorkflowPreflight({
      supervisor: {root: process.cwd(), run: () => { supervisorRuns += 1; return {status: "unexpected"}; }},
      prepareWorkflow: () => ({ok: false, blocked: true, status: "workflow-resume-cursor-blocked", reason: "fixture cursor failure"}),
@@ -1796,7 +1874,7 @@ index a9e435e..adfff0a 100644
    });
    assert.equal(result.status, "repair-required");
    assert.match(result.error, /fixture cursor failure/);
-@@ -20,6 +21,7 @@ const fixtureEpisode = "fixture-episode";
+@@ -20,6 +23,7 @@ const fixtureEpisode = "fixture-episode";
      supervisor: {root: process.cwd(), run: () => { supervisorRuns += 1; return {status: "unexpected"}; }},
      options: {dryRun: true},
      prepareWorkflow: () => ({ok: true, blocked: false, status: "workflow-resume-cursor-repair-planned", wouldRepair: true, adopted: ["WO-OLD"], invalidated: [], cascaded: [], snapshot: {boundary: {id: "S19"}, job: {episode: fixtureEpisode, jobId: "fixture"}}}),
@@ -1804,7 +1882,7 @@ index a9e435e..adfff0a 100644
    });
    assert.equal(result.status, "planned");
    assert.equal(result.stage, "S19");
-@@ -33,6 +35,7 @@ const fixtureEpisode = "fixture-episode";
+@@ -33,6 +37,7 @@ const fixtureEpisode = "fixture-episode";
      supervisor: {root: process.cwd(), run: () => { calls.push("supervisor"); return {status: "progressed", stage: "S20"}; }},
      prepareWorkflow: () => { calls.push("cursor-pre"); return {ok: true, blocked: false, status: "workflow-resume-cursor-current", checked: 2, valid: 2, adopted: [], invalidated: [], cascaded: [], snapshot: {job: {episode: fixtureEpisode, jobId: "fixture"}}}; },
      sealWorkflow: () => { calls.push("cursor-post"); return {ok: true, blocked: false, status: "workflow-resume-cursor-sealed", checked: 3, valid: 2, adopted: ["WO-NEW"], invalidated: [], cascaded: [], changed: true}; },
@@ -1812,7 +1890,7 @@ index a9e435e..adfff0a 100644
    });
    assert.deepEqual(calls, ["cursor-pre", "supervisor", "cursor-post"]);
    assert.equal(result.status, "progressed");
-@@ -45,10 +48,36 @@ const fixtureEpisode = "fixture-episode";
+@@ -45,10 +50,36 @@ const fixtureEpisode = "fixture-episode";
      supervisor: {root: process.cwd(), run: () => ({status: "progressed", stage: "S20"})},
      prepareWorkflow: () => ({ok: true, blocked: false, status: "workflow-resume-cursor-current", adopted: [], invalidated: [], cascaded: [], snapshot: {boundary: {id: "S20"}}}),
      sealWorkflow: () => ({ok: false, blocked: true, status: "workflow-resume-cursor-seal-failed", reason: "fixture post-run mismatch"}),
@@ -1830,10 +1908,10 @@ index a9e435e..adfff0a 100644
 +    options: {dryRun: true},
 +    prepareWorkflow: () => { calls.push(["legacy-preflight"]); throw new Error("P route must not inspect the legacy cursor"); },
 +    sealWorkflow: () => { calls.push(["legacy-seal"]); throw new Error("P route must not seal the legacy cursor"); },
-+    readMap: () => ({pipelineId: "p00-p13-v1", entryStage: "P00", terminalStage: "P13"}),
++    readMap: () => loadExecutionMap(process.cwd()),
 +  });
-+  assert.equal(result.status, "progressed");
-+  assert.deepEqual(calls, [["supervisor", {dryRun: true}]], "P execution uses the receipt-owned supervisor without legacy cursor mutation");
++  assert.equal(result.status, "progressed", "W309 v2 §4.3 validated P map selects the P supervisor");
++  assert.deepEqual(calls, [["supervisor", {dryRun: true}]], "W309 v2 §4.3 P execution uses the receipt-owned supervisor without legacy cursor mutation");
 +}
 +
 +{
