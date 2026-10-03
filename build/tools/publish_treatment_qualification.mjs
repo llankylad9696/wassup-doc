@@ -280,6 +280,9 @@ export function buildTreatmentQualificationPublication({ root = ROOT, registry: 
       treatment.qualificationRefs = [];
     } else if (facts.reasons.length === 0) {
       receipt = buildQualification({treatment, registryHash, engineCommit, qualificationInputsHash: inputsHash, treatmentSummary, catalogSummary, outputProbe: normalizedProbe, evidenceHashes, facts});
+      // A treatment that passed the fixture proof is enabled by default; any earlier hold no longer applies.
+      treatment.enabledByDefault = true;
+      delete treatment.hold;
       verdict = "PASS";
       treatment.status = "qualified";
       treatment.qualificationRefs = [hashObject(receipt)];

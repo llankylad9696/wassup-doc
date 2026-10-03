@@ -37,8 +37,9 @@ for (const treatment of declared.treatments) {
   assert.deepEqual(treatment.requiredDataKinds, deriveRequiredDataKinds(treatment));
 }
 
-const dataViz = declared.treatments.filter(treatment => treatment.family === "data-viz");
-assert.equal(dataViz.length, 10);
+// before-after-wipe and comparison-split take paired states, not a numeric series (treatment override table).
+const dataViz = declared.treatments.filter(treatment => treatment.family === "data-viz" && !["before-after-wipe", "comparison-split"].includes(treatment.id));
+assert.equal(dataViz.length, 8);
 assert.ok(dataViz.every(treatment => treatment.requiredDataKinds.includes("numeric-series")), "existing numeric-series declarations must be retained");
 const existingNumericSeriesIds = ["chart", "stat-callout", "decline-chart", "count-up", "number-wheel", "split-flap-board", "mk-line-graph", "animated-bar-chart"];
 for (const id of existingNumericSeriesIds) {

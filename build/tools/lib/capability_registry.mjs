@@ -171,6 +171,9 @@ function registryProjection(registry) {
   for (const treatment of projection.treatments) {
     delete treatment.status;
     delete treatment.qualificationRefs;
+    // Default enablement and hold notes are lifecycle state set by publication, like status.
+    delete treatment.enabledByDefault;
+    delete treatment.hold;
   }
   return projection;
 }

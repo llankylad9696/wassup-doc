@@ -11,41 +11,47 @@ const PACKAGE_LOCK_PATH = "package-lock.json";
 const HYPERFRAMES_LOCK_PATH = "hyperframes.lock.json";
 
 // These are the family-level inputs required by the renderer, keyed by the registry's
-// stable QA profile. Parameter names below can add kinds when a treatment has extra needs.
+// stable QA profile. Table-only (2026-10-03): kinds are the inventory inputs a treatment cannot render without.
 const REQUIRED_KINDS_BY_QA_PROFILE = Object.freeze({
-  "still-motion-v1": ["image"],
-  "video-v1": ["video"],
-  "designed-scene-v1": ["text"],
-  "evidence-card-v1": ["text"],
-  "annotation-v1": ["image"],
+  "still-motion-v1": ["media-candidate"],
+  "video-v1": ["media-candidate"],
+  "designed-scene-v1": ["media-candidate"],
+  "evidence-card-v1": ["source-claim"],
+  "annotation-v1": ["media-candidate"],
   "chart-v1": ["numeric-series"],
   "stat-callout-v1": ["numeric-series"],
-  "comparison-v1": ["image"],
-  "diagram-v1": ["text"],
-  "map-v1": ["geo"],
-  "globe-v1": ["geo"],
-  "atmosphere-v1": ["image"],
-  "tracked-annotation-v1": ["tracking", "video"],
+  "comparison-v1": ["paired-states"],
+  "diagram-v1": ["media-candidate"],
+  "map-v1": ["coordinates"],
+  "globe-v1": ["coordinates"],
+  "atmosphere-v1": ["media-candidate"],
+  "tracked-annotation-v1": ["entity", "media-candidate"],
   "object-3d-v1": ["model3d"],
-  "catalog-annotation-v1": ["image"],
-  "catalog-still-camera-v1": ["image"],
+  "catalog-annotation-v1": ["media-candidate"],
+  "catalog-still-camera-v1": ["media-candidate"],
   "catalog-data-viz-v1": ["numeric-series"],
   "catalog-data-viz-reveal-v1": ["numeric-series"],
-  "catalog-map-v1": ["geo"],
-  "catalog-document-v1": ["image"],
-  "catalog-archival-texture-v1": ["image", "video"],
-  "catalog-structure-v1": ["text"],
-  "catalog-seam-transition-v1": ["video"],
+  "catalog-map-v1": ["coordinates"],
+  "catalog-document-v1": ["media-candidate"],
+  "catalog-archival-texture-v1": ["media-candidate"],
+  "catalog-structure-v1": ["media-candidate"],
+  "catalog-seam-transition-v1": ["media-candidate"],
+});
+
+// Treatments whose real input differs from their QA profile's family.
+const REQUIRED_KINDS_BY_TREATMENT = Object.freeze({
+  "before-after-wipe": ["paired-states"],
+  "comparison-split": ["paired-states"],
 });
 
 const PARAM_KINDS = [
   {kind: "numeric-series", pattern: /^(?:series|points|frames|rows|states|value|values|number|count|amount|rate|statistic|numeric)/i},
-  {kind: "geo", pattern: /(?:coordinate|coordinates|region|regions|route|geometry|geojson|geodata|location|origin|destination)/i},
-  {kind: "image", pattern: /(?:image|photo|picture|still|cutout|depthmap|texture|foreground|mask)/i},
-  {kind: "video", pattern: /(?:video|footage|clip|frame)/i},
-  {kind: "tracking", pattern: /(?:tracking|bbox|boundingbox|transformmapping)/i},
+  {kind: "coordinates", pattern: /(?:coordinate|coordinates|region|regions|route|geometry|geojson|geodata|location|origin|destination)/i},
+  {kind: "media-candidate", pattern: /(?:image|photo|picture|still|cutout|depthmap|texture|foreground|mask)/i},
+  {kind: "media-candidate", pattern: /(?:video|footage|clip|frame)/i},
+  {kind: "entity", pattern: /(?:tracking|bbox|boundingbox|transformmapping)/i},
   {kind: "model3d", pattern: /(?:model|glb|gltf|mesh|3d)/i},
-  {kind: "text", pattern: /(?:title|text|caption|label|headline|lowerthird|quote)/i},
+  {kind: "entity", pattern: /(?:title|text|caption|label|headline|lowerthird|quote)/i},
 ];
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -72,18 +78,18 @@ function parameterNames(schema, output = []) {
   return output;
 }
 
+// Canonical data kinds (ChannelEvidenceV1 / ChannelProfileProposalV1 / DataSourceLedgerV1 enums).
+const CANONICAL_DATA_KINDS = new Set(["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]);
+
 export function deriveRequiredDataKinds(treatment) {
   if (!treatment || typeof treatment !== "object") throw new Error("treatment must be an object");
-  const base = REQUIRED_KINDS_BY_QA_PROFILE[treatment.qaProfile];
+  const base = REQUIRED_KINDS_BY_TREATMENT[treatment.id] || REQUIRED_KINDS_BY_QA_PROFILE[treatment.qaProfile];
   if (!base) throw new Error(`no requiredDataKinds derivation is declared for qaProfile ${JSON.stringify(treatment.qaProfile)}`);
   const kinds = new Set(base);
   // Retain existing explicit declarations (notably the eight numeric-series declarations).
-  for (const kind of treatment.requiredDataKinds || []) {
+  for (const kind of (treatment.requiredDataKinds || []).filter(value => CANONICAL_DATA_KINDS.has(value) && base.includes(value))) {
     if (typeof kind !== "string" || !kind.trim()) throw new Error(`treatment ${treatment.id} has a malformed existing requiredDataKinds value`);
     kinds.add(kind.trim());
-  }
-  for (const name of parameterNames(treatment.paramsSchema)) {
-    for (const rule of PARAM_KINDS) if (rule.pattern.test(name)) kinds.add(rule.kind);
   }
   if (kinds.size === 0) throw new Error(`treatment ${treatment.id} must declare at least one required data kind`);
   return [...kinds].sort();
