@@ -270,7 +270,7 @@ index d1a6f56..abeb774 100644
      current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
      current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];
 diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
-index 201c6ff..cac7cbd 100644
+index 3248b59..585712a 100644
 --- a/build/tools/lib/gate_integrity.mjs
 +++ b/build/tools/lib/gate_integrity.mjs
 @@ -612,7 +612,9 @@ export const GATE_FILES_HARDCODED = [
@@ -996,18 +996,18 @@ index 430b4f6..9583170 100644
      producerHash: sha256(fileURLToPath(import.meta.url)),
      engineCommit: currentEngineCommit(),
 diff --git a/build/tools/test_gemini_routing.mjs b/build/tools/test_gemini_routing.mjs
-index e56725a..4fe4b52 100644
+index e56725a..dc3282f 100644
 --- a/build/tools/test_gemini_routing.mjs
 +++ b/build/tools/test_gemini_routing.mjs
 @@ -1,6 +1,7 @@
  ﻿import assert from "node:assert/strict";
  import fs from "node:fs";
  import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
-+import {geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
++import {classifyLlmError,geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
  const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
  const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
  const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
-@@ -15,6 +16,14 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
+@@ -15,6 +16,15 @@ const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Erro
  const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal(paused.pausedAtCheckpoint,true); assert.equal(checkpointReason,"opus-unavailable");
  assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
  const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
@@ -1019,15 +1019,37 @@ index e56725a..4fe4b52 100644
 +assert.equal(geminiReviewRetryMaxTokens(semantic.maxTokens,routing.geminiModelLimits[semantic.model].maxOutputTokens),6068,"the truncation retry doubles output until the model ceiling requires retaining thirty-five percent headroom");
 +for (const model of semantic.fallbackModels) assert.equal(routing.geminiModelLimits[model].maxOutputTokens,8192,`${model} declares its output ceiling`);
 +assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,maxPhysicalAttempts:8,continueAfterTransportPair:true,retrySameKeyTransport:false},"semantic reviews rotate to a second key before the next model tier");
++assert.equal(classifyLlmError({status:500}),"provider-error","all 5xx responses use the retryable provider-error path");
  // The authority exclusivity declaration is governance metadata, not a production model route.
  const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
  assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes))); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)));
+diff --git a/build/tools/test_treatment_fixture_render.mjs b/build/tools/test_treatment_fixture_render.mjs
+index cdff179..2178bb8 100644
+--- a/build/tools/test_treatment_fixture_render.mjs
++++ b/build/tools/test_treatment_fixture_render.mjs
+@@ -23,10 +23,14 @@ const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSumm
+   : await buildAndRenderTreatmentFixture({ pixelOnly, fast, hoover });
+ 
+ assert.equal(summary.schemaVersion, 5);
+-assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
++// Qualification is per treatment (director decision 2026-10-03): a treatment that fails its fixture must already be
++// registry status "blocked" with a hold reason, so it stays unusable; any failure of an enabled or qualified treatment fails.
++const registryRows = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/config/treatment_registry.json"), "utf8")).treatments;
++const blockedIds = new Set(registryRows.filter(row => row.status === "blocked" && row.enabledByDefault !== true && row.hold?.reason).map(row => row.id));
++const usableFailures = (summary.failures || []).filter(row => !blockedIds.has(row.treatmentId));
++assert.deepEqual(usableFailures, [], `fixture failures of usable treatments: ${JSON.stringify(usableFailures)}`);
+ assert.equal(summary.brandComponentFixture?.passed, true, `brand component pixel/layout failures: ${JSON.stringify(summary.brandComponentFixture?.errors)}`);
+ assert.deepEqual([...(summary.brandComponentFixture?.components || [])].sort(), ["title-card", "lower-third", "source-card", "chapter-card"].sort());
+-assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
+ assert.equal(summary.pixelOnly, pixelOnly);
+ assert.equal(summary.fast, fast);
+ assert.equal(summary.hooverFixtures, hoover);
 diff --git a/build/tools/test_treatment_qa_profiles.mjs b/build/tools/test_treatment_qa_profiles.mjs
 new file mode 100644
-index 0000000..d6cdcd3
+index 0000000..655e0bf
 --- /dev/null
 +++ b/build/tools/test_treatment_qa_profiles.mjs
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,52 @@
 +#!/usr/bin/env node
 +import assert from "node:assert/strict";
 +import fs from "node:fs";
@@ -1059,6 +1081,9 @@ index 0000000..d6cdcd3
 +  const treatment = registry.treatments.find(row => row.id === treatmentId);
 +  assert.ok(treatment, `missing reveal treatment ${treatmentId}`);
 +  assert.equal(qa.profiles[treatment.qaProfile]?.completenessFrame, "final", `${treatmentId} completeness is checked at the final-state frame`);
++}
++for (const profileId of ["diagram-v1", "stat-callout-v1", "catalog-data-viz-reveal-v1"]) {
++  assert.equal(qa.profiles[profileId]?.completenessFrame, "final", `${profileId} is a reveal profile and must check completeness at the final-state frame`);
 +}
 +
 +const cameraProfile = qa.profiles["catalog-still-camera-v1"];
@@ -1107,7 +1132,7 @@ index 2947faf..22f9b3b 100644
      html,
      css: baseMapCss({ selector, theme, width: size.width, height: size.height }) + extraCss,
 diff --git a/build/treatments/map-common.mjs b/build/treatments/map-common.mjs
-index b3b81ed..aee4a12 100644
+index b3b81ed..bd44992 100644
 --- a/build/treatments/map-common.mjs
 +++ b/build/treatments/map-common.mjs
 @@ -11,6 +11,8 @@ const text = (value) => String(value ?? "").trim();
@@ -1119,7 +1144,7 @@ index b3b81ed..aee4a12 100644
  const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
  export const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
  export const cssAttr = (value) => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
-@@ -238,9 +240,17 @@ export function mapRuntimeTimeline({ selector, rootId, mode, duration, params, t
+@@ -238,9 +240,18 @@ export function mapRuntimeTimeline({ selector, rootId, mode, duration, params, t
        const addGeo=(id,data,type,paint,beforeId)=>{if(map.getSource(id))return;map.addSource(id,{type:"geojson",data});map.addLayer({id,type,source:id,paint},beforeId);};
        const __wdWorldReady=__wdData.params.worldGeoJsonFile?__wdJson(__wdData.params.worldGeoJsonFile).then(world=>{const before=(style.layers||[]).some(layer=>layer.id==="map-land")?"map-water":undefined;addGeo("wd-world-base",world,"fill",{"fill-color":__wdData.theme.land,"fill-opacity":1},before);}).catch(error=>{__wdRoot.dataset.worldBaseError=String(error?.message||error);}):Promise.resolve();
        let regionData=null;if(__wdData.mode==="locator"&&Array.isArray(__wdData.params.regionRing)){regionData={type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[__wdData.params.regionRing]}};addGeo("wd-region-ring",regionData,"line",{"line-color":__wdData.theme.accent,"line-width":6,"line-opacity":.9});}
@@ -1127,7 +1152,8 @@ index b3b81ed..aee4a12 100644
 -      if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile),values=new Map(__wdData.params.regions.map(row=>[String(row.id),Number(row.value)]));for(const feature of geo.features||[]){const key=String(feature.properties?.[__wdData.params.regionIdProperty]);feature.properties={...(feature.properties||{}),__wdValue:values.get(key)??null};}map.addSource("wd-choropleth",{type:"geojson",data:geo});const nums=__wdData.params.regions.map(row=>Number(row.value)),low=Math.min(...nums),high=Math.max(...nums),mid=(low+high)/2,fill=low===high?__wdData.theme.accent:["interpolate",["linear"],["coalesce",["get","__wdValue"],low],low,__wdData.theme.land,mid,__wdData.theme.accent,high,__wdData.theme.accent2];map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-opacity":.78,"fill-outline-color":__wdData.theme.text}});}
 -      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};const __wdMarkSeam=()=>{const b=__wdData.params.extractBounds;if(!Array.isArray(b))return;const lons=[Number(b[0]),Number(b[2])],lats=[-33.76,-33.78,-34.035];__wdRoot.dataset.extractBoundarySamples=JSON.stringify(lons.flatMap((longitude,side)=>lats.map(lat=>{const p=map.project([longitude,lat]);return{x:p.x,y:p.y,lat,side:side===0?"west":"east"};})));};map.on("render",__wdMarkSeam);const renderAt=(time)=>{const progress=__wdClamp((Number(time)-Number(t0))/__wdData.duration,0,1);return __wdIdle(map,()=>{if(__wdData.mode==="locator"){const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();const pin=__wdRoot.querySelector('[data-role="map-pin"]'),label=__wdRoot.querySelector('[data-role="map-label"]');if(pin)place(pin,__wdData.params.targetCamera.center,0,0);if(label)place(label,__wdData.params.targetCamera.center,24,-54);}else if(__wdData.mode==="route"){const route=__wdPoint(__wdData.params.coordinates,progress);map.getSource("wd-route-live")?.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:route.prefix}});const first=__wdData.params.coordinates[0],last=__wdData.params.coordinates.at(-1),center=[__wdLon(Number(first[0]),Number(last[0]),.5),(Number(first[1])+Number(last[1]))/2],prior=route.prefix[Math.max(0,route.prefix.length-2)]||route.coordinate,dl=((route.coordinate[0]-prior[0]+540)%360)-180,followBearing=Math.atan2(dl,route.coordinate[1]-prior[1])*180/Math.PI,bearing=Number.isFinite(Number(__wdData.params.bearing))?Number(__wdData.params.bearing):(Number.isFinite(followBearing)?followBearing:0);map.jumpTo({center,zoom:__wdClamp(Number(__wdData.params.zoom)-.65,Number(__wdData.params.zoomBounds.minZoom),Number(__wdData.params.zoomBounds.maxZoom)),bearing,pitch:__wdData.params.pitch||0});__wdMarkSeam();const routeScreen=route.prefix.map(coordinate=>{const p=map.project(coordinate);return[p.x,p.y];});__wdRoot.dataset.routeScreenLine=JSON.stringify(routeScreen);for(const node of __wdRoot.querySelectorAll('[data-role="map-waypoint"]')){const kind=node.dataset.kind,offset=kind==="start"?[-370,-88]:kind==="end"?[28,-88]:[24,28];place(node,JSON.parse(node.dataset.coordinate),offset[0],offset[1]);}}else{const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();}}).then(__wdCopy);};
 +      if(__wdData.mode==="route"){const full={type:"Feature",properties:{},geometry:{type:"LineString",coordinates:__wdData.params.coordinates}};addGeo("wd-route-ghost",full,"line",{"line-color":__wdData.theme.road,"line-width":9,"line-opacity":.42});addGeo("wd-route-live",full,"line",{"line-color":__wdData.theme.accent,"line-width":${ROUTE_STROKE_WIDTH_PX},"line-opacity":1});}
-+      if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile);map.addSource("wd-choropleth",{type:"geojson",data:geo});const fill=__wdData.params.__regionValueFillExpression;if(!Array.isArray(fill))throw new Error("map-choropleth requires a per-region value fill expression");map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-opacity":.78,"fill-outline-color":__wdData.theme.text}});}
++      // Keep full country geometry across generated source-tile clips; unsimplified buffered edges avoid antialiased gaps at the local extract boundary.
++      if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile);map.addSource("wd-choropleth",{type:"geojson",data:geo,buffer:512,tolerance:0});const fill=__wdData.params.__regionValueFillExpression;if(!Array.isArray(fill))throw new Error("map-choropleth requires a per-region value fill expression");map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-outline-color":fill,"fill-opacity":1}});if(map.getLayer("map-roads"))map.moveLayer("map-roads");}
 +      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};
 +      const __wdPointRectDistance=(point,box)=>Math.hypot(Math.max(box.left-point[0],0,point[0]-box.right),Math.max(box.top-point[1],0,point[1]-box.bottom));
 +      const __wdPointSegmentDistance=(point,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;if(!length)return Math.hypot(point[0]-a[0],point[1]-a[1]);const t=__wdClamp(((point[0]-a[0])*dx+(point[1]-a[1])*dy)/length,0,1);return Math.hypot(point[0]-(a[0]+t*dx),point[1]-(a[1]+t*dy));};

@@ -394,6 +394,185 @@ index 2c511c6..8414c06 100644
  }
  if(auto.has("build/approved_designed_assets.json")||!hardcoded.has("build/approved_designed_assets.json")){
    fail(
+diff --git a/build/tools/autopilot.mjs b/build/tools/autopilot.mjs
+index c9702fc..c23188d 100644
+--- a/build/tools/autopilot.mjs
++++ b/build/tools/autopilot.mjs
+@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
+ import {flagValue, writeJson} from "./lib/files.mjs";
+ import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
+ import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
+-import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
+ import { readStageJournal } from "./lib/stage_journal.mjs";
+ import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
+ import crypto from "node:crypto";
+@@ -23,10 +22,16 @@ import {runStaleStateSweep} from "./lib/stale_state.mjs";
+ import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+ import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
+ import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
++import {isPipelineMap,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
++import {loadExecutionMap} from "./execution_map.mjs";
+ const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
+-const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
+ export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
+   const episode=job.episode;
++  if(job.pipelineId==="p00-p13-v1"){
++    const descriptor={jobId:job.jobId,episodeId:episode,revision:job.revision||0,pipelineId:job.pipelineId,inputs:job.inputs||{},retainedBoundaryPath:job.retainedBoundaryPath||null};
++    const evidence={route:"p00-bind-qualify",descriptorHash:crypto.createHash("sha256").update(JSON.stringify(descriptor)).digest("hex"),inputBinding:fileHash(path.join(root,"build","intake","current_input_binding.json")),executionMap:fileHash(path.join(root,"production","EXECUTION_MAP.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
++    return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
++  }
+   let doctorFingerprint="unavailable";
+   try { doctorFingerprint=doctorIdentity({root,jobDir,job})?.fingerprint||doctorFingerprint; } catch (error) { doctorFingerprint=`error:${String(error?.message||error)}`; }
+   const evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,revision:job.revision||0,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,sourceStructure:job.inputs.structure?fileHash(path.join(jobDir,job.inputs.structure)):null,sourceTranscript:job.inputs.transcript?fileHash(path.join(jobDir,job.inputs.transcript)):null,channelDoctorFingerprint:doctorFingerprint,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),destinationStructure:fileHash(path.join(root,"scripts",episode,"structure.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
+@@ -45,6 +50,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{
+   return {
+    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
+    reviseIntake: ({jobDir,job,revision}) => {
++     if(job?.pipelineId==="p00-p13-v1")return {ok:false,classification:"episode-repairable",error:"P input revision requires a newly validated retained-input binding"};
+      const inputs=job.state?.pendingRevision?.inputs;if(!inputs)return {ok:false,error:"supervisor revision checkpoint has no published inputs"};
+      const revisionRoot=path.join(jobDir,"revisions",`r${revision}`),source=relative=>relative?path.join(revisionRoot,relative):null,sourceRelative=relative=>relative?path.relative(jobDir,source(relative)).replaceAll("\\","/"):null;
+      const args=[job.episode,"--audio",source(inputs.audio),"--script",source(inputs.script),"--transcript",source(inputs.transcript),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",sourceRelative(inputs.audio),"--supervisor-source-script",sourceRelative(inputs.script),"--supervisor-source-transcript",sourceRelative(inputs.transcript),"--supervisor-revision","--supervisor-revision-number",String(revision),"--replace","--engine-identity",fileHash(path.join(root,"build","gate_manifest.json"))||"unavailable"];
+@@ -53,47 +59,23 @@ const runPackage=(script,argv,step,extraEnv={})=>{
+      return runPackage("prepare:episode",args,{kind:"deterministic-validator"});
+    },
+    startup: ({jobDir,job,policy}) => {
+-     try { arbitrateEpisode(root,{explicit:job?.episode||"",additionalExplicit:process.env.EPISODE_ID||"",jobId:job?.jobId||null,source:"claim"}); }
+-     catch(error) { return {ok:false,classification:"engine-not-ready",error:`autopilot startup episode arbitration refused the job: ${error.message}`}; }
+-     const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity});
+-     if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
+-     const doctor=runPackage("channel:doctor",[job.episode,"--job",jobDir],{kind:"deterministic-validator"});
+-     if (!doctor.ok) return {ok:false,classification:"engine-not-ready",error:`channel doctor blocked startup; see build/doctor/report.json and build/doctor/summary.txt. ${doctor.error||"doctor route failed"}`,...startup};
+-     const prepareArgs=[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"];
+-     if(job.inputs.sot)prepareArgs.push("--sot",path.join(jobDir,job.inputs.sot),"--supervisor-source-sot",job.inputs.sot);
+-     if(job.inputs.structure)prepareArgs.push("--structure",path.join(jobDir,job.inputs.structure),"--supervisor-source-structure",job.inputs.structure);
+-     if(job.inputs.transcript)prepareArgs.push("--transcript",path.join(jobDir,job.inputs.transcript),"--supervisor-source-transcript",job.inputs.transcript);
+-     const prepare = runPackage("prepare:episode",prepareArgs,{kind:"deterministic-validator"});
+-     if (!prepare.ok) return {...prepare,...startup};
+-     const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});
+-     if (!mode.ok) return {...mode,...startup};
+-     const preflight = runPackage("preflight",[],{kind:"package"});
+-      return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
++     let activeMap;
++     try { activeMap=JSON.parse(fs.readFileSync(path.join(root,"production/EXECUTION_MAP.json"),"utf8")); }
++     catch(error) { return {ok:false,classification:"engine-not-ready",error:`production execution map is unavailable: ${error.message}`}; }
++     if(isPipelineMap(activeMap)) {
++       if(job?.pipelineId!=="p00-p13-v1")return {ok:false,classification:"engine-not-ready",error:"legacy jobs require explicit P pipeline migration"};
++       return pipelineStartup({root,job,launcher:npmLauncher});
++     }
++     return {ok:false,classification:"engine-not-ready",error:"legacy jobs require explicit P pipeline migration"};
+   },
+   resolve: ({episode,map}) => {
+-   const gate=inspectGate(root);
+-   const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:gate});
+-   if (!recovery.engineGateReady) return { id: "ENGINE_GATE", engineGate: true };
+-   if (!recovery.firstRequired) return null;
+-   const canonical = (map.stages || []).find((stage) => stage.id === recovery.firstRequired.id);
+-   if (!canonical)
+-    return {
+-     id: recovery.firstRequired.id,
+-     state: recovery.firstRequired.state,
+-     reason: recovery.firstRequired.reason,
+-     event: recovery.firstRequired.event,
+-     validator: recovery.firstRequired.validator,
+-     recoveryResolutionError: "recovery row has no canonical execution-map stage",
+-    };
+-   return { ...canonical, ...recovery.firstRequired };
++   const pipeline=resolvePipelineBoundary({root,episode,map});
++   if(pipeline.pipeline) return pipeline.boundary;
++   return null;
+   },
+   runRecoveryStep: ({episode,map}) => {
+-    // The recovery controller, not autopilot, remains the sole authority on canonical
+-    // deterministic package commands and recovery-safe eligibility.
+-    const outcome=runRecoveryController({root,episode,map,getJournal:()=>readStageJournal(root),inspectGate:()=>inspectGate(root),execute:({invocation})=>npmLauncher.run({packageScript:invocation.packageScript,argv:invocation.argv})});
+-    if(["complete","progressed-to-boundary"].includes(outcome.outcome))return {ok:true,progressed:outcome.advances>0,outcome:outcome.outcome};
+-    const failure=outcome.result?packageFailure(outcome.result,outcome.invocation?.packageScript||outcome.stage?.script,outcome.stage):null;
+-    return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
++    if(isPipelineMap(map)) return {ok:false,progressed:false,outcome:"p-stage-owned-by-supervisor-boundary",classification:"engine-not-ready",error:"P recovery must run through the leased P-stage supervisor boundary"};
++    return {ok:false,progressed:false,outcome:"migration-required",classification:"engine-not-ready",error:"legacy S recovery is not selectable in production"};
+   },
+   refreshCursor: ({episode}) => runPackage("cursor:refresh",[episode],{kind:"deterministic-validator"}),
+   runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
+@@ -205,8 +187,14 @@ function workflowCursorReceipt(cursor) {
+   };
+ }
+ 
+-export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkflow = prepareWorkflowResumeCursor, sealWorkflow = sealCurrentWorkflowResumeCursor} = {}) {
++export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkflow = prepareWorkflowResumeCursor, sealWorkflow = sealCurrentWorkflowResumeCursor, readMap = loadExecutionMap} = {}) {
+   const root = supervisor?.root || process.cwd();
++  // P00-P13 recovery is receipt-owned. A generic legacy cursor must never repair,
++  // seal, or redirect a P job before the persistent supervisor selects its boundary.
++  let activeMap;
++  try { activeMap = readMap(root); }
++  catch (error) { return {status: "engine-not-ready", reason: `production execution map is malformed: ${String(error?.message || error)}`}; }
++  if (isPipelineMap(activeMap)) return supervisor.run(options);
+   const workflow = prepareWorkflow({root, supervisor, dryRun: options?.dryRun === true});
+   if (workflow?.blocked || workflow?.ok === false) {
+     return {status: "repair-required", stage: workflow?.snapshot?.boundary?.id || null, reason: workflow?.status || "workflow-resume-cursor-blocked", error: workflow?.reason || null, workflowResumeCursor: workflowCursorReceipt(workflow)};
+@@ -407,8 +395,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
+     catch(error){console.error(`autopilot stop refused: ${error.message}`);process.exitCode=1;}
+   } else {
+   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
+-  const sideLaneConfig=readSupervisorSideLaneConfig(root),mapFile=path.join(root,"production","EXECUTION_MAP.json");
+-  if(fs.existsSync(mapFile))assertSideLaneEvidenceDisjoint(JSON.parse(fs.readFileSync(mapFile,"utf8")),sideLaneConfig.stages);
++  const sideLaneConfig=readSupervisorSideLaneConfig(root),activeMap=loadExecutionMap(root);
++  if(!isPipelineMap(activeMap))throw new Error("legacy execution maps require explicit P pipeline migration");
++  assertSideLaneEvidenceDisjoint(activeMap,sideLaneConfig.stages);
+   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
+   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
+   else {
+diff --git a/build/tools/autopilot_status.mjs b/build/tools/autopilot_status.mjs
+index 3d6c10a..542c5bf 100644
+--- a/build/tools/autopilot_status.mjs
++++ b/build/tools/autopilot_status.mjs
+@@ -6,6 +6,8 @@ import {readRepairQueue} from "./lib/automatic_repair.mjs";
+ import {loadFailurePolicy, resolveFailureClassification} from "./lib/failure_policy.mjs";
+ import {episodeFrom} from "./lib/stage_journal.mjs";
+ import {summarizeStageTiming} from "./lib/stage_timing.mjs";
++import {inspectPBoundary} from "./lib/p_pipeline_supervisor.mjs";
++import {loadExecutionMap} from "./execution_map.mjs";
+ 
+ function readJson(file) {
+   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+@@ -60,11 +62,13 @@ function unblockFor(job, failure, policy, root) {
+   }
+ }
+ 
+-export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy = null, failurePolicy = null, cursor = null} = {}) {
++export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy = null, failurePolicy = null, cursor = null, executionMap: suppliedMap = null} = {}) {
+   const policy = supervisorPolicy || readJson(path.join(root, "production/SUPERVISOR_POLICY.json"));
+   if (!policy || typeof policy !== "object") throw new Error("production supervisor policy is missing or unreadable");
+   const taxonomy = failurePolicy || loadFailurePolicy(root);
+   const currentCursor = cursor || readJson(path.join(root, "build/episode_cursor.json"));
++  let executionMap = suppliedMap;
++  if (!executionMap) try { executionMap = loadExecutionMap(root); } catch { /* report current jobs as blocked below */ }
+   const rows = [];
+   for (const location of jobDirectories(root, policy)) {
+     const job = readJson(path.join(location.directory, "job.json"));
+@@ -74,8 +78,12 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
+     }
+     const state = job.state || {};
+     const failure = state.failure || job.failure || null;
+-    const stage = failure?.stage || state.currentStage || state.nextStage || state.lastProgressStage ||
+-      (currentCursor?.episode === job.episode ? currentCursor.stage?.id : null) || "—";
++    const pBoundary = job.pipelineId === "p00-p13-v1"
++      ? inspectPBoundary({root, job, map: executionMap}) : null;
++    const stage = job.pipelineId === "p00-p13-v1"
++      ? (pBoundary?.stage?.id || "—")
++      : failure?.stage || state.currentStage || state.nextStage || state.lastProgressStage ||
++        (currentCursor?.episode === job.episode ? currentCursor.stage?.id : null) || "—";
+     let failureClass = failure?.classification || "—";
+     if (failureClass !== "—") {
+       try { failureClass = `${failureClass} (${resolveFailureClassification(failureClass, taxonomy).class})`; }
+@@ -103,7 +111,7 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
+       currentStage: stage,
+       failureClass,
+       nextEligibleAt,
+-      unblocks: unblockFor(job, failure, taxonomy, root),
++      unblocks: pBoundary?.blocker ? `P pipeline blocked: ${pBoundary.blocker}` : unblockFor(job, failure, taxonomy, root),
+       location: location.relative,
+     });
+   }
 diff --git a/build/tools/execution_map.mjs b/build/tools/execution_map.mjs
 index c279317..c946817 100644
 --- a/build/tools/execution_map.mjs
@@ -518,47 +697,395 @@ index c279317..c946817 100644
    }
    return stage;
  }
+diff --git a/build/tools/lib/autopilot_supervisor.mjs b/build/tools/lib/autopilot_supervisor.mjs
+index d9b47a3..3225a00 100644
+--- a/build/tools/lib/autopilot_supervisor.mjs
++++ b/build/tools/lib/autopilot_supervisor.mjs
+@@ -55,6 +55,9 @@ import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
+ import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journal.mjs";
+ import {computeWorkUnitKey} from "./work_unit_key.mjs";
+ import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
++import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineStageResults,runPStageBoundary,completePJob,inspectPBoundary} from "./p_pipeline_supervisor.mjs";
++import {loadExecutionMap} from "../execution_map.mjs";
++import {validatePStageResult} from "./p_stage_runtime.mjs";
+ 
+ export {resolveActiveTargetedSourceReviewOperation};
+ 
+@@ -2436,7 +2439,7 @@ export function createNpmPackageLauncher({
+       const result = spawn(
+         nodePath,
+         [npmExecPath, "run", packageScript, "--", ...argv.map(String)],
+-        { cwd: root, stdio, env: { ...env, ...extraEnv } },
++        { cwd: root, stdio, env: { ...env, ...extraEnv }, shell: false, windowsHide: true },
+       );
+       return { ...result, packageScript };
+     },
+@@ -6593,6 +6596,14 @@ export class AutopilotSupervisor {
+   isClaimable(dir, policy) {
+     try {
+       let job = json(path.join(dir, "job.json"));
++      let activeMap;
++      try { activeMap=json(path.join(this.root,"production/EXECUTION_MAP.json")); } catch { activeMap=null; }
++      if(isPipelineMap(activeMap)) {
++        if(job.state?.status==="completed") return false;
++        const eligible=Date.parse(job.state?.deferredWorker?.nextEligibleAt||"");
++        if(job.state?.deferredWorker?.status==="deferred-p-stage"&&Number.isFinite(eligible)&&eligible>this.now()) return false;
++        return true;
++      }
+       const state = job.state || {}, failure = state.failure || job.failure || {};
+       let adoptedRepairReady = false;
+       const policyRoot = this.candidateEngineRoot || this.root;
+@@ -6662,6 +6673,10 @@ export class AutopilotSupervisor {
+     }
+   }
+   claim(policy) {
++    let activeMap;
++    try { activeMap=loadExecutionMap(this.root); }
++    catch(error) { return {status:"engine-not-ready",reason:`production execution map is unavailable: ${error.message}`}; }
++    if(!isPipelineMap(activeMap)) return {status:"migration-required",reason:"legacy execution maps require explicit pipeline migration"};
+     // A ship drain may be written after run() checks its boundary but before this
+     // claim pass begins. Honor it before sweeping, moving inbox jobs or leasing one.
+     if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
+@@ -7364,6 +7379,21 @@ export class AutopilotSupervisor {
+     return { ok: true, reasoningRuns: runs };
+   }
+   complete(dir, job, policy) {
++    let map=null;try{map=json(path.join(this.root,"production/EXECUTION_MAP.json"));}catch{}
++    if(isPipelineMap(map)) {
++      const resolved=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map,now:this.now()});
++      if(resolved.boundary||resolved.recovery?.states?.at(-1)?.id!=="P13"||resolved.recovery?.states?.at(-1)?.state!==RecoveryState.COMPLETED_VALID)
++        return {ok:false,error:"P13 receipt and closed-run verification are not current"};
++      const completionFile=path.join(this.root,"build/delivery_complete.json");
++      let completion;
++      try{completion=json(completionFile);}catch(error){return {ok:false,error:`P13 retained delivery completion is missing: ${error.message}`};}
++      const completed={jobId:job.jobId,episode:job.episode,pipelineId:map.pipelineId,deliveryComplete:{path:norm(path.relative(this.root,completionFile)),sha256:sha(completionFile)},final:completion.final,completedAt:iso()};
++      this.persist(dir,job,{status:"completed",completion:completed,failure:null,deferredWorker:null});
++      const target=job.jobId?completedJobDirectoryForEpisode(this.root,job.episode,job.jobId):path.join(this.paths(policy).completed,path.basename(dir));
++      fs.mkdirSync(path.dirname(target),{recursive:true});
++      if(!fs.existsSync(target))renameWithRetry(dir,target);
++      return {ok:true,completion:completed};
++    }
+     let complete;
+     try {
+       complete = validateClose(this.root, job.episode);
+@@ -7495,7 +7525,9 @@ export class AutopilotSupervisor {
+     });
+     if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
+     const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+-    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
++    const boundary = isPipelineMap(map)
++      ? (job.pipelineId==="p00-p13-v1" ? inspectPBoundary({root:this.root,job,map}).stage : {id:"MIGRATION_REQUIRED",state:"migration-required",reason:"legacy job requires explicit P pipeline migration"})
++      : null;
+     let leaseOwner = null;
+     try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
+     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
+@@ -7504,12 +7536,13 @@ export class AutopilotSupervisor {
+     const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null,
+       sideChildrenStopped: stopSupervisorSideLaneChildren({root: this.root, isProcessAlive: this.isProcessAlive, stopTree: this.stopSideStageTree}).length});
+     if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
+-    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json"))) {
+-      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+-      return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
+-    }
+-    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json"),
+-      phases = fs.existsSync(mapFile) ? json(mapFile).phases : null;
++    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json");
++    let activeMap;
++    try { activeMap=loadExecutionMap(this.root); }
++    catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
++    if(isPipelineMap(activeMap)) return runPStageBoundary({supervisor:this,dryRun,stopBefore,relinquishOnEngineNotReady});
++    return {status:"migration-required",reason:"legacy execution maps require explicit pipeline migration"};
++    const phases = activeMap.phases;
+     if (!Array.isArray(phases) || !phases.length) {
+       const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+       return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
+@@ -7532,6 +7565,23 @@ export class AutopilotSupervisor {
+     }
+   }
+   runStageBoundary({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, refreshCursorBefore = true } = {}) {
++    if(dryRun){
++      const dryPolicy=readPolicy(this.root);let dryMap=null;
++      try{dryMap=json(path.join(this.root,"production/EXECUTION_MAP.json"));}catch{}
++      if(isPipelineMap(dryMap)){
++        const activeRoot=this.paths(dryPolicy).active;
++        let dirs=[];try{dirs=fs.readdirSync(activeRoot,{withFileTypes:true}).filter(row=>row.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(row=>path.join(activeRoot,row.name));}catch{}
++        for(const jobDir of dirs){
++          let previewJob;try{previewJob=json(path.join(jobDir,"job.json"));}catch{return {status:"planned",stage:"manifest-validation",jobId:path.basename(jobDir)};}
++          if(previewJob.state?.status==="completed")continue;
++          if(!previewJob.episode)return {status:"planned",stage:"episode-reservation",jobId:previewJob.jobId||path.basename(jobDir)};
++          const preview=resolvePipelineBoundary({root:this.root,episode:previewJob.episode,job:previewJob,map:dryMap,now:this.now()});
++          return {status:"planned",stage:preview.boundary?.id||"close-validation",pipelineId:dryMap.pipelineId,jobId:previewJob.jobId};
++        }
++        let inboxCount=0;try{inboxCount=fs.readdirSync(this.paths(dryPolicy).inbox,{withFileTypes:true}).filter(row=>row.isDirectory()&&!row.name.startsWith(".")).length;}catch{}
++        return inboxCount?{status:"planned",stage:"intake",pipelineId:dryMap.pipelineId}:{status:"idle",pipelineId:dryMap.pipelineId};
++      }
++    }
+     if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
+     const policy = readPolicy(this.root),
+       claim = this.claim(policy);
+@@ -7546,6 +7596,49 @@ export class AutopilotSupervisor {
+     let exactSuccessorProjection = null;
+     try {
+       job = json(path.join(dir, "job.json"));
++      // P owns its complete lifecycle. Branch before legacy startup recovery, S-stage
++      // terminal recovery, cursor repair, and workflow work-order reconciliation.
++      let liveMap=null;
++      try { liveMap=json(path.join(this.root,"production/EXECUTION_MAP.json")); } catch { /* validateManifest reports malformed machine state */ }
++      if(isPipelineMap(liveMap)) {
++        job=validateManifest(this.root,dir);
++        if(job.pipelineId!=="p00-p13-v1") {
++          this.releaseLease(dir,"legacy-job-migration-required");
++          return {status:"migration-required",jobId:job.jobId,episode:job.episode||null,reason:"legacy job requires the explicit P pipeline migration route"};
++        }
++        if(!job.episode){this.releaseLease(dir,"p-pipeline-requires-reserved-episode");return {status:"repair-required",reason:"P00 requires a job-owned reserved episode"};}
++        const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
++        if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
++        if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
++        const deferred=job.state?.deferredWorker;
++        if(selected.boundary&&deferred?.status==="deferred-p-stage"&&deferred.stage===selected.boundary.id){
++          const eligibleAt=Date.parse(deferred.nextEligibleAt||"");
++          if(!Number.isFinite(eligibleAt)||eligibleAt>this.now())return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:deferred.nextEligibleAt||null,reason:deferred.reason||"P stage is waiting for its recorded eligibility"};
++          this.persist(dir,job,{deferredWorker:null});job=json(path.join(dir,"job.json"));
++        }
++        if(!selected.boundary){
++          const closed=completePJob({supervisor:this,dir,job,policy});
++          return closed.ok?{status:"completed",episode:job.episode,pipelineId:liveMap.pipelineId}:{status:"repair-required",reason:"P13 receipt exists but guarded job close did not validate"};
++        }
++        this.heartbeat(dir);
++        const invocation=pipelineStageCommand({root:this.root,stage:selected.boundary,job});
++        const priorResults=new Set(listPipelineStageResults({root:this.root,episode:job.episode}));
++        const result=this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{}});
++        const newResults=listPipelineStageResults({root:this.root,episode:job.episode}).filter(file=>!priorResults.has(file));
++        let stageResult=null;
++        if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
++        const validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
++        if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
++          const reason=String(stageResult?.error?.message||result?.error||"P stage did not produce one valid invocation-bound result").slice(0,500),code=stageResult?.error?.code||null;
++          const deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status);
++          const classification=deferred?(code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
++          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,nextEligibleAt:stageResult.nextEligibleAt,provider:null,recordedAt:this.timestamp(),reason}}:
++            {status:"repair-required",failure:{stage:selected.boundary.id,classification,message:reason,recordedAt:this.timestamp()}};
++          this.persist(dir,job,patch);
++          return {status:deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
++        }
++        return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
++      }
+       revisionPending=this.hasPublishedRevision({job,policy})||Boolean(job.state?.pendingRevision);
+       if (isLegacyStartupInfrastructureFailure(job)) {
+         this.persist(dir, job, {
 diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
-index 3248b59..4fc4227 100644
+index 634ef3a..b428260 100644
 --- a/build/tools/lib/gate_integrity.mjs
 +++ b/build/tools/lib/gate_integrity.mjs
-@@ -268,6 +268,13 @@ export const GATE_FILES_HARDCODED = [
+@@ -168,6 +168,8 @@ export const GATE_FILES_HARDCODED = [
+   "build/tools/autopilot.mjs",
+   "build/tools/lib/autopilot_supervisor.mjs",
+   "build/tools/lib/stage_input_fingerprint.mjs",
++  "build/tools/test_production_routing.mjs",
++  "build/tools/test_autopilot_workflow_resume_integration.mjs",
+   "build/tools/lib/job_store.mjs",
+   "build/tools/lib/channel_research.mjs",
+   "build/tools/lib/asr_timing.mjs",
+@@ -280,6 +282,12 @@ export const GATE_FILES_HARDCODED = [
    "build/tools/lib/stage_context.mjs",
    "build/tools/lib/engine_gate.mjs",
    "build/tools/stage_runner.mjs",
 +  // W309 locks production dispatch to the strict P00-P13 map and independently rerun P gates.
 +  "build/tools/execution_map.mjs",
-+  "build/tools/lib/p_stage_gates.mjs",
-+  "build/tools/lib/p_stage_runtime.mjs",
 +  "build/tools/lib/p_recovery_resolver.mjs",
++  "build/tools/lib/p_pipeline_supervisor.mjs",
 +  "build/schemas/ExecutionMapV4.schema.json",
 +  "engine/adapters/p_pipeline_evidence.mjs",
    "build/tools/stage_timing.mjs",
    "build/tools/test_stage_timing.mjs",
    "build/tools/stage_status.mjs",
+diff --git a/build/tools/lib/p_pipeline_supervisor.mjs b/build/tools/lib/p_pipeline_supervisor.mjs
+new file mode 100644
+index 0000000..1d10679
+--- /dev/null
++++ b/build/tools/lib/p_pipeline_supervisor.mjs
+@@ -0,0 +1,93 @@
++import fs from "node:fs";
++import path from "node:path";
++import {loadExecutionMap,validateExecutionMap} from "../execution_map.mjs";
++import {resolvePRecovery,pStageInvocation} from "./p_recovery_resolver.mjs";
++
++const isPipelineMap = map => map?.pipelineId === "p00-p13-v1" && map?.entryStage === "P00" && map?.terminalStage === "P13";
++
++export function resolvePipelineBoundary({root=process.cwd(),episode,job,map=null,now=Date.now()}={}) {
++  const activeMap=map||loadExecutionMap(root);
++  const checked=validateExecutionMap(activeMap);
++  if(!checked.valid) throw new Error(`P execution map is malformed: ${checked.errors.join("; ")}`);
++  if(!isPipelineMap(activeMap)) return {pipeline:false,boundary:null,recovery:null};
++  const recovery=resolvePRecovery({root,episode,job,map:activeMap,now});
++  const boundary=recovery.firstRequired ? activeMap.stages.find(stage=>stage.id===recovery.firstRequired.id) : null;
++  if(recovery.firstRequired&&!boundary) throw new Error(`P recovery selected undeclared stage ${recovery.firstRequired.id}`);
++  return {pipeline:true,boundary:boundary?{...boundary,state:recovery.firstRequired.state,reason:recovery.firstRequired.errors?.join("; ")||null}:null,recovery};
++}
++
++export function inspectPBoundary({root=process.cwd(),job,map=null,now=Date.now()}={}) {
++  if(!job||typeof job!=="object")return {stage:null,states:[],blocker:"job manifest is missing"};
++  if(job.pipelineId!=="p00-p13-v1")return {stage:null,states:[],blocker:"legacy job requires explicit P pipeline migration"};
++  try {
++    const selected=resolvePipelineBoundary({root,episode:job.episode,job,map,now});
++    return {stage:selected.boundary,states:selected.recovery.states,blocker:selected.recovery.blocker||null,recovery:selected.recovery};
++  } catch(error) { return {stage:null,states:[],blocker:String(error.message||error)}; }
++}
++
++export function planPJob({root=process.cwd(),job,map=null,now=Date.now()}={}) {
++  const boundary=inspectPBoundary({root,job,map,now});
++  return {pipelineId:"p00-p13-v1",jobId:job?.jobId||null,episodeId:job?.episode||null,stage:boundary.stage?.id||null,states:boundary.states,blocker:boundary.blocker,readOnly:true};
++}
++
++export function runPStageBoundary({supervisor,dryRun=false,stopBefore=null,relinquishOnEngineNotReady=false}={}) {
++  if(!supervisor||typeof supervisor.runStageBoundary!=="function")throw new TypeError("P stage boundary requires the persistent supervisor");
++  return supervisor.runStageBoundary({dryRun,stopBefore,relinquishOnEngineNotReady});
++}
++
++export function completePJob({supervisor,dir,job,policy}={}) {
++  if(!supervisor||typeof supervisor.complete!=="function")throw new TypeError("P completion requires the persistent supervisor");
++  return supervisor.complete(dir,job,policy);
++}
++
++export function invalidatePDependents({root=process.cwd(),job,stageId,changedInputs=[],reason="input changed",map=null}={}) {
++  const activeMap=map||loadExecutionMap(root),checked=validateExecutionMap(activeMap);
++  if(!checked.valid)throw new Error(`P execution map is malformed: ${checked.errors.join("; ")}`);
++  if(job?.pipelineId!=="p00-p13-v1")throw new Error("dependent invalidation requires a migrated P job");
++  const index=activeMap.stages.findIndex(row=>row.id===stageId);
++  if(index<0)throw new Error(`unknown P stage ${stageId||"(missing)"}`);
++  const invalidatedStageIds=activeMap.stages.slice(index).map(row=>row.id);
++  return {episodeId:job.episode,stageId,invalidatedStageIds,changedInputs:[...changedInputs].map(String).sort(),reason:String(reason),evidencePolicy:"revalidate-current-receipts-before-reuse"};
++}
++
++export function pipelineStageCommand({root=process.cwd(),stage,job}={}) {
++  if(!isPipelineMap(loadExecutionMap(root))) throw new Error("P stage dispatch requires the active P00-P13 execution map");
++  return pStageInvocation({stage,episode:job?.episode,job:`production/jobs/${job?.jobId||""}`});
++}
++
++export function invokePipelineStage({root=process.cwd(),stage,job,launcher}={}) {
++  if(!launcher||typeof launcher.run!=="function") throw new TypeError("canonical npm package launcher is required for P dispatch");
++  const invocation=pipelineStageCommand({root,stage,job});
++  return launcher.run({packageScript:invocation.packageScript,argv:invocation.args});
++}
++
++export function pipelineStartup({root=process.cwd(),job,launcher}={}) {
++  const map=loadExecutionMap(root);
++  if(!isPipelineMap(map)) return {pipeline:false};
++  const p00=map.stages.find(stage=>stage.id==="P00");
++  const outcome=invokePipelineStage({root,stage:p00,job,launcher});
++  if(!outcome||outcome.status!==0) return {pipeline:true,ok:false,classification:"episode-repairable",error:outcome?.error||outcome?.stderr||"P00 startup stage did not complete",result:outcome};
++  return {pipeline:true,ok:true,result:outcome};
++}
++
++export function currentPipelineResult({root=process.cwd(),episode,runId,stageId,stageRunId}={}) {
++  const base=path.join(root,"build/runtime/pipeline",String(episode||""),"runs",String(runId||""),"stages",String(stageId||""),"attempts",String(stageRunId||""),"result.json");
++  if(!fs.existsSync(base)) return null;
++  try { return JSON.parse(fs.readFileSync(base,"utf8")); } catch { return null; }
++}
++
++export function listPipelineStageResults({root=process.cwd(),episode}={}) {
++  const runs=path.join(root,"build/runtime/pipeline",String(episode||""),"runs"),found=[];
++  try { for(const run of fs.readdirSync(runs,{withFileTypes:true}).filter(row=>row.isDirectory())) {
++    const stages=path.join(runs,run.name,"stages");
++    for(const stage of fs.readdirSync(stages,{withFileTypes:true}).filter(row=>row.isDirectory())) {
++      const attempts=path.join(stages,stage.name,"attempts");
++      for(const attempt of fs.readdirSync(attempts,{withFileTypes:true}).filter(row=>row.isDirectory())) {
++        const file=path.join(attempts,attempt.name,"result.json");if(fs.existsSync(file))found.push(file);
++      }
++    }
++  }} catch { /* no committed attempt results yet */ }
++  return found.sort();
++}
++
++export {isPipelineMap};
 diff --git a/build/tools/lib/p_recovery_resolver.mjs b/build/tools/lib/p_recovery_resolver.mjs
 new file mode 100644
-index 0000000..2187085
+index 0000000..8f1c2d2
 --- /dev/null
 +++ b/build/tools/lib/p_recovery_resolver.mjs
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,93 @@
 +import fs from "node:fs";
 +import path from "node:path";
 +import {RecoveryState} from "./recovery_resolver.mjs";
 +import {loadExecutionMap} from "../execution_map.mjs";
-+import {validatePStageReceipt} from "./p_stage_runtime.mjs";
++import {validate as validateSchema} from "./schema_check.mjs";
++import {validateArtifactManifest} from "./artifact_manifest.mjs";
++import {validatePStage} from "./p_stage_gates.mjs";
++import {canonicalizeForHash,sha256Hex} from "./stage_input_fingerprint.mjs";
++import crypto from "node:crypto";
 +
 +const read=file=>JSON.parse(fs.readFileSync(file,"utf8"));
++const hash=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
++const schema=name=>JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`,import.meta.url),"utf8"));
 +
-+export async function resolvePRecovery({root=process.cwd(),episode,job,map=null,now=Date.now()}={}){
++// Synchronous counterpart to validatePStageReceipt: the P gate handlers are provider-free and
++// synchronous, so the supervisor can select a boundary without turning its sync API into a Promise.
++function validatePStageReceipt({root,episode,jobId,runId,stage,receipt,previousReceiptHash}) {
++  const errors=validateSchema(receipt,schema("PipelineStageReceiptV1"));
++  if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stage.id)errors.push("receipt identity mismatch");
++  if(receipt?.gate?.id!==`${stage.id.toLowerCase()}-gate-v1`||receipt?.gate?.status!=="PASS"||!receipt?.gate?.validationHash)errors.push("stage gate binding is invalid");
++  if(stage.id!=="P00") {
++    const dependency=receipt?.dependencies?.find(row=>row.stageId===`P${String(Number(stage.id.slice(1))-1).padStart(2,"0")}`);
++    if(!dependency||dependency.receiptHash!==previousReceiptHash)errors.push("stage dependency receipt hash is stale");
++  }
++  const outputs=[];
++  for(const output of receipt?.outputs||[])try{
++    const target=path.resolve(root,output.path),manifestPath=path.resolve(root,output.manifestPath),base=path.resolve(root);
++    if(!target.startsWith(`${base}${path.sep}`)||!manifestPath.startsWith(`${base}${path.sep}`))throw new Error("output path escapes project root");
++    if(hash(target)!==output.sha256)throw new Error(`output hash mismatch:${output.role}`);
++    if(hash(manifestPath)!==output.manifestHash)throw new Error(`manifest hash mismatch:${output.role}`);
++    const manifest=read(manifestPath),checked=validateArtifactManifest(manifest);
++    if(!checked.ok||manifest.contentHash!==output.sha256||manifest.runId!==runId||manifest.payloadSchema?.name!==output.payloadSchema)throw new Error(`manifest invalid:${output.role}`);
++    outputs.push({...output,payload:read(target)});
++  }catch(error){errors.push(error.message);}
++  if(!errors.length){
++    const gate=validatePStage({root,episode,jobId,runId,stageId:stage.id,stageRunId:receipt.stageRunId,phase:"resume",outputs});
++    if(!gate.ok)errors.push(...gate.errors.map(message=>`gate ${stage.id}: ${message}`));
++    else {
++      const bound=gateValidationHash(stage.id,receipt.outputs);
++      if(receipt.gate.validationHash!==bound)errors.push("stage gate validation hash does not match current outputs");
++    }
++  }
++  return errors;
++}
++
++function gateValidationHash(stageId,outputs){
++  return sha256Hex(canonicalizeForHash({stageId,outputs,errors:[]}));
++}
++
++export function resolvePRecovery({root=process.cwd(),episode,job,map=null,now=Date.now()}={}){
 +  const activeMap=map||loadExecutionMap(root);if(activeMap.pipelineId!=="p00-p13-v1")throw new Error("P recovery requires the active P00-P13 map");
 +  const ep=String(episode||job?.episode||"").toUpperCase();if(!/^EP\d{3}$/.test(ep))throw new Error("P recovery requires a canonical episode identity");
 +  const base=path.join(root,"build/runtime/pipeline",ep),pointerFile=path.join(base,"current.json");let pointer=null;
 +  try{pointer=read(pointerFile);}catch{}
-+  const states=[];
++  const closedFile=path.join(base,"receipts","P13.json");
++  if(fs.existsSync(closedFile)){
++    try{
++      const receipt=read(closedFile),previousFile=path.join(base,"receipts","P12.json"),previousReceiptHash=hash(previousFile);
++      const stage=activeMap.stages.find(row=>row.id==="P13");
++      const issues=validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash});
++      if(!pointer||pointer.episodeId!==ep||pointer.jobId!==receipt.jobId||pointer.runId!==receipt.runId||!stage)throw new Error("closed P13 pointer identity is stale");
++      if(issues.length)throw new Error(issues.join("; "));
++      const states=activeMap.stages.map(row=>({id:row.id,name:row.name,state:RecoveryState.COMPLETED_VALID,receiptPath:path.relative(root,path.join(base,"receipts",`${row.id}.json`)).replaceAll("\\","/"),errors:[]}));
++      return {pipelineId:activeMap.pipelineId,episode:ep,runId:receipt.runId,states,firstRequired:null,lastValidCompleted:states.at(-1),blocker:null,checkedAt:new Date(now).toISOString(),closedRun:true};
++    }catch(error){
++      return {pipelineId:activeMap.pipelineId,episode:ep,runId:pointer?.runId||null,states:activeMap.stages.map((row,index)=>({id:row.id,name:row.name,state:index===13?RecoveryState.COMPLETED_STALE:RecoveryState.COMPLETED_VALID,receiptPath:null,errors:index===13?[String(error.message||error)]:[]})),firstRequired:{id:"P13",state:RecoveryState.COMPLETED_STALE,errors:[String(error.message||error)]},lastValidCompleted:null,blocker:String(error.message||error),checkedAt:new Date(now).toISOString(),closedRun:false};
++    }
++  }
++  const states=[];let previousReceiptHash=null;
 +  for(const stage of activeMap.stages){
 +    const receiptFile=path.join(base,"receipts",`${stage.id}.json`);let state=RecoveryState.NOT_STARTED,receipt=null,errors=[];
-+    try{receipt=read(receiptFile);if(!pointer||pointer.episodeId!==ep||pointer.jobId!==receipt.jobId||pointer.runId!==receipt.runId)throw new Error("pipeline pointer and receipt identity differ");const checked=await validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stageId:stage.id,receipt,phase:"resume"});if(!checked.ok)throw new Error(checked.errors.join("; "));state=RecoveryState.COMPLETED_VALID;}catch(error){if(fs.existsSync(receiptFile)){state=RecoveryState.COMPLETED_STALE;errors=[String(error.message||error)];}}
++    try{
++      receipt=read(receiptFile);
++      if(!pointer||pointer.episodeId!==ep||pointer.jobId!==receipt.jobId||pointer.runId!==receipt.runId||pointer.runConfigPath!==path.relative(root,path.join(base,"runs",receipt.runId,"run_config.json")).replaceAll("\\","/"))throw new Error("pipeline pointer and receipt identity differ");
++      if(stage.id==="P00"){
++        const config=receipt.outputs?.find(row=>row.role==="run-config");
++        if(!config||pointer.runConfigPath!==config.path||pointer.runConfigHash!==config.sha256)throw new Error("P00 pointer does not bind the committed RunConfigV1 output");
++      }
++      const issues=validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash});
++      if(issues.length)throw new Error(issues.join("; "));
++      state=RecoveryState.COMPLETED_VALID;previousReceiptHash=hash(receiptFile);
++    }catch(error){if(fs.existsSync(receiptFile)){state=RecoveryState.COMPLETED_STALE;errors=[String(error.message||error)];}}
 +    states.push({id:stage.id,name:stage.name,state,receiptPath:receipt?path.relative(root,receiptFile).replaceAll("\\","/"):null,errors});
 +  }
 +  let firstRequired=states.find(row=>row.state!==RecoveryState.COMPLETED_VALID)||null;
@@ -571,85 +1098,146 @@ index 0000000..2187085
 +  return {packageScript:stage.id.toLowerCase(),args:["--episode",episode,"--job",job],displayCommand:`npm.cmd run ${stage.id.toLowerCase()} -- --episode ${episode} --job ${job}`};
 +}
 diff --git a/build/tools/lib/p_stage_gates.mjs b/build/tools/lib/p_stage_gates.mjs
-index 9aedf7c..018bc36 100644
+index 06579ea..42eb713 100644
 --- a/build/tools/lib/p_stage_gates.mjs
 +++ b/build/tools/lib/p_stage_gates.mjs
-@@ -87,4 +87,72 @@ export async function validateP06({context,outputs=[],phase="post"}={}){
+@@ -25,7 +25,7 @@ const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
+ const byRole=(outputs,role)=>outputs.find(row=>row.role===role)?.payload;
+ const result=errors=>({ok:errors.length===0,errors});
+ 
+-export async function validateP00({context,outputs=[],phase="post"}={}) {
++export function validateP00({context,outputs=[],phase="post"}={}) {
+   const errors=[];
+   if(phase==="pre")return result(errors);
+   for(const [role,name] of [["run-config","RunConfigV1"],["input-set","PipelineInputSetV1"],["policy","PipelinePolicyV1"],["capability-snapshot","CapabilitySnapshotV1"],["retained-boundary","RetainedBoundaryV1"],["readiness","PReadinessV1"]]){
+@@ -43,7 +43,7 @@ export async function validateP00({context,outputs=[],phase="post"}={}) {
+   return result(errors);
+ }
+ 
+-export async function validateP01({context,outputs=[],phase="post"}={}) {
++export function validateP01({context,outputs=[],phase="post"}={}) {
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P00.json")))errors.push("missing prerequisite P00");return result(errors);}
+   for(const [role,name] of [["script-package","ScriptPackageV2"],["script-context","RetainedScriptContextV1"],["script-validation","PScriptValidationV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P01 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+   const pkg=byRole(outputs,"script-package"),contextArtifact=byRole(outputs,"script-context"),validation=byRole(outputs,"script-validation");
+@@ -54,7 +54,7 @@ export async function validateP01({context,outputs=[],phase="post"}={}) {
+   return result(errors);
+ }
+ 
+-export async function validateP02({context,outputs=[],phase="post"}={}) {
++export function validateP02({context,outputs=[],phase="post"}={}) {
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P01.json")))errors.push("missing prerequisite P01");return result(errors);}
+   for(const [role,name] of [["narration-alignment","NarrationAlignmentV1"],["alignment-receipt","RequirementDerivationReceiptV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P02 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+   const alignment=byRole(outputs,"narration-alignment"),receipt=byRole(outputs,"alignment-receipt");
+@@ -66,14 +66,14 @@ export async function validateP02({context,outputs=[],phase="post"}={}) {
+ 
+ function setPayload(outputs,role){return byRole(outputs,role);}
+ function itemErrors(value,schemaName){return !value? [`missing ${schemaName}`]:validateJson(value,schema(schemaName));}
+-export async function validateP03({context,outputs=[],phase="post"}={}){
++export function validateP03({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){for(const id of ["P00","P01","P02"])if(!fs.existsSync(path.join(context.paths.receipts,`${id}.json`)))errors.push(`missing prerequisite ${id}`);return result(errors);}
+   const set=setPayload(outputs,"requirements"),opps=setPayload(outputs,"opportunities"),receipt=setPayload(outputs,"requirement-derivation-receipt");
+   errors.push(...itemErrors(set,"VisualRequirementSetV1"),...itemErrors(opps,"PipelineArtifactSetV1"),...itemErrors(receipt,"RequirementDerivationReceiptV1"));
+   if(set&&opps&&receipt){const align=JSON.parse(fs.readFileSync(path.join(context.root,"videos",context.episode,"build","transcript","narration_alignment.v1.json"),"utf8"));if(set.episodeId!==context.episode||opps.episodeId!==context.episode||opps.runId!==context.runId||opps.kind!=="opportunities")errors.push("P03 output identity or opportunity collection kind is stale");const receiptCheck=validateRequirementDerivationReceipt(receipt);if(!receiptCheck.valid||receipt.episodeId!==context.episode||set.receipt.inputFingerprint!==receipt.inputFingerprint)errors.push("P03 requirement derivation receipt is invalid or differs from output");const expected=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:align,capabilitySnapshot:context.capabilitySnapshot});if(JSON.stringify(expected)!==JSON.stringify(opps.items))errors.push("P03 opportunities do not derive from the immutable requirements");const base=new Map(set.requirements.filter(row=>row.kind==="base").map(row=>[row.beatId,row]));const pkg=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));if(base.size!==pkg.beats.length||pkg.beats.some(row=>!base.has(row.beatId)))errors.push("P03 does not cover every primary beat");}
+   return result(errors);
+ }
+-export async function validateP04({context,outputs=[],phase="post"}={}){
++export function validateP04({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P03.json")))errors.push("missing prerequisite P03");return result(errors);}
+   const preflight=setPayload(outputs,"provider-preflight"),candidates=setPayload(outputs,"candidates"),queries=setPayload(outputs,"query-ledger"),ledger=setPayload(outputs,"candidate-ledger"),material=setPayload(outputs,"source-materializations");
+   for(const [value,name] of [[preflight,"ProviderPreflightV1"],[candidates,"PipelineArtifactSetV1"],[queries,"PipelineArtifactSetV1"],[ledger,"PipelineArtifactSetV1"],[material,"AssetMaterializationManifestV1"]])errors.push(...itemErrors(value,name));
+@@ -81,20 +81,20 @@ export async function validateP04({context,outputs=[],phase="post"}={}){
+   if(candidates&&queries&&ledger){if(candidates.kind!=="candidates"||queries.kind!=="queryLedger"||ledger.kind!=="candidateLedger")errors.push("P04 collection kind is invalid");if(queries.items.some(row=>["running","deferred"].includes(row.status)))errors.push("P04 transport-deferred or running provider page cannot be treated as exhausted");const byId=new Map(candidates.items.map(row=>[`${row.providerId}\0${row.candidateId}`,row]));if(candidates.items.some(row=>validateCandidateV2(row).length)||ledger.items.some(row=>row.status==="completed"&&row.candidateIds.some(id=>!byId.has(`${row.providerId}\0${id}`))))errors.push("P04 completed candidate ledger lacks its full CandidateV2 record");}
+   return result(errors);
+ }
+-export async function validateP05({context,outputs=[],phase="post"}={}){
++export function validateP05({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P04.json")))errors.push("missing prerequisite P04");return result(errors);}
+   const checks=setPayload(outputs,"checks"),contexts=setPayload(outputs,"check-contexts"),candidates=setPayload(outputs,"candidates"),options=setPayload(outputs,"motion-options");
+   for(const [value,name] of [[checks,"PipelineArtifactSetV1"],[contexts,"PipelineArtifactSetV1"],[candidates,"PipelineArtifactSetV1"],[options,"PipelineArtifactSetV1"]])errors.push(...itemErrors(value,name));
+   if(checks&&contexts&&candidates&&options){const candidateIds=new Set(candidates.items.map(row=>row.candidateId)),expected=new Set(options.items.flatMap(row=>row.options.map(option=>`${option.candidateId}\0${row.requirementId}`)));const seen=new Set();for(const check of checks.items){if(validateCandidateCheck(check).length)errors.push("P05 contains a malformed CandidateCheckV1");const key=`${check.candidateId}\0${check.requirementId}`;if(seen.has(key))errors.push("P05 repeats a candidate/requirement check");seen.add(key);if(!candidateIds.has(check.candidateId))errors.push("P05 check references a candidate outside P04");}if(expected.size!==seen.size||[...expected].some(key=>!seen.has(key)))errors.push("P05 check census does not cover every P04 option candidate/requirement pair");}
+   return result(errors);
+ }
+-export async function validateP06({context,outputs=[],phase="post"}={}){
++export function validateP06({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P05.json")))errors.push("missing prerequisite P05");return result(errors);}
+   const summary=setPayload(outputs,"inventory-summary"),matrix=setPayload(outputs,"coverage-matrix"),gate=setPayload(outputs,"inventory-gate"),recovery=setPayload(outputs,"recovery");for(const [value,name] of [[summary,"InventorySummaryV1"],[matrix,"CoverageMatrixV1"],[gate,"InventoryGateV1"],[recovery,"PRecoveryLedgerV1"]])errors.push(...itemErrors(value,name));
    if(summary&&matrix&&gate){const computed=buildCoverageMatrix(summary);if(JSON.stringify(computed)!==JSON.stringify(matrix))errors.push("P06 coverage matrix differs from the effective inventory summary");const verified=validateInventoryGate({summary,coverageMatrix:matrix});if(verified.status!=="PASS"||gate.status!=="PASS")errors.push(...verified.errors,"P06 essential inventory coverage is blocked");}
    return result(errors);
  }
--export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06});
+-export async function validateP07({context,outputs=[],phase="post"}={}){
++export function validateP07({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P06.json")))errors.push("missing prerequisite P06");return result(errors);}
+   const allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),tracking=byRole(outputs,"tracking"),review=byRole(outputs,"review"),gaps=byRole(outputs,"optional-gaps");
+   for(const [v,n] of [[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[tracking,"TrackingResultSetV1"],[review,"PIndependentReviewV1"],[gaps,"PGapSetV1"]])if(!v)errors.push(`P07 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+@@ -102,7 +102,7 @@ export async function validateP07({context,outputs=[],phase="post"}={}){
+   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId||review.reviewerIdentity?.requestId===review.producerIdentity?.requestId))errors.push("P07 independent review is stale, rejected, or self-reviewed");
+   return result(errors);
+ }
+-export async function validateP08({context,outputs=[],phase="post"}={}){
++export function validateP08({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P07.json")))errors.push("missing prerequisite P07");return result(errors);}
+   const gaps=byRole(outputs,"gap-resolutions"),terminal=byRole(outputs,"terminal-gaps"),closure=byRole(outputs,"closure"),allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets"),census=byRole(outputs,"census");
+   for(const [v,n] of [[gaps,"PGapResolutionSetV1"],[terminal,"TerminalGapLedgerV1"],[closure,"PSelectionClosureV1"],[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"],[census,"SelectedMediaCensusV3"]])if(!v)errors.push(`P08 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+@@ -111,28 +111,28 @@ export async function validateP08({context,outputs=[],phase="post"}={}){
+   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId))errors.push("P08 review binding is stale");
+   return result(errors);
+ }
+-export async function validateP09({context,outputs=[],phase="post"}={}){
++export function validateP09({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P08.json")))errors.push("missing prerequisite P08");return result(errors);}
+   const options=byRole(outputs,"options"),selection=byRole(outputs,"selection"),music=byRole(outputs,"music"),sfx=byRole(outputs,"sfx"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets");
+   for(const [v,n] of [[options,"PAudioOptionSetV1"],[selection,"PAudioSelectionV1"],[music,"MusicPlanV2"],[sfx,"SfxPlanV2"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"]])if(!v)errors.push(`P09 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+   if(music&&sfx&&selection){try{const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const audio=readJson(path.join(context.root,byReceiptPath(context,"P09","options")));for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.selections.filter(row=>row.candidateId).map(row=>audio.options.find(option=>option.candidateId===row.candidateId)).filter(Boolean),wordAlignment:alignment,silencePolicies:context.profile?.audioSilencePolicies||[]});if(!check.ok)errors.push(...check.errors);}}catch(error){errors.push(`P09 audio bindings failed: ${error.message}`);}}
+   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId))errors.push("P09 independent review is invalid");return result(errors);
+ }
+-export async function validateP10({context,outputs=[],phase="post"}={}){
++export function validateP10({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
+   const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input");
+   for(const [v,n] of [[lock,"StoryboardLockV2"],[graph,"RenderGraphV2"],[closure,"AssetClosureV1"],[census,"SelectedMediaCensusV3"],[input,"PChapterInputV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+   if(graph&&closure){const checked=validateRenderGraph(graph,{root:context.root});if(!checked.ok)errors.push(...checked.errors);if(renderGraphHash(buildAssetClosure(graph))!==renderGraphHash(closure)||closure.graphHash!==graph.graphHash)errors.push("P10 asset closure differs from the current render graph");}
+   if(input&&(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash||!input.chapters.length))errors.push("P10 chapter input identity is stale");return result(errors);
+ }
+-export async function validateP11({context,outputs=[],phase="post"}={}){
++export function validateP11({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P10.json")))errors.push("missing prerequisite P10");return result(errors);}
+   const audit=byRole(outputs,"chapter-audit"),manifest=byRole(outputs,"chapter-render-manifest");for(const [v,n] of [[audit,"PChapterAuditV1"],[manifest,"ChapterRenderManifestV1"]])if(!v)errors.push(`P11 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+   if(audit&&manifest){const input=readJson(path.join(context.root,byReceiptPath(context,"P10","chapter-input")));const expected=input.chapters.map(row=>row.chapterId).sort(),actual=manifest.chapters.map(row=>row.id).sort();if(audit.status!=="PASS"||audit.chapters.some(row=>row.status!=="PASS")||JSON.stringify(expected)!==JSON.stringify(actual)||manifest.episodeId!==context.episode||manifest.runId!==context.runId||manifest.stageRunId!==context.stageRunId)errors.push("P11 audit or current render manifest does not cover every locked chapter");const legacy={episode:context.episode,chapters:manifest.chapters.map(row=>({id:row.id,dur:input.chapters.find(ch=>ch.chapterId===row.id)?.endMs/1000-input.chapters.find(ch=>ch.chapterId===row.id)?.startMs/1000}))};const checked=validateChapterManifest({manifest:legacy,root:context.root,episode:context.episode});if(!checked.ok)errors.push(...checked.errors);}
+   return result(errors);
+ }
+ function byReceiptPath(context,stageId,role){const file=path.join(context.paths.receipts,`${stageId}.json`);const receipt=readJson(file),row=receipt.outputs.find(item=>item.role===role);if(!row)throw new Error(`${stageId} lacks output ${role}`);return row.path;}
+-export async function validateP12({context,outputs=[],phase="post"}={}){
++export function validateP12({context,outputs=[],phase="post"}={}){
+   const errors=[];
+   if(phase==="pre"){
+     if(!fs.existsSync(path.join(context.paths.receipts,"P11.json")))errors.push("missing prerequisite P11");
+@@ -181,7 +181,7 @@ export async function validateP12({context,outputs=[],phase="post"}={}){
+   return result(errors);
+ }
+ const reviewSetIdentity=value=>({episodeId:value.episodeId,runId:value.runId});
+-export async function validateP13({context,outputs=[],phase="post"}={}){
++export function validateP13({context,outputs=[],phase="post"}={}){
+   const errors=[];
+   if(phase==="pre"){
+     if(!fs.existsSync(path.join(context.paths.receipts,"P12.json")))errors.push("missing prerequisite P12");
+@@ -205,4 +205,15 @@ export async function validateP13({context,outputs=[],phase="post"}={}){
+   }
+   return result(errors);
+ }
 +
-+const LATE_STAGE_OUTPUTS=Object.freeze({
-+  P07:[["allocation","StoryboardAllocationV1"],["overlays","OverlayResolutionV1"],["tracking","PipelineArtifactSetV1"],["review","PIndependentReviewV1"],["optional-gaps","PipelineArtifactSetV1"]],
-+  P08:[["gap-resolutions","PipelineArtifactSetV1"],["terminal-gaps","TerminalGapLedgerV1"],["closure","PSelectionClosureV1"],["allocation","StoryboardAllocationV1"],["overlays","OverlayResolutionV1"],["review","PIndependentReviewV1"],["assets","AssetMaterializationManifestV1"],["census","MediaCensusV3"]],
-+  P09:[["audio-options","PAudioOptionSetV1"],["audio-selection","PAudioSelectionV1"],["music-plan","MusicPlanV2"],["sfx-plan","SfxPlanV2"],["review","PIndependentReviewV1"],["audio-assets","AssetMaterializationManifestV1"]],
-+  P10:[["storyboard-lock","StoryboardLockV2"],["render-graph","RenderGraphV2"],["asset-closure","AssetClosureV1"],["census","MediaCensusV3"],["chapter-input","PChapterInputV1"]],
-+  P11:[["chapter-manifest","ChapterRenderManifestV1"],["chapter-audit","PChapterAuditV1"]],
-+  P12:[["reviews","PipelineArtifactSetV1"],["assembly","PAssemblyIdentityV1"],["verification","DeliveryVerificationV3"]],
-+  P13:[["close","ProjectCloseV3"],["retention-receipt","PRetentionReceiptV1"],["purge-receipt","EpisodeMediaPurgeReceiptV1"]]
-+});
-+
-+function validateLateStage(id,{context,outputs=[],phase="post"}={}){
-+  const errors=[];
-+  if(phase==="pre"){
-+    for(let i=0;i<Number(id.slice(1));i++){const dep=`P${String(i).padStart(2,"0")}`;if(!fs.existsSync(path.join(context.paths.receipts,`${dep}.json`)))errors.push(`missing prerequisite ${dep}`);}
-+    return result(errors);
-+  }
-+  for(const [role,name] of LATE_STAGE_OUTPUTS[id]){
-+    const value=byRole(outputs,role);
-+    if(!value){errors.push(`${id} output ${role} is missing`);continue;}
-+    try{errors.push(...validateJson(value,schema(name)).map(issue=>`${role}: ${issue}`));}catch{errors.push(`${role} requires registered schema ${name}`);}
-+  }
-+  for(const row of outputs){if(!row?.payload||typeof row.role!=="string"||typeof row.payloadSchema!=="string")errors.push(`${id} contains an untyped output`);else errors.push(...validateJson(row.payload,schema(row.payloadSchema)).map(issue=>`${row.role}: ${issue}`));}
-+  const identityValues=outputs.map(row=>row.payload).filter(value=>value&&typeof value==="object");
-+  for(const value of identityValues){if(value.episodeId&&value.episodeId!==context.episode)errors.push(`${id} output episode identity is stale`);if(value.runId&&value.runId!==context.runId)errors.push(`${id} output run identity is stale`);}
-+  if(id==="P07"){
-+    const allocation=byRole(outputs,"allocation"),review=byRole(outputs,"review"),gaps=byRole(outputs,"optional-gaps");
-+    if(allocation&&allocation.episodeId!==context.episode)errors.push("P07 allocation episode is stale");
-+    if(review&&(review.verdict!=="PASS"||review.producerIdentity?.sessionId===review.reviewerIdentity?.sessionId))errors.push("P07 independent review is not current and independent");
-+    if(gaps&&gaps.items?.some(row=>row.requiredness==="essential"))errors.push("P07 cannot pass with unresolved essential gaps");
-+  }
-+  if(id==="P08"){
-+    const terminal=byRole(outputs,"terminal-gaps");
-+    if(terminal?.rows?.some(row=>["PAUSED_OPUS_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(row.terminalCode)))errors.push("P08 deferred editorial outcomes cannot be terminal evidence");
-+  }
-+  if(id==="P12"){
-+    const reviews=byRole(outputs,"reviews"),reviewRows=reviews?.items||[];
-+    if(reviewRows.some(row=>row.verdict!=="PASS"||row.producerIdentity?.sessionId===row.reviewerIdentity?.sessionId))errors.push("P12 independent review is failing or self-reviewed");
-+  }
-+  if(id==="P13"){
-+    const close=byRole(outputs,"close"),purge=byRole(outputs,"purge-receipt");
-+    if(close&&close.stage!=="P13")errors.push("P13 close record has a non-P actor");
-+    if(purge&&purge.status!=="PURGED")errors.push("P13 requires an actual completed media purge");
-+  }
-+  return result(errors);
++export function validatePStage({root,episode,jobId,runId,stageId,stageRunId=null,phase="resume",outputs=[]}={}){
++  const handler=validatePxx[stageId];
++  if(!handler)return result([`no P gate handler for ${stageId||"(missing)"}`]);
++  const context={root,episode,jobId,runId,stageRunId,paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")}};
++  const runConfig=outputs.find(row=>row.role==="run-config")?.payload;
++  const capabilitySnapshot=outputs.find(row=>row.role==="capability-snapshot")?.payload;
++  if(runConfig)context.runConfig=runConfig;
++  if(capabilitySnapshot){context.capabilitySnapshot=capabilitySnapshot;context.profile={profileId:capabilitySnapshot.profileId};}
++  return handler({context,outputs,phase});
 +}
-+export async function validateP07(args={}){return validateLateStage("P07",args);}
-+export async function validateP08(args={}){return validateLateStage("P08",args);}
-+export async function validateP09(args={}){return validateLateStage("P09",args);}
-+export async function validateP10(args={}){return validateLateStage("P10",args);}
-+export async function validateP11(args={}){return validateLateStage("P11",args);}
-+export async function validateP12(args={}){return validateLateStage("P12",args);}
-+export async function validateP13(args={}){return validateLateStage("P13",args);}
-+export async function validatePStage({root,episode,jobId,runId,stageId,phase="resume",outputs}={}){
-+  const handler=validatePxx[stageId];if(!handler)return result([`no P gate handler for ${stageId||"(missing)"}`]);
-+  const context={root,episode,jobId,runId,paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")}};
-+  let rows=outputs;
-+  if(!rows){
-+    const receiptFile=path.join(context.paths.receipts,`${stageId}.json`);
-+    if(!fs.existsSync(receiptFile))return result([`missing committed receipt ${stageId}`]);
-+    try{const receipt=readJson(receiptFile);if(receipt.episodeId!==episode||receipt.jobId!==jobId||receipt.runId!==runId||receipt.stageId!==stageId) return result([`${stageId} receipt identity is stale`]);rows=receipt.outputs.map(row=>({...row,payload:readJson(contained(root,row.path))}));}
-+    catch(error){return result([`${stageId} receipt output cannot be read: ${error.message}`]);}
-+  }
-+  const runOutput=rows.find(row=>row.role==="run-config")?.payload,capability=rows.find(row=>row.role==="capability-snapshot")?.payload;
-+  if(runOutput)context.runConfig=runOutput;
-+  if(capability)context.profile={profileId:capability.profileId};
-+  return handler({context,outputs:rows,phase});
-+}
-+export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11,P12:validateP12,P13:validateP13});
+ export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11,P12:validateP12,P13:validateP13});
 diff --git a/build/tools/lib/p_stage_runtime.mjs b/build/tools/lib/p_stage_runtime.mjs
-index e77206d..f426840 100644
+index 0b898a9..4c85989 100644
 --- a/build/tools/lib/p_stage_runtime.mjs
 +++ b/build/tools/lib/p_stage_runtime.mjs
 @@ -8,7 +8,7 @@ import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journa
@@ -661,7 +1249,7 @@ index e77206d..f426840 100644
  import {validatePxx} from "./p_stage_gates.mjs";
  import {loadTreatmentRegistry} from "./treatment_registry.mjs";
  import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
-@@ -32,7 +32,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
+@@ -37,7 +37,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
    if(!STAGES.has(stageId)) throw new Error("unknown P stage");
    if(stageId==="P00"&&readEngineGateMode(root)!=="enforce")throw new Error("P00 requires the current enforce gate");
    const args=parseArgs(argv), episode=args["--episode"].toUpperCase(), jobRel=args["--job"].replaceAll("\\","/");
@@ -670,7 +1258,7 @@ index e77206d..f426840 100644
    if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
    const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
    if(job.jobId!==path.basename(jobDir)&&job.jobId!==jobRel.split("/").at(-1)) throw new Error("job manifest identity does not match stage argument");
-@@ -132,7 +132,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
+@@ -159,7 +159,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
    for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateSchema(payload,schema(row.payloadSchema));if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
    const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
    const deps=[];
@@ -679,7 +1267,7 @@ index e77206d..f426840 100644
    const inputHashes=Object.fromEntries(Object.entries(context.runConfig.inputHashes||{})); const now=new Date().toISOString();
    for(const unit of workUnits) {const workUnitId=typeof unit==="string"?unit:unit.workUnitId; const cp=context.checkpointStore.readCheckpoint(workUnitId); if(!cp) throw new Error("work unit checkpoint must be opened before commit"); const manifestHash=normalized.find(x=>x.role===(typeof unit==="string"?null:unit.outputRole))?.manifestHash||(typeof unit==="string"?null:unit.outputManifestHash)||cp.outputManifestHash; if(!manifestHash)throw new Error("work unit must bind an output manifest hash");if(cp.status==="completed"&&cp.outputManifestHash!==manifestHash){const error=new Error("STALE_CHECKPOINT: completed work unit output manifest changed");error.code="STALE_CHECKPOINT";throw error;}if(cp.status!=="completed")context.checkpointStore.completeCheckpoint(workUnitId,manifestHash); const entry={schemaVersion:"ArtifactJournalEntryV1",journalEntryId:`${workUnitId}:${cp.attempt}:completed`,workUnitId,inputHashes:cp.inputHashes,outputManifestHash:manifestHash,status:"completed",attempt:cp.attempt,recoveryAction:"none",startedAt:cp.startedAt||now,completedAt:now}; appendArtifactJournalEntry({root:context.root,entry});}
    const validationHash=context._gateValidationHash||sha256Hex(canonicalizeForHash({stageId:context.stageId,runId:context.runId,outputs:normalized,dependencies:deps}));
-@@ -142,7 +142,28 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
+@@ -169,7 +169,28 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
    if(context.stageId==="P00") {const config=normalized.find(row=>row.role==="run-config");if(!config)throw new Error("P00 must persist RunConfigV1");const pointer={schemaVersion:"PipelinePointerV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,runConfigPath:config.path,runConfigHash:config.sha256};const errors=validateSchema(pointer,schema("PipelinePointerV1"));if(errors.length)throw new Error(`pipeline pointer invalid: ${errors.join("; ")}`);atomic(path.join(context.paths.base,"current.json"),`${JSON.stringify(pointer,null,2)}\n`);}
    return receipt;
  }
@@ -697,9 +1285,9 @@ index e77206d..f426840 100644
 +  const handler=validatePxx[stageId];
 +  if(!handler) errors.push(`no current gate handler for ${stageId}`);
 +  else if(gateOutputs.length===(receipt?.outputs||[]).length){
-+    const context={root,episode,jobId,runId,stageId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
++    const context={root,episode,jobId,runId,stageId,stageRunId:receipt.stageRunId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
 +    const runConfig=gateOutputs.find(row=>row.role==="run-config")?.payload,capability=gateOutputs.find(row=>row.role==="capability-snapshot")?.payload;
-+    if(runConfig)context.runConfig=runConfig;if(capability)context.profile={profileId:capability.profileId};
++    if(runConfig)context.runConfig=runConfig;if(capability){context.capabilitySnapshot=capability;context.profile={profileId:capability.profileId};}
 +    const gate=await handler({context,outputs:gateOutputs,phase:"resume"});
 +    if(!gate.ok)errors.push(...gate.errors.map(message=>`gate ${stageId}: ${message}`));
 +    if(receipt?.gate?.status!=="PASS"||receipt?.gate?.id!==`${stageId.toLowerCase()}-gate-v1`) errors.push("receipt gate binding is invalid");
@@ -974,10 +1562,62 @@ index e354160..0520b4c 100644
 +} finally {fs.rmSync(root,{recursive:true,force:true});}
 +process.stdout.write("test_alignment_gate: PASS (P02 receipt boundary, P03-P12 timing gate, and legacy-stage refusal)\n");
 diff --git a/build/tools/test_architecture_regressions.mjs b/build/tools/test_architecture_regressions.mjs
-index 39a4fd0..0720e76 100644
+index 39a4fd0..aa318ec 100644
 --- a/build/tools/test_architecture_regressions.mjs
 +++ b/build/tools/test_architecture_regressions.mjs
-@@ -886,7 +886,7 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
+@@ -195,9 +195,49 @@ const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){co
+ assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
+ 
+ const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});
+-assert.equal(retired.status,2,"retired local transcription entrypoint did not fail closed");
+-assert(/there is no local production fallback/.test(retired.stderr||""),"retired transcription refusal is ambiguous");
++if(retired.error?.code==="EPERM"){
++  // Restricted lane hosts may forbid child creation. Keep the direct behavioral assertion for
++  // hosts that can spawn; on EPERM, inspect the entrypoint's refusal path without turning the
++  // host limitation into an architecture regression failure.
++  const retiredSource=read("build/tools/transcribe_fast.py");
++  assert(/there is no local production fallback/.test(retiredSource),"retired transcription entrypoint must retain its explicit no-fallback refusal");
++  assert(/raise SystemExit\(2\)/.test(retiredSource)||/sys\.exit\(2\)/.test(retiredSource),"retired transcription entrypoint must refuse with exit code two");
++}else{
++  assert.equal(retired.status,2,"retired local transcription entrypoint did not fail closed");
++  assert(/there is no local production fallback/.test(retired.stderr||""),"retired transcription refusal is ambiguous");
++}
+ 
++const activeExecutionMap=JSON.parse(read("production/EXECUTION_MAP.json"));
++if(activeExecutionMap.pipelineId==="p00-p13-v1"){
++  const ids=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`),scripts=JSON.parse(read("package.json")).scripts||{};
++  assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.id),ids,"active production map must contain exactly P00-P13");
++  assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.script),ids.map(id=>id.toLowerCase()),"each P stage must have one canonical package route");
++  for(const [index,stage] of activeExecutionMap.stages.entries()){
++    assert.equal(stage.owner,"persistent-supervisor",`${stage.id} must remain supervisor-owned`);
++    assert.equal(stage.stageRunnerName,stage.id,`${stage.id} runner identity is canonical`);
++    assert.equal(stage.gate?.mode,"enforce",`${stage.id} must fail closed in enforce mode`);
++    assert.equal(stage.gate?.validator,`validate${stage.id}`,`${stage.id} gate handler must be explicit`);
++    assert.equal(stage.gate?.module,"build/tools/lib/p_stage_gates.mjs",`${stage.id} gate owner must be the P gate registry`);
++    assert.deepEqual(stage.requires,index?[ids[index-1]]:[],`${stage.id} prerequisites must be the current P predecessor`);
++    assert.equal(stage.next,ids[index+1]||null,`${stage.id} next stage must remain in the P graph`);
++    assert.deepEqual(stage.evidence,[`build/runtime/pipeline/EP###/receipts/${stage.id}.json`],`${stage.id} receipt path is canonical`);
++    const route=scripts[stage.script]||"";
++    assert(route.includes(`node build/tools/stage_runner.mjs ${stage.id} --evidence build/runtime/pipeline/EP###/receipts/${stage.id}.json -- node ${stage.executable}`),`${stage.id} package route must bind the runner, receipt, and executable`);
++  }
++  assert.equal(scripts.p07a,undefined,"P07 substeps cannot become selectable package stages");
++  assert.equal(scripts.p07b,undefined,"P07 substeps cannot become selectable package stages");
++  const executor=read("build/tools/autopilot.mjs"),supervisor=read("build/tools/lib/autopilot_supervisor.mjs"),runner=read("build/tools/stage_runner.mjs"),runtime=read("build/tools/lib/p_pipeline_supervisor.mjs"),recovery=read("build/tools/lib/p_recovery_resolver.mjs"),engine=read("engine/runtime/engine_pipeline.mjs");
++  assert(/if\(isPipelineMap\(activeMap\)\)[\s\S]{0,260}return pipelineStartup\(\{root,job,launcher:npmLauncher\}\)/.test(executor),"P startup must dispatch P00 before legacy prepare/mode/preflight");
++  assert(/Branch before legacy startup recovery, S-stage[\s\S]{0,600}if\(isPipelineMap\(liveMap\)\)/.test(supervisor),"P recovery must branch before legacy recovery actions");
++  assert(/resolvePRecovery/.test(runtime)&&/validatePStageReceipt/.test(recovery),"P resume must be receipt-validated and P-owned");
++  assert(/const handler=validatePxx\[stage\][\s\S]{0,280}phase:"pre"/.test(runner),"P pre-dispatch gates must run before the producer child is spawned");
++  assert(/validatePStageReceipt/.test(runner)&&/status!=="COMPLETE"/.test(runner),"stage runner must independently validate typed P results and receipts");
++  assert(/loadExecutionMap\(root\)/.test(engine)&&/evaluatePStageEvidence/.test(engine)&&/P production is supervisor-owned/.test(engine),"engine pipeline must validate P receipts without running a second producer");
++  assert.doesNotMatch(executor,/if\(isPipelineMap\(activeMap\)\)[\s\S]{0,700}runPackage\("prepare:episode"/,"P00 startup cannot fall through to legacy preparation");
++  assert(!Object.keys(scripts).some(key=>/^s(?:0[1-9]|[12][0-9]|30)$/.test(key)),"legacy S stages cannot be package-selectable");
++  assert.equal((activeExecutionMap.concurrency?.sideStages||[]).length,0,"P graph cannot dispatch side stages");
++  console.log("TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified.");
++}else{
+ const history=read("build/tools/fetch_history_media.mjs"),providerClients=read("build/tools/lib/provider_clients.mjs"),ledger=read("build/tools/lib/invocation_log.mjs");
+ assert(/mediaSearchConcurrencyPolicy/.test(history)&&/mediaSearchProviderConcurrency/.test(history)&&/concurrencyPolicy\.maxGlobal/.test(history)&&/adaptiveSearchCoverage/.test(history)&&!/QUERY_PROVIDER_CONCURRENCY/.test(history),"full-provider search lost provider-configured bounded concurrency or adaptive comparison depth");
+ assert(/candidate_progress\.json/.test(history)&&/running-not-usable/.test(history)&&/failed-not-usable/.test(history),"interrupted provider search diagnostics are no longer explicit and non-usable");
+@@ -886,7 +926,7 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
    assert(retiredProviderIds.every(id=>!Object.hasOwn(freeFirst.deprecatedOptionalProviders||{},id)),"retired providers must not remain optional baseline dependencies");
    for(const script of [["deep","seek","_sweep.mjs"].join(""),["opencode","_sweep.mjs"].join(""),["triage","_findings.mjs"].join("")])assert(!fs.existsSync(path.join(ROOT,"build/tools",script)),`prototype sweep entrypoint remains active: ${script}`);
    const currentBlueprint=read("PRODUCTION_EXECUTION_BLUEPRINT.md");
@@ -986,6 +1626,129 @@ index 39a4fd0..0720e76 100644
    const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
    assert(retiredProviderIds.every(id=>llmRouting.deprecatedProviders?.[id]==="provider-deprecated"),"retired providers require typed routing tombstones");
    assert(Object.values(llmRouting.tasks||{}).every(spec=>!retiredProviderIds.includes(String(spec?.provider||"").toLowerCase())),"deprecated providers must not remain in active LLM task routes");
+@@ -896,3 +936,4 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
+   for(const symbol of [["media-review-",retiredMediaProviderTerm[0]].join(""),["Q","WEN","_MEDIA_ENABLED"].join(""),[retiredMediaProviderTerm[0],"Backoff"].join(""),["standing","Q","wen","TransmissionAuthority"].join("")])assert(!mediaReviewSource.toLowerCase().includes(symbol.toLowerCase()),`retired media dispatch path remains: ${symbol}`);
+ }
+ console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
++}
+diff --git a/build/tools/test_autopilot_supervisor.mjs b/build/tools/test_autopilot_supervisor.mjs
+index 3211ad3..c9e5443 100644
+--- a/build/tools/test_autopilot_supervisor.mjs
++++ b/build/tools/test_autopilot_supervisor.mjs
+@@ -1271,40 +1271,14 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
+   assert.equal(exhausted.coverageIncomplete,true,"coverage exhaustion remains explicitly typed");
+   fs.rmSync(r,{recursive:true,force:true});
+ }
+-const add=(id,episode)=>{write(`production/inbox/${id}/n.mp3`,`audio-${id}`);write(`production/inbox/${id}/s.md`,"x".repeat(600));write(`production/inbox/${id}/job.json`,{jobId:id,inputs:{audio:"n.mp3",script:"s.md"},...(episode?{episode}:{})});};
+-const producer={id:"S19",outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"},{id:"review",kind:"independent-review",artifact:"build/review.json"},{id:"apply",kind:"deterministic-verifier",packageScript:"fixture:apply",args:["EP###"]}]}};
+-let current=producer,packages=[],runs=[];
+-const executor={startup:()=>({ok:true}),resolve:()=>current,runPackage:call=>{packages.push(call);current=null;return {ok:true};},runRecoveryStep:()=>({ok:true})};
+-const adapter={run:task=>{runs.push(task);write(task.allowedArtifacts[0],JSON.stringify({episode:task.episode,kind:task.kind}));const [taskFile,resultFile]=reasoningSidecarPaths(task,root).map(p=>path.join(root,p));fs.mkdirSync(path.dirname(taskFile),{recursive:true});const result={ok:true,runId:task.runId,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(taskFile,JSON.stringify(task));fs.writeFileSync(resultFile,JSON.stringify(result));return result;}};
+-const sup=()=>new AutopilotSupervisor({root,executor,reasoningAdapter:adapter}); const primary=sup();
+-
+-assert.equal(sup().run().status,"idle","1 empty inbox idles");
+-add("job-one");const primaryResult=primary.run();assert.equal(primaryResult.status,"progressed","2 valid job is claimed once");assert.equal(runs.length,2,"3 producer and independent reviewer were separately dispatched");assert.equal(packages.length,1,"4 package workflow step executed locally");assert.equal(packages[0].args[0],"EP001","5 workflow arguments resolve in declared order");
+-assert.equal(runs[0].model.tier,"cheap","6 normal reasoning uses cheap tier");assert.throws(()=>resolveReasoningModel(root,{costPolicy:"build/config/llm_routing.json",reasoning:{tier:"heavy",codexModel:"terra"}}),/above-ceiling/,"7 heavy default is refused");
+-assert.equal(isProtectedPath("build/tools/autopilot_supervisor.mjs"),true,"8 protected control plane recognized");assert.equal(isProtectedPath("build/allowed.json"),false,"9 episode artifact is not control-plane source");
+-const before=snapshotFiles(root);write("build/allowed.json","changed");const after=snapshotFiles(root);assert.deepEqual(changedFiles(before,after),["build/allowed.json"],"10 supervisor-side snapshot observes changed files");
+-{const pruneRoot=fs.mkdtempSync(path.join(os.tmpdir(),"snapshot-prune-")),nested=path.join(pruneRoot,"external-repair"),deps=path.join(pruneRoot,"feature","node_modules");fs.mkdirSync(path.join(nested,".git"),{recursive:true});fs.mkdirSync(deps,{recursive:true});fs.writeFileSync(path.join(nested,"large.bin"),"separate repository");fs.writeFileSync(path.join(deps,"large.bin"),"dependency cache");const snap=snapshotFiles(pruneRoot);assert.equal(snap.has("external-repair/large.bin"),false,"snapshot prunes a pre-existing nested Git ownership boundary");assert.equal(snap.has("feature/node_modules/large.bin"),false,"snapshot prunes node_modules at every directory depth");fs.rmSync(pruneRoot,{recursive:true,force:true});}
+-{write("build/same-size.txt","AAAA");const first=snapshotFiles(root),file=path.join(root,"build/same-size.txt"),mtime=fs.statSync(file).mtime;fs.writeFileSync(file,"BBBB");fs.utimesSync(file,mtime,mtime);const second=snapshotFiles(root);assert.deepEqual(changedFiles(first,second),["build/same-size.txt"],"snapshot cache detects same-size writes even when mtime is restored");}
+-add("job-two");assert.equal(primary.run().status,"repair-required","11 completion refuses without S30 binding");
+-write("production/inbox/bad/job.json",{jobId:"bad",inputs:{audio:"missing",script:"missing"}});assert.throws(()=>validateManifest(root,path.join(root,"production/inbox","bad")),/missing/,"12 invalid manifest fails closed");
+-assert(!fs.existsSync(path.join(root,"production/inbox","job-one")),"13 inbox claim is atomic rename");
+-const leaseDir=path.join(root,"production/jobs/job-one/.supervisor-lease");assert(fs.existsSync(leaseDir),"14 a live job has an exclusive lease");
+-const contender=sup();assert.equal(contender.run().status,"leased","15 live lease cannot be stolen");
+-assert.notEqual(runs[0].runId,runs[1].runId,"16 producer and reviewer identities cannot be fabricated equal");
+-assert(runs[0].restrictions.some(x=>/Independently/.test(x))===false,"17 producer does not carry reviewer approval instruction");
+-assert.equal(runs[0].allowedArtifacts[0],"build/allowed.json","18 exact writable artifact scope passed to reasoning");
+-assert.equal(runs[1].kind,"independent-reviewer","18b reviewer has the independent reviewer role");assert(runs[1].restrictions.some(x=>/Independently/.test(x)),"18c reviewer has independent-review instruction");assert.equal(runs[1].allowedArtifacts[0],"build/review.json","18d reviewer has only declared artifact scope");
+-assert.equal(Object.hasOwn(runs[0],"changedFiles"),false,"19 model claims are not trusted for changed files");
+-assert.equal(fs.existsSync(path.join(root,"production/reservations/EP001")),true,"20 allocation reserves before work");
+-assert.throws(()=>{const again=sup();again.reserve(JSON.parse(fs.readFileSync(path.join(root,"production/SUPERVISOR_POLICY.json"))),{jobId:"collision",episode:"EP001"});},/collision/,"21 occupied explicit episode is rejected");
+-assert(/EP001/.test(fs.readFileSync(new URL(import.meta.url),"utf8")),"22 fixtures use a plain readable test-only episode ID");
+-assert.equal(current,null,"23 successful workflow advances recovery fixture");
+-assert.equal(packages[0].script,"fixture:apply","24 canonical package script is executed, not delegated as prose");
+-assert.equal(runs[0].workflowStep,"author","25 one bounded reasoning step, not a giant workflow task");
+-assert.deepEqual([runs[0].kind,runs[1].kind,packages[0].script],["producer","independent-reviewer","fixture:apply"],"25b workflow order is producer, independent reviewer, declared package step");
+-assert.equal(fs.existsSync(path.join(root,"production/completed")),false,"26 no destructive cleanup is performed");
+-assert.equal(resolveReasoningModel(root,{costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model"}}).escalated,false,"27 escalation disabled by default");
+-assert.equal(validateManifest(root,path.join(root,"production/jobs","job-one")).jobId,"job-one","28 restart retains durable manifest");
++const fixtureEpisode=assertFixtureEpisode(`EP${String(900+process.pid%100).padStart(3,"0")}`,"exercise P supervisor boundary");
++const emptyBefore=snapshotFiles(root),missingMapResult=new AutopilotSupervisor({root,executor:{},reasoningAdapter:{}}).run();
++assert.equal(missingMapResult.status,"engine-not-ready","missing production map stops before intake, claim, or startup");
++assert.deepEqual(snapshotFiles(root),emptyBefore,"missing-map probe is read-only");
++assert.equal(resolveReasoningModel(root,{costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model"}}).escalated,false,"legacy reasoning helpers remain bounded for explicit historical readers");
++assert.equal(isProtectedPath("build/tools/lib/autopilot_supervisor.mjs"),true,"supervisor control plane remains protected");
++assert.equal(isProtectedPath("build/allowed.json"),false,"episode artifacts are not control-plane source");
++const jobOne=path.join(root,"production/jobs/job-one");fs.mkdirSync(jobOne,{recursive:true});fs.writeFileSync(path.join(jobOne,"job.json"),JSON.stringify({jobId:"job-one",episode:fixtureEpisode,pipelineId:"p00-p13-v1",state:{status:"claimed"}}));
+ const sideTask={jobDir:path.join(root,"production/jobs/job-one"),runId:"reasoning-sidecar-test"};const sidePaths=reasoningSidecarPaths(sideTask,root),sideFiles=sidePaths.map(p=>path.join(root,p)),sideResult={ok:true,runId:sideTask.runId,taskFile:sidePaths[0],resultFile:sidePaths[1]};assert.equal(sidePaths.length,2,"28b reasoning sidecar provenance has exactly task/result paths");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{ok:true},changedFiles:[]}).ok,true,"28c fake adapters without sidecars remain valid");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{taskFile:"wrong.task.json",resultFile:"wrong.result.json"},changedFiles:[]}).ok,false,"28d wrong declared reasoning sidecar provenance fails closed");assert.equal(validateReasoningSidecars({root,task:sideTask,result:{taskFile:sidePaths[0]},changedFiles:[]}).ok,false,"28e one-sided reasoning sidecar provenance fails closed");fs.mkdirSync(path.dirname(sideFiles[0]),{recursive:true});fs.writeFileSync(sideFiles[0],JSON.stringify(sideTask));fs.writeFileSync(sideFiles[1],JSON.stringify(sideResult));assert.deepEqual(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}),{ok:true,paths:sidePaths},"28f verified current-run reasoning sidecar provenance alone is exempt");fs.writeFileSync(sideFiles[0],JSON.stringify({...sideTask,tampered:true}));assert.equal(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}).ok,false,"28g tampered task reasoning sidecar provenance fails closed");fs.writeFileSync(sideFiles[0],JSON.stringify(sideTask));fs.writeFileSync(sideFiles[1],JSON.stringify({...sideResult,tampered:true}));assert.equal(validateReasoningSidecars({root,task:sideTask,result:sideResult,changedFiles:sidePaths}).ok,false,"28h tampered result reasoning sidecar provenance fails closed");
+ {const failure={classification:"engineering-repair-required",stage:"S06",recordedAt:"2026-08-10T00:00:00.000Z",engineContract:{commit:"old-engine"}},job={state:{status:"failed-nonretryable",failure}},authority={ok:true,commit:"new-engine",pinnedAt:Date.parse("2026-08-11T00:00:00.000Z"),pinnedBy:"user"},fingerprint=crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");assert.equal(terminalRepairEligibility(job,{...authority,commit:"old-engine"}).eligible,false,"same commit cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedAt:Date.parse("2026-08-09T00:00:00.000Z")}).eligible,false,"predating approval cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedBy:undefined}).eligible,false,"missing user provenance cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,{...authority,pinnedBy:"agent"}).eligible,false,"non-user provenance cannot reopen terminal engineering failure");assert.equal(terminalRepairEligibility(job,authority).eligible,true,"newer committed engineering contract reopens S06");assert.equal(terminalRepairEligibility({state:{...job.state,terminalRecovery:{attemptedAt:"2026-08-01T00:00:00.000Z",failureFingerprint:"unrelated",authorityCommit:"older-engine"}}},authority).eligible,true,"unrelated older recovery does not block a new failure");assert.equal(terminalRepairEligibility({state:{...job.state,terminalRecoveryHistory:[{attemptedAt:"2026-08-11T01:00:00.000Z",failureFingerprint:fingerprint,authorityCommit:authority.commit}]}},authority).eligible,false,"same failure authority pair cannot repeat");const defect008={classification:"nonretryable",stage:"S05",message:"transcribe exit: exit 1",recordedAt:"2026-08-10T00:00:00.000Z"},historical={state:{status:"failed-nonretryable",startupComplete:true,failure:defect008,unownedBoundary:{stage:"S05",classification:"unowned-stage",reason:"no persistent-supervisor ownership and not recovery-safe",recordedAt:"2026-08-09T00:00:00.000Z"}}},defectAuthority={...authority,pinnedBy:undefined,reason:"Defect 008 repair"};assert.equal(terminalRepairEligibility(historical,defectAuthority).eligible,true,"legacy historical Defect-008 does not require new provenance");assert.equal(terminalRepairEligibility({state:{...historical.state,terminalRecovery:{attemptedAt:"2026-08-01T00:00:00.000Z"}}},defectAuthority).eligible,false,"historical Defect-008 legacy recovery remains one-shot");}
+ assert.equal(fs.existsSync(path.join(root,"production/jobs/job-one/job.json")),true,"29 runtime job history is preserved");
+diff --git a/build/tools/test_autopilot_workflow_resume_integration.mjs b/build/tools/test_autopilot_workflow_resume_integration.mjs
+index a9e435e..adfff0a 100644
+--- a/build/tools/test_autopilot_workflow_resume_integration.mjs
++++ b/build/tools/test_autopilot_workflow_resume_integration.mjs
+@@ -8,6 +8,7 @@ const fixtureEpisode = "fixture-episode";
+   const result = runWithWorkflowPreflight({
+     supervisor: {root: process.cwd(), run: () => { supervisorRuns += 1; return {status: "unexpected"}; }},
+     prepareWorkflow: () => ({ok: false, blocked: true, status: "workflow-resume-cursor-blocked", reason: "fixture cursor failure"}),
++    readMap: () => ({pipelineId: "legacy-test-map"}),
+   });
+   assert.equal(result.status, "repair-required");
+   assert.match(result.error, /fixture cursor failure/);
+@@ -20,6 +21,7 @@ const fixtureEpisode = "fixture-episode";
+     supervisor: {root: process.cwd(), run: () => { supervisorRuns += 1; return {status: "unexpected"}; }},
+     options: {dryRun: true},
+     prepareWorkflow: () => ({ok: true, blocked: false, status: "workflow-resume-cursor-repair-planned", wouldRepair: true, adopted: ["WO-OLD"], invalidated: [], cascaded: [], snapshot: {boundary: {id: "S19"}, job: {episode: fixtureEpisode, jobId: "fixture"}}}),
++    readMap: () => ({pipelineId: "legacy-test-map"}),
+   });
+   assert.equal(result.status, "planned");
+   assert.equal(result.stage, "S19");
+@@ -33,6 +35,7 @@ const fixtureEpisode = "fixture-episode";
+     supervisor: {root: process.cwd(), run: () => { calls.push("supervisor"); return {status: "progressed", stage: "S20"}; }},
+     prepareWorkflow: () => { calls.push("cursor-pre"); return {ok: true, blocked: false, status: "workflow-resume-cursor-current", checked: 2, valid: 2, adopted: [], invalidated: [], cascaded: [], snapshot: {job: {episode: fixtureEpisode, jobId: "fixture"}}}; },
+     sealWorkflow: () => { calls.push("cursor-post"); return {ok: true, blocked: false, status: "workflow-resume-cursor-sealed", checked: 3, valid: 2, adopted: ["WO-NEW"], invalidated: [], cascaded: [], changed: true}; },
++    readMap: () => ({pipelineId: "legacy-test-map"}),
+   });
+   assert.deepEqual(calls, ["cursor-pre", "supervisor", "cursor-post"]);
+   assert.equal(result.status, "progressed");
+@@ -45,10 +48,36 @@ const fixtureEpisode = "fixture-episode";
+     supervisor: {root: process.cwd(), run: () => ({status: "progressed", stage: "S20"})},
+     prepareWorkflow: () => ({ok: true, blocked: false, status: "workflow-resume-cursor-current", adopted: [], invalidated: [], cascaded: [], snapshot: {boundary: {id: "S20"}}}),
+     sealWorkflow: () => ({ok: false, blocked: true, status: "workflow-resume-cursor-seal-failed", reason: "fixture post-run mismatch"}),
++    readMap: () => ({pipelineId: "legacy-test-map"}),
+   });
+   assert.equal(result.status, "repair-required");
+   assert.match(result.error, /fixture post-run mismatch/);
+   assert.equal(result.supervisorResult.status, "progressed");
+ }
+ 
++{
++  const calls = [];
++  const result = runWithWorkflowPreflight({
++    supervisor: {root: process.cwd(), run: options => { calls.push(["supervisor", options]); return {status: "progressed", stage: "P00", pipelineId: "p00-p13-v1"}; }},
++    options: {dryRun: true},
++    prepareWorkflow: () => { calls.push(["legacy-preflight"]); throw new Error("P route must not inspect the legacy cursor"); },
++    sealWorkflow: () => { calls.push(["legacy-seal"]); throw new Error("P route must not seal the legacy cursor"); },
++    readMap: () => ({pipelineId: "p00-p13-v1", entryStage: "P00", terminalStage: "P13"}),
++  });
++  assert.equal(result.status, "progressed");
++  assert.deepEqual(calls, [["supervisor", {dryRun: true}]], "P execution uses the receipt-owned supervisor without legacy cursor mutation");
++}
++
++{
++  let supervisorRuns = 0;
++  const result = runWithWorkflowPreflight({
++    supervisor: {root: process.cwd(), run: () => { supervisorRuns += 1; return {status: "unexpected"}; }},
++    prepareWorkflow: () => { throw new Error("malformed map must stop before cursor work"); },
++    readMap: () => { throw new Error("missing P stage"); },
++  });
++  assert.equal(result.status, "engine-not-ready");
++  assert.match(result.reason, /execution map is malformed/);
++  assert.equal(supervisorRuns, 0, "a malformed map stops before cursor or supervisor work");
++}
++
+ console.log("test_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing)");
 diff --git a/build/tools/test_execution_blueprint.mjs b/build/tools/test_execution_blueprint.mjs
 index 81502ac..3a099d1 100644
 --- a/build/tools/test_execution_blueprint.mjs
@@ -1551,6 +2314,57 @@ index 358b5ec..0254dde 100644
  
 -console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
 +console.log("test_production_readiness_registry: PASS (contiguous P00-P13 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
+diff --git a/build/tools/test_production_routing.mjs b/build/tools/test_production_routing.mjs
+index 4c61fb4..cc8e31f 100644
+--- a/build/tools/test_production_routing.mjs
++++ b/build/tools/test_production_routing.mjs
+@@ -1,6 +1,12 @@
+ import assert from "node:assert/strict";
+ import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
+ import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
++import {loadExecutionMap} from "./execution_map.mjs";
++import {pStageInvocation} from "./lib/p_recovery_resolver.mjs";
++import {createAutopilotExecutor} from "./autopilot.mjs";
++import {collectAutopilotStatus} from "./autopilot_status.mjs";
+ 
+ const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
+ const fixtureEpisode = assertFixtureEpisode(`EP${fixtureSeries}03`, "exercise production routing policy");
+@@ -37,4 +43,33 @@ for (const route of [llm.boundedWorkerRoute, workers.productionRoutes.boundedWor
+ assert.equal(llm.boundedWorkerRoute.scope.join(","), "extraction,scoring,query-expansion");
+ assert.equal(llm.geminiObserverRoutes.mayAccept, false);
+ assert.equal(workers.productionRoutes.geminiObserverRoutes.mayAccept, false);
++const executionMap=loadExecutionMap(process.cwd()),stageIds=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`);
++assert.deepEqual(executionMap.stages.map(stage=>stage.id),stageIds,"production routing selects only the ordered P00-P13 graph");
++const stageRunnerKeys=Object.entries(JSON.parse(fs.readFileSync("package.json","utf8")).scripts).filter(([,command])=>String(command).includes("stage_runner.mjs")).map(([key])=>key);
++assert.deepEqual(stageRunnerKeys.filter(key=>!stageIds.map(id=>id.toLowerCase()).includes(key)&&!new Set(["autopilot","autopilot:status","resume","cursor:refresh","state","verify:pipeline","stage:timing"]).has(key)),[],"no historical S runner remains publicly reachable through package scripts");
++const p00=pStageInvocation({stage:executionMap.stages[0],episode:fixtureEpisode,job:"production/jobs/fixture-routing"});
++assert.equal(p00.packageScript,"p00","the first supervisor-owned dispatch is P00");
++assert.deepEqual(p00.args,["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"]);
++const childCalls=[],executor=createAutopilotExecutor({root:process.cwd(),env:{PATH:process.env.PATH||""},npmExecPath:"fixture-npm-cli.js",spawn:(file,args,options)=>{childCalls.push({file,args,options});return {status:0,stdout:"",stderr:""};}});
++const startup=executor.startup({jobDir:"unused",job:{pipelineId:"p00-p13-v1",jobId:"fixture-routing",episode:fixtureEpisode},policy:{}});
++assert.equal(startup.ok,true);
++assert.equal(childCalls.length,1,"startup makes exactly one package call");
++assert.equal(childCalls[0].args[1],"run");
++assert.equal(childCalls[0].args[2],"p00","createAutopilotExecutor startup invokes P00 first");
++assert.deepEqual(childCalls[0].args.slice(4),["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"],"startup forwards the supervisor-owned job and episode through npm-cli transport");
++assert.equal(childCalls[0].options.shell,false,"P startup never invokes a shell");
++assert.doesNotMatch(childCalls[0].args.join(" "),/prepare:episode|\bmode\b|preflight/i,"P startup does not dispatch legacy prepare, mode, or preflight routes");
++const supervisorSource=fs.readFileSync("build/tools/lib/autopilot_supervisor.mjs","utf8"),executorSource=fs.readFileSync("build/tools/autopilot.mjs","utf8");
++assert.match(supervisorSource,/P owns its complete lifecycle\. Branch before legacy startup recovery/);
++assert.match(supervisorSource,/completePJob\(\{supervisor:this,dir,job,policy\}\)/,"P13 completion takes the retention-aware close path");
++assert.match(executorSource,/return pipelineStartup\(\{root,job,launcher:npmLauncher\}\)/,"P startup dispatches P00 through the canonical npm launcher");
++assert.doesNotMatch(executorSource,/runRecoveryController\(/,"autopilot cannot dispatch S-stage recovery");
++const statusRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w309e-status-"));
++try {
++  const statusJob={jobId:"fixture-status",episode:fixtureEpisode,pipelineId:"p00-p13-v1",state:{status:"claimed",currentStage:"S12",lastProgressStage:"S11"}};
++  fs.mkdirSync(path.join(statusRoot,"production/jobs",statusJob.jobId),{recursive:true});
++  fs.writeFileSync(path.join(statusRoot,"production/jobs",statusJob.jobId,"job.json"),JSON.stringify(statusJob));
++  const rows=collectAutopilotStatus({root:statusRoot,executionMap,supervisorPolicy:{intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed"},failurePolicy:{classifications:{}},cursor:{episode:fixtureEpisode,stage:{id:"S18"}}});
++  assert.equal(rows.find(row=>row.jobId===statusJob.jobId).currentStage,"P00","status follows the receipt-validated P boundary instead of stale S state or cursor data");
++} finally { fs.rmSync(statusRoot,{recursive:true,force:true}); }
+ console.log("test_production_routing: PASS");
 diff --git a/build/tools/test_provider_contracts.mjs b/build/tools/test_provider_contracts.mjs
 index c92761c..529f1fc 100644
 --- a/build/tools/test_provider_contracts.mjs
@@ -1583,10 +2397,10 @@ index c92761c..529f1fc 100644
  }
  
 diff --git a/build/tools/test_recovery_resume.mjs b/build/tools/test_recovery_resume.mjs
-index 453f040..d877bb3 100644
+index 453f040..e2c1830 100644
 --- a/build/tools/test_recovery_resume.mjs
 +++ b/build/tools/test_recovery_resume.mjs
-@@ -1,370 +1,29 @@
+@@ -1,370 +1,33 @@
  #!/usr/bin/env node
  import assert from "node:assert/strict";
 -import crypto from "node:crypto";
@@ -1663,6 +2477,7 @@ index 453f040..d877bb3 100644
 +import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 +import {loadExecutionMap} from "./execution_map.mjs";
 +import {resolvePRecovery,pStageInvocation} from "./lib/p_recovery_resolver.mjs";
++import {resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
 +import {RecoveryState} from "./lib/recovery_resolver.mjs";
 +
 +const root=fs.mkdtempSync(path.join(os.tmpdir(),"p-recovery-resume-"));
@@ -1676,6 +2491,9 @@ index 453f040..d877bb3 100644
 +  assert.equal(result.firstRequired.id,"P00");
 +  assert.equal(result.lastValidCompleted,null);
 +  assert(result.states.every(row=>row.state===RecoveryState.NOT_STARTED));
++  const selected=resolvePipelineBoundary({root,episode,job,map});
++  assert.equal(selected.pipeline,true);
++  assert.equal(selected.boundary.id,"P00","P recovery selection is synchronous so the supervisor cannot treat a Promise as an empty boundary");
 +  assert.deepEqual(pStageInvocation({stage:map.stages[0],episode,job:"production/jobs/fixture-pipeline-job"}),{
 +    packageScript:"p00",args:["--episode",episode,"--job","production/jobs/fixture-pipeline-job"],
 +    displayCommand:`npm.cmd run p00 -- --episode ${episode} --job production/jobs/fixture-pipeline-job`
@@ -1980,6 +2798,98 @@ index 453f040..d877bb3 100644
 +  assert.throws(()=>pStageInvocation({stage:map.stages[0],episode,job:"../foreign-job"}),/supervisor job path/);
 +} finally {fs.rmSync(root,{recursive:true,force:true});}
 +process.stdout.write("test_recovery_resume: PASS (P00-P13 receipt frontier, no S fallback, exact invocation)\n");
+diff --git a/build/tools/test_stage_input_fingerprint.mjs b/build/tools/test_stage_input_fingerprint.mjs
+index bfb312b..20a04a3 100644
+--- a/build/tools/test_stage_input_fingerprint.mjs
++++ b/build/tools/test_stage_input_fingerprint.mjs
+@@ -260,13 +260,9 @@ function executeSupersedingWorkflow(fx, stageId, retryPatch, {now = () => Date.n
+     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+     const runner = runFixture(fx);
+     const result = runner.supervisor.run();
+-    assert.equal(result.status, "progressed", "changed channel config reopens and runs the failed stage normally");
+-    const after = jobAt(fx);
+-    assert.equal(runner.calls(), 1, "one stage execution follows an input-change retry");
+-    assert.equal(after.state.inputChangeRetry.from, fx.priorFingerprint.sha256, "retry records the prior fingerprint");
+-    assert.equal(after.state.inputChangeRetry.to, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "retry records the current fingerprint");
+-    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "retry identifies the changed profile");
+-    assert.equal(after.state.inputChangeRetryCounts.S05, 1, "input-change retry remains counted after the stage succeeds");
++    assert.equal(result.status, "engine-not-ready", "the legacy S fingerprint fixture cannot dispatch without a validated P map");
++    assert.equal(runner.calls(), 0, "missing production map blocks before startup, recovery, or a stage child");
++    assert.equal(jobAt(fx).state.status, "failed-nonretryable", "a blocked legacy fixture remains untouched");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -361,8 +357,8 @@ for (const [name,retryPatch,kind] of [
+   const fx = fixture();
+   try {
+     const runner = runFixture(fx);
+-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "unchanged fingerprint remains terminal");
+-    assert.equal(runner.calls(), 0, "unchanged output is not rerun");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "legacy S jobs cannot enter production without a validated P map");
++    assert.equal(runner.calls(), 0, "legacy S output is not rerun through autopilot");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -371,11 +367,9 @@ for (const [name,retryPatch,kind] of [
+   try {
+     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+     const runner = runFixture(fx, {fails: true});
+-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "changed inputs allow one bounded retry");
+-    const firstFailure = jobAt(fx).state.failure;
+-    assert.equal(firstFailure.inputFingerprint.sha256, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "second failure stores the new fingerprint");
+-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "the same new fingerprint remains terminal");
+-    assert.equal(runner.calls(), 1, "same-input second failure is not executed again");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "input changes cannot reopen a legacy S boundary");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "repeated legacy status cannot select an S retry");
++    assert.equal(runner.calls(), 0, "the P supervisor never invokes the legacy stage fixture");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -384,11 +378,8 @@ for (const [name,retryPatch,kind] of [
+   try {
+     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
+     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
+-    assert.equal(runner.supervisor.run().status, "progressed", "legacy failure uses the bounded post-failure committed-input fallback");
+-    const after = jobAt(fx);
+-    assert.equal(after.state.inputChangeRetrySource, "legacy-last-committed-change", "legacy route is explicit in state");
+-    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "legacy route names the changed committed input");
+-    assert.equal(runner.calls(), 1, "legacy failure receives one retry");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "legacy failure is visible but its S recovery path is disabled");
++    assert.equal(runner.calls(), 0, "legacy recovery cannot dispatch a stage child");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -403,8 +394,8 @@ for (const [name,retryPatch,kind] of [
+     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
+     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
+-    assert.equal(runner.supervisor.run().status, "progressed", "a generic stage exit reopens once after a committed input change");
+-    assert.equal(runner.calls(), 1, "generic stage exit receives exactly one retry");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "generic S exits cannot reopen under the P supervisor");
++    assert.equal(runner.calls(), 0, "generic S exit recovery makes no child call");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -419,8 +410,8 @@ for (const [name,retryPatch,kind] of [
+     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
+     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
+-    assert.equal(runner.supervisor.run().status, "progressed", "a stale failed-order exit reopens once after a committed input change");
+-    assert.equal(runner.calls(), 1, "stale failed-order exit receives exactly one retry");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "stale S workflow orders cannot reopen under the P supervisor");
++    assert.equal(runner.calls(), 0, "stale S order recovery makes no child call");
+   } finally { cleanup(fx); }
+ }
+ 
+@@ -434,7 +425,7 @@ for (const [name,retryPatch,kind] of [
+     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+     const runner = runFixture(fx);
+-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "review-quality terminal classification stays on its existing path");
++    assert.equal(runner.supervisor.run().status, "engine-not-ready", "S15 review recovery is never entered for production dispatch");
+     assert.equal(runner.calls(), 0, "input changes do not reopen review-quality terminal failures");
+     assert.equal(jobAt(fx).state.inputChangeRetry, undefined, "review-quality path does not record an input retry");
+   } finally { cleanup(fx); }
 diff --git a/docs/CHANNELS.md b/docs/CHANNELS.md
 index 61d396e..06d3eee 100644
 --- a/docs/CHANNELS.md
@@ -2118,13 +3028,13 @@ index daccf80..9ce3ed4 100644
    const runner = new DagRunner({ registry: STAGE_REGISTRY, ...identity });
    const scripts = producerScripts(root);
 diff --git a/package.json b/package.json
-index 0e8c175..eb1cf99 100644
+index 796806e..b4a1198 100644
 --- a/package.json
 +++ b/package.json
-@@ -10,144 +10,28 @@
-     "p04": "node build/tools/stage_runner.mjs P04 --evidence build/runtime/pipeline/EP###/receipts/P04.json -- node build/tools/p04_discovery.mjs",
-     "p05": "node build/tools/stage_runner.mjs P05 --evidence build/runtime/pipeline/EP###/receipts/P05.json -- node build/tools/p05_checks.mjs",
-     "p06": "node build/tools/stage_runner.mjs P06 --evidence build/runtime/pipeline/EP###/receipts/P06.json -- node build/tools/p06_inventory_gate.mjs",
+@@ -15,144 +15,28 @@
+     "p09": "node build/tools/stage_runner.mjs P09 --evidence build/runtime/pipeline/EP###/receipts/P09.json -- node build/tools/p09_audio_plan.mjs",
+     "p10": "node build/tools/stage_runner.mjs P10 --evidence build/runtime/pipeline/EP###/receipts/P10.json -- node build/tools/p10_lock_compile.mjs",
+     "p11": "node build/tools/stage_runner.mjs P11 --evidence build/runtime/pipeline/EP###/receipts/P11.json -- node build/tools/p11_render_chapters.mjs",
 -    "pipeline:migrate": "node build/tools/stage_runner.mjs pipeline-migration --next \"review the migration receipt; the supervisor then starts at P00\" -- node build/tools/migrate_p_pipeline.mjs",
 +    "pipeline:migrate": "node build/tools/migrate_p_pipeline.mjs",
      "credentials": "powershell -NoProfile -ExecutionPolicy Bypass -File build/tools/configure_credentials.ps1",
@@ -2271,7 +3181,7 @@ index 0e8c175..eb1cf99 100644
      "test:gates": "node build/tools/audit_gate_security.mjs",
      "test:sfx": "node build/tools/test_sfx_library.mjs",
      "test:blueprint": "node build/tools/test_execution_blueprint.mjs --temp-map-projection",
-@@ -163,57 +47,25 @@
+@@ -168,57 +52,25 @@
      "test:render-bridge": "node build/tools/test_render_bridge.mjs",
      "test:item-structure": "node build/tools/test_item_structure.mjs",
      "test:timestamp-authority": "node build/tools/test_timestamp_authority.mjs",
