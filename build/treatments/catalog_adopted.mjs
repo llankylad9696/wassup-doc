@@ -111,6 +111,13 @@ function validate(params, input = {}, id = "") {
     }
     if (id === "rack-focus" && (!Array.isArray(params.focusPlanes) || params.focusPlanes.length !== 2 || params.focusPlanes.some(row => !text(row?.label) || row.sourceId !== params.source?.sourceId))) errors.push("rack-focus requires two focus-plane labels bound to the reviewed image source");
     if (id === "camera-dolly-zoom" && !(params.heroMoment === true || input?.beat?.heroMoment === true)) errors.push("camera-dolly-zoom is restricted to an explicitly approved hero moment");
+    if (id === "camera-dolly-zoom") {
+      targetErrors(params.target, errors);
+      if (params.target && ["x", "y", "w", "h"].every(key => number(params.target[key]))) {
+        const margin = params.frameMarginFraction ?? 0.1;
+        if (params.target.w > 1 - margin * 2 || params.target.h > 1 - margin * 2) errors.push("camera-dolly-zoom subject bbox must fit inside the requested object margin before motion");
+      }
+    }
   }
   if (DATA_TREATMENTS.has(id)) {
     if (id !== "before-after-wipe") errors.push(...validateDataTreatmentParams(id, params).errors);
@@ -297,7 +304,26 @@ function cameraScales(id, params = {}) {
   const near = 1.02;
   const far = near + (id === "camera-dolly-zoom" ? 0.32 : 0.08) * amplitude;
   const pullBack = id === "pull-back-reveal" || id === "parallax-unzoom";
-  return { from: pullBack ? far : near, to: pullBack ? near : far, amplitude };
+  let from = pullBack ? far : near;
+  let to = pullBack ? near : far;
+  if (id === "camera-dolly-zoom") {
+    const margin = params.frameMarginFraction ?? 0.1;
+    const maxScale = (1 - margin * 2) / Math.max(params.target.w, params.target.h);
+    from = Math.min(from, maxScale);
+    to = Math.min(to, maxScale);
+    const foreground = Math.min(1.02, maxScale);
+    return { from, to, foregroundFrom: foreground, foregroundTo: foreground, maxScale, amplitude };
+  }
+  return { from, to, amplitude };
+}
+
+function dollyZoomOffset(target, scale, width, height) {
+  const centerX = target.x + target.w / 2;
+  const centerY = target.y + target.h / 2;
+  return {
+    x: (0.5 - centerX) * width * scale,
+    y: (0.5 - centerY) * height * scale,
+  };
 }
 
 function renderFor(id, input = {}) {
@@ -322,10 +348,18 @@ function renderFor(id, input = {}) {
   const motion = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.02,x:0,y:0" : "scale:1.12,x:0,y:0" : TRANSITIONS.has(id) ? "x:0" : "opacity:1";
   const from = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.12,x:0,y:0" : "scale:1.02,x:0,y:0" : TRANSITIONS.has(id) ? "x:-1200" : "opacity:0";
   const camera = CAMERA_TREATMENTS.has(id) ? cameraScales(id, params) : null;
+  const cameraWidth = Number(input.canvas?.width || look.canvas?.width) || 1920;
+  const cameraHeight = Number(input.canvas?.height || look.canvas?.height) || 1080;
+  const dollyFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.from, cameraWidth, cameraHeight) : null;
+  const dollyTo = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.to, cameraWidth, cameraHeight) : null;
+  const dollyForegroundFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundFrom, cameraWidth, cameraHeight) : null;
+  const dollyForegroundTo = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundTo, cameraWidth, cameraHeight) : null;
   const cameraTimeline = CAMERA_TREATMENTS.has(id) ? id === "rack-focus"
     ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : id === "parallax-zoom" || id === "parallax-unzoom" || id === "camera-rig-depth-stack" || id === "camera-dolly-zoom"
-      ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${(id === "parallax-unzoom" ? camera.from + .08 : camera.from).toFixed(4)}},{scale:${(id === "camera-dolly-zoom" ? 1.02 : id === "parallax-unzoom" ? camera.to : camera.to + .08).toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+      ? id === "camera-dolly-zoom"
+        ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)},x:${dollyFrom.x.toFixed(2)},y:${dollyFrom.y.toFixed(2)}},{scale:${camera.to.toFixed(4)},x:${dollyTo.x.toFixed(2)},y:${dollyTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${camera.foregroundFrom.toFixed(4)},x:${dollyForegroundFrom.x.toFixed(2)},y:${dollyForegroundFrom.y.toFixed(2)}},{scale:${camera.foregroundTo.toFixed(4)},x:${dollyForegroundTo.x.toFixed(2)},y:${dollyForegroundTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+        : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${(id === "parallax-unzoom" ? camera.from + .08 : camera.from).toFixed(4)}},{scale:${id === "parallax-unzoom" ? camera.to.toFixed(4) : (camera.to + .08).toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
       : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : "";
   const timeline = id === "fade-through"

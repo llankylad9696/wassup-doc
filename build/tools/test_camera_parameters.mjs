@@ -43,7 +43,7 @@ for (const id of ids) {
   assert.equal(treatment.paramsSchema.properties.frameMarginFraction.minimum, 0.08);
   const source = { sourceId: "SYNTH-W278-CAMERA", citation: "Synthetic source image for camera fixture.", sha256: hash };
   const params = {
-    source, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: 0.1,
+    source, target: { x: 0.36, y: 0.28, w: 0.28, h: 0.38 }, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: 0.1,
     ...(depthIds.has(id) ? {
       depthMap: { file: "fixture/depth.png", sha256: hash, maskConfidence: 0.96 },
       foregroundFile: "fixture/foreground.png", foregroundSha256: hash,
@@ -61,6 +61,28 @@ for (const id of ids) {
   const baseline = renderer.render({ params, media: input.media, beat: input.beat });
   const adjusted = renderer.render({ params: { ...params, cameraFovDegrees: 20, frameMarginFraction: 0.08 }, media: input.media, beat: input.beat });
   assert.notEqual(adjusted.timeline, baseline.timeline, `${id} applies the declared camera parameters to its motion`);
+  if (id === "camera-dolly-zoom") {
+    const noSubjectBounds = { ...params };
+    delete noSubjectBounds.target;
+    assert.equal(validateCatalogAdoptedParams(id, noSubjectBounds, input).valid, false, "dolly zoom requires a source-bound subject bbox");
+    assert.equal(validateCatalogAdoptedParams(id, { ...params, target: { x: 0.1, y: 0.1, w: 0.9, h: 0.2 } }, input).valid, false, "dolly zoom rejects a subject bbox that cannot fit its safe margin");
+    const photoTweens = [...baseline.timeline.matchAll(/\.catalog-photo',\{scale:([\d.]+),x:([\d.-]+),y:([\d.-]+)\},\{scale:([\d.]+),x:([\d.-]+),y:([\d.-]+)/g)];
+    assert.equal(photoTweens.length, 1, "dolly zoom emits one bounded photo camera path");
+    const maxScale = (1 - 2 * params.frameMarginFraction) / Math.max(params.target.w, params.target.h);
+    for (const tween of photoTweens) {
+      for (const index of [1, 4]) assert.ok(Number(tween[index]) <= maxScale + 1e-6, "both path endpoints stay below the subject-bbox scale limit");
+      assert.ok(Number.isFinite(Number(tween[2])) && Number.isFinite(Number(tween[3])) && Number.isFinite(Number(tween[5])) && Number.isFinite(Number(tween[6])), "camera path offsets remain finite");
+      for (const [scaleIndex, xIndex, yIndex] of [[1, 2, 3], [4, 5, 6]]) {
+        const scale = Number(tween[scaleIndex]);
+        const left = 0.5 + (params.target.x - 0.5) * scale + Number(tween[xIndex]) / 1920;
+        const top = 0.5 + (params.target.y - 0.5) * scale + Number(tween[yIndex]) / 1080;
+        const right = left + params.target.w * scale;
+        const bottom = top + params.target.h * scale;
+        assert.ok(left >= params.frameMarginFraction - 1e-6 && top >= params.frameMarginFraction - 1e-6, "both path endpoints keep the subject inside the top and left safe margins");
+        assert.ok(right <= 1 - params.frameMarginFraction + 1e-6 && bottom <= 1 - params.frameMarginFraction + 1e-6, "both path endpoints keep the subject inside the bottom and right safe margins");
+      }
+    }
+  }
 }
 
 console.log("CAMERA PARAMETERS PASS: radius, progress, angle, FOV, margins, disclosure, and catalog camera render bounds verified");
