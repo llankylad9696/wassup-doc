@@ -1,0 +1,41 @@
+Kind: implementation
+Worker: gpt-6-luna
+Design: plan/orders/W270/SCHEMATICS/W309E.astra.md
+
+Implement order W309E exactly as specified by the Astra schematic plan/orders/W270/SCHEMATICS/W309E.astra.md and the shared contract index plan/orders/W270/SCHEMATICS/INDEX.md
+(read both from this worktree; the schematic and index override older specs in plan/orders/W309E/*.astra.md).
+Luna makes no design decisions. Interfaces, names, schemas, files and behaviour come from the schematic/index.
+Internal details the schematic does not mention (helper structure, local variable names, code layout) follow
+existing repo conventions; that is implementation, not design. Stop and report ONLY for a real contradiction or
+a missing interface/behaviour decision. If this worktree already holds draft changes, apply the schematic Draft
+disposition (keep/fix/redo). Run the schematic acceptance commands directly. Child-process suites fail with spawn
+EPERM here; the director runs them. Do not commit. End the report with `W309E-READY-TO-SHIP: yes|no`.
+Repo governance (failed W305/W285 before): every NEW build/config/*.json and every new test named by a package
+script must be registered in exactly one tier in build/tools/lib/gate_integrity.mjs, and every new config file needs
+a configCoverage entry plus a config-governance-<name> rule in build/config/rule_registry.json (copy the shape of
+config-governance-supervisor-side-lane; its validator enforcement must point at the module that reads the file).
+Tests must use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs), never a literal EP### id.
+
+## Failures from the director run (fix these)
+auto_tier_targets: added 0
+[0] build/tools/test_acceptance_matrix.mjs :: test_acceptance_matrix: PASS 
+[0] build/tools/test_alignment_gate.mjs :: test_alignment_gate: PASS (P02 receipt boundary, P03-P12 timing gate, and legacy-stage refusal) 
+[1] build/tools/test_architecture_regressions.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[1] build/tools/test_autopilot_supervisor.mjs :: {const calls=[];const adapter=createReasoningAdapter({root,env:{PATH:process.env.PATH||"",PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher:()=>({found:true,runnable:true,executable:"fixture-codex",prefixArgs:[]}),spawn:(_file,args)=>{calls.push(args);return {status:0,stdout:"",stderr:""};}});const task={jobDir:path.join(root,"production/jobs/job-one"),runId:"live-search-test",model:{model:"fixture"},webSearch:"live"};assert.equal(adapter.run(task).ok,true,"30b injected reasoning adapter succeeds");assert.equal(calls[0][0],"--search","30c live webSearch adds global search before exec");call
+[0] build/tools/test_autopilot_workflow_resume_integration.mjs :: test_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing) 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] build/tools/test_gate_evidence.mjs :: gate evidence content-addressing and migration passed 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
+[0] build/tools/test_production_routing.mjs :: test_production_routing: PASS 
+[0] build/tools/test_recovery_resume.mjs :: test_recovery_resume: PASS (P00-P13 receipt frontier, no S fallback, exact invocation) 
+[0] build/tools/test_stage_input_fingerprint.mjs :: test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and distinct retry limits) 
+[0] build/tools/test_stage_timing.mjs :: test_stage_timing: PASS (heartbeat retention, per-episode bound, attempts, failures, sinks, budgets) 
+[0] build/tools/test_zero_touch_delivery.mjs :: test_zero_touch_delivery: PASS (synthetic S26-S30 profile, QA, upload-master, and integrity coverage) 
+[1] build/tools/test_architecture_regressions.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[1] build/tools/test_rule_registry.mjs ::   expected: true,   operator: '==',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
+
+## Original order (context)
+Title: map, supervisor, gates and integrated proof
+Source: plan/orders/W270/SCHEMATICS/W309.v2.astra.md section 7 W309D-IMPLEMENT
