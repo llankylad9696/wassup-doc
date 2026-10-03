@@ -4,6 +4,11 @@
 # only when the test runner proves their current input identity.
 set -uo pipefail
 root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; root="$(cd "$root" && pwd)"; cd "$root"
+# Preship runs `npm ci`, which deletes node_modules. In the main checkout that node_modules is shared by running
+# renders and by every lane worktree (junction), and a 2026-10-03 run there wiped it mid-render. Linked worktrees only.
+if [ "$(git rev-parse --git-dir)" = "$(git rev-parse --git-common-dir)" ]; then
+  echo "preship: refusing to run in the main checkout; ship_release.sh runs it in its release worktree" >&2; exit 64
+fi
 base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')}"
 [ -n "$base" ] || { echo "preship: no prior release found; using HEAD as the comparison base"; base=HEAD; }
 node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
