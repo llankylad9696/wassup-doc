@@ -10,8 +10,9 @@ import {
   sfxGenerationContractSha256,
   validateSfxGenerationManifest,
 } from "./lib/sfx_generation_manifest.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-generation-manifest-"));
+const root = makeTestTempDir("sfx-generation-manifest-");
 const episode = "EP907";
 const planSha256 = "b".repeat(64);
 const cues = [
@@ -49,5 +50,5 @@ const drift = validateSfxGenerationManifest({root, manifest: drifted, episode, p
 assert.equal(drift.ok, false);
 assert(drift.errors.some(row => /hash changed/.test(row)));
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("sfx generation manifest: PASS");

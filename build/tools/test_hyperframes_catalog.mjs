@@ -15,8 +15,9 @@ import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrap
 import {materializeGenericCatalogEmission, verifyGenericCatalogChapter, verifyMaterializedGenericCatalogEmission} from "./lib/generic_catalog_emission.mjs";
 import {bindAuthoredCatalogSelections, formatStoryboardCatalog, promptFor} from "./creative_author_bridge.mjs";
 import {checkHyperFramesRegistry, inspectHyperFramesRegistryWatch} from "./lib/hyperframes_registry_watch.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"w71-hyperframes-catalog-"));
+const root=makeTestTempDir("w71-hyperframes-catalog-");
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 const write=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:`${JSON.stringify(value,null,2)}\n`);return file;};
 const read=relative=>JSON.parse(fs.readFileSync(path.join(root,relative),"utf8"));
@@ -186,4 +187,4 @@ const run=async()=>{
   console.log("test_hyperframes_catalog: PASS (complete index, per-channel policy, generic binding/cache, fail-closed fallback, authored transitions, mocked daily registry)");
 };
 
-try{await run();}finally{fs.rmSync(root,{recursive:true,force:true});}
+try{await run();}finally{removeTempDirSafe(root);}

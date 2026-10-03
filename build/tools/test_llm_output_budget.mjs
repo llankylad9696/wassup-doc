@@ -8,6 +8,7 @@ import {resolveDispatchRoute} from "./lib/llm_client.mjs";
 import {callReviewGateway} from "./lib/openai_review_gateway.mjs";
 import {executeOpenCodeWorker} from "./lib/opencode_worker_executor.mjs";
 import {runOpenRouterShadowAnalysis} from "./lib/openrouter_shadow.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
 const source = fs.readFileSync("build/tools/lib/llm_client.mjs", "utf8");
@@ -109,7 +110,7 @@ const gatewayMissing = await callReviewGateway({
 assert.equal(gatewayMissing.ok, false);
 assert.equal(gatewayMissing.errorClass, "missing-termination");
 
-const openCodeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "llm-output-budget-opencode-"));
+const openCodeRoot = makeTestTempDir("llm-output-budget-opencode-");
 fs.mkdirSync(path.join(openCodeRoot, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(root, "build", "config", "worker_orchestration.json"), path.join(openCodeRoot, "build", "config", "worker_orchestration.json"));
 fs.writeFileSync(path.join(openCodeRoot, ".env"), "OPENCODE_API_KEY=fixture-opencode-secret\n");
@@ -129,7 +130,7 @@ try {
   assert.equal(openCode.finishReason, "stop");
   assert.equal(openCode.outputBudget.admitted, true);
 } finally {
-  fs.rmSync(openCodeRoot, {recursive: true, force: true});
+  removeTempDirSafe(openCodeRoot);
 }
 
 const media = [{mimeType: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}];

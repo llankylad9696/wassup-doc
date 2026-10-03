@@ -7,10 +7,11 @@ import {validateChapterManifest} from "./p11_render_chapters.mjs";
 import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {finalizeEpisode} from "./p13_finalize.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
 const episode = assertFixtureEpisode(`EP${fixtureSeries}05`, "exercise acceptance gates");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "acceptance-matrix-"));
+const root = makeTestTempDir("acceptance-matrix-");
 try {
   const missing = validateChapterManifest({root, episode, manifest: {episode, chapters: [{id: "chapter-a", dur: 1}]}});
   assert.equal(missing.ok, false, "missing chapter render/provenance must block closure");
@@ -41,6 +42,6 @@ try {
   assert.equal(routing.tasks["p08-gap-resolution"].onUnavailable, "PAUSE_CHECKPOINT");
   assert.equal(routing.boundedWorkerRoute.mayAccept, false);
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 console.log("test_acceptance_matrix: PASS");

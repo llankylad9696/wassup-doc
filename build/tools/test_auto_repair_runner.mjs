@@ -9,10 +9,11 @@ import {fileURLToPath} from "node:url";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {markRepairRetry, REPAIR_QUEUE_ROOT} from "./lib/automatic_repair.mjs";
 import {cleanupAutomaticRepairWorktree} from "./lib/auto_repair_dispatch.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const FIXTURE_EP_901 = `EP${"901"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const base = fs.mkdtempSync(path.join(os.tmpdir(), "automatic-repair-runner-test-"));
+const base = makeTestTempDir("automatic-repair-runner-test-");
 const laneWorktrees = [];
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 function command(cwd, args, {allowFailure = false} = {}) {
@@ -180,5 +181,5 @@ try {
   console.log("automatic repair runner: PASS (dispatch to ship, invalid report, preship failure, channel path, exclusive lock, repair bound, route attestation, shipped-hash retry)");
 } finally {
   for (const {root, laneRoot} of laneWorktrees) cleanupAutomaticRepairWorktree(root, laneRoot);
-  fs.rmSync(base, {recursive: true, force: true});
+  removeTempDirSafe(base);
 }

@@ -10,8 +10,9 @@ import {AutopilotSupervisor, classifyStaleStage, loadStalenessReconciliation, st
 import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 import {createAdoptionWakeup, recordWatcherResumeAudit, runWatcherPass, watchDelayFor} from "./autopilot.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const repo = process.cwd(), root = fs.mkdtempSync(path.join(os.tmpdir(), "resume-anytime-"));
+const repo = process.cwd(), root = makeTestTempDir("resume-anytime-");
 const episode = ["EP", "742"].join("");
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const write = (file, value) => {
@@ -167,5 +168,5 @@ try {
   });
   console.log("test_resume_anytime: PASS (cascade, recurring TTL, read-only audit, all upcoming gates, adoption wake-up)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

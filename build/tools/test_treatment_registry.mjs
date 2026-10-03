@@ -18,6 +18,7 @@ import {
   validateTreatmentRegistry,
 } from "./lib/treatment_registry.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const registry = loadTreatmentRegistry(ROOT);
@@ -102,7 +103,7 @@ assert.equal(pickTreatmentCandidates(ROOT, { intent: "route geography movement",
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).kind, "subcomposition");
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).qaProfile, "evidence-card-v1");
 
-const stagedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-registry-stage-"));
+const stagedRoot = makeTestTempDir("treatment-registry-stage-");
 try {
   const vendors = stageTreatmentVendors(ROOT, stagedRoot);
   assert.ok(vendors.assets.length >= 10);
@@ -119,7 +120,7 @@ try {
   assert.ok(fs.existsSync(path.join(stagedRoot, ...staged.assets[0].file.split("/"))));
   assert.match(staged.html, /assets\/treatments\/object-3d\//);
 } finally {
-  fs.rmSync(stagedRoot, { recursive: true, force: true });
+  removeTempDirSafe(stagedRoot);
 }
 
 const looks = [

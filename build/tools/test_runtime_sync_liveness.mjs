@@ -9,8 +9,9 @@ import {spawnSync} from "node:child_process";
 import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {readJson,renameWithRetry} from "./lib/files.mjs";
 import {globPathMatches, isRuntimeStatePath} from "./lib/engine_tree.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const FIXTURE_EP_001 = `EP${"001"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
+const dir = makeTestTempDir("runtime-sync-liveness-");
 try {
   assert.equal(ownerProcessAlive(process.pid), true, "the current process is alive");
   const bomJson = path.join(dir, "bom.json");
@@ -109,5 +110,5 @@ try {
     assert.equal(fs.existsSync(from), false, "a temp file is removed when its rename finally fails");
   }
 } finally {
-  fs.rmSync(dir, {recursive: true, force: true});
+  removeTempDirSafe(dir);
 }

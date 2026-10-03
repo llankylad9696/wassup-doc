@@ -12,8 +12,9 @@ import {
   openRouterShadowMayAuthorEvidence,
   openRouterShadowReviewerQuorumEligible,
 } from "./lib/openrouter_shadow.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "openrouter-shadow-"));
+const root = makeTestTempDir("openrouter-shadow-");
 const priorKey = process.env.OPENROUTER_API_KEY;
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const media = [{mimeType: "image/png", base64: png}];
@@ -84,5 +85,5 @@ try {
 } finally {
   if (priorKey === undefined) delete process.env.OPENROUTER_API_KEY;
   else process.env.OPENROUTER_API_KEY = priorKey;
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

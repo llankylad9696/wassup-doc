@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor, rebuildSupervisorStateProjection} from "./lib/autopilot_supervisor.mjs";
 import {readArtifactJournal} from "./lib/artifact_journal.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "supervisor-state-reference-"));
+const root = makeTestTempDir("supervisor-state-reference-");
 const jobId = "job-reference-test";
 try {
   const job = {jobId, episode: FIXTURE_RANGE_LABEL.split("-").at(-1), state: {status: "claimed"}};
@@ -39,5 +40,5 @@ try {
   assert.equal(projection.artifactJournalRef.outputManifestHash, entries[0].outputManifestHash);
   console.log("SUPERVISOR STATE REFERENCE PASS: manifest-first durable patch, hash-only journal reference, and replayed projection");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

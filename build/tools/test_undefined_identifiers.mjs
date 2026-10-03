@@ -8,6 +8,7 @@ import {sourcingKeyOf} from "./fetch_history_media.mjs";
 import {analyzeJavaScript, scanEngineSources} from "./lib/undefined_identifiers.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const FIXTURE_EPISODE_001 = ["EP", "001"].join(""); // constructed: tests never hardcode episode ids
 const legacySourcingIdentity = sourcingKeyOf({
@@ -55,7 +56,7 @@ const parameterBoundary = analyzeJavaScript("function defaults(value = bodyOnly)
 assert.deepEqual(parameterBoundary.map(({name}) => name), ["bodyOnly"],
   "function body declarations must not leak into parameter default scopes");
 
-const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "undefined-identifiers-"));
+const temporaryRoot = makeTestTempDir("undefined-identifiers-");
 try {
   fs.mkdirSync(path.join(temporaryRoot, "build/tools"), {recursive: true});
   fs.mkdirSync(path.join(temporaryRoot, "engine/nested"), {recursive: true});
@@ -70,7 +71,7 @@ try {
     {filename: "engine/nested/invalid.mjs", name: "returnName"},
   ], "director tooling modules must stay outside the engine scan");
 } finally {
-  fs.rmSync(temporaryRoot, {recursive: true, force: true});
+  removeTempDirSafe(temporaryRoot);
 }
 
 const root = process.cwd();

@@ -15,8 +15,9 @@ import {
   workConservingLaneOrder,
 } from "./lib/review_provider_pool.mjs";
 import {isS15VerifierEdgeExcluded, recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-pool-"));
+const root = makeTestTempDir("review-provider-pool-");
 fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
 fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
 fs.mkdirSync(path.join(root, "build", "analytics"), {recursive: true});
@@ -167,7 +168,7 @@ assert.equal(freeResult.authoredBy.routeProvenance.providerProjectKeyBucket, "fi
 // The lower provider boundary must re-read the child summary/candidates/artifact
 // immediately before an open-authority gateway call.  A post-seal candidate drift
 // is rejected before the injected provider is entered.
-const exactRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-boundary-"));
+const exactRoot = makeTestTempDir("review-provider-boundary-");
 fs.mkdirSync(path.join(exactRoot, "build", "runtime", "maintenance"), {recursive: true});
 const exactArtifactPath = path.join(exactRoot, "assets", "exact.jpg");
 fs.mkdirSync(path.dirname(exactArtifactPath), {recursive: true});
@@ -251,7 +252,7 @@ fs.writeFileSync(exactCandidatesPath, JSON.stringify({...exactCandidates, drifte
 const drifted = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: exactRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true}), finishReason: "stop"}; }});
 assert.equal(drifted.errorClass, "s15-review-scope-invalid");
 assert.equal(exactCalls, 1, "candidate/SHA drift is rejected before provider egress");
-fs.rmSync(exactRoot, {recursive: true, force: true});
+removeTempDirSafe(exactRoot);
 
 let health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
 assert(health.transport.successes >= 0, "transport telemetry remains typed even when the strict completion is rejected");
@@ -270,7 +271,7 @@ assert.equal(laneHealthy(loadReviewGatewayHealth(root).lanes[lanes[1].laneId]), 
 // Candidate-level semantic misses are valid negative judgements, not reviewer-lane failures.  The
 // exact unit remains retired by the S15 exclusion owner, while a different candidate on the same
 // healthy image lane remains eligible for one bounded review.
-const semanticCircuitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-semantic-circuit-"));
+const semanticCircuitRoot = makeTestTempDir("review-provider-semantic-circuit-");
 const semanticLane = {laneId: "gemini/gemini-3.5-flash-lite", gatewayId: "gemini", model: "gemini-3.5-flash-lite", actualModel: "gemini-3.5-flash-lite", qualificationFingerprint: "fixture-image-fp", contract: "s15-image-semantic-v1"};
 const semanticUnits = [
   {allocationId: "item07", candidateId: "candidate-07", sourceWorkId: "source-07", artifactHash: "a".repeat(64), reviewInputSha256: "b".repeat(64), reviewContract: "s15-image-semantic-v1"},
@@ -306,11 +307,11 @@ semanticExclusions = recordS15VerifierRejection(semanticExclusions, {identity: s
 assert.equal(semanticExclusions.entries.length, beforeRepeat, "the same exact candidate/unit cannot be reviewed again");
 assert.equal(isS15VerifierEdgeExcluded(semanticExclusions, semanticUnits[0]), true);
 assert.equal(eligibleReviewGatewayLanes(semanticCircuitRoot, {episode: "EPTEST", purpose: "candidate-review", media: [{mimeType: "video/mp4", base64: "x"}], capabilities, requireCurrentEvidence: false, transmissionAuthority: authority}).length, 0, "temporal media remains closed to image lanes");
-fs.rmSync(semanticCircuitRoot, {recursive: true, force: true});
+removeTempDirSafe(semanticCircuitRoot);
 
 // Technical/schema failures remain lane failures. Two genuine provider/contract failures still
 // open only their exact lane, preserving the existing bounded circuit budget.
-const technicalCircuitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-technical-circuit-"));
+const technicalCircuitRoot = makeTestTempDir("review-provider-technical-circuit-");
 const technicalLane = {laneId: "gemini/fixture-contract", gatewayId: "gemini", model: "fixture-contract"};
 recordReviewGatewayAdmissibility(technicalCircuitRoot, technicalLane, {admissible: false, reason: "contract-failure", failureClass: "CONTRACT_FAILURE"});
 recordReviewGatewayAdmissibility(technicalCircuitRoot, technicalLane, {admissible: false, reason: "contract-failure", failureClass: "CONTRACT_FAILURE"});
@@ -318,7 +319,7 @@ const technicalHealth = loadReviewGatewayHealth(technicalCircuitRoot).lanes[tech
 assert.equal(technicalHealth.admissibility.state, "open", "two genuine contract failures still open the offending lane");
 assert.equal(technicalHealth.admissibility.consecutiveRejected, 2);
 assert.equal(technicalHealth.admissibility.observations.every(row => row.countsTowardLaneCircuit === true), true);
-fs.rmSync(technicalCircuitRoot, {recursive: true, force: true});
+removeTempDirSafe(technicalCircuitRoot);
 
 const invalid = await dispatchReviewGatewayLane({
   root,
@@ -373,5 +374,5 @@ assert.ok(metrics.includes("transport-success"));
 assert.ok(!metrics.includes("synthetic-secret"));
 assert.equal(fs.existsSync(path.join(root, "build", "runtime", "review_gateway_health.json.lock")), false, "owned health-lock directory is released after the ledger update");
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_review_provider_pool: PASS (qualification gating, AgentRouter quarantine, scoped image lanes, work-conserving rotation, separate transport/admissibility health, telemetry redaction)");

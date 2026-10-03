@@ -8,9 +8,10 @@ import zlib from "node:zlib";
 import sharp from "sharp";
 import { classifyLifetime, consumeThenEvict, loadDiskBudgetConfig } from "./lib/disk_budget.mjs";
 import { classifyStillTreatment, prepareImageTreatmentEvidence, validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "image-treatment-"));
+const root = makeTestTempDir("image-treatment-");
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const putJson = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`); };
 const mkdir = relative => fs.mkdirSync(path.join(root, relative), { recursive: true });
@@ -113,5 +114,5 @@ try {
   assert.equal(fs.existsSync(path.join(root, evidence.file)), true, "durable treatment evidence remains after media eviction");
   console.log("test_image_treatment: PASS (eligibility, rights, RGBA/edge QA, bound parallax/depth, and S30 render-intermediate purge)");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

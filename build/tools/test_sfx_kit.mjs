@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { stockSfxKit, normalizeAudio } from "./stock_sfx_kit.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-kit-test-"));
+const root = makeTestTempDir("sfx-kit-test-");
 const libraryFile = path.join(root, "build", "runtime", "maintenance", "sfx_kits", "space-explainer", "OWNED_SFX_LIBRARY.json");
 const canonicalLibraryFile = path.join(root, "production", "OWNED_SFX_LIBRARY.json");
 fs.mkdirSync(path.dirname(canonicalLibraryFile), { recursive: true });
@@ -50,5 +51,5 @@ await assert.rejects(() => stockSfxKit({ root, libraryFile: canonicalLibraryFile
 assert(library.cues.every(row => row.file && fs.existsSync(path.join(root, row.file))), "pending kit audio remains available for audition beside its runtime manifest");
 assert.deepEqual(fs.readFileSync(canonicalLibraryFile), canonicalBytesBefore, "stocked candidates never mutate the pinned owned SFX library");
 assert.equal((await stockSfxKit({ root, look: { sfxPalette: ["hit"] }, kinds: "hit", dryRun: true })).dryRun, true);
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_sfx_kit: PASS");

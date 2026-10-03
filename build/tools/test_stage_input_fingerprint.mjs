@@ -7,6 +7,7 @@ import path from "node:path";
 import {AutopilotSupervisor, MAX_DISTINCT_INPUT_RETRIES} from "./lib/autopilot_supervisor.mjs";
 import {canonicalizeBaselineReport, computeCanonicalReportHash, computeStageInputFingerprint, sha256File, sha256Text} from "./lib/stage_input_fingerprint.mjs";
 import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const write = (root, relative, value) => {
   const file = path.join(root, relative);
@@ -18,7 +19,7 @@ const write = (root, relative, value) => {
 {
   const expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
   assert.equal(sha256Text("abc"), expected);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-hash-api-"));
+  const root = makeTestTempDir("baseline-hash-api-");
   try {
     const fixturePath = write(root, "fixture.bin", "abc");
     assert.equal(await sha256File(fixturePath), expected);
@@ -36,11 +37,11 @@ const write = (root, relative, value) => {
     assert.notEqual(before.sha256, fingerprint("b".repeat(40)).sha256, "engineCommit is fingerprinted");
     write(root, "assets/TH_Converted.mp3", "second");
     assert.notEqual(before.sha256, fingerprint("a".repeat(40)).sha256, "input artifact content is fingerprinted");
-  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(root); }
 }
 
 {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-phase-fingerprint-"));
+  const root = makeTestTempDir("stage-phase-fingerprint-");
   try {
     write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S05"}, {id: "S06"}], phases: [{id: "P2", name: "transcript", steps: ["S05"]}, {id: "P3", name: "script + evidence", steps: ["S06"]}]});
     const transcript = computeStageInputFingerprint({root, episode: "EP001", stage: "S05", gitHead: "fixture-head"});
@@ -48,11 +49,11 @@ const write = (root, relative, value) => {
     assert.equal(transcript.stage, "S05", "phase projection does not replace the transcript stage identity");
     assert.equal(script.stage, "S06", "phase projection does not replace the S06 stage identity");
     assert.equal(script.sha256, computeStageInputFingerprint({root, episode: "EP001", stage: {id: "S06"}, gitHead: "fixture-head"}).sha256, "phase grouping does not change the S06 input fingerprint or step identity");
-  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(root); }
 }
 
 {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-flow-release-fingerprint-"));
+  const root = makeTestTempDir("media-flow-release-fingerprint-");
   try {
     fs.mkdirSync(path.join(root, "production"), {recursive: true});
     fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
@@ -69,11 +70,11 @@ const write = (root, relative, value) => {
     assert.equal(s08After.sha256, s08Before.sha256, "flow adoption preserves the completed S08 boundary");
     assert.notEqual(s09After.sha256, s09Before.sha256, "flow selection is a declared S09 input and opens the downstream source frontier");
     assert.equal(s09After.sha256, computeStageInputFingerprint({root, episode: "EP001", stage: "S09", gitHead: "release-fixture"}).sha256, "the same adopted route produces a stable repeat-guard fingerprint");
-  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(root); }
 }
 
 {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s12-engine-output-fingerprint-"));
+  const root = makeTestTempDir("s12-engine-output-fingerprint-");
   try {
     write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S12"}]});
     write(root, "build/tools/lib/media_pool_adapter.mjs", "adapter-v1");
@@ -84,11 +85,11 @@ const write = (root, relative, value) => {
     write(root, "build/tools/lib/media_pool_adapter.mjs", "adapter-v2");
     const after = computeStageInputFingerprint({root, episode: "EP001", stage: "S12", gitHead: "same-release-head"});
     assert.notEqual(after.sha256, before.sha256, "S12 reuse identity changes when pool output code changes under the same HEAD");
-  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(root); }
 }
 
 function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:00.000Z", retries = 0, inputRetries = 0} = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
+  const root = makeTestTempDir("stage-input-retry-");
   const jobId = "input-retry-fixture";
   const episode = "EP742";
   const creativeAuthor = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "llm-client", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};

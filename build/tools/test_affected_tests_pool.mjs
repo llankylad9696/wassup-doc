@@ -11,6 +11,7 @@ import {canonicalTestEnvironment, canonicalTestEvidence, canonicalTestInputIdent
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(testTimeoutMs("build/tools/test_channel_init_portability.mjs"), 480_000, "git-heavy tests share the bounded release-train timeout");
 assert.equal(hardeningTestResource("build/tools/test_channel_init_portability.mjs"), "git-heavy");
@@ -33,7 +34,7 @@ const allHardeningTests = new Set(planHardeningSuite(process.cwd(), "all"));
 assert.ok(planHardeningSuite(process.cwd(), "critical").every(test => allHardeningTests.has(test)),
   "preship all-suite coverage includes every protected critical test before release reuse");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
+const root = makeTestTempDir("affected-pool-");
 const write = (relative, body) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body); };
 try {
   // Preship and engine:release are separate processes. Ship-parent identity is lifecycle metadata,
@@ -211,7 +212,7 @@ try {
   assert(discoverHardeningTests(root).includes("build/tools/tests/control_plane_writer.test.mjs"), "nested node:test files join the canonical all-suite inventory");
   assert.throws(() => runAffectedTests(root, tests, {status: () => "", continueOnFailure: false, stdio: "pipe", concurrency: 3}), /affected test failed: build\/tools\/test_fails\.mjs/);
   console.log("test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting)");
-} finally { fs.rmSync(root, {recursive: true, force: true}); }
+} finally { removeTempDirSafe(root); }
 {
   // Release coordination state must not change a test's input identity: the owning release exports its marker
   // id to children, and identities recorded with it must match evidence computed without it (2026-09-28).

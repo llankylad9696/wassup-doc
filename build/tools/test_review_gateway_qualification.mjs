@@ -12,9 +12,10 @@ import {
   validateQualificationResponse,
 } from "./lib/review_gateway_qualification.mjs";
 import {qualificationProbeSnapshot, ROUTE_PROVENANCE_FIELDS} from "./lib/review_gateway_probe.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const sourceRoot = process.cwd();
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-qualification-"));
+const root = makeTestTempDir("review-gateway-qualification-");
 const mkdir = relative => fs.mkdirSync(path.join(root, relative), {recursive:true});
 mkdir("build/config");
 mkdir("build/tools/lib");
@@ -264,5 +265,5 @@ badManifest.cases[0].adjudicationRef = "not-present";
 fs.writeFileSync(path.join(root, "benchmark", "bad-manifest.json"), `${JSON.stringify(badManifest, null, 2)}\n`);
 assert.throws(() => loadQualificationManifest(root, "benchmark/bad-manifest.json", benchmarkPolicy), /not an exact string value/);
 
-fs.rmSync(root,{recursive:true,force:true});
+removeTempDirSafe(root);
 console.log("test_review_gateway_qualification: PASS (provenance-bound manifest, strict schema, deterministic benchmark metrics, actual-model stability, stale-evidence invalidation)");

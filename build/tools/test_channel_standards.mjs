@@ -10,8 +10,9 @@ import {
   buildChannelStandards, competitorSnapshotLearningProposal, evaluateScriptStandards, evaluateVisualStandards, learningProposal,
   validateChannelStandards, validateCompetitorSnapshot, verifyLearningProposalEvidence,
 } from "./lib/channel_standards.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"channel-standards-"));
+const root=makeTestTempDir("channel-standards-");
 const makeEpisodeId=suffix=>["EP",suffix].join("");
 const write=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2)+"\n");};
 const digest=value=>crypto.createHash("sha256").update(value).digest("hex");
@@ -178,5 +179,5 @@ try{
 }finally{
   const resolvedRoot=path.resolve(root),resolvedTmp=path.resolve(os.tmpdir());
   if(!resolvedRoot.startsWith(resolvedTmp+path.sep))throw new Error("synthetic test cleanup escaped OS temp directory");
-  fs.rmSync(root,{recursive:true,force:true});
+  removeTempDirSafe(root);
 }

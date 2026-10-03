@@ -3,9 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {buildTemporalFramePacket, TEMPORAL_FRAME_PACKET_CONTRACT} from "./lib/temporal_frame_packet.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
-const scratchRoot = fs.mkdtempSync(path.join(os.tmpdir(), "temporal-frame-packet-test-"));
+const scratchRoot = makeTestTempDir("temporal-frame-packet-test-");
 const priorFfprobePath = process.env.FFPROBE_PATH;
 try {
   const missing = buildTemporalFramePacket({videoPath: path.join(scratchRoot, "missing.mp4"), tempRoot: scratchRoot});
@@ -28,5 +29,5 @@ try {
 } finally {
   if (priorFfprobePath == null) delete process.env.FFPROBE_PATH;
   else process.env.FFPROBE_PATH = priorFfprobePath;
-  fs.rmSync(scratchRoot, {recursive: true, force: true});
+  removeTempDirSafe(scratchRoot);
 }

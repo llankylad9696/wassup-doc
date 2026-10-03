@@ -12,8 +12,9 @@ import {writePackagingFixture} from "./lib/test_packaging_fixture.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {verifyDelivery, verifyFinalMedia} from "./p12_delivery.mjs";
 import {finalizeEpisode} from "./p13_finalize.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delivery-audio-qa-"));
+const root = makeTestTempDir("delivery-audio-qa-");
 const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
 const ep = assertFixtureEpisode(`EP${fixtureSeries}04`, "exercise final delivery verification");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); return file; };
@@ -85,5 +86,5 @@ const refreshedMedia = JSON.parse(fs.readFileSync(path.join(root, DELIVERY_FILES
 refreshedMedia.audio.mixAttestationSha256 = sha256File(root, `build/audio_mix_${ep}.json`);
 fs.writeFileSync(path.join(root, DELIVERY_FILES.media), JSON.stringify(refreshedMedia));
 assert.throws(() => validateDeliveryInputs(root, ep), error => error.code === "audio-qa-loudness");
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_delivery_integrity_audio_qa: PASS");

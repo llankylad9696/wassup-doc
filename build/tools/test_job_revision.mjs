@@ -14,8 +14,9 @@ import {prepareEpisodeIntake} from "./lib/episode_intake.mjs";
 import {bindDirectorStructure} from "./validate_script_package.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {beginStage} from "./lib/stage_journal.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const roots=[], temp=()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),"w86-job-revision-"));roots.push(root);return root;};
+const roots=[], temp=()=>{const root=makeTestTempDir("w86-job-revision-");roots.push(root);return root;};
 const put=(root,relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;};
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 const require=createRequire(import.meta.url),ffmpeg=require("ffmpeg-static");
@@ -149,4 +150,4 @@ for(const invalid of [
   const fx=fixture({status:"blocked-human-review",lastProgressStage:"S08",failure:{stage:"S08",classification:"rights-failure",recordedAt:"2026-09-25T00:00:00.000Z"}});put(fx.root,`production/jobs/${fx.jobId}/job.json`,JSON.stringify({...JSON.parse(fs.readFileSync(path.join(fx.jobDir,"job.json"),"utf8")),state:{...JSON.parse(fs.readFileSync(path.join(fx.jobDir,"job.json"),"utf8")).state,failureDisposition:{class:"policy-rights"}}}));publish(fx);const owner=supervisor(fx),job=JSON.parse(fs.readFileSync(path.join(fx.jobDir,"job.json"),"utf8")),result=owner.adoptPublishedRevision({dir:fx.jobDir,job,policy});assert.equal(result.ok,true);const preserved=JSON.parse(fs.readFileSync(path.join(fx.jobDir,"job.json"),"utf8"));assert.equal(preserved.state.status,"blocked-human-review","unaffected rights failure remains terminal");assert.equal(preserved.state.failure.classification,"rights-failure");fs.rmSync(fx.root,{recursive:true,force:true});
 }
 console.log("test_job_revision: PASS");
-for(const root of roots)fs.rmSync(root,{recursive:true,force:true});
+for(const root of roots)removeTempDirSafe(root);

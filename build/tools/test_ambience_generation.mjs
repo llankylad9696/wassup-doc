@@ -10,8 +10,9 @@ import { evictAmbienceFiles, requireMusicTaskModel } from "./lib/ai33_music_clie
 import { planAmbienceBeds, resolveAmbienceSource } from "./lib/ambience_planner.mjs";
 import { loadDiskBudgetConfig } from "./lib/disk_budget.mjs";
 import { spawnSync } from "node:child_process";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "ambience-generation-"));
+const root = makeTestTempDir("ambience-generation-");
 const epA = ["EP", "901"].join(""), epB = ["EP", "902"].join(""), epC = ["EP", "903"].join("");
 const write = (relative, bytes) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, bytes); return file; };
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -83,5 +84,5 @@ assert.equal(eviction.ok, true);
 assert.equal(fs.existsSync(transient), false, "generated bed is evicted after mix");
 assert.match(fs.readFileSync(path.join(root, "build/disk_budget_ledger.jsonl"), "utf8"), /S25-audio-mix/);
 assert.equal(loadDiskBudgetConfig(root).lifetimePolicies["transient-candidate"].evictAfter, "review-verdict");
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_ambience_generation: PASS");

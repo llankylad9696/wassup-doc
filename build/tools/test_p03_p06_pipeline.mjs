@@ -19,10 +19,11 @@ import {buildCandidateCheckContext,runCandidateChecks} from "./lib/candidate_che
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const episode=assertFixtureEpisode(`EP${String(900+(process.pid%100)).padStart(3,"0")}`);
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"w309b-pipeline-"));
+const root=makeTestTempDir("w309b-pipeline-");
 const runId=`run-v1-${hash(`W309B:${episode}:${process.pid}`)}`;
 const jobId=`fixture-${process.pid}`;
 const paths={base:path.join(root,"build/runtime/pipeline",episode),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(root,"attempt")};
@@ -92,4 +93,4 @@ try{
   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
   assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
   console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");
-}finally{fs.rmSync(root,{recursive:true,force:true});}
+}finally{removeTempDirSafe(root);}

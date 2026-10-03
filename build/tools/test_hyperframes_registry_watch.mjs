@@ -3,8 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./lib/hyperframes_registry_watch.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "hyperframes-registry-watch-"));
+const root = makeTestTempDir("hyperframes-registry-watch-");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const policy = { domains: { hyperframesRegistry: { maxAgeSeconds: 86400, baselineInventoryFile: "build/fixtures/orders/W63/catalog_inventory.json", adoptedTreatmentsFile: "build/config/hyperframes_catalog_adopted.json", inventoryFile: "build/runtime/maintenance/hyperframes_registry_inventory.json", reviewFile: "build/runtime/maintenance/hyperframes_registry_review.json", pinnedVersion: "0.8.67", autoAdopt: false } } };
 write("package.json", { devDependencies: { hyperframes: "0.8.67" } });
@@ -52,5 +53,5 @@ assert.deepEqual(fs.readFileSync(indexFile), lastSuccessfulIndex, "a typed trans
 assert.equal(inspectHyperFramesRegistryWatch({ root, now: new Date("2026-09-25T14:00:00Z"), policy }).fresh, true, "typed six-hour cooldown prevents a startup retry loop");
 assert.throws(() => checkHyperFramesRegistry({ root, now: new Date(), policy: { domains: { hyperframesRegistry: { ...policy.domains.hyperframesRegistry, pinnedVersion: "0.8.74" } } }, runHyperFrames: invoke }), /pin 0.8.67/);
 
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_hyperframes_registry_watch: PASS (pinned catalog diff, review-only additions, idempotence, removals, typed network defer)");

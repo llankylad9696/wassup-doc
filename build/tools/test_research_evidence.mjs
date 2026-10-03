@@ -6,8 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import {serializeResearchMerge, verifyAndMergeResearchDelta, writeResearchMergeTransaction} from "./lib/research_evidence.mjs";
 import {mergeResearchEpisode} from "./merge_research_evidence.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "s06-live-research-"));
+const root = makeTestTempDir("s06-live-research-");
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const episode = `EP${"7".repeat(3)}`;
 const queryPlanSha256 = "a".repeat(64);
@@ -183,5 +184,5 @@ try {
 } finally {
   const resolved = path.resolve(root), base = path.resolve(os.tmpdir()) + path.sep;
   if (!resolved.startsWith(base)) throw new Error(`refusing to remove research fixture outside temp root: ${resolved}`);
-  fs.rmSync(resolved, {recursive: true, force: true});
+  removeTempDirSafe(resolved);
 }

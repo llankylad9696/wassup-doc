@@ -10,8 +10,9 @@ import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narrati
 import { validateSfxPlan } from "./validate_sfx_plan.mjs";
 import { authorSfxAutoplace } from "./author_sfx_autoplace.mjs";
 import { validateSfxAutoplace } from "./lib/audio_timeline.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-autoplace-"));
+const root = makeTestTempDir("sfx-autoplace-");
 const episode = "EP901";
 const transcriptFile = path.join(root, "videos", episode, "build", "transcript", "audio.json");
 fs.mkdirSync(path.dirname(transcriptFile), { recursive: true });
@@ -181,5 +182,5 @@ assert.equal(edge.startSec, 9.8);
 assert(sotGapEdge.cues.some(cue => cue.kind === "riser" && Math.abs(cue.startSec + cue.durationSeconds - edge.startSec) < 0.001), "the lead-up riser should finish at the SOT gap edge");
 assert(!sotGapEdge.cues.some(cue => cue.kind === "impact" && cue.startSec < edge.endSec && cue.startSec + cue.durationSeconds > edge.startSec), "an impact tail must not cross into the protected SOT gap");
 
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log(`test_sfx_autoplace: PASS cues=${editorial.cues.length} risers=${risers.length}`);

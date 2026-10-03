@@ -34,7 +34,7 @@ function removeRoot(root) {
   const base = path.resolve(ROOT, ".tmp") + path.sep;
   const resolved = path.resolve(root);
   if (!resolved.startsWith(base)) throw new Error(`refusing to remove fixture outside ${base}`);
-  fs.rmSync(resolved, {recursive: true, force: true});
+  removeTempDirSafe(resolved);
 }
 
 function writeJson(root, relative, value) {

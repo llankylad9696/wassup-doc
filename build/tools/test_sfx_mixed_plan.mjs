@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { buildAudioMixPlan, validateSfxAutoplace } from "./lib/audio_timeline.mjs";
 import { sfxGenerationContractSha256, sfxCueContractSha256, validateSfxGenerationManifest } from "./lib/sfx_generation_manifest.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const producer = fs.readFileSync(path.join(process.cwd(), "build/tools/generate_sfx_ai33.mjs"), "utf8");
 assert(/generatedCues=plan\.cues\.filter/.test(producer));
 assert(/legacyClientGuard=plan\.cues\.length\?createAi33Client:null/.test(producer));
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-mixed-plan-"));
+const root = makeTestTempDir("sfx-mixed-plan-");
 const episode = ["EP", "901"].join("");
 const owned = path.join(root, "owned.wav"); fs.writeFileSync(owned, "owned-bytes");
 const ownedHash = crypto.createHash("sha256").update(fs.readFileSync(owned)).digest("hex");
@@ -30,5 +31,5 @@ const contract = sfxGenerationContractSha256({ episode, planSha256: "a".repeat(6
 const generatedFile = path.join(root, "generated.mp3"); fs.writeFileSync(generatedFile, "generated");
 const row = { name: generated[0].name, file: "generated.mp3", fileSha256: crypto.createHash("sha256").update(fs.readFileSync(generatedFile)).digest("hex"), cueContractSha256: sfxCueContractSha256(generated[0]) };
 assert.equal(validateSfxGenerationManifest({ root, manifest: { schemaVersion: 2, status: "complete", episode, planSha256: "a".repeat(64), generationContractSha256: contract, producerRunId: "producer", cues: [row] }, episode, planSha256: "a".repeat(64), generationContractSha256: contract, cues: generated }).ok, true);
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_sfx_mixed_plan: PASS");

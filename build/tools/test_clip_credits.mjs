@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createClipUseDecision } from "./lib/clip_use_decision.mjs";
 import { buildDisputePacket, buildSourcesCreditsSection, buildCreditsDocument, fitSourcesCreditsToDescription, formatClipCreditLine, writeCreditsDocuments, writeDisputePacket } from "./lib/clip_credits.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const base={id:"clip-credits-1",sourceProvider:"youtube",sourceUrl:"https://example.org/source",sourceTitle:"Civic hearing",sourceOwner:"City Council",sourceStartSec:15,sourceEndSec:23,sourceLengthSec:300,usedStartSec:40,usedEndSec:48,rightsBasis:"licensed",rightsEvidence:"Written license covers this excerpt.",creditText:"CREDIT: City Council",mediaType:"video",narrationQuote:"The city council approved the spillway plan."};
 const licensed=createClipUseDecision(base);
@@ -39,7 +40,7 @@ const overflow=fitSourcesCreditsToDescription({prefix:"Intro",records:[licensed,
 assert.ok(overflow.description.length<=90);
 assert.match(overflow.pinnedComment,/https:\/\/example\.org\/very\/long\/source\/path/);
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"clip-dispute-packet-"));
+const root=makeTestTempDir("clip-dispute-packet-");
 try{
   const rename=fs.renameSync;let attempts=0;
   fs.renameSync=(...args)=>{attempts++;if(attempts===1)throw Object.assign(new Error("transient Windows lock"),{code:"EPERM"});return rename(...args);};
@@ -50,5 +51,5 @@ try{
   assert.ok(fs.existsSync(delivered.markdown));assert.ok(fs.existsSync(delivered.docx));
   assert.equal(fs.readFileSync(delivered.docx).subarray(0,2).toString(),"PK");
   assert.throws(()=>writeCreditsDocuments({root,episode:`../${fixtureEpisode}`,records:[]}),/valid episode id/);
-}finally{fs.rmSync(root,{recursive:true,force:true});}
+}finally{removeTempDirSafe(root);}
 console.log("clip credits, bounded metadata, and delivery document fixture tests passed");

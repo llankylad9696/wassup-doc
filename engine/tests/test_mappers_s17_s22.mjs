@@ -18,6 +18,7 @@ import { runMusic } from "../stages/S19/music/music_stage.mjs";
 import { runSfx } from "../stages/S20/sfx/sfx_stage.mjs";
 import { runStoryboard } from "../stages/S21/storyboard-cycles/storyboard_stage.mjs";
 import { runBridge } from "../stages/S22/storyboard-lock-compile-render-input-bridge/bridge_stage.mjs";
+import {makeTestTempDir} from "../../build/tools/lib/test_temp.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -25,7 +26,7 @@ const HASH = (char) => char.repeat(64);
 const identity = { runIdentity: "w08-c-test", projectIdentity: "mapper-fixture", episodeIdentity: EPISODE };
 
 function fixture() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "w08-c-mappers-"));
+  return makeTestTempDir("w08-c-mappers-");
 }
 
 function put(root, relative, value) {

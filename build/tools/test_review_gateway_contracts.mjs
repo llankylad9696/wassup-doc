@@ -4,9 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {buildGatewayMessages, callReviewGateway as rawCallReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayCatalog, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const sourceRoot = process.cwd();
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-contract-"));
+const root = makeTestTempDir("review-gateway-contract-");
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 const policyFile = path.join(root, "build", "config", "review_gateway_policy.json");
 fs.copyFileSync(path.join(sourceRoot, "build", "config", "review_gateway_policy.json"), policyFile);
@@ -201,5 +202,5 @@ const failed = await callReviewGateway({root,gatewayId:"bluesminds",model:"visio
 assert.equal(failed.errorClass, "AUTH_FAILED");
 assert.equal(JSON.stringify(failed).includes("sk_test_abcdefghijklmnopqrstuvwxyz"), false, "provider error output must be secret-redacted");
 
-fs.rmSync(root,{recursive:true,force:true});
+removeTempDirSafe(root);
 console.log("test_review_gateway_contracts: PASS (trusted destinations, dynamic catalogs, explicit model identity, bounded images, funding/qualification separation, secret-safe errors)");

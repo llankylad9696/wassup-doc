@@ -7,8 +7,9 @@ import { spawnSync } from "node:child_process";
 import ffmpegStatic from "ffmpeg-static";
 import { buildAudioMixPlan, buildAudioStemPlan } from "./lib/audio_timeline.mjs";
 import { buildVoMasterFilter, loadVoMasterPolicy, measureVoMasterPair, normalizePauseTimings } from "./lib/vo_master.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = process.cwd(), temp = fs.mkdtempSync(path.join(os.tmpdir(), "vo-master-")), ffmpeg = process.env.FFMPEG_PATH || ffmpegStatic || "ffmpeg";
+const root = process.cwd(), temp = makeTestTempDir("vo-master-"), ffmpeg = process.env.FFMPEG_PATH || ffmpegStatic || "ffmpeg";
 const before = path.join(temp, "before.wav"), after = path.join(temp, "after.wav");
 const make = spawnSync(ffmpeg, ["-y", "-f", "lavfi", "-i", "sine=frequency=190:sample_rate=48000:duration=4", "-f", "lavfi", "-i", "anoisesrc=color=white:sample_rate=48000:duration=4", "-filter_complex", "[0:a]volume=0.5[a];[1:a]volume=0.015[b];[a][b]amix=inputs=2:normalize=0[mix]", "-map", "[mix]", "-c:a", "pcm_s16le", before], { encoding: "utf8", shell: false });
 assert.equal(make.status, 0, make.stderr);
@@ -25,4 +26,4 @@ assert.match(plan.filterComplex, /\[0:a\].*highpass.*\[vo_master\]/); assert.mat
 const normalized = normalizePauseTimings([{ text: "one", start: 0, end: .4 }, { text: "two", start: 2, end: 2.4 }, { text: "three", start: 2.5, end: 2.9 }], { maxMidSentencePauseSec: .9, sectionBoundaryBreathPauseSec: .35 });
 const breath = normalizePauseTimings([{ text: "one", start: 0, end: .4 }, { text: "two", start: .5, end: .9 }], { sectionBoundaries: [.5], maxMidSentencePauseSec: .9, sectionBoundaryBreathPauseSec: .35 });
 assert.equal(normalized.changed, true); assert(normalized.changes.some(change => change.kind === "pause-clamp")); assert(breath.changes.some(change => change.kind === "section-breath"));
-fs.rmSync(temp, { recursive: true, force: true }); console.log(`test_vo_master: PASS before=${metrics.before.integratedLufs} LUFS after=${metrics.after.integratedLufs} LUFS, crest ${metrics.before.crestFactorDb}->${metrics.after.crestFactorDb} dB, sibilance ${metrics.before.sibilanceBandEnergyDb}->${metrics.after.sibilanceBandEnergyDb} dB, noise ${metrics.before.noiseFloorDb}->${metrics.after.noiseFloorDb} dB`);
+removeTempDirSafe(temp); console.log(`test_vo_master: PASS before=${metrics.before.integratedLufs} LUFS after=${metrics.after.integratedLufs} LUFS, crest ${metrics.before.crestFactorDb}->${metrics.after.crestFactorDb} dB, sibilance ${metrics.before.sibilanceBandEnergyDb}->${metrics.after.sibilanceBandEnergyDb} dB, noise ${metrics.before.noiseFloorDb}->${metrics.after.noiseFloorDb} dB`);

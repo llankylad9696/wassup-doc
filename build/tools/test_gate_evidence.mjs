@@ -5,8 +5,9 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {storeGateEvidence,resolveGateEvidence,verifyGateEvidenceBytes,verifyManifestGateEvidence} from "./lib/gate_evidence.mjs";
 import {inspectGateIntegrity} from "./lib/gate_integrity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gate-evidence-"));
+const root = makeTestTempDir("gate-evidence-");
 try {
   const bigEvidence = {schemaVersion: 2, status: "passed", report: "x".repeat(1024 * 1024)};
   const hash = storeGateEvidence(root, bigEvidence);
@@ -64,5 +65,5 @@ try {
   const migratedDelegation = JSON.parse(fs.readFileSync(delegationPath, "utf8"));
   assert.equal(migratedDelegation.approvals[0].validationEvidence, undefined);
   assert.deepEqual(resolveGateEvidence(migrationRoot, migratedDelegation.approvals[0].validationEvidenceHash), legacyEvidence, "historical schema-1 evidence is preserved, not re-validated");
-} finally { fs.rmSync(root, {recursive: true, force: true}); }
+} finally { removeTempDirSafe(root); }
 console.log("gate evidence content-addressing and migration passed");

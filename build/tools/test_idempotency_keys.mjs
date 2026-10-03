@@ -6,10 +6,11 @@ import path from "node:path";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {allocationKey, candidateCheckKey, openProviderFrontier, queryPageKey} from "./lib/provider_frontier.mjs";
 import {openRenderFrontier, renderNodeKey} from "./lib/render_frontier.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const hash = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
 const runId = `run-v1-${"d".repeat(64)}`;
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "idempotency-"));
+const root = makeTestTempDir("idempotency-");
 const inputHashes = {plan: hash("plan-v1"), source: hash("source-v1")};
 const base = {runId, inputHashes};
 
@@ -46,5 +47,5 @@ try {
   assert.equal(emptyStore.readCheckpoint(queryPageKey({...page, pageKey: "never-run"})), null);
   console.log("IDEMPOTENCY KEYS PASS: stable page/candidate/allocation/render identities and first-incomplete crash resume");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

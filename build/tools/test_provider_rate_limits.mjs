@@ -7,7 +7,8 @@ import { fallbackEligibility, loadLimitState, mediaSearchConcurrencyPolicy, medi
 import { providerLimitsStatus, refreshProviderLimits } from "./refresh_provider_limits.mjs";
 import { mediaReviewConcurrency, recentGeminiSharedScopeSignal } from "./lib/llm_limits.mjs";
 import { GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS, geminiSharedQuotaInferenceEnabled } from "./lib/llm_client.mjs";
-const now=Date.parse("2026-08-12T16:00:00Z"), root=fs.mkdtempSync(path.join(os.tmpdir(),"provider-limits-"));
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+const now=Date.parse("2026-08-12T16:00:00Z"), root=makeTestTempDir("provider-limits-");
 fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/provider_rate_limits.json"),path.join(root,"build/config/provider_rate_limits.json"));
 const mediaSearchPolicy=mediaSearchConcurrencyPolicy(root); assert.equal(mediaSearchPolicy.maxGlobal,16); assert.equal(mediaSearchProviderConcurrency(mediaSearchPolicy,"unsplash"),1); assert.equal(mediaSearchProviderConcurrency(mediaSearchPolicy,"pexels"),1); assert.equal(mediaSearchProviderConcurrency(mediaSearchPolicy,"pixabay"),2); assert.equal(mediaSearchProviderConcurrency(mediaSearchPolicy,"nara"),2); assert.equal(mediaSearchProviderConcurrency(mediaSearchPolicy,"openverse"),1); assert.equal(mediaSearchPolicy.timeBudget.defaultMsPerPlannedJob,30000); assert.equal(mediaSearchPolicy.timeBudget.perProviderMs.nara,90000); assert.throws(()=>mediaSearchProviderConcurrency({},"youtube"),/validated media search concurrency policy/);
 let o=parseOpenAI({"x-ratelimit-limit-requests":"10","x-ratelimit-remaining-requests":"0","x-ratelimit-reset-requests":"2s","x-ratelimit-limit-tokens":"100","x-ratelimit-remaining-tokens":"50","x-ratelimit-reset-tokens":"1m"},{nowMs:now,model:"gpt-test",scopeId:"secret-project"}); assert.equal(o.eligibleAt,new Date(now+2000).toISOString()); assert.match(o.scopeIdHash,/^[a-f0-9]{64}$/); o=parseOpenAI({"x-ratelimit-limit-requests":"10","x-ratelimit-remaining-requests":"0","x-ratelimit-reset-requests":"2s","x-ratelimit-limit-tokens":"100","x-ratelimit-remaining-tokens":"0","x-ratelimit-reset-tokens":"1m"},{nowMs:now}); assert.equal(o.eligibleAt,new Date(now+60000).toISOString()); assert(!JSON.stringify(o).includes("secret-project"));
@@ -18,7 +19,7 @@ assert.equal(parseGemini({error:{details:[{"@type":"type.googleapis.com/google.r
 assert.equal(parseGemini({error:{details:[{"@type":"type.googleapis.com/google.rpc.QuotaFailure",violations:[{description:"Generate content daily request limit"}]}]}},{nowMs:now}).classification,"quota-window-exhausted","Gemini RPD descriptions must classify as daily quota exhaustion");
 const policy={fallback:{baseMs:100,maxMs:250,maxAttempts:3,jitterRatio:0}}; assert.equal(fallbackEligibility(2,now,policy.fallback,()=>.5).source,"fallback-backoff"); assert.equal(fallbackEligibility(4,now,policy.fallback,()=>.5).terminal,true); assert.equal(fallbackEligibility(4,now,policy.fallback,()=>.5).eligibleAt,null); assert.equal(nextPacificMidnight(Date.parse("2026-01-15T17:00:00Z")),Date.parse("2026-01-16T08:00:00Z")); assert.equal(nextPacificMidnight(Date.parse("2026-08-15T16:00:00Z")),Date.parse("2026-08-16T07:00:00Z")); assert.equal(nextPacificMidnight(Date.parse("2026-03-08T09:59:59Z")),Date.parse("2026-03-09T07:00:00Z")); assert.equal(nextPacificMidnight(Date.parse("2026-03-08T10:00:01Z")),Date.parse("2026-03-09T07:00:00Z"));
 let state=loadLimitState(root); const key="opencode-go/account-subscription/shared/model/*"; recordLimitObservation(root,{provider:"opencode-go",scope:"account-subscription",scopeIdHash:"shared",model:"model",endpoint:null,classification:"quota-window-exhausted",dimensions:go.dimensions,eligibleAt:new Date(now+1000).toISOString(),observedAt:new Date(now).toISOString(),source:"runtime-usage",confidence:"high",retryable:true},{file:"build/runtime/provider_rate_limit_state.json"}); state=loadLimitState(root); assert(Object.keys(state.observations).length===1); state.observations[key]={dimensions:[{kind:"requests",remaining:1}]}; assert(reserveQuota(state,{scopeKey:key,kind:"requests",amount:1,nowMs:now})); assert.equal(reserveQuota(state,{scopeKey:key,kind:"requests",amount:1,nowMs:now}),null); const id=Object.keys(state.reservations)[0]; releaseQuota(state,id); state.reservations.x={scopeKey:key,kind:"requests",amount:1,expiresAt:now-1}; reapExpiredReservations(state,now); assert(!state.reservations.x); saveLimitState(root,state);
-const sharedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-shared-scope-"));
+const sharedRoot=makeTestTempDir("provider-shared-scope-");
 assert.equal(GEMINI_SHARED_SCOPE_INFERENCE_WINDOW_MS,120_000,"shared-scope inference must cover a bounded media-review wave");
 assert.equal(geminiSharedQuotaInferenceEnabled({}),false,"shared Gemini inference is off for independent projects by default");
 assert.equal(geminiSharedQuotaInferenceEnabled({GEMINI_INFER_SHARED_QUOTA:"true"}),true,"shared Gemini inference requires an explicit operator flag");
@@ -29,7 +30,7 @@ assert.equal(recentGeminiSharedScopeSignal(sharedRoot),false,"an aggregate predi
 recordLimitObservation(sharedRoot,{provider:"gemini",scope:"project-model-endpoint",model:"*",endpoint:"generateContent",classification:"shared-scope-rate-limited",dimensions:[],eligibleAt:new Date(Date.now()+60_000).toISOString(),observedAt:new Date().toISOString(),source:"fixture-explicit-shared",confidence:"observed",retryable:true});
 assert.equal(recentGeminiSharedScopeSignal(sharedRoot),true,"an explicit wildcard shared-scope observation still reduces lanes");
 assert.equal(mediaReviewConcurrency({keyCount:19,sharedScope:true}),6); assert.equal(mediaReviewConcurrency({keyCount:19,sharedScope:false}),76);
-const geminiBackoffRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-gemini-backoff-")), providerT0=Date.parse("2026-08-12T16:00:00Z"), backoffPolicy={baseMs:90_000,maxMs:15*60_000,observationWindowMs:90_000,strikeWindowMs:30*60_000,providerStrikeThreshold:2};
+const geminiBackoffRoot=makeTestTempDir("provider-gemini-backoff-"), providerT0=Date.parse("2026-08-12T16:00:00Z"), backoffPolicy={baseMs:90_000,maxMs:15*60_000,observationWindowMs:90_000,strikeWindowMs:30*60_000,providerStrikeThreshold:2};
 recordProviderBackoff(geminiBackoffRoot,{provider:"gemini",model:"gemini-a",modelPrefix:"gemini-",endpoint:"chat-completions",status:429,retryAfterMs:1_000,nowMs:providerT0,policy:backoffPolicy});
 assert.equal(providerBackoffSnapshot(geminiBackoffRoot,{provider:"gemini",model:"gemini-a",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+10_000,policy:backoffPolicy}).modelCooling,true,"a model remains suppressed during its shared bounded cooldown");
 assert.equal(providerBackoffSnapshot(geminiBackoffRoot,{provider:"gemini",model:"gemini-b",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+10_000,policy:backoffPolicy}).modelCooling,false,"an unaffected sibling remains eligible before a provider cluster is proven");
@@ -37,24 +38,24 @@ recordProviderBackoff(geminiBackoffRoot,{provider:"gemini",model:"gemini-b",mode
 const providerCluster=providerBackoffSnapshot(geminiBackoffRoot,{provider:"gemini",model:"gemini-c",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+45_000,policy:backoffPolicy});
 assert.equal(providerCluster.providerCooling,true,"staggered 429/403 failures activate one shared provider defer"); assert.deepEqual(providerCluster.distinctRecentModels,["gemini-a","gemini-b"]);
 assert.equal(providerBackoffSnapshot(geminiBackoffRoot,{provider:"gemini",model:"gemini-c",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+16*60_000,policy:backoffPolicy}).providerCooling,false,"provider admission recovers after the bounded cooldown and observation window");
-const geminiExhaustedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-gemini-exhausted-"));
+const geminiExhaustedRoot=makeTestTempDir("provider-gemini-exhausted-");
 const quotaExpiry=new Date(providerT0+30*24*60*60*1000).toISOString();
 recordProviderBackoff(geminiExhaustedRoot,{provider:"gemini",model:"gemini-dead",modelPrefix:"gemini-",endpoint:"chat-completions",status:403,classification:"quota-window-exhausted",eligibleAt:quotaExpiry,retryAfterMs:0,nowMs:providerT0,policy:backoffPolicy});
 const exhausted=providerBackoffSnapshot(geminiExhaustedRoot,{provider:"gemini",model:"gemini-dead",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+16*60_000,policy:backoffPolicy});
 assert.equal(exhausted.modelCooling,true,"free-quota exhaustion remains quarantined beyond the ordinary 15-minute backoff");
 assert.equal(exhausted.providerCooling,false,"one exhausted model must not suppress healthy Gemini review siblings");
 assert.equal(providerBackoffSnapshot(geminiExhaustedRoot,{provider:"gemini",model:"gemini-live",endpoint:"chat-completions",modelPrefix:"gemini-",nowMs:providerT0+16*60_000,policy:backoffPolicy}).modelCooling,false,"healthy sibling remains eligible after a model-specific exhaustion");
-fs.rmSync(geminiExhaustedRoot,{recursive:true,force:true});
+removeTempDirSafe(geminiExhaustedRoot);
 
 // Cooldowns for one Gemini project must not suppress a sibling project using the same model and
 // endpoint. providerBackoffSnapshot() is queried with the exact hashed bucket by the embedding
 // lane, so this regression protects per-project isolation while preserving unscoped observations.
-const scopedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"provider-scoped-backoff-"));
+const scopedRoot=makeTestTempDir("provider-scoped-backoff-");
 const scopedPolicy={baseMs:90_000,maxMs:15*60_000,observationWindowMs:90_000,strikeWindowMs:30*60_000,providerStrikeThreshold:2};
 recordProviderBackoff(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scope:"project-model-endpoint",scopeIdHash:"bucket-one",status:429,retryAfterMs:1_000,nowMs:providerT0,policy:scopedPolicy});
 assert.equal(providerBackoffSnapshot(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scopeIdHash:"bucket-one",nowMs:providerT0+10_000,policy:scopedPolicy}).modelCooling,true,"the failed project remains cooled");
 assert.equal(providerBackoffSnapshot(scopedRoot,{provider:"gemini",model:"gemini-embedding-2",endpoint:"embedContent",scopeIdHash:"bucket-two",nowMs:providerT0+10_000,policy:scopedPolicy}).modelCooling,false,"a sibling project remains eligible");
-fs.rmSync(scopedRoot,{recursive:true,force:true});
-fs.rmSync(geminiBackoffRoot,{recursive:true,force:true});
+removeTempDirSafe(scopedRoot);
+removeTempDirSafe(geminiBackoffRoot);
 await refreshProviderLimits({root,fetchCatalog:async p=>({...p,documented:{...p.documented,"test":{}}}),now:new Date(now)}); assert.equal(providerLimitsStatus({root,now:new Date(now)}).stale,false);
 for(const status of [401,403,400]) assert.equal(observeProviderResponse({status}).retryable,false); assert.equal(observeProviderResponse({status:503}).source,"response"); assert.equal(observeProviderResponse({status:429,headers:{}}).eligibleAt,null); console.log("test_provider_rate_limits: PASS (normalized adapters, shared scopes, clocks, fallback, persistence, reservations, refresh) ");

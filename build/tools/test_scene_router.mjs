@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { dataCompleteness, fitDuration, loadSceneKinds, selectSceneKind } from "./lib/scene_router.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -23,7 +24,7 @@ const check = (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "scene-router-"));
+const tmpRoot = makeTestTempDir("scene-router-");
 let seq = 0;
 // Writes a policy into a throwaway root and returns that root, so loadSceneKinds' real path
 // resolution is exercised rather than stubbed.
@@ -293,7 +294,7 @@ check("the range boundaries themselves are accepted", () => {
   assert.equal(fitDuration(kind, 8).conflict, null);
 });
 
-fs.rmSync(tmpRoot, { recursive: true, force: true });
+removeTempDirSafe(tmpRoot);
 
 if (failures) {
   console.error(`\nSCENE ROUTER TEST FAIL: ${failures} check(s) failed.`);

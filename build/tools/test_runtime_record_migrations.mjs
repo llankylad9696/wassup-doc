@@ -24,6 +24,7 @@ import {
   loadWorkOrderStore,
   workOrderPath,
 } from "./lib/work_orders.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 function assertSchemaMigration({name, fromVersion, version, migrations}) {
   for (let prior = fromVersion; prior < version; prior += 1) {
@@ -46,7 +47,7 @@ assertSchemaMigration({name: "job state", fromVersion: 0, version: JOB_STATE_SCH
 assertIntroducedFields({name: "job state", previousRequired: [], required: JOB_STATE_REQUIRED_FIELDS, migrations: JOB_STATE_FIELD_MIGRATIONS, version: JOB_STATE_SCHEMA_VERSION});
 assertIntroducedFields({name: "work-order store", previousRequired: ["schemaVersion", "episode", "jobId", "orders", "history"], required: WORK_ORDER_REQUIRED_FIELDS, migrations: WORK_ORDER_FIELD_MIGRATIONS, version: WORK_ORDER_SCHEMA_VERSION});
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-record-migrations-"));
+const root = makeTestTempDir("runtime-record-migrations-");
 const episode = `EP${String(Date.now()).slice(-3)}`;
 try {
   const legacyDelegation = {
@@ -83,7 +84,7 @@ try {
   assert.deepEqual(migratedStore.sourceStrategyRequeues, {});
   assert.deepEqual(migratedStore.workflowRetryCauses, {});
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 
 console.log("runtime record migrations: PASS (delegation, job state, work-order store)");

@@ -8,8 +8,9 @@ import {spawnSync} from "node:child_process";
 import {adaptRetainedS05,writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
 import {buildAudioMixPlan,buildMusicMixPlan,validateAmbienceBeds,validateMusicTimeline,validateSfxOverlays} from "./lib/audio_timeline.mjs";
 import {validateSfxPlan} from "./validate_sfx_plan.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const projectRoot=process.cwd(),episode=`EP${String(900).padStart(3,"0")}`,root=fs.mkdtempSync(path.join(os.tmpdir(),"audio-timeline-")),write=(rel,value)=>{const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;},sha=rel=>crypto.createHash("sha256").update(fs.readFileSync(path.join(root,rel))).digest("hex");
+const projectRoot=process.cwd(),episode=`EP${String(900).padStart(3,"0")}`,root=makeTestTempDir("audio-timeline-"),write=(rel,value)=>{const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;},sha=rel=>crypto.createHash("sha256").update(fs.readFileSync(path.join(root,rel))).digest("hex");
 write("build/music_plan.json","plan");write("review.json","review");write("music/a.mp3","a-bytes");write("music/b.mp3","b-bytes");write("music/a-piano.wav","provider-stem");
 write("build/config/ambience_policy.json",JSON.stringify({schemaVersion:2,roomToneBedRequired:true,roomToneContinuityToleranceSec:.05}));write("ambience/room.wav","room-tone-bytes");
 const transcriptFile=write(`videos/${episode}/build/transcript/audio.json`,"");const voiceFile=write("voice-fixture.mp3","fixture narration bytes"),voiceHash=sha("voice-fixture.mp3"),transcript={audioSha256:voiceHash,audioDurationMs:180000,sampleRateHz:48000,audioFile:path.relative(root,voiceFile).replaceAll("\\","/"),words:[{text:"fixture",start:0.2,end:0.5,confidence:0.99}]};fs.writeFileSync(transcriptFile,JSON.stringify(transcript));const alignment=adaptRetainedS05({transcript,audio:{sha256:voiceHash,durationMs:180000,sampleRateHz:48000},chapters:[],episodeId:episode,engineCommit:"b".repeat(40)});writeNarrationAlignmentArtifact({root,episode,artifact:alignment});assert.deepEqual(validateSfxPlan({episode,cues:[]},root),{episode,cues:0,durationSec:180,maxGeneratedCues:2});assert.throws(()=>validateSfxPlan({episode,cues:[{name:"boom",text:"precise short impact",beatId:"beat-1",startSec:5,durationSeconds:2,volume:.4,priorMissEvidence:["owned miss","provider miss"]}]},root),/substantive owned-library/);
@@ -36,4 +37,4 @@ assert(livePlan.inputs.includes(click), "mixed audio plan includes an owned SFX 
 for(const mutate of [
   doc=>{doc.cues[1].startSec=5;},doc=>{doc.cues[0].fileSha256="0".repeat(64);},doc=>{doc.episode=`EP${String(901).padStart(3,"0")}`;},doc=>{doc.cues[0].status="unreviewed";},doc=>{doc.cues[0].file="../escape.mp3";},
 ]){const broken=structuredClone(manifest);mutate(broken);write("music_manifest.json",JSON.stringify(broken));assert.throws(()=>validateMusicTimeline({root,episode,manifestFile:"music_manifest.json",expectedDuration:10}));}
-fs.rmSync(root,{recursive:true,force:true});console.log("test_audio_timeline: PASS");
+removeTempDirSafe(root);console.log("test_audio_timeline: PASS");

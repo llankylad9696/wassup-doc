@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildContactSheetObservation } from "./lib/contact_sheet_observation.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-contact-sheet-"));
+const root = makeTestTempDir("wassup-contact-sheet-");
 const file = (name, bytes) => { const target = path.join(root, name); fs.writeFileSync(target, bytes); return target; };
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const image = Buffer.from("image-artifact");

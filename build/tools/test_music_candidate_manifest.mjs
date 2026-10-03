@@ -12,8 +12,9 @@ import {
   validateMusicCandidateManifest,
 } from "./lib/music_candidate_manifest.mjs";
 import {createAi33MusicClient,musicTaskStems} from "./lib/ai33_music_client.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "music-candidate-manifest-"));
+const root = makeTestTempDir("music-candidate-manifest-");
 const episode = "EP906";
 const planSha256 = "a".repeat(64);
 const cues = [
@@ -89,5 +90,5 @@ assert.equal(musicCueRightsRecord({id:"owned-cue",mode:"owned-library",rightsEvi
 assert.equal(musicCueRightsRecord({id:"quiet-cue",mode:"silence",reason:"intentional silence under narration"}).rights.basis,"intentional-silence");
 assert.throws(()=>musicCueRightsRecord({id:"unbound-cue",mode:"suno-generated"}),/no candidate rights record/);
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("music candidate manifest: PASS");

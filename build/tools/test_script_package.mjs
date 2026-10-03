@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {convertRetainedScript, validateScriptPackage, writeScriptPackageAtomic} from "./lib/script_package.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const scriptText = "# Hoover Dam\r\n\r\nConstruction workers excavate the Hoover Dam site.\r\n";
 const episode = `EP9${String(Date.now()%100).padStart(2,"0")}`;
@@ -56,12 +57,12 @@ const missing = structuredClone(pkg);
 delete missing.sourceRefs;
 assert(validateScriptPackage(missing).errors.some(error => error.code === "MISSING_FIELD"));
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "script-package-v2-"));
+const tempRoot = makeTestTempDir("script-package-v2-");
 try {
   const output = writeScriptPackageAtomic({root: tempRoot, episode, package: pkg});
   assert.equal(path.relative(tempRoot, output), path.join("scripts", episode, "script_package.v2.json"));
   assert.deepEqual(JSON.parse(fs.readFileSync(output, "utf8")), pkg);
-} finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+} finally { removeTempDirSafe(tempRoot); }
 
 const schema = JSON.parse(fs.readFileSync(new URL("../schemas/ScriptPackageV2.schema.json", import.meta.url), "utf8"));
 assert.equal(schema.title, "ScriptPackageV2");

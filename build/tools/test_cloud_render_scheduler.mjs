@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { assertLedgerBudget, chapterRenderShards, classifyRenderError, estimatedCost, recordLedgerCharge, renderShards, verifyAssembly, weightedLeastUsed } from "./cloud_render_scheduler.mjs";
 import { collectChapterInputs, readModalWorkspaces } from "./lib/render_providers/provider.mjs";
 import { ModalRenderProvider } from "./lib/render_providers/modal.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const hash = "a".repeat(64);
 const config = overrides => ({ enabled: true, backend: "modal", mode: "NORMAL", ceilingUsdPerWorkspaceCycle: 25,
@@ -14,7 +15,7 @@ const makeShard = (i, expectedFrameCount = 4) => ({ videoId: "video", renderRunI
   chapterId: `chapter-${i}`, chapterInputFingerprint: hash, frameRange: [i, i], frameCount: 1, expectedFrameCount, estimatedSeconds: 1 });
 const result = (shard, workspaceId) => ({ ...shard, workspaceId, rendererGitSha: hash, renderContractSha: hash,
   assetManifestSha: hash, segmentSha256: hash, renderMs: 500 });
-const tempLedger = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "w207-ledger-")), "ledger.json");
+const tempLedger = () => path.join(makeTestTempDir("w207-ledger-"), "ledger.json");
 
 test("weighted least-used distributes shards across available workspaces", async () => {
   const ledgerFile = tempLedger(), used = { alpha: 0, beta: 0 };
@@ -57,7 +58,7 @@ test("transient shard failure retries a container, then fails over to another wo
 });
 
 test("Modal workspace credentials are paired by suffix and never logged", () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "w207-env-")), ".env");
+  const file = path.join(makeTestTempDir("w207-env-"), ".env");
   fs.writeFileSync(file, "MODAL_BLUE_TOKEN_ID=id-secret-value\nMODAL_BLUE_TOKEN_SECRET=key-secret-value\nMODAL_PARTIAL_TOKEN_ID=unused\n");
   const original = console.log; let output = ""; console.log = (...args) => { output += args.join(" "); };
   try {
@@ -69,7 +70,7 @@ test("Modal workspace credentials are paired by suffix and never logged", () => 
 });
 
 test("Modal named profiles are discovered without exposing their values", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "w207-profile-"));
+  const dir = makeTestTempDir("w207-profile-");
   try {
     const profileFile = path.join(dir, ".modal.toml");
     fs.writeFileSync(profileFile, '[munyad123]\ntoken_id = "id-from-profile"\ntoken_secret = "secret-from-profile"\n');
@@ -77,11 +78,11 @@ test("Modal named profiles are discovered without exposing their values", () => 
     assert.deepEqual(workspaces.map(({ id, profile }) => ({ id, profile })), [{ id: "munyad123", profile: "munyad123" }]);
     assert.equal(workspaces[0].tokenId, "id-from-profile");
     assert.equal(workspaces[0].tokenSecret, "secret-from-profile");
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(dir); }
 });
 
 test("chapter input manifest includes chapter files and only referenced local assets", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "w207-inputs-"));
+  const root = makeTestTempDir("w207-inputs-");
   fs.mkdirSync(path.join(root, "chapters", "ch1"), { recursive: true });
   fs.mkdirSync(path.join(root, "assets"));
   fs.writeFileSync(path.join(root, "chapters", "ch1", "index.html"), '<video src="../../assets/clip.mp4"></video>');
@@ -90,12 +91,12 @@ test("chapter input manifest includes chapter files and only referenced local as
   fs.writeFileSync(path.join(root, "assets", "unused.mp4"), "unused");
   const files = collectChapterInputs(root, "chapters/ch1").map(item => item.path);
   assert.deepEqual(files, ["assets/clip.mp4", "chapters/ch1/index.html", "chapters/ch1/scene.css"]);
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 });
 
 test("Modal provider passes explicit credentials and returns mocked shard result", async () => {
   let auth, passed, downloaded, deployCount = 0, uploadCount = 0, deleteCount = 0;
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "w207-modal-run-"));
+  const root = makeTestTempDir("w207-modal-run-");
   fs.mkdirSync(path.join(root, "chapter"));
   fs.writeFileSync(path.join(root, "chapter", "index.html"), "<html></html>");
   const outputBytes = Buffer.from("fake-mp4-output");
@@ -127,7 +128,7 @@ test("Modal provider passes explicit credentials and returns mocked shard result
   assert.equal(deleteCount, 1);
   assert.equal(fs.existsSync(downloaded), true);
   fs.rmSync(path.resolve(downloaded, "../../.."), { recursive: true, force: true });
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
   await provider.close();
 });
 

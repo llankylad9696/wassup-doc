@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {buildReuseIdentity, reuseIdentityStatus} from "./lib/reuse_identity.mjs";
 import {taskFingerprint} from "./lib/model_worker_pool.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
 const base = {
@@ -24,7 +25,7 @@ for (const changed of [
 ]) assert.equal(reuseIdentityStatus(identity, buildReuseIdentity(changed)).ok, false, "engine, route, config, and input changes each invalidate reuse");
 assert.throws(() => buildReuseIdentity({scope: "missing-engine", routeRevision: {}, engineFileHashes: {}}), /engine tree hash or a non-empty engine file fingerprint/);
 
-const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "reuse-identity-"));
+const fixtureRoot = makeTestTempDir("reuse-identity-");
 try {
   for (const [relative, body] of Object.entries({
     "build/tools/lib/model_worker_pool.mjs": "fixture worker implementation",
@@ -45,7 +46,7 @@ try {
 } finally {
   const resolved = path.resolve(fixtureRoot), base = path.resolve(os.tmpdir()) + path.sep;
   if (!resolved.startsWith(base)) throw new Error("refusing to remove reuse test directory outside temp root");
-  fs.rmSync(resolved, {recursive: true, force: true});
+  removeTempDirSafe(resolved);
 }
 
 function reuseIdentityGuard() {

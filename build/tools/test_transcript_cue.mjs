@@ -24,6 +24,7 @@ import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration
 import {
   buildWarp, findCue, loadWords, norm, resolveCue, resolveOrderedCues, tokenize,
 } from "./lib/transcript_cue.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -31,7 +32,7 @@ const check = (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "transcript-cue-"));
+const tmpRoot = makeTestTempDir("transcript-cue-");
 let seq = 0;
 const writeTranscript = (doc, episode = `EP${String(++seq).padStart(3, "0")}`) => {
   const audioFile = path.join(tmpRoot, "assets", `${episode}.mp3`);
@@ -266,7 +267,7 @@ check("equal new-times are allowed -- a flat stretch is legitimate", () => {
   assert.equal(warp(5), 5);
 });
 
-fs.rmSync(tmpRoot, { recursive: true, force: true });
+removeTempDirSafe(tmpRoot);
 
 check("en-GB ASR spellings match US script spellings; short words never collapse", () => {
   const words = "the region heat travelled with the men underground colour of the centre four".split(" ").map((text, i) => ({text, norm: norm(text), start: i}));

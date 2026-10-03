@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {cosineSimilarity, deterministicEmbeddingRank, embedTextViaRest, embeddingMayAuthorEvidence, rankCandidates} from "./lib/gemini_embedding.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-embedding-"));
+const root = makeTestTempDir("gemini-embedding-");
 try {
   fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
   fs.copyFileSync(path.join(process.cwd(), "build", "config", "provider_rate_limits.json"), path.join(root, "build", "config", "provider_rate_limits.json"));
@@ -64,5 +65,5 @@ try {
   assert.equal(hit.value.ranking[0].id, "bread");
   console.log("Gemini embedding tests: ok");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

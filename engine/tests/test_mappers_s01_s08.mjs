@@ -23,6 +23,7 @@ import { transcribeNarration } from "../stages/S05/transcription/transcription_s
 import { buildScriptEvidence } from "../stages/S06/script-and-evidence/script_evidence_stage.mjs";
 import { createBriefing } from "../stages/S07/briefing/briefing_stage.mjs";
 import { runMediaProviderPreflight } from "../stages/S08/media-provider-preflight/media_preflight_stage.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -42,7 +43,7 @@ function writeJson(root, relative, value) {
 }
 
 function createFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "engine-mappers-s01-s08-"));
+  const root = makeTestTempDir("engine-mappers-s01-s08-");
   fs.mkdirSync(path.join(root, "assets"), { recursive: true });
   fs.writeFileSync(path.join(root, "assets", "TH_Converted.mp3"), audioBytes);
   write(root, "PIPELINE_STATE.md", "# PIPELINE STATE\nfixture\n");
@@ -108,7 +109,7 @@ for (const stageId of ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"]) 
   test(`${stageId} mapper accepts complete producer-shaped fixture`, () => {
     const root = createFixture();
     try { assert.equal(runAll(root)[stageId].status, "succeeded"); }
-    finally { fs.rmSync(root, { recursive: true, force: true }); }
+    finally { removeTempDirSafe(root); }
   });
 }
 
@@ -131,7 +132,7 @@ for (const [stageId, relative, mapper, options] of missingCases) {
       if (options.malformed) fs.writeFileSync(file, "{ malformed");
       else fs.rmSync(file);
       await assert.rejects(async () => mapper.mapInput(context(root, minimalPrior(stageId === "S01" ? "" : `S0${Number(stageId.slice(1)) - 1}`))), (error) => error instanceof EvidenceError);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally { removeTempDirSafe(root); }
   });
 }
 
@@ -146,7 +147,7 @@ test("S02 legacy mode evidence derives channel/profile only from configured file
     assert.equal(mapped.channelDerivedFrom, "production/CHANNEL_PROFILE.md");
     assert.equal(mapped.profileDerivedFrom, "build/intelligence/channel_profile.json");
     assert.deepEqual(mapped.derivedFrom, { channel: "production/CHANNEL_PROFILE.md", profile: "build/intelligence/channel_profile.json" });
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(root); }
 });
 
 test("S03 consumes producer per-check results and preserves legacy aggregate derivation", () => {
@@ -163,7 +164,7 @@ test("S03 consumes producer per-check results and preserves legacy aggregate der
     const mapped = S03Mapper.mapInput(context(root, { S02: { status: "succeeded", stageId: "S02" } }));
     assert.equal(mapped.checks.providers.status, "pass");
     assert.equal(mapped.checks.providers.derivedFrom, "preflight_result.status");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(root); }
 });
 
 test("S04 blocks legacy intake without producer duration or rights", () => {
@@ -174,7 +175,7 @@ test("S04 blocks legacy intake without producer duration or rights", () => {
     delete intake.inputs.audio.durationMs; delete intake.rights;
     writeJson(root, "build/intake/EP###.json", intake);
     assert.throws(() => S04Mapper.mapInput(context(root, { S03: { status: "succeeded", stageId: "S03" } })), (error) => error instanceof EvidenceError && error.reason === "contract_producer_mismatch");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(root); }
 });
 
 test("S05 uses validated word alignment as the sole timing source", () => {
@@ -187,7 +188,7 @@ test("S05 uses validated word alignment as the sole timing source", () => {
     assert.equal(mapped.providerResult.transcript.words[0].wordId, "w-000001");
     assert.throws(() => S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 1500 } } })), (error) => error instanceof EvidenceError && error.reason === "evidence_inconsistent");
     assert.throws(() => S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 0 } } })), (error) => error instanceof EvidenceError && error.reason === "contract_producer_mismatch");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(root); }
 });
 
 test("S07 consumes ack policy and rejects malformed producer policy", () => {
@@ -200,5 +201,5 @@ test("S07 consumes ack policy and rejects malformed producer policy", () => {
     delete ack.policy; writeJson(root, "build/briefing_ack.json", ack);
     const mapped = S07Mapper.mapInput(context(root, { S06: { status: "succeeded", stageId: "S06" } }));
     assert.equal(mapped.policy.derivedFrom, "channel/profile/format config");
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally { removeTempDirSafe(root); }
 });

@@ -17,6 +17,7 @@ import {
   validatePatternBoundTitles,
   validatePatternBoundThumbnailConcepts,
 } from "./lib/youtube_packaging.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const sourceWords = [
   ["The", 0, 0.25], ["river", 0.28, 0.63], ["turns", 0.66, 0.96], ["here.", 1, 1.32],
@@ -110,7 +111,7 @@ const unmatchedMixAsset = buildDeliveryRightsPacket({ episode, finalSha256: "a".
 assert.equal(unmatchedMixAsset.assets[0].class, "unmatched-mix-asset");
 assert.equal(unmatchedMixAsset.publishable, false);
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "youtube-hero-"));
+const tempRoot = makeTestTempDir("youtube-hero-");
 try {
   const heroFile = path.join(tempRoot, "videos", episode, "hero.png");
   fs.mkdirSync(path.dirname(heroFile), { recursive: true });
@@ -128,7 +129,7 @@ try {
   assert.equal(heroFrames[0].sha256.length, 64);
   assert.throws(() => collectEpisodeHeroFrames({ root: tempRoot, episode, storyboard: { episode: "different", beats: [] } }), /current locked storyboard/);
 } finally {
-  fs.rmSync(tempRoot, { recursive: true, force: true });
+  removeTempDirSafe(tempRoot);
 }
 
 console.log("test_youtube_packaging: PASS");

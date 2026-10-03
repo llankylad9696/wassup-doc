@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chooseOverlayTreatment, detectLetterboxCrop, detectPersistentOverlays, enhanceArchivalVideo } from "./lib/media_enhance.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const width = 160, height = 90;
 const frames = [];
@@ -22,7 +23,7 @@ assert.ok(overlays.some(row => row.type === "corner-logo" && row.corner === "top
 const logo = overlays.find(row => row.corner === "top-left");
 assert.equal(chooseOverlayTreatment(logo, { crop }).action, "blur");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "archival-restore-test-"));
+const root = makeTestTempDir("archival-restore-test-");
 try {
   const source = path.join(root, "source.mp4");
   fs.writeFileSync(source, "synthetic archival source");
@@ -52,6 +53,6 @@ try {
   assert.ok(result.provenance.derivativeSha256);
   assert.ok(fs.existsSync(path.join(root, result.renderFile)));
   assert.ok(calls.some(call => call.args.join(" ").includes("bwdif=mode=send_frame")));
-} finally { fs.rmSync(root, { recursive: true, force: true }); }
+} finally { removeTempDirSafe(root); }
 
 console.log("test_media_enhance_archival: synthetic detection and provenance assertions passed");

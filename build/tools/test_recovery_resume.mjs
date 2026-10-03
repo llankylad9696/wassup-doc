@@ -8,8 +8,9 @@ import {loadExecutionMap} from "./execution_map.mjs";
 import {resolvePRecovery,pStageInvocation} from "./lib/p_recovery_resolver.mjs";
 import {resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
 import {RecoveryState} from "./lib/recovery_resolver.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"p-recovery-resume-"));
+const root=makeTestTempDir("p-recovery-resume-");
 const episode=assertFixtureEpisode(`EP${String(900+process.pid%100).padStart(3,"0")}`,"exercise P recovery");
 try {
   const map=loadExecutionMap(process.cwd());
@@ -29,5 +30,5 @@ try {
   });
   assert.throws(()=>pStageInvocation({stage:{...map.stages[0],id:"S01"},episode,job:"production/jobs/fixture-pipeline-job"}),/declared stage/);
   assert.throws(()=>pStageInvocation({stage:map.stages[0],episode,job:"../foreign-job"}),/supervisor job path/);
-} finally {fs.rmSync(root,{recursive:true,force:true});}
+} finally {removeTempDirSafe(root);}
 process.stdout.write("test_recovery_resume: PASS (P00-P13 receipt frontier, no S fallback, exact invocation)\n");

@@ -18,6 +18,7 @@ import * as route from "../treatments/map-route.mjs";
 import * as choropleth from "../treatments/map-choropleth.mjs";
 import * as globe from "../treatments/globe-corridor.mjs";
 import {validateBrandComponentMarkup} from "../treatments/brand_components.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ATTRIBUTION = "© OpenStreetMap contributors, Protomaps";
@@ -187,7 +188,7 @@ const satellitePlan = buildMapTileRequestPlan({ bbox: [.1, .1, .2, .2], minZoom:
 assert.equal(satellitePlan.rights.license, "United States Government public domain");
 assert.equal(satellitePlan.documentation, SATELLITE_SOURCES["nasa-blue-marble"].documentation);
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-doc-w18-map-"));
+const tempRoot = makeTestTempDir("wassup-doc-w18-map-");
 try {
   const fetched = [];
   const fixtureTiles = new Map();
@@ -267,7 +268,7 @@ try {
 } finally {
   const resolved = path.resolve(tempRoot);
   assert.ok(resolved.startsWith(`${path.resolve(os.tmpdir())}${path.sep}`));
-  fs.rmSync(resolved, { recursive: true, force: true });
+  removeTempDirSafe(resolved);
 }
 
 for (const relative of [

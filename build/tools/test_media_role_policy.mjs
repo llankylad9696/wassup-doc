@@ -9,6 +9,7 @@ import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {reviewedStillAssetFor, validateReviewedStillAsset} from "./lib/reviewed_still_asset.mjs";
 import {beatVisualRole} from "./lib/review.mjs";
 import {createEvidenceCardSpec, renderEvidenceCardHtml} from "./lib/evidence_card.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 // These are the live Titanic S06 requests that exposed the role drift in W166.
 const blackCanyon = {
@@ -113,7 +114,7 @@ const parentBeatPool = buildNarrativeVideoTopicPools({
 assert.equal(parentBeatPool.roles["hook-shot-allocation"], "narrative-broll", "allocation suffixes resolve to their exact S06 parent beat");
 assert.equal(parentBeatPool.byName["hook-shot-allocation"].filter(row => row.topicPoolMatch?.poolAlias).length, 3);
 
-const shortlistRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w170-topic-shortlist-"));
+const shortlistRoot = makeTestTempDir("w170-topic-shortlist-");
 try {
   const manyBeats = new Map([...topicBeatIndex, ["target-beat-c", hooverBeat], ["target-beat-d", hooverBeat]]);
   const manyItems = {...topicItems,
@@ -135,7 +136,7 @@ try {
     assert.deepEqual(shortlist.items[name]?.slice(0, 3), ["video:hoover-a", "video:hoover-b", "video:hoover-c"], `${name} keeps its top three topic clips in the review activation window; available=${JSON.stringify(Object.keys(shortlist.items))}, rows=${JSON.stringify(shortlist.items[name])}, output=${shortlisting.stdout}`);
   }
 } finally {
-  fs.rmSync(shortlistRoot, {recursive: true, force: true});
+  removeTempDirSafe(shortlistRoot);
 }
 
 const soft = reviewRequirementsForBeat({mustAvoid: [
@@ -180,7 +181,7 @@ const archiveNext = buildArchivalWideningRows({name: "hoover-evidence", record: 
 }, registry, providerOffset: 4});
 assert(archiveNext.some(row => row.provider === "dpla") && archiveNext.some(row => row.provider === "europeana"), "later bounded source rungs wire the other integrated archival providers");
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w168-still-"));
+const tempRoot = makeTestTempDir("w168-still-");
 try {
   const preview = path.join(tempRoot, "assets", "reviewed-hoover.jpg");
   fs.mkdirSync(path.dirname(preview), {recursive: true});
@@ -195,7 +196,7 @@ try {
   const mutated = {...still, fileSha256: "0".repeat(64)};
   assert(validateReviewedStillAsset({root: tempRoot, asset: mutated}).some(value => /hash/i.test(value)), "photo bases are hash checked before storyboard and render");
 } finally {
-  fs.rmSync(tempRoot, {recursive: true, force: true});
+  removeTempDirSafe(tempRoot);
 }
 const photoEpisode = `EP${901}`;
 const photoCard = createEvidenceCardSpec({episode: photoEpisode, beatId: "beat-photo", allocationId: "allocation-photo", timelineStartSec: 0, timelineEndSec: 5,

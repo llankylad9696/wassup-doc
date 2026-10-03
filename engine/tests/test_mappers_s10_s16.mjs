@@ -23,6 +23,7 @@ import { runMediaReview } from "../stages/S15/media-review/media_review_stage.mj
 import { runApplySelections } from "../stages/S16/apply-selections/apply_selections_stage.mjs";
 import { candidateIdentitySha256 } from "../../build/tools/lib/candidate_identity.mjs";
 import { createEvidenceCardSpec } from "../../build/tools/lib/evidence_card.mjs";
+import {makeTestTempDir} from "../../build/tools/lib/test_temp.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -45,7 +46,7 @@ async function rejectsEvidence(fn) {
 }
 
 async function fixture() {
-  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), "w08-b-mappers-"));
+  const root = await makeTestTempDir("w08-b-mappers-");
   const inventoryBatchHash = sha("4");
   const candidateBatchHash = sha("3");
   writeJson(root, "assets/history/_review/library_inventory.json", {

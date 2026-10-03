@@ -22,6 +22,7 @@ import { runSemanticQa } from "../stages/S27/semantic-and-visual-qa/index.mjs";
 import { runDeliveryVerification } from "../stages/S28/delivery-verification/index.mjs";
 import { runDeliveryFinalization } from "../stages/S29/delivery-finalization/index.mjs";
 import { runProjectClose } from "../stages/S30/project-close/index.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -263,11 +264,11 @@ function makeS30(root) {
 }
 
 function withTemp(run) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-mappers-"));
+  const root = makeTestTempDir("wassup-mappers-");
   try {
     return run(root);
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removeTempDirSafe(root);
   }
 }
 

@@ -7,9 +7,10 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {purgeEpisodeMedia} from "./lib/episode_media_retention.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "no-local-media-"));
+const root = makeTestTempDir("no-local-media-");
 const oldCwd = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const ep = `EP${900}`;
@@ -142,5 +143,5 @@ try {
   console.log(JSON.stringify({status: "passed", mediaLibrary: "metadata-only by default", smallAssetCaps: "enforced", s10Refetch: "mock provider", closePurged: close.filesRemoved, staleState: "terminal episode purged"}));
 } finally {
   process.chdir(oldCwd);
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

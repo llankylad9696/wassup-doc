@@ -5,6 +5,7 @@ import path from "node:path";
 import {spawn} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {createGeminiAdmission, RpmExceededError, TpmExceededError, SessionLimitError, UnavailableModelError, IdempotencyConflictError, StorageOutageError, losAngelesDate} from "./lib/gemini_admission.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const scriptPath = fileURLToPath(import.meta.url);
 const concurrentConfig = {publishedLimits:{"gemma-test":{"rpm":500,"tpm":100000,"rpd":500}},geminiAdmission:{tpmFactor:.95,rpdFactor:.98,finalReviewReservation:false,leaseTtlMs:1000}};
 
@@ -61,7 +62,7 @@ assert.equal(losAngelesDate("2026-03-09T06:59:59Z"),"2026-03-08"); assert.equal(
 assert.ok(fs.existsSync(path.join(stateDir,"state.json"))); assert.ok(fs.existsSync(path.join(stateDir,"journal.jsonl")));
 fs.rmSync(stateDir,{recursive:true,force:true});
 
-const tornTailRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-admission-torn-tail-"));
+const tornTailRoot = makeTestTempDir("gemini-admission-torn-tail-");
 try {
   const journalDir = path.join(tornTailRoot, "build", "runtime", "gemini_admission");
   fs.mkdirSync(journalDir, {recursive: true});
@@ -84,10 +85,10 @@ try {
     return true;
   }, "corrupt complete middle records fail with a typed error and repair path");
 } finally {
-  fs.rmSync(tornTailRoot, {recursive: true, force: true});
+  removeTempDirSafe(tornTailRoot);
 }
 
-const concurrentRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-admission-concurrency-"));
+const concurrentRoot = makeTestTempDir("gemini-admission-concurrency-");
 try {
   const concurrentDir = path.join(concurrentRoot, "build", "runtime", "gemini_admission");
   fs.mkdirSync(concurrentDir, {recursive: true});
@@ -105,6 +106,6 @@ try {
   assert.ok(bounded.events.length <= 500, "event history is capped");
   assert.equal(bounded.journalOffset, 0, "snapshot replays from the start of the compacted journal");
 } finally {
-  fs.rmSync(concurrentRoot, {recursive: true, force: true});
+  removeTempDirSafe(concurrentRoot);
 }
 console.log("test_gemini_admission: PASS");

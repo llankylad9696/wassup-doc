@@ -7,10 +7,11 @@ import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {trackOverlay} from "./tracking_worker.mjs";
 import {resolveOverlays, validateOverlayResolution} from "./p07_overlay_resolution.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build overlay test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "p07-overlay-"));
+const root = makeTestTempDir("p07-overlay-");
 const mediaPath = path.join(root, "reviewed-source.bin");
 fs.writeFileSync(mediaPath, "synthetic reviewed source for overlay tracking");
 
@@ -87,5 +88,5 @@ await assert.rejects(resolveOverlays({baseAllocation, options: cooldownOptions, 
 const unreadable = {...lowerThirdOption, startWordId: "w-000004", endWordId: "w-000004"};
 await assert.rejects(resolveOverlays({baseAllocation, options: [unreadable], wordAlignment, opusClient: clientFor({selectedOptionIds: [unreadable.optionId]})}), /minimum readable word duration/);
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown and readability)");

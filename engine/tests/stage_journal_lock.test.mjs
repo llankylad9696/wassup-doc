@@ -7,9 +7,10 @@ import os from "node:os";
 import path from "node:path";
 import {spawn} from "node:child_process";
 import {beginStage,mutateStageJournal,readStageJournal,recordJobInputRevision} from "../../build/tools/lib/stage_journal.mjs";
+import {makeTestTempDir} from "../../build/tools/lib/test_temp.mjs";
 
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "journal-lock-"));
+  const root = makeTestTempDir("journal-lock-");
   fs.mkdirSync(path.join(root, "build"), {recursive: true});
   fs.writeFileSync(path.join(root, "build", "stage_journal.json"), JSON.stringify({schemaVersion: 1, active: {}, history: [], terminalIndex: {}}));
   return root;

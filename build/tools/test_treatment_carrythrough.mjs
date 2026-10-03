@@ -13,8 +13,9 @@ import { treatmentMarkupAttributes } from "./lib/treatment_registry.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-carrythrough-"));
+const root = makeTestTempDir("treatment-carrythrough-");
 const sha = (c) => c.repeat(64);
 const head = "a".repeat(40);
 const episode = `EP${String.fromCharCode(57)}01`;
@@ -110,5 +111,5 @@ try {
   assert.match(qa, /current\.treatmentLineage\.push/);
   console.log("test_treatment_carrythrough: PASS (four S18 outcome classes survive S21, S22, S23, HyperFrames markup, and QA binding)");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

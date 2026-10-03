@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { resolveSonicIdentity } from "./lib/ambience_planner.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const config = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/domain_strategies.json"), "utf8"));
@@ -29,7 +30,7 @@ assert.match(fs.readFileSync(path.join(ROOT, "build/tools/channel_init.mjs"), "u
 assert.match(fs.readFileSync(path.join(ROOT, "build/tools/channel_init.mjs"), "utf8"), /format_overlay/);
 
 function copyFixtureRoot() {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-niche-presets-"));
+  const temp = makeTestTempDir("wassup-niche-presets-");
   fs.mkdirSync(path.join(temp, "build/config"), { recursive: true });
   fs.mkdirSync(path.join(temp, "build/intelligence"), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "build/config/domain_strategies.json"), path.join(temp, "build/config/domain_strategies.json"));
@@ -68,7 +69,7 @@ for (const id of ids) {
     assert.equal(ambient.treatments.pacing.maxHeavyPerMinute, 1);
     assert.equal(ambient.formatOverlay.sound.continuousAmbience, true);
   } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
+    removeTempDirSafe(temp);
   }
 }
 

@@ -6,6 +6,7 @@ import path from "node:path";
 import { learnRetention } from "./lib/retention_feedback.mjs";
 import { checkRetention } from "./lib/retention_check.mjs";
 import { adaptRetainedS05 } from "./lib/narration_alignment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const policy = JSON.parse(fs.readFileSync("build/config/retention_policy.json", "utf8"));
 assert.equal(policy.wordsPerMinute, undefined, "retention_policy must not duplicate the adaptive contract's speaking pace");
@@ -74,12 +75,12 @@ assert.throws(() => checkRetention({ text: "Why does the signal matter?", learne
 const duplicatedTranscript = {...transcript, words: [...transcript.words, ...transcript.words.slice(0, 5)]};
 assert.throws(() => learnRetention({ retentionExport: exportFor("deduped"), transcript: duplicatedTranscript, storyboard, policy }), /valid NarrationAlignmentV1/);
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "retention-learn-"));
+const root = makeTestTempDir("retention-learn-");
 try {
   const input = { root, channel: "engineering-megaprojects", retentionExport: exportFor("idempotent"), transcript, storyboard, policy };
   const first = learnRetention(input);
   const second = learnRetention({ ...input, existingProfile: first.profile });
   assert.equal(second.profile.videoCount, 1);
-} finally { fs.rmSync(root, { recursive: true, force: true }); }
+} finally { removeTempDirSafe(root); }
 
 console.log(`test_retention_feedback: PASS events=${firstAnalysis.events.length} advisories=${profile.advisories.length}`);

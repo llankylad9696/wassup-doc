@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { planTreatment as planTreatmentCore, treatmentFallbackContext, treatmentHistoryBeforeAllocation } from "./lib/treatment_planner.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const planTreatment = (beat, options = {}) => planTreatmentCore(beat, {adaptiveContract: {values: {}}, ...options});
 
@@ -138,7 +139,7 @@ const noStillServe = planTreatment({ intent: "ordinary still", mediaType: "image
 });
 assert.equal(noStillServe.treatmentId, null, "media availability cannot bypass registry serves");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-planner-"));
+const root = makeTestTempDir("treatment-planner-");
 assert.ok(root);
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny)");

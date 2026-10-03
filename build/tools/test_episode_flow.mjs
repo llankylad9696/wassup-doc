@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWarp, loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narration_alignment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let failures = 0;
@@ -17,7 +18,7 @@ const check = (name, fn) => {
   try { fn(); console.log(`  ok   ${name}`); }
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "episode-flow-"));
+const tmpRoot = makeTestTempDir("episode-flow-");
 const episode = `EP${"9".repeat(2)}0`;
 
 const narration = [
@@ -199,7 +200,7 @@ check("spoken-number coverage includes the full two-digit range", () => {
   for (const [i, cue] of spoken.entries()) assert.equal(resolveOrderedCues(probe.slice(i), [{id:cue,cue}])[0].matchedWords, digits[i]);
 });
 
-fs.rmSync(tmpRoot, {recursive:true,force:true});
+removeTempDirSafe(tmpRoot);
 if (failures) {
   console.error(`\nEPISODE FLOW TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);

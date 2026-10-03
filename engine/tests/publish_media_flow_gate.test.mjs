@@ -7,6 +7,7 @@ import test from "node:test";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {hashCanonical, FLOW_CONTRACTS, FLOW_IDS, W103_REQUIRED_CHECKS} from "../../build/tools/lib/media_flow_identity.mjs";
 import {publishMediaFlowGate, S10_S16_IDENTITY_PROOF} from "../../build/tools/publish_media_flow_gate.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -19,7 +20,7 @@ async function selectorForRoot(root) {
 }
 
 function createRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "w103-publisher-"));
+  const root = makeTestTempDir("w103-publisher-");
   fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
   for (const relative of [CONFIG, "build/config/engine_tree_policy.json", "build/config/standing_user_authorizations.json", "build/config/media_flow_selection.json"]) {
     fs.copyFileSync(path.join(ROOT, relative), path.join(root, relative));
@@ -106,7 +107,7 @@ test("publisher publishes only after both acceptance processes attest the frozen
     assert.equal(third.flowId, FLOW_IDS.POOL_FIRST);
     assert.equal(selector.resolveMediaFlow({root, requestedFlowId: FLOW_IDS.POOL_FIRST}).ok, true);
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
   }
 });
 
@@ -126,7 +127,7 @@ test("publisher can refresh only an exact copied shadow gate while leaving its s
     assert.equal(output.poolFirst.cutoverGate.status, "passed");
     assert.equal(output.poolFirst.cutoverGate.evidenceBundle.engineTreeSha256, result.engineTreeSha256);
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
     fs.rmSync(outputRoot, {recursive: true, force: true});
   }
 });
@@ -141,7 +142,7 @@ for (const check of W103_REQUIRED_CHECKS) {
       assert.deepEqual(fs.readFileSync(configPath), original);
       assert.equal(fs.readdirSync(path.dirname(configPath)).some(name => name.endsWith(".tmp")), false);
     } finally {
-      fs.rmSync(root, {recursive: true, force: true});
+      removeTempDirSafe(root);
     }
   });
 }
@@ -159,7 +160,7 @@ test("publisher leaves the gate untouched when an acceptance process exits unsuc
     assert.equal(calls, 1);
     assert.deepEqual(fs.readFileSync(configPath), original);
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
   }
 });
 
@@ -174,6 +175,6 @@ test("selector refuses W103 evidence after an engine-owned source file changes",
     assert.equal(result.code, "POOL_FIRST_NOT_SELECTABLE");
     assert.equal(result.reason.code, "W103_EVIDENCE_STALE");
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
   }
 });

@@ -6,6 +6,7 @@ import path from "node:path";
 import { buildStoryboardClipUseDecisions, collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
 import {validateSourceCreditPlacement,sourceCreditCollisionErrors,renderedSourceCreditCoverageErrors} from "./lib/source_credit_layout.mjs";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const engineRoot=process.cwd();
 const defaultCreditStyle=resolveDomainStrategy(engineRoot,{channelProfile:{domain_strategy:"generic"}}).sourcing.sourceCreditOverlay;
@@ -18,7 +19,7 @@ assert.equal(channelCreditStyle.fontPxAt1080p,20,"channel config may set the cre
 assert.equal(channelCreditStyle.opacity,0.61);
 assert.throws(()=>resolveDomainStrategy(engineRoot,{channelProfile:{domain_strategy:"generic",sourceCreditOverlay:{position:"top-left"}}}),/lower-left/,
   "the per-channel config cannot weaken the fixed lower-left credit rule");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-credit-binding-"));
+const root = makeTestTempDir("clip-credit-binding-");
 const fixtureEpisode = ["EP", "999"].join("");
 const put = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -80,5 +81,5 @@ try {
   assert.throws(() => buildStoryboardClipUseDecisions({ root, storyboard: residual }), /content-id-music-residual/);
   console.log("clip credit binding fixture tests passed");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

@@ -8,6 +8,7 @@ import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {protectedSuiteOutputEvidence, sha256} from "./protected_validation_evidence.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const git = (cwd, ...args) => {
   const result = spawnSync("git", args, {cwd, encoding: "utf8", windowsHide: true, shell: false});
@@ -15,7 +16,7 @@ const git = (cwd, ...args) => {
   return String(result.stdout || "").trim();
 };
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
+const root=makeTestTempDir("build-delegation-");
 fs.mkdirSync(path.join(root,"build"),{recursive:true});
 fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
 fs.writeFileSync(path.join(root,"build/config/engine_tree_policy.json"),JSON.stringify({schemaVersion:1,channelOwnedPaths:[],runtimeStatePaths:["build/runtime/**"],releaseArtifactPaths:["build/releases/**"]},null,2));
@@ -37,14 +38,14 @@ assert.equal(episode,activeEpisode,"build delegation tests resolve the active re
 const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
-  const limitedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-limited-"));
+  const limitedRoot=makeTestTempDir("build-delegation-limited-");
   try {
     activateBuildDelegation({root:limitedRoot,actor:"agent",authorizedBy:"user",userStatement:"The user authorizes validation-only work without protected gate re-pin authority.",episode,reason:"User delegates validation-only work without protected gate re-pin authority.",capabilities:["protected-validation"]});
     assert.throws(()=>resolveGateAuthority({root:limitedRoot,actor:"agent",reapprove:true,interactive:false}),/lacks capability protected-gate-repin/,"a delegated agent without explicit gate-repin capability is refused");
-    const unknownRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-unknown-"));
+    const unknownRoot=makeTestTempDir("build-delegation-unknown-");
     try { assert.throws(()=>activateBuildDelegation({root:unknownRoot,actor:"agent",authorizedBy:"user",userStatement:"The user authorizes this fixture to test unknown capabilities.",episode,reason:"Unknown capability must never expand delegated authority.",capabilities:["protected-gate-repin","arbitrary-capability"]}),/unknown capability/,"unknown delegation capabilities fail closed"); }
-    finally { fs.rmSync(unknownRoot,{recursive:true,force:true}); }
-  } finally { fs.rmSync(limitedRoot,{recursive:true,force:true}); }
+    finally { removeTempDirSafe(unknownRoot); }
+  } finally { removeTempDirSafe(limitedRoot); }
   const userStatement="The user explicitly delegates protected gate reapproval for the current development build.";
   const authoritySecret="W125_AUTHORITY_SECRET_778899";
   const previousAuthoritySecret=process.env.W125_TEST_SECRET;
@@ -111,7 +112,7 @@ try {
   assert.doesNotThrow(()=>assertNoActiveBuildDelegation(root,"final production preflight"));
   {
     // Standing user authorization: one exact, hash-bound user statement covers every channel/episode for its providers.
-    const standingRoot=fs.mkdtempSync(path.join(os.tmpdir(),"standing-authority-"));
+    const standingRoot=makeTestTempDir("standing-authority-");
     try {
       const statement="I authorize Gemini review for all channels";
       const file=path.join(standingRoot,...STANDING_USER_AUTHORIZATIONS_FILE.split("/"));
@@ -125,8 +126,8 @@ try {
       assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"agent-space"}),null,"a Gemini grant does not authorize other providers");
       fs.writeFileSync(file,JSON.stringify({schemaVersion:1,mediaReviewTransmission:[{...grant,userStatement:statement+" and more"}]}));
       assert.equal(standingMediaReviewAuthority(standingRoot,{purpose:"candidate-review",provider:"gemini"}),null,"an edited statement no longer matches its hash and grants nothing");
-    } finally { fs.rmSync(standingRoot,{recursive:true,force:true}); }
+    } finally { removeTempDirSafe(standingRoot); }
   }
   
   console.log("test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard)");
-} finally { fs.rmSync(root,{recursive:true,force:true}); }
+} finally { removeTempDirSafe(root); }

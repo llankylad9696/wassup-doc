@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {createLocalVision, LOCAL_VISION_OPERATIONS} from "./lib/local_vision.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "canonical-local-vision-"));
+const root = makeTestTempDir("canonical-local-vision-");
 const video = path.join(root, "fixture.bin");
 fs.writeFileSync(video, "local-vision-fixture-v1\n");
 const parentTemp = process.env.TEMP;
@@ -42,5 +43,5 @@ try {
   assert.equal(process.env.TEMP, parentTemp, "parent environment remains untouched");
   console.log("test_local_vision: PASS (canonical typed operations, identity/telemetry, fail-closed promotion, strict review validation)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

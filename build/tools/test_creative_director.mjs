@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCreativeContract, resolveCreativeContract, resolveCurrentAdaptiveContract, writeCreativeContract } from "./lib/creative_director.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -122,7 +123,7 @@ assert.equal(template.presenter.mode, "faceless", "canonical template should exp
 // A schema-v3 lock that binds the entire domain strategy file remains valid when
 // only S09+ sourcing and treatment settings change. Those current settings still
 // resolve for downstream consumers and the media plan carries their own identity.
-const lockRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w196-creative-contract-"));
+const lockRoot = makeTestTempDir("w196-creative-contract-");
 try {
   for (const directory of ["config", "style_profiles"]) {
     fs.cpSync(path.join(root, "build", directory), path.join(lockRoot, "build", directory), {recursive: true});
@@ -172,7 +173,7 @@ try {
   fs.writeFileSync(strategiesFile, `${JSON.stringify(updatedStrategies, null, 2)}\n`);
   assert.throws(() => loadCreativeContract(lockRoot), /creative identity changed after contract lock/, "creative look changes still require the supported S07 lock path");
 } finally {
-  fs.rmSync(lockRoot, {recursive: true, force: true});
+  removeTempDirSafe(lockRoot);
 }
 
 console.log("test_creative_director: PASS (registry-owned aliases, hybrid normalization, policy-bound transitions/audio/narrative/presenter data, fail-closed identities, CTA/geography/attribution contract)");

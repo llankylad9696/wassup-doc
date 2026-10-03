@@ -4,11 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {FLOW_IDS, resolveEpisodeMediaFlow, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const episode = ordinal => `EP${String(ordinal).padStart(3, "0")}`;
 
 test("Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-flow-selection-"));
+  const root = makeTestTempDir("media-flow-selection-");
   try {
     const configDir = path.join(root, "build", "config");
     fs.mkdirSync(configDir, {recursive: true});
@@ -26,7 +27,7 @@ test("Titanic Works routes every ordinal to pool-first and remains fail-closed u
     assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), channelProfile: {channel_id: "titanic-works"}, requestedFlowId: FLOW_IDS.LEGACY}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override the Titanic Works route");
     assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), channelProfile: {channel_id: "other-channel"}}).flowId, FLOW_IDS.LEGACY, "other channels retain the legacy default");
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
   }
 });
 

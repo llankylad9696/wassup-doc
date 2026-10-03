@@ -10,6 +10,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 import {runOwnedLibrary} from "../stages/S10/owned-library/library_stage.mjs";
 import {runApplySelections} from "../stages/S16/apply-selections/apply_selections_stage.mjs";
 import {FLOW_IDS, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LIBRARY_MODULE = path.join(ROOT, "build", "tools", "media_library.mjs");
@@ -91,7 +92,7 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
   if (!poolSelection.ok) assert.equal(poolSelection.code, "POOL_FIRST_NOT_SELECTABLE");
   else assert.equal(poolSelection.flowId, FLOW_IDS.POOL_FIRST);
 
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-w103-"));
+  const temp = makeTestTempDir("metadata-library-w103-");
   const oldCwd = process.cwd();
   const now = new Date();
   const candidateBytes = Buffer.from("episode candidate media fixture");
@@ -188,18 +189,18 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
     assert.equal(library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now}).length, 0);
     assert.equal(fs.existsSync(path.join(temp, "build/runtime/refetch/drift.mp4")), false);
 
-    const isolated = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-isolated-"));
+    const isolated = makeTestTempDir("metadata-library-isolated-");
     setupRoot(isolated);
     fs.cpSync(path.join(temp, "build/media_library"), path.join(isolated, "build/media_library"), {recursive: true});
     process.chdir(isolated);
     const isolatedLibrary = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?isolated-test=${crypto.randomUUID()}`);
     assert.throws(() => isolatedLibrary.loadIndex(), /belongs to another channel/);
     process.chdir(temp);
-    fs.rmSync(isolated, {recursive: true, force: true});
+    removeTempDirSafe(isolated);
 
     const workers = 8;
     for (let round = 0; round < 4; round += 1) {
-      const concurrent = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-cas-"));
+      const concurrent = makeTestTempDir("metadata-library-cas-");
       setupRoot(concurrent);
       const sources = [];
       for (let index = 0; index < workers; index += 1) {
@@ -219,7 +220,7 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
         assert.equal(mediaFiles(concurrent).filter(file => !file.endsWith(".json")).length, 0);
       } finally {
         process.chdir(temp);
-        fs.rmSync(concurrent, {recursive: true, force: true});
+        removeTempDirSafe(concurrent);
       }
     }
 
@@ -231,12 +232,12 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
     assert.equal(s16After.outputHash, s16Before.outputHash, "legacy S16 journal/output binding is byte-stable");
   } finally {
     process.chdir(oldCwd);
-    fs.rmSync(temp, {recursive: true, force: true});
+    removeTempDirSafe(temp);
   }
 });
 
 test("an empty schema-1 media library index from a pre-W103 channel reads as an empty library", async () => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-v1-"));
+  const temp = makeTestTempDir("metadata-library-v1-");
   const oldCwd = process.cwd();
   try {
     setupRoot(temp);
@@ -259,7 +260,7 @@ test("an empty schema-1 media library index from a pre-W103 channel reads as an 
     assert.throws(() => library.findMatches({tags: ["hoover dam"], mediaType: "video"}), /schema is unsupported/);
   } finally {
     process.chdir(oldCwd);
-    fs.rmSync(temp, {recursive: true, force: true});
+    removeTempDirSafe(temp);
   }
 });
 

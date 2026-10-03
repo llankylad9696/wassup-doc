@@ -7,8 +7,9 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-drain-"));
+const root = makeTestTempDir("autopilot-drain-");
 const fixtureEpisode = `EP${String(Date.now()).slice(-3)}`;
 const write = (relative, value) => {
   const file = path.join(root, ...relative.split("/"));
@@ -103,7 +104,7 @@ try {
   assert.equal(treeStopCalls, 1, "stop tears down the supervisor process tree only after drain acknowledgement");
   await new Promise(resolve => child.once("exit", resolve));
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 
 console.log("autopilot drain: PASS (stop claiming, wait for package boundary, terminate descendants after drain)");

@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { bindTreatmentPrecompute, TreatmentPrecomputeError } from "./lib/render_input_producer.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-binding-"));
+const root = makeTestTempDir("treatment-binding-");
 const testEpisode = `EP${"9".repeat(2)}0`;
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return relative; };
 const sha = relative => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, relative))).digest("hex");
@@ -61,5 +62,5 @@ assert.throws(() => bindTreatmentPrecompute({
   treatmentLadder: [{ treatmentId: "object-3d", status: "selected", params: {}, reason: "model" }],
 }, { root, episode: testEpisode }), error => error instanceof TreatmentPrecomputeError && error.code === "TREATMENT_LADDER_EXHAUSTED");
 
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_treatment_precompute: PASS (focus, tracking fallback, geodata fallback, 3D attestation)");

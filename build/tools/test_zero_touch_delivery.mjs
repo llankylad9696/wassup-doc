@@ -13,11 +13,12 @@ import {FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughShe
 import {purgeTransientEpisodeMedia, readEpisodeMediaPurgeReceipt} from "./lib/episode_media_retention.mjs";
 import {chapterFingerprint} from "./lib/render_fingerprint.mjs";
 import {writePackagingFixture} from "./lib/test_packaging_fixture.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."),
   ep = `EP${String((process.pid % 800) + 100).padStart(3, "0")}`,
   wrongEpisode = `EP${String(((process.pid + 1) % 800) + 100).padStart(3, "0")}`,
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-delivery-"));
+  tmp = makeTestTempDir("tqp-delivery-");
 const shaBytes = value => crypto.createHash("sha256").update(value).digest("hex");
 const write = (relative, value) => {
   const file = path.join(tmp, relative);
@@ -29,7 +30,7 @@ const expectFail = (fn, label) => assert.throws(fn, undefined, label);
 const summary = `# Run Summary â€” ${ep}\n\n## SLICE â€” PASS\n## AUDIT â€” PASS\n## RENDER â€” PASS\n## VISUALQA â€” PASS\n## CONCAT â€” PASS\n## YTMETA â€” PASS\n`;
 
 function fixture({semanticFail = false, visualFail = false, metaMismatch = false, wrongSummaryEpisode = false, wrongRun = false} = {}) {
-  fs.rmSync(tmp, {recursive: true, force: true});
+  removeTempDirSafe(tmp);
   fs.mkdirSync(tmp, {recursive: true});
   write("build/config/delivery_profiles.json", JSON.parse(fs.readFileSync(path.join(root, "build/config/delivery_profiles.json"), "utf8")));
   write("production/EXECUTION_MAP.json", {stages: []});
@@ -180,6 +181,6 @@ try {
   const reset = spawnSync(process.execPath, [path.join(root, "build/tools/reset_episode.mjs"), ep, "--dry"], {cwd: tmp, env: hostileEnv});
   assert.notEqual(reset.status, 0, "outer-supervisor capability cannot invoke reset as the user");
 } finally {
-  fs.rmSync(tmp, {recursive: true, force: true});
+  removeTempDirSafe(tmp);
 }
 console.log("test_zero_touch_delivery: PASS (synthetic S26-S30 profile, QA, upload-master, and integrity coverage)");

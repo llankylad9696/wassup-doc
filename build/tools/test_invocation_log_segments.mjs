@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findInvocationMatches, logInvocation, rotateInvocationLedger, verifyInvocationLedger } from "./lib/invocation_log.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const originalCwd=process.cwd(),previousThreshold=process.env.TOOL_INVOCATION_LOG_SEGMENT_BYTES;
-const temp=fs.mkdtempSync(path.join(os.tmpdir(),"invocation-ledger-segments-"));
+const temp=makeTestTempDir("invocation-ledger-segments-");
 const hash=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 try{
   process.chdir(temp);process.env.TOOL_INVOCATION_LOG_SEGMENT_BYTES="1";
@@ -53,5 +54,5 @@ try{
 }finally{
   process.chdir(originalCwd);
   if(previousThreshold==null)delete process.env.TOOL_INVOCATION_LOG_SEGMENT_BYTES;else process.env.TOOL_INVOCATION_LOG_SEGMENT_BYTES=previousThreshold;
-  fs.rmSync(temp,{recursive:true,force:true});
+  removeTempDirSafe(temp);
 }

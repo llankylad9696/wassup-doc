@@ -5,11 +5,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {CURRENT_INPUT_BINDING,isPathDescendant,prepareEpisodeIntake,readCurrentInputBinding,sha256File,writeValidatedCurrentInputBinding} from "./lib/episode_intake.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 const validAudio=value=>{const data=Buffer.alloc(8000);Buffer.from(String(value)).copy(data);const header=Buffer.alloc(44);header.write("RIFF",0);header.writeUInt32LE(36+data.length,4);header.write("WAVE",8);header.write("fmt ",12);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);header.writeUInt32LE(8000,24);header.writeUInt32LE(16000,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write("data",36);header.writeUInt32LE(data.length,40);return Buffer.concat([header,data]);};
 const episode=`EP${String(1).padStart(3,"0")}`,otherEpisode=`EP${String(2).padStart(3,"0")}`,script=id=>(`Final production script ${id}. `).repeat(40);
-const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),"episode-intake-"));
+const temp=()=>makeTestTempDir("episode-intake-");
 const put=(root,file,value)=>{const target=path.join(root,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,value);return target;};
 const binding=({episode:ep=episode,jobId,audio,scriptText,status="bound",pending})=>({schemaVersion:1,status,episode:ep,jobId,audio:{path:"assets/TH_Converted.mp3",sha256:sha(audio),source:"narration.mp3"},script:{path:`scripts/${ep}/script.md`,sha256:sha(scriptText),source:"script.md"},reservation:`production/reservations/${ep}/reservation.json`,...(status==="bound"?{preparedAt:"2026-08-10T00:00:00.000Z"}:{pending:pending||{from:{episode:ep,jobId:"old-job",audioSha256:sha("old-audio")},startedAt:"2026-08-10T00:00:00.000Z"}}),engineIdentity:"fixture-gate"});
 const setup=({id="job-a",ep=episode,audio=`audio-${id}`,text=script(id),audioRel="narration.mp3",scriptRel="script.md"}={})=>{const root=temp(),dir=path.join(root,"production/jobs",id),audioBytes=validAudio(audio);put(root,`production/reservations/${ep}/reservation.json`,JSON.stringify({episode:ep,jobId:id}));const audioFile=put(root,`production/jobs/${id}/${audioRel}`,audioBytes),scriptFile=put(root,`production/jobs/${id}/${scriptRel}`,text);put(root,`production/jobs/${id}/job.json`,JSON.stringify({jobId:id,episode:ep,inputs:{audio:audioRel,script:scriptRel}}));return {root,id,ep,audio:audioBytes,text,audioFile,scriptFile,audioRel,scriptRel};};

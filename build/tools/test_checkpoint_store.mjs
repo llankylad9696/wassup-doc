@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import {openCheckpointStore, CHECKPOINT_MAX_ATTEMPTS} from "./lib/checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "checkpoint-store-"));
+const root = makeTestTempDir("checkpoint-store-");
 const hash = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
 const runId = `run-v1-${"a".repeat(64)}`;
 const inputHashes = {script: hash("script-v1")};
@@ -43,5 +44,5 @@ try {
   assert.doesNotMatch(saved, /media bytes|sourceUrl|secret/i);
   console.log("CHECKPOINT STORE PASS: atomic persistence, stable completion reuse, stale rejection, bounded retry, and terminal recovery");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

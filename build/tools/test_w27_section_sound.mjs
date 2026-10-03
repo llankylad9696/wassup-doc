@@ -11,8 +11,9 @@ import { planAmbienceBeds } from "./lib/ambience_planner.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { buildAudioMixPlan } from "./lib/audio_timeline.mjs";
 import { measureRenderedAudio, measureSpeechBandWindow, validateAudioMetrics } from "./lib/audio_qa.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "w27-section-sound-"));
+const root = makeTestTempDir("w27-section-sound-");
 const ffmpeg = process.env.FFMPEG_PATH || ffmpegStatic || "ffmpeg";
 const syntheticEpisode = ["EP", "742"].join("");
 fs.mkdirSync(path.join(root, "build", "config"), { recursive: true });
@@ -103,5 +104,5 @@ try {
   assert.match(dropPlan.filterComplex, /between\(t/);
   console.log(`test_w27_section_sound: PASS (war SFX ${warCount}, sad SFX ${sadCount}, VO dominance ${window.voDominanceDb} dB, measured ${measured.integratedLufs} LUFS)`);
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

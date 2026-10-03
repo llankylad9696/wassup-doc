@@ -31,6 +31,7 @@ import {
 } from "./lib/providers/archival_sources.mjs";
 import {searchProvider, supportedProviderIds} from "./lib/provider_clients.mjs";
 import {SOURCE_QUERY_CONTRACTS} from "./lib/source_query_contract.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archival_sources.json"), "utf8"));
 const recordedArchiveAdapters = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archive_adapter_contracts.json"), "utf8"));
@@ -134,7 +135,7 @@ const paginatedNara = await searchNara("Hoover Dam construction", {limit: 2, env
 }});
 assert.equal(paginatedNara.candidates.length, 2);
 assert.equal(naraPages, 1, "NARA stops once the requested usable candidate limit is met");
-const locStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-json-limiter-"));
+const locStateDir = makeTestTempDir("loc-json-limiter-");
 const loc = await searchLoc("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest, stateDir: locStateDir});
 assert.equal(loc.candidates.length, 1);
 assert.equal(loc.candidates[0].recordUrl, "https://www.loc.gov/item/loc-1/");
@@ -142,13 +143,13 @@ assert.match(loc.candidates[0].downloadUrl, /tile\.loc\.gov\/image-services\/iii
 assert.equal(loc.candidates[0].rightsStatement, fixture.loc.detail.rights_advisory, "LoC advisory is retained verbatim from the search result");
 assert.equal(locIiifCropUrl("https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/full/pct:100/0/default.jpg",{region:"pct:10,20,30,40",size:"1200,",format:"jpg"}),"https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/pct:10,20,30,40/1200,/0/default.jpg");
 await assert.rejects(Promise.resolve().then(()=>locIiifCropUrl("https://example.test/image.jpg",{region:"full"})),error=>error.code==="invalid-media-host");
-const locIiifState=fs.mkdtempSync(path.join(os.tmpdir(),"loc-iiif-info-"));
+const locIiifState=makeTestTempDir("loc-iiif-info-");
 const locInfo=await fetchLocIiifInfo("https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/full/max/0/default.jpg",{stateDir:locIiifState,requestJson:async url=>{assert.match(url,/info\.json$/);return{id:"service:pnp:abc:abc123",width:4000,height:3000,profile:["level2"],tiles:[{width:512,height:512} ]};}});
 assert.equal(locInfo.width,4000);assert.equal(locInfo.height,3000);assert.equal(locInfo.tiles.length,1);
-const locTextState=fs.mkdtempSync(path.join(os.tmpdir(),"loc-text-search-"));
+const locTextState=makeTestTempDir("loc-text-search-");
 const locText=await searchLocDocumentText("bridge",{segment:"loc.natlib.ihas.200153681.0",stateDir:locTextState,requestJson:async url=>{const params=new URL(url).searchParams;assert.equal(params.get("full_text"),"1");assert.equal(params.get("q"),"bridge");assert.equal(params.get("relevant_snippet"),"1");return{full_text:"Bridge inspection report",relevant_snippets:["bridge inspection"],words:[{text:"Bridge",x:10,y:20,width:50,height:12}]};}});
 assert.equal(locText.text,"Bridge inspection report");assert.equal(locText.words[0].x,10);assert.equal(locText.matchedSnippets[0],"bridge inspection");
-fs.rmSync(locIiifState,{recursive:true,force:true});fs.rmSync(locTextState,{recursive:true,force:true});
+removeTempDirSafe(locIiifState);removeTempDirSafe(locTextState);
 const locSearchCalls = calls.filter(url => url.includes("www.loc.gov/photos"));
 assert.equal(locSearchCalls.length, 1, "one LOC search serves the requested result set");
 const locParams = new URL(locSearchCalls[0]).searchParams;
@@ -157,7 +158,7 @@ assert.equal(locParams.get("c"), "1");
 assert.ok(locParams.getAll("fa").includes("online-format:image"));
 assert.ok(locParams.getAll("fa").includes("access-restricted:false"));
 assert.equal(calls.filter(url => /www\.loc\.gov\/item\//i.test(url)).length, 0, "search never fetches per-result item details");
-const loc25StateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-25-limiter-"));
+const loc25StateDir = makeTestTempDir("loc-25-limiter-");
 const loc25Calls = [];
 const loc25 = await searchLoc("bridge construction", {limit: 25, requestJson: async url => {
   loc25Calls.push(url);
@@ -172,7 +173,7 @@ assert.equal(loc25.candidates.length, 25, "one bounded LoC page can satisfy a 25
 assert.equal(loc25Calls.length, 1, "25 LoC results consume one JSON request");
 assert.equal(new URL(loc25Calls[0]).searchParams.get("c"), "25");
 assert.equal(calls.filter(url => /www\.loc\.gov\/item\//i.test(url)).length, 0, "25-result search performs no per-result item requests");
-const locMediaDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-media-limiter-"));
+const locMediaDir = makeTestTempDir("loc-media-limiter-");
 let locMediaCalls = 0;
 const locMediaResponse = await fetchLocMedia("https://tile.loc.gov/storage-services/service/pnp/test/bridge_v.jpg", {
   stateDir: locMediaDir,
@@ -180,7 +181,7 @@ const locMediaResponse = await fetchLocMedia("https://tile.loc.gov/storage-servi
 });
 assert.equal(locMediaResponse.status, 200);
 assert.equal(locMediaCalls, 1, "tile media request goes through loc-media limiter");
-const locRetryStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-media-retry-"));
+const locRetryStateDir = makeTestTempDir("loc-media-retry-");
 let locRetryCalls = 0;
 await fetchLocMedia("https://tile.loc.gov/storage-services/service/pnp/test/retry_v.jpg", {
   stateDir: locRetryStateDir,
@@ -192,7 +193,7 @@ await fetchLocMedia("https://tile.loc.gov/storage-services/service/pnp/test/retr
 });
 assert.equal(locRetryCalls, 2, "transient LoC media transport failure gets a bounded retry through the host limiter");
 await assert.rejects(fetchLocMedia("https://example.test/image.jpg", {stateDir: locMediaDir, fetchImpl: async () => { throw new Error("must not request other hosts"); }}), error => error.code === "invalid-media-host");
-const locLabsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loc-labs-index-"));
+const locLabsRoot = makeTestTempDir("loc-labs-index-");
 const locLabsNow = Date.parse("2026-09-24T00:00:00.000Z");
 const locLabsData = {
   "free-to-use": [{Id: "https://www.loc.gov/item/bridge-1/", Url: "https://www.loc.gov/item/bridge-1/", Title: "Bridge construction in Detroit", Date: "1930", Location_text: ["Detroit, Michigan"], Subjects: ["bridges", "construction"], Online_format: ["Image"], Preview_url: ["https://tile.loc.gov/storage-services/service/pnp/test/bridge_150px.jpg#h=120&w=150", "https://tile.loc.gov/storage-services/service/pnp/test/bridge_v.jpg#h=1600&w=2000"], Rights: ["No known restrictions on publication."]}],
@@ -226,7 +227,7 @@ assert.equal(conditionalRefresh.packages.filter(item => item.status === "not-mod
 let recentLocLabsFetches = 0;
 await refreshLocLabsIndex({root: locLabsRoot, now: weekLater + 24 * 60 * 60 * 1000, fetchImpl: async () => { recentLocLabsFetches++; throw new Error("fresh weekly cache must not fetch"); }});
 assert.equal(recentLocLabsFetches, 0, "a 304 validation starts a new weekly refresh window");
-const partialLocLabsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loc-labs-partial-index-"));
+const partialLocLabsRoot = makeTestTempDir("loc-labs-partial-index-");
 let partialRefreshCalls = 0;
 const partialIndex = await refreshLocLabsIndex({root: partialLocLabsRoot, now: locLabsNow, fetchImpl: async url => {
   partialRefreshCalls++;
@@ -244,7 +245,7 @@ assert.equal(repeatedPackageCalls, 0, "an identical failed package refresh is no
 assert.equal(partialOfflineSearch.diagnostics.complete, false);
 assert.equal(partialOfflineSearch.diagnostics.unavailablePackages[0].status, "unavailable-cooldown");
 assert.ok(partialOfflineSearch.candidates.length > 0, "complete cached package records remain locally searchable with an explicit incomplete-index diagnostic");
-fs.rmSync(partialLocLabsRoot, {recursive: true, force: true});
+removeTempDirSafe(partialLocLabsRoot);
 const dpla = await searchDpla("Hoover Dam construction", {limit: 2, env, requestJson: mockRequest});
 assert.equal(dpla.candidates.length, 2, "DPLA rights-usable items include preview-only records");
 assert.equal(dpla.candidates[0].license, "public-domain");
@@ -381,13 +382,13 @@ assert.ok(commonsFallback.candidates.every(candidate => candidate.rawRights && c
 await assertTyped(() => searchNara("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchDpla("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchNoaaPhoto("transport", {requestJson: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "rate-limited");
-const locChallengeStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-challenge-limiter-"));
+const locChallengeStateDir = makeTestTempDir("loc-challenge-limiter-");
 await assertTyped(() => searchLoc("blocked", {requestJson: async () => ({message: "Just a moment..."}), stateDir: locChallengeStateDir}), "provider-cooldown");
 const locChallengeState = JSON.parse(fs.readFileSync(path.join(locChallengeStateDir, "loc-json.json"), "utf8"));
 assert.equal(locChallengeState.cooldown.reason, "html-challenge");
 assert.ok(Date.parse(locChallengeState.cooldown.until) > Date.now());
 let loc429Calls = 0;
-const loc429StateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-429-limiter-"));
+const loc429StateDir = makeTestTempDir("loc-429-limiter-");
 await assertTyped(() => searchLoc("throttled", {requestJson: async () => { loc429Calls++; const error = new Error("429 too many requests"); error.status = 429; error.retryAfterMs = 2 * 60 * 60 * 1000; throw error; }, stateDir: loc429StateDir}), "provider-cooldown");
 assert.equal(loc429Calls, 1, "LoC 429 is never retried within the request");
 const loc429State = JSON.parse(fs.readFileSync(path.join(loc429StateDir, "loc-json.json"), "utf8"));

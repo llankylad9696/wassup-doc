@@ -6,8 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import { classifyLifetime, consumeThenEvict, hasRefetchRecipe, loadDiskBudgetConfig, measureDiskBudget, recipeAwareHashStatus } from "./lib/disk_budget.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-lifetime-"));
+const root = makeTestTempDir("wassup-lifetime-");
 const episode = ["EP", "901"].join("");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
 try {
@@ -45,4 +46,4 @@ try {
   assert.match(ledger, /evicted-with-recipe/);
   assert(measureDiskBudget({ root }).entries.length >= 3);
   console.log("test_disk_budget_lifetime: PASS");
-} finally { fs.rmSync(root, { recursive: true, force: true }); }
+} finally { removeTempDirSafe(root); }

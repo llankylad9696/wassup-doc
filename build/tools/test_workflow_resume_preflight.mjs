@@ -8,8 +8,9 @@ import {
   prepareWorkflowResumeCursor,
   sealCurrentWorkflowResumeCursor,
 } from "./lib/workflow_resume_preflight.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-preflight-"));
+const root = makeTestTempDir("workflow-resume-preflight-");
 const episode = ["EP", "905"].join("");
 const jobId = "workflow-preflight-fixture";
 const jobDir = path.join(root, "production", "jobs", jobId);
@@ -63,5 +64,5 @@ assert.equal(store.orders["WO-S16"].status, "completed");
 assert.equal(store.orders["WO-S16"].result.workflowCheckpoint.kind, "workflow-resume-checkpoint-v1");
 assert.equal(store.orders["WO-S17"].status, "pending");
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("workflow resume preflight: PASS");

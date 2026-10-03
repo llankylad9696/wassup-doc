@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {readAndValidateMusicPlan, validateMusicPlan} from "./validate_music_plan.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "music-plan-"));
+const root = makeTestTempDir("music-plan-");
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "music_scoring_policy.json"), path.join(root, "build", "config", "music_scoring_policy.json"));
 const generatorSource=fs.readFileSync(path.join(process.cwd(),"build","tools","generate_music_ai33.mjs"),"utf8");
@@ -29,5 +30,5 @@ assert.throws(() => readAndValidateMusicPlan("build/missing_music_plan.json", ro
 const invalid = structuredClone(plan);
 invalid.cues[0].narrativeFunction = "thin";
 assert.throws(() => validateMusicPlan(invalid, root), /narrativeFunction\/reason is too thin/, "invalid creative fields must fail validation");
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_music_plan: PASS (pure validation only; no provider call)");

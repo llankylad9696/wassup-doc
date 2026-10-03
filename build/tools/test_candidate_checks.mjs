@@ -7,6 +7,7 @@ import path from "node:path";
 import {runCandidateChecks, buildRejectionLedger, buildUncertaintyLedger, validateCandidateCheck} from "./lib/candidate_checks.mjs";
 import {probeMediaTechnical} from "./lib/media_probe.mjs";
 import {sha256} from "./lib/provider_contracts.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const candidate = {
@@ -58,7 +59,7 @@ assert.ok(uncertaintyLedger.uncertainties.some(row => row.check.status === "UNKN
 
 const urlProbe = probeMediaTechnical({url: "https://media.example.test/remote.mp4"});
 assert.equal(urlProbe.status, "UNKNOWN", "probe must not download remote media bytes");
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "candidate-probe-"));
+const temp = makeTestTempDir("candidate-probe-");
 try {
   const file = path.join(temp, "sample.mp4");
   fs.writeFileSync(file, "probe fixture bytes");
@@ -66,5 +67,5 @@ try {
   assert.equal(localProbe.status, "PASS");
   assert.equal(localProbe.measured.durationMs, 5000);
   assert.equal(localProbe.measured.fileSha256, hash("probe fixture bytes"));
-} finally { fs.rmSync(temp, {recursive: true, force: true}); }
+} finally { removeTempDirSafe(temp); }
 console.log("CANDIDATE CHECKS PASS: rights, technical, relevance, capability, observer, and hash-bound ledger checks fail closed.");

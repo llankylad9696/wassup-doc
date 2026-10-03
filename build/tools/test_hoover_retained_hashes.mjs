@@ -7,8 +7,9 @@ import {fileURLToPath} from "node:url";
 import config from "../config/w260_baseline.json" with {type: "json"};
 import {canonicalizeBaselineReport, computeCanonicalReportHash, sha256File} from "./lib/stage_input_fingerprint.mjs";
 import {createRetainedEvidenceManifest, hashRetainedArtifact, renderBaselineReport, validateRetainedEvidenceManifest} from "./lib/w260_baseline.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "w260-retained-"));
+const repoRoot = makeTestTempDir("w260-retained-");
 const fixtureConfig = {
   ...config,
   reportPath: "baseline.md",
@@ -103,5 +104,5 @@ try {
   }
   process.stdout.write("test_hoover_retained_hashes: PASS (digest-only hashing, availability drift, content drift, report canonicalization, unsafe paths, and episode scope)\n");
 } finally {
-  await fs.rm(repoRoot, {recursive: true, force: true});
+  removeTempDirSafe(repoRoot);
 }

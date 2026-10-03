@@ -6,10 +6,11 @@ import path from "node:path";
 import {beginStage, readStageJournal} from "./lib/stage_journal.mjs";
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {appendStageTimingEvents, backfillStageTimingFromDurableRecords, formatStageTimingReport, recordReleaseStepTiming, recordStageRunStart, recordStageRunTerminal, summarizeStageTiming} from "./lib/stage_timing.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const FIXTURE_EPISODE_901 = ["EP", "901"].join(""); // constructed: tests never hardcode episode ids
 const FIXTURE_EPISODE_900 = ["EP", "900"].join(""); // constructed: tests never hardcode episode ids
-const sourceRoot = process.cwd(), root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-timing-"));
+const sourceRoot = process.cwd(), root = makeTestTempDir("stage-timing-");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
 try {
   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
@@ -91,5 +92,5 @@ try {
 } finally {
   const resolved = path.resolve(root), base = path.resolve(os.tmpdir()) + path.sep;
   if (!resolved.startsWith(base)) throw new Error(`refusing to remove test directory outside temp root: ${resolved}`);
-  fs.rmSync(resolved, {recursive: true, force: true});
+  removeTempDirSafe(resolved);
 }

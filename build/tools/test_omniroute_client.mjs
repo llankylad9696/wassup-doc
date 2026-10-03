@@ -15,8 +15,9 @@ import {
   qualifyExactSolRoute,
   resolveEngineeringRoute,
 } from "./lib/omniroute_client.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-client-"));
+const root = makeTestTempDir("omniroute-client-");
 try {
   fs.writeFileSync(path.join(root, ".env"), "OMNIROUTE_KEY=test-key\nOMNIROUTE_URL=http://omniroute.test/v1\n");
   const catalog = {data: [{id: OMNIROUTE_SOL_MODEL}, {id: OMNIROUTE_LUNA_MODEL}, {id: "auto/best-coding"}, {id: "gemini/gemini-embedding-2"}]};
@@ -87,5 +88,5 @@ try {
   assert.equal(redirected, false, "an editable OMNIROUTE_URL cannot redirect the credential-bearing adapter");
   console.log("OmniRoute client tests: ok");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

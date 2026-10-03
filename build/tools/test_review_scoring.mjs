@@ -38,6 +38,7 @@ import {
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
 import { resolveYoutubeChannelPolicy } from "./lib/sot_plan.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -321,7 +322,7 @@ check("a YouTube pick carries the transformative-use and face-check burden, with
   assertYoutubeContract(projectRoot, resolveYoutubeChannelPolicy({ root: projectRoot }).strategyId);
 
   const makeStrategyFixture = (strategyId) => {
-    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-youtube-strategy-"));
+    const fixtureRoot = makeTestTempDir("review-youtube-strategy-");
     const configRoot = path.join(fixtureRoot, "build", "config");
     const profileRoot = path.join(fixtureRoot, "build", "intelligence");
     fs.mkdirSync(configRoot, { recursive: true });
@@ -344,7 +345,7 @@ check("a YouTube pick carries the transformative-use and face-check burden, with
     try {
       assertYoutubeContract(fixtureRoot, fixture.strategyId, fixture.expectedMaximumClipSeconds);
     } finally {
-      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+      removeTempDirSafe(fixtureRoot);
     }
   }
 });
@@ -397,7 +398,7 @@ check("a missing selection object is reported, not thrown", () => {
 // replacing the media behind it, which under the old key replayed placeholder verdicts onto real
 // footage. These checks pin both directions, and both fail against the old either/or key.
 check("ledger: same id, different bytes is a different verdict", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-identity-"));
+  const root = makeTestTempDir("ledger-identity-");
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: ["a competitor logo"] };
   const base = { provider: "fixture-local", providerId: "tuna-label", ...ledgerInput(record) };
@@ -411,7 +412,7 @@ check("ledger: same id, different bytes is a different verdict", () => {
 });
 
 check("ledger: a cached verdict carries the model that produced it", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-authored-"));
+  const root = makeTestTempDir("ledger-authored-");
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
   const base = { provider: "fixture-local", providerId: "tuna-tin", contentSha256: "d".repeat(64), ...ledgerInput(record) };
@@ -423,7 +424,7 @@ check("ledger: a cached verdict carries the model that produced it", () => {
 });
 
 check("ledger: an unattributable verdict is a miss, not cheap evidence", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-unattributed-"));
+  const root = makeTestTempDir("ledger-unattributed-");
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
   const base = { provider: "fixture-local", providerId: "sugar-spoons", contentSha256: "e".repeat(64), ...ledgerInput(record) };
@@ -435,7 +436,7 @@ check("ledger: an unattributable verdict is a miss, not cheap evidence", () => {
 });
 
 check("ledger: different ids sharing bytes stay distinguishable", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-identity-"));
+  const root = makeTestTempDir("ledger-identity-");
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable label"], mustAvoid: [] };
   const sha = "c".repeat(64);
@@ -445,7 +446,7 @@ check("ledger: different ids sharing bytes stay distinguishable", () => {
 });
 
 check("ledger: action and allocation-duration context invalidate a verdict", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-context-"));
+  const root = makeTestTempDir("ledger-context-");
   fs.mkdirSync(path.join(root, "assets", "history"), { recursive: true });
   const baseRecord = {
     mediaType: "video", mustShow: ["hands slicing bread"], mustAvoid: ["a different product"],
@@ -464,7 +465,7 @@ check("ledger: action and allocation-duration context invalidate a verdict", () 
 });
 
 check("ledger: exact media with a different channel prompt is a cache miss",()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-channel-context-"));
+  const root=makeTestTempDir("ledger-channel-context-");
   const base={provider:"pexels",providerId:"shared-clip",contentSha256:"9".repeat(64),mediaType:"video"};
   const channelPrompt=crypto.createHash("sha256").update("Archival documentary audience, neutral investigative tone").digest("hex");
   const technologyPrompt=crypto.createHash("sha256").update("Technology channel expert audience, analytical systems tone").digest("hex");
@@ -474,7 +475,7 @@ check("ledger: exact media with a different channel prompt is a cache miss",()=>
 });
 
 check("ledger: prompt-hash recovery survives reviewer orchestration changes",()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-prompt-recovery-"));
+  const root=makeTestTempDir("ledger-prompt-recovery-");
   const base={provider:"pexels",providerId:"shared-image",contentSha256:"a".repeat(64),mediaType:"image"};
   const promptSha=crypto.createHash("sha256").update("exact channel prompt and rubric").digest("hex");
   recordLedgerVerdict(root,{...base,reviewInputSha256:"b".repeat(64),verdict:{selection:{scorecard:{semantic:8}}},episodeId:"EP-prompt",authoredBy:{provider:"google",model:"gemma-review",promptSha256:promptSha}});
@@ -484,7 +485,7 @@ check("ledger: prompt-hash recovery survives reviewer orchestration changes",()=
 });
 
 check("ledger: transport recovery may reuse only same-episode bytes and verbatim beat evidence",()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-transport-recovery-"));
+  const root=makeTestTempDir("ledger-transport-recovery-");
   const mustShow=["the exact package is visible"], mustAvoid=["a competing brand is visible"];
   const provider="pexels", providerId="shared-clip", contentSha256="a".repeat(64);
   const verdict={selection:{pick:"pexels:shared-clip",mustShowEvidence:mustShow.map(requirement=>({requirement,evidence:"the package is plainly visible"})),mustAvoidEvidence:mustAvoid.map(exclusion=>({exclusion,verifiedAbsent:true,evidence:"no competing brand is visible"})),scorecard:{semantic:8,tone:8,audienceFit:8,editability:8,quality:8}}};
@@ -496,7 +497,7 @@ check("ledger: transport recovery may reuse only same-episode bytes and verbatim
 });
 
 check("ledger: legacy import preserves valid history but never promotes it to reusable evidence", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-migration-"));
+  const root = makeTestTempDir("ledger-migration-");
   const history = path.join(root, "assets", "history");
   fs.mkdirSync(history, { recursive: true });
   const record = { mediaType: "image", mustShow: ["a readable package"], mustAvoid: [] };
@@ -526,9 +527,9 @@ check("ledger: legacy import preserves valid history but never promotes it to re
 });
 
 check("ledger: one global metadata store is readable across project roots", () => {
-  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-global-"));
-  const projectA = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-project-a-"));
-  const projectB = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-project-b-"));
+  const shared = makeTestTempDir("ledger-global-");
+  const projectA = makeTestTempDir("ledger-project-a-");
+  const projectB = makeTestTempDir("ledger-project-b-");
   const prior = process.env.WASSUP_DOC_DATA_DIR;
   process.env.WASSUP_DOC_DATA_DIR = shared;
   try {
@@ -543,8 +544,8 @@ check("ledger: one global metadata store is readable across project roots", () =
 });
 
 check("ledger: corrupt storage is preserved and treated as a miss", () => {
-  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-corrupt-"));
-  const project = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-corrupt-project-"));
+  const shared = makeTestTempDir("ledger-corrupt-");
+  const project = makeTestTempDir("ledger-corrupt-project-");
   const prior = process.env.WASSUP_DOC_DATA_DIR;
   process.env.WASSUP_DOC_DATA_DIR = shared;
   const dbFile = ledgerPath(project);
@@ -560,8 +561,8 @@ check("ledger: corrupt storage is preserved and treated as a miss", () => {
 });
 
 check("ledger: a newer shared schema is refused without downgrade or mutation",()=>{
-  const shared=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-newer-schema-"));
-  const project=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-newer-project-"));
+  const shared=makeTestTempDir("ledger-newer-schema-");
+  const project=makeTestTempDir("ledger-newer-project-");
   const prior=process.env.WASSUP_DOC_DATA_DIR;process.env.WASSUP_DOC_DATA_DIR=shared;
   const dbFile=ledgerPath(project);fs.mkdirSync(path.dirname(dbFile),{recursive:true});
   const db=new DatabaseSync(dbFile);db.exec("CREATE TABLE future_marker(value TEXT); INSERT INTO future_marker VALUES ('preserve-me'); PRAGMA user_version = 3;");db.close();
@@ -748,8 +749,8 @@ const checkAsync = async (name, fn) => {
 };
 
 await checkAsync("ledger: concurrent project workers lose no verdict writes", async () => {
-  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-concurrent-"));
-  const project = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-concurrent-project-"));
+  const shared = makeTestTempDir("ledger-concurrent-");
+  const project = makeTestTempDir("ledger-concurrent-project-");
   const moduleUrl = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "lib", "media_review_ledger.mjs")).href;
   const workerCount = 8;
   const rowsPerWorker = 20;
@@ -797,8 +798,8 @@ await checkAsync("ledger: concurrent project workers lose no verdict writes", as
 });
 
 await checkAsync("ledger: concurrent first-open imports one legacy source exactly once",async()=>{
-  const shared=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-import-concurrent-"));
-  const project=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-import-project-"));
+  const shared=makeTestTempDir("ledger-import-concurrent-");
+  const project=makeTestTempDir("ledger-import-project-");
   const history=path.join(project,"assets","history");fs.mkdirSync(history,{recursive:true});
   const provider="fixture-local",providerId="legacy-one",contentSha256="7".repeat(64),signature="8".repeat(64);
   const legacyKey=crypto.createHash("sha256").update(`id:${provider}:${providerId}|${signature}`).digest("hex");
@@ -1280,7 +1281,7 @@ check("deterministic rejections keep their own provenance and are never reviewer
 const anEpisode = (n) => `EP${String(n).padStart(3, "0")}`;
 
 check("episode identity: the canonical path resolves without an explicit flag", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-provenance-"));
+  const root = makeTestTempDir("episode-provenance-");
   const declared = anEpisode(742);
   const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value)); };
   write("build/episode_cursor.json", {schemaVersion: 2, episode: declared});
@@ -1291,17 +1292,17 @@ check("episode identity: the canonical path resolves without an explicit flag", 
   assert.equal(episodeFrom(root, ""), declared, "a canonical run resolves from active job/reservation/cursor");
   assert.equal(episodeFrom(root, declared.toLowerCase()), declared, "an explicit episode is normalized, not passed through raw");
   assert.throws(() => episodeFrom(root, anEpisode(1)), /does not match/, "an explicit ID cannot override current authority");
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 });
 
 check("episode identity: an unresolvable episode yields no identity to write", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-unresolved-"));
+  const root = makeTestTempDir("episode-unresolved-");
   fs.mkdirSync(path.join(root, "build"), {recursive: true});
   fs.writeFileSync(path.join(root, "build", "episode_cursor.json"), JSON.stringify({schemaVersion: 2, episode: null}));
   fs.writeFileSync(path.join(root, "build", "production_mode.json"), JSON.stringify({mode: "codex-only", episode: anEpisode(2)}));
   assert.equal(episodeFrom(root, ""), null, "an unresolved episode must be null, never an empty string");
   assert.throws(() => episodeFrom(root, "not-an-episode"), /malformed/, "a malformed explicit episode is rejected");
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 });
 
 // GOLDEN IDENTITY SEPARATION. The two hashes exist so that a change invalidates what genuinely

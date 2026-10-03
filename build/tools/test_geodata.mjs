@@ -14,6 +14,7 @@ import {
   rasterizeNaturalEarthLand,
 } from "./lib/geodata_adapters.mjs";
 import { assembleGeodataBundle, verifyGeodataBundleManifest } from "./lib/geodata_bundle.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = name => JSON.parse(fs.readFileSync(path.join(ROOT, "fixtures", "geodata", name), "utf8"));
@@ -44,7 +45,7 @@ assert.deepEqual(rasterA.bytes, rasterB.bytes, "same GeoJSON must rasterize to i
 assert.equal(rasterA.sha256, crypto.createHash("sha256").update(rasterA.bytes).digest("hex"));
 assert.deepEqual(rasterA.rights, NATURAL_EARTH_RIGHTS);
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-geodata-"));
+const root = makeTestTempDir("wassup-geodata-");
 try {
   const search = fixture("wikidata-search.json"), entities = fixture("wikidata-entities.json");
   const resolved = await (await import("./lib/geodata_adapters.mjs")).resolveWikidataPlace("Fixture City", { root, searchResponse: { search: [search.search[0]] }, entityResponses: entities, fetchJson: async () => { throw new Error("fixture network must not be called"); } });
@@ -67,7 +68,7 @@ try {
   assert.equal(verifyGeodataBundleManifest(root, bundle.manifest), true);
   await expectAsyncCode(() => assembleGeodataBundle({ root, episode: "EP999", bundleId: "unmatched", landGeoJson: mini, adminGeoJson: mini, beats: [{ id: "bad", treatmentId: "map-choropleth", regions: [{ id: "ZZZ", value: 2, sourceLine: "S06 line 1" }] }] }), "geodata_region_unmatched");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }
 
 console.log("test_geodata: PASS (coordinate parsing, Wikidata disambiguation, deterministic Natural Earth raster, ISO join, PMTiles bundle hashing/rights/attribution)");

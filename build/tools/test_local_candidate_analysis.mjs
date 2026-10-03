@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {createLocalCandidateAnalyzer, localCandidatePath} from "./lib/local_candidate_analysis.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "local-candidate-analysis-"));
+const root = makeTestTempDir("local-candidate-analysis-");
 try {
   const file = path.join(root, "preview.jpg");
   fs.writeFileSync(file, "same-local-bytes\n");
@@ -22,5 +23,5 @@ try {
   assert.notEqual(analyzer.assetKey(remote), analyzer.assetKey(a));
   console.log("local candidate analysis tests: ok");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

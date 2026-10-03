@@ -9,6 +9,7 @@ import { alignPeakCue, transitionCueRule } from "./lib/sfx_cues.mjs";
 import { buildAudioMixPlan } from "./lib/audio_timeline.mjs";
 import { validateAudioMetrics, AudioQaError } from "./lib/audio_qa.mjs";
 import { consumeThenEvict, loadDiskBudgetConfig } from "./lib/disk_budget.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(chooseAmbienceRole({ location: "deep sea trench" }), "ocean-deep-sea");
 assert.equal(chooseAmbienceRole({ location: "steam factory" }), "machinery-industrial");
@@ -44,7 +45,7 @@ assert.throws(() => validateAudioMetrics({ integratedLufs: -11, truePeakDbtp: -1
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -.2 }), error => error instanceof AudioQaError && error.code === "audio-qa-true-peak");
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ voDominanceDb: 2 }] }), error => error instanceof AudioQaError && error.code === "audio-qa-vo-masked");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "audio-qa-evict-"));
+const root = makeTestTempDir("audio-qa-evict-");
 fs.mkdirSync(path.join(root, "build", "runtime", "media-cache"), { recursive: true });
 const transient = path.join(root, "build", "runtime", "media-cache", "tone.wav");
 fs.writeFileSync(transient, "fixture");
@@ -52,5 +53,5 @@ const config = loadDiskBudgetConfig(root);
 const eviction = consumeThenEvict({ root, config, lifetime: "transient-candidate", stage: "S25", dryRun: false, recipeByPath: () => ({ provider: "fixture", url: "fixture://tone", sha256: "a".repeat(64) }) });
 assert.equal(eviction.ok, true);
 assert.equal(fs.existsSync(transient), false);
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_audio_sound_design: PASS");

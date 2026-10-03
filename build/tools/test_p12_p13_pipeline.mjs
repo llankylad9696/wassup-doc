@@ -9,9 +9,10 @@ import {produceP12, produceP13} from "./lib/p_delivery_adapters.mjs";
 import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
 import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "02", "create P12/P13 pipeline fixture");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "p12-p13-pipeline-"));
+const root = makeTestTempDir("p12-p13-pipeline-");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const write = (relative, value) => {
   const file = path.join(root, relative);
@@ -183,5 +184,5 @@ try {
 } finally {
   const tempBase = path.resolve(os.tmpdir()) + path.sep;
   assert.ok(path.resolve(root).startsWith(tempBase));
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

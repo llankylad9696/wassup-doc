@@ -8,8 +8,9 @@ import {evidenceCardEligibility} from "./lib/evidence_card.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 import {validateMediaPlan} from "./validate_media_plan.mjs";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "s09-media-plan-"));
+const root = makeTestTempDir("s09-media-plan-");
 const write = (relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -119,7 +120,7 @@ try {
   write("build/media_plan.json", reboundPlan);
   assert.deepEqual(await validateMediaPlan({root}), {episode, itemCount: 3, allocationCount: 3, durationSec: 30}, "S09 rebinds a plan to the current source policy without changing the creative lock");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 
 console.log("S09 media-plan fixture regressions passed");

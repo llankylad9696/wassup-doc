@@ -9,8 +9,9 @@ import { selectAutomaticGenerationRoute, materializeResidualPackets, buildResidu
 import { generateAgentSpaceImageFile } from "./generate_image_agentspace.mjs";
 import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
 import { assertApprovedImageRoute, defaultImageRouteAvailability, recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "w23-i-"));
+const root = makeTestTempDir("w23-i-");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 try {
@@ -67,4 +68,4 @@ try {
   assert.equal(fs.existsSync(path.join(root, geo.geodataBinding.bundleFile)), true);
   await assert.rejects(() => prepareGeodataForBeat({ root, episode: fixtureEpisode, allocationId: "ambiguous", input: { intent: "map location", places: [{ label: "Fixture City", searchResponse: { search: [{ id: "Q123", label: "Fixture City" }, { id: "Q124", label: "Fixture City" }] }, entityResponses: { entities: { Q123: entities.entities.Q123, Q124: entities.entities.Q123 } } }] }, naturalEarth: { land: mini, admin: mini }, landGeoJson: mini, adminGeoJson: mini }), error => error.code === "geodata_ambiguous");
   console.log("test_w23_i_integration: PASS (automatic image route, Agent.Space PNG stub, geodata bundle, typed ambiguity)");
-} finally { fs.rmSync(root, { recursive: true, force: true }); }
+} finally { removeTempDirSafe(root); }

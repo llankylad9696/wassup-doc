@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
@@ -18,7 +19,7 @@ for (const [alias, target] of Object.entries(config.aliases || {})) {
   assert.ok(config.strategies[target], `domain alias ${alias} must terminate at a registered strategy`);
 }
 
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-domain-portability-"));
+const temp = makeTestTempDir("wassup-domain-portability-");
 try {
   fs.mkdirSync(path.join(temp, "build", "config"), {recursive: true});
   fs.mkdirSync(path.join(temp, "build", "intelligence"), {recursive: true});
@@ -58,7 +59,7 @@ try {
   assert.throws(() => resolveDomainStrategy(temp), /alias .* targets unregistered strategy/i,
     "invalid domain aliases fail before dispatch");
 } finally {
-  fs.rmSync(temp, {recursive: true, force: true});
+  removeTempDirSafe(temp);
 }
 
 const policy = readJson("build/config/documentary_sourcing_policy.json");

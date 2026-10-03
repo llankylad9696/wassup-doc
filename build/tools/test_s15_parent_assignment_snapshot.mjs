@@ -7,12 +7,13 @@ import {fileURLToPath} from "node:url";
 
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment, S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {validateSelection} from "./lib/review.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const writeJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`); };
 const shaFile = file => hash(fs.readFileSync(file));
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-parent-snapshot-"));
+const root = makeTestTempDir("s15-parent-snapshot-");
 const fixtureEpisode = ["EP", "900"].join("");
 try {
   const liveToolSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "llm_review_media.mjs"), "utf8");
@@ -170,5 +171,5 @@ try {
 
   console.log("test_s15_parent_assignment_snapshot: ok");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

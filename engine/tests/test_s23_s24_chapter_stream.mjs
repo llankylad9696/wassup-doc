@@ -7,6 +7,7 @@ import test from "node:test";
 
 import { runChapterStream } from "../stages/S23/composition-generation/chapter_stream.mjs";
 import { runSliceAndAudit } from "../stages/S24/slice-and-audit/index.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const chapters = Array.from({ length: 4 }, (_, index) => ({
@@ -20,9 +21,9 @@ const chapters = Array.from({ length: 4 }, (_, index) => ({
 }));
 
 function withTemp(run) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s23-s24-stream-"));
+  const root = makeTestTempDir("s23-s24-stream-");
   try { return run(root); }
-  finally { fs.rmSync(root, { recursive: true, force: true }); }
+  finally { removeTempDirSafe(root); }
 }
 
 function stream(root, overrides = {}) {

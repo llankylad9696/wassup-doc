@@ -7,6 +7,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {computeRegistryHash} from "./lib/capability_registry.mjs";
 import {lockAndCompileStoryboard, writeRenderInputAtomic} from "./p10_lock_compile.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "01", "create render graph fixture");
 const digest = value => renderGraphHash(value);
@@ -46,7 +47,7 @@ assert.equal(compiled.renderGraph.nodes.length, 1);
 assert.deepEqual(validateRenderGraph(compiled.renderGraph, {capabilitySnapshot}), {ok: true, errors: []});
 assert.equal(buildAssetClosure(compiled.renderGraph).closed, true);
 assert.equal(lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot}).renderGraph.graphHash, compiled.renderGraph.graphHash);
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "render-graph-"));
+const tempRoot = makeTestTempDir("render-graph-");
 try {
   fs.mkdirSync(path.join(tempRoot,"build/config"),{recursive:true});
   fs.copyFileSync(new URL("../config/treatment_registry.json",import.meta.url),path.join(tempRoot,"build/config/treatment_registry.json"));
@@ -61,7 +62,7 @@ try {
 } finally {
   const tempBase = path.resolve(os.tmpdir()) + path.sep;
   assert.ok(path.resolve(tempRoot).startsWith(tempBase));
-  fs.rmSync(tempRoot, {recursive: true, force: true});
+  removeTempDirSafe(tempRoot);
 }
 
 const missingId = structuredClone(allocation); missingId.beats[0].candidateId = "not-present";

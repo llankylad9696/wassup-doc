@@ -23,6 +23,7 @@ import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contr
 import {providerQueryJobs} from "../../build/tools/lib/sourcing_policy.mjs";
 import {loadDomainProviderQueryPlan} from "../../build/tools/lib/sourcing_query_planner.mjs";
 import {createPoolSliceConsumerQueue} from "../../build/tools/lib/pool_slice_stream.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
@@ -258,7 +259,7 @@ test("large S12 plan and checkpoint dispatch their first search within one minut
 });
 
 test("domain provider query plan cache reloads after its source files change", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "domain-query-plan-"));
+  const root = makeTestTempDir("domain-query-plan-");
   const configFile = path.join(root, "build", "config", "domain_strategies.json");
   const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
   fs.mkdirSync(path.dirname(configFile), {recursive: true});
@@ -274,7 +275,7 @@ test("domain provider query plan cache reloads after its source files change", (
     writeConfig("replacement scope");
     assert.deepEqual(loadDomainProviderQueryPlan(root).historyAgencyQueryScopes, {wikimedia: "replacement scope"});
   } finally {
-    fs.rmSync(root, {recursive: true, force: true});
+    removeTempDirSafe(root);
   }
 });
 

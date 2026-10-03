@@ -8,10 +8,11 @@ import {readControlPacket} from "./lib/control_packet.mjs";
 import {CRITICAL_TESTS} from "./lib/hardening_test_catalog.mjs";
 import {runStaleStateSweep, STALE_STATE_REGISTRY} from "./lib/stale_state.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const roots = [];
 const fixture = prefix => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const root = makeTestTempDir(prefix);
   roots.push(root);
   return root;
 };
@@ -204,5 +205,5 @@ try {
   testPacketRuntimeSidecar();
   console.log("test_workspace_hygiene: PASS (dead temps, Python caches, archive-only leftovers, preship inventory, packet runtime sidecar)");
 } finally {
-  for (const root of roots) fs.rmSync(root, {recursive: true, force: true});
+  for (const root of roots) removeTempDirSafe(root);
 }

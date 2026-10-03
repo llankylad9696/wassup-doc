@@ -15,6 +15,7 @@ import {hashPath, indexedTerminalEvent} from "../../build/tools/lib/stage_journa
 import {assertObservationalToolRegistered, GATE_FILES, GATE_FILES_OBSERVATIONAL} from "../../build/tools/lib/gate_integrity.mjs";
 import {S12_OUTPUT_FILES_FOR_IDENTITY} from "../../build/tools/lib/s12_reuse_identity.mjs";
 import {buildPoolShadowReport, validatePoolShadowReport} from "../../build/tools/pool_shadow_compare.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const ROOT = process.cwd();
 const BASELINE_FILE = path.join(ROOT, "engine/tests/fixtures/pool_shadow_telemetry/legacy_identity_baseline.json");
@@ -173,7 +174,7 @@ function fixtureBatch(planText) {
 }
 
 function computeLegacyFixtureSnapshot() {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "w110a-legacy-fingerprint-"));
+  const temp = makeTestTempDir("w110a-legacy-fingerprint-");
   try {
     const planText = `${JSON.stringify({schemaVersion: 3, episode: "fixture-episode", items: [{allocationId: "allocation-fixture", beatId: "beat-fixture", mediaType: "image", startSec: 0, endSec: 5}]}, null, 2)}\n`;
     const sheet = fixtureBatch(planText);
@@ -224,7 +225,7 @@ function computeLegacyFixtureSnapshot() {
       candidateBatchArtifactSha256: sha(candidateText),
     };
   } finally {
-    fs.rmSync(temp, {recursive: true, force: true});
+    removeTempDirSafe(temp);
   }
 }
 

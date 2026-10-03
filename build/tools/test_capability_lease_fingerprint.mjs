@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {computeLiveEngineHash} from "./lib/capability_lease.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "live-engine-fingerprint-"));
+const root = makeTestTempDir("live-engine-fingerprint-");
 const write = (relative, contents) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -45,5 +46,5 @@ try {
   assert.notEqual(computeLiveEngineHash(root).hash, baseline, "ordinary untracked engine files still invalidate the live fingerprint");
   console.log("test_capability_lease_fingerprint: PASS (nested repositories and ignored directories are skipped by class)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

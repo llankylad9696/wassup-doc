@@ -191,7 +191,7 @@ if (process.argv.includes("--w190-w186-fixture-runner")) {
     } finally {
       const resolved = path.resolve(sandbox), baseTemp = path.resolve(sandboxParent) + path.sep;
       if (!resolved.startsWith(baseTemp)) throw new Error(`refusing to remove W190 fixture outside worktree temp: ${resolved}`);
-      fs.rmSync(resolved, {recursive: true, force: true});
+      removeTempDirSafe(resolved);
       if (fs.existsSync(sandboxParent) && fs.readdirSync(sandboxParent).length === 0) fs.rmdirSync(sandboxParent);
     }
   });

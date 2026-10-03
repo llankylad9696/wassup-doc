@@ -6,6 +6,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 
 import { checkPreshipCommitRange, evaluatePreshipTestRequirement } from "./lib/preship_test_requirement.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 function git(root, ...args) {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
@@ -22,7 +23,7 @@ test("preship rejects engine code without tests unless a commit explains the no-
 });
 
 test("preship evaluates changed files and no-test markers across the requested commit range", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "w119-preship-range-"));
+  const root = makeTestTempDir("w119-preship-range-");
   try {
     git(root, "init", "-b", "main");
     git(root, "config", "user.name", "Fixture");
@@ -57,6 +58,6 @@ test("preship evaluates changed files and no-test markers across the requested c
     const revertedEdit = commit("revert temporary engine edit");
     assert.equal(checkPreshipCommitRange({root, base: transientEdit, head: revertedEdit}).ok, false, "a code edit followed by a revert still requires a range test");
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removeTempDirSafe(root);
   }
 });

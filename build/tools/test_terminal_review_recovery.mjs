@@ -8,6 +8,7 @@ import path from "node:path";
 import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, sealTreatmentLadderReceipt, terminalPartialRecoveryEligibility, validateTerminalReviewAttestation, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
 import { planBindingValid, stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors, passReviewsForCoverage, validateExhaustionAttestation } from "./lib/sourcing_policy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const proof = {exhausted: true, cycleCount: 2, maxEpisodeWideningCycles: 2};
 const fixtureEpisode = ["EP", "9", "9", "9"].join("");
@@ -123,7 +124,7 @@ assert.equal(designedTerminal.treatmentPlanner.evidenceRows[0].id, "source-one",
 assert.ok(designedTerminal.mustAvoid.some(row => /archival-looking fabricated document/.test(row)), "the treatment refuses a fabricated record image");
 assert.throws(() => createDesignedSceneTerminal({sourceItem: {beatId: "missing", allocationId: "allocation"}}), /exact beat, allocation, and S06 script-beat identities/, "malformed design lineage fails closed");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "terminal-review-recovery-"));
+const root = makeTestTempDir("terminal-review-recovery-");
 const write = (relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -223,5 +224,5 @@ const eligible = terminalPartialRecoveryEligibility({root, episode: fixtureEpiso
 assert.deepEqual(eligible?.convertedNames, ["gap_a"], "only the missing subset of the attested terminal proof is repairable");
 assert.equal(terminalPartialRecoveryEligibility({root, episode: fixtureEpisode, job: {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, terminalMissRecovery: {status: "completed"}}}}, expectedBatchHash: "old-batch"}), null, "completed terminal recovery is never rolled back");
 assert.equal(terminalPartialRecoveryEligibility({root, episode: fixtureEpisode, job, expectedBatchHash: "new-batch"}), null, "a current batch is not treated as partial corruption");
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_terminal_review_recovery: PASS");

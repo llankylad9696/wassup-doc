@@ -12,6 +12,7 @@ import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { buildAudioMixPlan } from "./lib/audio_timeline.mjs";
 import { AUDIO_QA_TARGETS, measureSpeechBandLufs, measureSpeechBandWindow, remediateVoiceFirst, validateAudioMetrics, AudioQaError } from "./lib/audio_qa.mjs";
 import { NARRATION_ALIGNMENT_SCHEMA_VERSION, NARRATION_ALIGNMENT_VALIDATOR_ID } from "./lib/narration_alignment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(AMBIENCE_ROLES.length, 23);
 assert.equal(chooseAmbienceRole({ entities: ["sonar buoy"], location: "deep sea trench", narration: "a signal below the ocean" }), "ocean-deep-sea");
@@ -73,7 +74,7 @@ assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ voDominanceDb: 12, bedUnderVoDb: 17, sfxUnderVoPeakDb: 6 }] }), error => error.code === "audio-qa-bed-under-vo");
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ voDominanceDb: 12, bedUnderVoDb: 20, sfxUnderVoPeakDb: 5 }] }), error => error.code === "audio-qa-sfx-over-vo");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "w27-audio-"));
+const root = makeTestTempDir("w27-audio-");
 const vo = path.join(root, "vo.wav");
 const bed = path.join(root, "bed.wav");
 for (const [file, filter] of [[vo, "anoisesrc=color=pink:duration=2,bandpass=f=2000:w=3000,volume=20"], [bed, "anoisesrc=color=pink:duration=2,bandpass=f=2000:w=3000,volume=0.2"]]) {
@@ -91,5 +92,5 @@ assert.equal(remediated.status, "PASS");
 assert.equal(remediatedMeasurements, 2);
 assert(remediated.elements[0].gain < 1);
 assert.throws(() => remediateVoiceFirst({ elements: [{ id: "stubborn", type: "bed", gain: 1 }], measure: () => ({ integratedLufs: -14, truePeakDbtp: -1, clipping: false, windows: [{ voDominanceDb: 2, bedUnderVoDb: 2 }] }) }), error => error instanceof AudioQaError && error.code === "audio-qa-remediation-exhausted");
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log(`test_w27_sound_design: PASS (measured VO ${voMeasure.lufs.toFixed(2)} LUFS, bed ${bedMeasure.lufs.toFixed(2)} LUFS, dominance ${window.voDominanceDb.toFixed(2)} dB)`);

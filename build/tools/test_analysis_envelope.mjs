@@ -9,8 +9,9 @@ import {
   localFileAnalysis,
   runAnalysis,
 } from "./lib/analysis_envelope.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "analysis-envelope-"));
+const root = makeTestTempDir("analysis-envelope-");
 try {
   const input = path.join(root, "media.bin");
   fs.writeFileSync(input, "bytes-v1\n");
@@ -42,5 +43,5 @@ try {
   assert.equal(localFileAnalysis({root, filePath: path.join(root, "missing.bin")}).ok, false);
   console.log("analysis envelope tests: ok");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

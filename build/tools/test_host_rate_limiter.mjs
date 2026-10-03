@@ -6,12 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {HOST_RATE_LIMITS, requestWithHostRateLimit} from "./lib/host_rate_limiter.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const NOW = Date.parse("2026-09-24T00:00:00.000Z");
 const temporaryDirs = [];
 const temp = prefix => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const dir = makeTestTempDir(prefix);
   temporaryDirs.push(dir);
   return dir;
 };
@@ -81,5 +82,5 @@ try {
 assert.equal(marcError?.code, "provider-cooldown");
 assert.equal(Date.parse(marcError.cooldown.until), NOW + 72 * 60 * 60 * 1000, "MARCXML retains its published 72-hour block");
 
-for (const dir of temporaryDirs) fs.rmSync(dir, {recursive: true, force: true});
+for (const dir of temporaryDirs) removeTempDirSafe(dir);
 console.log("test_host_rate_limiter: PASS (documented budgets, cross-process state, 429, HTML challenge, Retry-After, MARCXML cooldown)");

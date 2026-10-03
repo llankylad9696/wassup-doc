@@ -9,8 +9,9 @@ import { spawnSync } from "node:child_process";
 import sharp from "sharp";
 import { analyzeStill, StillFocusError } from "./lib/still_focus.mjs";
 import * as treatment from "../treatments/still-motion.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "still-motion-test-"));
+const root = makeTestTempDir("still-motion-test-");
 const image = path.join(root, "off-centre-subject.png");
 const portrait = path.join(root, "portrait.png");
 const panorama = path.join(root, "panorama.png");
@@ -83,5 +84,5 @@ assert.ok(parallax.assets.some(asset => asset.role === "foreground-mask"));
 const bad = path.join(root, "missing.png");
 assert.throws(() => analyzeStill({ image: bad, cacheDir: cache }), error => error instanceof StillFocusError && error.code === "IMAGE_UNREADABLE");
 
-fs.rmSync(root, { recursive: true, force: true });
+removeTempDirSafe(root);
 console.log("test_still_motion: PASS (focus proxy, cache identity, mask path, cover-scale extremes, deterministic pan, treatment contract and parallax fallback)");

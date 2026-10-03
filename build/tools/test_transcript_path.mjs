@@ -27,6 +27,7 @@ import {
   resolveTranscript,
   transcriptDir,
 } from "./lib/transcript_path.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 // A deliberately NON-EP-shaped fixture id. Two reasons, both load-bearing:
 //   1. test_execution_blueprint.mjs sweeps build/tools/**.mjs for /\bEP\d{3}\b/ and its allow-list
@@ -41,7 +42,7 @@ const check = (name, fn) => {
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "transcript-path-"));
+const tmpRoot = makeTestTempDir("transcript-path-");
 const dirFor = (root) => path.join(root, "videos", EP, "build", "transcript");
 const writeTranscript = (root, basename, body = { segments: [{ words: [{ word: "x", start: 0, end: 1 }] }] }) => {
   const dir = dirFor(root);
@@ -49,7 +50,7 @@ const writeTranscript = (root, basename, body = { segments: [{ words: [{ word: "
   fs.writeFileSync(path.join(dir, basename), JSON.stringify(body));
   return path.join(dir, basename);
 };
-const freshRoot = () => fs.mkdtempSync(path.join(tmpRoot, "case-"));
+const freshRoot = () => makeTestTempDir("transcript-path-case-");
 
 console.log("TRANSCRIPT RESOLVER");
 
@@ -165,7 +166,7 @@ check("no tool constructs the legacy transcript filename any more", () => {
     `these sites still build the filename the producer never writes:\n       ${offenders.join("\n       ")}`);
 });
 
-fs.rmSync(tmpRoot, { recursive: true, force: true });
+removeTempDirSafe(tmpRoot);
 
 if (failures) {
   console.error(`\nTRANSCRIPT RESOLVER TEST FAIL: ${failures} check(s) failed.`);

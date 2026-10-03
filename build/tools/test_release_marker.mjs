@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {beginReleaseMarker, endReleaseMarker, releaseAwareConcurrency, releaseMarkerPath, releaseMarkerStatus, stopOrphanedRelease} from "./lib/release_marker.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-marker-"));
+const root = makeTestTempDir("engine-release-marker-");
 const lane = path.join(os.tmpdir(), `engine-release-marker-lane-${process.pid}`);
 const git = (cwd, ...args) => execFileSync("git", args, {cwd, encoding: "utf8", windowsHide: true, stdio: "pipe"});
 try {
@@ -56,6 +57,6 @@ try {
   console.log("test_release_marker: PASS (owner lifecycle, stale PID cleanup, release-aware concurrency)");
 } finally {
   try { git(root, "worktree", "remove", "--force", lane); } catch {}
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
   fs.rmSync(lane, {recursive: true, force: true});
 }

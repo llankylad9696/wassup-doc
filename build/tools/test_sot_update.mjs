@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseYtDlpSha256Sums, resolveLatestYtDlpRelease, updateYtDlp } from "./lib/media_toolchain.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const binary = Buffer.from("synthetic verified yt-dlp executable");
 const hash = crypto.createHash("sha256").update(binary).digest("hex");
@@ -30,7 +31,7 @@ const resolved = await resolveLatestYtDlpRelease({ fetchImpl: fetchMock(), versi
 assert.equal(resolved.version, tag);
 assert.equal(resolved.executable.sha256, hash);
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sot-yt-dlp-update-"));
+const tempRoot = makeTestTempDir("sot-yt-dlp-update-");
 try {
   const dry = await updateYtDlp(tempRoot, {
     fetchImpl: fetchMock(), version: tag, dryRun: true, platform: "win32", arch: "x64",
@@ -61,6 +62,6 @@ try {
   assert.equal(fs.readFileSync(executable, "utf8"), "old pinned executable");
   assert.equal(fs.readFileSync(executable + ".previous", "utf8"), "old pinned executable");
   assert.equal(fs.existsSync(path.join(tempRoot, "build", "runtime", "yt-dlp-active.json")), false);
-} finally { fs.rmSync(tempRoot, { recursive: true, force: true }); }
+} finally { removeTempDirSafe(tempRoot); }
 
 console.log("test_sot_update: checksum pass/fail and rollback assertions passed");

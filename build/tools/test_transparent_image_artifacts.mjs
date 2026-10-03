@@ -7,8 +7,9 @@ import sharp from "sharp";
 import {claimWorkOrder, loadWorkOrderStore, reconcileWorkOrders} from "./lib/work_orders.mjs";
 import {assertAlphaPreserved, assertTransparentRaster, inspectDecodedAlpha, loadTransparentImagePolicy, transparentArtifactCss, transparentImageContract, transparentManifestFields} from "./lib/image_artifacts.mjs";
 import {TRANSPARENT_IMAGE_WORK_ORDER_TYPE, completeTransparentImageWorkOrder, syncTransparentImageWorkOrders, transparentImageWorkOrderPlan} from "./lib/image_work_orders.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "transparent-image-artifacts-"));
+const root = makeTestTempDir("transparent-image-artifacts-");
 const testEpisode = ["EP", "742"].join("");
 const write = (relative, value) => {
   const file = path.join(root, relative);
@@ -82,5 +83,5 @@ const reconciled = reconcileWorkOrders({root, episode: testEpisode, jobId: "imag
 assert.equal(reconciled.orders[orderId].status, "completed", "durable reconciliation must retain the typed artifact completion");
 assert.equal(loadWorkOrderStore({root, episode: testEpisode, jobId: "image-job"}).orders[orderId].result.evidence[0].sha256, sha(evidence));
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_transparent_image_artifacts: PASS (decoded alpha, checkerboard rejection, registration/compositor preservation, and durable typed work-order reconciliation)");

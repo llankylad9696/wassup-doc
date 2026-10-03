@@ -9,8 +9,9 @@ import {agentSpaceTextTimeoutMs, callAgentSpaceText, generateAgentSpaceImage} fr
 import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "w22c-"));
+const root = makeTestTempDir("w22c-");
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 
 const imageProfile = {routeOrder: ["agent-space-api", "codex-in-house"], routes: {

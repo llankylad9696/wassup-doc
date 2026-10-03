@@ -9,8 +9,9 @@ import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency } from "./lib/llm_limits.mjs";
 import { conservativeGeminiInputTokens, mediaReviewModelOrder } from "./lib/llm_client.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,".git"),{recursive:true}); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
+const root=makeTestTempDir("worker-orchestration-"); fs.mkdirSync(path.join(root,".git"),{recursive:true}); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const engineImplementationPath=path.join(process.cwd(),"build/tools/lib/model_worker_pool.mjs"); if(!fs.existsSync(engineImplementationPath)||!fs.statSync(engineImplementationPath).isFile()) throw new Error("worker fixture requires the current model_worker_pool.mjs from the worktree root"); fs.mkdirSync(path.join(root,"build/tools/lib"),{recursive:true}); fs.copyFileSync(engineImplementationPath,path.join(root,"build/tools/lib/model_worker_pool.mjs"));
 // Successful offline fixtures carry an explicit model hard capacity.  The production adapter
 // rejects a missing capacity before dispatch; this wrapper keeps the existing fixture matrix
@@ -118,17 +119,17 @@ let active=0,maxActive=0,order=[]; const dag=await runWorkerDag({policy:JSON.par
 // Gemini quotas are project/model-wide, not multiplied by API-key rotation. Four calls spread
 // across four keys must consume the single model RPM/RPD bucket, and reservations must enforce the
 // same aggregate ceiling before any network request is launched.
-const quotaRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-quota-")); fs.mkdirSync(path.join(quotaRoot,"build/analytics"),{recursive:true});
+const quotaRoot=makeTestTempDir("llm-quota-"); fs.mkdirSync(path.join(quotaRoot,"build/analytics"),{recursive:true});
 const quotaLimits={rpm:4,rpd:4,tpm:1000};
 for(let i=0;i<4;i++) await recordCall(quotaRoot,"gemini-test",i,100);
 assert.equal(checkAvailability(quotaRoot,"gemini-test",0,quotaLimits,4).available,false,"rotating keys must not multiply project RPM/RPD");
-const reservationRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-reservation-")); fs.mkdirSync(path.join(reservationRoot,"build/analytics"),{recursive:true});
+const reservationRoot=makeTestTempDir("llm-reservation-"); fs.mkdirSync(path.join(reservationRoot,"build/analytics"),{recursive:true});
 const handles=[]; for(let i=0;i<4;i++){const h=reserveIfAvailable(reservationRoot,"gemini-test",i,quotaLimits,100); assert(h,"aggregate reservation should admit four calls"); handles.push(h);}
 assert.equal(reserveIfAvailable(reservationRoot,"gemini-test",4,quotaLimits,100),false,"fifth in-flight call must be rejected project-wide");
 handles.forEach(releaseReservation);
 // Hashed project buckets also reserve launch time.  Two independent episodes targeting the same
 // project/model cannot burst back-to-back; a sibling project remains independently eligible.
-const pacedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-paced-")); fs.mkdirSync(path.join(pacedRoot,"build/analytics"),{recursive:true});
+const pacedRoot=makeTestTempDir("llm-paced-"); fs.mkdirSync(path.join(pacedRoot,"build/analytics"),{recursive:true});
 const pacedBucket=quotaBucketId("paced-project"), pacedLimits={rpm:4,rpd:20,tpm:1000};
 const pacedA=reserveIfAvailable(pacedRoot,"gemini-paced",0,pacedLimits,100,pacedBucket,20_000);
 const pacedB=reserveIfAvailable(pacedRoot,"gemini-paced",1,pacedLimits,100,pacedBucket,20_000);
@@ -140,16 +141,16 @@ assert.equal(checkAvailability(pacedRoot,"gemini-paced",0,pacedLimits,1,siblingB
 releaseReservation(pacedA); releaseReservation(pacedB);
 // Explicit hashed project buckets allow genuinely separate Gemini projects to use their own
 // ceilings, while callers that omit a bucket retain the conservative legacy aggregate behavior.
-const projectA=quotaBucketId("project-a"), projectB=quotaBucketId("project-b"), bucketRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-buckets-"));
+const projectA=quotaBucketId("project-a"), projectB=quotaBucketId("project-b"), bucketRoot=makeTestTempDir("llm-buckets-");
 for(let i=0;i<4;i++) await recordCall(bucketRoot,"gemini-test",i,100,projectA);
 assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectA).available,false,"one project bucket respects its own RPM/RPD ceiling");
 assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectB).available,true,"an independent project bucket is not throttled by a sibling project");
 recordCooldown(bucketRoot,"gemini-test",projectB,Date.now()+60_000,"rate-limited");
 assert.equal(checkAvailability(bucketRoot,"gemini-test",0,quotaLimits,4,projectB).available,false,"provider Retry-After is shared across processes through the bucket ledger");
-const boundRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-bind-")); await recordCall(boundRoot,"gemini-test",0,100);
+const boundRoot=makeTestTempDir("llm-bind-"); await recordCall(boundRoot,"gemini-test",0,100);
 assert.equal(bindLegacyKeyBuckets(boundRoot,["gemini-test"],[projectA]),true,"legacy rows migrate to the current hashed key bucket");
 assert.equal(checkAvailability(boundRoot,"gemini-test",0,{rpm:1,rpd:1,tpm:1000},1,projectA).available,false,"migrated spend remains quota-visible");
-const monthLimits={rpm:10,rpd:10,tpm:1000,monthly:1}; const monthRoot=fs.mkdtempSync(path.join(os.tmpdir(),"llm-month-")); await recordCall(monthRoot,"gemini-test",0,10,projectA);
+const monthLimits={rpm:10,rpd:10,tpm:1000,monthly:1}; const monthRoot=makeTestTempDir("llm-month-"); await recordCall(monthRoot,"gemini-test",0,10,projectA);
 assert.equal(checkAvailability(monthRoot,"gemini-test",0,monthLimits,1,projectA).available,false,"optional monthly ceilings are enforced when supplied");
-fs.rmSync(bucketRoot,{recursive:true,force:true}); fs.rmSync(boundRoot,{recursive:true,force:true}); fs.rmSync(monthRoot,{recursive:true,force:true}); fs.rmSync(pacedRoot,{recursive:true,force:true});
+removeTempDirSafe(bucketRoot); removeTempDirSafe(boundRoot); removeTempDirSafe(monthRoot); removeTempDirSafe(pacedRoot);
 console.log("test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)");

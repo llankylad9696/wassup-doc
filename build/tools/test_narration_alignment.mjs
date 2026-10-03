@@ -16,8 +16,9 @@ import {
   validateNarrationAlignment,
   writeNarrationAlignmentArtifact,
 } from "./lib/narration_alignment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "narration-alignment-"));
+const root = makeTestTempDir("narration-alignment-");
 const episodeId = `EP9${String(Date.now()%100).padStart(2,"0")}`;
 assert.match(episodeId,FIXTURE_EPISODE_RE);
 const audioFile = path.join(root, "assets", "voice.mp3");
@@ -111,5 +112,5 @@ try {
 
   console.log("PASS narration alignment validation, retained S05 adapter, and timing-source checks");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

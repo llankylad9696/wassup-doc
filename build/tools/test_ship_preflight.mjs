@@ -5,9 +5,10 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {activateBuildDelegation} from "./lib/build_delegation.mjs";
 import {runShipPreflight} from "./ship_preflight.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const engineRoot = process.cwd();
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ship-preflight-"));
+const temp = makeTestTempDir("ship-preflight-");
 const channelRoot = path.join(temp, "channel");
 const fixtureEpisode = `EP${String((Date.now() % 999) + 1).padStart(3, "0")}`;
 const git = (...args) => {
@@ -63,7 +64,7 @@ try {
   write("production/jobs/fixture/.supervisor-lease/owner.json", JSON.stringify({pid: process.ppid, released: false}));
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /multiple live autopilot supervisors own this channel/);
 } finally {
-  fs.rmSync(temp, {recursive: true, force: true});
+  removeTempDirSafe(temp);
 }
 
 console.log("ship preflight: PASS (cleanliness, channel JSON size/parse, delegated gate scope)");

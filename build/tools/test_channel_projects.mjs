@@ -10,6 +10,7 @@ import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveSkillsRoot } from "./lib/env.mjs";
 import { runDaily } from "./maintenance_daily.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const INIT = path.join(ROOT, "build", "tools", "channel_init.mjs");
@@ -28,7 +29,7 @@ function writeJson(file, value) { write(file, `${JSON.stringify(value, null, 2)}
 function copy(source, target) { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(source, target); }
 
 function fixtureRepo() {
-  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "channel-projects-"));
+  const parent = makeTestTempDir("channel-projects-");
   const root = path.join(parent, "engine");
   fs.mkdirSync(root, { recursive: true });
   run(root, "git", ["init", "--initial-branch", "codex/astra"]);

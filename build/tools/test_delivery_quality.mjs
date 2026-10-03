@@ -11,10 +11,11 @@ import {createFinalWatchthroughSheet} from "./lib/final_watchthrough_extraction.
 import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, atomicJson, finalWatchthroughSheetPath, safeProjectFile, sha256File, validateFinalWatchthroughBundle} from "./lib/final_watchthrough.mjs";
 import {purgeTransientEpisodeMedia} from "./lib/episode_media_retention.mjs";
 import {chapterFingerprint} from "./lib/render_fingerprint.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."),
   fixtureEpisode = `EP${String((process.pid % 800) + 100).padStart(3, "0")}`,
-  temp = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-delivery-quality-"));
+  temp = makeTestTempDir("tqp-delivery-quality-");
 const write = (root, relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -145,5 +146,5 @@ assert.equal(purgeTransientEpisodeMedia({root: temp, episode: fixtureEpisode, co
 
 assert.throws(() => safeProjectFile(temp, "../outside"), /unsafe|escapes/, "project file helper rejects path traversal");
 assert(fs.existsSync(profilePath), "profile fixture remains local to the disposable root");
-fs.rmSync(temp, {recursive: true, force: true});
+removeTempDirSafe(temp);
 console.log("test_delivery_quality: PASS (profile, cadence, closure, final watch-through, upload master, and S30 retention)");

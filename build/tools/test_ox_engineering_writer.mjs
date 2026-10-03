@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseOxWriterProposal, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "ox-writer-"));
+const root = makeTestTempDir("ox-writer-");
 fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
 fs.mkdirSync(path.join(root, "build/runtime"), {recursive: true});
 fs.writeFileSync(path.join(root, "build/config/sample.json"), "{\"before\":true}\n");

@@ -6,9 +6,10 @@ import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {assertStagePrerequisites,loadExecutionMap} from "./execution_map.mjs";
 import {requireWordAlignment,timingStageGate,validateRequirementDerivationReceipt} from "./lib/stage_gates.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episode=assertFixtureEpisode(`EP${String(900+process.pid%100).padStart(3,"0")}`,"exercise P word-alignment gates");
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"p-alignment-gate-"));
+const root=makeTestTempDir("p-alignment-gate-");
 try {
   const map=loadExecutionMap(process.cwd());
   assert.equal(map.stages.find(row=>row.id==="P02").requiresNarrationAlignment,false,"P02 creates current alignment");
@@ -21,5 +22,5 @@ try {
   assert.equal(validateRequirementDerivationReceipt(receipt).valid,true);
   const invalid=structuredClone(receipt);invalid.extra=true;
   assert.equal(validateRequirementDerivationReceipt(invalid).valid,false,"receipt rejects unknown fields");
-} finally {fs.rmSync(root,{recursive:true,force:true});}
+} finally {removeTempDirSafe(root);}
 process.stdout.write("test_alignment_gate: PASS (P02 receipt boundary, P03-P12 timing gate, and legacy-stage refusal)\n");

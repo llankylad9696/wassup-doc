@@ -9,6 +9,7 @@ import {assertSpokenTextAllowed, comparePronunciationLexicon, toSpokenText, vali
 import {requireAi33NarrationProfile, validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
 import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
 assert.equal(toSpokenText("5€"), "five euros");
@@ -84,7 +85,7 @@ await assert.rejects(() => createAi33PronunciationDictionary({async postJson() {
 }), /\.from must be a non-empty string/);
 assert.equal(postedInvalidRule, false, "invalid rules fail before the mocked transport is called");
 
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spoken-text-contract-"));
+const tempRoot = makeTestTempDir("spoken-text-contract-");
 const fixtureEpisode = `EP${"9".repeat(3)}`;
 try {
   const episodeDir = path.join(tempRoot, "scripts", fixtureEpisode);
@@ -147,7 +148,7 @@ try {
 } finally {
   const tempPath = path.resolve(tempRoot), tempBase = path.resolve(os.tmpdir()) + path.sep;
   if (!tempPath.startsWith(tempBase)) throw new Error(`refusing to remove test directory outside temp root: ${tempPath}`);
-  fs.rmSync(tempPath, {recursive: true, force: true});
+  removeTempDirSafe(tempPath);
 }
 
 const ttsSource = fs.readFileSync(fileURLToPath(new URL("./tts_ai33.mjs", import.meta.url)), "utf8");

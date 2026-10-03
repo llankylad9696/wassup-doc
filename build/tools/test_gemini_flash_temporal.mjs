@@ -7,8 +7,9 @@ import {buildGeminiFlashTemporalRouteProvenance, geminiFlashTemporalLaneState, r
 import {buildTemporalFrameVerdictSchema} from "./lib/temporal_frame_verdict.mjs";
 import {activateBuildDelegation, authorizeMediaReviewTransmission} from "./lib/build_delegation.mjs";
 import {recordProviderBackoff, providerBackoffSnapshot} from "./lib/provider_rate_limits.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-"));
+const root = makeTestTempDir("gemini-flash-temporal-");
 const testEpisode = `EP${"9".repeat(3)}`;
 fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
@@ -133,7 +134,7 @@ const validTemporalText = JSON.stringify({frames: temporalFrames.map(frame => ({
 // frame schema yet fail the required action-window reducer. That result must circuit only
 // this temporal model+contract and be non-retryable; it must not become another provider
 // attempt while image lanes remain independent.
-const noWindowRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-no-window-"));
+const noWindowRoot = makeTestTempDir("gemini-flash-temporal-no-window-");
 const noWindowEpisode = `EP${"8".repeat(3)}`;
 fs.mkdirSync(path.join(noWindowRoot, "build", "runtime", "maintenance"), {recursive: true});
 fs.mkdirSync(path.join(noWindowRoot, "build", "config"), {recursive: true});
@@ -187,7 +188,7 @@ assert.equal(providerBackoffSnapshot(noWindowRoot, {
   model: GEMINI_FLASH_TEMPORAL_MODEL,
   endpoint: "s15-image-semantic-contract",
 }).modelCooling, false, "parsed temporal inadmissibility must not cool the image endpoint");
-fs.rmSync(noWindowRoot, {recursive: true, force: true});
+removeTempDirSafe(noWindowRoot);
 
 let concurrentCalls = 0;
 let releaseConcurrentCalls;
@@ -236,5 +237,5 @@ assert.equal(circuited.qualified, false, "inadmissible temporal output must circ
 assert.equal(circuited.reason, "temporal-contract-circuited", "lane state must expose the typed circuit reason");
 assert.ok(circuited.nextEligibleAt, "lane circuit must persist a bounded next eligibility time");
 const schema = buildTemporalFrameVerdictSchema({frameCount: 2});
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("gemini flash temporal tests: ok");

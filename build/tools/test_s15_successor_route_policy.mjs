@@ -14,8 +14,9 @@ import {
   geminiConfiguredKeyBucketPairs,
 } from "./lib/llm_client.mjs";
 import {validateS15ProviderDispatchBoundary} from "./lib/s15_provider_dispatch_boundary.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-successor-route-policy-"));
+const root = makeTestTempDir("s15-successor-route-policy-");
 const fixtureEpisode = ["EP", "742"].join("");
 try {
   // Dummy values are used only to derive the non-secret bucket identities. No adapter or
@@ -87,5 +88,5 @@ try {
   assert.equal(boundary.ok, true, "configured bucket policy passes the provider-bound exact gate without egress");
   console.log("test_s15_successor_route_policy: PASS (configured bucket seal, explicit rotation, foreign/empty fail-closed, zero provider calls)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

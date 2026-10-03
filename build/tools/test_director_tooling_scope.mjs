@@ -6,6 +6,7 @@ import {fileURLToPath} from "node:url";
 import {isChannelProject} from "./lib/engine_tree.mjs";
 import {runEngineOnly} from "./lib/director_tooling.mjs";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const testRoot = path.join(root, "build", "tools");
@@ -47,7 +48,7 @@ for (const name of testFiles) {
 }
 assert.deepEqual(violations, [], `test sources that reference director tooling must use runEngineOnly: ${violations.join(", ")}`);
 
-const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "director-tooling-channel-"));
+const fixture = makeTestTempDir("director-tooling-channel-");
 try {
   fs.mkdirSync(path.join(fixture, "build"), {recursive: true});
   fs.writeFileSync(path.join(fixture, "build", "channel_project.json"), "{}\n");
@@ -68,7 +69,7 @@ try {
   assert.match(lines.join("\n"), /^SKIP \(director tooling not present in channel projects\): fixture director assertion$/m);
   assert.equal(isChannelProject(root), fs.existsSync(path.join(root, "build", "channel_project.json")),
     "the current project classification follows its channel marker");
-  const engineFixture = fs.mkdtempSync(path.join(os.tmpdir(), "director-tooling-engine-"));
+  const engineFixture = makeTestTempDir("director-tooling-engine-");
   try {
     fs.mkdirSync(path.join(engineFixture, "build"), {recursive: true});
     assert.equal(isChannelProject(engineFixture), false, "an engine-shaped fixture without the channel marker is not a channel project");
@@ -76,10 +77,10 @@ try {
     assert.equal(runEngineOnly(engineFixture, "fixture engine assertion", () => { engineCalled = true; }), true);
     assert.equal(engineCalled, true, "engine-shaped fixture runs director-tooling assertions");
   } finally {
-    fs.rmSync(engineFixture, {recursive: true, force: true});
+    removeTempDirSafe(engineFixture);
   }
 } finally {
-  fs.rmSync(fixture, {recursive: true, force: true});
+  removeTempDirSafe(fixture);
 }
 
 console.log(`test_director_tooling_scope: PASS (${testFiles.length} test sources scanned)`);

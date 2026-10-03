@@ -14,8 +14,9 @@ import {
   estimateProjectedNeed,
   ensureStageDiskBudget,
 } from "./lib/disk_budget.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-disk-budget-"));
+const root = makeTestTempDir("wassup-disk-budget-");
 const closedEpisode = `EP${String(1).padStart(3, "0")}`;
 const activeEpisode = `EP${String(2).padStart(3, "0")}`;
 const write = (relative, bytes = 128, value = "x") => {
@@ -89,7 +90,7 @@ try {
   assert.equal(estimateProjectedNeed({stage: "S23", durationsSeconds: [2, 3], config: {estimators: {renderBytesPerSecond: 100}}}), 500, "S23 estimator is duration-based");
   assert.equal(estimateAssemblyBytes({chapterBytes: [100, 200], config: {estimators: {assemblyOverheadFactor: 1.1}}}), 330, "S25 estimator applies assembly overhead");
 
-  const projectedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-disk-budget-projected-"));
+  const projectedRoot = makeTestTempDir("wassup-disk-budget-projected-");
   try {
     const projectedClosedEpisode = `EP${String(3).padStart(3, "0")}`;
     const projectedActiveEpisode = `EP${String(4).padStart(3, "0")}`;
@@ -103,8 +104,8 @@ try {
     const impossibleProjected = ensureStageDiskBudget({root: projectedRoot, stage: "S14", episode: projectedActiveEpisode, config: projectedConfig, freeSpaceProbe: () => ({availableBytes: 0}), candidateCount: 2, floorBytes: 500});
     assert.equal(impossibleProjected.ok, false, "projected need remains typed when no safe cache can meet it");
     assert.equal(impossibleProjected.classification, "disk_budget_insufficient", "projected shortfall is typed");
-  } finally { fs.rmSync(projectedRoot, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(projectedRoot); }
   console.log("disk budget tests: all passed");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

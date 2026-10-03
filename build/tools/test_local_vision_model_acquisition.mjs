@@ -5,8 +5,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {acquireModelArtifact, sha256File} from "../../tools/local_vision/model_acquisition.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "hardening-local-vision-acquire-"));
+const root = makeTestTempDir("hardening-local-vision-acquire-");
 const modelRoot = path.join(root, "local-vision", "models");
 const destination = path.join(modelRoot, "fixture.bin");
 const body = Buffer.from("hardening-model-fixture-v1\n", "utf8");
@@ -20,5 +21,5 @@ try {
   assert.equal(denied.error.classification, "LOCAL_MODEL_DESTINATION_OUTSIDE_ROOT");
   console.log("test_local_vision_model_acquisition: PASS");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

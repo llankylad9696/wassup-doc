@@ -8,6 +8,7 @@ import { checkRetention } from "./lib/retention_check.mjs";
 import { buildTitleVariants, composeThumbnail, contrast, normalizeThumbnailCopy, ThumbnailCopyError } from "./lib/thumbnail_compose.mjs";
 import { packageThumbnails, generateThumbnailBackground, resolveThumbnailLook } from "./package_thumbnails.mjs";
 import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 // A reserved fixture-series episode id, derived rather than written as a literal (build/tools/CLAUDE.md).
 const FIXTURE_EPISODE = FIXTURE_RANGE_LABEL.split("-").at(-1);
@@ -19,7 +20,7 @@ const good = checkRetention({ text: "Why can two signals from the same source ca
 assert(!good.suggestions.some(note => note.severity === "warning"), JSON.stringify(good.suggestions));
 const titles = buildTitleVariants({ titleOptions: ["The 10 Signals That Changed the Mission", "Why This Signal Rewrote the Timeline", "Signals Explained: The Mission Behind Them", "What the Timeline Reveals", "A Signal Worth Tracking"], description: "signals timeline mission evidence" });
 assert.equal(titles.length, 5); assert(titles.every(title => title.length <= 60));
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-compose-")), background = path.join(root, "hero.png");
+const root = makeTestTempDir("thumbnail-compose-"), background = path.join(root, "hero.png");
 await sharp({ create: { width: 1920, height: 1080, channels: 3, background: "#263846" } }).png().toFile(background);
 const nicheId="thumbnail-fixture",patternsPath=`research/channels/${nicheId}/packaging_patterns.json`;
 const patterns={schemaVersion:1,nicheId,measuredAt:"2026-09-24",researchEvidence:{sourceFiles:["competitors.md","packaging.md","keywords.md"].map(name=>({path:`research/channels/fixture-niche/${name}`,sha256:"a".repeat(64)}))},keywordResearch:{measuredAt:"2026-09-24",source:"fixture measured keyword export",keywords:["signal","mission","engineering"].map(keyword=>({keyword,source:"vidIQ search export",monthlySearches:1000,measuredAt:"2026-09-24"}))},patterns:["object-hero","contrast-versus","text-led-curiosity"].map((composition,index)=>({id:`pattern-${index+1}`,sourceVideos:[{videoId:`winner-${index+1}`,title:`Winner ${index+1}`,url:`https://youtube.com/watch?v=winner-${index+1}`,channel:"fixture channel",views:200000,outlierScore:20,baselineType:"channel-average",metricSource:"fixture outlier viewRatio",evidenceFile:"research/channels/fixture-niche/competitors.md",measuredAt:"2026-09-24"}],thumbnailAnatomy:{composition,subjectFraming:"single focal subject",subjectScale:"large",textWordCountMax:4,textPlacement:"left",colourContrast:"warm over dark",focalObject:"signal source",emotionStakesCue:"uncertainty",backgroundTreatment:"episode hero still"},titleFormula:{id:`formula-${index+1}`,structure:"How [source] changed [mission]",maxCharacters:60,powerWords:["changed"],curiosityGap:"unexpected signal",numberUsage:"only when sourced"}}))};
@@ -53,7 +54,7 @@ assert.equal(thumbnailPackage.thumbnailTest, "YouTube Test & compare");
 assert.equal(thumbnailPackage.brandLookSource, "package-data.look");
 assert(fs.existsSync(path.join(root, thumbnailPackage.contactSheet.path)));
 assert.deepEqual(thumbnailPackage.contactSheet.variants, thumbnailPackage.thumbnails.map(row => row.variantId));
-const channelLookRoot = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-channel-look-"));
+const channelLookRoot = makeTestTempDir("thumbnail-channel-look-");
 try {
   const configDir = path.join(channelLookRoot, "build", "config");
   const intelligenceDir = path.join(channelLookRoot, "build", "intelligence");
@@ -85,7 +86,7 @@ try {
   assert.equal(channelLook.look.text.toLowerCase(), "#ffffff");
   assert.equal(channelLook.look.fontFamily, "Space Grotesk");
 } finally {
-  fs.rmSync(channelLookRoot, { recursive: true, force: true });
+  removeTempDirSafe(channelLookRoot);
 }
 assert.deepEqual(normalizeThumbnailCopy("This is a deliberately overlong thumbnail phrase with filler"), ["deliberately", "overlong", "thumbnail", "phrase"]);
 assert.deepEqual(normalizeThumbnailCopy("WHAT IS INSIDE", { short: true }), ["WHAT", "IS", "INSIDE"]);
@@ -94,7 +95,7 @@ assert.throws(() => normalizeThumbnailCopy("WHAT IS", { short: true }), error =>
 assert.throws(() => normalizeThumbnailCopy("Signal"), error => error instanceof ThumbnailCopyError && error.code === "THUMBNAIL_COPY_TOO_SHORT");
 assert.throws(() => normalizeThumbnailCopy("WHO IS", { shortHook: "IS THE" }), error => error instanceof ThumbnailCopyError && error.code === "THUMBNAIL_COPY_NO_MEANINGFUL_SPAN");
 assert(contrast("#f3c969", "#071016") >= 4.5);
-const generatedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-generated-route-"));
+const generatedRoot = makeTestTempDir("thumbnail-generated-route-");
 try {
   fs.mkdirSync(path.join(generatedRoot, "build", "config"), { recursive: true });
   writePatternSetup(generatedRoot);
@@ -109,5 +110,5 @@ try {
   const codexFile = path.join(generatedRoot, ".tmp", "codex-thumbnail.png");
   const selected = await generateThumbnailBackground({ root: generatedRoot, episode: FIXTURE_EPISODE, title: "Signal", hook: "Mission timeline", look: {}, profile: JSON.parse(fs.readFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"))), availability: { "agent-space-api": false, "codex-in-house": true }, outputFile: codexFile, codexGenerate: async ({ outputFile }) => { fs.writeFileSync(outputFile, Buffer.from("codex-png")); return { ok: true, file: outputFile, model: "gpt-image-2" }; } });
   assert.equal(selected.route, "codex-in-house"); assert.equal(selected.model, "gpt-image-2");
-} finally { fs.rmSync(generatedRoot, { recursive: true, force: true }); }
-fs.rmSync(root, { recursive: true, force: true }); console.log(`test_retention_thumbnail: PASS bad=${bad.score}/${bad.maxScore} good=${good.score}/${good.maxScore} thumbnails=${rows.length}`);
+} finally { removeTempDirSafe(generatedRoot); }
+removeTempDirSafe(root); console.log(`test_retention_thumbnail: PASS bad=${bad.score}/${bad.maxScore} good=${good.score}/${good.maxScore} thumbnails=${rows.length}`);

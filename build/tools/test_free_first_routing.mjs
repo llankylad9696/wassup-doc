@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import {freeFirstCacheIdentity, selectFreeFirstRoute} from "./lib/free_first_router.mjs";
 import {freeFirstRouteForTask} from "./lib/llm_client.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "free-first-routing-"));
+const root = makeTestTempDir("free-first-routing-");
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "free_first_routing.json"), path.join(root, "build", "config", "free_first_routing.json"));
 const lane = (tierId, extra = {}) => ({tierId, laneId: `${tierId}-lane`, qualificationStatus: "qualified", healthy: true, transmissionAuthorized: true, admissiblePerMinute: 10, costUsd: 0, latencyMs: 100, ...extra});
@@ -35,5 +36,5 @@ route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequi
 assert.equal(route.routeId, "cached-evidence"); assert.equal(route.requiresTransmission, false);
 assert.equal(route.authorityMinted, undefined, "cached route must not mint authority");
 assert.equal(freeFirstCacheIdentity({inputHash: "h", provider: "gemini", model: "m", contract: "c", reducerVersion: "r"}), "h|gemini|m|c|1|r");
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("free-first routing tests: ok");

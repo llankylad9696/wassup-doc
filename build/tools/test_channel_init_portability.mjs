@@ -12,9 +12,10 @@ import {loadRenderContract} from "./lib/render_input.mjs";
 import {loadFreeFirstPolicy} from "./lib/free_first_router.mjs";
 import {loadReviewGatewayPolicy} from "./lib/openai_review_gateway.mjs";
 import {validateGeneratedImageProfile} from "./lib/generated_image_route_policy.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-init-portability-"));
+const tempRoot = makeTestTempDir("channel-init-portability-");
 const excludedPrefixes = [
   ".git", ".codex", ".worktrees", ".tmp", "node_modules", "assets", "videos", "plan", ".agents",
   "build/runtime", "build/analysis", "build/semantic_qa", "build/intake", "build/drafts", "build/analytics",
@@ -102,5 +103,5 @@ try {
   assert.equal(domainTest.status, 0, `domain portability contract on initialized channel: ${domainTest.error?.message || domainTest.stderr || domainTest.stdout}`);
   console.log("test_channel_init_portability: PASS (engine contracts preserved; neutral format, domain profile, and empty SFX bootstrap satisfy channel contracts)");
 } finally {
-  fs.rmSync(tempRoot, {recursive: true, force: true});
+  removeTempDirSafe(tempRoot);
 }

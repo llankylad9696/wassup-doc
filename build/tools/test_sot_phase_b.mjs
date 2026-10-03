@@ -11,9 +11,10 @@ import { collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
 import { prepareEpisodeIntake } from "./lib/episode_intake.mjs";
 import { loadVoMasterPolicy } from "./lib/vo_master.mjs";
 import { buildSotMixCues, buildSotRenderWindows, buildSotStoryboardBeats, readSotManifest } from "./lib/sot_phase_b.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "sot-phase-b-"));
+const root = makeTestTempDir("sot-phase-b-");
 const put = (base, relative, value) => { const file = path.join(base, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const validAudio = value => { const data=Buffer.alloc(8000);Buffer.from(String(value)).copy(data);const header=Buffer.alloc(44);header.write("RIFF",0);header.writeUInt32LE(36+data.length,4);header.write("WAVE",8);header.write("fmt ",12);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);header.writeUInt32LE(8000,24);header.writeUInt32LE(16000,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write("data",36);header.writeUInt32LE(data.length,40);return Buffer.concat([header,data]); };
@@ -89,5 +90,5 @@ try {
   assert.match(packet.markdown, /Source: Court Media Office/);
   console.log("SOT phase B fixture episode flow passed");
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }

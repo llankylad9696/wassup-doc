@@ -30,6 +30,7 @@ import {runReviewArtifacts} from "../stages/S14/review-artifacts/review_artifact
 import {runMediaReview} from "../stages/S15/media-review/media_review_stage.mjs";
 import {beginStage, readStageJournal} from "../../build/tools/lib/stage_journal.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = character => character.repeat(64);
@@ -189,7 +190,7 @@ function legacyFixture(withAdvisoryNoise = false) {
 }
 
 function journalBinding(stage, evidenceRows, details) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "w106-legacy-journal-"));
+  const root = makeTestTempDir("w106-legacy-journal-");
   try {
     const jobId = "legacy-fixture-job";
     fs.mkdirSync(path.join(root, "production", "jobs", jobId), {recursive: true});
@@ -206,7 +207,7 @@ function journalBinding(stage, evidenceRows, details) {
   } finally {
     const resolved = path.resolve(root), baseTemp = path.resolve(os.tmpdir()) + path.sep;
     if (!resolved.startsWith(baseTemp)) throw new Error("refusing to remove W106 fixture outside temp root");
-    fs.rmSync(resolved, {recursive: true, force: true});
+    removeTempDirSafe(resolved);
   }
 }
 

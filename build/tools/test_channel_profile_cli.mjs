@@ -10,9 +10,10 @@ import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {validateChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {proposeChannelProfile, approveChannelProfileFile} from "./channel_profile.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-profile-cli-"));
+const temporaryRoot = makeTestTempDir("channel-profile-cli-");
 const engineFixture = path.join(temporaryRoot, "engine");
 const channelRoot = path.join(temporaryRoot, "channel");
 const now = new Date("2026-10-03T12:00:00.000Z");
@@ -74,5 +75,5 @@ try {
   assert.equal(validateChannelProfile({...profile, userApproval: {...profile.userApproval, statement: "changed"}}, {proposal, registrySnapshot: snapshot}).ok, false, "approval statement is hash-bound");
   console.log("test_channel_profile_cli: PASS");
 } finally {
-  fs.rmSync(temporaryRoot, {recursive: true, force: true});
+  removeTempDirSafe(temporaryRoot);
 }

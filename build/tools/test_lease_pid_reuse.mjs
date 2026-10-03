@@ -3,8 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"lease-pid-reuse-"));
+const root=makeTestTempDir("lease-pid-reuse-");
 const syntheticEpisode=`EP${String(778).padStart(3,"0")}`;
 fs.mkdirSync(path.join(root,"production"),{recursive:true});
 fs.copyFileSync(path.join(process.cwd(),"production","SUPERVISOR_POLICY.json"),path.join(root,"production","SUPERVISOR_POLICY.json"));
@@ -19,5 +20,5 @@ fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify(
 const deadOwnerSupervisor=new AutopilotSupervisor({root,instanceId:"replacement",processId:process.pid,isProcessAlive:()=>false,now:()=>Date.now()});
 assert.equal(deadOwnerSupervisor.acquireLease(dir,null,{leaseTimeoutSeconds:900}),true,"a fresh heartbeat from a definitely dead owner is reclaimable");
 assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"replacement");
-fs.rmSync(root,{recursive:true,force:true});
+removeTempDirSafe(root);
 console.log("test_lease_pid_reuse: PASS (reused and definitely-dead lease owners are recoverable)");

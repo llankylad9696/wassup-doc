@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./lib/channel_search_cache.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "channel-search-cache-"));
+const root = makeTestTempDir("channel-search-cache-");
 try {
   fs.mkdirSync(path.join(root, "build"), {recursive: true});
   fs.writeFileSync(path.join(root, "build", "channel_project.json"), JSON.stringify({schemaVersion: 1, slug: "fixture-channel"}));
@@ -31,5 +32,5 @@ try {
   assert.ok(eviction.eviction.evicted >= 1, "channel byte budget triggers least-recently-used eviction");
   console.log("test_channel_search_cache: PASS (miss, hit, adapter invalidation, TTL, metadata-only)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

@@ -7,10 +7,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ep = n => `EP${String(n).padStart(3, "0")}`;
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "explicit-episode-reservation-"));
+const root = makeTestTempDir("explicit-episode-reservation-");
 try {
   const supervisor = new AutopilotSupervisor({root, executor: {}, reasoningAdapter: {}});
   const policy = {};
@@ -27,5 +28,5 @@ try {
   assert.equal(supervisor.reserve(policy, {jobId: "fixture-job-c"}), ep(2), "an unnamed job still reserves the next free episode");
   console.log("test_explicit_episode_reservation: PASS (fresh explicit episode reserved, resume untouched, foreign reservation collides, unnamed job advances)");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

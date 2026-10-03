@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {ensureOmniRouteForVideoRun, nextStageUsesOmniRoute, runOmniRouteReadyWatcherPass} from "./autopilot.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = "fixture-root";
 let ensured = null;
@@ -22,7 +23,7 @@ assert.equal(result.sameSupervisor, true);
 assert.equal(passCalled, true);
 
 passCalled = false;
-const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-omniroute-scope-"));
+const fixture = makeTestTempDir("autopilot-omniroute-scope-");
 const write = (relative, value) => {
   const file = path.join(fixture, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -50,6 +51,6 @@ const warning = await runOmniRouteReadyWatcherPass({root: fixture, supervisor: s
 assert.equal(warning.status, "progressed", "unrelated passes proceed despite a failed OmniRoute check");
 assert.match(warning.warning, /OmniRoute health\/start check failed/);
 assert.equal(passCalled, true);
-fs.rmSync(fixture, {recursive: true, force: true});
+removeTempDirSafe(fixture);
 
 console.log("test_autopilot_omniroute_start: PASS (local endpoint, route-scoped health hold, unrelated pass warning)");

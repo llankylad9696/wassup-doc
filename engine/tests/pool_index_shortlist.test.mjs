@@ -34,6 +34,7 @@ import {runMediaShortlist} from "../stages/S13/media-shortlist/shortlist_stage.m
 import {runReviewArtifacts} from "../stages/S14/review-artifacts/review_artifacts_stage.mjs";
 import {beginStage, readStageJournal} from "../../build/tools/lib/stage_journal.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = char => char.repeat(64);
@@ -241,7 +242,7 @@ test("pool index pages every candidate, binds overflow, and stays stable under p
 });
 
 test("S12 checkpoint remains until S13 accepts the current complete batch, index, and shortlist", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pool-checkpoint-acceptance-"));
+  const root = makeTestTempDir("pool-checkpoint-acceptance-");
   try {
     const fixture = indexFixture();
     const checkpoint = path.join(root, "assets", "history", "_review", "pool_candidate_checkpoint.json");
@@ -251,7 +252,7 @@ test("S12 checkpoint remains until S13 accepts the current complete batch, index
     assert.equal(fs.existsSync(checkpoint), true, "a stale S13 acceptance cannot delete the resumable checkpoint");
     discardAcceptedPoolCheckpoint({root, batch: fixture.batch, index: fixture.index, shortlist: {batchHash: fixture.batch.batchHash}});
     assert.equal(fs.existsSync(checkpoint), false, "a current S13 acceptance retires the checkpoint");
-  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  } finally { removeTempDirSafe(root); }
 });
 
 test("pool index merges allocation-scoped candidate aliases across compact batch rows", () => {
@@ -472,7 +473,7 @@ test("legacy default preserves captured S13/S14 hashes and journal bytes", () =>
   const s14Before = runReviewArtifacts({...base, shortlist: before, artifacts});
   assert.equal(s14Before.artifactManifestHash, "0f7fbfa20ffad628c8384a0de50f8d23f87ab44636e3864601639b8e83f81e77");
   assert.equal(s14Before.outputHash, "de16fe8bae820a2ffb178a2180a020a27d306aa5b079e08760d28e4b54b89807");
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w105-legacy-journal-"));
+  const tmpRoot = makeTestTempDir("w105-legacy-journal-");
   try {
     const first = writeLegacyJournalFixture(tmpRoot, before, candidates.batchHash);
     assert.deepEqual(first.event.details, {fixture: "legacy", batchHash: candidates.batchHash, shortlistHash: before.shortlistHash});
@@ -488,6 +489,6 @@ test("legacy default preserves captured S13/S14 hashes and journal bytes", () =>
   } finally {
     const resolved = path.resolve(tmpRoot), baseTemp = path.resolve(os.tmpdir()) + path.sep;
     if (!resolved.startsWith(baseTemp)) throw new Error(`refusing to remove W105 fixture outside temp root: ${resolved}`);
-    fs.rmSync(resolved, {recursive: true, force: true});
+    removeTempDirSafe(resolved);
   }
 });

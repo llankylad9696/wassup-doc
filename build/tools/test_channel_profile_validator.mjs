@@ -8,6 +8,7 @@ import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.m
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {buildChannelProfileProposal, hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, approveChannelProfile, profileHash, validateChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const at = "2026-09-30T12:00:00.000Z";
 assert.equal(assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]), FIXTURE_RANGE_LABEL.split("-")[0]);
@@ -73,7 +74,7 @@ const deepFallback = structuredClone(proposal);
 deepFallback.visualSignature.essentialRules[0].fallbackTreatmentIds = ["callout", "still-motion", "callout"];
 assert.throws(() => approveChannelProfile({proposal: deepFallback, userApproval: approval(), registrySnapshot: current}), error => error.code === "FALLBACK_DEPTH" || error.code === "INVALID_PROPOSAL" || error.code === "INVALID_PROFILE");
 
-const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-profile-validator-"));
+const temporaryRoot = makeTestTempDir("channel-profile-validator-");
 try {
   fs.mkdirSync(path.join(temporaryRoot, "build", "config"), {recursive: true});
   fs.copyFileSync(fileURLToPath(new URL("../config/channel_profiles.json", import.meta.url)), path.join(temporaryRoot, "build", "config", "channel_profiles.json"));
@@ -81,7 +82,7 @@ try {
   const config = JSON.parse(fs.readFileSync(written, "utf8"));
   assert.equal(config.profiles[profile.profileId].profileHash, profile.profileHash);
 } finally {
-  fs.rmSync(temporaryRoot, {recursive: true, force: true});
+  removeTempDirSafe(temporaryRoot);
 }
 
 console.log("test_channel_profile_validator: PASS");

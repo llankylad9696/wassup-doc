@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = process.cwd();
 const read = rel => fs.readFileSync(path.join(root, rel), "utf8");
@@ -30,7 +31,7 @@ assert.match(modeTool, /autopilot -- --watch/i,
 assert.match(modeTool, /--switch --reason/,
   "explicit compatibility-mode switches must remain audited and substantive");
 
-const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "startup-zero-touch-contract-"));
+const fixtureRoot = makeTestTempDir("startup-zero-touch-contract-");
 try {
   const writeFixture = (relative, value) => {
     const file = path.join(fixtureRoot, relative);
@@ -55,7 +56,7 @@ try {
   assert.match(JSON.stringify(s02), /production.?mode/i, "S02 must own production-mode establishment/verification");
   assert.match(JSON.stringify(s07), /briefing/i, "S07 must remain the briefing stage");
 } finally {
-  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+  removeTempDirSafe(fixtureRoot);
 }
 
 const template = json("build/intelligence/channel_profile.json.template");

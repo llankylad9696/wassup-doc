@@ -27,6 +27,7 @@ import {produceP11} from "./p11_render_chapters.mjs";
 import {produceP12, produceP13} from "./lib/p_delivery_adapters.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
 const fixtureEpisode = assertFixtureEpisode(`EP${fixtureSeries}03`, "exercise production routing policy");
@@ -86,21 +87,21 @@ assert.match(supervisorSource,/P owns its complete lifecycle\. Branch before leg
 assert.match(supervisorSource,/completePJob\(\{supervisor:this,dir,job,policy\}\)/,"P13 completion takes the retention-aware close path");
 assert.match(executorSource,/return pipelineStartup\(\{root,job,launcher:npmLauncher\}\)/,"P startup dispatches P00 through the canonical npm launcher");
 assert.doesNotMatch(executorSource,/runRecoveryController\(/,"autopilot cannot dispatch S-stage recovery");
-const statusRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w309e-status-"));
+const statusRoot=makeTestTempDir("w309e-status-");
 try {
   const statusJob={jobId:"fixture-status",episode:fixtureEpisode,pipelineId:"p00-p13-v1",state:{status:"claimed",currentStage:"S12",lastProgressStage:"S11"}};
   fs.mkdirSync(path.join(statusRoot,"production/jobs",statusJob.jobId),{recursive:true});
   fs.writeFileSync(path.join(statusRoot,"production/jobs",statusJob.jobId,"job.json"),JSON.stringify(statusJob));
   const rows=collectAutopilotStatus({root:statusRoot,executionMap,supervisorPolicy:{intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed"},failurePolicy:{classifications:{}},cursor:{episode:fixtureEpisode,stage:{id:"S18"}}});
   assert.equal(rows.find(row=>row.jobId===statusJob.jobId).currentStage,"P00","status follows the receipt-validated P boundary instead of stale S state or cursor data");
-} finally { fs.rmSync(statusRoot,{recursive:true,force:true}); }
+} finally { removeTempDirSafe(statusRoot); }
 
 // This is the canonical runner transport used by the offline proof.  It keeps the
 // supervisor boundary and receipt writer real while replacing only external provider,
 // model and renderer calls with deterministic fixture services.  A fixture stage still
 // has to publish an artifact, its manifest, a receipt, and a PASS gate before the next
 // boundary can run.
-const fixtureRoot=fs.mkdtempSync(path.join(os.tmpdir(),"w309e-production-routing-"));
+const fixtureRoot=makeTestTempDir("w309e-production-routing-");
 try {
   const runId=`run-v1-${crypto.createHash("sha256").update(`${fixtureEpisode}:routing`).digest("hex")}`;
   const job={jobId:"fixture-routing",episode:fixtureEpisode,pipelineId:"p00-p13-v1"};
@@ -145,5 +146,5 @@ try {
   const frontier=invalidatePDependents({root:fixtureRoot,job,map:executionMap,stageId:"P05",changedInputs:["fixture-input"]});assert.deepEqual(frontier.invalidatedStageIds,stageIds.slice(5),"one changed input reopens only its dependent frontier");assert.equal(frontier.invalidatedStageIds.includes("P04"),false,"completed ancestors remain reusable");
   opusOutage=true;completed.clear();stageIds.slice(0,7).forEach(id=>completed.add(id));stageCalls.length=0;paused=null;const outage=await runPStageBoundary({supervisor});assert.equal(outage.status,"paused");assert.deepEqual(paused,{stage:"P07",reason:"PAUSE_CHECKPOINT",substituteModel:null},"Opus outage pauses at its checkpoint without a substitute model");assert.equal(stageCalls.at(-1).stage,"P07","the outage is observed at the Opus owned boundary");
   opusOutage=false;completed.clear();stageCalls.length=0;crashOnce=true;for(let i=0;i<15;i++)await runPStageBoundary({supervisor});const perStage=Object.fromEntries(stageIds.map(id=>[id,stageCalls.filter(row=>row.stage===id).length]));assert.equal(perStage.P04,1,"resume never repeats a completed P04 work unit");assert.equal(perStage.P05,2,"resume repeats only the interrupted P05 work unit");assert.equal(perStage.P13,1,"resume never repeats completed P13 work");
-} finally { fs.rmSync(fixtureRoot,{recursive:true,force:true}); }
+} finally { removeTempDirSafe(fixtureRoot); }
 console.log("test_production_routing: PASS");

@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "provider-cache-sweep-"));
+const root = makeTestTempDir("provider-cache-sweep-");
 const dir = path.join(root, "build", "task_cache", "provider_search");
 const old = path.join(dir, "fixture-old.json");
 const fresh = path.join(dir, "fixture-fresh.json");
@@ -40,5 +41,5 @@ result = sweepExpiredProviderSearchCache({root, now, ttlMs: 60_000, maxDeletes: 
 assert.equal(result.deleted, 1, "deletion work is bounded");
 assert.equal(result.bounded, true);
 
-fs.rmSync(root, {recursive: true, force: true});
+removeTempDirSafe(root);
 console.log("test_provider_cache_maintenance: PASS (expired JSON only, bounded, scoped, idempotent)");

@@ -7,6 +7,7 @@ import path from "node:path";
 import { terminalRepairEligibility } from "./lib/autopilot_supervisor.mjs";
 import {assemblyAiRequest} from "./lib/assemblyai_http.mjs";
 import {flagValue,renameWithRetry} from "./lib/files.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(flagValue(["--output_dir", "--source-interview-navigation"], "--output_dir", null), null, "a following boolean flag is not mistaken for an output directory");
 assert.equal(flagValue(["--language", ""], "--language", null), null, "an empty language value remains absent");
@@ -19,13 +20,13 @@ const failureFingerprint=crypto.createHash("sha256").update(JSON.stringify(failu
 const recovered={...job,state:{...job.state,terminalRecovery:{attemptedAt:"2026-08-14T19:30:00Z",failureFingerprint,authorityCommit:authority.commit}}};
 assert.equal(terminalRepairEligibility(recovered,authority).eligible,false,"recovery remains one-shot for the same failure/authority pair");
 
-const renameRoot=fs.mkdtempSync(path.join(os.tmpdir(),"s05-rename-retry-")),originalRename=fs.renameSync;
+const renameRoot=makeTestTempDir("s05-rename-retry-"),originalRename=fs.renameSync;
 try{
   const source=path.join(renameRoot,"transcript.tmp"),target=path.join(renameRoot,"transcript.json");fs.writeFileSync(source,"transcript");let failures=1;
   fs.renameSync=(...args)=>{if(failures-->0)throw Object.assign(new Error("temporary antivirus lock"),{code:"EBUSY"});return originalRename(...args);};
   renameWithRetry(source,target,{baseDelayMs:1});
   assert.equal(fs.readFileSync(target,"utf8"),"transcript","S05 transcript atomic publication retries a transient Windows lock");
-}finally{fs.renameSync=originalRename;fs.rmSync(renameRoot,{recursive:true,force:true});}
+}finally{fs.renameSync=originalRename;removeTempDirSafe(renameRoot);}
 
 let timedOut = false;
 await assert.rejects(() => assemblyAiRequest({path:"/v2/upload",method:"POST",body:"audio",timeoutMs:10,requestImpl:() => {

@@ -8,6 +8,7 @@ import {classifyPFailure,commitPStage,validatePStageResult,writePArtifact} from 
 import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const episode=`EP9${String(Date.now()%100).padStart(2,"0")}`;assert.match(episode,FIXTURE_EPISODE_RE);
 const h=`sha256:${"a".repeat(64)}`,input={episodeId:episode,channelId:"fixture-channel",engineCommit:"0".repeat(40),profileHash:h,policyHash:h,capabilitySnapshotHash:h,deliveryProfileHash:h,providerContractHashes:{},inputHashes:{"script.md":h},reasoningEffort:"medium"};
 assert.equal(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":h}}).runId);assert.notEqual(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":`sha256:${"b".repeat(64)}`}}).runId);
@@ -20,7 +21,7 @@ assert.equal(classifyPFailure({error:{code:"STALE_CHECKPOINT",message:"changed"}
 const resultSchema=JSON.parse(fs.readFileSync(new URL("../schemas/PipelineStageResultV1.schema.json",import.meta.url),"utf8"));
 const failure={schemaVersion:"PipelineStageResultV1",episodeId:episode,jobId:"fixture-job",runId:createRunConfig(input).runId,stageId:"P00",stageRunId:"attempt-1",status:"BLOCKED",receiptPath:"build/receipt.json",receiptHash:h,error:null,nextEligibleAt:null};
 assert.deepEqual(validateSchema(failure,resultSchema),[]);assert.equal(validatePStageResult(failure).ok,false,"failure results cannot carry a receipt");
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"p-stage-runtime-fixture-"));
+const root=makeTestTempDir("p-stage-runtime-fixture-");
 try {
   const runConfig=createRunConfig(input),checkpointStore=openCheckpointStore({root,runId:runConfig.runId});
   const context={root,episode,jobId:"fixture-job",runId:runConfig.runId,runConfig,stageId:"P00",stageRunId:"attempt-1",paths:{base:path.join(root,"build","runtime","pipeline",episode),run:path.join(root,"build","runtime","pipeline",episode,"runs",runConfig.runId),receipts:path.join(root,"build","runtime","pipeline",episode,"receipts")},checkpointStore};
@@ -34,6 +35,6 @@ try {
   const invalidContext={...context,paths:{...context.paths,receipts:path.join(root,"empty-receipts")}};
   await assert.rejects(()=>commitPStage({context:invalidContext,outputs:[],workUnits:[]}),/P00 output/);
   assert.equal(fs.existsSync(path.join(invalidContext.paths.receipts,"P00.json")),false,"failed output validation must not publish a receipt");
-} finally {fs.rmSync(root,{recursive:true,force:true});}
+} finally {removeTempDirSafe(root);}
 for(const relative of ["p00_bind_qualify.mjs","p01_script_evidence.mjs","p02_narration_alignment.mjs","lib/p_retained_adapters.mjs"]){const source=fs.readFileSync(new URL(`./${relative}`,import.meta.url),"utf8");assert(!/(?:spawn|spawnSync)\s*\(|(?:https?|ftp):\/\//i.test(source),`${relative} must not introduce ASR/TTS/network child dispatch`);}
 console.log("P stage runtime tests passed");

@@ -13,6 +13,7 @@ import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
 import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
 import {emitGraphChapters} from "./lib/p_render_adapters.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
 const digest = renderGraphHash;
@@ -25,7 +26,7 @@ const sourceBytes="visual fixture bytes",sourceHash=crypto.createHash("sha256").
 const census={schemaVersion:3,episode,status:"ready",plan:"build/p_plan.json",planSha256:marker,registry:"build/config/provider_registry.json",registrySha256:marker,contracts:"build/config/provider_contracts.json",contractsSha256:marker,providerPreflight:"build/p_preflight.json",providerPreflightSha256:marker,providerDocsAudit:"build/p_docs.json",providerDocsAuditSha256:marker,allocations:[{allocationId:"beat-fixture",beatId:"beat-fixture",status:"ready",candidateId:"visual-fixture",selectedFileSha256:sourceHash,rightsReceipt,geometry:{width:1920,height:1080,sourceWidth:1920,sourceHeight:1080,aspectRatio:16/9,fit:"cover"}}],generatedAt:"2026-10-03T00:00:00.000Z"};
 census.censusHash=crypto.createHash("sha256").update(JSON.stringify(Object.fromEntries(Object.entries(census).filter(([key])=>key!=="generatedAt")))).digest("hex");
 const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census,capabilitySnapshot});
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"p11-route-"));
+const root=makeTestTempDir("p11-route-");
 try {
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
   fs.cpSync(new URL("../config",import.meta.url),path.join(root,"build/config"),{recursive:true});
@@ -65,4 +66,4 @@ try {
   const missing=validateChapterManifest({manifest:{episode,chapters:[{id:"missing-chapter",dur:1}]},root,episode,renderGraph:compiled.renderGraph});
   assert.equal(missing.ok,false);assert(missing.errors.some(error=>error.includes("missing or unsafe")));
   console.log("P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified.");
-} finally { const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(root).startsWith(tempBase));fs.rmSync(root,{recursive:true,force:true}); }
+} finally { const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(root).startsWith(tempBase));removeTempDirSafe(root); }

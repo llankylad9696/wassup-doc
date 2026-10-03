@@ -31,6 +31,7 @@ import {
 import { ContractError } from "./lib/editorial_scenes.mjs";
 import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
 import { produceRenderInput } from "./lib/render_input_producer.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = process.cwd();
 fs.mkdirSync(path.join(ROOT, ".tmp"), { recursive: true });
@@ -252,7 +253,7 @@ test("a re-skinned channel moves the envelope without touching the validator", (
   // The pointer is resolved, not restated: rewriting the CHANNEL's format data changes what the
   // universal validator enforces. This is the portability requirement made checkable — a new
   // channel edits its own production/ data and no pipeline code at all.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-channel-"));
+  const dir = makeTestTempDir("render-input-channel-");
   for (const rel of ["build/config", "production"]) fs.mkdirSync(path.join(dir, rel), { recursive: true });
   const [key, row] = pacingFields[0];
   const [fileRel, pointer] = row.constraintRef.split("#");
@@ -265,7 +266,7 @@ test("a re-skinned channel moves the envelope without touching the validator", (
   assert.deepEqual(reskinned.groups.items[key].constraintRange, [11, 13], "the validator must enforce the channel's declared envelope");
   const errs = validateRenderInput({ doc: validDoc(), contract: { ...reskinned, top: CONTRACT.top }, policy: POLICY });
   assert.ok(errs.some((e) => e.includes("outside the 11-13 envelope")), `${key} must now be judged against the re-skinned channel's envelope`);
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeTempDirSafe(dir);
 });
 
 test("a pacing value that cannot fit its own item window is refused, never shortened", () => {
@@ -356,12 +357,12 @@ test("a render input produced under different ownership rules is refused, not re
 test("the contract must declare its own render shapes, or the validator refuses to guess", () => {
   const broken = structuredClone(CONTRACT.contract);
   delete broken.exports.ITEMS.fields.img.renderShape;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-contract-"));
+  const dir = makeTestTempDir("render-input-contract-");
   fs.mkdirSync(path.join(dir, "build", "config"), { recursive: true });
   fs.writeFileSync(path.join(dir, "build", "config", "c.json"), JSON.stringify(broken));
   assert.throws(() => loadRenderContract(dir, "build/config/c.json"), ContractError,
     "a contract with an undeclared transport type must be a hard configuration error");
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeTempDirSafe(dir);
 });
 
 test("validation refuses to run without the lock gate's own policy block", () => {
@@ -444,7 +445,7 @@ test("serializer is projection-only for every timing-bearing legacy field", () =
 });
 
 test("filesystem material bytes invalidate output while mtime and runtime logs do not", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-filesystem-"));
+  const dir = makeTestTempDir("render-input-filesystem-");
   const transcript = path.join(dir, "transcript.json");
   const journal = path.join(dir, "stage_journal.json");
   const invocationLog = path.join(dir, "tool_invocation_log.json");
@@ -467,7 +468,7 @@ test("filesystem material bytes invalidate output while mtime and runtime logs d
   const material = make(), materialIdentity = writeRenderInput(path.join(dir, "material.json"), material);
   assert.notEqual(materialIdentity, firstIdentity, "transcript byte/hash change must invalidate render_input identity");
   assert.notEqual(fs.readFileSync(path.join(dir, "material.json"), "utf8"), firstBytes, "transcript byte/hash change must alter render_input output");
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeTempDirSafe(dir);
 });
 
 test("canonicalize preserves array order, because order is part of these values", () => {
@@ -477,7 +478,7 @@ test("canonicalize preserves array order, because order is part of these values"
 });
 
 test("a hand-edited render input is refused on read", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "render-input-io-"));
+  const dir = makeTestTempDir("render-input-io-");
   const file = path.join(dir, "nested", "render_input.json");
   const identity = writeRenderInput(file, validDoc());
   assert.equal(readRenderInput(file).episode, "EP742", "a produced artifact reads back clean");
@@ -487,7 +488,7 @@ test("a hand-edited render input is refused on read", () => {
   fs.writeFileSync(file, JSON.stringify(tampered));
   assert.throws(() => readRenderInput(file), RenderInputError, "hand-editing the artifact must be refused");
   assert.throws(() => readRenderInput(path.join(dir, "absent.json")), RenderInputError, "a missing artifact fails closed");
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeTempDirSafe(dir);
 });
 
 test("itemless documentary render input emits empty ITEMS and recap without weakening ranked-list validation", () => {

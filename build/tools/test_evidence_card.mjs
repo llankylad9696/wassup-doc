@@ -14,6 +14,7 @@ import {
 } from "./lib/evidence_card.mjs";
 import { sourcingTierOrder } from "./lib/sourcing_policy.mjs";
 import { terminalReviewGapEligibility } from "./lib/autopilot_supervisor.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const TEST_EPISODE = ["EP", "900"].join("");
 const source = {
@@ -71,7 +72,7 @@ assert.equal(spec.specSha256, evidenceCardSpecHash(spec), "spec hash excludes on
 const tampered = { ...spec, claimText: "A different claim" };
 assert.match(validateEvidenceCardSpec(tampered, { episode: TEST_EPISODE }).join("; "), /specSha256/);
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "evidence-card-test-"));
+const root = makeTestTempDir("evidence-card-test-");
 try {
   const registered = registerEvidenceCardSpecs({ root, episode: TEST_EPISODE, specs: [spec] });
   const manifest = JSON.parse(fs.readFileSync(path.join(root, registered.file), "utf8"));
@@ -79,7 +80,7 @@ try {
   assert.equal(manifest.assets[0].specSha256, spec.specSha256);
   assert.deepEqual(manifest.assets[0].rights, { basis: "project-designed", sources: [source.url] });
 } finally {
-  fs.rmSync(root, { recursive: true, force: true });
+  removeTempDirSafe(root);
 }
 
 const html = renderEvidenceCardHtml(spec, { id: "smoke" });

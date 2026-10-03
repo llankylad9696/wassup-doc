@@ -19,6 +19,7 @@ import * as S06 from "../../engine/adapters/mappers/S06.mjs";
 import * as S07 from "../../engine/adapters/mappers/S07.mjs";
 import * as S09 from "../../engine/adapters/mappers/S09.mjs";
 import {resolveProjectIdentity} from "../../engine/runtime/engine_pipeline.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SYNTHETIC_STRATEGY_IDS = {"space-explainer": "fixture-space-studies", "landmark-history": "fixture-place-history"};
@@ -44,7 +45,7 @@ function copyConfigRoot(temp) {
 }
 
 function prepareRoot(name, index) {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), `wassup-channel-${name}-`));
+  const temp = makeTestTempDir(`wassup-channel-${name}-`);
   copyConfigRoot(temp);
   const strategyFile = path.join(temp, "build", "config", "domain_strategies.json");
   const strategyConfig = readJson(strategyFile);
@@ -197,7 +198,7 @@ function runOfflineMappers(channel) {
   return resolved;
 }
 
-const neutralRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-channel-neutral-"));
+const neutralRoot = makeTestTempDir("wassup-channel-neutral-");
 try {
   copyConfigRoot(neutralRoot);
   const baseProfile = readJson(path.join(ROOT, "build", "intelligence", "channel_profile.json.template"));
@@ -207,7 +208,7 @@ try {
   assert.equal(resolveProjectIdentity(neutralRoot), "channel-config");
   assert.ok(relevanceTerms("food label galaxy", {root: neutralRoot}).includes("food"), "shared tokenization must preserve legitimate subject terms");
 } finally {
-  fs.rmSync(neutralRoot, {recursive: true, force: true});
+  removeTempDirSafe(neutralRoot);
 }
 
 const results = [];

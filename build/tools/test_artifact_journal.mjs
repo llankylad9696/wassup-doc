@@ -4,8 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import {appendArtifactJournalEntry, indexArtifactJournal, readArtifactJournal, validateArtifactJournalEntry} from "./lib/artifact_journal.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "artifact-journal-"));
+const root = makeTestTempDir("artifact-journal-");
 const hash = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
 const workUnitId = `work-v1-${"a".repeat(64)}`;
 const makeEntry = ({id = crypto.randomUUID(), status = "completed", attempt = 1, manifest = hash("manifest"), startedAt = "2026-10-02T10:00:00.000Z", completedAt = "2026-10-02T10:00:01.000Z"} = {}) => ({
@@ -39,5 +40,5 @@ try {
   assert.equal(raw.trimEnd().split("\n").length, 2);
   console.log("ARTIFACT JOURNAL PASS: ordered hash-only append, replay/index, idempotent duplicate, and conflict rejection");
 } finally {
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }

@@ -6,8 +6,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {ReadableStream} from "node:stream/web";
 import {ensureYtDlp,inspectYtDlp,ytDlpSpec} from "./lib/media_toolchain.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
-const root=fs.mkdtempSync(path.join(os.tmpdir(),"media-toolchain-"));
+const root=makeTestTempDir("media-toolchain-");
 try{
   const bytes=Buffer.from("fixture yt-dlp executable\n"),sha256=crypto.createHash("sha256").update(bytes).digest("hex");
   fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -29,4 +30,4 @@ try{
   assert.equal(fs.readFileSync(spec.executable,"utf8"),"tampered","failed replacement preserves the previously observed bytes for diagnosis");
   assert.throws(()=>ytDlpSpec(root,{platform:"plan9",arch:"mips"}),/no pinned artifact/,"unsupported platforms fail explicitly");
   console.log("test_media_toolchain: PASS");
-}finally{fs.rmSync(root,{recursive:true,force:true});}
+}finally{removeTempDirSafe(root);}

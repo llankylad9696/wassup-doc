@@ -11,6 +11,7 @@ import {
   WORKFLOW_RESUME_MAX_STAGE,
   workflowStepContractSha256,
 } from "./lib/workflow_resume_cursor.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 assert.equal(WORKFLOW_RESUME_MIN_STAGE, 16);
 assert.equal(WORKFLOW_RESUME_MAX_STAGE, 30);
@@ -49,7 +50,7 @@ const writeStore = (root, episode, jobId, orders) => {
 // S15 is present in both the map and store to prove the generic downstream cursor never adopts,
 // invalidates or reopens exact-review history owned by S15's separate monotonic recovery path.
 {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-cursor-"));
+  const root = makeTestTempDir("workflow-resume-cursor-");
   const episode = ["EP", "904"].join("");
   const jobId = "workflow-resume-fixture";
   const map = {
@@ -146,13 +147,13 @@ const writeStore = (root, episode, jobId, orders) => {
   assert.equal(store.history.some(row => row.event === "workflow-checkpoint-invalidated" && row.orderId === "WO-S16"), true);
   assert.equal(store.history.some(row => row.event === "workflow-dependent-invalidated" && row.orderId === "WO-S17"), true);
   assert.equal(store.history.some(row => row.orderId === "WO-S15"), false, "generic cursor writes no S15 history event");
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 
 // Branch-aware invalidation: S19 and S20 are independent parents of S21. Drifting S19 must replay
 // S21 and its descendants while preserving the still-valid S20 branch.
 {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-branch-"));
+  const root = makeTestTempDir("workflow-resume-branch-");
   const episode = ["EP", "908"].join("");
   const jobId = "workflow-resume-branch-fixture";
   const stage = (id, requires, stepId, input, output) => ({
@@ -187,7 +188,7 @@ const writeStore = (root, episode, jobId, orders) => {
   assert.equal(store.orders["WO-S22"].status, "pending");
   assert.equal(store.orders["WO-S20"].status, "completed", "independent S20 branch remains reusable");
   assert.equal(store.orders["WO-S20"].result.workflowCheckpoint.kind, WORKFLOW_RESUME_CHECKPOINT_KIND);
-  fs.rmSync(root, {recursive: true, force: true});
+  removeTempDirSafe(root);
 }
 
 console.log("workflow resume cursor: PASS");

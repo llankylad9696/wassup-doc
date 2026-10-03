@@ -13,8 +13,9 @@ import {
   reserveIfAvailable,
   writeQuotaBaseline,
 } from "./lib/llm_rate_tracker.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "quota-epoch-"));
+const root = makeTestTempDir("quota-epoch-");
 const bucket = quotaBucketId("test-provider-key");
 const limits = { rpm: 10, rpd: 10, tpm: 10000, monthly: 1, monthlyTpm: 100 };
 
@@ -29,7 +30,7 @@ recordCooldown(root, "gemini-test", bucket, Date.now() + 60_000, "rate-limited")
 assert.equal(checkAvailability(root, "gemini-test", 0, limits, 1, bucket).available, false,
   "provider cooldown must remain enforced across an epoch refresh");
 
-const reservationRoot = fs.mkdtempSync(path.join(os.tmpdir(), "quota-prune-"));
+const reservationRoot = makeTestTempDir("quota-prune-");
 const reservation = reserveIfAvailable(reservationRoot, "gemini-test", 0, limits, 25, bucket);
 assert(reservation, "reservation should be admitted");
 const usageFile = quotaUsagePath(reservationRoot);
