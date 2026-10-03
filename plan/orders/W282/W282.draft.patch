@@ -1,0 +1,2377 @@
+diff --git a/build/config/designed_scene_kinds.json b/build/config/designed_scene_kinds.json
+index 4bcf35f..2eb9358 100644
+--- a/build/config/designed_scene_kinds.json
++++ b/build/config/designed_scene_kinds.json
+@@ -4255,7 +4255,8 @@
+             "required": [
+               "sourceId",
+               "citation",
+-              "sha256"
++              "sha256",
++              "rightsReceipt"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -4276,6 +4277,10 @@
+               },
+               "dateSourceId": {
+                 "type": "string"
++              },
++              "rightsReceipt": {
++                "type": "string",
++                "pattern": "^[a-f0-9]{64}$"
+               }
+             }
+           },
+@@ -4292,7 +4297,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -4346,14 +4373,17 @@
+           "rows": {
+             "type": "array",
+             "minItems": 2,
+-            "maxItems": 8,
++            "maxItems": 2,
+             "items": {
+               "type": "object",
+               "required": [
+                 "label",
+                 "value",
+                 "unit",
+-                "sourceId"
++                "sourceId",
++                "sourceSha256",
++                "rightsReceipt",
++                "pairId"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -4377,17 +4407,39 @@
+                 },
+                 "dateSourceId": {
+                   "type": "string"
++                },
++                "sourceSha256": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
+                 }
+               }
+             }
+           },
+           "value": {
+             "type": "number"
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
+           }
+         },
+         "required": [
+           "source",
+-          "rows"
++          "rows",
++          "colorSpace",
++          "pairId"
+         ]
+       }
+     },
+@@ -4481,7 +4533,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -4581,7 +4655,15 @@
+                 "date",
+                 "dateSourceId",
+                 "sourceId",
+-                "citation"
++                "citation",
++                "rightsReceipt",
++                "colorSpace",
++                "pairId",
++                "subjectId",
++                "placeId",
++                "viewpointId",
++                "width",
++                "height"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -4612,6 +4694,38 @@
+                 "citation": {
+                   "type": "string",
+                   "minLength": 8
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "colorSpace": {
++                  "type": "string",
++                  "const": "srgb"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "subjectId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "placeId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "viewpointId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "width": {
++                  "type": "integer",
++                  "minimum": 1
++                },
++                "height": {
++                  "type": "integer",
++                  "minimum": 1
+                 }
+               }
+             }
+@@ -4619,12 +4733,33 @@
+           "samePlaceAndAngle": {
+             "type": "boolean",
+             "const": true
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "transitionDurationSec": {
++            "type": "number",
++            "minimum": 0.25,
++            "maximum": 0.8
++          },
++          "transitionEasing": {
++            "type": "string",
++            "const": "power1.inOut"
+           }
+         },
+         "required": [
+           "source",
+           "states",
+-          "samePlaceAndAngle"
++          "samePlaceAndAngle",
++          "pairId",
++          "colorSpace",
++          "transitionDurationSec",
++          "transitionEasing"
+         ]
+       }
+     },
+@@ -5970,7 +6105,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6060,7 +6217,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6150,7 +6329,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6240,7 +6441,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6330,7 +6553,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6439,7 +6684,8 @@
+               "transitionWindowSec",
+               "motionAligned",
+               "speedRatio",
+-              "cutAtMotionFraction"
++              "cutAtMotionFraction",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6493,6 +6739,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6594,7 +6844,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "matchEvidence"
++              "matchEvidence",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6648,6 +6899,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6751,7 +7006,8 @@
+               "transitionWindowSec",
+               "matchEvidence",
+               "textMatch",
+-              "exactText"
++              "exactText",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6805,6 +7061,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6907,7 +7167,8 @@
+               "matchAxis",
+               "transitionWindowSec",
+               "motionAligned",
+-              "speedRatio"
++              "speedRatio",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6961,6 +7222,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -7062,7 +7327,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "resetReason"
++              "resetReason",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -7116,6 +7382,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -7216,7 +7486,8 @@
+               "incomingBeatId",
+               "outgoingBeatId",
+               "matchAxis",
+-              "transitionWindowSec"
++              "transitionWindowSec",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -7270,6 +7541,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           },
+diff --git a/build/config/hyperframes_catalog_adopted.json b/build/config/hyperframes_catalog_adopted.json
+index d465c72..50c767f 100644
+--- a/build/config/hyperframes_catalog_adopted.json
++++ b/build/config/hyperframes_catalog_adopted.json
+@@ -3788,7 +3788,8 @@
+             "required": [
+               "sourceId",
+               "citation",
+-              "sha256"
++              "sha256",
++              "rightsReceipt"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -3809,6 +3810,10 @@
+               },
+               "dateSourceId": {
+                 "type": "string"
++              },
++              "rightsReceipt": {
++                "type": "string",
++                "pattern": "^[a-f0-9]{64}$"
+               }
+             }
+           },
+@@ -3825,7 +3830,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -3879,14 +3906,17 @@
+           "rows": {
+             "type": "array",
+             "minItems": 2,
+-            "maxItems": 8,
++            "maxItems": 2,
+             "items": {
+               "type": "object",
+               "required": [
+                 "label",
+                 "value",
+                 "unit",
+-                "sourceId"
++                "sourceId",
++                "sourceSha256",
++                "rightsReceipt",
++                "pairId"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -3910,17 +3940,39 @@
+                 },
+                 "dateSourceId": {
+                   "type": "string"
++                },
++                "sourceSha256": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
+                 }
+               }
+             }
+           },
+           "value": {
+             "type": "number"
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
+           }
+         },
+         "required": [
+           "source",
+-          "rows"
++          "rows",
++          "colorSpace",
++          "pairId"
+         ]
+       },
+       "variationCaps": {
+@@ -4016,7 +4068,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -4116,7 +4190,15 @@
+                 "date",
+                 "dateSourceId",
+                 "sourceId",
+-                "citation"
++                "citation",
++                "rightsReceipt",
++                "colorSpace",
++                "pairId",
++                "subjectId",
++                "placeId",
++                "viewpointId",
++                "width",
++                "height"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -4147,6 +4229,38 @@
+                 "citation": {
+                   "type": "string",
+                   "minLength": 8
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "colorSpace": {
++                  "type": "string",
++                  "const": "srgb"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "subjectId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "placeId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "viewpointId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "width": {
++                  "type": "integer",
++                  "minimum": 1
++                },
++                "height": {
++                  "type": "integer",
++                  "minimum": 1
+                 }
+               }
+             }
+@@ -4154,12 +4268,33 @@
+           "samePlaceAndAngle": {
+             "type": "boolean",
+             "const": true
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "transitionDurationSec": {
++            "type": "number",
++            "minimum": 0.25,
++            "maximum": 0.8
++          },
++          "transitionEasing": {
++            "type": "string",
++            "const": "power1.inOut"
+           }
+         },
+         "required": [
+           "source",
+           "states",
+-          "samePlaceAndAngle"
++          "samePlaceAndAngle",
++          "pairId",
++          "colorSpace",
++          "transitionDurationSec",
++          "transitionEasing"
+         ]
+       },
+       "variationCaps": {
+@@ -5212,7 +5347,8 @@
+                 "sha256",
+                 "label",
+                 "sourceId",
+-                "citation"
++                "citation",
++                "colorSpace"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -5235,6 +5371,10 @@
+                 "citation": {
+                   "type": "string",
+                   "minLength": 8
++                },
++                "colorSpace": {
++                  "type": "string",
++                  "const": "srgb"
+                 }
+               }
+             }
+@@ -5242,12 +5382,17 @@
+           "sameSourceId": {
+             "type": "string",
+             "minLength": 2
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
+           }
+         },
+         "required": [
+           "source",
+           "states",
+-          "sameSourceId"
++          "sameSourceId",
++          "colorSpace"
+         ]
+       },
+       "variationCaps": {
+@@ -5638,7 +5783,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -5746,7 +5913,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -5854,7 +6043,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -5962,7 +6173,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6070,7 +6303,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6196,7 +6451,8 @@
+               "transitionWindowSec",
+               "motionAligned",
+               "speedRatio",
+-              "cutAtMotionFraction"
++              "cutAtMotionFraction",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6250,6 +6506,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6364,7 +6624,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "matchEvidence"
++              "matchEvidence",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6418,6 +6679,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6534,7 +6799,8 @@
+               "transitionWindowSec",
+               "matchEvidence",
+               "textMatch",
+-              "exactText"
++              "exactText",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6588,6 +6854,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6703,7 +6973,8 @@
+               "matchAxis",
+               "transitionWindowSec",
+               "motionAligned",
+-              "speedRatio"
++              "speedRatio",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6757,6 +7028,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -6871,7 +7146,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "resetReason"
++              "resetReason",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -6925,6 +7201,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -7038,7 +7318,8 @@
+               "incomingBeatId",
+               "outgoingBeatId",
+               "matchAxis",
+-              "transitionWindowSec"
++              "transitionWindowSec",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -7092,6 +7373,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           },
+diff --git a/build/config/treatment_registry.json b/build/config/treatment_registry.json
+index 4888444..557a101 100644
+--- a/build/config/treatment_registry.json
++++ b/build/config/treatment_registry.json
+@@ -830,11 +830,57 @@
+                   "maxLength": 56
+                 },
+                 "media": {
+-                  "description": "Reviewed media reference; either a file string or {file, sha256?}.",
++                  "description": "Reviewed, rights-bound media reference with immutable source identity and sRGB display policy.",
+                   "type": [
+                     "string",
+                     "object"
+-                  ]
++                  ],
++                  "properties": {
++                    "file": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "sha256": {
++                      "type": "string",
++                      "pattern": "^[a-f0-9]{64}$"
++                    },
++                    "rightsReceipt": {
++                      "type": "string",
++                      "pattern": "^[a-f0-9]{64}$"
++                    },
++                    "colorSpace": {
++                      "type": "string",
++                      "const": "srgb"
++                    },
++                    "pairId": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "subjectId": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "placeId": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "viewpointId": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "era": {
++                      "type": "string",
++                      "minLength": 1
++                    },
++                    "width": {
++                      "type": "integer",
++                      "minimum": 1
++                    },
++                    "height": {
++                      "type": "integer",
++                      "minimum": 1
++                    }
++                  }
+                 },
+                 "facts": {
+                   "type": "array",
+@@ -875,6 +921,15 @@
+               "wipe",
+               "arrow"
+             ]
++          },
++          "transitionDurationSec": {
++            "type": "number",
++            "minimum": 0.25,
++            "maximum": 0.8
++          },
++          "transitionEasing": {
++            "type": "string",
++            "const": "power3.inOut"
+           }
+         }
+       },
+@@ -886,8 +941,8 @@
+       "qaProfile": "comparison-v1",
+       "costClass": "zero",
+       "hardwareClass": "light",
+-      "enabledByDefault": true,
+-      "status": "enabled",
++      "enabledByDefault": false,
++      "status": "blocked",
+       "qualificationRefs": [],
+       "requiredDataKinds": null,
+       "rendererDependencies": null,
+@@ -5797,7 +5852,8 @@
+             "required": [
+               "sourceId",
+               "citation",
+-              "sha256"
++              "sha256",
++              "rightsReceipt"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -5818,6 +5874,10 @@
+               },
+               "dateSourceId": {
+                 "type": "string"
++              },
++              "rightsReceipt": {
++                "type": "string",
++                "pattern": "^[a-f0-9]{64}$"
+               }
+             }
+           },
+@@ -5834,7 +5894,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -5888,14 +5970,17 @@
+           "rows": {
+             "type": "array",
+             "minItems": 2,
+-            "maxItems": 8,
++            "maxItems": 2,
+             "items": {
+               "type": "object",
+               "required": [
+                 "label",
+                 "value",
+                 "unit",
+-                "sourceId"
++                "sourceId",
++                "sourceSha256",
++                "rightsReceipt",
++                "pairId"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -5919,17 +6004,39 @@
+                 },
+                 "dateSourceId": {
+                   "type": "string"
++                },
++                "sourceSha256": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
+                 }
+               }
+             }
+           },
+           "value": {
+             "type": "number"
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
+           }
+         },
+         "required": [
+           "source",
+-          "rows"
++          "rows",
++          "colorSpace",
++          "pairId"
+         ]
+       },
+       "rightsPolicy": "bound-source-reviewed-or-project-designed",
+@@ -6011,7 +6118,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -6111,7 +6240,15 @@
+                 "date",
+                 "dateSourceId",
+                 "sourceId",
+-                "citation"
++                "citation",
++                "rightsReceipt",
++                "colorSpace",
++                "pairId",
++                "subjectId",
++                "placeId",
++                "viewpointId",
++                "width",
++                "height"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -6142,6 +6279,38 @@
+                 "citation": {
+                   "type": "string",
+                   "minLength": 8
++                },
++                "rightsReceipt": {
++                  "type": "string",
++                  "pattern": "^[a-f0-9]{64}$"
++                },
++                "colorSpace": {
++                  "type": "string",
++                  "const": "srgb"
++                },
++                "pairId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "subjectId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "placeId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "viewpointId": {
++                  "type": "string",
++                  "minLength": 1
++                },
++                "width": {
++                  "type": "integer",
++                  "minimum": 1
++                },
++                "height": {
++                  "type": "integer",
++                  "minimum": 1
+                 }
+               }
+             }
+@@ -6149,12 +6318,33 @@
+           "samePlaceAndAngle": {
+             "type": "boolean",
+             "const": true
++          },
++          "pairId": {
++            "type": "string",
++            "minLength": 1
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
++          },
++          "transitionDurationSec": {
++            "type": "number",
++            "minimum": 0.25,
++            "maximum": 0.8
++          },
++          "transitionEasing": {
++            "type": "string",
++            "const": "power1.inOut"
+           }
+         },
+         "required": [
+           "source",
+           "states",
+-          "samePlaceAndAngle"
++          "samePlaceAndAngle",
++          "pairId",
++          "colorSpace",
++          "transitionDurationSec",
++          "transitionEasing"
+         ]
+       },
+       "rightsPolicy": "bound-source-reviewed-or-project-designed",
+@@ -7104,7 +7294,8 @@
+                 "sha256",
+                 "label",
+                 "sourceId",
+-                "citation"
++                "citation",
++                "colorSpace"
+               ],
+               "additionalProperties": false,
+               "properties": {
+@@ -7127,6 +7318,10 @@
+                 "citation": {
+                   "type": "string",
+                   "minLength": 8
++                },
++                "colorSpace": {
++                  "type": "string",
++                  "const": "srgb"
+                 }
+               }
+             }
+@@ -7134,12 +7329,17 @@
+           "sameSourceId": {
+             "type": "string",
+             "minLength": 2
++          },
++          "colorSpace": {
++            "type": "string",
++            "const": "srgb"
+           }
+         },
+         "required": [
+           "source",
+           "states",
+-          "sameSourceId"
++          "sameSourceId",
++          "colorSpace"
+         ]
+       },
+       "rightsPolicy": "bound-source-reviewed-or-project-designed",
+@@ -7490,7 +7690,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -7584,7 +7806,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -7678,7 +7922,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -7772,7 +8038,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -7866,7 +8154,29 @@
+             "minimum": 42
+           },
+           "safeArea": {
+-            "type": "object"
++            "type": "object",
++            "properties": {
++              "left": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "right": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "top": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              },
++              "bottom": {
++                "type": "number",
++                "minimum": 0.06,
++                "maximum": 0.18
++              }
++            }
+           },
+           "reconstruction": {
+             "type": "boolean"
+@@ -7977,7 +8287,8 @@
+               "transitionWindowSec",
+               "motionAligned",
+               "speedRatio",
+-              "cutAtMotionFraction"
++              "cutAtMotionFraction",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8031,6 +8342,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -8134,7 +8449,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "matchEvidence"
++              "matchEvidence",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8188,6 +8504,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -8293,7 +8613,8 @@
+               "transitionWindowSec",
+               "matchEvidence",
+               "textMatch",
+-              "exactText"
++              "exactText",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8347,6 +8668,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -8451,7 +8776,8 @@
+               "matchAxis",
+               "transitionWindowSec",
+               "motionAligned",
+-              "speedRatio"
++              "speedRatio",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8505,6 +8831,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -8608,7 +8938,8 @@
+               "outgoingBeatId",
+               "matchAxis",
+               "transitionWindowSec",
+-              "resetReason"
++              "resetReason",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8662,6 +8993,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           }
+@@ -8764,7 +9099,8 @@
+               "incomingBeatId",
+               "outgoingBeatId",
+               "matchAxis",
+-              "transitionWindowSec"
++              "transitionWindowSec",
++              "easing"
+             ],
+             "additionalProperties": false,
+             "properties": {
+@@ -8818,6 +9154,10 @@
+               "resetReason": {
+                 "type": "string",
+                 "minLength": 4
++              },
++              "easing": {
++                "type": "string",
++                "const": "power1.inOut"
+               }
+             }
+           },
+diff --git a/build/tools/lib/look_grade.mjs b/build/tools/lib/look_grade.mjs
+index c18b58c..67daf2f 100644
+--- a/build/tools/lib/look_grade.mjs
++++ b/build/tools/lib/look_grade.mjs
+@@ -15,6 +15,19 @@ const LOOKS = Object.freeze({
+ });
+ function normalize(value) { return text(value).toLowerCase().replace(/[\s_]+/g, "-"); }
+ export function canonicalLookName(value) { const needle = normalize(value); return Object.entries(LOOKS).find(([id, spec]) => id === needle || spec.aliases.map(normalize).includes(needle))?.[0] || null; }
++export function validateGradeColorSpacePolicy({ mediaKind, inputColorSpace, outputColorSpace } = {}) {
++  const kindText = String(mediaKind || "").trim().toLowerCase();
++  const kind = /video|clip|footage|movie/.test(kindText) ? "video" : /image|still|photo|photograph/.test(kindText) ? "image" : "";
++  const input = String(inputColorSpace || "").trim().toLowerCase();
++  const output = String(outputColorSpace || "").trim().toLowerCase();
++  const required = kind === "video" ? "bt709" : kind === "image" || kind === "still" ? "srgb" : null;
++  const errors = [];
++  if (!required) errors.push("mediaKind must be image/still or video");
++  if (!input) errors.push("source color space must be measured and explicit");
++  else if (input !== required) errors.push(`source color space must be ${required}`);
++  if (output !== required) errors.push(`graded output color space must be ${required}`);
++  return { valid: errors.length === 0, errors, inputColorSpace: input || null, outputColorSpace: output || null, requiredColorSpace: required };
++}
+ function hex(value, fallback) { const match = text(value).match(/^#?([0-9a-f]{6})$/i); if (!match) return fallback; return [0, 1, 2].map((i) => parseInt(match[1].slice(i * 2, i * 2 + 2), 16) / 255); }
+ function paletteTint(palette = {}, fallback) { return hex(palette.signal || palette.accent || palette.ink, fallback); }
+ function transform(rgb, look, palette) { const spec = LOOKS[look], p = paletteTint(palette, spec.tint.map((v, i) => clamp(0.5 + v * 2 + spec.lift[i]))), luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722; let out = rgb.map((v, i) => clamp((luma + (v - luma) * spec.saturation - 0.5) * spec.contrast + 0.5 + spec.lift[i])); return out.map((v, i) => clamp(v * 0.92 + p[i] * 0.08 + spec.tint[i])); }
+@@ -29,8 +42,13 @@ function evidenceKind(kind, metadata = {}) {
+ }
+ function escapeFilterPath(file) { return path.resolve(file).replaceAll("\\", "/").replaceAll(":", "\\:").replaceAll("'", "\\'"); }
+ function ffmpegDefault(root) { const bundled = process.platform === "win32" ? path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg.exe") : path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg"); return process.env.FFMPEG_PATH || (fs.existsSync(bundled) ? bundled : "ffmpeg"); }
+-export function applyLookGrade({ inputFile, outputFile, look, palette = {}, strength = 0.7, normalizationStrength = 0.18, normalizationSmoothing = 20, mediaKind = "image", metadata = {}, root = process.cwd(), lutDirectory, ffmpegPath, runner = spawnSync } = {}) {
++export function applyLookGrade({ inputFile, outputFile, look, palette = {}, strength = 0.7, normalizationStrength = 0.18, normalizationSmoothing = 20, mediaKind = "image", inputColorSpace, outputColorSpace, metadata = {}, root = process.cwd(), lutDirectory, ffmpegPath, runner = spawnSync } = {}) {
+   if (evidenceKind(mediaKind, metadata)) return { status: "skipped", reason: "evidence or reconstruction asset must remain truthful", inputFile: rel(root, inputFile) };
++  const expectedColorSpace = /video|clip|footage|movie/i.test(String(mediaKind)) ? "bt709" : "srgb";
++  const resolvedOutputColorSpace = outputColorSpace || expectedColorSpace;
++  const colorPolicy = validateGradeColorSpacePolicy({ mediaKind, inputColorSpace, outputColorSpace: resolvedOutputColorSpace });
++  if (!inputColorSpace) return { status: "skipped", reason: "source color space is not measured; grade would be ambiguous", inputFile: rel(root, inputFile), colorSpace: colorPolicy };
++  if (!colorPolicy.valid) throw new Error(`look grade color-space policy failed: ${colorPolicy.errors.join("; ")}`);
+   const canonical = canonicalLookName(look);
+   if (!canonical) throw new Error(`unknown look grade: ${look}`);
+   const paletteHash = crypto.createHash("sha256").update(JSON.stringify(palette || {})).digest("hex").slice(0, 12);
+@@ -44,7 +62,7 @@ export function applyLookGrade({ inputFile, outputFile, look, palette = {}, stre
+   const filter = `[0:v]split=2[base][source];[source]normalize=strength=${normalize.toFixed(3)}:independence=0:smoothing=${smoothing},lut3d='${escapeFilterPath(lut)}'[graded];[base][graded]blend=all_mode=normal:all_opacity=${mix.toFixed(3)}[out]`;
+   const still = /\.(?:jpe?g|png|webp|tiff?)$/i.test(String(outputFile || inputFile));
+   const args = ["-v", "error", "-i", inputFile, "-filter_complex", filter, "-map", "[out]"];
+-  if (!still) args.push("-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "copy");
++  if (!still) args.push("-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "copy", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709");
+   else args.push("-frames:v", "1");
+   args.push("-y", outputFile);
+   const result = runner(ffmpegPath || ffmpegDefault(root), args, { encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 8 * 1024 * 1024 });
+@@ -56,7 +74,7 @@ export function applyLookGrade({ inputFile, outputFile, look, palette = {}, stre
+   const provenance = {
+     schemaVersion: 1, kind: "media-derivative", sourceFile: rel(root, inputFile), derivativeFile: rel(root, outputFile),
+     originalSha256: sourceSha256, derivativeSha256, tool: "FFmpeg source normalization + deterministic LUT grade",
+-    grade: {look: canonical, strength: mix, normalizationStrength: normalize, normalizationSmoothing: smoothing, lutFile: rel(root, lut), lutSha256},
++    grade: {look: canonical, strength: mix, normalizationStrength: normalize, normalizationSmoothing: smoothing, inputColorSpace: colorPolicy.inputColorSpace, outputColorSpace: colorPolicy.outputColorSpace, lutFile: rel(root, lut), lutSha256},
+     retention: {lifetimeClass: "cache", evictAfter: "render"},
+   };
+   fs.writeFileSync(`${outputFile}.provenance.json`, `${JSON.stringify(provenance, null, 2)}\n`, "utf8");
+diff --git a/build/tools/lib/media_geometry.mjs b/build/tools/lib/media_geometry.mjs
+index 1c946e0..cfb9171 100644
+--- a/build/tools/lib/media_geometry.mjs
++++ b/build/tools/lib/media_geometry.mjs
+@@ -43,7 +43,7 @@ export function probeGeometry(file) {
+   if (!fs.existsSync(file)) return { error: `file does not exist: ${file}` };
+   const probe = spawnSync(
+     process.env.FFPROBE_PATH || "ffprobe",
+-    ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", file],
++    ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,color_space,color_transfer,color_primaries", "-of", "json", file],
+     { encoding: "utf8" },
+   );
+   if (probe.status !== 0) return { error: `ffprobe failed: ${String(probe.stderr || "").slice(-300)}` };
+@@ -61,6 +61,9 @@ export function probeGeometry(file) {
+     height: Number(visual.height),
+     durationSec: Number(info.format?.duration) || 0,
+     hasVideoStream: streams.filter((s) => s.codec_type === "video").length > 0,
++    colorSpace: ["", "unknown", "unspecified"].includes(String(visual.color_space || "").toLowerCase()) ? null : String(visual.color_space).toLowerCase(),
++    colorTransfer: ["", "unknown", "unspecified"].includes(String(visual.color_transfer || "").toLowerCase()) ? null : String(visual.color_transfer).toLowerCase(),
++    colorPrimaries: ["", "unknown", "unspecified"].includes(String(visual.color_primaries || "").toLowerCase()) ? null : String(visual.color_primaries).toLowerCase(),
+   };
+ }
+ 
+diff --git a/build/tools/lib/treatment_registry.mjs b/build/tools/lib/treatment_registry.mjs
+index 2da49a0..2a7379c 100644
+--- a/build/tools/lib/treatment_registry.mjs
++++ b/build/tools/lib/treatment_registry.mjs
+@@ -296,7 +296,7 @@ export function pickTreatmentCandidates(root = process.cwd(), beat = {}, options
+   const intent = beat.intent ?? beat.visualIntent ?? beat.beatIntent ?? "";
+   const productionClass = normalized(beat.productionClass);
+   const assetClass = normalized(beat.assetClass || beat.mediaType);
+-  return resolved.treatments.map((treatment, index) => ({
++  return resolved.treatments.filter(treatment => !["blocked", "deprecated"].includes(treatment.status)).map((treatment, index) => ({
+     treatment,
+     score: matchIntent(intent, treatment) + matchIntent(productionClass, treatment) + matchIntent(assetClass, treatment),
+     index,
+@@ -311,6 +311,9 @@ export function resolveTreatment(root = process.cwd(), id, beat = {}) {
+   // An explicit id is an authored decision. It must resolve against the channel's enabled set,
+   // not against the intent scorer: a valid chart/card may intentionally serve a less literal beat.
+   const exact = enabled.treatments.find(item => item.id === normalizedId);
++  if (exact && ["blocked", "deprecated"].includes(exact.status)) {
++    throw new Error(`treatment_registry: treatment ${JSON.stringify(id)} is ${exact.status} and cannot be dispatched`);
++  }
+   if (exact) return exact;
+   if (!normalizedId) return pickTreatmentCandidates(root, beat, { channel: beat.channel })[0] || enabled.treatments.find(item => item.id === "still-motion");
+   throw new Error(`treatment_registry: treatment ${JSON.stringify(id)} is not enabled for the active channel`);
+diff --git a/build/tools/measure_media_geometry.mjs b/build/tools/measure_media_geometry.mjs
+index ae6a562..0c06822 100644
+--- a/build/tools/measure_media_geometry.mjs
++++ b/build/tools/measure_media_geometry.mjs
+@@ -333,7 +333,8 @@ for (const rel of paths) {
+       grade = {status: "skipped", reason: "evidence/reconstruction source is exempt from creative grading", sourceFile: rel};
+     } else {
+       const sourceSha256 = sha(measuredFile), extension = VIDEO_EXT.test(rel) ? ".mp4" : ".png";
+-      const gradeKey = createHash("sha256").update(JSON.stringify({sourceSha256, look: lookProfile.grade, palette: lookProfile.palette, strength: enhancementPolicy.grade?.strength ?? 0.7, normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18})).digest("hex");
++      const gradeOutputColorSpace = /video|clip|footage|movie/i.test(mediaKind) ? "bt709" : "srgb";
++      const gradeKey = createHash("sha256").update(JSON.stringify({sourceSha256, inputColorSpace: probe.colorSpace, outputColorSpace: gradeOutputColorSpace, look: lookProfile.grade, palette: lookProfile.palette, strength: enhancementPolicy.grade?.strength ?? 0.7, normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18})).digest("hex");
+       const gradeRoot = path.join(ROOT, "build", "runtime", "media-cache", "media-enhancement");
+       const gradeOutput = path.join(gradeRoot, `grade-${gradeKey}${extension}`);
+       const gradeResult = applyLookGrade({
+@@ -345,6 +346,8 @@ for (const rel of paths) {
+         normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18,
+         normalizationSmoothing: enhancementPolicy.grade?.normalizationSmoothing ?? 20,
+         mediaKind,
++        inputColorSpace: probe.colorSpace,
++        outputColorSpace: gradeOutputColorSpace,
+         metadata,
+         root: ROOT,
+         lutDirectory: gradeRoot,
+diff --git a/build/tools/test_capability_registry.mjs b/build/tools/test_capability_registry.mjs
+index bf0cda8..3f65c7e 100644
+--- a/build/tools/test_capability_registry.mjs
++++ b/build/tools/test_capability_registry.mjs
+@@ -91,11 +91,11 @@ function qualifiedContext() {
+ 
+ const configured = JSON.parse(await readFile(path.join(root, "build/config/treatment_registry.json"), "utf8"));
+ assert.equal(configured.treatments.length, 62);
+-assert.equal(configured.treatments.filter(row => row.enabledByDefault).length, 12);
++assert.equal(configured.treatments.filter(row => row.enabledByDefault).length, 11);
+ assert.deepEqual(validateLegacyTreatmentRegistry(configured), [], "the existing treatment registry core still accepts the config");
+ assert.doesNotThrow(() => computeRegistryHash(configured));
+ assert.deepEqual(configured.treatments.filter(row => row.enabledByDefault).map(row => row.id), [
+-  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram",
++  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "diagram",
+   "map-locator", "map-route", "atmosphere",
+ ]);
+ for (const row of configured.treatments) {
+diff --git a/build/tools/test_catalog_adopted_treatments.mjs b/build/tools/test_catalog_adopted_treatments.mjs
+index 43fa210..b0e4b24 100644
+--- a/build/tools/test_catalog_adopted_treatments.mjs
++++ b/build/tools/test_catalog_adopted_treatments.mjs
+@@ -78,7 +78,7 @@ assert.equal(bound.ok, true, JSON.stringify(bound.conflicts));
+ assert.equal(bound.revision.storyboard.beats[0].media.treatmentId, "push-in");
+ assert.deepEqual(bound.revision.storyboard.beats[0].media.treatmentParams, goodPush, "Opus selects the treatment id while deterministic source-bound params are copied by the binder");
+ 
+-const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: .4, motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5 } };
++const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: .4, easing: "power1.inOut", motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5 } };
+ const transitionScaffold = { episode: "EP999", domainStrategy: "engineering-megaprojects", styleProfile: "documentary", beats: [
+   { ...imageBeat, media: { ...imageBeat.media, mediaType: "video", catalogTransitionParamsById: { "cut-the-curve": transitionParams } } },
+   { ...nextBeat, timelineStartSec: 4 },
+diff --git a/build/tools/test_color_title_parameters.mjs b/build/tools/test_color_title_parameters.mjs
+new file mode 100644
+index 0000000..8d892ba
+--- /dev/null
++++ b/build/tools/test_color_title_parameters.mjs
+@@ -0,0 +1,33 @@
++import assert from "node:assert/strict";
++import { applyLookGrade, validateGradeColorSpacePolicy } from "./lib/look_grade.mjs";
++import { validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
++
++assert.deepEqual(validateGradeColorSpacePolicy({ mediaKind: "image", inputColorSpace: "srgb", outputColorSpace: "srgb" }).valid, true);
++assert.deepEqual(validateGradeColorSpacePolicy({ mediaKind: "video", inputColorSpace: "bt709", outputColorSpace: "bt709" }).valid, true);
++assert.equal(validateGradeColorSpacePolicy({ mediaKind: "video", inputColorSpace: "bt2020nc", outputColorSpace: "bt709" }).valid, false, "a mismatched video color space must not enter the grade LUT");
++assert.equal(validateGradeColorSpacePolicy({ mediaKind: "image", inputColorSpace: "srgb", outputColorSpace: "bt709" }).valid, false, "still grading preserves the sRGB display space");
++assert.equal(validateGradeColorSpacePolicy({ mediaKind: "image", outputColorSpace: "srgb" }).valid, false, "unmeasured input color space cannot qualify");
++const missingColorSpace = applyLookGrade({ inputFile: "unread-source.jpg", outputFile: "unused-output.jpg", look: "neutral-documentary", mediaKind: "image" });
++assert.equal(missingColorSpace.status, "skipped", "unmeasured source color space is held without writing a grade");
++
++const goodTitle = { title: "The North Station", fontPxAt1080: 80, safeArea: { left: 0.08, right: 0.08, top: 0.08, bottom: 0.08 } };
++assert.equal(validateCatalogAdoptedParams("titlecard-calm", goodTitle, { beat: { durationSec: 4 } }).valid, true);
++for (const id of ["vignelli", "swiss-grid"]) assert.equal(validateCatalogAdoptedParams(id, goodTitle, { beat: { durationSec: 4 } }).valid, true, `${id} accepts a title inside the shared safe bounds`);
++const lowerThird = { ...goodTitle, source: { sourceId: "fixture-title", citation: "Synthetic title-source evidence.", sha256: "d".repeat(64), dateSourceId: "fixture-date" }, place: "North site" };
++for (const id of ["lt-side-rule", "lt-accent-underline"]) assert.equal(validateCatalogAdoptedParams(id, lowerThird, { beat: { durationSec: 4 } }).valid, true, `${id} accepts a source-bound lower third inside safe bounds`);
++assert.equal(validateCatalogAdoptedParams("titlecard-calm", { ...goodTitle, safeArea: { ...goodTitle.safeArea, left: 0.2 } }, { beat: { durationSec: 4 } }).valid, false, "title safe bounds have a strict maximum");
++assert.equal(validateCatalogAdoptedParams("titlecard-calm", { ...goodTitle, title: "A deliberately overlong chapter heading that cannot fit within a single title safe line" }, { beat: { durationSec: 4 } }).valid, false, "title copy that overflows safe bounds is rejected");
++
++const source = { sourceId: "fixture-archive", sourceType: "archival-image", citation: "Synthetic source for color policy tests.", sha256: "a".repeat(64) };
++const grade = {
++  source, sameSourceId: source.sourceId, colorSpace: "srgb", label: "Source grade comparison", fontPxAt1080: 42,
++  states: [
++    { file: "fixtures/source-before.png", sha256: "b".repeat(64), label: "Original grade", sourceId: source.sourceId, citation: source.citation, colorSpace: "srgb" },
++    { file: "fixtures/source-after.png", sha256: "c".repeat(64), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation, colorSpace: "srgb" },
++  ],
++};
++assert.equal(validateCatalogAdoptedParams("grade-split-reveal", grade).valid, true);
++assert.equal(validateCatalogAdoptedParams("grade-split-reveal", { ...grade, states: [grade.states[0], { ...grade.states[1], colorSpace: "bt2020nc" }] }).valid, false, "grade plates must preserve the declared sRGB profile");
++assert.equal(validateCatalogAdoptedParams("grade-split-reveal", { ...grade, states: [grade.states[0], { ...grade.states[1], sourceId: "other-source" }] }).valid, false, "grade plates must bind the exact same source");
++
++console.log("test_color_title_parameters: PASS (grade color-space policy and title-safe bounds)");
+diff --git a/build/tools/test_comparison_treatment.mjs b/build/tools/test_comparison_treatment.mjs
+new file mode 100644
+index 0000000..5111fd9
+--- /dev/null
++++ b/build/tools/test_comparison_treatment.mjs
+@@ -0,0 +1,86 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import { fileURLToPath } from "node:url";
++import { render as renderComparison, validateParams as validateComparisonParams } from "../treatments/comparison.mjs";
++import { validateCatalogAdoptedParams } from "../treatments/catalog_adopted.mjs";
++import { loadTreatmentRegistry, loadTreatmentRenderer, resolveTreatment } from "./lib/treatment_registry.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const pairFixture = JSON.parse(fs.readFileSync(path.join(root, "plan/orders/W282/fixtures/comparison-pair.json"), "utf8"));
++const sha = value => value.repeat(64).slice(0, 64);
++const pairMedia = (label, values = {}) => ({
++  file: `fixtures/${label}.png`, sha256: sha(label === "before" ? "a" : "b"), rightsReceipt: sha(label === "before" ? "1" : "2"),
++  colorSpace: "srgb", pairId: "source-pair-one", subjectId: "warehouse-one", placeId: "north-site",
++  viewpointId: "east-elevation", era: label === "before" ? "1925" : "2025", width: 1920, height: 1080,
++  ...values,
++});
++const beforeAfter = {
++  variant: "before-after",
++  items: pairFixture.media.map((media, index) => ({ label: index === 0 ? "Before" : "After", media })),
++  transition: "wipe", ...pairFixture.transition,
++};
++
++assert.equal(validateComparisonParams(beforeAfter, { beat: { durationSec: 4 } }).valid, true);
++assert.equal(validateComparisonParams({ ...beforeAfter, items: beforeAfter.items.slice(0, 1) }).valid, false, "one-sided pairs fail closed");
++assert.equal(validateComparisonParams({ ...beforeAfter, items: [beforeAfter.items[0], { ...beforeAfter.items[1], media: pairMedia("other", { pairId: "other-pair" }) }] }).valid, false, "unmatched pair ids fail closed");
++assert.equal(validateComparisonParams({ ...beforeAfter, items: [beforeAfter.items[0], { ...beforeAfter.items[1], media: pairMedia("other", { subjectId: "different-subject" }) }] }).valid, false, "before/after subject identity must match");
++assert.equal(validateComparisonParams({ ...beforeAfter, items: [beforeAfter.items[0], { ...beforeAfter.items[1], media: pairMedia("other", { width: 1200 }) }] }).valid, false, "non-comparable source dimensions fail closed");
++assert.equal(validateComparisonParams({ ...beforeAfter, transitionDurationSec: 0.81 }).valid, false, "transition duration above the qualified range fails");
++assert.equal(validateComparisonParams({ ...beforeAfter, transitionEasing: "elastic.out" }).valid, false, "unqualified transition easing fails");
++assert.equal(validateComparisonParams(beforeAfter, { beat: { durationSec: 0.5 } }).valid, false, "transition duration cannot overrun its beat");
++const missingRights = structuredClone(beforeAfter);
++delete missingRights.items[0].media.rightsReceipt;
++assert.equal(validateComparisonParams(missingRights).valid, false, "every source needs a hash-bound rights receipt");
++const unknownColor = structuredClone(beforeAfter);
++unknownColor.items[1].media.colorSpace = "bt2020";
++assert.equal(validateComparisonParams(unknownColor).valid, false, "the comparison renderer enforces its sRGB compositing policy");
++
++const splitData = {
++  source: { sourceId: "fixture-series", citation: "Synthetic source record for parameter tests.", sha256: sha("c"), rightsReceipt: sha("3") },
++  pairId: "series-pair-one", colorSpace: "srgb",
++  rows: [
++    { label: "First measure", value: 32, unit: "MW", sourceId: "row-a", pairId: "series-pair-one", sourceSha256: sha("d"), rightsReceipt: sha("4") },
++    { label: "Second measure", value: 47, unit: "MW", sourceId: "row-b", pairId: "series-pair-one", sourceSha256: sha("e"), rightsReceipt: sha("5") },
++  ],
++};
++assert.equal(validateCatalogAdoptedParams("comparison-split", splitData).valid, true);
++assert.equal(validateCatalogAdoptedParams("comparison-split", { ...splitData, rows: splitData.rows.slice(0, 1) }).valid, false, "comparison-split requires a complete pair");
++assert.equal(validateCatalogAdoptedParams("comparison-split", { ...splitData, rows: [splitData.rows[0], { ...splitData.rows[1], unit: "GWh" }] }).valid, false, "paired values require one comparable unit");
++assert.equal(validateCatalogAdoptedParams("comparison-split", { ...splitData, rows: [splitData.rows[0], { ...splitData.rows[1], pairId: "unmatched" }] }).valid, false, "each data source binds the same comparison pair");
++
++const source = { sourceId: "fixture-before-after", sourceType: "archival-image", citation: "Synthetic pair source; no factual claim.", sha256: sha("f"), dateSourceId: "fixture-date" };
++const states = [
++  { file: "fixtures/before.svg", sha256: sha("a"), label: "Before", date: "1925", dateSourceId: "fixture-date", sourceId: source.sourceId, citation: source.citation, rightsReceipt: sha("1"), colorSpace: "srgb", pairId: "pair-two", subjectId: "mill-one", placeId: "north-site", viewpointId: "east-elevation", width: 1920, height: 1080 },
++  { file: "fixtures/after.svg", sha256: sha("b"), label: "After", date: "2025", dateSourceId: "fixture-date", sourceId: source.sourceId, citation: source.citation, rightsReceipt: sha("2"), colorSpace: "srgb", pairId: "pair-two", subjectId: "mill-one", placeId: "north-site", viewpointId: "east-elevation", width: 1920, height: 1080 },
++];
++const catalogBeforeAfter = { source, states, samePlaceAndAngle: true, pairId: "pair-two", colorSpace: "srgb", transitionDurationSec: 0.6, transitionEasing: "power1.inOut", label: "Synthetic before and after", fontPxAt1080: 42 };
++assert.equal(validateCatalogAdoptedParams("before-after-wipe", catalogBeforeAfter, { beat: { durationSec: 4 } }).valid, true);
++assert.equal(validateCatalogAdoptedParams("before-after-wipe", { ...catalogBeforeAfter, states: states.slice(0, 1) }).valid, false, "before-after wipe rejects an unmatched input");
++assert.equal(validateCatalogAdoptedParams("before-after-wipe", { ...catalogBeforeAfter, states: [states[0], { ...states[1], rightsReceipt: "bad" }] }).valid, false, "before-after wipe rejects an unbound source right");
++assert.equal(validateCatalogAdoptedParams("before-after-wipe", { ...catalogBeforeAfter, states: [states[0], { ...states[1], viewpointId: "west-elevation" }] }).valid, false, "before-after wipe proves the same camera viewpoint");
++assert.equal(validateCatalogAdoptedParams("before-after-wipe", { ...catalogBeforeAfter, transitionEasing: "elastic.out" }).valid, false);
++
++const rendered = renderComparison({ params: beforeAfter, look: { canvas: { width: 1920, height: 1080 } }, beat: { id: "comparison-pair", durationSec: 4 } });
++assert.match(rendered.timeline, /duration:0\.6000, ease:'power3\.inOut'/);
++assert.ok(rendered.assets.every(asset => /^[a-f0-9]{64}$/.test(asset.sha256)), "comparison output keeps source hashes bound");
++assert.deepEqual(rendered.assets.map(asset => asset.role), ["before", "after"]);
++
++const registry = loadTreatmentRegistry(root);
++const ids = new Set(["comparison", "before-after-wipe", "comparison-split", "directional-wipe", "fade-through", "light-sweep-pass"]);
++for (const treatment of registry.treatments.filter(row => ids.has(row.id))) {
++  assert.equal(treatment.enabledByDefault, false, `${treatment.id} is only available through a qualified registry selection`);
++  assert.equal(treatment.status, "blocked", `${treatment.id} stays blocked until GPU render and independent visual review evidence is recorded`);
++}
++assert.throws(() => resolveTreatment(root, "comparison", { channel: "engineering-megaprojects" }), /blocked and cannot be dispatched/, "a comparison path without GPU and review evidence cannot dispatch");
++const directional = registry.treatments.find(row => row.id === "directional-wipe");
++const renderer = await loadTreatmentRenderer(root, directional);
++const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: 0.4, easing: "power1.inOut", motionAligned: true, speedRatio: 1 } };
++assert.equal(renderer.renderer.validateParams(transitionParams, { beat: { durationSec: 2 } }).valid, true);
++assert.equal(renderer.renderer.validateParams({ ...transitionParams, seam: { ...transitionParams.seam, transitionWindowSec: 0.81 } }).valid, false);
++const transitionFragment = renderer.renderer.render({ params: transitionParams, beat: { id: "beat-b", durationSec: 2 } });
++assert.match(transitionFragment.timeline, /duration:0\.400,ease:'power1\.inOut'/);
++assert.equal(pairFixture.renderPolicy.gpuRequired, true);
++assert.equal(pairFixture.renderPolicy.reviewRequired, true);
++
++console.log("test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and blocked-until-review catalog paths)");
+diff --git a/build/tools/test_treatment_comparison.mjs b/build/tools/test_treatment_comparison.mjs
+index c3499df..c02a64d 100644
+--- a/build/tools/test_treatment_comparison.mjs
++++ b/build/tools/test_treatment_comparison.mjs
+@@ -10,12 +10,30 @@ const look = {
+ const baseItems = [
+   { label: "North Star", media: { file: "assets/north.jpg", sha256: "a".repeat(64) }, facts: ["First observed in 1925", "Visible in the survey record"] },
+   { label: "South Star", media: { file: "assets/south.jpg", sha256: "b".repeat(64) }, facts: ["Measured in the same study", "A separate reference sample"] },
+-  { label: "Control Sample", media: { file: "assets/control.jpg" }, facts: ["Held constant for comparison"] },
+-  { label: "Archive Scan", media: { file: "assets/archive.jpg" }, facts: ["Primary document image"] },
++  { label: "Control Sample", media: { file: "assets/control.jpg", sha256: "c".repeat(64) }, facts: ["Held constant for comparison"] },
++  { label: "Archive Scan", media: { file: "assets/archive.jpg", sha256: "d".repeat(64) }, facts: ["Primary document image"] },
+ ];
+ 
+ function params(variant, items = baseItems) {
+-  return { variant, items, highlightIndex: 1, currentIndex: 1 };
++  const paired = items.map((item, index) => ({
++    ...item,
++    media: {
++      ...item.media,
++      rightsReceipt: String(index + 1).repeat(64),
++      colorSpace: "srgb",
++      pairId: "pair-stellar-survey",
++      subjectId: variant === "before-after" ? "north-star" : `subject-${index}`,
++      placeId: "observatory",
++      viewpointId: "north-dome",
++      era: index === 0 ? "1925" : "2025",
++      width: 1920,
++      height: 1080,
++    },
++  }));
++  return {
++    variant, items: paired, highlightIndex: 1, currentIndex: 1,
++    ...(variant === "before-after" ? { transitionDurationSec: 0.6, transitionEasing: "power3.inOut" } : {}),
++  };
+ }
+ 
+ function maxTimelineEnd(source) {
+@@ -35,6 +53,18 @@ assert.equal(validateParams(params("split", baseItems.slice(0, 3))).valid, false
+ assert.equal(validateParams(params("before-after", baseItems.slice(0, 1))).valid, false);
+ assert.equal(validateParams(params("grid", baseItems.slice(0, 1))).valid, false);
+ assert.equal(validateParams(params("grid", [...baseItems, ...baseItems, ...baseItems, baseItems[0]])).valid, false);
++const unmatched = params("before-after", baseItems.slice(0, 2));
++unmatched.items[1].media.pairId = "other-pair";
++assert.equal(validateParams(unmatched, { beat: { durationSec: 4.2 } }).valid, false, "before/after needs one exact pair identity");
++const rightsMissing = params("split", baseItems.slice(0, 2));
++delete rightsMissing.items[0].media.rightsReceipt;
++assert.equal(validateParams(rightsMissing).valid, false, "every comparison source must bind its rights receipt");
++const colorInvalid = params("split", baseItems.slice(0, 2));
++colorInvalid.items[0].media.colorSpace = "bt2020";
++assert.equal(validateParams(colorInvalid).valid, false, "comparison sources must share the browser sRGB policy");
++const tooLongWipe = params("before-after", baseItems.slice(0, 2));
++tooLongWipe.transitionDurationSec = 0.81;
++assert.equal(validateParams(tooLongWipe, { beat: { durationSec: 4.2 } }).valid, false, "wipe duration must stay within the qualified window");
+ assert.equal(validateParams({ variant: "grid", items: [{ label: "x", media: "a.jpg", facts: ["x".repeat(73)] }, { label: "y", media: "b.jpg" }] }).valid, false);
+ assert.equal(validateParams({ variant: "nope", items: baseItems }).valid, false);
+ 
+diff --git a/build/treatments/comparison.mjs b/build/treatments/comparison.mjs
+index 38e41f3..b366a9e 100644
+--- a/build/treatments/comparison.mjs
++++ b/build/treatments/comparison.mjs
+@@ -32,8 +32,21 @@ export const PARAMS_SCHEMA = {
+         properties: {
+           label: { type: "string", minLength: 1, maxLength: MAX_LABEL_LENGTH },
+           media: {
+-            description: "Reviewed media reference; either a file string or {file, sha256?}.",
++            description: "Reviewed, rights-bound media reference with immutable source identity and sRGB display policy.",
+             type: ["string", "object"],
++            properties: {
++              file: { type: "string", minLength: 1 },
++              sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
++              rightsReceipt: { type: "string", pattern: "^[a-f0-9]{64}$" },
++              colorSpace: { type: "string", const: "srgb" },
++              pairId: { type: "string", minLength: 1 },
++              subjectId: { type: "string", minLength: 1 },
++              placeId: { type: "string", minLength: 1 },
++              viewpointId: { type: "string", minLength: 1 },
++              era: { type: "string", minLength: 1 },
++              width: { type: "integer", minimum: 1 },
++              height: { type: "integer", minimum: 1 },
++            },
+           },
+           facts: {
+             type: "array",
+@@ -48,11 +61,14 @@ export const PARAMS_SCHEMA = {
+     highlightIndex: { type: "integer", minimum: 0, maximum: MAX_ITEMS - 1 },
+     currentIndex: { type: "integer", minimum: 0, maximum: MAX_ITEMS - 1 },
+     transition: { type: "string", enum: ["wipe", "arrow"] },
++    transitionDurationSec: { type: "number", minimum: 0.25, maximum: 0.8 },
++    transitionEasing: { type: "string", const: "power3.inOut" },
+   },
+ };
+ 
+ const isObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+ const text = (value) => String(value ?? "").trim();
++const sha256 = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+ 
+ function mediaRef(value) {
+   if (typeof value === "string") {
+@@ -77,7 +93,7 @@ function variantItemCountError(variant, count) {
+ }
+ 
+ /** Validate the immutable treatmentParams envelope before rendering. */
+-export function validateParams(params) {
++export function validateParams(params, input = {}) {
+   const errors = [];
+   if (!isObject(params)) return { valid: false, errors: ["params must be an object"] };
+ 
+@@ -101,7 +117,10 @@ export function validateParams(params) {
+       else if (label.length > MAX_LABEL_LENGTH) errors.push(`${prefix}.label exceeds ${MAX_LABEL_LENGTH} characters`);
+       if (/\r|\n/.test(label)) errors.push(`${prefix}.label must be a single paragraph`);
+ 
+-      if (!mediaRef(item.media)) errors.push(`${prefix}.media must contain a reviewed media file`);
++      const ref = mediaRef(item.media);
++      if (!ref) errors.push(`${prefix}.media must contain a reviewed media file`);
++      if (!sha256(ref?.sha256)) errors.push(`${prefix}.media.sha256 must bind the source bytes`);
++      if (!sha256(item.media?.rightsReceipt)) errors.push(`${prefix}.media.rightsReceipt must bind the source rights evidence`);
+ 
+       if (item.facts !== undefined && !Array.isArray(item.facts)) {
+         errors.push(`${prefix}.facts must be an array`);
+@@ -138,6 +157,36 @@ export function validateParams(params) {
+   if (params.transition !== undefined && !["wipe", "arrow"].includes(text(params.transition))) {
+     errors.push("transition must be wipe or arrow");
+   }
++  if (["split", "before-after"].includes(variant) && Array.isArray(params.items) && params.items.length === 2) {
++    const [left, right] = params.items.map(item => item?.media);
++    const mediaRows = [left, right];
++    for (const [index, media] of mediaRows.entries()) {
++      const prefix = `items[${index}].media`;
++      if (!isObject(media)) {
++        errors.push(`${prefix} must carry pair comparison metadata`);
++        continue;
++      }
++      for (const key of ["pairId", "subjectId", "era"]) if (!text(media[key])) errors.push(`${prefix}.${key} is required for a comparable pair`);
++      if (media.colorSpace !== "srgb") errors.push(`${prefix}.colorSpace must be srgb for browser comparison rendering`);
++      if (!Number.isInteger(media.width) || media.width <= 0 || !Number.isInteger(media.height) || media.height <= 0) errors.push(`${prefix}.width and height must be measured positive integers`);
++    }
++    if (isObject(left) && isObject(right)) {
++      if (left.pairId !== right.pairId) errors.push("paired comparison media must share one pairId");
++      const leftAspect = Number(left.width) / Number(left.height), rightAspect = Number(right.width) / Number(right.height);
++      if (!(leftAspect > 0) || !(rightAspect > 0) || Math.abs(leftAspect - rightAspect) > 0.01) errors.push("paired comparison media must have comparable aspect dimensions");
++      if (variant === "before-after") {
++        for (const key of ["subjectId", "placeId", "viewpointId"]) {
++          if (!text(left[key]) || !text(right[key]) || left[key] !== right[key]) errors.push(`before-after media must share the same ${key}`);
++        }
++        if (!text(left.placeId) || !text(left.viewpointId)) errors.push("before-after media requires verified place and camera viewpoint identity");
++        if (!text(left.era) || !text(right.era) || left.era === right.era) errors.push("before-after media must bind two distinct eras");
++        if (!Number.isFinite(params.transitionDurationSec) || params.transitionDurationSec < 0.25 || params.transitionDurationSec > 0.8) errors.push("transitionDurationSec must stay between 0.25 and 0.8 seconds");
++        if (params.transitionEasing !== "power3.inOut") errors.push("transitionEasing must use the qualified power3.inOut easing");
++        const beatDuration = Number(input?.beat?.durationSec);
++        if (Number.isFinite(beatDuration) && params.transitionDurationSec > beatDuration) errors.push("transition duration cannot exceed its beat duration");
++      }
++    }
++  }
+   return { valid: errors.length === 0, errors };
+ }
+ 
+@@ -287,7 +336,7 @@ ${selector} .comparison-tone-danger{border-color:var(--cmp-danger);}
+ @media (max-width:700px){${selector} .comparison-label{font-size:clamp(15px,3.4vw,25px)}${selector} .comparison-facts{font-size:clamp(11px,2.2vw,17px)}}`;
+ }
+ 
+-function buildTimeline({ beatKey, variant, itemCount, orientation, duration, transition }) {
++function buildTimeline({ beatKey, variant, itemCount, orientation, duration, transition, transitionDurationSec, transitionEasing }) {
+   const root = `.tr-comparison[data-beat="${beatKey}"]`;
+   // Every duration is a fraction of the beat, so even a short diagnostic beat
+   // cannot receive a tween that extends past its own render window.
+@@ -309,15 +358,15 @@ function buildTimeline({ beatKey, variant, itemCount, orientation, duration, tra
+     lines.push(`tl.fromTo('${root} .comparison-divider', {scaleY:0}, {scaleY:1, duration:${dividerDuration.toFixed(4)}, ease:'expo.out'}, t0 + ${dividerStart.toFixed(4)});`);
+   }
+   if (variant === "before-after") {
+-    const wipeDuration = Math.min(0.82, Math.max(0.001, duration * 0.32));
++    const wipeDuration = transitionDurationSec;
+     const wipeStart = Math.min(duration * 0.14, Math.max(0, duration - wipeDuration));
+     const mode = transition === "arrow" ? "arrow" : "wipe";
+     if (mode === "arrow") {
+-      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
+-      lines.push(`tl.fromTo('${root} .comparison-wipe-arrow', {x:0, opacity:0}, {x:${orientation === "portrait" ? 0 : 760}, opacity:1, duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
++      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
++      lines.push(`tl.fromTo('${root} .comparison-wipe-arrow', {x:0, opacity:0}, {x:${orientation === "portrait" ? 0 : 760}, opacity:1, duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
+     } else {
+-      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
+-      lines.push(`tl.fromTo('${root} .comparison-wipe', {x:0}, {x:${orientation === "portrait" ? 0 : 760}, duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
++      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
++      lines.push(`tl.fromTo('${root} .comparison-wipe', {x:0}, {x:${orientation === "portrait" ? 0 : 760}, duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
+     }
+   }
+   lines.push(`tl.to('${root}', {opacity:0, duration:${fade.toFixed(4)}, ease:'power2.in'}, t0 + ${(duration - fade).toFixed(4)});`);
+@@ -340,13 +389,13 @@ function makeAssets(params, variant) {
+     const role = variant === "split" ? (index === 0 ? "A" : "B")
+       : variant === "before-after" ? (index === 0 ? "before" : "after")
+         : `item-${index}`;
+-    return ref.sha256 ? { role, file: ref.file, sha256: ref.sha256 } : { role, file: ref.file };
++    return { role, file: ref.file, sha256: ref.sha256, rightsReceipt: item.media?.rightsReceipt };
+   });
+ }
+ 
+ /** Render one self-contained HyperFrames-compatible comparison fragment. */
+ export function render({ params, look = {}, media: _media = null, beat = {}, canvas = {} } = {}) {
+-  const validation = validateParams(params);
++  const validation = validateParams(params, { beat });
+   if (!validation.valid) throw new Error(`comparison params invalid: ${validation.errors.join("; ")}`);
+   const duration = fitDuration(beat);
+   const width = Number(canvas.width) > 0 ? Number(canvas.width) : Number(look?.canvas?.width) || 1920;
+@@ -382,6 +431,8 @@ export function render({ params, look = {}, media: _media = null, beat = {}, can
+     orientation,
+     duration,
+     transition: text(params.transition || "wipe"),
++    transitionDurationSec: params.transitionDurationSec,
++    transitionEasing: params.transitionEasing,
+   });
+   return {
+     html,
+diff --git a/plan/orders/W282/fixtures/comparison-pair.json b/plan/orders/W282/fixtures/comparison-pair.json
+new file mode 100644
+index 0000000..0934a42
+--- /dev/null
++++ b/plan/orders/W282/fixtures/comparison-pair.json
+@@ -0,0 +1,41 @@
++{
++  "schemaVersion": "W282ComparisonFixtureV1",
++  "fixtureId": "w282-comparable-before-after-pair-v1",
++  "media": [
++    {
++      "file": "fixtures/synthetic-before.png",
++      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
++      "rightsReceipt": "1111111111111111111111111111111111111111111111111111111111111111",
++      "colorSpace": "srgb",
++      "pairId": "w282-pair-one",
++      "subjectId": "synthetic-warehouse-one",
++      "placeId": "synthetic-north-site",
++      "viewpointId": "synthetic-east-elevation",
++      "era": "1925",
++      "width": 1920,
++      "height": 1080
++    },
++    {
++      "file": "fixtures/synthetic-after.png",
++      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
++      "rightsReceipt": "2222222222222222222222222222222222222222222222222222222222222222",
++      "colorSpace": "srgb",
++      "pairId": "w282-pair-one",
++      "subjectId": "synthetic-warehouse-one",
++      "placeId": "synthetic-north-site",
++      "viewpointId": "synthetic-east-elevation",
++      "era": "2025",
++      "width": 1920,
++      "height": 1080
++    }
++  ],
++  "transition": {
++    "transitionDurationSec": 0.6,
++    "transitionEasing": "power3.inOut"
++  },
++  "renderPolicy": {
++    "gpuRequired": true,
++    "reviewRequired": true,
++    "status": "fixture-input-only"
++  }
++}
+diff --git a/plan/orders/W282/receipts/qualification_coverage.json b/plan/orders/W282/receipts/qualification_coverage.json
+new file mode 100644
+index 0000000..d918899
+--- /dev/null
++++ b/plan/orders/W282/receipts/qualification_coverage.json
+@@ -0,0 +1,97 @@
++{
++  "schemaVersion": "W282TreatmentQualificationCoverageV1",
++  "registryHash": "73c27e3bf31ec937ce94b134d69e245587360633aa0321fb9ee19ce3ac1c35bb",
++  "engineCommit": "1da27aa3a0395a2b7f660aac33583a38fac284f2",
++  "treatments": [
++    {
++      "treatmentId": "comparison",
++      "renderer": "build/treatments/comparison.mjs",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover paired identities, source/right hashes, dimensions, sRGB policy, and wipe bounds. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "comparison-split",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover exact paired values, source/right hashes, and shared units. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "before-after-wipe",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover pair identity, source hashes and rights receipts, subject/place/viewpoint, dimensions, era, sRGB, duration, and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "grade-split-reveal",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover same-source binding and sRGB grade plates. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "titlecard-calm",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover title-safe bounds and overflow. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "vignelli",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "swiss-grid",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "lt-side-rule",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "lt-accent-underline",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "cut-the-curve",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "match-cut",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "text-match-cut",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "directional-wipe",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "fade-through",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    },
++    {
++      "treatmentId": "light-sweep-pass",
++      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
++      "outcome": "BLOCKED",
++      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
++    }
++  ]
++}

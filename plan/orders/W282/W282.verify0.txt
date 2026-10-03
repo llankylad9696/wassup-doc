@@ -1,5 +1,5 @@
-[MISSING] build/tools/test_color_title_parameters.mjs
-[MISSING] build/tools/test_comparison_treatment.mjs
+[0] build/tools/test_color_title_parameters.mjs :: test_color_title_parameters: PASS (grade color-space policy and title-safe bounds) 
+[0] build/tools/test_comparison_treatment.mjs :: test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and blocked-until-review catalog paths) 
 [0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: 568 gate files, 29 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified. 
 [0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition budget, and recovery policy verified. 
 [0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (125 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 

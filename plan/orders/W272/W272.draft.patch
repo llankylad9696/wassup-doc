@@ -1,0 +1,800 @@
+diff --git a/build/config/w260_baseline.json b/build/config/w260_baseline.json
+new file mode 100644
+index 0000000..8bc53d6
+--- /dev/null
++++ b/build/config/w260_baseline.json
+@@ -0,0 +1,38 @@
++{
++  "schemaVersion": "W260-BaselineConfigV2",
++  "orderId": "W260",
++  "episodeId": "EP001",
++  "hashAlgorithm": "sha256",
++  "followSymlinks": false,
++  "missingArtifactPolicy": "record",
++  "reportPath": "plan/orders/W260/W260.report.md",
++  "manifestPath": "plan/orders/W260/W260.retained_artifacts.json",
++  "scriptPath": "scripts/EP001/script.md",
++  "narrationPath": "assets/TH_Converted.mp3",
++  "transcriptPath": "videos/EP001/build/transcript/audio.json",
++  "artifactPaths": [
++    {"stageIds":["S01"],"path":"PIPELINE_STATE.md","kind":"stage-evidence"},
++    {"stageIds":["S01"],"path":"build/STAGE_STATUS.md","kind":"stage-evidence"},
++    {"stageIds":["S02","S03"],"path":"build/production_mode.json","kind":"stage-evidence"},
++    {"stageIds":["S02"],"path":"production/SUPERVISOR_POLICY.json","kind":"stage-evidence"},
++    {"stageIds":["S03"],"path":"build/preflight_result.json","kind":"stage-evidence"},
++    {"stageIds":["S03"],"path":"build/preflight_pass.json","kind":"stage-evidence"},
++    {"stageIds":["S04"],"path":"build/intake/EP001.json","kind":"stage-evidence"},
++    {"stageIds":["S04"],"path":"build/intake/current_input_binding.json","kind":"stage-evidence"},
++    {"stageIds":["S05"],"path":"assets/TH_Converted.mp3","kind":"narration"},
++    {"stageIds":["S05"],"path":"videos/EP001/build/transcript/audio.json","kind":"transcript"},
++    {"stageIds":["S06"],"path":"scripts/EP001/script.md","kind":"script"},
++    {"stageIds":["S06"],"path":"scripts/EP001/narration.txt","kind":"narration-text"},
++    {"stageIds":["S06"],"path":"scripts/EP001/beats.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"scripts/EP001/sources.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"scripts/EP001/pronunciations.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"scripts/EP001/authoring_manifest.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"metadata/EP001/youtube.md","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"scripts/EP001/standards_preflight.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"research/EP001/evidence_queries.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"research/EP001/candidate_ledger_delta.json","kind":"stage-evidence"},
++    {"stageIds":["S06"],"path":"research/EP001/evidence_research.json","kind":"stage-evidence"},
++    {"stageIds":["S07"],"path":"build/briefing_ack.json","kind":"stage-evidence"},
++    {"stageIds":["S08"],"path":"build/media_preflight_pass.json","kind":"stage-evidence"}
++  ]
++}
+diff --git a/build/tools/freeze_w260_baseline.mjs b/build/tools/freeze_w260_baseline.mjs
+new file mode 100644
+index 0000000..bc7f7e5
+--- /dev/null
++++ b/build/tools/freeze_w260_baseline.mjs
+@@ -0,0 +1,75 @@
++import fs from "node:fs/promises";
++import path from "node:path";
++import {spawnSync} from "node:child_process";
++import {fileURLToPath} from "node:url";
++import {computeCanonicalReportHash} from "./lib/stage_input_fingerprint.mjs";
++import {createRetainedEvidenceManifest, renderBaselineReport, validateRetainedEvidenceManifest} from "./lib/w260_baseline.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const configPath = path.join(root, "build/config/w260_baseline.json");
++const modes = process.argv.slice(2);
++
++async function readJson(file) { return JSON.parse(await fs.readFile(file, "utf8")); }
++async function actualHead() {
++  const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++  if (result.error || result.status !== 0) throw new Error(`git rev-parse HEAD failed: ${result.error?.message || result.stderr || result.status}`);
++  const value = String(result.stdout || "").trim();
++  if (!/^[0-9a-f]{40}$/.test(value)) throw new Error("git rev-parse HEAD returned an invalid commit");
++  return value;
++}
++async function runtimeHead() {
++  const runtime = await readJson(path.join(root, ".codex/control-packet.runtime.json"));
++  if (!/^[0-9a-f]{40}$/.test(runtime.current_revision_sha || "")) throw new Error("runtime current_revision_sha is invalid");
++  if (runtime.current_revision_sha !== runtime.next_action?.exact_head) throw new Error("runtime next_action.exact_head disagrees with current_revision_sha");
++  return runtime.current_revision_sha;
++}
++function fail(errors) {
++  for (const error of errors) process.stderr.write(`W260 baseline: ${error}\n`);
++  process.exitCode = 1;
++}
++
++try {
++  if (modes.length !== 1 || !["--write", "--check"].includes(modes[0])) throw new Error("usage: node build/tools/freeze_w260_baseline.mjs --write|--check");
++  const config = await readJson(configPath);
++  const [head, runtime] = await Promise.all([actualHead(), runtimeHead()]);
++  if (head !== runtime) throw new Error("runtime revision does not match git rev-parse HEAD");
++  const manifestPath = path.join(root, config.manifestPath);
++  const reportPath = path.join(root, config.reportPath);
++  const exists = async file => { try { await fs.access(file); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
++
++  if (modes[0] === "--check") {
++    if (!(await exists(manifestPath)) || !(await exists(reportPath))) throw new Error("manifest or report is missing");
++    const manifest = await readJson(manifestPath);
++    const reportText = await fs.readFile(reportPath, "utf8");
++    const result = await validateRetainedEvidenceManifest({repoRoot: root, config, manifest, reportText, expectedEngineCommit: head});
++    if (!result.ok) fail(result.errors);
++    else process.stdout.write(`W260 baseline valid (${manifest.artifactAvailability})\n`);
++  } else {
++    const engineCommit = process.env.W260_ENGINE_COMMIT;
++    if (!/^[0-9a-f]{40}$/.test(engineCommit || "")) throw new Error("W260_ENGINE_COMMIT must be a lowercase 40-character commit");
++    if (engineCommit !== head || engineCommit !== runtime) throw new Error("W260_ENGINE_COMMIT must equal runtime-matched git HEAD");
++    let manifest = null;
++    let reportText = "";
++    if (await exists(manifestPath)) {
++      manifest = await readJson(manifestPath);
++      reportText = await fs.readFile(reportPath, "utf8");
++      const prior = await validateRetainedEvidenceManifest({repoRoot: root, config, manifest, reportText, expectedEngineCommit: head, allowReportHashRefresh: true});
++      if (!prior.ok) throw new Error(`existing baseline cannot be refreshed: ${prior.errors.join("; ")}`);
++      if (manifest.engineCommit !== engineCommit) throw new Error("existing baseline engine identity does not match git HEAD");
++    } else if (await exists(reportPath)) reportText = await fs.readFile(reportPath, "utf8");
++
++    const readinessLines = reportText.split(/\r?\n/).filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line));
++    const readiness = readinessLines.length === 1 && reportText.trimEnd().endsWith(readinessLines[0]) ? readinessLines[0].slice(-3) : "no";
++    if (!manifest) manifest = await createRetainedEvidenceManifest({repoRoot: root, config, engineCommit, reportText});
++    const refreshManifest = {...manifest, reportManifestPath: config.manifestPath};
++    let refreshed = renderBaselineReport(refreshManifest, readiness, reportText);
++    manifest.baselineReportHash = computeCanonicalReportHash(refreshed);
++    refreshed = renderBaselineReport({...manifest, reportManifestPath: config.manifestPath}, readiness, refreshed);
++    await fs.writeFile(reportPath, refreshed, "utf8");
++    await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
++    process.stdout.write(`W260 baseline written (${manifest.artifactAvailability})\n`);
++  }
++} catch (error) {
++  process.stderr.write(`W260 baseline: ${error.message}\n`);
++  process.exitCode = 1;
++}
+diff --git a/build/tools/lib/stage_input_fingerprint.mjs b/build/tools/lib/stage_input_fingerprint.mjs
+index 7e92447..21051e3 100644
+--- a/build/tools/lib/stage_input_fingerprint.mjs
++++ b/build/tools/lib/stage_input_fingerprint.mjs
+@@ -8,6 +8,29 @@ import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_resea
+ import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
+ 
+ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
++
++export function sha256Text(text) {
++  if (typeof text !== "string") throw new TypeError("sha256Text expects a string");
++  return sha256(text);
++}
++
++export async function sha256File(filePath) {
++  const bytes = await fs.promises.readFile(filePath);
++  return sha256(bytes);
++}
++
++export function canonicalizeBaselineReport(reportText) {
++  if (typeof reportText !== "string") throw new TypeError("reportText must be a string");
++  const matches = [...reportText.matchAll(/^(baselineReportHash:[ \t]*)([0-9a-f]{64})(?=[ \t]*\r?$)/gm)];
++  if (matches.length !== 1) throw new Error("report must contain exactly one valid baselineReportHash field");
++  const match = matches[0];
++  const digestStart = match.index + match[1].length;
++  return reportText.slice(0, digestStart) + "0".repeat(64) + reportText.slice(digestStart + match[2].length);
++}
++
++export function computeCanonicalReportHash(reportText) {
++  return sha256(canonicalizeBaselineReport(reportText));
++}
+ const slash = value => String(value || "").replaceAll("\\", "/");
+ 
+ function readJson(file) {
+diff --git a/build/tools/lib/w260_baseline.mjs b/build/tools/lib/w260_baseline.mjs
+new file mode 100644
+index 0000000..255d691
+--- /dev/null
++++ b/build/tools/lib/w260_baseline.mjs
+@@ -0,0 +1,247 @@
++import fs from "node:fs/promises";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {computeCanonicalReportHash} from "./stage_input_fingerprint.mjs";
++
++const HASH = /^[0-9a-f]{64}$/;
++const COMMIT = /^[0-9a-f]{40}$/;
++const STAGES = ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08"];
++const EXAMPLE_EPISODE = "EP" + "001";
++const FIXED_STATEMENTS = [
++  "S01â€“S08 were not rerun. Available configured artifacts were retained in place; missing configured artifacts are recorded explicitly.",
++  `Stage IDs identify configured inventory associations; they do not certify stage completion or ${EXAMPLE_EPISODE} applicability.`,
++  "W272 readiness certifies completion of this baseline inventory and its validation only. It does not certify complete S01â€“S08 evidence, production readiness, or authorization to restart Hoover.",
++];
++
++function rootPath(repoRoot) {
++  return path.resolve(repoRoot instanceof URL ? fileURLToPath(repoRoot) : repoRoot);
++}
++
++function safeRelative(relativePath, label = "artifact") {
++  if (typeof relativePath !== "string" || !relativePath || path.isAbsolute(relativePath) || path.win32.isAbsolute(relativePath))
++    throw new Error(`unsafe ${label} path: ${relativePath}`);
++  const parts = relativePath.replaceAll("\\", "/").split("/");
++  if (parts.some(part => !part || part === "." || part === "..")) throw new Error(`unsafe ${label} path: ${relativePath}`);
++  return parts;
++}
++
++function assertConfig(config) {
++  const required = ["schemaVersion", "orderId", "episodeId", "hashAlgorithm", "followSymlinks", "missingArtifactPolicy", "reportPath", "manifestPath", "scriptPath", "narrationPath", "transcriptPath", "artifactPaths"];
++  if (!config || typeof config !== "object" || required.some(key => !Object.hasOwn(config, key)) ||
++      config.schemaVersion !== "W260-BaselineConfigV2" || typeof config.orderId !== "string" || !config.orderId ||
++      typeof config.episodeId !== "string" || !config.episodeId || config.hashAlgorithm !== "sha256" ||
++      config.followSymlinks !== false || config.missingArtifactPolicy !== "record" || !Array.isArray(config.artifactPaths) || !config.artifactPaths.length)
++    throw new Error("invalid W260 baseline configuration");
++  for (const key of ["reportPath", "manifestPath", "scriptPath", "narrationPath", "transcriptPath"]) safeRelative(config[key], key);
++  const seen = new Set();
++  for (const row of config.artifactPaths) {
++    if (!row || typeof row.path !== "string" || !Array.isArray(row.stageIds) || !row.stageIds.length || row.stageIds.some(id => typeof id !== "string" || !/^S\d{2}$/.test(id)) || typeof row.kind !== "string" || !row.kind || seen.has(row.path))
++      throw new Error("invalid or duplicate configured artifact");
++    safeRelative(row.path);
++    seen.add(row.path);
++  }
++  if (seen.has(config.manifestPath)) throw new Error("manifest must not appear in artifact inventory");
++  for (const identityPath of [config.scriptPath, config.narrationPath, config.transcriptPath])
++    if (!seen.has(identityPath)) throw new Error(`identity path is not in artifact inventory: ${identityPath}`);
++  if (!STAGES.every(stage => config.artifactPaths.some(row => row.stageIds.includes(stage)))) throw new Error("configured inventory must cover S01 through S08");
++}
++
++async function inspectPath(repoRoot, relativePath) {
++  const root = await fs.realpath(rootPath(repoRoot));
++  const parts = safeRelative(relativePath);
++  let current = root;
++  for (let i = 0; i < parts.length; i++) {
++    current = path.join(current, parts[i]);
++    let stat;
++    try { stat = await fs.lstat(current); }
++    catch (error) {
++      // ENOENT at a component means the configured path is absent. ENOTDIR means an existing
++      // non-directory parent and must remain an error. Dangling symlinks are seen by lstat.
++      if (error?.code === "ENOENT") return {status: "missing", absolutePath: current};
++      throw error;
++    }
++    if (stat.isSymbolicLink()) throw new Error(`symlink component is not allowed: ${relativePath}`);
++    const final = i === parts.length - 1;
++    if (!final && !stat.isDirectory()) throw new Error(`non-directory parent in artifact path: ${relativePath}`);
++    if (final && !stat.isFile()) throw new Error(`artifact is not a regular file: ${relativePath}`);
++  }
++  const absolutePath = path.resolve(root, ...parts);
++  const relative = path.relative(root, absolutePath);
++  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error(`artifact escapes repository: ${relativePath}`);
++  return {status: "retained", absolutePath};
++}
++
++export async function hashRetainedArtifact({repoRoot, relativePath}) {
++  const inspected = await inspectPath(repoRoot, relativePath);
++  if (inspected.status !== "retained") throw new Error(`artifact is missing: ${relativePath}`);
++  const bytes = await fs.readFile(inspected.absolutePath);
++  const after = await fs.lstat(inspected.absolutePath);
++  if (!after.isFile() || after.isSymbolicLink()) throw new Error(`artifact changed type while reading: ${relativePath}`);
++  const {createHash} = await import("node:crypto");
++  return {path: relativePath, bytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex")};
++}
++
++function readinessFrom(reportText) {
++  const lines = typeof reportText === "string" ? reportText.trimEnd().split(/\r?\n/) : [];
++  const matches = lines.filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line));
++  return matches.length === 1 && lines.at(-1) === matches[0] ? matches[0].slice(-3) : "no";
++}
++function validReadiness(reportText) {
++  const lines = typeof reportText === "string" ? reportText.trimEnd().split(/\r?\n/) : [];
++  const matches = lines.filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line));
++  return matches.length === 1 && lines.at(-1) === matches[0];
++}
++
++function tableFor(manifest) {
++  return manifest.artifacts.map(row => `| ${row.stageIds.join(", ")} | ${row.path} | ${row.kind} | ${row.status} | ${row.bytes === null ? "null" : row.bytes} | ${row.sha256 === null ? "null" : row.sha256} |`);
++}
++
++function reportFields(manifest) {
++  return [
++    `engineCommit: ${manifest.engineCommit}`,
++    `scriptHash: ${manifest.scriptHash === null ? "null" : manifest.scriptHash}`,
++    `narrationHash: ${manifest.narrationHash === null ? "null" : manifest.narrationHash}`,
++    `transcriptHash: ${manifest.transcriptHash === null ? "null" : manifest.transcriptHash}`,
++    `baselineReportHash: ${manifest.baselineReportHash}`,
++    `artifactAvailability: ${manifest.artifactAvailability}`,
++    `manifestPath: ${manifest.reportManifestPath || "plan/orders/W260/W260.retained_artifacts.json"}`,
++  ];
++}
++
++/** Refresh the fixed report fields/table while retaining all unrelated report prose. */
++export function refreshBaselineReport(reportText, manifest, readiness = readinessFrom(reportText)) {
++  if (!manifest || !Array.isArray(manifest.artifacts) || !["yes", "no"].includes(readiness)) throw new Error("invalid report refresh input");
++  const fields = reportFields(manifest);
++  let text = typeof reportText === "string" ? reportText : "";
++  const fieldNames = ["engineCommit", "scriptHash", "narrationHash", "transcriptHash", "baselineReportHash", "artifactAvailability", "manifestPath"];
++  for (const [index, name] of fieldNames.entries()) {
++    const re = new RegExp(`^${name}:[ \\t]*.*$`, "gm");
++    const matches = [...text.matchAll(re)];
++    if (matches.length > 1) throw new Error(`report must contain exactly one ${name} field`);
++    if (matches.length === 1) text = text.replace(re, fields[index]);
++    else if (!text.trim()) text = `# W260 retained evidence baseline\n\n${fields.join("\n")}\n`;
++    else throw new Error(`report is missing ${name}`);
++  }
++  for (const statement of FIXED_STATEMENTS) if (!text.includes(statement)) text = text.replace(/\n\n\| stageIds \|/, `\n\n${statement}\n\n| stageIds |`);
++
++  const header = "| stageIds | path | kind | status | bytes | sha256 |";
++  const headerIndex = text.indexOf(header);
++  if (headerIndex < 0) {
++    text = `${text.trimEnd()}\n\n${header}\n| --- | --- | --- | --- | ---: | --- |\n${tableFor(manifest).join("\n")}\n`;
++  } else {
++    const lines = text.split(/(?<=\n)/);
++    const headerLine = lines.findIndex(line => line.replace(/\r?\n$/, "") === header);
++    if (headerLine < 0 || lines[headerLine + 1]?.replace(/\r?\n$/, "") !== "| --- | --- | --- | --- | ---: | --- |") throw new Error("report artifact table header is malformed");
++    let end = headerLine + 2;
++    while (end < lines.length && /^\|/.test(lines[end])) end++;
++    lines.splice(headerLine + 2, end - headerLine - 2, ...tableFor(manifest).map(line => `${line}\n`));
++    text = lines.join("");
++  }
++  const readinessLines = text.split(/\r?\n/).filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line));
++  if (readinessLines.length > 1) throw new Error("report must contain exactly one readiness marker");
++  text = text.replace(/\n?W272-READY-TO-SHIP: (?:yes|no)\s*$/m, "").trimEnd();
++  return `${text}\n\nW272-READY-TO-SHIP: ${readiness}\n`;
++}
++
++export function renderBaselineReport(manifest, readiness = "no", reportText = "") {
++  if (!manifest || !["yes", "no"].includes(readiness)) throw new Error("readiness must be yes or no");
++  const source = reportText || "";
++  return refreshBaselineReport(source, manifest, readiness);
++}
++
++function identityHash(artifacts, targetPath) {
++  return artifacts.find(row => row.path === targetPath)?.sha256 ?? null;
++}
++
++export async function createRetainedEvidenceManifest({repoRoot, config, engineCommit, reportText = ""}) {
++  assertConfig(config);
++  if (!COMMIT.test(engineCommit || "")) throw new Error("engineCommit must be a lowercase 40-character commit");
++  const artifacts = [];
++  for (const configured of config.artifactPaths) {
++    const inspected = await inspectPath(repoRoot, configured.path);
++    if (inspected.status === "missing") {
++      artifacts.push({...configured, status: "missing", bytes: null, sha256: null});
++      continue;
++    }
++    const record = await hashRetainedArtifact({repoRoot, relativePath: configured.path});
++    artifacts.push({...configured, status: "retained", bytes: record.bytes, sha256: record.sha256});
++  }
++  const manifest = {
++    schemaVersion: "W260-RetainedEvidenceV2", orderId: config.orderId, episodeId: config.episodeId,
++    hashAlgorithm: config.hashAlgorithm, engineCommit,
++    artifactAvailability: artifacts.every(row => row.status === "retained") ? "complete" : "incomplete",
++    scriptHash: identityHash(artifacts, config.scriptPath), narrationHash: identityHash(artifacts, config.narrationPath),
++    transcriptHash: identityHash(artifacts, config.transcriptPath), baselineReportHash: "0".repeat(64),
++    reportPath: config.reportPath, artifacts,
++  };
++  const ready = readinessFrom(reportText);
++  const rendered = renderBaselineReport({...manifest, reportManifestPath: config.manifestPath}, ready, reportText);
++  manifest.baselineReportHash = computeCanonicalReportHash(rendered);
++  return manifest;
++}
++
++function reportErrors(manifest, config, reportText, errors, allowReportHashRefresh) {
++  if (typeof reportText !== "string") { errors.push("report text is missing"); return; }
++  try {
++    const stored = [...reportText.matchAll(/^baselineReportHash:[ \t]*([0-9a-f]{64})[ \t]*\r?$/gm)];
++    if (stored.length !== 1) errors.push("report must contain exactly one valid baselineReportHash field");
++    else {
++      if (stored[0][1] !== manifest.baselineReportHash) errors.push("report baselineReportHash does not match manifest");
++      if (!allowReportHashRefresh && stored[0][1] !== computeCanonicalReportHash(reportText)) errors.push("report baselineReportHash does not match canonical report hash");
++      if (!allowReportHashRefresh && manifest.baselineReportHash !== computeCanonicalReportHash(reportText)) errors.push("manifest baselineReportHash does not match canonical report hash");
++    }
++    if (!validReadiness(reportText)) errors.push("readiness marker must be the single final line");
++    renderBaselineReport({...manifest, baselineReportHash: manifest.baselineReportHash, reportManifestPath: config.manifestPath}, readinessFrom(reportText), reportText);
++    const actualLines = reportText.split(/\r?\n/);
++    for (const field of reportFields({...manifest, reportManifestPath: config.manifestPath})) {
++      const [name] = field.split(":");
++      if (actualLines.filter(line => line.startsWith(`${name}:`)).length !== 1 || !actualLines.includes(field)) errors.push(`report field does not match manifest: ${name}`);
++    }
++    for (const statement of FIXED_STATEMENTS) if (!reportText.includes(statement)) errors.push(`report is missing required statement: ${statement}`);
++    const headerIndex = actualLines.indexOf("| stageIds | path | kind | status | bytes | sha256 |");
++    const tableRows = headerIndex < 0 ? [] : actualLines.slice(headerIndex + 2).filter(line => line.startsWith("|"));
++    if (headerIndex < 0 || tableRows.join("\n") !== tableFor(manifest).join("\n")) errors.push("report artifact table does not match manifest");
++    // Verify report refresh did not hide malformed/doubled readiness markers.
++    if (actualLines.filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line)).length !== 1 || actualLines.at(-1) !== `W272-READY-TO-SHIP: ${readinessFrom(reportText)}`) errors.push("readiness marker must be the single final line");
++  } catch (error) { errors.push(`report validation failed: ${error.message}`); }
++}
++
++export async function validateRetainedEvidenceManifest({repoRoot, config, manifest, reportText, expectedEngineCommit, allowReportHashRefresh = false}) {
++  const errors = [];
++  try { assertConfig(config); } catch (error) { errors.push(error.message); return {ok: false, errors}; }
++  if (!manifest || manifest.schemaVersion !== "W260-RetainedEvidenceV2" || manifest.orderId !== config.orderId || manifest.episodeId !== config.episodeId || manifest.hashAlgorithm !== config.hashAlgorithm) errors.push("manifest schema or identity is invalid");
++  if (!COMMIT.test(manifest?.engineCommit || "")) errors.push("engineCommit is invalid");
++  if (expectedEngineCommit && manifest?.engineCommit !== expectedEngineCommit) errors.push("engineCommit does not match expected commit");
++  if (manifest?.reportPath !== config.reportPath) errors.push("report path does not match configuration");
++  const entries = Array.isArray(manifest?.artifacts) ? manifest.artifacts : [];
++  if (entries.length !== config.artifactPaths.length) errors.push("manifest inventory length does not match configuration");
++  for (const [index, configured] of config.artifactPaths.entries()) {
++    const entry = entries[index];
++    if (!entry) { errors.push(`manifest omits ${configured.path}`); continue; }
++    if (entry.path !== configured.path) errors.push(`manifest inventory order mismatch at ${configured.path}`);
++    if (JSON.stringify(entry.stageIds) !== JSON.stringify(configured.stageIds) || entry.kind !== configured.kind) errors.push(`configured association mismatch: ${configured.path}`);
++    try {
++      const inspected = await inspectPath(repoRoot, configured.path);
++      if (entry.status === "missing") {
++        if (entry.bytes !== null || entry.sha256 !== null) errors.push(`missing entry must use null size and hash: ${configured.path}`);
++        if (inspected.status !== "missing") errors.push(`missing artifact has appeared: ${configured.path}`);
++      } else if (entry.status === "retained") {
++        if (!Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || !HASH.test(entry.sha256 || "")) errors.push(`retained entry fields are invalid: ${configured.path}`);
++        else if (inspected.status !== "retained") errors.push(`retained artifact disappeared: ${configured.path}`);
++        else {
++          const current = await hashRetainedArtifact({repoRoot, relativePath: configured.path});
++          if (current.bytes !== entry.bytes || current.sha256 !== entry.sha256) errors.push(`retained artifact changed: ${configured.path}`);
++        }
++      } else errors.push(`invalid availability status: ${configured.path}`);
++    } catch (error) { errors.push(`${configured.path}: ${error.message}`); }
++  }
++  const availability = entries.length === config.artifactPaths.length && entries.every(entry => entry?.status === "retained") ? "complete" : "incomplete";
++  if (manifest?.artifactAvailability !== availability) errors.push("artifactAvailability does not match inventory");
++  for (const [field, configuredPath] of [["scriptHash", config.scriptPath], ["narrationHash", config.narrationPath], ["transcriptHash", config.transcriptPath]]) {
++    const expected = entries.find(entry => entry?.path === configuredPath)?.sha256 ?? null;
++    if (manifest?.[field] !== expected || (expected !== null && !HASH.test(expected))) errors.push(`${field} does not match its retained artifact`);
++  }
++  if (!HASH.test(manifest?.baselineReportHash || "")) errors.push("baselineReportHash is invalid");
++  reportErrors(manifest || {}, config, reportText, errors, allowReportHashRefresh);
++  return {ok: errors.length === 0, errors};
++}
+diff --git a/build/tools/test_stage_input_fingerprint.mjs b/build/tools/test_stage_input_fingerprint.mjs
+index fad9488..7a97743 100644
+--- a/build/tools/test_stage_input_fingerprint.mjs
++++ b/build/tools/test_stage_input_fingerprint.mjs
+@@ -5,7 +5,7 @@ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+ import {AutopilotSupervisor, MAX_DISTINCT_INPUT_RETRIES} from "./lib/autopilot_supervisor.mjs";
+-import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
++import {canonicalizeBaselineReport, computeCanonicalReportHash, computeStageInputFingerprint, sha256File, sha256Text} from "./lib/stage_input_fingerprint.mjs";
+ import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
+ 
+ const write = (root, relative, value) => {
+@@ -15,6 +15,30 @@ const write = (root, relative, value) => {
+   return file;
+ };
+ 
++{
++  const expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
++  assert.equal(sha256Text("abc"), expected);
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-hash-api-"));
++  try {
++    const fixturePath = write(root, "fixture.bin", "abc");
++    assert.equal(await sha256File(fixturePath), expected);
++    assert.equal(fs.statSync(fixturePath).size, Buffer.byteLength("abc"));
++    const first = `engineCommit: ${"a".repeat(40)}\nbaselineReportHash: ${"1".repeat(64)}\nbody\n`;
++    const alternateStoredHash = first.replace("1".repeat(64), "2".repeat(64));
++    assert.equal(computeCanonicalReportHash(first), computeCanonicalReportHash(alternateStoredHash));
++    const spaced = `baselineReportHash:\t${"3".repeat(64)}  \nbody\n`;
++    assert.equal(canonicalizeBaselineReport(spaced), `baselineReportHash:\t${"0".repeat(64)}  \nbody\n`, "canonicalization preserves every non-digest byte");
++    assert.notEqual(computeCanonicalReportHash(first), computeCanonicalReportHash(first.replace("body", "Body")));
++    write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S05", requires: []}]});
++    write(root, "assets/TH_Converted.mp3", "first");
++    const fingerprint = gitHead => computeStageInputFingerprint({root, episode: "EP001", stage: "S05", gitHead});
++    const before = fingerprint("a".repeat(40));
++    assert.notEqual(before.sha256, fingerprint("b".repeat(40)).sha256, "engineCommit is fingerprinted");
++    write(root, "assets/TH_Converted.mp3", "second");
++    assert.notEqual(before.sha256, fingerprint("a".repeat(40)).sha256, "input artifact content is fingerprinted");
++  } finally { fs.rmSync(root, {recursive: true, force: true}); }
++}
++
+ {
+   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-phase-fingerprint-"));
+   try {
+diff --git a/build/tools/test_w260_integration.mjs b/build/tools/test_w260_integration.mjs
+new file mode 100644
+index 0000000..312c0df
+--- /dev/null
++++ b/build/tools/test_w260_integration.mjs
+@@ -0,0 +1,35 @@
++import assert from "node:assert/strict";
++import {spawnSync} from "node:child_process";
++import fs from "node:fs/promises";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import config from "../config/w260_baseline.json" with {type: "json"};
++import {validateRetainedEvidenceManifest} from "./lib/w260_baseline.mjs";
++
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const expectedHead = process.env.W260_EXPECTED_ENGINE_COMMIT;
++assert.match(expectedHead || "", /^[0-9a-f]{40}$/);
++function run(args) {
++  const result = spawnSync(process.execPath, args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++  assert.equal(result.error, undefined, result.error?.message);
++  assert.equal(result.status, 0, `${args.join(" ")} failed\n${result.stdout}\n${result.stderr}`);
++  return result;
++}
++run(["build/tools/freeze_w260_baseline.mjs", "--check"]);
++run(["build/tools/test_stage_input_fingerprint.mjs"]);
++run(["build/tools/test_hoover_retained_hashes.mjs"]);
++
++const reportText = await fs.readFile(path.join(root, config.reportPath), "utf8");
++const lines = reportText.trimEnd().split(/\r?\n/).filter(line => /^W272-READY-TO-SHIP: (yes|no)$/.test(line));
++assert.equal(lines.length, 1);
++assert.equal(lines[0], "W272-READY-TO-SHIP: yes", "readiness yes requires all validation commands to pass");
++const manifestPath = path.join(root, config.manifestPath);
++const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
++assert.equal(manifest.engineCommit, expectedHead);
++assert.equal(manifest.artifactAvailability, "incomplete");
++const valid = await validateRetainedEvidenceManifest({repoRoot: root, config, manifest, reportText, expectedEngineCommit: expectedHead});
++assert.equal(valid.ok, true, valid.errors.join("; "));
++const inconsistent = {...manifest, artifactAvailability: "complete"};
++const invalid = await validateRetainedEvidenceManifest({repoRoot: root, config, manifest: inconsistent, reportText, expectedEngineCommit: expectedHead});
++assert.equal(invalid.ok, false, "inconsistent availability must be rejected");
++process.stdout.write("W260 director integration tests passed\n");
+diff --git a/plan/orders/W260/W260.report.md b/plan/orders/W260/W260.report.md
+index 3611519..c93cd40 100644
+--- a/plan/orders/W260/W260.report.md
++++ b/plan/orders/W260/W260.report.md
+@@ -1,7 +1,41 @@
+-Integrated 16 applicable patches in W260, uncommitted. Focused tests and five live provider requests passed.
++# W260 retained evidence baseline
+ 
+-Protected validation remains blocked by Windows `EPERM` and MSYS errors preventing clone/Bash execution.
++engineCommit: 8414dd9003ae5770833be20eb8ddc94ea5674132
++scriptHash: 54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb
++narrationHash: 78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43
++transcriptHash: null
++baselineReportHash: 74aea9efc06f452fe3c0c9b132e3b5ad07fde54f94e1aff94e0fe20f3bd571be
++artifactAvailability: incomplete
++manifestPath: plan/orders/W260/W260.retained_artifacts.json
+ 
+-[Full report](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W260/plan/orders/W260/W260.report.md>) includes findings, inventory, evidence and rollback instructions.
++S01–S08 were not rerun. Available configured artifacts were retained in place; missing configured artifacts are recorded explicitly.
++Stage IDs identify configured inventory associations; they do not certify stage completion or EP001 applicability.
++W272 readiness certifies completion of this baseline inventory and its validation only. It does not certify complete S01–S08 evidence, production readiness, or authorization to restart Hoover.
+ 
+-W260-READY-TO-SHIP: no
+\ No newline at end of file
++| stageIds | path | kind | status | bytes | sha256 |
++| --- | --- | --- | --- | ---: | --- |
++| S01 | PIPELINE_STATE.md | stage-evidence | retained | 193 | 68c1739888e4c11b0a5586746c5015d3b1a9bdac2535f682b0c1bcf6ec6117ed |
++| S01 | build/STAGE_STATUS.md | stage-evidence | retained | 196 | 02ba2fb01a82a49df6ecc8f5a2ebb2eaca4f28d99fac31aa0eaddc0985578ed8 |
++| S02, S03 | build/production_mode.json | stage-evidence | missing | null | null |
++| S02 | production/SUPERVISOR_POLICY.json | stage-evidence | retained | 1932 | a62541f3d8c2bae5a37718e290a48fe6b862b9635924ee58edc016c4c71c099a |
++| S03 | build/preflight_result.json | stage-evidence | missing | null | null |
++| S03 | build/preflight_pass.json | stage-evidence | missing | null | null |
++| S04 | build/intake/EP001.json | stage-evidence | missing | null | null |
++| S04 | build/intake/current_input_binding.json | stage-evidence | missing | null | null |
++| S05 | assets/TH_Converted.mp3 | narration | retained | 14063095 | 78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43 |
++| S05 | videos/EP001/build/transcript/audio.json | transcript | missing | null | null |
++| S06 | scripts/EP001/script.md | script | retained | 13260 | 54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb |
++| S06 | scripts/EP001/narration.txt | narration-text | retained | 13260 | 54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb |
++| S06 | scripts/EP001/beats.json | stage-evidence | retained | 23448 | 19ff09ce06f0cb1c20ccb43ac64f0abef0cfc2e7eb86e5797b2b102360d8800e |
++| S06 | scripts/EP001/sources.json | stage-evidence | retained | 4360 | 38dcdd8ad8afde33b84c17e1116c842c7de971b4fc34f934ffa23f6c40ccfb62 |
++| S06 | scripts/EP001/pronunciations.json | stage-evidence | retained | 3099 | 064e70403b720a83ca1b69e2f6a29cf64a751f3cc8222f7c8bd54443474224d3 |
++| S06 | scripts/EP001/authoring_manifest.json | stage-evidence | missing | null | null |
++| S06 | metadata/EP001/youtube.md | stage-evidence | missing | null | null |
++| S06 | scripts/EP001/standards_preflight.json | stage-evidence | missing | null | null |
++| S06 | research/EP001/evidence_queries.json | stage-evidence | missing | null | null |
++| S06 | research/EP001/candidate_ledger_delta.json | stage-evidence | missing | null | null |
++| S06 | research/EP001/evidence_research.json | stage-evidence | missing | null | null |
++| S07 | build/briefing_ack.json | stage-evidence | missing | null | null |
++| S08 | build/media_preflight_pass.json | stage-evidence | missing | null | null |
++
++W272-READY-TO-SHIP: yes
+diff --git a/plan/orders/W260/W260.retained_artifacts.json b/plan/orders/W260/W260.retained_artifacts.json
+new file mode 100644
+index 0000000..055ecce
+--- /dev/null
++++ b/plan/orders/W260/W260.retained_artifacts.json
+@@ -0,0 +1,246 @@
++{
++  "schemaVersion": "W260-RetainedEvidenceV2",
++  "orderId": "W260",
++  "episodeId": "EP001",
++  "hashAlgorithm": "sha256",
++  "engineCommit": "8414dd9003ae5770833be20eb8ddc94ea5674132",
++  "artifactAvailability": "incomplete",
++  "scriptHash": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb",
++  "narrationHash": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43",
++  "transcriptHash": null,
++  "baselineReportHash": "74aea9efc06f452fe3c0c9b132e3b5ad07fde54f94e1aff94e0fe20f3bd571be",
++  "reportPath": "plan/orders/W260/W260.report.md",
++  "artifacts": [
++    {
++      "stageIds": [
++        "S01"
++      ],
++      "path": "PIPELINE_STATE.md",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 193,
++      "sha256": "68c1739888e4c11b0a5586746c5015d3b1a9bdac2535f682b0c1bcf6ec6117ed"
++    },
++    {
++      "stageIds": [
++        "S01"
++      ],
++      "path": "build/STAGE_STATUS.md",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 196,
++      "sha256": "02ba2fb01a82a49df6ecc8f5a2ebb2eaca4f28d99fac31aa0eaddc0985578ed8"
++    },
++    {
++      "stageIds": [
++        "S02",
++        "S03"
++      ],
++      "path": "build/production_mode.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S02"
++      ],
++      "path": "production/SUPERVISOR_POLICY.json",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 1932,
++      "sha256": "a62541f3d8c2bae5a37718e290a48fe6b862b9635924ee58edc016c4c71c099a"
++    },
++    {
++      "stageIds": [
++        "S03"
++      ],
++      "path": "build/preflight_result.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S03"
++      ],
++      "path": "build/preflight_pass.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S04"
++      ],
++      "path": "build/intake/EP001.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S04"
++      ],
++      "path": "build/intake/current_input_binding.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S05"
++      ],
++      "path": "assets/TH_Converted.mp3",
++      "kind": "narration",
++      "status": "retained",
++      "bytes": 14063095,
++      "sha256": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43"
++    },
++    {
++      "stageIds": [
++        "S05"
++      ],
++      "path": "videos/EP001/build/transcript/audio.json",
++      "kind": "transcript",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/script.md",
++      "kind": "script",
++      "status": "retained",
++      "bytes": 13260,
++      "sha256": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb"
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/narration.txt",
++      "kind": "narration-text",
++      "status": "retained",
++      "bytes": 13260,
++      "sha256": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb"
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/beats.json",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 23448,
++      "sha256": "19ff09ce06f0cb1c20ccb43ac64f0abef0cfc2e7eb86e5797b2b102360d8800e"
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/sources.json",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 4360,
++      "sha256": "38dcdd8ad8afde33b84c17e1116c842c7de971b4fc34f934ffa23f6c40ccfb62"
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/pronunciations.json",
++      "kind": "stage-evidence",
++      "status": "retained",
++      "bytes": 3099,
++      "sha256": "064e70403b720a83ca1b69e2f6a29cf64a751f3cc8222f7c8bd54443474224d3"
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/authoring_manifest.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "metadata/EP001/youtube.md",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "scripts/EP001/standards_preflight.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "research/EP001/evidence_queries.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "research/EP001/candidate_ledger_delta.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S06"
++      ],
++      "path": "research/EP001/evidence_research.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S07"
++      ],
++      "path": "build/briefing_ack.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    },
++    {
++      "stageIds": [
++        "S08"
++      ],
++      "path": "build/media_preflight_pass.json",
++      "kind": "stage-evidence",
++      "status": "missing",
++      "bytes": null,
++      "sha256": null
++    }
++  ]
++}
