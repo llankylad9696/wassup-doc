@@ -169,7 +169,14 @@ export async function reviewTreatmentContactSheet({
     });
     let result = await request(requestedOutputTokens);
     let retryCount = 0;
-    if (truncated(result)) { retryCount = 1; result = await request(retryOutputTokens); }
+    // Provider unavailability (Gemini 500/503 under batch load) is not a review outcome; retry it with backoff instead
+    // of spending the vote. 2026-10-03: whole treatments went BLOCKED on 4-5 provider-error votes in one batch run.
+    for (let attempt = 1; attempt <= 4 && (result?.fallback === true || result?.available === false || !result?.text) && !truncated(result); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+      retryCount += 1;
+      result = await request(requestedOutputTokens);
+    }
+    if (truncated(result)) { retryCount += 1; result = await request(retryOutputTokens); }
     const requestId = result?.requestId || result?.completionTelemetry?.requestId || null;
     const model = result?.authoredBy?.model || result?.routeProvenance?.actualResolvedModel || result?.model || spec?.model || null;
     const invalid = (errorClass, reason) => ({valid: false, vote: {model, verdict: "INVALID", note: null, requestId}, errorClass, reason, requestId, responseId: result?.responseId || result?.completionTelemetry?.responseId || null, result, retryCount});
