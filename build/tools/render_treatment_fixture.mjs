@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import { trackSubject } from "./lib/subject_tracking.mjs";
-import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
+import { TRACKING_RESULT_SCHEMA_VERSION, trackingCacheKey } from "./tracking_worker.mjs";
+import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 import { resolveTurntableBrowser } from "./lib/model3d_turntable.mjs";
 import { resolveCreativeContract } from "./lib/creative_director.mjs";
 import { brandComponentAttributes, validateBrandComponentEvidence } from "../treatments/brand_components.mjs";
@@ -38,6 +39,7 @@ const CONTACT_DIR = path.join(FIXTURE_ROOT, "contact-sheets");
 const SUMMARY_FILE = path.join(FIXTURE_ROOT, "summary.json");
 const { ffmpegPath: FFMPEG } = resolveHyperframesBinaries();
 const DURATION = 2;
+const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build treatment fixture inputs");
 const PAGE_RGB = [238, 0, 151];
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const sha256Json = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -285,8 +287,17 @@ function makeGlobeTexture() {
   return { relative: relativeRoot(file), sha256: sha256(file) };
 }
 
-function makeSyntheticVideo() {
+function makeSyntheticVideo({buildOnly = false} = {}) {
   const file = path.join(SOURCE_DIR, "moving-square.mp4");
+  if (buildOnly) {
+    const fps = Math.min(15, PROJECT_FPS);
+    const keyframes = Array.from({ length: Math.ceil(DURATION * fps) + 1 }, (_, index) => {
+      const t = Math.min(DURATION, index / fps);
+      return { t, x: (45 + 180 * t) / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360, confidence: 1, lost: false };
+    });
+    fs.writeFileSync(file, "Synthetic build-only placeholder; never rendered or treated as video media.\n");
+    return { file, relative: relativeRoot(file), sha256: sha256(file), keyframes, cacheHit: false };
+  }
   const result = run(FFMPEG, [
     "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=c=0x071A33:s=640x360:r=${PROJECT_FPS}:d=${DURATION + .4}`,
     "-f", "lavfi", "-i", `color=c=0xFF3B81:s=90x90:r=${PROJECT_FPS}:d=${DURATION + .4}`,
@@ -377,13 +388,36 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     number: { variant: "number", value: 300000, currency: "USD", locale: "en-US", sourceEvidence: { sourceId: "SYNTH-W279-stat", citation: "Synthetic number fixture; not factual evidence.", sha256: sha256Json({ sourceId: "SYNTH-W279-stat", value: 300000, currency: "USD" }) }, claimId: "SYNTH-W279-claim-stat", durationSec: DURATION, easing: "power3.out", missingDataPolicy: "error" },
     date: { variant: "date", dateText: "OCT 2, 1925" },
     quote: { variant: "quote", text: "The fixture stays bounded.", attribution: "Synthetic source" },
-    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject" },
+    "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject", entityId: `${FIXTURE_EPISODE}:fixture-subject`, startWordId: "fixture-word-start", endWordId: "fixture-word-end", wordStartMs: 0, wordEndMs: 1200 },
     "countdown-rank": { variant: "countdown-rank", rank: 7, title: "The fixture" },
     verdict: { variant: "verdict", label: "PASS", tone: "safe" },
   };
   for (const [variant, params] of Object.entries(statCases)) add("stat-callout", variant, params);
-  const comparisonItems = images.map((image, index) => ({ label: `Sample ${index + 1}`, media: { file: image.relative, sha256: image.sha256 }, facts: [`Fixture fact ${index + 1}`] }));
-  for (const variant of ["split", "grid", "before-after", "ranked-strip"]) add("comparison", variant, { variant, items: variant === "split" || variant === "before-after" ? comparisonItems.slice(0, 2) : comparisonItems, highlightIndex: 1, currentIndex: 1 });
+  const comparisonPairId = `${FIXTURE_EPISODE}:fixture-comparison-pair`;
+  const comparisonItems = images.map((image, index) => ({
+    label: `Sample ${index + 1}`,
+    media: {
+      file: image.relative,
+      sha256: image.sha256,
+      rightsReceipt: sha256Json({fixtureEpisode: FIXTURE_EPISODE, image: image.sha256, rights: "synthetic fixture only"}),
+      pairId: comparisonPairId,
+      subjectId: `${FIXTURE_EPISODE}:fixture-subject`,
+      era: `fixture-era-${index + 1}`,
+      colorSpace: "srgb",
+      width: 1920,
+      height: 1080,
+      placeId: `${FIXTURE_EPISODE}:fixture-place`,
+      viewpointId: `${FIXTURE_EPISODE}:fixture-viewpoint`,
+    },
+    facts: [`Fixture fact ${index + 1}`],
+  }));
+  for (const variant of ["split", "grid", "before-after", "ranked-strip"]) add("comparison", variant, {
+    variant,
+    items: variant === "split" || variant === "before-after" ? comparisonItems.slice(0, 2) : comparisonItems,
+    highlightIndex: 1,
+    currentIndex: 1,
+    ...(variant === "before-after" ? {transitionDurationSec: .5, transitionEasing: "power3.inOut"} : {}),
+  });
   for (const [variant, params] of Object.entries(diagramFixtures())) add("diagram", variant, params);
   const commonMap = { ...maps, attribution: maps.attribution || "© OpenStreetMap contributors, Protomaps" };
   add("brand-components", "channel-tokens", {}, null, {componentFixture:true});
@@ -425,9 +459,23 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
       ...(treatmentId === "rack-focus" ? { focusPlanes: [{ label: "Foreground fixture plane", sourceId: cameraSource.sourceId }, { label: "Background fixture plane", sourceId: cameraSource.sourceId }] } : {}),
       ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true } : {}),
     };
-    add(treatmentId, "default", params, cameraMedia, { cameraFamily: true, fixtureDurationSec: 3 });
+    add(treatmentId, "default", params, cameraMedia, { cameraFamily: true, fixtureDurationSec: treatmentId === "rack-focus" ? 5 : 3 });
   }
-  for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { keyframes: video.keyframes, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
+  const trackingTransform = { sourceToRender: { cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, timeScale: 1, timeOffsetSec: 0 };
+  const trackingAnchor = { bbox: {x: 45 / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360}, startSec: 0, endSec: DURATION, fps: Math.min(15, PROJECT_FPS) };
+  const trackingResult = {
+    schemaVersion: TRACKING_RESULT_SCHEMA_VERSION,
+    algorithm: "fixture-known-motion",
+    trackerVersion: "fixture-analytic/1.0",
+    cacheKey: trackingCacheKey({sourceMediaHash: video.sha256, transform: trackingTransform, anchor: trackingAnchor, algorithm: "fixture-known-motion", trackerVersion: "fixture-analytic/1.0"}),
+    keyframes: video.keyframes,
+    sourceMediaHash: video.sha256,
+    transformMapping: trackingTransform,
+    confidence: 1,
+    coverage: 1,
+    lostFraction: 0,
+  };
+  for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { trackingResult, transformMapping: trackingTransform, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
   for (const variant of ["push-in", "pull-out", "pan", "parallax"]) add("still-motion", variant, {
     variant, focus: { x: .29, y: .28, w: .25, h: .34 }, imageWidth: 1920, imageHeight: 1080, intensity: .7,
     ...(variant === "parallax" ? { foregroundFile: parallaxPhoto.foreground.relative, foregroundSha256: parallaxPhoto.foreground.sha256, maskConfidence: .9 } : {}),
@@ -472,7 +520,7 @@ function legacyStillFragment(item, beat) {
   };
 }
 
-export async function buildTreatmentFixtureComposition({fast = false, hoover = false} = {}) {
+export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
@@ -480,7 +528,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
-  const video = makeSyntheticVideo();
+  const video = makeSyntheticVideo({buildOnly});
   const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
@@ -489,8 +537,9 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     if (!treatment) throw new Error(`fixture: unregistered treatment ${id}`);
     loaded.set(id, await loadTreatmentRenderer(ROOT, treatment));
   }
-  const vendors = stageTreatmentVendors(ROOT, COMPOSITION_DIR);
+  const vendors = buildOnly ? [] : stageTreatmentVendors(ROOT, COMPOSITION_DIR);
   const gsapTarget = path.join(COMPOSITION_DIR, "assets", "vendor", "gsap.min.js");
+  fs.mkdirSync(path.dirname(gsapTarget), {recursive: true});
   const gsapSource = fs.readFileSync(path.join(ROOT, "assets", "vendor", "gsap.min.js"), "utf8");
   const strictSafeGsap = gsapSource.replace("e((t=t||self).window=t.window||{})", "e((t=t||self).window||{})");
   if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
@@ -503,7 +552,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     cursor += itemDuration;
     const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + itemDuration, durationSec: itemDuration, narrationText: `${item.treatmentId} ${item.variant}` };
     const renderParams = item.treatmentId === "tracked-annotation"
-      ? { ...item.params, keyframes: item.params.keyframes.map(row => ({ ...row, t: Number(row.t) + start })) }
+      ? { ...item.params, trackingResult: {...item.params.trackingResult, keyframes: item.params.trackingResult.keyframes.map(row => ({ ...row, t: Number(row.t) + start }))} }
       : item.params;
     let fragment = item.componentFixture
       ? brandComponentFixture()
@@ -534,7 +583,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     item.qa = fragment.qa;
   }
   const total = cursor;
-  const html = `<!doctype html><html><head><meta charset="utf-8">${treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8">${buildOnly ? "" : treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   fs.writeFileSync(path.join(COMPOSITION_DIR, "index.html"), html);
   fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest.json"), `${JSON.stringify({ schemaVersion: 1, fps: PROJECT_FPS, width: 1920, height: 1080, durationSec: total, cases: cases.map(({ params: _params, media: _media, ...row }) => row) }, null, 2)}\n`);
   return { cases, total, trackingCacheHit: video.cacheHit };
@@ -1193,7 +1242,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exit(0);
     }
     if (process.argv.includes("--build-only")) {
-      const built = await buildTreatmentFixtureComposition({hoover: process.argv.includes("--hoover"), fast: process.argv.includes("--fast")});
+      const built = await buildTreatmentFixtureComposition({hoover: process.argv.includes("--hoover"), fast: process.argv.includes("--fast"), buildOnly: true});
       console.log(`render_treatment_fixture: BUILT (${built.cases.length} beats, ${built.total}s)`);
       process.exit(0);
     }

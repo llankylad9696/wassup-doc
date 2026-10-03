@@ -9,6 +9,8 @@ import sharp from "sharp";
 import { loadTreatmentRegistry, loadTreatmentRenderer, renderTreatmentFragment, stageTreatmentFragmentAssets } from "./lib/treatment_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
+import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
+import { COMPARISON_COLOR_SPACE } from "../treatments/catalog_adopted.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PROTO_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "w69-catalog-fixture-"));
@@ -17,6 +19,7 @@ const FRAME_DIR = path.join(PROJECT, "frames");
 const CONTACT_DIR = path.join(PROTO_ROOT, "contact-sheets");
 const FPS = 2;
 const DURATION = 6;
+const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build catalog fixture inputs");
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
@@ -37,7 +40,7 @@ function stageFixtureAssetSources(fragment) {
 }
 
 function fixturePayload(id, family, sourceSha) {
-  const source = { sourceId: `SYNTH-W69-${id}`, sourceType: family === "archival-texture" ? "archival-image" : family === "document" ? "archival-document" : "synthetic-fixture", citation: `Synthetic visual fixture only; not factual evidence for ${id}.`, sha256: sourceSha, dateSourceId: `SYNTH-W69-${id}` };
+  const source = { sourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}`, sourceType: family === "archival-texture" ? "archival-image" : family === "document" ? "archival-document" : "synthetic-fixture", citation: `Synthetic visual fixture only; not factual evidence for ${id}.`, sha256: sourceSha, dateSourceId: `SYNTH-${FIXTURE_EPISODE}-W69-${id}` };
   const target = { x: .38, y: .34, w: .22, h: .2 };
   if (id === "outline-draw") target.points = [[.34, .28], [.64, .3], [.68, .54], [.4, .61]];
   const rows = [{ label: "Capacity A", value: 47, unit: "MW", sourceId: source.sourceId }, { label: "Capacity B", value: 32, unit: "MW", sourceId: source.sourceId }];
@@ -56,26 +59,50 @@ function fixturePayload(id, family, sourceSha) {
     source.sha256 = sha(Buffer.from(JSON.stringify({ fixtureId: `W69-${id}`, values: [47, 32, 35, 48] })));
     const dataRows = rows.map(row => ({ ...row, claimId }));
     const base = { source, claimId, label: id === "before-after-wipe" ? "Synthetic before / after" : "Synthetic capacity trend", value: 47, unit: "MW", points: dataRows, locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, durationSec: 4, easing: "power1.out", missingDataPolicy: "error", fontPxAt1080: 42 };
+    if (id === "comparison-split") {
+      const pairId = `${FIXTURE_EPISODE}:fixture-comparison-pair`;
+      base.pairId = pairId;
+      base.colorSpace = COMPARISON_COLOR_SPACE;
+      base.rows = dataRows.map((row, index) => ({
+        ...row,
+        sourceId: `${source.sourceId}:row-${index + 1}`,
+        pairId,
+        sourceSha256: sha(Buffer.from(JSON.stringify({ fixtureEpisode: FIXTURE_EPISODE, id, index, value: row.value }))),
+        rightsReceipt: sha(Buffer.from(JSON.stringify({ fixtureEpisode: FIXTURE_EPISODE, id, index, rights: "synthetic fixture only" }))),
+      }));
+      base.source.rightsReceipt = sha(Buffer.from(JSON.stringify({ fixtureEpisode: FIXTURE_EPISODE, id, rights: "synthetic fixture only" })));
+    }
     if (id === "bar-chart-race") base.frames = [
       { date: "2020", dateSourceId: source.dateSourceId, rows: [{ ...dataRows[0], value: 47 }, { ...dataRows[1], value: 32 }] },
       { date: "2024", dateSourceId: source.dateSourceId, rows: [{ ...dataRows[0], value: 35 }, { ...dataRows[1], value: 48 }] },
     ];
-    if (id === "before-after-wipe") base.states = [
-      { file: "synthetic-source.svg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
-      { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
-    ];
-    if (id === "before-after-wipe") base.samePlaceAndAngle = true;
+    if (id === "before-after-wipe") {
+      const pairId = `${FIXTURE_EPISODE}:fixture-before-after-pair`;
+      const afterSha = sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg")));
+      base.pairId = pairId;
+      base.colorSpace = COMPARISON_COLOR_SPACE;
+      base.transitionDurationSec = .5;
+      base.transitionEasing = "power1.inOut";
+      base.states = [
+        { file: "synthetic-source.svg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: `${source.sourceId}:before`, citation: source.citation, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:before:rights`)), pairId, colorSpace: COMPARISON_COLOR_SPACE, placeId: "fixture-place", viewpointId: "fixture-viewpoint", subjectId: "fixture-subject", width: 1920, height: 1080 },
+        { file: "synthetic-source-after.svg", sha256: afterSha, label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: `${source.sourceId}:after`, citation: source.citation, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:after:rights`)), pairId, colorSpace: COMPARISON_COLOR_SPACE, placeId: "fixture-place", viewpointId: "fixture-viewpoint", subjectId: "fixture-subject", width: 1920, height: 1080 },
+      ];
+      base.samePlaceAndAngle = true;
+    }
     return base;
   }
   if (family === "map") return { source, label: "Illustrative reconstruction", reconstruction: true, reconstructionLabel: "Illustrative reconstruction", origin: "North station", destination: "South station", geometry: { coordinates: [[.2, .64], [.48, .4], [.76, .55]], outline: [[.14, .2], [.72, .14], [.88, .52], [.64, .84], [.24, .78]], sourceId: source.sourceId, sha256: sourceSha } };
   if (family === "document") return { source, target, quote: "Synthetic source text", replacement: "Synthetic revised text", label: "Synthetic source text", fontPxAt1080: 42 };
   if (family === "archival-texture") {
     const params = { source, label: "Synthetic archival frame", fontPxAt1080: 42 };
-    if (id === "grade-split-reveal") params.states = [
-      { file: "synthetic-source.svg", sha256: sourceSha, label: "Original grade", sourceId: source.sourceId, citation: source.citation },
-      { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation },
-    ];
-    if (id === "grade-split-reveal") params.sameSourceId = source.sourceId;
+    if (id === "grade-split-reveal") {
+      params.colorSpace = COMPARISON_COLOR_SPACE;
+      params.states = [
+        { file: "synthetic-source.svg", sha256: sourceSha, label: "Original grade", sourceId: source.sourceId, citation: source.citation, colorSpace: COMPARISON_COLOR_SPACE, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:grade:rights`)) },
+        { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation, colorSpace: COMPARISON_COLOR_SPACE, rightsReceipt: sha(Buffer.from(`${FIXTURE_EPISODE}:grade:rights`)) },
+      ];
+      params.sameSourceId = source.sourceId;
+    }
     return params;
   }
   if (family === "structure") {
@@ -99,7 +126,7 @@ function mimeSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#1d3241"/><stop offset="1" stop-color="#344b58"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#bg)"/><path d="M0 850 H1920 M260 840 V250 H460 V840 M1460 840 V190 H1650 V840" fill="none" stroke="#617b87" stroke-width="26"/><rect x="750" y="360" width="440" height="260" rx="34" fill="#496b7d" stroke="#b8cbd1" stroke-width="10"/><circle cx="930" cy="490" r="112" fill="#f2a900" opacity=".76"/><path d="M1190 490 H1410 V700 H1660" fill="none" stroke="#b8cbd1" stroke-width="24"/></svg>`;
 }
 
-async function buildComposition() {
+export async function buildCatalogAdoptedFixtureComposition() {
   fs.rmSync(PROJECT, { recursive: true, force: true });
   fs.rmSync(CONTACT_DIR, { recursive: true, force: true });
   fs.mkdirSync(path.join(PROJECT, "assets", "vendor"), { recursive: true });
@@ -120,7 +147,7 @@ async function buildComposition() {
     const treatment = registry.treatments.find(row => row.id === item.id);
     if (!treatment) throw new Error(`fixture: missing treatment registry row ${item.id}`);
     const loaded = await loadTreatmentRenderer(ROOT, treatment);
-    const beat = { id: `w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
+    const beat = { id: `${FIXTURE_EPISODE.toLowerCase()}-w69-${item.id}`, durationSec: DURATION, heroMoment: item.id === "camera-dolly-zoom" };
     const params = fixturePayload(item.id, item.family, sourceSha);
     const media = { mediaType: "image", sourceType: item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "synthetic-fixture", file: sourceRel, sha256: sourceSha };
     if (item.family === "still-camera" || item.family === "annotation" || item.family === "document" || item.family === "archival-texture") media.sourceType = item.family === "archival-texture" ? "archival-image" : item.family === "document" ? "archival-document" : "image";
@@ -157,7 +184,7 @@ async function frameVariance(file) {
 }
 
 export async function buildAndRenderCatalogAdoptedFixture() {
-  const built = await buildComposition();
+  const built = await buildCatalogAdoptedFixtureComposition();
   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
   const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
   const results = [];
@@ -181,6 +208,11 @@ export async function buildAndRenderCatalogAdoptedFixture() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const summary = await buildAndRenderCatalogAdoptedFixture();
-  console.log(`render_catalog_adopted_fixture: ${summary.status.toUpperCase()} (${summary.itemCount} treatments, ${summary.contactSheets} JPGs, GPU=${summary.render.gpu})`);
+  if (process.argv.includes("--build-only")) {
+    const built = await buildCatalogAdoptedFixtureComposition();
+    console.log(`render_catalog_adopted_fixture: BUILD-ONLY OK (${built.rows.length} treatments; fixture inputs validated)`);
+  } else {
+    const summary = await buildAndRenderCatalogAdoptedFixture();
+    console.log(`render_catalog_adopted_fixture: ${summary.status.toUpperCase()} (${summary.itemCount} treatments, ${summary.contactSheets} JPGs, GPU=${summary.render.gpu})`);
+  }
 }

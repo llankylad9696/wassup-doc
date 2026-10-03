@@ -27,6 +27,7 @@ const DEPTH_TREATMENTS = new Set(["camera-rig-depth-stack", "parallax-zoom", "pa
 const ARCHIVAL_TREATMENTS = FAMILY["archival-texture"];
 const TRANSITIONS = FAMILY["seam-transition"];
 const NO_RECONSTRUCTION = "Illustrative reconstruction";
+export const COMPARISON_COLOR_SPACE = "srgb";
 const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 const number = value => typeof value === "number" && Number.isFinite(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
