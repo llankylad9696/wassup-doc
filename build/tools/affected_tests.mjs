@@ -415,7 +415,8 @@ export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
     .split(/\r?\n/).filter(Boolean).map(normalize);
   const pathTests = [];
   if (removedPaths.length) {
-    for (const test of walkTests(root)) {
+    // The hardening catalog lists build/tools tests by bare name; resolve them the way CRITICAL_TESTS are.
+    for (const test of walkTests(root).map(name => name.includes("/") ? name : `build/tools/${name}`)) {
       const source = fs.readFileSync(path.join(root, test), "utf8");
       if (removedPaths.some(relative => source.includes(path.posix.basename(relative)))) pathTests.push(test);
     }
