@@ -116,8 +116,17 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "numeric-series",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -145,8 +154,15 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -176,8 +192,15 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -213,8 +236,15 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -388,8 +418,16 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -499,9 +537,15 @@
       "status": "enabled",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -791,9 +835,15 @@
       "status": "enabled",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -959,8 +1009,15 @@
       "enabledByDefault": false,
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1059,8 +1116,15 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1223,8 +1287,20 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1400,8 +1476,20 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1591,8 +1679,20 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1756,8 +1856,21 @@
       "enabledByDefault": false,
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1818,8 +1931,15 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -1879,8 +1999,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "tracking",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2121,8 +2250,24 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "model3d",
+        "numeric-series",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "three",
+          "manifestHash": "e11352958215bd2ac0bed18598185cd53a3ad4c33e5e50623bf635ed63a863f1"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2252,8 +2397,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2383,8 +2536,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2514,8 +2675,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2661,8 +2830,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "numeric-series",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2792,8 +2970,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -2939,8 +3125,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3070,8 +3264,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3201,8 +3403,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3366,8 +3576,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3531,8 +3751,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3696,8 +3926,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -3858,8 +4098,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4020,8 +4270,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4186,8 +4446,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4356,8 +4626,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4534,9 +4814,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4714,9 +5000,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -4894,9 +5186,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -5078,9 +5376,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -5257,9 +5561,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -5441,9 +5751,15 @@
       "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": [
-        "numeric-series"
+        "numeric-series",
+        "text"
       ],
-      "rendererDependencies": null,
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -5614,8 +5930,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "numeric-series",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -5847,8 +6171,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "numeric-series",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6080,8 +6413,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "numeric-series",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6388,8 +6729,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "numeric-series",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6542,8 +6891,20 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6686,8 +7047,20 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "geo",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        },
+        {
+          "rendererId": "maplibre-gl",
+          "manifestHash": "e0aec684701ea9a194d1f66dccb39b4b6ff1be9579038a0509ab7901a9856f51"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6817,8 +7190,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -6953,8 +7334,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7047,8 +7436,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7141,8 +7539,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7235,8 +7642,17 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7388,8 +7804,18 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "image",
+        "numeric-series",
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7523,8 +7949,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7656,8 +8089,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7772,8 +8212,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -7888,8 +8335,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8004,8 +8458,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8120,8 +8581,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8236,8 +8704,15 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8400,8 +8875,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8562,8 +9045,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8726,8 +9217,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -8889,8 +9388,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -9051,8 +9558,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     },
     {
@@ -9217,8 +9732,16 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
-      "rendererDependencies": null,
+      "requiredDataKinds": [
+        "text",
+        "video"
+      ],
+      "rendererDependencies": [
+        {
+          "rendererId": "hyperframes",
+          "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+        }
+      ],
       "fallbackTreatmentIds": []
     }
   ]

@@ -633,6 +633,8 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/declare_treatment_capabilities.mjs",
+  "build/tools/test_treatment_capabilities.mjs",
   // Test temp fixtures use symlink-safe cleanup and an exit hook to avoid OS-temp leaks.
   "build/tools/lib/test_temp.mjs",
   "build/tools/test_test_temp.mjs",
