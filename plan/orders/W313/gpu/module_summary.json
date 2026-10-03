@@ -2,16 +2,16 @@
   "schemaVersion": 5,
   "fixtureId": "treatment-fixture-v5",
   "fixtureManifestHash": "98bc43ec019150dde1f1bd621084c30a7ad65a95cba4d6de2da41eb65edfe452",
-  "qaProfilesHash": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
+  "qaProfilesHash": "7865972e0a66ea0f85260ffe011fd8e1b009816c793d1e1e2b54a5fc2735f599",
   "registryHash": "8af7d09c12cfd69800f8d14f298d9c4a852a91f13a6ded107aef617a871b644b",
-  "producerHash": "4d7655b22ba985bdeebe086a525341245e73a68c4153e9de585febec80e8587f",
-  "engineCommit": "a526bdcf0a06847695f360e562223719f6b182af",
+  "producerHash": "64b017b362c1052fa7b86b148e89b04e096bf8d08a0758350c0ccf3aaf63219e",
+  "engineCommit": "7306052c19b64da9d8a506c8078ed19fb6814adf",
   "status": "failed",
   "pixelOnly": false,
   "fast": false,
   "hooverFixtures": false,
   "pixelChecksPassed": false,
-  "generatedAt": "2026-10-03T11:34:14.938Z",
+  "generatedAt": "2026-10-03T15:34:35.729Z",
   "fixtureRoot": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render",
   "composition": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/composition/index.html",
   "fps": 25,
@@ -23,16 +23,16 @@
   "durationSec": 107,
   "renders": [
     {
-      "elapsedSeconds": 334.82450950000003,
+      "elapsedSeconds": 286.15708900000004,
       "outputFile": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/render-a.mp4",
-      "bytes": 24144418,
-      "secondsPerBeat": 6.833153255102041
+      "bytes": 24122697,
+      "secondsPerBeat": 5.8399405918367355
     },
     {
-      "elapsedSeconds": 461.2053911,
+      "elapsedSeconds": 258.2243476,
       "outputFile": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/render-b.mp4",
-      "bytes": 24143928,
-      "secondsPerBeat": 9.412354920408163
+      "bytes": 12696591,
+      "secondsPerBeat": 5.269884644897959
     }
   ],
   "peakMemoryBytes": null,
@@ -58,7 +58,7 @@
     "stat-callout": true,
     "comparison": true,
     "diagram": false,
-    "map-locator": false,
+    "map-locator": true,
     "map-route": true,
     "map-choropleth": false,
     "globe-corridor": true,
@@ -128,7 +128,7 @@
     "comparison": false,
     "diagram": false,
     "map-locator": false,
-    "map-route": true,
+    "map-route": false,
     "map-choropleth": false,
     "globe-corridor": true,
     "object-3d": false,
@@ -137,9 +137,9 @@
     "parallax-unzoom": true,
     "push-in": true,
     "pull-back-reveal": true,
-    "rack-focus": true,
-    "camera-dolly-zoom": false,
-    "tracked-annotation": true,
+    "rack-focus": false,
+    "camera-dolly-zoom": true,
+    "tracked-annotation": false,
     "still-motion": true,
     "atmosphere": true
   },
@@ -9862,14 +9862,14 @@
         "treatmentId": "callout",
         "qaProfile": "annotation-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/callout.png",
-        "contactSheetSha256": "6bb3e1f9038a2331c38f0db8ba2e8ffec6406a522c495538dbd248f7e640da6b",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "a998a5082127c807fc4da94fe7e6d4d4e2a3d66453d8e8962e18a0e116d11a35",
+        "contactSheetSha256": "93c5c27419926bbf4b71bc1ece12b90ea86fbabc51f995ec629369e689c9aac5",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "9a24cbf499e7060e7eb67d5e092faae4ab7961b3a7ab3fc4cd192ec73a09e363",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "FAIL",
         "passed": false,
-        "note": "shows: 'callout / arrow' shows a label connected by an arrow; 'callout / highlight', 'callout / underline', 'callout / circle', and 'callout / dim-surround' show the 'Named detail' label floating in the background | checks: check 1 passes, check 2 passes, check 3 fails, check 4 passes | verdict because: the 'Named detail' labels in the highlight, underline, circle, and dim-surround rows are not visibly connected to the cyan circular subject and instead reside in the empty background, failing check 3.",
+        "note": "shows: callout / arrow displays a horizontal line at the bottom of the frame instead of an arrow pointing to the subject | checks: check 1 fails for callout / arrow | verdict because: the callout element in the 'callout / arrow' row is not anchored to the intended target region (the cyan circle).",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -9890,16 +9890,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "8f7742a600a3c749d710a4056ef30d0d862e6a040626900574c87d99d5ce2e8d",
+          "promptSha256": "21295f0242ec324b28bffdf411d1743f94f76c3cedc06d7d5bdd235a9837789e",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 546,
-          "completionTokens": 141,
-          "totalTokens": 5742,
-          "thoughtsTokens": 5055,
+          "promptTokens": 624,
+          "completionTokens": 84,
+          "totalTokens": 3701,
+          "thoughtsTokens": 2993,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -9961,14 +9961,14 @@
         "treatmentId": "chart",
         "qaProfile": "chart-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/chart.png",
-        "contactSheetSha256": "4781a9ae54332e2b0079cf2c934e6f33a318b748ec936024cd9eee00d8513208",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "315a5dee3518f5c4abae9dfdd315dd556ab55952adcc7913f9b5ff337c5417c4",
+        "contactSheetSha256": "d636151f4b935b5488085b7ad8acb60e518dc699a6a82f7ba13a7aab72b31e85",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "7442a4af6ae01d8566444a59e8bed851b4921d9cc1c53f579969df1ff8a48688",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: bar chart (A: 10kg, B: 20kg), line chart (Jan: 10kg, Feb: 20kg, Mar: 15kg), donut chart (A: 25%, B: 75%), and stacked bar chart (A: 10kg+20kg, B: 15kg+5kg) | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: all charts are complete and accurate at the 90% state, the line chart is a single connected polyline, and bar value labels appear correctly alongside their respective segments/bars.",
+        "note": "shows: bar chart (A:10kg, B:20kg), line chart (Jan:10kg, Feb:20kg, Mar:15kg), donut chart (A:25%, B:75%), and stacked-bar chart (A:10kg+20kg, B:15kg+5kg) | checks: 1. pass, 2. pass, 3. pass, 4. pass | verdict because: all components are complete in the 90% final-state with axes and category labels matching the visual data; the line chart is a single continuous polyline; and bar value labels appear correctly with their respective bars/segments.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -9980,7 +9980,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
+          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -9989,16 +9989,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "d21c1c0d616eab3761b81efca6c21e7145c030eca374519a67f0e6e6a050a216",
+          "promptSha256": "28694e38ab0e7066a313336745416e1f50e4ac5a96d41173c241a110b7a61bdc",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 495,
-          "completionTokens": 165,
-          "totalTokens": 3433,
-          "thoughtsTokens": 2773,
+          "promptTokens": 573,
+          "completionTokens": 166,
+          "totalTokens": 3409,
+          "thoughtsTokens": 2670,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10039,7 +10039,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
+          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10061,13 +10061,13 @@
         "qaProfile": "stat-callout-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/stat-callout.png",
         "contactSheetSha256": "c4a2d3fc7fe787bf27c176c2aa9aec65b3ccf8af2fc2b62f0fdce95e09c748e8",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "8fb8c693546d4c4b50a4d7eb0e24832921bd1137b8d77bcca6abb968d3495ad9",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "89db879d688948acc6e979e213552a9eda4d25048def74fe1546056e96b22eda",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: number reaches $300,000.00 and date reaches OCT 2, 1925 at 90% | checks: 1-PASS, 2-PASS, 3-PASS | verdict because: all parameter-bound values are complete and legible at the 90% column, and the partial date reveal at 50% is clean without clipping.",
+        "note": "shows: complete number ($300,000.00), date (OCT 2, 1925), quote, lower-third, countdown-rank (#7), and verdict (PASS) at 90% column; partial number and date reveals at 50% without glitches | checks: 1 passes, 2 passes, 3 passes | verdict because: all parameter-bound values reach completeness at the 90% frame, no clipping or glitches were observed at 50%, and all settled text is legible and matches targets.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10079,7 +10079,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
+          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10088,16 +10088,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "4045a7cb5f379483bf40a23260099284596a5611613be6a5f8a1b39bf2eeec7a",
+          "promptSha256": "c741e1e345be112c0738f575e179bd872937648e0b7b69d09358b65b5ebbc2a7",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 510,
-          "completionTokens": 103,
-          "totalTokens": 1791,
-          "thoughtsTokens": 1178,
+          "promptTokens": 588,
+          "completionTokens": 136,
+          "totalTokens": 2003,
+          "thoughtsTokens": 1279,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10138,7 +10138,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
+          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10159,14 +10159,14 @@
         "treatmentId": "comparison",
         "qaProfile": "comparison-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/comparison.png",
-        "contactSheetSha256": "e7154202ce440f9e4225611f872bb6a080542fa3ea295cba7fe1ba3f57e17942",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "a910f1b00720ffaf08c8d7788e864db1556e23f411db32c144ba207f30e11974",
+        "contactSheetSha256": "cbf45f68393fcddfb6d251f85106d5e2e50cf8942033d425fe4eb65582fb693a",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "eb5ae0bde270c792322cf06f6f9b0682887f1cbe60829c167e22fa26d702aea0",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "FAIL",
         "passed": false,
-        "note": "shows: comparison/before-after 50% and 90% columns are missing the 'FIXTURE 1' header seen in the 10% column | checks: check 1 fails (incomplete items in 90% column) | verdict because: the comparison/before-after frame is incomplete in its 90% final state as it lacks the 'FIXTURE 1' header, whereas the 'FIXTURE 2' header is visible.",
+        "note": "shows: comparison / before-after 10% column contains malformed, overlapping text 'SAMPLE 1FIXTURE 1' | checks: check 2 fails (malformed glyphs in 10% column) | verdict because: the 10% column of the 'before-after' treatment contains garbled text due to overlapping 'SAMPLE 1' and 'FIXTURE 1' labels.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10178,7 +10178,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10187,16 +10187,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "5a0afbe2d769838b77ebad51ba7dd72e7aac01d85602eaf39304a04e21b8e172",
+          "promptSha256": "4138c3d648cdd3dba7b8195329d0de9d9ad8fdedf5b9801d02c076b9f14f402b",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 470,
-          "completionTokens": 118,
-          "totalTokens": 5750,
-          "thoughtsTokens": 5162,
+          "promptTokens": 548,
+          "completionTokens": 106,
+          "totalTokens": 2624,
+          "thoughtsTokens": 1970,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10237,7 +10237,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10258,14 +10258,14 @@
         "treatmentId": "diagram",
         "qaProfile": "diagram-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/diagram.png",
-        "contactSheetSha256": "5506bbeb4bd53189e93cc5f3eda04de4e5f8cb7729fe06ab12599948fdac2bfe",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "57011f03088035e0074b8c0db5d1fe1ccedba4d60d3cfd7f4c86a65c71cd515d",
+        "contactSheetSha256": "293ed8a063469e5c260199eeff8084afea63a6e486448cb31bd51828f31b74f2",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "623dca094f2fff3ad983cafe2fb28987fa0f446e4da20030c86cd408ec7f8819",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: depth-scale (Sunlit, Twilight, Marker), scale-ladder (One, Ten), size-compare (Small, Large, Human), and timeline (-400 First, Second 1200) labels/values all present in 90% frame; 10% and 50% frames show progressive partial states for all diagrams without clipping or glitches. | checks: check 1 pass, check 2 pass | verdict because: all parameter-bound labels are present in the 90% column and all visible values match the intended parameters.",
+        "verdict": "FAIL",
+        "passed": false,
+        "note": "shows: depth-scale 50% has the 'Sunlit' label clipped at the top of the frame | checks: depth-scale 50% fails clipping check | verdict because: the 'Sunlit' label in the 50% column of the depth-scale diagram is clipped by the top boundary of the frame.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10277,7 +10277,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
+          "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10286,16 +10286,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "b1c01ed09edad971bbeff438e85234d49a412989b62a74fc99cb358ee855c1fa",
+          "promptSha256": "6fc9a8c3f4d9b076dcb66dc4dd0853842b301ed0fb179580fc9a8f1202ac91b6",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 470,
-          "completionTokens": 137,
-          "totalTokens": 1941,
-          "thoughtsTokens": 1334,
+          "promptTokens": 548,
+          "completionTokens": 87,
+          "totalTokens": 4498,
+          "thoughtsTokens": 3863,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10336,7 +10336,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
+          "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10357,14 +10357,14 @@
         "treatmentId": "map-locator",
         "qaProfile": "map-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-locator.png",
-        "contactSheetSha256": "b4e55224051f2429652bf461017edc852e9e925194bd49648ad0f1ea7f307d05",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "206ba2527632b531b04b4b4385cfabe7c6213c439759503315978fe4dfe3e5ea",
+        "contactSheetSha256": "6d025389e75f7181cf89eb218ab9512369ea571982e7abbaf65beb700fbcee94",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "5c97724ff902f3e6d81602185f77576ab6bb64832f6156c32cb03c29e01f7f0e",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: Cape Town map with clear land, water, and road features, visible attribution, and a location label present at 50% and 90%; checks: 1, 2, 3, 5, 7 pass; 4, 6, 8 are not applicable to the map-locator treatment; verdict because: all applicable visual requirements for the specified treatment are met and parameter-bound labels are complete in the 90% frame.",
+        "verdict": "FAIL",
+        "passed": false,
+        "note": "shows: visible map attribution, correct 'Cape Town' label, rendered road/land/water features, and legible final-state text | checks: 1:pass, 2:pass, 3:pass, 4:fail, 5:pass, 7:pass, 8:pass | verdict because: check 4 fails because there is no yellow route line growing through the animation; the visible road network is white and is already present in the 10% frame.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10376,7 +10376,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10385,16 +10385,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "77b18a7a22ee4d64c572be6e9344b964b6ffdc348b4ae3f8e507adc941d4bd8c",
+          "promptSha256": "6ab6b949971711a8568b5750aacdef70a12c02ea388d6b2ca2a1223985bf0512",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 640,
-          "completionTokens": 115,
-          "totalTokens": 4465,
-          "thoughtsTokens": 3710,
+          "promptTokens": 718,
+          "completionTokens": 120,
+          "totalTokens": 2932,
+          "thoughtsTokens": 2094,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10435,7 +10435,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
+          "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10457,13 +10457,13 @@
         "qaProfile": "map-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-route.png",
         "contactSheetSha256": "79dda7c4e09d6f09662db4579f2b58a40cf1a2e2c13e3d3a6745284c50fb0641",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "34685ef44546c5a31126c9f6e51c6411d84b8f078fc5b8914f5dcb5fb9019c49",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "54648b3ef24bcc1310955af54026e6149e327e6358ad4997d2b3969696fbaf70",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: a clear progression of the yellow route line growing from the Atlantic edge towards Cape Flats across the 10%, 50%, and 90% frames; map attribution is clearly visible; labels are contained in high-contrast black boxes that ensure legibility and clearance | checks: 1:PASS, 2:PASS, 3:PASS, 4:PASS, 5:PASS, 6:N/A, 7:PASS, 8:PASS | verdict because: the route animation is correctly implemented, all labels remain legible and clear of the route stroke, and mandatory attribution is present.",
+        "verdict": "FAIL",
+        "passed": false,
+        "note": "shows: route line growing from 10% to 90%, clear map features (roads, land, water), and readable labels | checks: 1, 2, 3, 4 pass; 8 fails | verdict because: the route line fails the 16px clearance requirement (Check 8) as it touches/intersects the label boxes for 'Atlantic edge' and 'Cape Flats'.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10475,7 +10475,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10484,16 +10484,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "1a53bfb66527d3546efd0bab6619be29d935cef257352135c0d0bf6b3d6a06fd",
+          "promptSha256": "c2bc9dc05a13b908d6bb3baf6b72ccb2cf3b481986a057b2733e97c0ac2d1892",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 640,
-          "completionTokens": 146,
-          "totalTokens": 1995,
-          "thoughtsTokens": 1209,
+          "promptTokens": 718,
+          "completionTokens": 103,
+          "totalTokens": 2045,
+          "thoughtsTokens": 1224,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10534,7 +10534,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8dbb743c7631c8da476daeb9",
+          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10556,13 +10556,13 @@
         "qaProfile": "map-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/map-choropleth.png",
         "contactSheetSha256": "f263b87c253e56322c9b9812fb666673ae99d4125c9ac27a43705d8740124fa4",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "5b68597550bad42ed69504b1f96eef795c40d78864da0d547e259c6d95acec9c",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "ef2c806840c900e80b02a169c303b2ca28ac31e7883ff4feb77a860a0393084f",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "FAIL",
         "passed": false,
-        "note": "shows: a map with road networks and a legend that populates from 10% to 50% with values for South Africa, Zimbabwe, Namibia, and Lesotho | checks: 1:PASS, 2:PASS, 3:PASS, 4:N/A, 5:PASS, 6:FAIL, 7:N/A, 8:N/A | verdict because: the choropleth shading is not visible on the map; the country regions are not filled with the distinct colors indicated in the fixture measure legend.",
+        "note": "shows: map with road networks and landmass; legend with values for South Africa, Zimbabwe, Namibia, and Lesotho in the 50% and 90% frames; checks: 1 pass, 2 pass, 3 pass, 4 n/a, 5 pass, 6 fail, 7 pass, 8 n/a | verdict because: the choropleth shading is missing; the landmass is rendered in a single uniform dark color rather than being shaded with the distinct region-fill colors indicated in the legend.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10574,7 +10574,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
+          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10583,16 +10583,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "19f7ed495d6ce05c94a16545cbb5cd965149780ef05b55d576c6ece7d4e6be13",
+          "promptSha256": "6f46db326f319af006664bb4802f04aa550c2fbeb0e1437e930ff7da9fa284aa",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 642,
-          "completionTokens": 134,
-          "totalTokens": 2509,
-          "thoughtsTokens": 1733,
+          "promptTokens": 720,
+          "completionTokens": 130,
+          "totalTokens": 2475,
+          "thoughtsTokens": 1625,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10633,7 +10633,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
+          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10655,13 +10655,13 @@
         "qaProfile": "globe-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/globe-corridor.png",
         "contactSheetSha256": "32d936f4408e57838bde20377de7d0d2e4d5df02f551b3b61b7eef26e843c8cd",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "3d4475efb4e663b74120c231f96f0063dcc7f31c9983d9834b8de5deae4ddd34",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "1f6f5c88c2ea21734c94b4071d8d13a640a902fb5e0674d1084290d95fef65a1",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: recognizable Natural Earth continent silhouettes, orange corridor line, orange endpoint markers, and text labels 'New York to Harare' and 'Harare' | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: all visual requirements including geometry, texture attribution, and label completeness are met in the final state, and markers/camera positioning are correct in the sampled states.",
+        "note": "shows: globe with Natural Earth continent silhouettes, orange endpoint markers, and a yellow great-circle corridor; labels 'New York to Harare' and 'Harare' are legible and complete in the 90% frame | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: all texture, geometry, labeling, and framing requirements are satisfied.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10673,7 +10673,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
+          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10682,16 +10682,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "e37a283e13111dc7ed4a9b9df7aea2c75e2796cb3a907e1c5063ce2aca31a7c4",
+          "promptSha256": "6448bec305e706bd451df0f86d5f1c9f3c4641b764127c2e392c1520cdf17701",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 519,
-          "completionTokens": 97,
-          "totalTokens": 1288,
-          "thoughtsTokens": 672,
+          "promptTokens": 597,
+          "completionTokens": 102,
+          "totalTokens": 1497,
+          "thoughtsTokens": 798,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10732,7 +10732,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
+          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10754,13 +10754,13 @@
         "qaProfile": "object-3d-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/object-3d.png",
         "contactSheetSha256": "d345ff9ddd89a1bba1f1949bf7030ce99787cbf2c8fb2fb48cd917f83259509f",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "984b8699f088ceb7a6dd23d52656ef2b3d44611070666c183fe2efe096a8ced5",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "ff4a3cad3268bbc9cedd63391ef86686785ea3aecd91eae1556b096f07f00af7",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "FAIL",
         "passed": false,
-        "note": "shows: turntable rotation, reveal progression, vertex callout, and human scale reference | checks: 1:pass, 2:pass, 3:pass, 4:pass, 5:fail | verdict because: the Vertex callout label is undersized and fails the minimum 28px legibility requirement.",
+        "note": "shows: scale indicator is clipped at the bottom of the frame in 'scale' 50% and 90% columns | checks: check 1 passes, check 2 fails, check 3 passes, check 4 passes, check 5 passes | verdict because: the scale indicator in the scale treatment is clipped at the bottom of the frame in the 50% and 90% columns, violating check 2.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10772,7 +10772,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
+          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10781,16 +10781,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "c31fc881fbca7502eae10e2e8b965318a6a5a5dd3a2cc1acc58a9971ae01950c",
+          "promptSha256": "515115ed9439e345f4a0f046fab82963f3c2775173c702d64f4227c6eaf7adf9",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 533,
-          "completionTokens": 85,
-          "totalTokens": 2367,
-          "thoughtsTokens": 1749,
+          "promptTokens": 611,
+          "completionTokens": 108,
+          "totalTokens": 5815,
+          "thoughtsTokens": 5096,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10831,7 +10831,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:2215c1732d8adbc557de617b",
+          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10853,13 +10853,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/camera-rig-depth-stack.png",
         "contactSheetSha256": "a0cd89108babd1e1c9994cb23fe4b576748eafc5c0434f2a0324f622ebf3f787",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "5688ee70cce456a1272940daca79bac5a4ce8557b72a7c0dec58a7441a539bfd",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "f3c0cf1276a2508401cbbf35c09678bd31ff33dcd170b24b85d9d0f71e16ab89",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: subject remains centered with margin, no edge artifacts, smooth zoom/depth progression, and includes reconstruction disclosure label | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all criteria for the catalog-still-camera-v1 profile are met.",
+        "note": "shows: subject remains centered with visible margins; no image, source, or black borders are revealed; disclosure label 'Illustrative reconstruction' is present and legible; text is complete and legible in the 90% column | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all framing, border, motion, and disclosure labeling requirements are fully met",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10871,7 +10871,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
+          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10880,16 +10880,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "d061f085f627cf78ee52f316832b8fe211f2689e8e86766441d641d1fb53bf6e",
+          "promptSha256": "ea35a6f76ef7fd9d99a8fc2ecba68111df66b88f99543a78dd50976b01ff1345",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 498,
-          "completionTokens": 70,
-          "totalTokens": 1194,
-          "thoughtsTokens": 626,
+          "promptTokens": 576,
+          "completionTokens": 99,
+          "totalTokens": 1612,
+          "thoughtsTokens": 937,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -10930,7 +10930,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
+          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -10952,13 +10952,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/parallax-zoom.png",
         "contactSheetSha256": "7e9f97330c82ffdcba249e11d0b4cf834b73a958da9ec319a2955791378cb3df",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "3344d65cb2ccfffa7a09a5109e23fdaae64a67b23204e9e7d43b47835db1512f",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "e9bc0d078d8ecba6f8f3ca2e2ed6930ebfc21e3cdc7d0085658e78a58e3b5ee0",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: progressive zoom-in on the subject across the 10%, 50%, and 90% states | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: the subject remains framed with visible margins throughout, no image edges or black borders are revealed, the framing progression is monotonic, and the 'Illustrative reconstruction' disclosure label is clearly visible.",
+        "note": "shows: monotonic zoom into subject with consistent margins; no black or source borders visible; 'Illustrative reconstruction' disclosure label is present; text in the 90% column is legible. | checks: 1:pass, 2:pass, 3:pass, 4:pass | verdict because: the zoom is smooth and monotonic, the subject remains framed correctly, no borders are revealed, and the disclosure label is clearly visible.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -10970,7 +10970,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
+          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -10979,16 +10979,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "06dbacf3ddcc5f63402564d9d66e145dea3dbbf86df23780480c468abe1832d9",
+          "promptSha256": "b292c54df76b1eb8bcae61c0d153dd7c6c145147a589cfb7643635eaba748d4e",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 494,
-          "completionTokens": 106,
-          "totalTokens": 1268,
-          "thoughtsTokens": 668,
+          "promptTokens": 572,
+          "completionTokens": 99,
+          "totalTokens": 1304,
+          "thoughtsTokens": 633,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11029,7 +11029,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
+          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11051,13 +11051,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/parallax-unzoom.png",
         "contactSheetSha256": "6ccc5fea71e6a4bfe02f8d3cdd67822d307788e7871309a5fea65585f7654fdc",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "e98e8ad854ab76f14691e2046cd4afd1ccd51589520d094f67f0185f49446a0e",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "8dad2181f5cf56e3091d1b44150c720dfc68ab5ba0bd6767cebb163f2bb1aece",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: monotonic widening of the field of view from 10% to 90% with the subject remaining centered and having visible margins; presence of \"Illustrative reconstruction\" and \"parallax-unzoom / default\" labels | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: the subject is always in frame with margins, no black borders or source edges are revealed, the zoom progression is monotonic, and the disclosure label is visible.",
+        "note": "shows: subject remains centered with consistent margins, no edges or black borders are revealed during the unzoom, motion is monotonic, and the 'Illustrative reconstruction' disclosure label is present and legible | checks: 1:PASS, 2:PASS, 3:PASS, 4:PASS | verdict because: all visual and labeling requirements are satisfied",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11069,7 +11069,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
+          "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11078,16 +11078,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "1f4a4a738aa3fdcab7b2a8a2220e83b6fab3d93de65e16af22eb3766dde52d45",
+          "promptSha256": "da44f9627c301f3e1fd01e7ae1017c16df1927c93938187ea47cbe9426d4a515",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 495,
-          "completionTokens": 121,
-          "totalTokens": 1515,
-          "thoughtsTokens": 899,
+          "promptTokens": 573,
+          "completionTokens": 90,
+          "totalTokens": 1512,
+          "thoughtsTokens": 849,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11128,7 +11128,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:563a758a7a1e198a380986f3",
+          "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11150,13 +11150,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/push-in.png",
         "contactSheetSha256": "85d6f90dc027bc71e211d8cc5d5db687b12e0c0f4acd2c280625233773f9f604",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "8253e3a3023c253603853399185599fabf599ed74e72dd216bde670d80b0b6eb",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "eeea69a9198e8e369fe046cd45492f15bffd0b9b936334f9fc354908d584a589",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: progressive zoom towards subject with consistent margins and presence of 'push-in / default' disclosure label | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: the subject remains framed, no borders are revealed, motion is monotonic, and all labels are present.",
+        "note": "shows: monotonic push-in zoom progression; 'push-in / default' parameter label and 'Synthetic source still' disclosure label | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: all checks are satisfied.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11177,16 +11177,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "538be67b5e651eecb143b95e4f9cdb3cdfc9b7bbb69b42249965fcaa7dafb7c3",
+          "promptSha256": "87b585e5d37e9da33d2cd84a70a69a69981d7cf84c3147c2d1c88307a6bb0693",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 494,
-          "completionTokens": 76,
-          "totalTokens": 1132,
-          "thoughtsTokens": 562,
+          "promptTokens": 572,
+          "completionTokens": 75,
+          "totalTokens": 1401,
+          "thoughtsTokens": 754,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11249,13 +11249,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/pull-back-reveal.png",
         "contactSheetSha256": "fb9094228d6e0e8908f18900dfde2d57ace3ef026be48b594e6785ff905e3871",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "9e65a3e82cb4241bb198c87f906844d5aa77a87c8b2e553cfebde82a518877c2",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "a9b2848bce115c963add6e606375cd9cfeb8497f80411bfd334ffc2d1d69df2e",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: a smooth transition from a medium close-up at 10% to a wider composition at 90% via a pull-back; checks: 1 pass, 2 pass, 3 pass, 4 pass; verdict because: the subject remains centrally framed with adequate margins, no black borders or edges are visible, the motion is monotonic, and the reconstruction includes the required disclosure label.",
+        "note": "shows: subject pulls back from close-up to medium-wide shot while maintaining centered composition and margins; all disclosure labels are present and legible; | checks: 1. PASS, 2. PASS, 3. PASS, 4. PASS | verdict because: the pull-back sequence is monotonic and smooth, no borders are revealed, and all required disclosure text is present in all sampled frames.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11267,7 +11267,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
+          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11276,16 +11276,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "16699c373a10a55be682c5df044f21e96b5125c782a9e6acd149eeba226195b3",
+          "promptSha256": "f9cce8f759395be9d97f43156fbb6b717de09bb1ff385b64ad3ed967898879ce",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 496,
-          "completionTokens": 92,
-          "totalTokens": 1403,
-          "thoughtsTokens": 815,
+          "promptTokens": 574,
+          "completionTokens": 100,
+          "totalTokens": 1405,
+          "thoughtsTokens": 731,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11326,7 +11326,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
+          "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11348,13 +11348,13 @@
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/rack-focus.png",
         "contactSheetSha256": "24aafd845a8193c9f5452da2f82a06a3eac5d5994ebce7e778562e7ca6b8b1a3",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "e38aaeb23dafa48f0ef30a7ecce59db4a931cdb4b6874e1ca80bec7de9e2e30d",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "8616b18e8a679afd6f91e762395df858c0f8bda4d7d73fb719305fee54bd7302",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: subject is centered with visible margins, no image edges or black borders are present, 'Illustrative reconstruction' label is clearly visible, and all parameter-bound labels are complete at 90% | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: the treatment meets all criteria for framing, border avoidance, label disclosure, and label completeness.",
+        "verdict": "FAIL",
+        "passed": false,
+        "note": "shows: no discernible change in focal plane between the 10%, 50%, and 90% frames | checks: 1: PASS, 2: PASS, 3: FAIL, 4: PASS | verdict because: the rack-focus treatment fails to demonstrate any visible focus transition or motion across the sampled states, resulting in a static image rather than the intended treatment.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11366,7 +11366,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11375,16 +11375,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "3f376ece951d3a7b36f2d3b9961e83ba8f193b408f677e2d900f9728d50f8f97",
+          "promptSha256": "ee7b46b570334165a0e52e564d7f63b3a425b5dacd5e95f5d2635c756cd4831d",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 494,
-          "completionTokens": 99,
-          "totalTokens": 2115,
-          "thoughtsTokens": 1522,
+          "promptTokens": 572,
+          "completionTokens": 98,
+          "totalTokens": 2049,
+          "thoughtsTokens": 1379,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11425,7 +11425,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
+          "providerProjectKeyBucket": "bucket:adbb197461ad2f9f17ad6916",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11446,14 +11446,14 @@
         "treatmentId": "camera-dolly-zoom",
         "qaProfile": "catalog-still-camera-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/camera-dolly-zoom.png",
-        "contactSheetSha256": "255e5118e16da73a77d2849146b3520886310b9e92c2829499fba7c3fe4d907f",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "4c0bc0f94d49f135533f498963e062c0b05979d205bd46e6139b40371a0ebb8a",
+        "contactSheetSha256": "5fd7f38227807bfd08e7f348071620d3d81c8fd36b49993133d830211a97c9de",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "42e94439d87e4b1c28b44073cd745ed18b00dcea3b12cb58ee12e2c2a5e664ff",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "FAIL",
-        "passed": false,
-        "note": "shows: the top of the subject's head is clipped in the 90% frame | checks: 1 fail, 2 fail, 3 pass, 4 pass | verdict because: the subject does not stay in frame with a visible margin, resulting in head clipping at the 90% state.",
+        "verdict": "PASS",
+        "passed": true,
+        "note": "shows: subject remains centered with visible margins throughout the progression, background compression increases monotonically, the 'Illustrative reconstruction' label is clearly visible in all frames, and all text is legible and high contrast in the 90% column. | checks: 1. pass, 2. pass, 3. pass, 4. pass | verdict because: all visual and disclosure requirements are met.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11465,7 +11465,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11474,16 +11474,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "f9d5ad3f06cc63ca1125d8901ed206f3c7ce0833439146862e77e487cd68d44d",
+          "promptSha256": "3c6b11629d23446366122afc27ddb45ed5cb4e7c7ccdceca3dc7744c59dbcd13",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 497,
-          "completionTokens": 83,
-          "totalTokens": 1045,
-          "thoughtsTokens": 465,
+          "promptTokens": 575,
+          "completionTokens": 99,
+          "totalTokens": 1646,
+          "thoughtsTokens": 972,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11524,7 +11524,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
+          "providerProjectKeyBucket": "bucket:000eaa8b23b048bbd4d38f35",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11545,14 +11545,14 @@
         "treatmentId": "tracked-annotation",
         "qaProfile": "tracked-annotation-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/tracked-annotation.png",
-        "contactSheetSha256": "95ccd4a52d256bcc9e122eb577ce6e9485f293209e945634c5c195f2f63e9114",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "78979536ec8d9a937c7393a8a7b8e8bb40b3dacd1dd9dcd2f92b75efd2c0ecea",
+        "contactSheetSha256": "39ea591cd6faa13ae7356a909b87da423da0e92a7998b0c83ca60d2f745e271c",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "355b43d5dccfc4f75af9f568b390ea54c127d27695e2cb35c712b6ad11d98dc7",
         "retryCount": 0,
         "mayAccept": false,
-        "verdict": "PASS",
-        "passed": true,
-        "note": "shows: ring, bracket, label-follow, and spotlight geometry consistently hugging the pink subject; labels are anchored and readable across all frames (10%, 50%, 90%); spotlight effect correctly dims background | checks: 1 pass, 2 pass, 3 pass, 4 pass | verdict because: all geometric, labeling, and spotlight requirements are met with no visible ghosting or clipping.",
+        "verdict": "FAIL",
+        "passed": false,
+        "note": "shows: ring, bracket, and label-follow geometry hugging the subject; labels anchored and readable; spotlight variant features a thick cyan border but lacks visible area dimming | checks: 1 pass, 2 pass, 3 fail, 4 pass | verdict because: spotlight variant does not visibly dim the area outside the moving subject",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11564,7 +11564,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
+          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11573,16 +11573,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "8751e09bf9f378f4034481ec5743cbd5d016e416099b50198729777c443ffd73",
+          "promptSha256": "c02a07b3f74c7ea53c0d2a36856ee99497e72fb6fe61251cc1f5580e55b620d1",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 525,
-          "completionTokens": 102,
-          "totalTokens": 1713,
-          "thoughtsTokens": 1086,
+          "promptTokens": 603,
+          "completionTokens": 86,
+          "totalTokens": 4935,
+          "thoughtsTokens": 4246,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11623,7 +11623,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
+          "providerProjectKeyBucket": "bucket:8b6b650ae001b459865e027c",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11645,13 +11645,13 @@
         "qaProfile": "still-motion-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/still-motion.png",
         "contactSheetSha256": "c6ce64dcbcd41c1ed2194872c4c553282adc726bb8690228ab128c2310718168",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "4dd4b12f5e1eee3dc77644df7f0a5f280d2a9777cc1a89192ee51507d9c6433b",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "81933ed31101ea59e1ebf1846402f05478fd4e4c3db9d9515962c7f0b8d4a239",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: consistent subject containment across all motion types; parallax shows clear depth separation between the subject and the background elements; no edge reveal or source-border colors are visible in any frame. | checks: 1: PASS, 2: PASS, 3: PASS, 4: PASS | verdict because: the visual evidence in the 10%, 50%, and 90% columns satisfies all S27 semantic-frame requirements for the still-motion profile.",
+        "note": "shows: subject containment and edge coverage in push-in, pull-out, pan, and legacy-baseline; clear foreground/background separation in parallax; legible text in 90% column | checks: 1: pass, 2: pass, 3: pass, 4: pass | verdict because: all movement types maintain subject containment and edge coverage, and the parallax variant demonstrates visible separation of motion between the subject and background.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11672,16 +11672,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "d9a29f14b427429c73445f6e70b9691f0425dcef4020774ef37130e6192043f4",
+          "promptSha256": "05fe38e944264d4937c0c93b14320c5c3cc75e37278df021455e2c27873efbd2",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 501,
-          "completionTokens": 116,
-          "totalTokens": 1862,
-          "thoughtsTokens": 1245,
+          "promptTokens": 579,
+          "completionTokens": 108,
+          "totalTokens": 1993,
+          "thoughtsTokens": 1306,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11744,13 +11744,13 @@
         "qaProfile": "atmosphere-v1",
         "contactSheet": "../../../AppData/Local/Temp/wassupdoc-treatment-fixture-render/contact-sheets/atmosphere.png",
         "contactSheetSha256": "b90c3499cde481609e2e3c45619d403bd3b35e1e2b398869e8fb48aeab4c56c9",
-        "qaProfileSha256": "6373a677c5fa5167ea3735a22088e8fe3df02213b1dacca0e8aad5df4eeb150b",
-        "reviewInputSha256": "69bc9b25a588589bceec25d90ef8575eed765c59a57f50c105761fffe749c657",
+        "qaProfileSha256": "7afc21c3530752bbea825c9ec40fccddc0315054de059c0da96755275a2865af",
+        "reviewInputSha256": "49ebac5162ea0a0279eb7674530813a312a533b6af1d9c40930874856a251503",
         "retryCount": 0,
         "mayAccept": false,
         "verdict": "PASS",
         "passed": true,
-        "note": "shows: atmospheric haze is visible over the background media across all states (10%, 50%, 90%) but does not obscure or recolor the 'FIXTURE 2' text, the blue circle, or the UI chrome. | checks: 1: PASS, 2: PASS, 3: PASS | verdict because: The atmospheric effect is correctly layered behind the text and UI elements, maintaining full legibility and color integrity of the foreground elements.",
+        "note": "shows: atmosphere haze is visible over the background media but remains beneath the 'FIXTURE 2' text, the top-right caption, the teal circle, and the green chrome; text remains legible and untinted across all columns. | checks: 1 pass, 2 pass, 3 pass | verdict because: atmosphere effects are correctly layered and do not interfere with the legibility or color of text and UI elements.",
         "authoredBy": {
           "provider": "gemini",
           "model": "gemma-4-26b-a4b-it",
@@ -11762,7 +11762,7 @@
           "requestedModel": "gemma-4-26b-a4b-it",
           "actualResolvedProvider": "gemini",
           "actualResolvedModel": "gemma-4-26b-a4b-it",
-          "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "adapterContractVersion": "llm-client-v1",
           "qualificationFingerprint": null,
           "fallbackReason": null,
@@ -11771,16 +11771,16 @@
           "directBypassReason": null,
           "thinking": false,
           "inputTokenSource": "gemini-countTokens",
-          "promptSha256": "bf1038ee29e934ee226fe2e7eaef6b47ad71efab1a5fc49315742de1eae5005f",
+          "promptSha256": "f5a7ee5e16df2c2ea5b1cfa8fde4c40ae257d18828cb681a4b91a1dff76cbe1a",
           "requestId": "",
           "costUsd": 0,
           "priced": true
         },
         "usage": {
-          "promptTokens": 477,
-          "completionTokens": 115,
-          "totalTokens": 1376,
-          "thoughtsTokens": 784,
+          "promptTokens": 555,
+          "completionTokens": 97,
+          "totalTokens": 1369,
+          "thoughtsTokens": 717,
           "inputTokenSource": "gemini-countTokens"
         },
         "cacheHit": false,
@@ -11821,7 +11821,7 @@
           "candidateId": null,
           "artifactHash": null,
           "payloadArtifactHash": null,
-          "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
+          "providerProjectKeyBucket": "bucket:3ede7c24c61599b14515da75",
           "allowedProviderProjectKeyBuckets": [],
           "allowedProviderProjectKeyBucketsDigest": null,
           "providerMaxOutputTokens": 8192,
@@ -11864,25 +11864,25 @@
             "edgeRevealFraction": 0.1228099730458221
           },
           {
-            "lumaMean": 77.55978405403451,
-            "lumaVariance": 1913.3427011985125,
-            "backgroundDistance": 113.83157150206317,
+            "lumaMean": 77.54679410650415,
+            "lumaVariance": 1908.0883032240267,
+            "backgroundDistance": 113.88072016461342,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.1263477088948787
           },
           {
-            "lumaMean": 77.55715346761421,
-            "lumaVariance": 1913.3933369350627,
-            "backgroundDistance": 113.84159465021061,
+            "lumaMean": 77.54291426699793,
+            "lumaVariance": 1908.2322757508814,
+            "backgroundDistance": 113.88915380658887,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.1263477088948787
           }
         ],
-        "motionMad": 20.15817901234568,
+        "motionMad": 20.145619855967077,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.62123991369563,
+          43.578613648710835,
+          43.58334279518001
         ],
         "sourceBorder": [
           {
@@ -12106,32 +12106,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 76.72060180557261,
-            "lumaVariance": 1923.558033472489,
-            "backgroundDistance": 113.57979938271824,
+            "lumaMean": 76.72306175156069,
+            "lumaVariance": 1923.6802741408935,
+            "backgroundDistance": 113.58586162551602,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.12264150943396226
           },
           {
-            "lumaMean": 77.66380635341454,
-            "lumaVariance": 2087.8698094068573,
-            "backgroundDistance": 114.1433101851844,
+            "lumaMean": 77.64266726082332,
+            "lumaVariance": 2078.2708252482603,
+            "backgroundDistance": 114.17167438271775,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.1263477088948787
+            "edgeRevealFraction": 0.12651617250673855
           },
           {
-            "lumaMean": 77.66213910187113,
-            "lumaVariance": 2088.029037345498,
-            "backgroundDistance": 114.15325617283868,
+            "lumaMean": 77.64210147687221,
+            "lumaVariance": 2078.2547303270912,
+            "backgroundDistance": 114.18066615226493,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.1263477088948787
+            "edgeRevealFraction": 0.12651617250673855
           }
         ],
-        "motionMad": 19.840925925925927,
+        "motionMad": 19.84690329218107,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.207803099661106,
+          43.83120092279469,
+          43.85893560642899
         ],
         "sourceBorder": [
           {
@@ -12355,32 +12355,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 76.74574673150174,
-            "lumaVariance": 1919.0477492946302,
-            "backgroundDistance": 113.55485853909602,
+            "lumaMean": 76.73387752934234,
+            "lumaVariance": 1918.5880446017227,
+            "backgroundDistance": 113.5561728395053,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.12264150943396226
+            "edgeRevealFraction": 0.1228099730458221
           },
           {
-            "lumaMean": 78.34411495372606,
-            "lumaVariance": 2124.089957968425,
-            "backgroundDistance": 114.31138631687406,
+            "lumaMean": 78.31489212502244,
+            "lumaVariance": 2113.646235520436,
+            "backgroundDistance": 114.34187757201711,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.1263477088948787
+            "edgeRevealFraction": 0.12651617250673855
           },
           {
-            "lumaMean": 78.34364718520769,
-            "lumaVariance": 2124.2177601308977,
-            "backgroundDistance": 114.32358281893107,
+            "lumaMean": 78.3143341944667,
+            "lumaVariance": 2113.7745657778623,
+            "backgroundDistance": 114.35436213991865,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.1263477088948787
+            "edgeRevealFraction": 0.12651617250673855
           }
         ],
-        "motionMad": 20.226949588477368,
+        "motionMad": 20.19837448559671,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.14581197030519,
+          43.357927031606636,
+          43.3890120718355
         ],
         "sourceBorder": [
           {
@@ -12604,32 +12604,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 73.85193499538224,
-            "lumaVariance": 1354.365923129985,
-            "backgroundDistance": 112.2589840534919,
+            "lumaMean": 73.8610099151345,
+            "lumaVariance": 1353.9262473832312,
+            "backgroundDistance": 112.25522633744394,
             "subjectPixels": 0,
             "edgeRevealFraction": 0
           },
           {
-            "lumaMean": 73.8102854706894,
-            "lumaVariance": 1382.506846345547,
-            "backgroundDistance": 112.28351594649727,
+            "lumaMean": 73.83571500464079,
+            "lumaVariance": 1373.1519201536714,
+            "backgroundDistance": 112.32218621398594,
             "subjectPixels": 0,
             "edgeRevealFraction": 0
           },
           {
-            "lumaMean": 73.8102854706894,
-            "lumaVariance": 1382.506846345547,
-            "backgroundDistance": 112.28351594649727,
+            "lumaMean": 73.8357701003198,
+            "lumaVariance": 1373.1493850346133,
+            "backgroundDistance": 112.3221630658378,
             "subjectPixels": 0,
             "edgeRevealFraction": 0
           }
         ],
-        "motionMad": 0.7692335390946502,
+        "motionMad": 0.6367103909465021,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          45.81605657381683,
+          46.08188231968473,
+          46.08194504048221
         ],
         "sourceBorder": [
           {
@@ -12853,32 +12853,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 76.71678628397403,
-            "lumaVariance": 1926.7559637311304,
-            "backgroundDistance": 113.56398662551616,
+            "lumaMean": 76.71754827008749,
+            "lumaVariance": 1926.9745683296135,
+            "backgroundDistance": 113.56389403292076,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.12264150943396226
           },
           {
-            "lumaMean": 48.52939372370583,
-            "lumaVariance": 2187.5181365167837,
-            "backgroundDistance": 120.55957304529537,
+            "lumaMean": 48.56728954932353,
+            "lumaVariance": 2190.7169424014355,
+            "backgroundDistance": 120.59942386833887,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.9220013477088949
+            "edgeRevealFraction": 0.9231805929919138
           },
           {
-            "lumaMean": 48.528585365681074,
-            "lumaVariance": 2187.5128746173104,
-            "backgroundDistance": 120.55958847739447,
+            "lumaMean": 48.5668550246322,
+            "lumaVariance": 2190.7984694305123,
+            "backgroundDistance": 120.59954218109631,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.9220013477088949
+            "edgeRevealFraction": 0.9228436657681941
           }
         ],
-        "motionMad": 33.701918724279835,
+        "motionMad": 33.675987654320984,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.5310377373953,
+          43.334815781432695,
+          43.34244900703135
         ],
         "sourceBorder": [
           {
@@ -13102,32 +13102,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 43.48274416517025,
-            "lumaVariance": 1460.3661069773912,
-            "backgroundDistance": 120.48400205761308,
+            "lumaMean": 43.48365306023255,
+            "lumaVariance": 1460.5697695063257,
+            "backgroundDistance": 120.48396862139832,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 46.22137320528862,
-            "lumaVariance": 1759.6977745439758,
-            "backgroundDistance": 120.93399948559538,
+            "lumaMean": 46.22387329170821,
+            "lumaVariance": 1759.8993340901493,
+            "backgroundDistance": 120.93573816872349,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 74.60475248131269,
-            "lumaVariance": 4124.096261530884,
-            "backgroundDistance": 112.985120884795,
+            "lumaMean": 74.60715994427535,
+            "lumaVariance": 4124.154074672476,
+            "backgroundDistance": 112.98685442389021,
             "subjectPixels": 25808,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 29.132188786008232,
+        "motionMad": 29.135051440329217,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          44.62545205675749,
+          52.29058170209966,
+          49.37725794575486
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -13355,32 +13355,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 33.03883656795636,
-            "lumaVariance": 195.25826736210126,
-            "backgroundDistance": 118.55617798353931,
+            "lumaMean": 33.03885647536377,
+            "lumaVariance": 195.25928546397606,
+            "backgroundDistance": 118.55618827160518,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 33.7362035741296,
-            "lumaVariance": 275.79764879502994,
-            "backgroundDistance": 118.6187731481484,
+            "lumaMean": 33.73620250005553,
+            "lumaVariance": 275.7975809056239,
+            "backgroundDistance": 118.61879115226364,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 33.7362035741296,
-            "lumaVariance": 275.79764879502994,
-            "backgroundDistance": 118.6187731481484,
+            "lumaMean": 33.73620250005553,
+            "lumaVariance": 275.7975809056239,
+            "backgroundDistance": 118.61879115226364,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 0.641031378600823,
+        "motionMad": 0.6410030864197531,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          47.91109856043626,
+          47.08311979946974,
+          47.08311979946974
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -13637,32 +13637,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 34.24868392135397,
-            "lumaVariance": 362.76929213403463,
-            "backgroundDistance": 118.9228909465058,
+            "lumaMean": 34.24862606178608,
+            "lumaVariance": 362.75889374344604,
+            "backgroundDistance": 118.9228729423906,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 34.934066978453686,
-            "lumaVariance": 500.468039100991,
-            "backgroundDistance": 119.25404320987639,
+            "lumaMean": 34.934027841108005,
+            "lumaVariance": 500.4585155024469,
+            "backgroundDistance": 119.25402777777762,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 43.760966038626876,
-            "lumaVariance": 1580.6079073946348,
-            "backgroundDistance": 116.74110596708927,
+            "lumaMean": 43.760926901281195,
+            "lumaVariance": 1580.5990747096473,
+            "backgroundDistance": 116.7410905349905,
             "subjectPixels": 7781,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 8.927916666666667,
+        "motionMad": 8.927914094650205,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          47.78472945432027,
+          47.755698389187096,
+          46.65586135919795
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -13937,9 +13937,9 @@
         ],
         "motionMad": 33.44796810699589,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.240036903694836,
+          46.91469354946584,
+          46.28838157550448
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -14238,9 +14238,9 @@
         ],
         "motionMad": 22.140043724279835,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.56279837630357,
+          43.66226023740349,
+          43.94585980155087
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -14518,9 +14518,9 @@
         ],
         "motionMad": 20.21872685185185,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.54055148470248,
+          49.53348274626201,
+          49.19157995541517
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -14798,9 +14798,9 @@
         ],
         "motionMad": 17.47262088477366,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.56864883555653,
+          44.22760955045898,
+          44.23910629130755
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -15132,9 +15132,9 @@
         ],
         "motionMad": 15.978760288065844,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.48106706392939,
+          45.04736661390722,
+          45.05189971014473
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -15517,9 +15517,9 @@
         ],
         "motionMad": 15.82642232510288,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.43198444817184,
+          44.57492672293373,
+          44.57703051797441
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -15851,9 +15851,9 @@
         ],
         "motionMad": 15.024722222222222,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.54807859662637,
+          44.43903648396922,
+          44.43718934339848
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -16152,9 +16152,9 @@
         ],
         "motionMad": 12.906057098765432,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.687660387368545,
+          42.14615795160605,
+          42.17571381472094
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -16393,9 +16393,9 @@
         ],
         "motionMad": 9.867551440329217,
         "determinismPsnr": [
-          99,
-          57.92465905669991,
-          56.33052770320059
+          45.78188818137184,
+          43.16175970819455,
+          43.2051073195084
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -16659,32 +16659,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 79.28996546448333,
-            "lumaVariance": 1640.1226346448025,
-            "backgroundDistance": 107.21115997940569,
-            "subjectPixels": 7176,
-            "edgeRevealFraction": 0.08237870619946092
+            "lumaMean": 79.30775643825054,
+            "lumaVariance": 1651.1302817241585,
+            "backgroundDistance": 107.2085596707645,
+            "subjectPixels": 7178,
+            "edgeRevealFraction": 0.08254716981132075
           },
           {
-            "lumaMean": 82.14916504165308,
-            "lumaVariance": 1247.0412700199954,
-            "backgroundDistance": 109.15659979423633,
-            "subjectPixels": 210,
-            "edgeRevealFraction": 0.08204177897574123
+            "lumaMean": 82.18641742128207,
+            "lumaVariance": 1259.2623483756931,
+            "backgroundDistance": 109.18656121399113,
+            "subjectPixels": 211,
+            "edgeRevealFraction": 0.0818733153638814
           },
           {
-            "lumaMean": 82.15106344443085,
-            "lumaVariance": 1247.0665577228615,
-            "backgroundDistance": 109.15592335390711,
-            "subjectPixels": 210,
-            "edgeRevealFraction": 0.08204177897574123
+            "lumaMean": 82.18661674535615,
+            "lumaVariance": 1259.2797003240476,
+            "backgroundDistance": 109.18714248971123,
+            "subjectPixels": 211,
+            "edgeRevealFraction": 0.0818733153638814
           }
         ],
-        "motionMad": 16.893852880658436,
+        "motionMad": 16.93434927983539,
         "determinismPsnr": [
-          59.7468802841368,
-          60.23519233131434,
-          60.27307609102763
+          43.60811076061198,
+          43.81468029135198,
+          43.81373767832204
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -16900,32 +16900,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 52.014910387356295,
-            "lumaVariance": 361.5565747490777,
-            "backgroundDistance": 112.4564891975515,
+            "lumaMean": 52.01405923766489,
+            "lumaVariance": 361.63912275723607,
+            "backgroundDistance": 112.45735082306602,
             "subjectPixels": 238,
             "edgeRevealFraction": 0.29514824797843664
           },
           {
-            "lumaMean": 76.6594985972122,
-            "lumaVariance": 1063.899534379829,
-            "backgroundDistance": 104.73548868312723,
+            "lumaMean": 76.65627265739714,
+            "lumaVariance": 1063.8885696868053,
+            "backgroundDistance": 104.73544753086402,
             "subjectPixels": 1010,
             "edgeRevealFraction": 0.29514824797843664
           },
           {
-            "lumaMean": 76.74209095986393,
-            "lumaVariance": 1072.8432348655674,
-            "backgroundDistance": 104.72347222222183,
+            "lumaMean": 76.73921209257979,
+            "lumaVariance": 1072.822962816273,
+            "backgroundDistance": 104.7245318930031,
             "subjectPixels": 994,
             "edgeRevealFraction": 0.29514824797843664
           }
         ],
-        "motionMad": 27.398449074074072,
+        "motionMad": 27.397093621399176,
         "determinismPsnr": [
-          99,
-          58.526027320510536,
-          57.23515026777372
+          48.047310418095236,
+          43.356546408066656,
+          43.5180158682115
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -17189,32 +17189,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 43.89718075006194,
-            "lumaVariance": 1102.6453133265702,
-            "backgroundDistance": 118.48609053497351,
+            "lumaMean": 43.88452271302435,
+            "lumaVariance": 1101.2964613550714,
+            "backgroundDistance": 118.48662551439833,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 54.09514887048988,
-            "lumaVariance": 1024.8595568902733,
-            "backgroundDistance": 114.92658436219156,
+            "lumaMean": 51.846016154442495,
+            "lumaVariance": 916.5545987830347,
+            "backgroundDistance": 115.06213220162424,
             "subjectPixels": 0,
-            "edgeRevealFraction": 0.757243935309973
+            "edgeRevealFraction": 0.7574123989218329
           },
           {
-            "lumaMean": 53.29285986585442,
-            "lumaVariance": 989.8125305526448,
-            "backgroundDistance": 114.90978652265748,
+            "lumaMean": 42.8894358010116,
+            "lumaVariance": 270.26889554285634,
+            "backgroundDistance": 114.83904320984749,
             "subjectPixels": 14,
-            "edgeRevealFraction": 0.757243935309973
+            "edgeRevealFraction": 0.7575808625336927
           }
         ],
-        "motionMad": 23.83141718106996,
+        "motionMad": 16.12366769547325,
         "determinismPsnr": [
-          91.24053016169319,
-          91.24053016169319,
-          85.10712014431667
+          50.83550611505701,
+          50.074155653015964,
+          49.43835056061565
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -17466,32 +17466,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 32.40093848308165,
-            "lumaVariance": 165.11620497513982,
-            "backgroundDistance": 118.74117283950666,
-            "subjectPixels": 0,
+            "lumaMean": 32.408848543267396,
+            "lumaVariance": 166.60713397330485,
+            "backgroundDistance": 118.74191615226412,
+            "subjectPixels": 9,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 32.9174252840064,
-            "lumaVariance": 240.0631069358931,
-            "backgroundDistance": 118.58634259259328,
-            "subjectPixels": 628,
+            "lumaMean": 32.74132485190869,
+            "lumaVariance": 214.49030854025762,
+            "backgroundDistance": 118.63936728395245,
+            "subjectPixels": 416,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 33.193587271660036,
-            "lumaVariance": 278.8349503451915,
-            "backgroundDistance": 118.52777006172897,
-            "subjectPixels": 791,
+            "lumaMean": 33.18398139357507,
+            "lumaVariance": 276.7108351920798,
+            "backgroundDistance": 118.52443415638076,
+            "subjectPixels": 789,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 1.0122762345679013,
+        "motionMad": 0.9898173868312757,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          49.68314360053804,
+          54.04168090669869,
+          52.57280806864307
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -17707,32 +17707,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 36.273808909007265,
-            "lumaVariance": 670.3065938601916,
-            "backgroundDistance": 119.31699331275433,
+            "lumaMean": 36.274222196044306,
+            "lumaVariance": 670.2724140008936,
+            "backgroundDistance": 119.31840534979136,
             "subjectPixels": 0,
             "edgeRevealFraction": 0.9984838274932615
           },
           {
-            "lumaMean": 44.60097883492273,
-            "lumaVariance": 1701.0234398629093,
-            "backgroundDistance": 117.08033436213103,
-            "subjectPixels": 7166,
+            "lumaMean": 44.490755659008144,
+            "lumaVariance": 1670.134180819426,
+            "backgroundDistance": 117.0174074074039,
+            "subjectPixels": 7162,
             "edgeRevealFraction": 0.9984838274932615
           },
           {
-            "lumaMean": 51.69363924076519,
-            "lumaVariance": 2411.246218273028,
-            "backgroundDistance": 118.17792695472357,
-            "subjectPixels": 7167,
+            "lumaMean": 51.602808939847236,
+            "lumaVariance": 2386.7743555782436,
+            "backgroundDistance": 118.13177211932813,
+            "subjectPixels": 7168,
             "edgeRevealFraction": 0.9984838274932615
           }
         ],
-        "motionMad": 14.160069444444444,
+        "motionMad": 14.081237139917695,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          51.00315509647071,
+          48.78130144245614,
+          47.42673799000943
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -17972,32 +17972,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 32.47505272382354,
-            "lumaVariance": 172.19198516978568,
-            "backgroundDistance": 118.73056069959266,
+            "lumaMean": 32.476112725366725,
+            "lumaVariance": 172.2119625308082,
+            "backgroundDistance": 118.730640432103,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 32.48222681487292,
-            "lumaVariance": 174.18247088519627,
-            "backgroundDistance": 118.73289351852279,
+            "lumaMean": 32.482821174440815,
+            "lumaVariance": 174.06683995464604,
+            "backgroundDistance": 118.73260288066261,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 32.728804381230425,
-            "lumaVariance": 210.0172789233122,
-            "backgroundDistance": 118.68957561728745,
-            "subjectPixels": 25,
+            "lumaMean": 32.724192939872495,
+            "lumaVariance": 208.44087024085027,
+            "backgroundDistance": 118.68856224280209,
+            "subjectPixels": 22,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 0.2686445473251029,
+        "motionMad": 0.26342592592592595,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          49.63496033391952,
+          49.803481030902034,
+          49.379267675867965
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -18213,32 +18213,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 33.80404702009087,
-            "lumaVariance": 1370.5813846734002,
-            "backgroundDistance": 119.14010802469602,
+            "lumaMean": 33.80417303552304,
+            "lumaVariance": 1370.5760834594103,
+            "backgroundDistance": 119.13770061728864,
             "subjectPixels": 888,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 33.80499796144862,
-            "lumaVariance": 1370.8661941889218,
-            "backgroundDistance": 119.14508744856353,
+            "lumaMean": 33.80373018058626,
+            "lumaVariance": 1370.8408118117852,
+            "backgroundDistance": 119.14360339506563,
             "subjectPixels": 888,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 33.80499796144862,
-            "lumaVariance": 1370.8661941889218,
-            "backgroundDistance": 119.14508744856353,
+            "lumaMean": 33.80373018058626,
+            "lumaVariance": 1370.8408118117852,
+            "backgroundDistance": 119.14360339506563,
             "subjectPixels": 888,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 0.06363168724279836,
+        "motionMad": 0.0717824074074074,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          45.96936867314656,
+          46.38728417592355,
+          46.38728417592355
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -18649,52 +18649,52 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 60.06533439046541,
-            "lumaVariance": 654.511422496719,
-            "backgroundDistance": 110.80117283949062,
-            "subjectPixels": 305,
+            "lumaMean": 59.739956564847105,
+            "lumaVariance": 612.966499989743,
+            "backgroundDistance": 110.83553240739028,
+            "subjectPixels": 308,
             "edgeRevealFraction": 0
           },
           {
-            "lumaMean": 61.11824416205474,
-            "lumaVariance": 881.6972628423076,
-            "backgroundDistance": 110.70411265432219,
-            "subjectPixels": 468,
+            "lumaMean": 61.118484032425165,
+            "lumaVariance": 882.3595424341644,
+            "backgroundDistance": 110.70768775720126,
+            "subjectPixels": 465,
             "edgeRevealFraction": 0
           },
           {
-            "lumaMean": 60.00700171143686,
-            "lumaVariance": 713.2705070736871,
-            "backgroundDistance": 110.28591306583846,
-            "subjectPixels": 628,
+            "lumaMean": 60.006641334893494,
+            "lumaVariance": 712.8073285823821,
+            "backgroundDistance": 110.28995884773447,
+            "subjectPixels": 631,
             "edgeRevealFraction": 0
           }
         ],
-        "motionMad": 8.261813271604938,
+        "motionMad": 7.965552983539094,
         "determinismPsnr": [
-          31.385070465858686,
-          48.35292091245405,
-          49.97240006127765
+          45.68663874538082,
+          44.13151714939168,
+          44.711199630079605
         ],
         "sourceBorder": [],
         "mapPalette": [
           {
-            "land": 58991,
-            "water": 58857,
-            "roads": 1063,
-            "regionFill": 288
+            "land": 58938,
+            "water": 58824,
+            "roads": 1052,
+            "regionFill": 294
           },
           {
-            "land": 58869,
-            "water": 53221,
+            "land": 58910,
+            "water": 53163,
             "roads": 1282,
-            "regionFill": 760
+            "regionFill": 768
           },
           {
-            "land": 62444,
-            "water": 55590,
+            "land": 62644,
+            "water": 55725,
             "roads": 940,
-            "regionFill": 646
+            "regionFill": 657
           }
         ],
         "routePixels": [],
@@ -18709,7 +18709,7 @@
         "notBlank": true,
         "motionPresent": true,
         "webglDrew": true,
-        "deterministic": false,
+        "deterministic": true,
         "noEdgeReveal": true,
         "subjectInFrame": true,
         "sourceCoverFit": true,
@@ -18726,7 +18726,7 @@
         "lineConnected": true,
         "domEvidence": true
       },
-      "passed": false,
+      "passed": true,
       "dom": {
         "treatmentId": "map-locator",
         "variant": "default",
@@ -19196,9 +19196,9 @@
         ],
         "motionMad": 2.7343595679012345,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          44.23025679456082,
+          44.64602720832951,
+          44.3258390920461
         ],
         "sourceBorder": [],
         "mapPalette": [
@@ -19961,9 +19961,9 @@
         ],
         "motionMad": 9.887170781893005,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          45.411336364604146,
+          44.36875744452618,
+          44.148665470467506
         ],
         "sourceBorder": [],
         "mapPalette": [
@@ -20572,9 +20572,9 @@
         ],
         "motionMad": 2.5222427983539095,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          48.083853357466424,
+          46.93153424684895,
+          46.263793138220535
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -20925,9 +20925,9 @@
         ],
         "motionMad": 3.3459130658436216,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.68977235456923,
+          47.37836694478101,
+          47.411737421180916
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -21179,9 +21179,9 @@
         ],
         "motionMad": 3.2350180041152266,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.05516219288616,
+          47.28996214929866,
+          47.1236509713189
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -21433,9 +21433,9 @@
         ],
         "motionMad": 2.259341563786008,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          45.227279468542676,
+          46.683572437824985,
+          45.5935954856955
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -21720,9 +21720,9 @@
         ],
         "motionMad": 2.1809670781893002,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.511795254251595,
+          45.38921323294626,
+          45.43205439278801
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -21974,9 +21974,9 @@
         ],
         "motionMad": 34.01120627572016,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          39.70526814965769,
+          39.588560327070866,
+          39.68310367690393
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -22191,9 +22191,9 @@
         ],
         "motionMad": 34.10358281893004,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          39.69359224553046,
+          39.516996240383165,
+          39.719375869586756
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -22408,9 +22408,9 @@
         ],
         "motionMad": 34.09812242798354,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          40.03202803646083,
+          39.68821049217331,
+          39.4140054157508
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -22625,9 +22625,9 @@
         ],
         "motionMad": 33.39314043209877,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          40.17124572002341,
+          39.85756801299197,
+          39.93159005277547
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -22830,9 +22830,9 @@
         ],
         "motionMad": 33.31790380658436,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          40.381333236537536,
+          39.80667226122235,
+          39.697608907353676
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -23035,9 +23035,9 @@
         ],
         "motionMad": 3.3285725308641974,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          42.999364350547296,
+          43.382748789737875,
+          42.318054702914395
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -23229,32 +23229,32 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 63.68110031327603,
-            "lumaVariance": 2619.857976093562,
-            "backgroundDistance": 107.56920010288098,
-            "subjectPixels": 4279,
-            "edgeRevealFraction": 0.2692048517520216
+            "lumaMean": 64.52239395370852,
+            "lumaVariance": 2730.672042312755,
+            "backgroundDistance": 109.52777006172549,
+            "subjectPixels": 4230,
+            "edgeRevealFraction": 0.2685309973045822
           },
           {
-            "lumaMean": 64.84732974228864,
-            "lumaVariance": 2359.9229807250754,
-            "backgroundDistance": 106.62770576131781,
-            "subjectPixels": 5468,
-            "edgeRevealFraction": 0.3274932614555256
+            "lumaMean": 62.78545154938684,
+            "lumaVariance": 2505.7697812823967,
+            "backgroundDistance": 107.4818209876524,
+            "subjectPixels": 4700,
+            "edgeRevealFraction": 0.3140161725067385
           },
           {
-            "lumaMean": 68.42782893827335,
-            "lumaVariance": 2324.186612327326,
-            "backgroundDistance": 105.56592078189544,
-            "subjectPixels": 6699,
-            "edgeRevealFraction": 0.17267520215633422
+            "lumaMean": 63.477495756175514,
+            "lumaVariance": 2402.360733850374,
+            "backgroundDistance": 107.13467592592414,
+            "subjectPixels": 5223,
+            "edgeRevealFraction": 0.2944743935309973
           }
         ],
-        "motionMad": 38.68028034979424,
+        "motionMad": 31.193433641975307,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          40.69414565016891,
+          40.258052442958586,
+          40.31534407317789
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -23446,57 +23446,57 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 32.881382560168916,
-            "lumaVariance": 353.1383063514592,
-            "backgroundDistance": 104.4232947529159,
+            "lumaMean": 32.88163367745274,
+            "lumaVariance": 353.29157723306423,
+            "backgroundDistance": 104.42501028789539,
             "subjectPixels": 0,
             "edgeRevealFraction": 0
           },
           {
-            "lumaMean": 26.974756868784922,
-            "lumaVariance": 430.151991333481,
-            "backgroundDistance": 116.23325360082518,
+            "lumaMean": 26.97622792897014,
+            "lumaVariance": 430.2998594958966,
+            "backgroundDistance": 116.2327726337473,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           },
           {
-            "lumaMean": 26.97878476230338,
-            "lumaVariance": 430.19797189217076,
-            "backgroundDistance": 116.2342926954756,
+            "lumaMean": 26.978381373414518,
+            "lumaVariance": 430.244017135821,
+            "backgroundDistance": 116.23367798354148,
             "subjectPixels": 0,
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 20.579326131687242,
+        "motionMad": 20.57756172839506,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          44.920803197075315,
+          43.90379847027183,
+          44.65040556106458
         ],
         "sourceBorder": [],
         "mapPalette": [],
         "routePixels": [],
         "overlayAlignment": [
           {
-            "subjectPixels": 4398,
+            "subjectPixels": 4351,
             "subjectBbox": {
               "x": 54,
               "y": 100,
               "w": 68,
               "h": 68
             },
-            "overlayNearSubject": 218,
+            "overlayNearSubject": 216,
             "aligned": true
           },
           {
-            "subjectPixels": 4283,
+            "subjectPixels": 4284,
             "subjectBbox": {
               "x": 162,
               "y": 101,
-              "w": 67,
+              "w": 68,
               "h": 67
             },
-            "overlayNearSubject": 230,
+            "overlayNearSubject": 231,
             "aligned": true
           },
           {
@@ -23507,7 +23507,7 @@
               "w": 68,
               "h": 67
             },
-            "overlayNearSubject": 228,
+            "overlayNearSubject": 230,
             "aligned": true
           }
         ],
@@ -23547,9 +23547,9 @@
         "globeMarkerPixels": [],
         "lineConnectivity": null,
         "outsideSubjectLuma": [
-          29.534575464672628,
-          23.360217413918164,
-          23.353358365779016
+          29.534415320328094,
+          23.353576835564603,
+          23.353932724128637
         ]
       },
       "checks": {
@@ -23729,9 +23729,9 @@
       "metrics": {
         "visual": [
           {
-            "lumaMean": 32.774614163563776,
-            "lumaVariance": 338.4780779796037,
-            "backgroundDistance": 104.32760545250507,
+            "lumaMean": 32.774587188255126,
+            "lumaVariance": 338.46843628273143,
+            "backgroundDistance": 104.32852880641452,
             "subjectPixels": 0,
             "edgeRevealFraction": 0
           },
@@ -23750,11 +23750,11 @@
             "edgeRevealFraction": 1
           }
         ],
-        "motionMad": 20.47622942386831,
+        "motionMad": 20.475697016460906,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          44.10740683996849,
+          43.58270776372712,
+          43.865218277619455
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -23830,7 +23830,7 @@
         "globeMarkerPixels": [],
         "lineConnectivity": null,
         "outsideSubjectLuma": [
-          29.572454340476252,
+          29.57242592672126,
           23.39806182787908,
           23.39887442041149
         ]
@@ -24035,9 +24035,9 @@
         ],
         "motionMad": 21.02988683127572,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          43.89635999120852,
+          43.79266095567293,
+          49.53829913308897
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -24318,9 +24318,9 @@
         ],
         "motionMad": 19.70850051440329,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          46.738347099693286,
+          42.63867315238049,
+          42.78480776576937
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -24587,9 +24587,9 @@
         ],
         "motionMad": 21.63789609053498,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          38.988476945620405,
+          40.69129459160476,
+          41.26651684903662
         ],
         "sourceBorder": [
           {
@@ -24823,9 +24823,9 @@
         ],
         "motionMad": 21.562790637860083,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          39.7239226042177,
+          41.28418745112319,
+          41.35999614437813
         ],
         "sourceBorder": [
           {
@@ -25059,9 +25059,9 @@
         ],
         "motionMad": 25.023734567901233,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          39.560133912141346,
+          41.93642128497633,
+          41.7445066550345
         ],
         "sourceBorder": [
           {
@@ -25300,9 +25300,9 @@
         ],
         "motionMad": 31.2601774691358,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          38.584588531413964,
+          39.750628641219414,
+          40.553719933520014
         ],
         "sourceBorder": [
           {
@@ -25583,9 +25583,9 @@
         ],
         "motionMad": 14.52991255144033,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          41.48178793757582,
+          41.70368336400696,
+          41.745371825167155
         ],
         "sourceBorder": [
           {
@@ -25819,9 +25819,9 @@
         ],
         "motionMad": 2.8000617283950615,
         "determinismPsnr": [
-          99,
-          99,
-          99
+          39.00656960624167,
+          40.452239199607206,
+          40.48345312974462
         ],
         "sourceBorder": [],
         "mapPalette": [],
@@ -26129,32 +26129,6 @@
       }
     },
     {
-      "treatmentId": "map-locator",
-      "variant": "default",
-      "kind": "pixel-or-dom",
-      "checks": {
-        "notBlank": true,
-        "motionPresent": true,
-        "webglDrew": true,
-        "deterministic": false,
-        "noEdgeReveal": true,
-        "subjectInFrame": true,
-        "sourceCoverFit": true,
-        "basemapFeatures": true,
-        "mapExtractNoSeam": true,
-        "routeGrows": true,
-        "trackedNoGhosts": true,
-        "globeEndpointMarkerPixels": true,
-        "choroplethFill": true,
-        "overlayAligned": true,
-        "objectMargin": true,
-        "neutralObjectGrade": true,
-        "revealGrows": true,
-        "lineConnected": true,
-        "domEvidence": true
-      }
-    },
-    {
       "treatmentId": "map-choropleth",
       "variant": "default",
       "kind": "pixel-or-dom",
@@ -26185,35 +26159,63 @@
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: 'callout / arrow' shows a label connected by an arrow; 'callout / highlight', 'callout / underline', 'callout / circle', and 'callout / dim-surround' show the 'Named detail' label floating in the background | checks: check 1 passes, check 2 passes, check 3 fails, check 4 passes | verdict because: the 'Named detail' labels in the highlight, underline, circle, and dim-surround rows are not visibly connected to the cyan circular subject and instead reside in the empty background, failing check 3."
+      "reason": "shows: callout / arrow displays a horizontal line at the bottom of the frame instead of an arrow pointing to the subject | checks: check 1 fails for callout / arrow | verdict because: the callout element in the 'callout / arrow' row is not anchored to the intended target region (the cyan circle)."
     },
     {
       "treatmentId": "comparison",
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: comparison/before-after 50% and 90% columns are missing the 'FIXTURE 1' header seen in the 10% column | checks: check 1 fails (incomplete items in 90% column) | verdict because: the comparison/before-after frame is incomplete in its 90% final state as it lacks the 'FIXTURE 1' header, whereas the 'FIXTURE 2' header is visible."
+      "reason": "shows: comparison / before-after 10% column contains malformed, overlapping text 'SAMPLE 1FIXTURE 1' | checks: check 2 fails (malformed glyphs in 10% column) | verdict because: the 10% column of the 'before-after' treatment contains garbled text due to overlapping 'SAMPLE 1' and 'FIXTURE 1' labels."
+    },
+    {
+      "treatmentId": "diagram",
+      "kind": "s27",
+      "verdict": "FAIL",
+      "errorClass": null,
+      "reason": "shows: depth-scale 50% has the 'Sunlit' label clipped at the top of the frame | checks: depth-scale 50% fails clipping check | verdict because: the 'Sunlit' label in the 50% column of the depth-scale diagram is clipped by the top boundary of the frame."
+    },
+    {
+      "treatmentId": "map-locator",
+      "kind": "s27",
+      "verdict": "FAIL",
+      "errorClass": null,
+      "reason": "shows: visible map attribution, correct 'Cape Town' label, rendered road/land/water features, and legible final-state text | checks: 1:pass, 2:pass, 3:pass, 4:fail, 5:pass, 7:pass, 8:pass | verdict because: check 4 fails because there is no yellow route line growing through the animation; the visible road network is white and is already present in the 10% frame."
+    },
+    {
+      "treatmentId": "map-route",
+      "kind": "s27",
+      "verdict": "FAIL",
+      "errorClass": null,
+      "reason": "shows: route line growing from 10% to 90%, clear map features (roads, land, water), and readable labels | checks: 1, 2, 3, 4 pass; 8 fails | verdict because: the route line fails the 16px clearance requirement (Check 8) as it touches/intersects the label boxes for 'Atlantic edge' and 'Cape Flats'."
     },
     {
       "treatmentId": "map-choropleth",
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: a map with road networks and a legend that populates from 10% to 50% with values for South Africa, Zimbabwe, Namibia, and Lesotho | checks: 1:PASS, 2:PASS, 3:PASS, 4:N/A, 5:PASS, 6:FAIL, 7:N/A, 8:N/A | verdict because: the choropleth shading is not visible on the map; the country regions are not filled with the distinct colors indicated in the fixture measure legend."
+      "reason": "shows: map with road networks and landmass; legend with values for South Africa, Zimbabwe, Namibia, and Lesotho in the 50% and 90% frames; checks: 1 pass, 2 pass, 3 pass, 4 n/a, 5 pass, 6 fail, 7 pass, 8 n/a | verdict because: the choropleth shading is missing; the landmass is rendered in a single uniform dark color rather than being shaded with the distinct region-fill colors indicated in the legend."
     },
     {
       "treatmentId": "object-3d",
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: turntable rotation, reveal progression, vertex callout, and human scale reference | checks: 1:pass, 2:pass, 3:pass, 4:pass, 5:fail | verdict because: the Vertex callout label is undersized and fails the minimum 28px legibility requirement."
+      "reason": "shows: scale indicator is clipped at the bottom of the frame in 'scale' 50% and 90% columns | checks: check 1 passes, check 2 fails, check 3 passes, check 4 passes, check 5 passes | verdict because: the scale indicator in the scale treatment is clipped at the bottom of the frame in the 50% and 90% columns, violating check 2."
     },
     {
-      "treatmentId": "camera-dolly-zoom",
+      "treatmentId": "rack-focus",
       "kind": "s27",
       "verdict": "FAIL",
       "errorClass": null,
-      "reason": "shows: the top of the subject's head is clipped in the 90% frame | checks: 1 fail, 2 fail, 3 pass, 4 pass | verdict because: the subject does not stay in frame with a visible margin, resulting in head clipping at the 90% state."
+      "reason": "shows: no discernible change in focal plane between the 10%, 50%, and 90% frames | checks: 1: PASS, 2: PASS, 3: FAIL, 4: PASS | verdict because: the rack-focus treatment fails to demonstrate any visible focus transition or motion across the sampled states, resulting in a static image rather than the intended treatment."
+    },
+    {
+      "treatmentId": "tracked-annotation",
+      "kind": "s27",
+      "verdict": "FAIL",
+      "errorClass": null,
+      "reason": "shows: ring, bracket, and label-follow geometry hugging the subject; labels anchored and readable; spotlight variant features a thick cyan border but lacks visible area dimming | checks: 1 pass, 2 pass, 3 fail, 4 pass | verdict because: spotlight variant does not visibly dim the area outside the moving subject"
     }
   ]
 }
