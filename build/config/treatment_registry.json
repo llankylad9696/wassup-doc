@@ -1857,7 +1857,7 @@
       "qaProfile": "globe-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
         "99952d9a126a1cd12056555ebf09b3b3836cb5272aed8c0b09d8ecee9742f360"
@@ -1998,7 +1998,7 @@
       "qaProfile": "tracked-annotation-v1",
       "costClass": "medium",
       "hardwareClass": "cpu",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
         "aceb5c5071e14616a54f2a2825040d29dea2a7a71adc3cefe2c39bcc38134c18"
@@ -2013,7 +2013,11 @@
           "manifestHash": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
         }
       ],
-      "fallbackTreatmentIds": []
+      "fallbackTreatmentIds": [],
+      "hold": {
+        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
+        "since": "2026-09-23"
+      }
     },
     {
       "id": "object-3d",
@@ -2246,7 +2250,7 @@
       "qaProfile": "object-3d-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-medium",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
         "e1eac2aaee051cf2caf47768ac856e7a71428e95585228a0ed3359b9e8d86d5e"
@@ -2264,7 +2268,11 @@
           "manifestHash": "e11352958215bd2ac0bed18598185cd53a3ad4c33e5e50623bf635ed63a863f1"
         }
       ],
-      "fallbackTreatmentIds": []
+      "fallbackTreatmentIds": [],
+      "hold": {
+        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
+        "since": "2026-09-23"
+      }
     },
     {
       "id": "hw-arrow",
@@ -2383,7 +2391,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2523,7 +2531,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2663,7 +2671,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2819,7 +2827,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2959,7 +2967,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3115,7 +3123,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3255,7 +3263,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3395,7 +3403,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3569,7 +3577,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -3743,7 +3751,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -3917,7 +3925,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4088,7 +4096,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4259,7 +4267,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4434,7 +4442,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4613,7 +4621,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4799,7 +4807,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -4986,7 +4994,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5173,7 +5181,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5364,7 +5372,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5550,7 +5558,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5741,7 +5749,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5922,7 +5930,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6164,7 +6172,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6406,7 +6414,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6723,7 +6731,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -7183,7 +7191,7 @@
       "qaProfile": "catalog-document-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 40,
@@ -7328,7 +7336,7 @@
       "qaProfile": "catalog-document-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 40,
@@ -7431,7 +7439,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7534,7 +7542,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7637,7 +7645,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7799,7 +7807,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7943,7 +7951,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8208,7 +8216,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8333,7 +8341,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8458,7 +8466,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8583,7 +8591,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8708,7 +8716,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8881,7 +8889,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9052,7 +9060,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9225,7 +9233,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9397,7 +9405,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9568,7 +9576,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9743,7 +9751,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
