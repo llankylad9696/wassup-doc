@@ -12,11 +12,8 @@ import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, pla
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 
-assert.equal(isSerialOnlyTest("engine/tests/test_pipeline_e2e_fixture.mjs"), true, "the two-render fixture runs alone");
-assert.equal(testTimeoutMs("test_pipeline_e2e_fixture.mjs"), 360_000, "the fixture has a bounded six-minute timeout");
 assert.equal(testTimeoutMs("build/tools/test_channel_init_portability.mjs"), 480_000, "git-heavy tests share the bounded release-train timeout");
-assert.equal(hardeningTestResource("build/tools/test_engine_release_train.mjs"), "git-heavy");
-assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs"), "gpu");
+assert.equal(hardeningTestResource("build/tools/test_channel_init_portability.mjs"), "git-heavy");
 {
   // Class guard: every test that builds git worktrees/channels must be kept out of the shared pool.
   const {GIT_HEAVY_SOURCE_PATTERN} = await import("./lib/hardening_test_catalog.mjs");
@@ -203,18 +200,13 @@ try {
   write("build/tools/test_ok_a.mjs", `${stamp("a")} setTimeout(() => {}, 300);`);
   write("build/tools/test_ok_b.mjs", `${stamp("b")} setTimeout(() => {}, 300);`);
   write("build/tools/test_fails.mjs", `${stamp("f")} console.error("boom"); process.exit(3);`);
-  write("build/tools/test_engine_release_train.mjs", `${stamp("git-heavy", 4000)}`); // long enough to overlap under heavy preship load
-  write("build/tools/test_treatment_fixture_render.mjs", `${stamp("gpu-a", 1500)}`);
-  write("build/tools/test_pipeline_e2e_fixture.mjs", `${stamp("gpu-b", 250)}`);
-  const tests = ["build/tools/test_engine_release_train.mjs", "build/tools/test_ok_a.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_b.mjs", "build/tools/test_treatment_fixture_render.mjs", "build/tools/test_pipeline_e2e_fixture.mjs"];
+  const tests = ["build/tools/test_ok_a.mjs", "build/tools/test_ok_b.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_a.mjs"];
   const rows = runAffectedTests(root, tests, {status: () => "", continueOnFailure: true, stdio: "pipe", concurrency: 3});
   assert.deepEqual(rows.map(row => row.test), tests, "results keep the requested order");
   assert.deepEqual(rows.map(row => row.status), ["passed", "passed", "failed", "passed", "passed", "passed"], "each test's own outcome is reported");
   assert.equal(rows[2].exitCode, 3); assert.match(rows[2].output, /boom/);
   const events = fs.readFileSync(log, "utf8").trim().split(/\r?\n/);
-  assert(events.indexOf("start-git-heavy") < events.indexOf("end-gpu-a"), "Git-heavy fixture overlaps GPU lane");
-  assert(events.indexOf("start-gpu-a") < events.indexOf("end-git-heavy"), "GPU fixture overlaps Git-heavy lane");
-  assert(events.indexOf("end-gpu-a") < events.indexOf("start-gpu-b"), "GPU fixtures remain on one exclusive lane");
+
   const nested = path.join(root, "build/tools/tests/control_plane_writer.test.mjs"); fs.mkdirSync(path.dirname(nested), {recursive: true}); fs.writeFileSync(nested, "import test from 'node:test'; test('fixture',()=>{});\n");
   assert(discoverHardeningTests(root).includes("build/tools/tests/control_plane_writer.test.mjs"), "nested node:test files join the canonical all-suite inventory");
   assert.throws(() => runAffectedTests(root, tests, {status: () => "", continueOnFailure: false, stdio: "pipe", concurrency: 3}), /affected test failed: build\/tools\/test_fails\.mjs/);

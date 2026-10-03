@@ -1,78 +1,375 @@
 {
   "schemaVersion": 1,
   "mappings": [
-    {"path":"build/tools/migrate_gate_evidence.mjs","tests":["build/tools/test_gate_evidence.mjs"]},
-    {"path":"build/tools/test_gate_evidence.mjs","tests":["build/tools/test_gate_evidence.mjs"]},
-    {"path":"build/tools/lib/coalesced_checkpoint_writer.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/lib/media_pool_adapter.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/test_expectation_provenance.mjs","tests":["build/tools/test_expectation_provenance.mjs"]},
-    {"path":"build/tools/test_resume_anytime.mjs","tests":["build/tools/test_resume_anytime.mjs"]},
-    {"path":"build/tools/lib/visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs","build/tools/test_expectation_provenance.mjs"]},
-    {"path":"build/tools/test_visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/lib/sourcing_policy.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_fetch_history_media_identity.mjs","build/tools/test_undefined_identifiers.mjs","build/tools/test_pool_slice_stream.mjs","build/tools/tests/astra_recovery_policy.test.mjs"]},
-    {"path":"build/tools/lib/pool_slice_stream.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/pool_slice_review.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/test_pool_slice_stream.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/author_stock_shortlist.mjs","tests":["build/tools/test_media_role_policy.mjs"]},
-    {"path":"build/tools/lib/miss_shortlist_contract.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs"]},
-    {"path":"build/tools/test_miss_shortlist_contract.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs"]},
-    {"path":"build/tools/test_terminal_review_recovery.mjs","tests":["build/tools/test_terminal_review_recovery.mjs"]},
-    {"path":"build/tools/author_media_shortlist.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs","build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/author_stock_shortlist.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs"]},
-    {"path":"build/tools/verify_media_review.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_zero_touch_delivery.mjs","build/tools/test_rule_registry.mjs"]},
-    {"path":"build/tools/resolve_review_gaps.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs","build/tools/test_treatment_ladder_identity.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_terminal_review_recovery.mjs","build/tools/test_p_supervisor.mjs"]},
-    {"path":"build/tools/lib/candidate_eligibility.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_sourcing_policy.mjs"]},
-    {"path":"build/tools/lib/provider_clients.mjs","tests":["build/tools/test_lexical_relevance.mjs","build/tools/test_channel_portability.mjs"]},
-    {"path":"build/tools/lib/pool_index.mjs","tests":["engine/tests/pool_index_shortlist.test.mjs"]},
-    {"path":"engine/stages/S13/media-shortlist/shortlist_stage.mjs","tests":["engine/tests/pool_index_shortlist.test.mjs","engine/tests/test_w07_c_media_planning.mjs"]},
-    {"path":"build/tools/lib/selection_graph.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/llm_review_media.mjs","tests":["build/tools/test_media_role_policy.mjs","engine/tests/test_s15_review_resume.mjs","build/tools/test_visual_fill_priority.mjs","build/tools/test_pool_slice_stream.mjs"]},
-    {"path":"build/tools/media_census.mjs","tests":["build/tools/test_visual_fill_priority.mjs","build/tools/test_rule_registry.mjs"]},
-    {"path":"build/tools/lib/treatment_planner.mjs","tests":["build/tools/test_treatment_planner.mjs","build/tools/test_visual_fill_priority.mjs","build/tools/test_expectation_provenance.mjs"]},
-    {"path":"build/tools/lib/scene_router.mjs","tests":["build/tools/test_scene_router.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"engine/stages/S15/media-review/media_review_stage.mjs","tests":["engine/tests/test_mappers_s10_s16.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"engine/stages/S16/apply-selections/apply_selections_stage.mjs","tests":["engine/tests/test_w07_c_media_planning.mjs"]},
-    {"path":"engine/stages/S18/media-census/media_census_stage.mjs","tests":["engine/tests/test_w07_c_media_planning.mjs","engine/tests/test_w247_s17_s22_scale.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"engine/tests/test_w247_s17_s22_scale.mjs","tests":["engine/tests/test_w247_s17_s22_scale.mjs"]},
-    {"path":"build/tools/author_storyboard_draft.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_treatment_planner.mjs"]},
-    {"path":"build/tools/lib/media_role_policy.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_expectation_provenance.mjs"]},
-    {"path":"build/tools/lib/reviewed_still_asset.mjs","tests":["build/tools/test_media_role_policy.mjs"]},
-    {"path":"build/tools/lib/review.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_resume_anytime.mjs"]},
-    {"path":"build/tools/author_media_plan_generic_impl.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_s06_authoring.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/tools/llm_review_media.mjs","tests":["build/tools/test_media_role_policy.mjs","engine/tests/test_s15_review_resume.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/tools/verify_media_review.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_zero_touch_delivery.mjs","build/tools/test_rule_registry.mjs"]},
-    {"path":"build/tools/resolve_review_gaps.mjs","tests":["build/tools/test_treatment_ladder_identity.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_terminal_review_recovery.mjs","build/tools/test_p_supervisor.mjs"]},
-    {"path":"build/tools/lib/treatment_ladder_vocabulary.mjs","tests":["build/tools/test_treatment_ladder_identity.mjs","build/tools/test_terminal_review_recovery.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/lib/treatment_ladder_identity.mjs","tests":["build/tools/test_treatment_ladder_identity.mjs","build/tools/test_terminal_review_recovery.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/lib/work_orders.mjs","tests":["build/tools/test_work_orders.mjs","build/tools/test_p_supervisor.mjs"]},
-    {"path":"build/tools/shadow_s15.mjs","tests":["build/tools/test_treatment_ladder_identity.mjs","build/tools/test_terminal_review_recovery.mjs"]},
-    {"path":"build/tools/lib/autopilot_supervisor.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_p_supervisor.mjs","engine/tests/test_s15_review_resume.mjs","build/tools/test_expectation_provenance.mjs"]},
-    {"path":"build/tools/lib/evidence_card.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_evidence_card.mjs"]},
-    {"path":"build/tools/author_storyboard_draft.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/tools/compile_storyboard.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/gen.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_treatment_fixture_render.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/config/media_review_policy.json","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_review_scoring.mjs","build/tools/test_rule_registry.mjs","build/tools/test_architecture_regressions.mjs","build/tools/test_resume_anytime.mjs","build/tools/test_expectation_provenance.mjs"]},
     {
-      "path": ".gitignore",
+      "path": "build/tools/migrate_gate_evidence.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_gate_evidence.mjs"
       ]
     },
     {
-      "path": ".gitattributes",
+      "path": "build/tools/test_gate_evidence.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_gate_evidence.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/coalesced_checkpoint_writer.mjs",
+      "tests": [
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/media_pool_adapter.mjs",
+      "tests": [
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    null,
+    {
+      "path": "build/tools/test_resume_anytime.mjs",
+      "tests": [
+        "build/tools/test_resume_anytime.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/visual_fill_priority.mjs",
+      "tests": [
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_visual_fill_priority.mjs",
+      "tests": [
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sourcing_policy.mjs",
+      "tests": [
+        "build/tools/test_sourcing_policy.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fetch_history_media.mjs",
+      "tests": [
+        "build/tools/test_sourcing_policy.mjs",
+        "build/tools/test_fetch_history_media_identity.mjs",
+        "build/tools/test_undefined_identifiers.mjs",
+        "build/tools/test_pool_slice_stream.mjs",
+        "build/tools/tests/astra_recovery_policy.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/pool_slice_stream.mjs",
+      "tests": [
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/pool_slice_review.mjs",
+      "tests": [
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_pool_slice_stream.mjs",
+      "tests": [
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_stock_shortlist.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/miss_shortlist_contract.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_miss_shortlist_contract.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_terminal_review_recovery.mjs",
+      "tests": [
+        "build/tools/test_terminal_review_recovery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_media_shortlist.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs",
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_stock_shortlist.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/verify_media_review.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/resolve_review_gaps.mjs",
+      "tests": [
+        "build/tools/test_miss_shortlist_contract.mjs",
+        "build/tools/test_treatment_ladder_identity.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_p_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/candidate_eligibility.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_sourcing_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/provider_clients.mjs",
+      "tests": [
+        "build/tools/test_lexical_relevance.mjs",
+        "build/tools/test_channel_portability.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/pool_index.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs",
+        "engine/tests/test_w07_c_media_planning.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/selection_graph.mjs",
+      "tests": [
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_media.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_visual_fill_priority.mjs",
+        "build/tools/test_pool_slice_stream.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_census.mjs",
+      "tests": [
+        "build/tools/test_visual_fill_priority.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/treatment_planner.mjs",
+      "tests": [
+        "build/tools/test_treatment_planner.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/scene_router.mjs",
+      "tests": [
+        "build/tools/test_scene_router.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S15/media-review/media_review_stage.mjs",
+      "tests": [
+        "engine/tests/test_mappers_s10_s16.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S16/apply-selections/apply_selections_stage.mjs",
+      "tests": [
+        "engine/tests/test_w07_c_media_planning.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S18/media-census/media_census_stage.mjs",
+      "tests": [
+        "engine/tests/test_w07_c_media_planning.mjs",
+        "engine/tests/test_w247_s17_s22_scale.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/test_w247_s17_s22_scale.mjs",
+      "tests": [
+        "engine/tests/test_w247_s17_s22_scale.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_storyboard_draft.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_treatment_planner.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/media_role_policy.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/reviewed_still_asset.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/review.mjs",
+      "tests": [
+        "build/tools/test_review_scoring.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_resume_anytime.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_media_plan_generic_impl.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_media.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/verify_media_review.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/resolve_review_gaps.mjs",
+      "tests": [
+        "build/tools/test_treatment_ladder_identity.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_p_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/treatment_ladder_vocabulary.mjs",
+      "tests": [
+        "build/tools/test_treatment_ladder_identity.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/treatment_ladder_identity.mjs",
+      "tests": [
+        "build/tools/test_treatment_ladder_identity.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/work_orders.mjs",
+      "tests": [
+        "build/tools/test_p_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/shadow_s15.mjs",
+      "tests": [
+        "build/tools/test_treatment_ladder_identity.mjs",
+        "build/tools/test_terminal_review_recovery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_p_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/evidence_card.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_evidence_card.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_storyboard_draft.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/compile_storyboard.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/gen.mjs",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_review_policy.json",
+      "tests": [
+        "build/tools/test_media_role_policy.mjs",
+        "build/tools/test_review_scoring.mjs",
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_resume_anytime.mjs"
+      ]
+    },
+    {
+      "path": ".gitignore",
+      "tests": []
+    },
+    {
+      "path": ".gitattributes",
+      "tests": []
     },
     {
       "path": "package.json",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_s06_authoring.mjs",
         "build/tools/test_spoken_text.mjs",
         "build/tools/test_execution_blueprint.mjs",
         "build/tools/test_research_evidence.mjs",
@@ -83,7 +380,6 @@
     {
       "path": "build/config/engine_tree_policy.json",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_runtime_sync_liveness.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
@@ -91,14 +387,12 @@
     {
       "path": "build/config/engine_release_policy.json",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/affected_tests.json",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_job_revision.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
@@ -107,7 +401,6 @@
       "path": "build/config/autonomous_recovery.json",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_wassupdoc_autonomous.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
@@ -116,7 +409,6 @@
       "tests": [
         "build/tools/test_build_delegation.mjs",
         "build/tools/audit_gate_security.mjs",
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_research_evidence.mjs",
         "build/tools/test_rule_registry.mjs",
         "engine/tests/pool_shadow_telemetry.test.mjs"
@@ -125,9 +417,7 @@
     {
       "path": "build/tools/lib/recovery_resolver.mjs",
       "tests": [
-        "build/tools/test_recovery_resume.mjs",
-        "engine/tests/test_history_sourcing_invalidation.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "build/tools/test_recovery_resume.mjs"
       ]
     },
     {
@@ -200,12 +490,8 @@
     {
       "path": "build/tools/llm_review_media.mjs",
       "tests": [
-        "engine/tests/test_s15_review_resume.mjs",
         "build/tools/test_runtime_sync_liveness.mjs",
-        "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_s14_batch_integrity.mjs",
-        "build/tools/test_gemini_live_client.mjs",
-        "build/tools/test_llm_cost.mjs"
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {
@@ -230,15 +516,11 @@
     },
     {
       "path": "build/tools/audit_semantic_frames_core.mjs",
-      "tests": [
-        "build/tools/test_semantic_frame_cache_entrypoint.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/audit_semantic_frames.mjs",
-      "tests": [
-        "build/tools/test_semantic_frame_cache_entrypoint.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/render_chapter.mjs",
@@ -262,7 +544,6 @@
       "path": "build/tools/lib/build_delegation.mjs",
       "tests": [
         "build/tools/test_build_delegation.mjs",
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_runtime_record_migrations.mjs"
       ]
@@ -270,40 +551,32 @@
     {
       "path": "build/tools/production_mode.mjs",
       "tests": [
-        "build/tools/test_build_delegation.mjs",
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_build_delegation.mjs"
       ]
     },
     {
       "path": "build/tools/lib/engine_tree.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "engine/tests/publish_media_flow_gate.test.mjs"
       ]
     },
     {
       "path": "build/tools/protected_validation_evidence.mjs",
-      "tests": [
-        "build/tools/test_engine_release_train.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/engine_release.mjs",
-      "tests": [
-        "build/tools/test_engine_release_train.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/affected_tests.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_affected_tests_pool.mjs"
       ]
     },
     {
       "path": "build/tools/lib/channel_runtime_state.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_channel_projects.mjs"
       ]
     },
@@ -311,21 +584,18 @@
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "engine/tests/test_history_sourcing_invalidation.mjs",
         "engine/tests/stage_journal_lock.test.mjs"
       ]
     },
     {
       "path": "build/tools/lib/files.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_runtime_sync_liveness.mjs"
       ]
     },
     {
       "path": "build/tools/lib/http.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_archival_sources.mjs"
       ]
     },
@@ -432,37 +702,27 @@
     },
     {
       "path": "build/tools/ec2_render.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_render.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lambda_render.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_render.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/stock_sfx_kit.mjs",
       "tests": [
         "build/tools/test_sfx_kit.mjs",
         "build/tools/test_sfx_library.mjs",
-        "build/tools/test_runtime_sync_liveness.mjs",
-        "build/tools/test_shared_rename_retry.mjs"
+        "build/tools/test_runtime_sync_liveness.mjs"
       ]
     },
     {
       "path": "build/tools/refresh_omniroute_models.mjs",
-      "tests": [
-        "build/tools/test_maintenance_daily.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/maintenance_catalogs.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
-        "build/tools/test_maintenance_daily.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/assemblyai_http.mjs",
@@ -503,7 +763,6 @@
       "tests": [
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_review_scoring.mjs",
-        "build/tools/test_s14_batch_integrity.mjs",
         "engine/tests/pool_index_shortlist.test.mjs"
       ]
     },
@@ -511,9 +770,7 @@
       "path": "build/tools/fetch_history_media.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "engine/tests/pool_harvest.test.mjs",
-        "build/tools/test_s14_batch_integrity.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "engine/tests/pool_harvest.test.mjs"
       ]
     },
     {
@@ -625,15 +882,11 @@
     },
     {
       "path": "build/tools/author_storyboard_draft.mjs",
-      "tests": [
-        "build/tools/test_creative_routing.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/llm_draft_storyboard.mjs",
-      "tests": [
-        "build/tools/test_creative_routing.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/llm_review_audio.mjs",
@@ -701,9 +954,7 @@
     },
     {
       "path": "build/tools/research_evidence_generic.mjs",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/run_episode.mjs",
@@ -719,14 +970,11 @@
     },
     {
       "path": "build/tools/creative_author_bridge.mjs",
-      "tests": [
-        "build/tools/test_creative_routing.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/director_structure.mjs",
       "tests": [
-        "build/tools/test_s06_authoring.mjs",
         "build/tools/test_job_revision.mjs"
       ]
     },
@@ -734,15 +982,12 @@
       "path": "build/tools/lib/asr_timing.mjs",
       "tests": [
         "build/tools/test_asr_timing.mjs",
-        "build/tools/test_channel_standards.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "build/tools/test_channel_standards.mjs"
       ]
     },
     {
       "path": "build/tools/lib/channel_research.mjs",
       "tests": [
-        "build/tools/test_w82_leases.mjs",
-        "build/tools/test_s06_authoring.mjs",
         "build/tools/test_stage_input_fingerprint.mjs",
         "build/tools/test_p_supervisor.mjs"
       ]
@@ -750,9 +995,7 @@
     {
       "path": "build/tools/lib/job_store.mjs",
       "tests": [
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_work_orders.mjs",
         "build/tools/test_workflow_resume_cursor.mjs",
         "build/tools/test_p_supervisor.mjs",
         "build/tools/test_maintenance.mjs"
@@ -768,17 +1011,14 @@
     {
       "path": "build/tools/validate_script_package.mjs",
       "tests": [
-        "build/tools/test_s06_authoring.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_spoken_text.mjs",
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_spoken_text.mjs"
       ]
     },
     {
       "path": "build/tools/lib/maintenance.mjs",
       "tests": [
-        "build/tools/test_maintenance.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_maintenance.mjs"
       ]
     },
     {
@@ -819,8 +1059,7 @@
     {
       "path": "build/tools/author_sfx_autoplace.mjs",
       "tests": [
-        "build/tools/test_sfx_autoplace.mjs",
-        "build/tools/test_shared_rename_retry.mjs"
+        "build/tools/test_sfx_autoplace.mjs"
       ]
     },
     {
@@ -858,7 +1097,6 @@
     {
       "path": "build/tools/bind_media_plan_intent.mjs",
       "tests": [
-        "build/tools/test_creative_routing.mjs",
         "engine/tests/coverage_entities.test.mjs",
         "engine/tests/media_flow_selection.test.mjs"
       ]
@@ -878,8 +1116,7 @@
     {
       "path": "build/tools/storyboard.mjs",
       "tests": [
-        "build/tools/test_episode_flow.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "build/tools/test_episode_flow.mjs"
       ]
     },
     {
@@ -898,48 +1135,35 @@
     {
       "path": "build/tools/channel_sync.mjs",
       "tests": [
-        "build/tools/test_channel_projects.mjs",
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_channel_projects.mjs"
       ]
     },
     {
       "path": "build/tools/autopilot.mjs",
       "tests": [
-        "build/tools/test_wassupdoc_autonomous.mjs",
         "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_p_supervisor.mjs",
-        "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_agent_space_route.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "build/tools/test_agent_space_route.mjs"
       ]
     },
     {
       "path": "build/config/failure_policy.json",
       "tests": [
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_rule_registry.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/tools/autopilot_status.mjs",
-      "tests": [
-        "build/tools/test_failure_policy.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/channel_doctor.mjs",
-      "tests": [
-        "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_w82_leases.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/config/channel_doctor_checks.json",
       "tests": [
-        "build/tools/test_channel_doctor.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
@@ -961,16 +1185,13 @@
       "path": "build/schemas/channel_profile.schema.json",
       "tests": [
         "build/tools/test_channel_init_portability.mjs",
-        "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_s06_authoring.mjs",
         "engine/tests/media_flow_selection.test.mjs"
       ]
     },
     {
       "path": "build/intelligence/channel_profile.json.template",
       "tests": [
-        "build/tools/test_channel_init_portability.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "build/tools/test_channel_init_portability.mjs"
       ]
     },
     {
@@ -978,8 +1199,7 @@
       "tests": [
         "build/tools/test_autopilot_drain.mjs",
         "build/tools/test_p_supervisor.mjs",
-        "engine/tests/pool_batch_identity.test.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     },
     {
@@ -997,14 +1217,12 @@
     {
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
-        "build/tools/test_failure_policy.mjs",
         "build/tools/test_p_supervisor.mjs"
       ]
     },
     {
       "path": "build/tools/lib/auto_repair_dispatch.mjs",
       "tests": [
-        "build/tools/test_failure_policy.mjs",
         "build/tools/test_auto_repair_runner.mjs"
       ]
     },
@@ -1012,47 +1230,35 @@
       "path": "build/tools/research_evidence_generic.mjs",
       "tests": [
         "build/tools/test_domain_portability.mjs",
-        "build/tools/test_channel_init_portability.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "build/tools/test_channel_init_portability.mjs"
       ]
     },
     {
       "path": "build/config/failure_policy.json",
       "tests": [
-        "build/tools/test_p_supervisor.mjs",
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_p_supervisor.mjs"
       ]
     },
     {
       "path": "build/schemas/failure_policy.schema.json",
-      "tests": [
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/failure_policy.mjs",
-      "tests": [
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/automatic_repair.mjs",
       "tests": [
-        "build/tools/test_auto_repair_runner.mjs",
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_auto_repair_runner.mjs"
       ]
     },
     {
       "path": "build/tools/lib/work_orders.mjs",
       "tests": [
-        "build/tools/test_work_orders.mjs",
         "build/tools/test_runtime_record_migrations.mjs",
         "build/tools/test_p_supervisor.mjs",
         "build/tools/test_stage_input_fingerprint.mjs",
-        "build/tools/test_failure_policy.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
@@ -1080,16 +1286,13 @@
     {
       "path": "build/config/staleness_reconciliation.json",
       "tests": [
-        "build/tools/test_staleness_reconciliation.mjs",
         "build/tools/test_p_supervisor.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/standing_user_authorizations.json",
-      "tests": [
-        "build/tools/test_staleness_reconciliation.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/stage_input_fingerprint.mjs",
@@ -1101,7 +1304,6 @@
       "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
       "tests": [
         "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
@@ -1109,7 +1311,6 @@
       "path": "production/EXECUTION_MAP.json",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "build/tools/test_media_preflight_freshness.mjs",
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
@@ -1118,7 +1319,6 @@
       "path": "build/tools/resume_episode.mjs",
       "tests": [
         "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_workflow_resume_preflight.mjs"
       ]
     },
@@ -1126,8 +1326,7 @@
       "path": "build/tools/stage_runner.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_recovery_resume.mjs"
       ]
     },
     {
@@ -1140,7 +1339,6 @@
     {
       "path": "build/tools/verify_project_hardening.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs",
         "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_hardening_harness.mjs"
       ]
@@ -1148,8 +1346,7 @@
     {
       "path": "build/tools/lib/hyperframes_catalog.mjs",
       "tests": [
-        "build/tools/test_hyperframes_catalog.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_hyperframes_catalog.mjs"
       ]
     },
     {
@@ -1161,8 +1358,7 @@
     {
       "path": "build/tools/creative_author_bridge.mjs",
       "tests": [
-        "build/tools/test_hyperframes_catalog.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_hyperframes_catalog.mjs"
       ]
     },
     {
@@ -1198,9 +1394,7 @@
     },
     {
       "path": "build/tools/lib/hardening_test_catalog.mjs",
-      "tests": [
-        "build/tools/test_engine_release_train.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/hyperframes_registry_watch.mjs",
@@ -1212,31 +1406,25 @@
     {
       "path": "build/tools/lib/hyperframes_render_wrapper.mjs",
       "tests": [
-        "build/tools/test_hyperframes_catalog.mjs",
-        "build/tools/test_treatment_fixture_render.mjs"
+        "build/tools/test_hyperframes_catalog.mjs"
       ]
     },
     {
       "path": "build/tools/lib/treatment_registry.mjs",
       "tests": [
         "build/tools/test_treatment_registry.mjs",
-        "build/tools/test_catalog_adopted_treatments.mjs",
-        "build/tools/test_treatment_fixture_render.mjs"
+        "build/tools/test_catalog_adopted_treatments.mjs"
       ]
     },
     {
       "path": "build/tools/render_catalog_adopted_fixture.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_render.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/config/domain_strategies.json",
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs",
-        "build/tools/test_creative_routing.mjs",
-        "build/tools/test_rule_registry.mjs",
-        "build/tools/test_expectation_provenance.mjs"
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -1244,7 +1432,6 @@
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs",
         "build/tools/test_catalog_adopted_treatments.mjs",
-        "build/tools/test_creative_routing.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
@@ -1252,21 +1439,16 @@
       "path": "build/config/treatment_registry.json",
       "tests": [
         "build/tools/test_treatment_registry.mjs",
-        "build/tools/test_treatment_fixture_render.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/tools/lib/auto_repair_dispatch.mjs",
-      "tests": [
-        "build/tools/test_failure_policy.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "plan/tools/lane.sh",
-      "tests": [
-        "build/tools/test_failure_policy.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/autopilot.mjs",
@@ -1289,33 +1471,16 @@
     {
       "path": "build/tools/wassupdoc_autonomous.mjs",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_wassupdoc_autonomous.mjs"
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_wassupdoc_autonomous.mjs",
-      "tests": [
-        "build/tools/test_wassupdoc_autonomous.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_channel_doctor.mjs",
-      "tests": [
-        "build/tools/test_channel_doctor.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_creative_routing.mjs",
-      "tests": [
-        "build/tools/test_creative_routing.mjs"
-      ]
-    },
+    null,
+    null,
+    null,
     {
       "path": "build/tools/test_execution_blueprint.mjs",
       "tests": [
-        "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_expectation_provenance.mjs"
+        "build/tools/test_execution_blueprint.mjs"
       ]
     },
     {
@@ -1324,47 +1489,24 @@
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_failure_policy.mjs",
-      "tests": [
-        "build/tools/test_failure_policy.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_work_orders.mjs",
-      "tests": [
-        "build/tools/test_work_orders.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_s06_authoring.mjs",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
-    },
+    null,
+    null,
+    null,
     {
       "path": "build/contracts/s06_script_package.schema.json",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/fixtures/s06_package_example/beats.json",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/fixtures/s06_package_example/sources.json",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/fixtures/s06_package_example/pronunciations.json",
-      "tests": [
-        "build/tools/test_s06_authoring.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/test_architecture_regressions.mjs",
@@ -1374,17 +1516,12 @@
     },
     {
       "path": "production/SUPERVISOR_POLICY.json",
-      "tests": [
-        "build/tools/test_creative_routing.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/config/llm_routing.json",
       "tests": [
-        "build/tools/test_creative_routing.mjs",
         "build/tools/test_rule_registry.mjs",
-        "build/tools/test_llm_cost.mjs",
-        "build/tools/test_gemini_live_client.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
@@ -1413,18 +1550,8 @@
         "build/tools/test_stage_input_fingerprint.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_startup_reconcile.mjs",
-      "tests": [
-        "build/tools/test_startup_reconcile.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_treatment_fixture_render.mjs",
-      "tests": [
-        "build/tools/test_treatment_fixture_render.mjs"
-      ]
-    },
+    null,
+    null,
     {
       "path": "build/tools/test_*.mjs",
       "tests": [
@@ -1441,23 +1568,18 @@
     {
       "path": "engine-tests/**",
       "tests": [
-        "engine-tests/test_engine_foundation.mjs",
-        "build/tools/test_engine_release_train.mjs"
+        "engine-tests/test_engine_foundation.mjs"
       ]
     },
     {
       "path": "engine-tests-archive/**",
-      "tests": [
-        "build/tools/test_engine_release_train.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/capability_lease.mjs",
       "tests": [
-        "build/tools/test_channel_doctor.mjs",
         "build/tools/test_maintenance.mjs",
-        "build/tools/test_provider_contracts.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_provider_contracts.mjs"
       ]
     },
     {
@@ -1466,21 +1588,18 @@
         "build/tools/test_p_supervisor.mjs",
         "build/tools/test_build_delegation.mjs",
         "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_review_scoring.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_review_scoring.mjs"
       ]
     },
     {
       "path": "build/tools/lib/provider_preflight_scope.mjs",
       "tests": [
-        "build/tools/test_provider_contracts.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_provider_contracts.mjs"
       ]
     },
     {
       "path": "build/tools/preflight.mjs",
       "tests": [
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_workflow_resume_preflight.mjs"
       ]
     },
@@ -1488,7 +1607,6 @@
       "path": "build/tools/preflight_media_sources.mjs",
       "tests": [
         "build/tools/test_provider_contracts.mjs",
-        "build/tools/test_w82_leases.mjs",
         "engine/tests/pool_provider_preflight.test.mjs"
       ]
     },
@@ -1496,14 +1614,12 @@
       "path": "build/tools/episode_worker_bridge.mjs",
       "tests": [
         "build/tools/test_episode_worker_boundary.mjs",
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_worker_orchestration.mjs"
       ]
     },
     {
       "path": "build/tools/refresh_episode_cursor.mjs",
       "tests": [
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_episode_cursor_gate_projection.mjs",
         "build/tools/test_workflow_resume_cursor.mjs"
       ]
@@ -1512,23 +1628,16 @@
       "path": "build/config/maintenance_policy.json",
       "tests": [
         "build/tools/test_maintenance.mjs",
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/schemas/maintenance_policy.schema.json",
       "tests": [
-        "build/tools/test_maintenance.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_maintenance.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_w82_leases.mjs",
-      "tests": [
-        "build/tools/test_w82_leases.mjs"
-      ]
-    },
+    null,
     {
       "path": "build/tools/lib/job_revision.mjs",
       "tests": [
@@ -1570,32 +1679,22 @@
     {
       "path": "build/tools/maintenance_daily.mjs",
       "tests": [
-        "build/tools/test_maintenance_daily.mjs",
-        "build/tools/test_wassupdoc_autonomous.mjs",
         "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_job_revision.mjs"
       ]
     },
     {
       "path": "build/tools/lib/maintenance_routes.mjs",
-      "tests": [
-        "build/tools/test_maintenance_daily.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/test_timeouts.mjs",
       "tests": [
         "build/tools/test_hardening_harness.mjs",
-        "build/tools/test_affected_tests_pool.mjs",
-        "engine/tests/test_pipeline_e2e_fixture.mjs"
+        "build/tools/test_affected_tests_pool.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_shared_rename_retry.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
-    },
+    null,
     {
       "path": "build/tools/test_zero_touch_delivery.mjs",
       "tests": [
@@ -1610,53 +1709,40 @@
     },
     {
       "path": "build/tools/generate_image_ai33.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/generate_image_pollinations.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/generate_image_agentspace.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/generate_image_codex.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_codex_image_route.mjs"
       ]
     },
     {
       "path": "build/tools/register_generated_image.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_transparent_image_artifacts.mjs",
         "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
       "path": "build/tools/prepare_gpt_image_prompt.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/cutout.mjs",
-      "tests": [
-        "build/tools/test_shared_rename_retry.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/generate_music_ai33.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_music_plan.mjs"
       ]
     },
@@ -1675,7 +1761,6 @@
     {
       "path": "build/tools/generate_ambience_ai33.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_ambience_generation.mjs"
       ]
     },
@@ -1694,42 +1779,36 @@
     {
       "path": "build/tools/tts_ai33.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_spoken_text.mjs"
       ]
     },
     {
       "path": "build/tools/channel_standards.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_channel_standards.mjs"
       ]
     },
     {
       "path": "build/tools/lib/channel_standards.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_channel_standards.mjs"
       ]
     },
     {
       "path": "build/tools/episode_diagnosis_bridge.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {
       "path": "build/tools/lib/image_artifacts.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_transparent_image_artifacts.mjs"
       ]
     },
     {
       "path": "build/tools/lib/generated_image_route_policy.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_codex_image_route.mjs",
         "build/tools/test_rule_registry.mjs"
       ]
@@ -1737,22 +1816,19 @@
     {
       "path": "build/tools/lib/ambience_planner.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_ambience_generation.mjs"
       ]
     },
     {
       "path": "build/tools/lib/sfx_autoplace.mjs",
       "tests": [
-        "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_sfx_autoplace.mjs"
       ]
     },
     {
       "path": "build/tools/lib/recovery_resolver.mjs",
       "tests": [
-        "build/tools/test_recovery_resume.mjs",
-        "engine/tests/test_history_sourcing_invalidation.mjs"
+        "build/tools/test_recovery_resume.mjs"
       ]
     },
     {
@@ -1773,12 +1849,7 @@
         "build/tools/test_stage_input_fingerprint.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_channel_doctor.mjs",
-      "tests": [
-        "build/tools/test_channel_doctor.mjs"
-      ]
-    },
+    null,
     {
       "path": "build/tools/test_execution_blueprint.mjs",
       "tests": [
@@ -1788,15 +1859,13 @@
     {
       "path": "build/tools/refresh_episode_cursor.mjs",
       "tests": [
-        "build/tools/test_w82_leases.mjs",
         "build/tools/test_workflow_resume_cursor.mjs"
       ]
     },
     {
       "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
       "tests": [
-        "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_execution_blueprint.mjs"
       ]
     },
     {
@@ -1817,13 +1886,7 @@
         "build/tools/test_research_evidence.mjs"
       ]
     },
-    {
-      "path": "engine/tests/test_pipeline_e2e_fixture.mjs",
-      "tests": [
-        "engine/tests/test_pipeline_e2e_fixture.mjs",
-        "build/tools/test_engine_release_train.mjs"
-      ]
-    },
+    null,
     {
       "path": "engine/stages/S10/owned-library/library_stage.mjs",
       "tests": [
@@ -1851,9 +1914,7 @@
     },
     {
       "path": "build/tools/supervisor_probe.mjs",
-      "tests": [
-        "build/tools/test_supervisor_probe_candidate.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/preship_test_requirement.mjs",
@@ -2041,8 +2102,7 @@
     {
       "path": "build/config/rule_registry.json",
       "tests": [
-        "build/tools/test_rule_registry.mjs",
-        "build/tools/test_expectation_provenance.mjs"
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -2085,8 +2145,6 @@
       "path": "build/tools/lib/llm_client.mjs",
       "tests": [
         "build/tools/test_rule_registry.mjs",
-        "build/tools/test_llm_cost.mjs",
-        "build/tools/test_creative_routing.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
@@ -2446,12 +2504,7 @@
         "build/tools/test_rule_registry.mjs"
       ]
     },
-    {
-      "path": "build/tools/test_gemini_live_client.mjs",
-      "tests": [
-        "build/tools/test_gemini_live_client.mjs"
-      ]
-    },
+    null,
     {
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
@@ -2561,22 +2614,18 @@
     },
     {
       "path": "build/fixtures/orders/W23/**",
-      "tests": [
-        "build/tools/test_w23_cv.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/fixtures/orders/W37/**",
       "tests": [
-        "build/tools/test_channel_standards.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_channel_standards.mjs"
       ]
     },
     {
       "path": "build/fixtures/orders/W48/**",
       "tests": [
-        "build/tools/test_channel_standards.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_channel_standards.mjs"
       ]
     },
     {
@@ -2719,46 +2768,26 @@
     },
     {
       "path": "build/tools/lib/candidate_batch_integrity.mjs",
-      "tests": [
-        "build/tools/test_s14_batch_integrity.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/http.mjs",
-      "tests": [
-        "build/tools/test_s14_batch_integrity.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/repair_candidate_batch_integrity.mjs",
-      "tests": [
-        "build/tools/test_s14_batch_integrity.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/reset_episode.mjs",
-      "tests": [
-        "engine/tests/test_history_sourcing_invalidation.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/history_sourcing_requeue.mjs",
-      "tests": [
-        "engine/tests/test_history_sourcing_invalidation.mjs"
-      ]
+      "tests": []
     },
-    {
-      "path": "engine/tests/test_history_sourcing_invalidation.mjs",
-      "tests": [
-        "engine/tests/test_history_sourcing_invalidation.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_s14_batch_integrity.mjs",
-      "tests": [
-        "build/tools/test_s14_batch_integrity.mjs"
-      ]
-    },
+    null,
+    null,
     {
       "path": "engine/tests/stage_journal_lock.test.mjs",
       "tests": [
@@ -2767,22 +2796,12 @@
     },
     {
       "path": "build/tools/lib/media_preflight_freshness.mjs",
-      "tests": [
-        "build/tools/test_media_preflight_freshness.mjs"
-      ]
+      "tests": []
     },
-    {
-      "path": "build/tools/test_media_preflight_freshness.mjs",
-      "tests": [
-        "build/tools/test_media_preflight_freshness.mjs"
-      ]
-    },
+    null,
     {
       "path": "build/tools/lib/gemini_live_client.mjs",
       "tests": [
-        "build/tools/test_llm_cost.mjs",
-        "build/tools/test_gemini_live_client.mjs",
-        "build/tools/test_creative_routing.mjs",
         "build/tools/test_rule_registry.mjs",
         "build/tools/test_gemini_flash_temporal.mjs",
         "build/tools/test_architecture_regressions.mjs"
@@ -2790,81 +2809,302 @@
     },
     {
       "path": "build/tools/lib/llm_rate_tracker.mjs",
-      "tests": [
-        "build/tools/test_llm_cost.mjs",
-        "build/tools/test_gemini_live_client.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/qualify_gemini_live.mjs",
-      "tests": [
-        "build/tools/test_gemini_live_client.mjs"
-      ]
+      "tests": []
     },
     {
       "path": "build/tools/lib/s15_temporal_provenance.mjs",
       "tests": [
-        "build/tools/test_gemini_live_client.mjs",
-        "build/tools/test_gemini_flash_temporal.mjs",
-        "build/tools/test_llm_cost.mjs"
+        "build/tools/test_gemini_flash_temporal.mjs"
+      ]
+    },
+    null,
+    null,
+    {
+      "path": "build/config/duration_budgets.json",
+      "tests": [
+        "build/tools/test_stage_timing.mjs"
       ]
     },
     {
-      "path": "build/tools/test_maintenance_daily.mjs",
+      "path": "build/tools/test_stage_timing.mjs",
       "tests": [
-        "build/tools/test_maintenance_daily.mjs"
+        "build/tools/test_stage_timing.mjs"
       ]
     },
     {
-      "path": "build/tools/test_llm_cost.mjs",
+      "path": "build/config/affected_tests.json",
       "tests": [
-        "build/tools/test_llm_cost.mjs"
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
-    {"path":"build/config/duration_budgets.json","tests":["build/tools/test_stage_timing.mjs"]},
-    {"path":"build/tools/test_stage_timing.mjs","tests":["build/tools/test_stage_timing.mjs"]},
-    {"path":"build/config/affected_tests.json","tests":["build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/tools/audit_layout.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/tools/lib/clip_credit_binding.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_sot_phase_b.mjs"]},
-    {"path":"build/tools/lib/clip_use_decision.mjs","tests":["build/tools/test_clip_use_decision.mjs","build/tools/test_clip_credit_binding.mjs","build/tools/test_sot_phase_b.mjs"]},
-    {"path":"build/tools/lib/creative_director.mjs","tests":["build/tools/test_creative_routing.mjs","build/tools/test_clip_credit_binding.mjs"]},
-    {"path":"build/tools/lib/domain_strategy.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/lib/review_contract_identity.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_creative_routing.mjs"]},
-    {"path":"build/tools/lib/sot_phase_b.mjs","tests":["build/tools/test_sot_phase_b.mjs"]},
-    {"path":"build/tools/lib/source_credit_layout.mjs","tests":["build/tools/test_clip_credit_binding.mjs"]},
-    {"path":"build/tools/lib/sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_query_planner.mjs","build/tools/test_sourcing_policy.mjs","build/tools/test_creative_routing.mjs","build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/test_sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_query_planner.mjs"]},
-    {"path":"build/tools/test_provider_profiles.mjs","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/lib/sourcing_policy.mjs","tests":["build/tools/test_provider_profiles.mjs","build/tools/test_sourcing_policy.mjs"]},
-    {"path":"build/tools/lib/provider_clients.mjs","tests":["build/tools/test_provider_profiles.mjs","build/tools/test_archival_sources.mjs"]},
-    {"path":"build/tools/lib/providers/archival_sources.mjs","tests":["build/tools/test_provider_profiles.mjs","build/tools/test_archival_sources.mjs"]},
-    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_provider_profiles.mjs","build/tools/test_sourcing_query_planner.mjs","build/tools/test_archival_sources.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/W213.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/wikimedia.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/commons-agency.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/internet-archive.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/openverse.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/nasa.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/nasa-svs.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/nasa-3d.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/polyhaven.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/fixtures/provider-probes/usgs-3dep.json","tests":["build/tools/test_provider_profiles.mjs"]},
-    {"path":"build/tools/lib/youtube_packaging.mjs","tests":["build/tools/test_youtube_packaging.mjs","build/tools/test_clip_credits.mjs"]},
-    {"path":"build/tools/lib/youtube_source_variety.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/register_credited_excerpt.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_s14_batch_integrity.mjs"]},
-    {"path":"build/tools/validate_credited_excerpts.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_clip_credit_binding.mjs"]},
-    {"path":"build/tools/youtube_meta.mjs","tests":["build/tools/test_youtube_packaging.mjs","build/tools/test_clip_credits.mjs"]},
-    {"path":"build/tools/lib/test_packaging_fixture.mjs","tests":["build/tools/test_zero_touch_delivery.mjs","build/tools/test_delivery_integrity_audio_qa.mjs","build/tools/test_p_supervisor.mjs"]},
-    {"path":"build/tools/lib/analysis_envelope.mjs","tests":["build/tools/test_analysis_envelope.mjs","build/tools/test_reuse_identity.mjs"]},
-    {"path":"build/tools/lib/model_worker_pool.mjs","tests":["build/tools/test_reuse_identity.mjs"]},
-    {"path":"build/tools/lib/reuse_identity.mjs","tests":["build/tools/test_reuse_identity.mjs"]},
-    {"path":"build/tools/test_reuse_identity.mjs","tests":["build/tools/test_reuse_identity.mjs"]},
-    {"path":"build/tools/test_fetch_history_media_identity.mjs","tests":["build/tools/test_fetch_history_media_identity.mjs"]},
-    {"path":"build/tools/test_undefined_identifiers.mjs","tests":["build/tools/test_undefined_identifiers.mjs"]},
-    {"path":"docs/W187_VIDEO1_QUERY_PREVIEW.md","tests":["build/tools/test_sourcing_policy.mjs"]},
-    {"path":"build/treatments/diagram.mjs","tests":["build/tools/test_treatment_diagram.mjs"]},
-    {"path":"build/treatments/stat-callout.mjs","tests":["build/tools/test_treatment_stat_callout.mjs"]},
-    {"path":"build/treatments/still-motion.mjs","tests":["build/tools/test_still_motion.mjs"]}
+    {
+      "path": "build/tools/audit_layout.mjs",
+      "tests": [
+        "build/tools/test_clip_credit_binding.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/clip_credit_binding.mjs",
+      "tests": [
+        "build/tools/test_clip_credit_binding.mjs",
+        "build/tools/test_sot_phase_b.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/clip_use_decision.mjs",
+      "tests": [
+        "build/tools/test_clip_use_decision.mjs",
+        "build/tools/test_clip_credit_binding.mjs",
+        "build/tools/test_sot_phase_b.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/creative_director.mjs",
+      "tests": [
+        "build/tools/test_clip_credit_binding.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/domain_strategy.mjs",
+      "tests": [
+        "build/tools/test_clip_credit_binding.mjs",
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/review_contract_identity.mjs",
+      "tests": [
+        "build/tools/test_review_scoring.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sot_phase_b.mjs",
+      "tests": [
+        "build/tools/test_sot_phase_b.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/source_credit_layout.mjs",
+      "tests": [
+        "build/tools/test_clip_credit_binding.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sourcing_query_planner.mjs",
+      "tests": [
+        "build/tools/test_sourcing_query_planner.mjs",
+        "build/tools/test_sourcing_policy.mjs",
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_sourcing_query_planner.mjs",
+      "tests": [
+        "build/tools/test_sourcing_query_planner.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_provider_profiles.mjs",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sourcing_policy.mjs",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs",
+        "build/tools/test_sourcing_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/provider_clients.mjs",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs",
+        "build/tools/test_archival_sources.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/providers/archival_sources.mjs",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs",
+        "build/tools/test_archival_sources.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fetch_history_media.mjs",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs",
+        "build/tools/test_sourcing_query_planner.mjs",
+        "build/tools/test_archival_sources.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/W213.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/wikimedia.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/commons-agency.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/internet-archive.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/openverse.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/nasa.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/nasa-svs.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/nasa-3d.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/polyhaven.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fixtures/provider-probes/usgs-3dep.json",
+      "tests": [
+        "build/tools/test_provider_profiles.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/youtube_packaging.mjs",
+      "tests": [
+        "build/tools/test_youtube_packaging.mjs",
+        "build/tools/test_clip_credits.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/youtube_source_variety.mjs",
+      "tests": [
+        "build/tools/test_visual_fill_priority.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/register_credited_excerpt.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/validate_credited_excerpts.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_clip_credit_binding.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/youtube_meta.mjs",
+      "tests": [
+        "build/tools/test_youtube_packaging.mjs",
+        "build/tools/test_clip_credits.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/test_packaging_fixture.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_delivery_integrity_audio_qa.mjs",
+        "build/tools/test_p_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/analysis_envelope.mjs",
+      "tests": [
+        "build/tools/test_analysis_envelope.mjs",
+        "build/tools/test_reuse_identity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/model_worker_pool.mjs",
+      "tests": [
+        "build/tools/test_reuse_identity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/reuse_identity.mjs",
+      "tests": [
+        "build/tools/test_reuse_identity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_reuse_identity.mjs",
+      "tests": [
+        "build/tools/test_reuse_identity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_fetch_history_media_identity.mjs",
+      "tests": [
+        "build/tools/test_fetch_history_media_identity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_undefined_identifiers.mjs",
+      "tests": [
+        "build/tools/test_undefined_identifiers.mjs"
+      ]
+    },
+    {
+      "path": "docs/W187_VIDEO1_QUERY_PREVIEW.md",
+      "tests": [
+        "build/tools/test_sourcing_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/treatments/diagram.mjs",
+      "tests": [
+        "build/tools/test_treatment_diagram.mjs"
+      ]
+    },
+    {
+      "path": "build/treatments/stat-callout.mjs",
+      "tests": [
+        "build/tools/test_treatment_stat_callout.mjs"
+      ]
+    },
+    {
+      "path": "build/treatments/still-motion.mjs",
+      "tests": [
+        "build/tools/test_still_motion.mjs"
+      ]
+    }
   ],
   "excludedTests": []
 }

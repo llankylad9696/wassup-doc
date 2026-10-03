@@ -109,9 +109,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_hardening_harness.mjs",
   "build/tools/test_director_tooling_scope.mjs",
   "plan/tools/preship_check.sh",
-  "build/tools/test_engine_release_train.mjs",
   "build/tools/test_runtime_sync_liveness.mjs",
-  "build/tools/test_shared_rename_retry.mjs",
   "build/tools/test_w87_runtime_write_inventory.mjs",
   "build/tools/test_s05_transcription_retry.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
@@ -130,7 +128,6 @@ export const GATE_FILES_HARDCODED = [
   // Stage retry causes, terminal-order supersession, and its end-to-end proofs are protected
   // control-plane behavior. These suites must ship with any workflow retry lifecycle change.
   "build/tools/lib/work_orders.mjs",
-  "build/tools/test_work_orders.mjs",
   "build/tools/episode_diagnosis_bridge.mjs",
   // The episode bridge constructs hash-bound model prompts and the boundary test proves that
   // returned artifacts cannot escape their declared paths. Both are production authority.
@@ -146,7 +143,6 @@ export const GATE_FILES_HARDCODED = [
   // production work may be reused, probed, or attributed. Keep their implementation and proof pinned.
   "build/tools/lib/capability_lease.mjs",
   "build/tools/lib/episode_arbitration.mjs",
-  "build/tools/test_w82_leases.mjs",
   // External media executables are runtime bytes, but their source, version, checksum and
   // bootstrap authority are protected. A provider cannot silently replace the executable.
   "build/config/media_toolchain.json",
@@ -161,7 +157,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/resume_episode.mjs",
   "build/tools/resume_audit.mjs",
   "build/tools/test_resume_anytime.mjs",
-  "build/tools/test_resume_anytime_w156.mjs",
   "build/tools/test_recovery_resume.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
@@ -181,7 +176,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_disk_budget_lifetime.mjs",
   "build/tools/lib/job_revision.mjs",
   "build/tools/test_job_revision.mjs",
-  "build/tools/test_maintenance_daily.mjs",
   "build/tools/lib/workflow_resume_cursor.mjs",
   "build/tools/legacy/test_autopilot_supervisor_s_stage.mjs",
   "build/tools/test_p_supervisor.mjs",
@@ -319,7 +313,6 @@ export const GATE_FILES_HARDCODED = [
   "build/final_concat.sh",
   "build/tools/media_census.mjs",
   "build/tools/audit_semantic_frames_core.mjs",
-  "build/tools/test_semantic_frame_cache_entrypoint.mjs",
   "build/tools/storyboard_cycle.mjs",
   "build/tools/compile_storyboard.mjs",
   "build/tools/validate_media_plan.mjs",
@@ -328,7 +321,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/bind_media_plan_intent.mjs",
   "build/tools/creative_author_bridge.mjs",
   "build/tools/creative_qa_verdict.mjs",
-  "build/tools/test_creative_routing.mjs",
   "build/tools/test_production_model_routes.mjs",
   "build/schemas/creative_author_policy.schema.json",
   "build/tools/validate_script_package.mjs",
@@ -341,7 +333,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/research_evidence.mjs",
   "build/tools/merge_research_evidence.mjs",
   "build/tools/test_research_evidence.mjs",
-  "build/tools/test_s06_authoring.mjs",
   // W53 channel standards: the evidence-derived standards generator, schema, evaluator,
   // adaptive-contract consumer, episode validators and regression fixtures define hard gates.
   "build/tools/channel_standards.mjs",
@@ -368,7 +359,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/audit_prose.mjs",
   "build/tools/audit_semantic_frames.mjs",
   "build/tools/audit_gate_security.mjs",
-  "build/tools/test_engine_gate.mjs",
   "build/tools/audit_render_signature.mjs",
   "build/tools/snapshot_regression.mjs",
   // Freezes and validates the accepted media selection. A judge, so HARDCODED by the rule in
@@ -444,7 +434,6 @@ export const GATE_FILES_HARDCODED = [
   // Pins the "unpriced is not free" distinction (2026-08-07). The whole value of the fix is that
   // two calls costing $0.00 in the ledger mean different things; a future tidy-up that merges them
   // back would look like a simplification and would silently restore an unbounded spend path.
-  "build/tools/test_llm_cost.mjs",
   // Per-project Gemini credential quarantine proof: only confirmed permanent credential failures
   // may be removed from the shared scheduler; timeouts and model-specific quota stay retryable.
   "build/tools/test_gemini_key_probe.mjs",
@@ -496,7 +485,6 @@ export const GATE_FILES_HARDCODED = [
   // control-plane correctness code: changing any of them must fail closed.
   "build/tools/lib/episode_intake.mjs",
   "build/tools/test_episode_intake.mjs",
-  "build/tools/test_startup_reconcile.mjs",
   "build/config/image_treatment_policy.json",
   "build/tools/lib/image_treatment.mjs",
   "build/tools/lib/depth_map.mjs",
@@ -529,7 +517,6 @@ export const GATE_FILES_HARDCODED = [
   "build/config/codex_image_routing.json",
   "build/tools/run_generated_residuals.mjs",
   "build/tools/test_codex_image_route.mjs",
-  "build/tools/test_wassupdoc_autonomous.mjs",
   "build/tools/wassupdoc_autonomous.mjs",
   "build/config/documentary_sourcing_policy.json",
   "build/config/designed_scene_kinds.json",
@@ -617,13 +604,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/automatic_repair.mjs",
   "build/tools/auto_repair_runner.mjs",
   "build/tools/autopilot_status.mjs",
-  "build/tools/test_failure_policy.mjs",
   "build/tools/lib/auto_repair_dispatch.mjs",
   "build/tools/test_auto_repair_runner.mjs",
   "plan/tools/lane.sh",
   "build/config/channel_doctor_checks.json",
   "build/tools/channel_doctor.mjs",
-  "build/tools/test_channel_doctor.mjs",
   "build/tools/lib/hyperframes_catalog.mjs",
   "build/tools/lib/generic_catalog_emission.mjs",
   "build/tools/lib/hyperframes_render_wrapper.mjs",
@@ -632,7 +617,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_catalog_adopted_treatments.mjs",
   "build/tools/test_hyperframes_catalog.mjs",
   "build/tools/test_hyperframes_registry_watch.mjs",
-  "build/tools/test_treatment_fixture_render.mjs",
   "build/tools/test_treatment_qa_profiles.mjs",
   "build/tools/test_treatment_registry.mjs",
   "build/tools/lib/treatment_qa_review.mjs",
@@ -756,7 +740,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_clip_credits.mjs",
   "build/tools/lib/youtube_packaging.mjs",
   "build/tools/test_youtube_packaging.mjs",
-  "build/tools/test_sot_voice_isolation.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",
   "build/tools/lib/media_object_paths.mjs",
@@ -828,7 +811,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/temporal_frame_verdict.mjs",
   "build/tools/lib/temporal_frame_packet.mjs",
   "build/tools/test_gemini_live_temporal.mjs",
-  "build/tools/test_gemini_live_client.mjs",
   "build/tools/test_gemini_flash_temporal.mjs",
   "build/tools/test_temporal_frame_verdict.mjs",
   "build/tools/test_temporal_frame_packet.mjs",

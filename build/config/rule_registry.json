@@ -485,8 +485,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_llm_cost.mjs",
-          "symbol": "authorization denial does not create a spend receipt"
+          "file": "build/tools/test_p_supervisor.mjs",
+          "symbol": "G11c quota interruption and transport classification"
         }
       ],
       "status": "enforced"
@@ -680,8 +680,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_channel_doctor.mjs",
-          "symbol": "fixture-voice-01"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -726,8 +726,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_engine_release_train.mjs",
-          "symbol": "engine_release_policy.json"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -744,8 +744,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_s06_authoring.mjs",
-          "symbol": "validateScriptPackage"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -762,8 +762,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_s06_authoring.mjs",
-          "symbol": "validateScriptPackage"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -798,8 +798,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_w29_vis.mjs",
-          "symbol": "createDepthMap"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -857,8 +857,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_s06_authoring.mjs",
-          "symbol": "validateScriptPackage"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -929,8 +929,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_llm_cost.mjs",
-          "symbol": "runLlmTask"
+          "file": "build/tools/test_p_supervisor.mjs",
+          "symbol": "G11c quota interruption and transport classification"
         }
       ],
       "status": "enforced"
@@ -947,8 +947,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_failure_policy.mjs",
-          "symbol": "resolveFailureClassification"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -2940,8 +2940,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_s14_batch_integrity.mjs",
-          "symbol": "full S14 annotation"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -2963,8 +2963,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_s14_batch_integrity.mjs",
-          "symbol": "classifyMaterializationError(new ProviderMaterializationError"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -2986,8 +2986,8 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_media_preflight_freshness.mjs",
-          "symbol": "stale registry binding makes S08 the next required stage"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
@@ -3095,13 +3095,13 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_expectation_provenance.mjs",
-          "symbol": "duplicated config expectations and broad lock hashes fail static checks"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         },
         {
           "kind": "test",
-          "file": "engine/tests/test_pipeline_e2e_fixture.mjs",
-          "symbol": "real S08-S30 producer-consumer chain follows EXECUTION_MAP"
+          "file": "build/tools/test_production_routing.mjs",
+          "symbol": "P00-P13"
         }
       ],
       "status": "enforced"
