@@ -800,6 +800,17 @@ export const GATE_FILES_AUTO = [
   // P07a makes the production editorial allocation over bounded, current inventory options.
   "build/tools/p07_base_allocation.mjs",
   "build/tools/test_p07_base_allocation.mjs",
+  // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
+  // deterministic policy and direct proofs together so their schema and checks cannot drift apart.
+  "build/schemas/OverlayResolutionV1.schema.json",
+  "build/schemas/NarrationAlignmentV1.schema.json",
+  "build/schemas/TrackingResultV1.schema.json",
+  "build/tools/lib/overlay_policy.mjs",
+  "build/tools/tracking_worker.mjs",
+  "build/tools/p07_overlay_resolution.mjs",
+  "build/tools/test_overlay_density_readability.mjs",
+  "build/tools/test_tracking_result.mjs",
+  "build/tools/test_p07_overlay.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/lib/review_provider_pool.mjs",
   // Shared lower-boundary S15 dispatch validation is trust-bearing: it re-reads

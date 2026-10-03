@@ -1,0 +1,293 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";
+import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOverlay} from "./tracking_worker.mjs";
+
+const PROVIDER = "claude-local";
+const MODEL = "claude-opus-5-5";
+const TASK = "p07b-overlay-resolution";
+const OVERLAY_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/OverlayResolutionV1.schema.json", import.meta.url), "utf8"));
+const ALIGNMENT_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/NarrationAlignmentV1.schema.json", import.meta.url), "utf8"));
+const OPTION_KEYS = ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const text = value => typeof value === "string" && value.trim().length > 0;
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+
+function canonical(value, at = "$", ancestors = new Set()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError(`non-finite number at ${at}`);
+    return value;
+  }
+  if (Array.isArray(value)) {
+    if (ancestors.has(value)) throw new TypeError(`cyclic value at ${at}`);
+    ancestors.add(value);
+    const result = value.map((row, index) => canonical(row, `${at}[${index}]`, ancestors));
+    ancestors.delete(value);
+    return result;
+  }
+  if (!isObject(value) || Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) throw new TypeError(`unsupported value at ${at}`);
+  if (ancestors.has(value)) throw new TypeError(`cyclic value at ${at}`);
+  ancestors.add(value);
+  const result = {};
+  for (const key of Object.keys(value).sort()) {
+    if (value[key] === undefined) throw new TypeError(`undefined value at ${at}.${key}`);
+    result[key] = canonical(value[key], `${at}.${key}`, ancestors);
+  }
+  ancestors.delete(value);
+  return result;
+}
+
+function canonicalJson(value) { return JSON.stringify(canonical(value)); }
+function hashValue(value) { return sha256(canonicalJson(value)); }
+function sameValue(left, right) { return canonicalJson(left) === canonicalJson(right); }
+function exactKeys(value, allowed) { return isObject(value) && Object.keys(value).every(key => allowed.includes(key)); }
+
+function wordMap(wordAlignment) {
+  if (!isObject(wordAlignment) || !Array.isArray(wordAlignment.words)) throw new TypeError("wordAlignment.words is required");
+  const schemaErrors = validateJsonSchema(wordAlignment, ALIGNMENT_SCHEMA);
+  if (schemaErrors.length) throw new TypeError(`wordAlignment does not match NarrationAlignmentV1: ${schemaErrors.join("; ")}`);
+  const words = new Map();
+  wordAlignment.words.forEach((word, index) => {
+    if (!isObject(word) || !text(word.wordId) || !Number.isInteger(word.startMs) || !Number.isInteger(word.endMs) || word.startMs < 0 || word.endMs <= word.startMs || words.has(word.wordId)) {
+      throw new TypeError(`wordAlignment.words[${index}] is missing, invalid, or duplicated`);
+    }
+    words.set(word.wordId, {...word, alignmentIndex: index});
+  });
+  return words;
+}
+
+function allocationBeatMap(baseAllocation) {
+  if (!isObject(baseAllocation) || !Array.isArray(baseAllocation.beats) || !text(baseAllocation.episodeId)) throw new TypeError("baseAllocation with episodeId and beats is required");
+  if (!exactKeys(baseAllocation, ["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt"]) || baseAllocation.schemaVersion !== "StoryboardAllocationV1" || !/^EP\d{3}$/.test(baseAllocation.episodeId) || !text(baseAllocation.allocationId)) throw new TypeError("baseAllocation does not match StoryboardAllocationV1");
+  const validReceipt = receipt => exactKeys(receipt, ["provider", "model", "requestId", "budgetReservationId", "decisionHash"]) && receipt.provider === "claude-local" && receipt.model === "claude-opus-5-5" && text(receipt.requestId) && text(receipt.budgetReservationId) && /^[a-f0-9]{64}$/.test(receipt.decisionHash || "");
+  if (!validReceipt(baseAllocation.opusDecisionReceipt)) throw new TypeError("baseAllocation requires its current Opus decision receipt");
+  const beats = new Map();
+  for (const beat of baseAllocation.beats) {
+    if (!exactKeys(beat, ["beatId", "wordStartMs", "wordEndMs", "candidateId", "treatmentId", "opportunityIds", "rationale", "fallbackChain", "parameterOptions", "opusDecisionReceipt"]) || !text(beat.beatId) || !text(beat.candidateId) || !text(beat.treatmentId) || !Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs || !Array.isArray(beat.opportunityIds) || !beat.opportunityIds.length || beat.opportunityIds.some(id => !text(id)) || !text(beat.rationale) || !Array.isArray(beat.fallbackChain) || !Array.isArray(beat.parameterOptions) || !validReceipt(beat.opusDecisionReceipt) || beats.has(beat.beatId)) throw new TypeError("baseAllocation has a malformed or duplicate beat/candidate identity");
+    beats.set(beat.beatId, beat);
+  }
+  return beats;
+}
+
+function mediaFile(media) {
+  const value = typeof media === "string" ? media : media?.file || media?.path || media?.src;
+  if (!text(value) || !fs.existsSync(value) || !fs.statSync(value).isFile()) throw new TypeError("tracked overlay option requires an existing reviewed media file");
+  return value;
+}
+
+function mediaHash(file) { return sha256(fs.readFileSync(file)); }
+
+function prepareOptionContext({baseAllocation, options, wordAlignment}) {
+  const beats = allocationBeatMap(baseAllocation);
+  const words = wordMap(wordAlignment);
+  if (!Array.isArray(options)) throw new TypeError("options must be an array");
+  const seen = new Set();
+  const rows = options.map((option, index) => {
+    const label = `options[${index}]`;
+    if (!isObject(option) || !exactKeys(option, OPTION_KEYS)) throw new TypeError(`${label} contains an unexpected field or is not an object`);
+    for (const key of ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "startWordId", "endWordId", "cooldownGroup"]) {
+      if (!text(option[key])) throw new TypeError(`${label}.${key} is required`);
+    }
+    if (seen.has(option.optionId)) throw new TypeError(`${label}.optionId is duplicated`);
+    seen.add(option.optionId);
+    if (!text(option.kind)) throw new TypeError(`${label}.kind is required`);
+    if (typeof option.requiresTracking !== "boolean") throw new TypeError(`${label}.requiresTracking must be boolean`);
+    const normalizedKind = option.kind.toLowerCase();
+    if ((normalizedKind === "tracked-annotation" || /(^|[-_])tags?($|[-_])/.test(normalizedKind)) && !option.requiresTracking) throw new TypeError(`${label} tags require render-space tracking`);
+    if (option.entityId !== undefined && !text(option.entityId)) throw new TypeError(`${label}.entityId must be a non-empty string when present`);
+    const beat = beats.get(option.beatId);
+    if (!beat) throw new TypeError(`${label} refers to a beat outside the fixed base allocation`);
+    if (option.selectedCandidateId !== beat.candidateId) throw new TypeError(`${label} candidate does not match the fixed base allocation`);
+    const startWord = words.get(option.startWordId), endWord = words.get(option.endWordId);
+    if (!startWord || !endWord || endWord.alignmentIndex < startWord.alignmentIndex) throw new TypeError(`${label} has stale or reversed word alignment IDs`);
+    if (startWord.startMs < beat.wordStartMs || endWord.endMs > beat.wordEndMs) throw new TypeError(`${label} timing extends beyond its fixed base-allocation beat`);
+    if (option.requiresTracking) {
+      if (!option.transform) throw new TypeError(`${label} tracked option requires an explicit render transform`);
+      if (option.trackingResult !== undefined && !isObject(option.trackingResult)) throw new TypeError(`${label}.trackingResult must be an object when present`);
+      if (!isObject(option.anchor)) throw new TypeError(`${label}.anchor is required to bind the tracking interval`);
+      const file = mediaFile(option.media);
+      return {...option, file, sourceMediaHash: mediaHash(file), wordStartMs: startWord.startMs, wordEndMs: endWord.endMs};
+    }
+    for (const key of ["media", "transform", "anchor", "trackingResult"]) if (option[key] !== undefined) throw new TypeError(`${label}.${key} is only allowed for tracked overlays`);
+    return {...option, file: null, sourceMediaHash: null, wordStartMs: startWord.startMs, wordEndMs: endWord.endMs};
+  });
+  return {beats, words, rows};
+}
+
+function prepareTracking(option) {
+  let result;
+  if (option.trackingResult !== undefined) result = structuredClone(option.trackingResult);
+  else result = trackOverlay({media: option.file, transform: option.transform, anchor: option.anchor});
+  const checked = validateTrackingResult(result, {sourceMediaHash: option.sourceMediaHash, ...TRACKING_THRESHOLDS});
+  if (!checked.valid) throw new TypeError(`tracking result rejected option ${option.optionId}: ${checked.errors.join("; ")}`);
+  const expectedCacheKey = trackingCacheKey({sourceMediaHash: option.sourceMediaHash, transform: option.transform, anchor: option.anchor, algorithm: result.algorithm, trackerVersion: result.trackerVersion});
+  if (result.cacheKey !== expectedCacheKey) throw new TypeError(`tracking cache key does not bind the current media, anchor and transform for option ${option.optionId}`);
+  if (!sameValue(result.transformMapping, option.transform)) throw new TypeError(`tracking transform mismatch for option ${option.optionId}`);
+  return result;
+}
+
+function compactOption(option, trackingResult) {
+  return {
+    optionId: option.optionId,
+    beatId: option.beatId,
+    selectedCandidateId: option.selectedCandidateId,
+    treatmentId: option.treatmentId,
+    kind: option.kind,
+    startWordId: option.startWordId,
+    endWordId: option.endWordId,
+    wordStartMs: option.wordStartMs,
+    wordEndMs: option.wordEndMs,
+    cooldownGroup: option.cooldownGroup,
+    ...(option.entityId ? {entityId: option.entityId} : {}),
+    ...(trackingResult ? {sourceMediaHash: trackingResult.sourceMediaHash, trackerVersion: trackingResult.trackerVersion, confidence: trackingResult.confidence, coverage: trackingResult.coverage, transformMapping: trackingResult.transformMapping} : {}),
+  };
+}
+
+function parseResponse(response) {
+  if (typeof response?.text === "string") return JSON.parse(response.text);
+  if (typeof response === "string") return JSON.parse(response);
+  return response;
+}
+
+function validateDecision(value, options) {
+  if (!exactKeys(value, ["selectedOptionIds"]) || !Array.isArray(value.selectedOptionIds) || value.selectedOptionIds.some(id => !text(id))) throw new TypeError("Opus overlay decision must contain only selectedOptionIds");
+  const allowed = new Set(options.map(option => option.optionId));
+  if (new Set(value.selectedOptionIds).size !== value.selectedOptionIds.length) throw new TypeError("Opus overlay decision contains duplicate option IDs");
+  for (const id of value.selectedOptionIds) if (!allowed.has(id)) throw new TypeError(`Opus overlay decision fabricated unknown option ID ${id}`);
+  return [...value.selectedOptionIds].sort();
+}
+
+function maxDensityFor(row, selected) {
+  const points = [...new Set(selected.flatMap(item => [item.wordStartMs, item.wordEndMs]).filter(time => time >= row.wordStartMs && time < row.wordEndMs))].sort((a, b) => a - b);
+  let max = 1;
+  for (const point of points) {
+    const active = selected.filter(item => item.wordStartMs <= point && point < item.wordEndMs).length;
+    max = Math.max(max, active);
+  }
+  return max;
+}
+
+function buildOverlay(option, trackingResult, selectedRows) {
+  return {
+    optionId: option.optionId,
+    beatId: option.beatId,
+    selectedCandidateId: option.selectedCandidateId,
+    treatmentId: option.treatmentId,
+    kind: option.kind,
+    requiresTracking: option.requiresTracking,
+    startWordId: option.startWordId,
+    endWordId: option.endWordId,
+    ...(option.entityId ? {entityId: option.entityId} : {}),
+    sourceMediaHash: trackingResult?.sourceMediaHash ?? null,
+    trackerVersion: trackingResult?.trackerVersion ?? null,
+    trackingResult: trackingResult ?? null,
+    confidence: trackingResult?.confidence ?? null,
+    coverage: trackingResult?.coverage ?? null,
+    transformMapping: trackingResult?.transformMapping ?? null,
+    wordStartMs: option.wordStartMs,
+    wordEndMs: option.wordEndMs,
+    density: maxDensityFor(option, selectedRows),
+    cooldownGroup: option.cooldownGroup,
+  };
+}
+
+/** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient} = {}) {
+  const context = prepareOptionContext({baseAllocation, options, wordAlignment});
+  if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+  const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
+  const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
+  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionIds: compactOptions.map(row => row.optionId)};
+  const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
+  const prompt = [
+    "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
+    "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
+    "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
+    JSON.stringify(compactOptions),
+  ].join("\n");
+  let response;
+  try {
+    const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 1200, reasoningEffort: "medium"});
+  } catch {
+    throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  }
+  if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  if (response?.authoredBy?.provider !== PROVIDER || response?.authoredBy?.model !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("overlay decision did not come from the configured production Opus route");
+  const decision = parseResponse(response);
+  const selectedIds = validateDecision(decision, context.rows);
+  const byId = new Map(prepared.map(row => [row.option.optionId, row]));
+  const selected = selectedIds.map(id => byId.get(id));
+  const selectedRows = selected.map(({option}) => ({wordStartMs: option.wordStartMs, wordEndMs: option.wordEndMs}));
+  const authoredRequestId = response.authoredBy.requestId || response.requestId || requestId;
+  if (!text(authoredRequestId)) throw new TypeError("Opus overlay decision is missing its request receipt");
+  const overlays = selected.map(({option, trackingResult}) => buildOverlay(option, trackingResult, selectedRows));
+  const value = {
+    schemaVersion: "OverlayResolutionV1",
+    episodeId: baseAllocation.episodeId,
+    resolutionId: `overlay-v1-${authoredRequestId.replace(/[^a-zA-Z0-9-]/g, "-")}`,
+    baseAllocationHash: inputIdentity.baseAllocationHash,
+    wordAlignmentHash: inputIdentity.wordAlignmentHash,
+    overlays,
+    opusDecisionReceipt: {provider: PROVIDER, model: MODEL, requestId: authoredRequestId, decisionHash: hashValue({selectedOptionIds: selectedIds})},
+  };
+  const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment});
+  if (!checked.valid) throw new TypeError(`overlay resolution rejected: ${checked.errors.join("; ")}`);
+  return value;
+}
+
+/** Validate schema, exact option lineage, current hashes, tracking, density, cooldown and readability. */
+export function validateOverlayResolution(value, context = {}) {
+  const errors = validateJsonSchema(value, OVERLAY_SCHEMA).map(error => `schema: ${error}`);
+  let prepared;
+  try { prepared = prepareOptionContext(context); }
+  catch (error) { return {valid: false, errors: [...errors, error.message]}; }
+  let baseHash, alignmentHash;
+  try {
+    baseHash = hashValue(context.baseAllocation);
+    alignmentHash = hashValue(context.wordAlignment);
+  } catch (error) {
+    return {valid: false, errors: [...errors, `input identity is invalid: ${error.message}`]};
+  }
+  if (!isObject(value)) return {valid: false, errors: [...errors, "resolution must be an object"]};
+  if (value.episodeId !== context.baseAllocation.episodeId || context.wordAlignment.episodeId && value.episodeId !== context.wordAlignment.episodeId) errors.push("episodeId does not match the current base allocation and word alignment");
+  if (value.baseAllocationHash !== baseHash) errors.push("base allocation hash is stale");
+  if (value.wordAlignmentHash !== alignmentHash) errors.push("word alignment hash is stale");
+  const receipt = value.opusDecisionReceipt;
+  if (receipt?.provider !== PROVIDER || receipt?.model !== MODEL || !text(receipt?.requestId)) errors.push("a current Opus request receipt is required");
+  const rows = Array.isArray(value.overlays) ? value.overlays : [];
+  const optionMap = new Map(prepared.rows.map(option => [option.optionId, option]));
+  const ids = rows.map(row => row?.optionId);
+  if (ids.some(id => !text(id)) || new Set(ids).size !== ids.length) errors.push("overlay option IDs are missing or duplicated");
+  if (rows.some((row, index) => index > 0 && String(rows[index - 1]?.optionId || "") > String(row?.optionId || ""))) errors.push("overlays must be in deterministic optionId order");
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index], option = optionMap.get(row?.optionId), label = `overlays[${index}]`;
+    if (!option) { errors.push(`${label} refers to an unknown or fabricated option ID`); continue; }
+    for (const key of ["beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "wordStartMs", "wordEndMs", "cooldownGroup"]) {
+      if (row[key] !== option[key]) errors.push(`${label}.${key} does not match its enumerated option and current alignment`);
+    }
+    if ((row.entityId ?? null) !== (option.entityId ?? null)) errors.push(`${label}.entityId does not match its enumerated option`);
+    if (option.requiresTracking) {
+      const checked = validateTrackingResult(row.trackingResult, {sourceMediaHash: option.sourceMediaHash, ...TRACKING_THRESHOLDS});
+      errors.push(...checked.errors.map(error => `${label}: ${error}`));
+      try {
+        const expectedCacheKey = trackingCacheKey({sourceMediaHash: option.sourceMediaHash, transform: option.transform, anchor: option.anchor, algorithm: row.trackingResult?.algorithm, trackerVersion: row.trackingResult?.trackerVersion});
+        if (row.trackingResult?.cacheKey !== expectedCacheKey) errors.push(`${label} tracking cache key does not bind the current media, anchor and transform`);
+      } catch (error) { errors.push(`${label} tracking cache identity is invalid: ${error.message}`); }
+      if (row.sourceMediaHash !== option.sourceMediaHash || row.trackerVersion !== row.trackingResult?.trackerVersion || row.confidence !== row.trackingResult?.confidence || row.coverage !== row.trackingResult?.coverage) errors.push(`${label} tracking summary does not match current source and TrackingResultV1`);
+      if (!sameValue(row.transformMapping, option.transform) || !sameValue(row.transformMapping, row.trackingResult?.transformMapping)) errors.push(`${label} transform mapping is stale or mismatched`);
+      if (option.trackingResult !== undefined && !sameValue(row.trackingResult, option.trackingResult)) errors.push(`${label} tracking result differs from the supplied current tracking evidence`);
+    } else if (row.sourceMediaHash !== null || row.trackerVersion !== null || row.trackingResult !== null || row.confidence !== null || row.coverage !== null || row.transformMapping !== null) {
+      errors.push(`${label} includes tracking evidence for an untracked overlay`);
+    }
+  }
+  if (receipt?.decisionHash !== hashValue({selectedOptionIds: ids})) errors.push("Opus decision hash does not match the resolved option IDs");
+  if (text(receipt?.requestId) && value.resolutionId !== `overlay-v1-${receipt.requestId.replace(/[^a-zA-Z0-9-]/g, "-")}`) errors.push("resolutionId does not match its Opus request receipt");
+  for (const row of rows) if (Number.isInteger(row?.density) && row.density !== maxDensityFor(row, rows)) errors.push(`overlay ${row.optionId} density is not the deterministic overlap count`);
+  const policy = validateOverlayDensityReadability(rows, {wordAlignment: context.wordAlignment});
+  errors.push(...policy.errors);
+  return {valid: errors.length === 0, errors};
+}

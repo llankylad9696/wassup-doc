@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {trackOverlay} from "./tracking_worker.mjs";
+import {resolveOverlays, validateOverlayResolution} from "./p07_overlay_resolution.mjs";
+
+const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build overlay test fixtures");
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "p07-overlay-"));
+const mediaPath = path.join(root, "reviewed-source.bin");
+fs.writeFileSync(mediaPath, "synthetic reviewed source for overlay tracking");
+
+const receipt = {provider: "claude-local", model: "claude-opus-5-5", requestId: "base-request", budgetReservationId: "base-budget", decisionHash: sha("base-allocation")};
+const baseAllocation = {
+  schemaVersion: "StoryboardAllocationV1", episodeId, allocationId: "allocation-fixture",
+  beats: [
+    {beatId: "beat-1", wordStartMs: 0, wordEndMs: 1500, candidateId: "candidate-1", treatmentId: "base-treatment", opportunityIds: ["op-1"], rationale: "fixture", fallbackChain: [], parameterOptions: [], opusDecisionReceipt: receipt},
+    {beatId: "beat-2", wordStartMs: 1500, wordEndMs: 2800, candidateId: "candidate-2", treatmentId: "base-treatment", opportunityIds: ["op-2"], rationale: "fixture", fallbackChain: [], parameterOptions: [], opusDecisionReceipt: receipt},
+  ], opusDecisionReceipt: receipt,
+};
+const wordAlignment = {
+  artifactType: "NarrationAlignmentV1", schemaVersion: "1.0.0",
+  audio: {sha256: sha("fixture-audio"), durationMs: 4000, sampleRateHz: 48000},
+  words: [
+    {wordId: "w-000001", text: "Ada", startMs: 0, endMs: 700, confidence: 1},
+    {wordId: "w-000002", text: "Lovelace", startMs: 700, endMs: 1500, confidence: 1},
+    {wordId: "w-000003", text: "worked", startMs: 1500, endMs: 2100, confidence: 1},
+    {wordId: "w-000004", text: "here", startMs: 2100, endMs: 2800, confidence: 1},
+    {wordId: "w-000005", text: "after", startMs: 2800, endMs: 3500, confidence: 1},
+  ],
+  chapters: [{chapterId: "chapter-1", startMs: 0, endMs: 3500, startWordId: "w-000001", endWordId: "w-000005"}],
+  provenance: {source: "S05", retained: true, sourceArtifactPath: `videos/${episodeId}/build/transcript/audio.json`, sourceArtifactHash: sha("fixture-source-audio"), adapter: "narration-alignment-v1", adapterVersion: "1.0.0", engineCommit: "a".repeat(40), inputFingerprint: sha("fixture-fingerprint")},
+};
+const transform = {sourceToRender: {cropX: .1, cropY: .1, cropW: .8, cropH: .8}, timeScale: 2, timeOffsetSec: 1};
+const anchor = {bbox: {x: .2, y: .2, w: .2, h: .2}, startSec: 1, endSec: 3};
+const trackingResult = trackOverlay({
+  media: {file: mediaPath}, transform, anchor,
+  tracker: () => ({algorithm: "fixture-track-v1", cacheKey: sha("fixture-cache"), lostFraction: 0,
+    keyframes: [
+      {t: 1, x: .2, y: .2, w: .2, h: .2, confidence: .9},
+      {t: 2, x: .3, y: .3, w: .2, h: .2, confidence: .8},
+      {t: 3, x: .4, y: .4, w: .2, h: .2, confidence: .9},
+    ], provenance: {opencv: "fixture"}}),
+});
+assert.deepEqual(trackingResult.keyframes[0], {t: 0, x: .125, y: .125, w: .25, h: .25, confidence: .9}, "tracking coordinates are mapped into render space");
+
+const trackedOption = {optionId: "option-tracked", beatId: "beat-1", selectedCandidateId: "candidate-1", treatmentId: "tracked-annotation", kind: "tracked-tag", requiresTracking: true, startWordId: "w-000001", endWordId: "w-000002", cooldownGroup: "focus", media: mediaPath, transform, anchor, trackingResult};
+const lowerThirdOption = {optionId: "option-lower-third", beatId: "beat-2", selectedCandidateId: "candidate-2", treatmentId: "lower-third", kind: "lower-third", requiresTracking: false, startWordId: "w-000003", endWordId: "w-000004", cooldownGroup: "identity", entityId: "entity-ada"};
+const clientFor = decision => async request => ({text: JSON.stringify(decision), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}});
+const valid = await resolveOverlays({baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third", "option-tracked"]})});
+assert.equal(valid.episodeId, episodeId);
+assert.equal(valid.overlays.length, 2);
+assert.equal(valid.overlays[0].optionId, "option-lower-third", "output order is deterministic by option ID");
+assert.equal(valid.overlays[1].sourceMediaHash, trackingResult.sourceMediaHash);
+assert.equal(valid.overlays[1].trackerVersion, trackingResult.trackerVersion);
+assert.equal(valid.overlays[1].density, 1);
+assert.equal(validateOverlayResolution(valid, {baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment}).valid, true);
+const arbitraryTrackingField = structuredClone(valid);
+arbitraryTrackingField.overlays[1].trackingResult.unregisteredValue = "fabricated";
+assert.equal(validateOverlayResolution(arbitraryTrackingField, {baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment}).valid, false, "tracking evidence rejects arbitrary fields");
+
+const staleBase = structuredClone(baseAllocation);
+staleBase.allocationId = "changed-allocation";
+assert.equal(validateOverlayResolution(valid, {baseAllocation: staleBase, options: [trackedOption, lowerThirdOption], wordAlignment}).valid, false, "a changed base allocation invalidates the overlay resolution");
+const staleWords = structuredClone(wordAlignment);
+staleWords.words[0].text = "Grace";
+assert.equal(validateOverlayResolution(valid, {baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment: staleWords}).valid, false, "changed narration invalidates the overlay resolution");
+
+await assert.rejects(resolveOverlays({baseAllocation, options: [trackedOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["invented-option"]})}), /fabricated unknown option ID/);
+await assert.rejects(resolveOverlays({baseAllocation, options: [{...trackedOption, transform: {...transform, timeScale: 1}}], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-tracked"]})}), /tracking cache key|transform mismatch/);
+const lostTracking = {...trackingResult, keyframes: trackingResult.keyframes.map(row => ({...row, confidence: .2})), confidence: .2, coverage: 1};
+await assert.rejects(resolveOverlays({baseAllocation, options: [{...trackedOption, trackingResult: lostTracking}], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-tracked"]})}), /tracking result rejected/);
+const lowCoverage = {...trackingResult, keyframes: trackingResult.keyframes.map((row, index) => index === 0 ? {...row, confidence: .2, lost: true} : row), confidence: .85, coverage: .666667, lostFraction: .333333};
+await assert.rejects(resolveOverlays({baseAllocation, options: [{...trackedOption, trackingResult: lowCoverage}], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-tracked"]})}), /tracking coverage .* below/);
+
+const labelOption = (optionId, startWordId, endWordId, cooldownGroup = optionId, beatId = "beat-1", selectedCandidateId = "candidate-1") => ({optionId, beatId, selectedCandidateId, treatmentId: "label", kind: "label", requiresTracking: false, startWordId, endWordId, cooldownGroup});
+const densityOptions = [labelOption("label-a", "w-000001", "w-000002"), labelOption("label-b", "w-000001", "w-000002"), labelOption("label-c", "w-000001", "w-000002")];
+await assert.rejects(resolveOverlays({baseAllocation, options: densityOptions, wordAlignment, opusClient: clientFor({selectedOptionIds: densityOptions.map(row => row.optionId)})}), /density exceeds/);
+const cooldownOptions = [labelOption("cool-a", "w-000003", "w-000004", "same-group", "beat-2", "candidate-2"), labelOption("cool-b", "w-000004", "w-000004", "same-group", "beat-2", "candidate-2")];
+await assert.rejects(resolveOverlays({baseAllocation, options: cooldownOptions, wordAlignment, opusClient: clientFor({selectedOptionIds: cooldownOptions.map(row => row.optionId)})}), /cooldown group same-group violates/);
+const unreadable = {...lowerThirdOption, startWordId: "w-000004", endWordId: "w-000004"};
+await assert.rejects(resolveOverlays({baseAllocation, options: [unreadable], wordAlignment, opusClient: clientFor({selectedOptionIds: [unreadable.optionId]})}), /minimum readable word duration/);
+
+fs.rmSync(root, {recursive: true, force: true});
+console.log("test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown and readability)");

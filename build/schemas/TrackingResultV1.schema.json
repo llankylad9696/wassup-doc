@@ -23,8 +23,8 @@
       "required": ["t", "x", "y", "w", "h", "confidence"],
       "properties": {
         "t": {"type": "number", "minimum": 0}, "x": {"type": "number", "minimum": 0, "maximum": 1},
-        "y": {"type": "number", "minimum": 0, "maximum": 1}, "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
-        "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "y": {"type": "number", "minimum": 0, "maximum": 1}, "w": {"type": "number", "minimum": 0, "maximum": 1},
+        "h": {"type": "number", "minimum": 0, "maximum": 1}, "confidence": {"type": "number", "minimum": 0, "maximum": 1},
         "lost": {"type": "boolean"}
       }
     },
@@ -37,10 +37,10 @@
           "required": ["cropX", "cropY", "cropW", "cropH"],
           "properties": {
             "cropX": {"type": "number", "minimum": 0, "maximum": 1}, "cropY": {"type": "number", "minimum": 0, "maximum": 1},
-            "cropW": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "cropH": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+            "cropW": {"type": "number", "minimum": 0, "maximum": 1}, "cropH": {"type": "number", "minimum": 0, "maximum": 1}
           }
         },
-        "timeScale": {"type": "number", "exclusiveMinimum": 0},
+        "timeScale": {"type": "number", "minimum": 0},
         "timeOffsetSec": {"type": "number"}
       }
     }

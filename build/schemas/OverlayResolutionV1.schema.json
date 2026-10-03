@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "OverlayResolutionV1.schema.json",
+  "title": "OverlayResolutionV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "resolutionId", "baseAllocationHash", "wordAlignmentHash", "overlays", "opusDecisionReceipt"],
+  "properties": {
+    "schemaVersion": {"const": "OverlayResolutionV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "resolutionId": {"type": "string", "minLength": 1},
+    "baseAllocationHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "wordAlignmentHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "overlays": {"type": "array", "items": {"$ref": "#/$defs/overlay"}},
+    "opusDecisionReceipt": {"$ref": "#/$defs/opusDecisionReceipt"}
+  },
+  "$defs": {
+    "overlay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "sourceMediaHash", "trackerVersion", "trackingResult", "confidence", "coverage", "transformMapping", "wordStartMs", "wordEndMs", "density", "cooldownGroup"],
+      "properties": {
+        "optionId": {"type": "string", "minLength": 1},
+        "beatId": {"type": "string", "minLength": 1},
+        "selectedCandidateId": {"type": "string", "minLength": 1},
+        "treatmentId": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "requiresTracking": {"type": "boolean"},
+        "startWordId": {"type": "string", "minLength": 1},
+        "endWordId": {"type": "string", "minLength": 1},
+        "entityId": {"type": "string", "minLength": 1},
+        "sourceMediaHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+        "trackerVersion": {"type": ["string", "null"], "minLength": 1},
+        "trackingResult": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["schemaVersion", "algorithm", "trackerVersion", "cacheKey", "keyframes", "sourceMediaHash", "transformMapping", "confidence", "coverage", "lostFraction"],
+          "properties": {
+            "schemaVersion": {"const": "1.0.0"},
+            "algorithm": {"type": "string", "minLength": 1},
+            "trackerVersion": {"type": "string", "minLength": 1},
+            "cacheKey": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "keyframes": {"type": "array", "minItems": 2, "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["t", "x", "y", "w", "h", "confidence"],
+              "properties": {
+                "t": {"type": "number", "minimum": 0}, "x": {"type": "number", "minimum": 0, "maximum": 1},
+                "y": {"type": "number", "minimum": 0, "maximum": 1}, "w": {"type": "number", "minimum": 0, "maximum": 1},
+                "h": {"type": "number", "minimum": 0, "maximum": 1}, "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                "lost": {"type": "boolean"}
+              }
+            }},
+            "sourceMediaHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "transformMapping": {"type": "object", "additionalProperties": false, "required": ["sourceToRender", "timeScale", "timeOffsetSec"], "properties": {
+              "sourceToRender": {"type": "object", "additionalProperties": false, "required": ["cropX", "cropY", "cropW", "cropH"], "properties": {
+                "cropX": {"type": "number", "minimum": 0, "maximum": 1}, "cropY": {"type": "number", "minimum": 0, "maximum": 1},
+                "cropW": {"type": "number", "minimum": 0, "maximum": 1}, "cropH": {"type": "number", "minimum": 0, "maximum": 1}
+              }},
+              "timeScale": {"type": "number", "minimum": 0}, "timeOffsetSec": {"type": "number"}
+            }},
+            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "coverage": {"type": "number", "minimum": 0, "maximum": 1},
+            "lostFraction": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
+        "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "coverage": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "transformMapping": {"type": ["object", "null"], "additionalProperties": false, "required": ["sourceToRender", "timeScale", "timeOffsetSec"], "properties": {
+          "sourceToRender": {"type": "object", "additionalProperties": false, "required": ["cropX", "cropY", "cropW", "cropH"], "properties": {
+            "cropX": {"type": "number", "minimum": 0, "maximum": 1}, "cropY": {"type": "number", "minimum": 0, "maximum": 1},
+            "cropW": {"type": "number", "minimum": 0, "maximum": 1}, "cropH": {"type": "number", "minimum": 0, "maximum": 1}
+          }},
+          "timeScale": {"type": "number", "minimum": 0}, "timeOffsetSec": {"type": "number"}
+        }},
+        "wordStartMs": {"type": "integer", "minimum": 0},
+        "wordEndMs": {"type": "integer", "minimum": 1},
+        "density": {"type": "integer", "minimum": 1},
+        "cooldownGroup": {"type": "string", "minLength": 1}
+      }
+    },
+    "opusDecisionReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model", "requestId", "decisionHash"],
+      "properties": {
+        "provider": {"const": "claude-local"},
+        "model": {"const": "claude-opus-5-5"},
+        "requestId": {"type": "string", "minLength": 1},
+        "decisionHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    }
+  }
+}
