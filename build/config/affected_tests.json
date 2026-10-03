@@ -25,7 +25,6 @@
         "build/tools/test_pool_slice_stream.mjs"
       ]
     },
-    null,
     {
       "path": "build/tools/test_resume_anytime.mjs",
       "tests": [
@@ -1474,9 +1473,6 @@
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
-    null,
-    null,
-    null,
     {
       "path": "build/tools/test_execution_blueprint.mjs",
       "tests": [
@@ -1489,9 +1485,6 @@
         "build/tools/test_architecture_regressions.mjs"
       ]
     },
-    null,
-    null,
-    null,
     {
       "path": "build/contracts/s06_script_package.schema.json",
       "tests": []
@@ -1550,8 +1543,6 @@
         "build/tools/test_stage_input_fingerprint.mjs"
       ]
     },
-    null,
-    null,
     {
       "path": "build/tools/test_*.mjs",
       "tests": [
@@ -1637,7 +1628,6 @@
         "build/tools/test_maintenance.mjs"
       ]
     },
-    null,
     {
       "path": "build/tools/lib/job_revision.mjs",
       "tests": [
@@ -1694,7 +1684,6 @@
         "build/tools/test_affected_tests_pool.mjs"
       ]
     },
-    null,
     {
       "path": "build/tools/test_zero_touch_delivery.mjs",
       "tests": [
@@ -1849,7 +1838,6 @@
         "build/tools/test_stage_input_fingerprint.mjs"
       ]
     },
-    null,
     {
       "path": "build/tools/test_execution_blueprint.mjs",
       "tests": [
@@ -1886,7 +1874,6 @@
         "build/tools/test_research_evidence.mjs"
       ]
     },
-    null,
     {
       "path": "engine/stages/S10/owned-library/library_stage.mjs",
       "tests": [
@@ -2504,7 +2491,6 @@
         "build/tools/test_rule_registry.mjs"
       ]
     },
-    null,
     {
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
@@ -2786,8 +2772,6 @@
       "path": "build/tools/lib/history_sourcing_requeue.mjs",
       "tests": []
     },
-    null,
-    null,
     {
       "path": "engine/tests/stage_journal_lock.test.mjs",
       "tests": [
@@ -2798,7 +2782,6 @@
       "path": "build/tools/lib/media_preflight_freshness.mjs",
       "tests": []
     },
-    null,
     {
       "path": "build/tools/lib/gemini_live_client.mjs",
       "tests": [
@@ -2821,8 +2804,6 @@
         "build/tools/test_gemini_flash_temporal.mjs"
       ]
     },
-    null,
-    null,
     {
       "path": "build/config/duration_budgets.json",
       "tests": [

@@ -6,7 +6,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateScriptPackage} from "./lib/script_package.mjs";
 import {validateNarrationAlignment} from "./lib/narration_alignment.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
-import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 
@@ -131,7 +131,7 @@ function requireInputShape(scriptPackage, narrationAlignment, channelProfile, ca
   }
   if (channelProfile.profileHash !== profileHash(channelProfile)) throw fail("STALE_CHECKPOINT", "ChannelProfileV2 profileHash does not match its contents");
   const approval = channelProfile.userApproval;
-  const approvalHash = crypto.createHash("sha256").update(approval.statement, "utf8").digest("hex");
+  const approvalHash = approvalContentHash(approval.statement, approval.approvedAt);
   if (approvalHash !== approval.contentHash) throw fail("SCHEMA_MISMATCH", "ChannelProfileV2 user approval hash is invalid");
 
   const treatmentById = new Map();

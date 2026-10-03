@@ -203,7 +203,7 @@ try {
   const tests = ["build/tools/test_ok_a.mjs", "build/tools/test_ok_b.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_a.mjs"];
   const rows = runAffectedTests(root, tests, {status: () => "", continueOnFailure: true, stdio: "pipe", concurrency: 3});
   assert.deepEqual(rows.map(row => row.test), tests, "results keep the requested order");
-  assert.deepEqual(rows.map(row => row.status), ["passed", "passed", "failed", "passed", "passed", "passed"], "each test's own outcome is reported");
+  assert.deepEqual(rows.map(row => row.status), ["passed", "passed", "failed", "passed"], "each requested test's own outcome is reported");
   assert.equal(rows[2].exitCode, 3); assert.match(rows[2].output, /boom/);
   const events = fs.readFileSync(log, "utf8").trim().split(/\r?\n/);
 

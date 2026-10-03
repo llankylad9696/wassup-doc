@@ -8,7 +8,7 @@ import {convertRetainedScript, validateScriptPackage} from "./lib/script_package
 import {NARRATION_ALIGNMENT_ARTIFACT_TYPE, NARRATION_ALIGNMENT_SCHEMA_VERSION, NARRATION_ALIGNMENT_VALIDATOR_ID, validateNarrationAlignment} from "./lib/narration_alignment.mjs";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
-import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {deriveTreatmentOpportunities, deriveVisualRequirementSet, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
@@ -81,14 +81,14 @@ const optionalRule = {...rule, ruleId: "optional-context-treatment", minDuration
 const profile = {
   schemaVersion: "ChannelProfileV2", profileId: snapshot.profileId, version: 2, status: "APPROVED",
   proposalId: "proposal-fixture", channelId: "fixture-channel", evidencePackageId: "evidence-fixture",
-  competitorEvidenceRefs: ["evidence-fixture"], userApproval: {statement: "Approved fixture profile", contentHash: ""}, profileHash: "",
+  competitorEvidenceRefs: ["evidence-fixture"], userApproval: {statement: "Approved fixture profile", approvedAt: "2026-10-03", contentHash: ""}, profileHash: "",
   registrySnapshotHash: hashTreatmentRegistrySnapshot(snapshot), qualificationRefs: [qualification],
   rightsPolicy: {default: "commercial-editorial-cleared", unknownRights: "BLOCK"},
   fallbackPolicy: {maxDepth: 2, allowCrossFamily: false, terminalAction: "BLOCKED"},
   globalLimits: {maxSimultaneousTreatments: 2, maxOverlayCountPerMinute: 4, defaultMinSpacingMs: 1000},
   essentialRules: [rule], optionalRules: [optionalRule], forbiddenRules: [],
 };
-profile.userApproval.contentHash = crypto.createHash("sha256").update(profile.userApproval.statement, "utf8").digest("hex");
+profile.userApproval.contentHash = approvalContentHash(profile.userApproval.statement, profile.userApproval.approvedAt);
 profile.profileHash = profileHash(profile);
 
 const set = deriveVisualRequirementSet({scriptPackage, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot});
