@@ -109,12 +109,8 @@ if(!/process\.stdin\.isTTY/.test(acceptance)||!/\^EP\\d/.test(acceptance)){
     "A static confirmation string, readable pending token, and two-second delay do not prove a second user reply.",
   );
 }
-if(!/run_episode\.mjs/.test(String(packageJson.scripts?.["run:episode"]||""))){
-  fail(
-    "ASSEMBLY-ID-CONTRACT-SPLIT",
-    "The package assembly command targets DOC-only run_documentary while mode and the mature guarded episode runner use EP identifiers.",
-    String(packageJson.scripts?.["run:episode"]||"missing run:episode"),
-  );
+if(!/node build\/tools\/p12_delivery\.mjs/.test(String(packageJson.scripts?.p12||""))||packageJson.scripts?.["run:episode"]!==undefined){
+  fail("P12-PACKAGE-BOUNDARY","P12 must be the only package selection for production assembly and delivery verification.",String(packageJson.scripts?.p12||"missing p12"));
 }
 if(auto.has("build/approved_designed_assets.json")||!hardcoded.has("build/approved_designed_assets.json")){
   fail(

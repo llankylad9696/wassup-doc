@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import {flagValue, writeJson} from "./lib/files.mjs";
 import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
-import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
 import { readStageJournal } from "./lib/stage_journal.mjs";
 import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
 import crypto from "node:crypto";
@@ -23,10 +22,17 @@ import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
+import {isPipelineMap,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
+import {loadExecutionMap} from "./execution_map.mjs";
+import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
-const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
   const episode=job.episode;
+  if(job.pipelineId==="p00-p13-v1"){
+    const descriptor={jobId:job.jobId,episodeId:episode,revision:job.revision||0,pipelineId:job.pipelineId,inputs:job.inputs||{},retainedBoundaryPath:job.retainedBoundaryPath||null};
+    const evidence={route:"p00-bind-qualify",descriptorHash:crypto.createHash("sha256").update(JSON.stringify(descriptor)).digest("hex"),inputBinding:fileHash(path.join(root,"build","intake","current_input_binding.json")),executionMap:fileHash(path.join(root,"production","EXECUTION_MAP.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
+    return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
+  }
   let doctorFingerprint="unavailable";
   try { doctorFingerprint=doctorIdentity({root,jobDir,job})?.fingerprint||doctorFingerprint; } catch (error) { doctorFingerprint=`error:${String(error?.message||error)}`; }
   const evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,revision:job.revision||0,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,sourceStructure:job.inputs.structure?fileHash(path.join(jobDir,job.inputs.structure)):null,sourceTranscript:job.inputs.transcript?fileHash(path.join(jobDir,job.inputs.transcript)):null,channelDoctorFingerprint:doctorFingerprint,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),destinationStructure:fileHash(path.join(root,"scripts",episode,"structure.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
@@ -45,6 +51,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
    reviseIntake: ({jobDir,job,revision}) => {
+     if(job?.pipelineId==="p00-p13-v1")return {ok:false,classification:"episode-repairable",error:"P input revision requires a newly validated retained-input binding"};
      const inputs=job.state?.pendingRevision?.inputs;if(!inputs)return {ok:false,error:"supervisor revision checkpoint has no published inputs"};
      const revisionRoot=path.join(jobDir,"revisions",`r${revision}`),source=relative=>relative?path.join(revisionRoot,relative):null,sourceRelative=relative=>relative?path.relative(jobDir,source(relative)).replaceAll("\\","/"):null;
      const args=[job.episode,"--audio",source(inputs.audio),"--script",source(inputs.script),"--transcript",source(inputs.transcript),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",sourceRelative(inputs.audio),"--supervisor-source-script",sourceRelative(inputs.script),"--supervisor-source-transcript",sourceRelative(inputs.transcript),"--supervisor-revision","--supervisor-revision-number",String(revision),"--replace","--engine-identity",fileHash(path.join(root,"build","gate_manifest.json"))||"unavailable"];
@@ -53,47 +60,23 @@ const runPackage=(script,argv,step,extraEnv={})=>{
      return runPackage("prepare:episode",args,{kind:"deterministic-validator"});
    },
    startup: ({jobDir,job,policy}) => {
-     try { arbitrateEpisode(root,{explicit:job?.episode||"",additionalExplicit:process.env.EPISODE_ID||"",jobId:job?.jobId||null,source:"claim"}); }
-     catch(error) { return {ok:false,classification:"engine-not-ready",error:`autopilot startup episode arbitration refused the job: ${error.message}`}; }
-     const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity});
-     if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
-     const doctor=runPackage("channel:doctor",[job.episode,"--job",jobDir],{kind:"deterministic-validator"});
-     if (!doctor.ok) return {ok:false,classification:"engine-not-ready",error:`channel doctor blocked startup; see build/doctor/report.json and build/doctor/summary.txt. ${doctor.error||"doctor route failed"}`,...startup};
-     const prepareArgs=[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"];
-     if(job.inputs.sot)prepareArgs.push("--sot",path.join(jobDir,job.inputs.sot),"--supervisor-source-sot",job.inputs.sot);
-     if(job.inputs.structure)prepareArgs.push("--structure",path.join(jobDir,job.inputs.structure),"--supervisor-source-structure",job.inputs.structure);
-     if(job.inputs.transcript)prepareArgs.push("--transcript",path.join(jobDir,job.inputs.transcript),"--supervisor-source-transcript",job.inputs.transcript);
-     const prepare = runPackage("prepare:episode",prepareArgs,{kind:"deterministic-validator"});
-     if (!prepare.ok) return {...prepare,...startup};
-     const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});
-     if (!mode.ok) return {...mode,...startup};
-     const preflight = runPackage("preflight",[],{kind:"package"});
-      return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
+     let activeMap;
+     try { activeMap=JSON.parse(fs.readFileSync(path.join(root,"production/EXECUTION_MAP.json"),"utf8")); }
+     catch(error) { return {ok:false,classification:"engine-not-ready",error:`production execution map is unavailable: ${error.message}`}; }
+     if(isPipelineMap(activeMap)) {
+       if(job?.pipelineId!=="p00-p13-v1")return {ok:false,classification:"engine-not-ready",error:"legacy jobs require explicit P pipeline migration"};
+       return pipelineStartup({root,job,launcher:npmLauncher});
+     }
+     return {ok:false,classification:"engine-not-ready",error:"legacy jobs require explicit P pipeline migration"};
   },
   resolve: ({episode,map}) => {
-   const gate=inspectGate(root);
-   const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:gate});
-   if (!recovery.engineGateReady) return { id: "ENGINE_GATE", engineGate: true };
-   if (!recovery.firstRequired) return null;
-   const canonical = (map.stages || []).find((stage) => stage.id === recovery.firstRequired.id);
-   if (!canonical)
-    return {
-     id: recovery.firstRequired.id,
-     state: recovery.firstRequired.state,
-     reason: recovery.firstRequired.reason,
-     event: recovery.firstRequired.event,
-     validator: recovery.firstRequired.validator,
-     recoveryResolutionError: "recovery row has no canonical execution-map stage",
-    };
-   return { ...canonical, ...recovery.firstRequired };
+   const pipeline=resolvePipelineBoundary({root,episode,map});
+   if(pipeline.pipeline) return pipeline.boundary;
+   return null;
   },
   runRecoveryStep: ({episode,map}) => {
-    // The recovery controller, not autopilot, remains the sole authority on canonical
-    // deterministic package commands and recovery-safe eligibility.
-    const outcome=runRecoveryController({root,episode,map,getJournal:()=>readStageJournal(root),inspectGate:()=>inspectGate(root),execute:({invocation})=>npmLauncher.run({packageScript:invocation.packageScript,argv:invocation.argv})});
-    if(["complete","progressed-to-boundary"].includes(outcome.outcome))return {ok:true,progressed:outcome.advances>0,outcome:outcome.outcome};
-    const failure=outcome.result?packageFailure(outcome.result,outcome.invocation?.packageScript||outcome.stage?.script,outcome.stage):null;
-    return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
+    if(isPipelineMap(map)) return {ok:false,progressed:false,outcome:"p-stage-owned-by-supervisor-boundary",classification:"engine-not-ready",error:"P recovery must run through the leased P-stage supervisor boundary"};
+    return {ok:false,progressed:false,outcome:"migration-required",classification:"engine-not-ready",error:"legacy S recovery is not selectable in production"};
   },
   refreshCursor: ({episode}) => runPackage("cursor:refresh",[episode],{kind:"deterministic-validator"}),
   runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
@@ -158,22 +141,25 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
     const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
     const spendPath=path.join(root,"build","analytics","llm_spend.jsonl"),spendBefore=fileHash(spendPath);
     const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
-    fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
+    fs.writeFileSync(taskFile,`${JSON.stringify(redactPersistedSecrets(task,{root,env}),null,2)}\n`);
     const child=spawn(process.execPath,[path.join(root,"build/tools/creative_author_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
     const launchError=child.status===null&&child.error;let bridge={};try{bridge=JSON.parse(fs.readFileSync(resultFile,"utf8"));}catch{}
-    if(!Object.keys(bridge).length){bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`Creative-author bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`Creative-author bridge exited ${child.status} without a result sidecar`};fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);}
+    if(!Object.keys(bridge).length){bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`Creative-author bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`Creative-author bridge exited ${child.status} without a result sidecar`};fs.writeFileSync(resultFile,`${JSON.stringify(redactPersistedSecrets(bridge,{root,env}),null,2)}\n`);}
     const spendAfter=fileHash(spendPath),infrastructureWrites=spendAfter!==spendBefore?[{path:"build/analytics/llm_spend.jsonl",beforeSha256:spendBefore,afterSha256:spendAfter}]:[];
     const result={...bridge,ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"llm-client-creative-author",infrastructureWrites,stdout:child.stdout||"",stderr:child.stderr||"",taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
-    fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);
-    return result;
+    const redacted=redactPersistedSecrets(result,{root,env});
+    fs.writeFileSync(resultFile,`${JSON.stringify(redacted,null,2)}\n`);
+    return redacted;
   }
   if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra authority calls must use Agent.Space; the local Codex worker cannot dispatch gpt-6-astra"};
   if (localLuna && task.model?.adapter && task.model.adapter !== "codex-subscription") return {ok:false,classification:"routing-policy-violation",error:"gpt-6-luna uses the Codex subscription; Agent.Space is available only through the quota-gated fallback"};
   if (task.model?.adapter === "opencode-go") return {ok:false,classification:"routing-policy-violation",error:"OpenCode catalog models are restricted to isolated engineering diagnostics and cannot produce episode artifacts"};
+  // W309 v2 section 1: no unresolved or unsupported production worker fallback.
+  if (!localLuna) return {ok:false,classification:"routing-policy-violation",error:"production workers must use the configured gpt-6-luna route"};
   const codex=resolveLauncher();
   if (!codex.found) return {ok:false,classification:"credential-blocked",error:codex.error};
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};
-  const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
+  const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(redactPersistedSecrets(task,{root,env}),null,2)}\n`);
   // Direct Codex subscription is primary. Agent.Space is selected only while its shared quota marker is active.
   const agentSpace=localLuna?agentSpaceFallback(root,env):null;
   if(localLuna&&codexQuotaExhausted(root)&&!agentSpace)return {ok:false,classification:"credential-blocked",error:"Codex subscription quota is exhausted and the Agent.Space fallback is unavailable"};
@@ -184,11 +170,12 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]
     :codexDirect?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...codexDirectArgs,"--model","gpt-6-luna","-"]
     :[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...(localLuna?["-c",'model_provider="openai"']:[]),"exec","--model",task.model.model,"-"];
-  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024});
+  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024,shell:false});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codexDirect?"codex-subscription/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};if(!result.ok&&!launchError&&agentSpace&&agentSpaceTransient(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="agent-space";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Agent.Space transient drop; a fresh session retries: ${result.error}`;}
   if(!result.ok&&!launchError&&!agentSpace&&localLuna&&codexUsageLimited(child.stderr)){const until=recordCodexExhausted(root,child.stderr);result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=new Date(Date.now()+60*1000).toISOString();result.reason=`Codex quota exhausted until ${until}; the retry runs on Agent.Space`;}
   else if(!result.ok&&!launchError&&codexDirect&&agentSpaceTransient(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Codex transient drop; a fresh session retries: ${result.error}`;}
-  fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
+  const redacted=redactPersistedSecrets(result,{root,env});
+  fs.writeFileSync(resultFile,`${JSON.stringify(redacted,null,2)}\n`);return redacted;
 } }; }
 function workflowCursorReceipt(cursor) {
   return {
@@ -205,8 +192,14 @@ function workflowCursorReceipt(cursor) {
   };
 }
 
-export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkflow = prepareWorkflowResumeCursor, sealWorkflow = sealCurrentWorkflowResumeCursor} = {}) {
+export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkflow = prepareWorkflowResumeCursor, sealWorkflow = sealCurrentWorkflowResumeCursor, readMap = loadExecutionMap} = {}) {
   const root = supervisor?.root || process.cwd();
+  // P00-P13 recovery is receipt-owned. A generic legacy cursor must never repair,
+  // seal, or redirect a P job before the persistent supervisor selects its boundary.
+  let activeMap;
+  try { activeMap = readMap(root); }
+  catch (error) { return {status: "engine-not-ready", reason: `production execution map is malformed: ${String(error?.message || error)}`}; }
+  if (isPipelineMap(activeMap)) return supervisor.run(options);
   const workflow = prepareWorkflow({root, supervisor, dryRun: options?.dryRun === true});
   if (workflow?.blocked || workflow?.ok === false) {
     return {status: "repair-required", stage: workflow?.snapshot?.boundary?.id || null, reason: workflow?.status || "workflow-resume-cursor-blocked", error: workflow?.reason || null, workflowResumeCursor: workflowCursorReceipt(workflow)};
@@ -407,8 +400,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     catch(error){console.error(`autopilot stop refused: ${error.message}`);process.exitCode=1;}
   } else {
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
-  const sideLaneConfig=readSupervisorSideLaneConfig(root),mapFile=path.join(root,"production","EXECUTION_MAP.json");
-  if(fs.existsSync(mapFile))assertSideLaneEvidenceDisjoint(JSON.parse(fs.readFileSync(mapFile,"utf8")),sideLaneConfig.stages);
+  const sideLaneConfig=readSupervisorSideLaneConfig(root),activeMap=loadExecutionMap(root);
+  if(!isPipelineMap(activeMap))throw new Error("legacy execution maps require explicit P pipeline migration");
+  assertSideLaneEvidenceDisjoint(activeMap,sideLaneConfig.stages);
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {

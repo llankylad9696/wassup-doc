@@ -6,6 +6,8 @@ import {readRepairQueue} from "./lib/automatic_repair.mjs";
 import {loadFailurePolicy, resolveFailureClassification} from "./lib/failure_policy.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {summarizeStageTiming} from "./lib/stage_timing.mjs";
+import {inspectPBoundary} from "./lib/p_pipeline_supervisor.mjs";
+import {loadExecutionMap} from "./execution_map.mjs";
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
@@ -60,11 +62,13 @@ function unblockFor(job, failure, policy, root) {
   }
 }
 
-export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy = null, failurePolicy = null, cursor = null} = {}) {
+export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy = null, failurePolicy = null, cursor = null, executionMap: suppliedMap = null} = {}) {
   const policy = supervisorPolicy || readJson(path.join(root, "production/SUPERVISOR_POLICY.json"));
   if (!policy || typeof policy !== "object") throw new Error("production supervisor policy is missing or unreadable");
   const taxonomy = failurePolicy || loadFailurePolicy(root);
   const currentCursor = cursor || readJson(path.join(root, "build/episode_cursor.json"));
+  let executionMap = suppliedMap;
+  if (!executionMap) try { executionMap = loadExecutionMap(root); } catch { /* report current jobs as blocked below */ }
   const rows = [];
   for (const location of jobDirectories(root, policy)) {
     const job = readJson(path.join(location.directory, "job.json"));
@@ -74,8 +78,12 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
     }
     const state = job.state || {};
     const failure = state.failure || job.failure || null;
-    const stage = failure?.stage || state.currentStage || state.nextStage || state.lastProgressStage ||
-      (currentCursor?.episode === job.episode ? currentCursor.stage?.id : null) || "—";
+    const pBoundary = job.pipelineId === "p00-p13-v1"
+      ? inspectPBoundary({root, job, map: executionMap}) : null;
+    const stage = job.pipelineId === "p00-p13-v1"
+      ? (pBoundary?.stage?.id || "—")
+      : failure?.stage || state.currentStage || state.nextStage || state.lastProgressStage ||
+        (currentCursor?.episode === job.episode ? currentCursor.stage?.id : null) || "—";
     let failureClass = failure?.classification || "—";
     if (failureClass !== "—") {
       try { failureClass = `${failureClass} (${resolveFailureClassification(failureClass, taxonomy).class})`; }
@@ -103,7 +111,7 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
       currentStage: stage,
       failureClass,
       nextEligibleAt,
-      unblocks: unblockFor(job, failure, taxonomy, root),
+      unblocks: pBoundary?.blocker ? `P pipeline blocked: ${pBoundary.blocker}` : unblockFor(job, failure, taxonomy, root),
       location: location.relative,
     });
   }

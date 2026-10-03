@@ -60,7 +60,7 @@ export function stageReproductionCommand(stage, job) {
   const workflow = [...(stage?.persistentSupervisor?.workflow || []), ...(stage?.outerSupervisor?.workflow || [])];
   const step = workflow.find(row => row?.packageScript) || null;
   const script = step?.packageScript || stage?.script || null;
-  if (!script) return {command: "node build/tools/test_autopilot_supervisor.mjs", source: "bounded supervisor contract fixture"};
+  if (!script) return {command: "node build/tools/test_p_supervisor.mjs", source: "bounded supervisor contract fixture"};
   const args = (step?.args || [job?.episode]).map(value => String(value).replaceAll("EP###", String(job?.episode || "EP###")));
   const quoted = args.map(quotePowerShell).join(" ");
   return {command: `npm.cmd run ${script}${quoted ? ` -- ${quoted}` : ""}`, source: "execution-map stage package route"};

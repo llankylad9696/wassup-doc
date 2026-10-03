@@ -11,9 +11,10 @@ const pkg = readJson("package.json");
 const registry = readJson("build/audit/production_readiness_registry.json");
 const gateways = readJson("build/config/review_gateway_policy.json");
 
-const expectedIds = Array.from({length: 30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
-assert.deepEqual((map.stages || []).map(stage => stage.id), expectedIds, "execution map must remain a contiguous S01-S30 contract");
-assert.equal(new Set(map.stages.map(stage => stage.id)).size, 30, "S01-S30 stage IDs must be unique");
+const expectedIds = Array.from({length: 14}, (_, index) => `P${String(index).padStart(2, "0")}`);
+assert.deepEqual((map.stages || []).map(stage => stage.id), expectedIds, "execution map must remain a contiguous P00-P13 contract");
+assert.equal(new Set(map.stages.map(stage => stage.id)).size, 14, "P00-P13 stage IDs must be unique");
+assert.equal(map.pipelineId, "p00-p13-v1");
 
 const packageScripts = new Set(Object.keys(pkg.scripts || {}));
 const missing = [];
@@ -26,10 +27,12 @@ for (const stage of map.stages || []) {
 }
 assert.deepEqual(missing, [], `every mapped package route must exist: ${missing.join(", ")}`);
 
-assert.deepEqual(registry.pipeline.expectedStageRange, [1, 30]);
+assert.deepEqual(registry.pipeline.expectedStageRange, [0, 13]);
+assert.deepEqual(registry.pipeline.expectedStageIds, expectedIds);
+assert.equal(registry.pipeline.pipelineId, "p00-p13-v1");
 assert.equal(registry.pipeline.executionMapIsAuthority, true);
 assert.equal(registry.pipeline.offlineContractState, "TESTED");
-assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
+assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real P00-P13 episode");
 assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
 
 // Portability foundations that are already code-backed must not be mislabeled as the future
@@ -77,4 +80,4 @@ const afterV1 = read("archive/docs/2026-09-27/AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 
-console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
+console.log("test_production_readiness_registry: PASS (contiguous P00-P13 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");

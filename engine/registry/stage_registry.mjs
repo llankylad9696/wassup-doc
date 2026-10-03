@@ -6,6 +6,17 @@ export const STAGE_REGISTRY_ID = registryDocument.registryId;
 export const STAGE_REGISTRY = Object.freeze(
   registryDocument.stages.map((stage) => Object.freeze(stage))
 );
+// Historical contracts remain readable by direct legacy tests. Production must
+// always select the independently validated P registry through the active map.
+export const LEGACY_STAGE_REGISTRY = STAGE_REGISTRY;
+
+export function loadProductionStageRegistry({root = process.cwd()} = {}) {
+  // Lazy import avoids making the historical registry depend on build tooling.
+  return import("../../build/tools/execution_map.mjs").then(({loadExecutionMap}) => {
+    const map = loadExecutionMap(root);
+    return Object.freeze(map.stages.map(stage => Object.freeze({...stage})));
+  });
+}
 
 const STAGE_ID = /^S(?:0[1-9]|[12][0-9]|30)$/;
 
@@ -90,4 +101,3 @@ const initialValidation = validateStageRegistry();
 if (!initialValidation.valid) {
   throw new Error(`invalid stage registry: ${initialValidation.errors.join("; ")}`);
 }
-

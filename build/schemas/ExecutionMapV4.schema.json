@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ExecutionMapV4.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pipelineId", "production", "entryStage", "terminalStage", "project", "episodePattern", "humanRunbook", "liveCursor", "episodeIsolation", "inputSources", "stages", "phases", "concurrency"],
+  "properties": {
+    "schemaVersion": { "const": 4 },
+    "pipelineId": { "const": "p00-p13-v1" },
+    "production": { "const": true },
+    "entryStage": { "const": "P00" },
+    "terminalStage": { "const": "P13" },
+    "project": { "type": "string", "minLength": 1 },
+    "episodePattern": { "const": "^EP\\d{3}$" },
+    "humanRunbook": { "const": "PRODUCTION_EXECUTION_BLUEPRINT.md" },
+    "liveCursor": { "type": "object" },
+    "episodeIsolation": { "type": "object" },
+    "inputSources": { "type": "array" },
+    "stages": {
+      "type": "array", "minItems": 14, "maxItems": 14,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "stageRunnerName", "script", "executable", "requires", "next", "requiresNarrationAlignment", "evidence", "gate", "recovery", "concurrency", "owner"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^P(?:0[0-9]|1[0-3])$" },
+          "name": { "type": "string", "minLength": 1 },
+          "stageRunnerName": { "type": "string" }, "script": { "type": "string" }, "executable": { "type": "string" },
+          "requires": { "type": "array", "items": { "type": "string", "pattern": "^P(?:0[0-9]|1[0-3])$" } },
+          "next": { "type": ["string", "null"] }, "requiresNarrationAlignment": { "type": "boolean" },
+          "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "gate": { "type": "object", "additionalProperties": false, "required": ["id", "validator", "module", "mode"], "properties": { "id": { "type": "string" }, "validator": { "type": "string" }, "module": { "const": "build/tools/lib/p_stage_gates.mjs" }, "mode": { "const": "enforce" } } },
+          "recovery": { "type": "object", "additionalProperties": false, "required": ["handler", "unitTypes"], "properties": { "handler": { "const": "p-stage-checkpoint-v1" }, "unitTypes": { "type": "array", "items": { "type": "string" }, "minItems": 1 } } },
+          "concurrency": { "type": "object", "additionalProperties": false, "required": ["group", "maxActive"], "properties": { "group": { "const": "episode-mutation" }, "maxActive": { "const": 1 } } },
+          "owner": { "const": "persistent-supervisor" }
+        }
+      }
+    },
+    "phases": { "type": "array", "minItems": 14, "maxItems": 14, "items": { "type": "object", "additionalProperties": false, "required": ["id", "steps"], "properties": { "id": { "type": "string", "pattern": "^P(?:0[0-9]|1[0-3])$" }, "steps": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "type": "string", "pattern": "^P(?:0[0-9]|1[0-3])$" } } } } },
+    "concurrency": { "type": "object", "additionalProperties": false, "required": ["maxActiveJobs", "maxActiveStagesPerJob", "maxActiveProviderUnits", "sideStages"], "properties": { "maxActiveJobs": { "const": 1 }, "maxActiveStagesPerJob": { "const": 1 }, "maxActiveProviderUnits": { "const": 1 }, "sideStages": { "type": "array", "maxItems": 0 } } }
+  }
+}

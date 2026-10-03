@@ -1,6 +1,6 @@
 # Channel launch playbook
 
-This page describes a human-reviewed channel setup. The engine does not choose a channel identity, voice, topic, or publication decision. Executable behavior is in build/tools/channel_init.mjs, build/tools/channel_doctor.mjs, channel-status/sync tools, and production/EXECUTION_MAP.json.
+This page describes a human-reviewed channel setup. The engine does not choose a channel identity, voice, topic, or publication decision. Executable behavior is in build/tools/channel_init.mjs, build/tools/channel_doctor.mjs, channel-status/sync tools, and the P00-P13 production map in production/EXECUTION_MAP.json.
 
 ## Create a channel
 
@@ -16,9 +16,9 @@ Use the authorized release flow in AGENTS.md: engine changes are validated again
 
 ## Run an episode
 
-Episode jobs enter the approved channel's production inbox and are owned by the persistent supervisor. Normal production starts from that channel checkout with npm.cmd run autopilot -- --watch. Do not operate an episode by manually chaining package scripts. Before intake, verify the channel profile, approved voice, source/rights configuration, channel standards, available provider routes, and job manifest. State and recovery rules are in AGENTS.md and PRODUCTION_MASTER.md.
+Episode jobs enter the approved channel's production inbox and are owned by the persistent supervisor. Normal production starts from that channel checkout with npm.cmd run autopilot -- --watch. The supervisor selects P00-P13 only. P00 binds the job, approved profile, retained script/narration/transcript inputs, and run configuration; P01/P02 validate those retained inputs before P03 begins new downstream work. A legacy S-stage job requires explicit migration and cannot be silently adopted. Do not operate an episode by manually chaining package scripts. Before intake, verify the channel profile, approved voice, source/rights configuration, channel standards, available provider routes, and job manifest. State and recovery rules are in AGENTS.md and PRODUCTION_MASTER.md.
 
-Publication is a separate user decision. The engine's S28-S30 routes verify and close delivery evidence; they do not upload or publish to a platform.
+Publication is a separate user decision. P12 verifies local delivery evidence and P13 finalizes and purges transient episode media; they do not upload or publish to a platform.
 
 ## After delivery
 

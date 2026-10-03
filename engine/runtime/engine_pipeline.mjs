@@ -7,6 +7,8 @@ import { STAGE_STATUS } from "../contracts/stage_contract.mjs";
 import { STAGE_REGISTRY } from "../registry/stage_registry.mjs";
 import { baseStageInput, createEvidenceContext, EvidenceError } from "../adapters/evidence_context.mjs";
 import { DagRunner } from "./dag_runner.mjs";
+import { loadExecutionMap } from "../../build/tools/execution_map.mjs";
+import { evaluatePStageEvidence } from "../adapters/p_pipeline_evidence.mjs";
 
 export const PIPELINE_MODE = Object.freeze({
   /** Read existing producer evidence and evaluate engine contracts; never runs a producer. */
@@ -89,6 +91,19 @@ export async function runPipeline({
 }) {
   if (!/^EP\d{3,}$/.test(episode ?? "")) throw new TypeError("episode must look like EP###");
   if (!/^[0-9a-f]{40}$/.test(head ?? "")) throw new TypeError("head must be a 40-character commit SHA");
+  const productionMap = loadExecutionMap(root);
+  if (productionMap.pipelineId === "p00-p13-v1") {
+    if (mode === PIPELINE_MODE.PRODUCE) throw Object.assign(new Error("P production is supervisor-owned"), {code:"SUPERVISOR_REQUIRED"});
+    if (mode !== PIPELINE_MODE.VALIDATE) throw new TypeError(`unsupported production mode: ${mode}`);
+    const order = productionMap.stages.map(stage => stage.id), selected = stageWindow(order, from, to), stages = [];
+    for (const stageId of selected) {
+      const checked = await evaluatePStageEvidence({root,episode,head,stageId,phase:"resume"});
+      stages.push({stageId,name:productionMap.stages.find(row=>row.id===stageId).name,produced:false,producer:null,entry:"evaluatePStageEvidence",status:checked.status==="succeeded"?STAGE_STATUS.SUCCEEDED:STAGE_STATUS.BLOCKED,reason:checked.reason,errors:checked.errors,evidence:[]});
+      if (checked.status !== "succeeded") break;
+    }
+    const last=stages.at(-1);
+    return {schemaVersion:1,recordType:"engine-pipeline-run",runIdentity,episode,exactHead:head,mode,window:{from:from??order[0],to:to??order.at(-1)},status:last?.stageId===(to??order.at(-1))&&last.status===STAGE_STATUS.SUCCEEDED?"succeeded":"stopped",stoppedAt:last&&last.status!==STAGE_STATUS.SUCCEEDED?last.stageId:null,stages,checkpoint:null};
+  }
   const identity = { runIdentity, projectIdentity: projectIdentity || resolveProjectIdentity(root), episodeIdentity: episode };
   const runner = new DagRunner({ registry: STAGE_REGISTRY, ...identity });
   const scripts = producerScripts(root);

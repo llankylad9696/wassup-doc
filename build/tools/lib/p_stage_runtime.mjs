@@ -8,7 +8,7 @@ import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journa
 import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {renameWithRetry} from "./files.mjs";
-import {requireStageContext} from "./stage_context.mjs";
+import {requirePStageContext} from "./stage_context.mjs";
 import {validatePxx} from "./p_stage_gates.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
@@ -33,11 +33,11 @@ const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsaf
 export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
 function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
 function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
-export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],env=process.env}={}) {
+export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],env=process.env,services:serviceOverrides}={}) {
   if(!STAGES.has(stageId)) throw new Error("unknown P stage");
   if(stageId==="P00"&&readEngineGateMode(root)!=="enforce")throw new Error("P00 requires the current enforce gate");
   const args=parseArgs(argv), episode=args["--episode"].toUpperCase(), jobRel=args["--job"].replaceAll("\\","/");
-  requireStageContext(stageId,{episode,jobId:jobRel.split("/").at(-1)});
+  requirePStageContext({stageId,episode,jobId:jobRel.split("/").at(-1)});
   if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
   const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
   if(job.jobId!==path.basename(jobDir)&&job.jobId!==jobRel.split("/").at(-1)) throw new Error("job manifest identity does not match stage argument");
@@ -87,12 +87,12 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   fs.mkdirSync(runDir,{recursive:true});
   const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,
     serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
-    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{adapterTools:new Map()}};
+    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
   context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
   if(stageId==="P12"||stageId==="P13"){
     const adapters=await import("./p_delivery_adapters.mjs");
-    if(stageId==="P12")context.services.p12=adapters.createP12ProductionServices({context});
-    if(stageId==="P13")context.services.p13=adapters.createP13ProductionServices({context});
+    if(stageId==="P12")context.services.p12={...adapters.createP12ProductionServices({context}),...(serviceOverrides?.p12||{})};
+    if(stageId==="P13")context.services.p13={...adapters.createP13ProductionServices({context}),...(serviceOverrides?.p13||{})};
   }
   return context;
 }
@@ -109,10 +109,10 @@ export async function runPAdapterTool({context,adapterId,tool,args={},scope}={})
   if(!result||result.status!=="PASS"||result.adapterId!==adapterId||result.stageRunId!==context.stageRunId)throw new Error(`P adapter ${adapterId} returned an incomplete or unbound tool result`);
   return result;
 }
-export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce}={}) {
+export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce,services}={}) {
   let context;
   try {
-    context=await resolvePStageContext({root,stageId,argv,env});
+    context=await resolvePStageContext({root,stageId,argv,env,services});
     const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
     if(typeof produce!=="function") throw new Error("stage producer is required");
     const result=await produce(context); const receipt=await commitPStage({context,...result});
@@ -159,7 +159,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
   for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateSchema(payload,schema(row.payloadSchema));if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
   const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
   const deps=[];
-  if(context.stageId!=="P00") for(let i=0;i<Number(context.stageId.slice(1));i++) {const id=`P${String(i).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"pre"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
+  if(context.stageId!=="P00") {const id=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"resume"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
   const inputHashes=Object.fromEntries(Object.entries(context.runConfig.inputHashes||{})); const now=new Date().toISOString();
   for(const unit of workUnits) {const workUnitId=typeof unit==="string"?unit:unit.workUnitId; const cp=context.checkpointStore.readCheckpoint(workUnitId); if(!cp) throw new Error("work unit checkpoint must be opened before commit"); const manifestHash=normalized.find(x=>x.role===(typeof unit==="string"?null:unit.outputRole))?.manifestHash||(typeof unit==="string"?null:unit.outputManifestHash)||cp.outputManifestHash; if(!manifestHash)throw new Error("work unit must bind an output manifest hash");if(cp.status==="completed"&&cp.outputManifestHash!==manifestHash){const error=new Error("STALE_CHECKPOINT: completed work unit output manifest changed");error.code="STALE_CHECKPOINT";throw error;}if(cp.status!=="completed")context.checkpointStore.completeCheckpoint(workUnitId,manifestHash); const entry={schemaVersion:"ArtifactJournalEntryV1",journalEntryId:`${workUnitId}:${cp.attempt}:completed`,workUnitId,inputHashes:cp.inputHashes,outputManifestHash:manifestHash,status:"completed",attempt:cp.attempt,recoveryAction:"none",startedAt:cp.startedAt||now,completedAt:now}; appendArtifactJournalEntry({root:context.root,entry});}
   const validationHash=context._gateValidationHash||sha256Hex(canonicalizeForHash({stageId:context.stageId,runId:context.runId,outputs:normalized,dependencies:deps}));
@@ -169,7 +169,28 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
   if(context.stageId==="P00") {const config=normalized.find(row=>row.role==="run-config");if(!config)throw new Error("P00 must persist RunConfigV1");const pointer={schemaVersion:"PipelinePointerV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,runConfigPath:config.path,runConfigHash:config.sha256};const errors=validateSchema(pointer,schema("PipelinePointerV1"));if(errors.length)throw new Error(`pipeline pointer invalid: ${errors.join("; ")}`);atomic(path.join(context.paths.base,"current.json"),`${JSON.stringify(pointer,null,2)}\n`);}
   return receipt;
 }
-export async function validatePStageReceipt({root,episode,jobId,runId,stageId,receipt,phase="post"}={}) {const errors=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stageId) errors.push("receipt identity mismatch"); for(const o of receipt?.outputs||[])try{if(hashFile(contained(root,o.path))!==o.sha256)errors.push(`output hash mismatch:${o.role}`); const m=json(contained(root,o.manifestPath));if(hashFile(contained(root,o.manifestPath))!==o.manifestHash||!validateArtifactManifest(m).ok||m.contentHash!==o.sha256)errors.push(`manifest invalid:${o.role}`);}catch(e){errors.push(e.message);} return {ok:!errors.length,errors,phase};}
+export async function validatePStageReceipt({root,episode,jobId,runId,stageId,receipt,phase="post"}={}) {
+  const errors=validateSchema(receipt,schema("PipelineStageReceiptV1"));
+  if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stageId) errors.push("receipt identity mismatch");
+  const gateOutputs=[];
+  for(const o of receipt?.outputs||[])try{
+    if(hashFile(contained(root,o.path))!==o.sha256)errors.push(`output hash mismatch:${o.role}`);
+    const m=json(contained(root,o.manifestPath));
+    if(hashFile(contained(root,o.manifestPath))!==o.manifestHash||!validateArtifactManifest(m).ok||m.contentHash!==o.sha256)errors.push(`manifest invalid:${o.role}`);
+    gateOutputs.push({...o,payload:json(contained(root,o.path))});
+  }catch(e){errors.push(e.message);}
+  const handler=validatePxx[stageId];
+  if(!handler) errors.push(`no current gate handler for ${stageId}`);
+  else if(gateOutputs.length===(receipt?.outputs||[]).length){
+    const context={root,episode,jobId,runId,stageId,stageRunId:receipt.stageRunId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
+    const runConfig=gateOutputs.find(row=>row.role==="run-config")?.payload,capability=gateOutputs.find(row=>row.role==="capability-snapshot")?.payload;
+    if(runConfig)context.runConfig=runConfig;if(capability){context.capabilitySnapshot=capability;context.profile={profileId:capability.profileId};}
+    const gate=await handler({context,outputs:gateOutputs,phase:"resume"});
+    if(!gate.ok)errors.push(...gate.errors.map(message=>`gate ${stageId}: ${message}`));
+    if(receipt?.gate?.status!=="PASS"||receipt?.gate?.id!==`${stageId.toLowerCase()}-gate-v1`) errors.push("receipt gate binding is invalid");
+  }
+  return {ok:!errors.length,errors,phase};
+}
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
   const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT"]);
   const code=allowed.has(error?.code)?error.code:(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"MISSING_FIELD");

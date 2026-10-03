@@ -25,7 +25,7 @@ const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const byRole=(outputs,role)=>outputs.find(row=>row.role===role)?.payload;
 const result=errors=>({ok:errors.length===0,errors});
 
-export async function validateP00({context,outputs=[],phase="post"}={}) {
+export function validateP00({context,outputs=[],phase="post"}={}) {
   const errors=[];
   if(phase==="pre")return result(errors);
   for(const [role,name] of [["run-config","RunConfigV1"],["input-set","PipelineInputSetV1"],["policy","PipelinePolicyV1"],["capability-snapshot","CapabilitySnapshotV1"],["retained-boundary","RetainedBoundaryV1"],["readiness","PReadinessV1"]]){
@@ -43,7 +43,7 @@ export async function validateP00({context,outputs=[],phase="post"}={}) {
   return result(errors);
 }
 
-export async function validateP01({context,outputs=[],phase="post"}={}) {
+export function validateP01({context,outputs=[],phase="post"}={}) {
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P00.json")))errors.push("missing prerequisite P00");return result(errors);}
   for(const [role,name] of [["script-package","ScriptPackageV2"],["script-context","RetainedScriptContextV1"],["script-validation","PScriptValidationV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P01 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
   const pkg=byRole(outputs,"script-package"),contextArtifact=byRole(outputs,"script-context"),validation=byRole(outputs,"script-validation");
@@ -54,7 +54,7 @@ export async function validateP01({context,outputs=[],phase="post"}={}) {
   return result(errors);
 }
 
-export async function validateP02({context,outputs=[],phase="post"}={}) {
+export function validateP02({context,outputs=[],phase="post"}={}) {
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P01.json")))errors.push("missing prerequisite P01");return result(errors);}
   for(const [role,name] of [["narration-alignment","NarrationAlignmentV1"],["alignment-receipt","RequirementDerivationReceiptV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P02 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
   const alignment=byRole(outputs,"narration-alignment"),receipt=byRole(outputs,"alignment-receipt");
@@ -66,14 +66,14 @@ export async function validateP02({context,outputs=[],phase="post"}={}) {
 
 function setPayload(outputs,role){return byRole(outputs,role);}
 function itemErrors(value,schemaName){return !value? [`missing ${schemaName}`]:validateJson(value,schema(schemaName));}
-export async function validateP03({context,outputs=[],phase="post"}={}){
+export function validateP03({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){for(const id of ["P00","P01","P02"])if(!fs.existsSync(path.join(context.paths.receipts,`${id}.json`)))errors.push(`missing prerequisite ${id}`);return result(errors);}
   const set=setPayload(outputs,"requirements"),opps=setPayload(outputs,"opportunities"),receipt=setPayload(outputs,"requirement-derivation-receipt");
   errors.push(...itemErrors(set,"VisualRequirementSetV1"),...itemErrors(opps,"PipelineArtifactSetV1"),...itemErrors(receipt,"RequirementDerivationReceiptV1"));
   if(set&&opps&&receipt){const align=JSON.parse(fs.readFileSync(path.join(context.root,"videos",context.episode,"build","transcript","narration_alignment.v1.json"),"utf8"));if(set.episodeId!==context.episode||opps.episodeId!==context.episode||opps.runId!==context.runId||opps.kind!=="opportunities")errors.push("P03 output identity or opportunity collection kind is stale");const receiptCheck=validateRequirementDerivationReceipt(receipt);if(!receiptCheck.valid||receipt.episodeId!==context.episode||set.receipt.inputFingerprint!==receipt.inputFingerprint)errors.push("P03 requirement derivation receipt is invalid or differs from output");const expected=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:align,capabilitySnapshot:context.capabilitySnapshot});if(JSON.stringify(expected)!==JSON.stringify(opps.items))errors.push("P03 opportunities do not derive from the immutable requirements");const base=new Map(set.requirements.filter(row=>row.kind==="base").map(row=>[row.beatId,row]));const pkg=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));if(base.size!==pkg.beats.length||pkg.beats.some(row=>!base.has(row.beatId)))errors.push("P03 does not cover every primary beat");}
   return result(errors);
 }
-export async function validateP04({context,outputs=[],phase="post"}={}){
+export function validateP04({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P03.json")))errors.push("missing prerequisite P03");return result(errors);}
   const preflight=setPayload(outputs,"provider-preflight"),candidates=setPayload(outputs,"candidates"),queries=setPayload(outputs,"query-ledger"),ledger=setPayload(outputs,"candidate-ledger"),material=setPayload(outputs,"source-materializations");
   for(const [value,name] of [[preflight,"ProviderPreflightV1"],[candidates,"PipelineArtifactSetV1"],[queries,"PipelineArtifactSetV1"],[ledger,"PipelineArtifactSetV1"],[material,"AssetMaterializationManifestV1"]])errors.push(...itemErrors(value,name));
@@ -81,20 +81,20 @@ export async function validateP04({context,outputs=[],phase="post"}={}){
   if(candidates&&queries&&ledger){if(candidates.kind!=="candidates"||queries.kind!=="queryLedger"||ledger.kind!=="candidateLedger")errors.push("P04 collection kind is invalid");if(queries.items.some(row=>["running","deferred"].includes(row.status)))errors.push("P04 transport-deferred or running provider page cannot be treated as exhausted");const byId=new Map(candidates.items.map(row=>[`${row.providerId}\0${row.candidateId}`,row]));if(candidates.items.some(row=>validateCandidateV2(row).length)||ledger.items.some(row=>row.status==="completed"&&row.candidateIds.some(id=>!byId.has(`${row.providerId}\0${id}`))))errors.push("P04 completed candidate ledger lacks its full CandidateV2 record");}
   return result(errors);
 }
-export async function validateP05({context,outputs=[],phase="post"}={}){
+export function validateP05({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P04.json")))errors.push("missing prerequisite P04");return result(errors);}
   const checks=setPayload(outputs,"checks"),contexts=setPayload(outputs,"check-contexts"),candidates=setPayload(outputs,"candidates"),options=setPayload(outputs,"motion-options");
   for(const [value,name] of [[checks,"PipelineArtifactSetV1"],[contexts,"PipelineArtifactSetV1"],[candidates,"PipelineArtifactSetV1"],[options,"PipelineArtifactSetV1"]])errors.push(...itemErrors(value,name));
   if(checks&&contexts&&candidates&&options){const candidateIds=new Set(candidates.items.map(row=>row.candidateId)),expected=new Set(options.items.flatMap(row=>row.options.map(option=>`${option.candidateId}\0${row.requirementId}`)));const seen=new Set();for(const check of checks.items){if(validateCandidateCheck(check).length)errors.push("P05 contains a malformed CandidateCheckV1");const key=`${check.candidateId}\0${check.requirementId}`;if(seen.has(key))errors.push("P05 repeats a candidate/requirement check");seen.add(key);if(!candidateIds.has(check.candidateId))errors.push("P05 check references a candidate outside P04");}if(expected.size!==seen.size||[...expected].some(key=>!seen.has(key)))errors.push("P05 check census does not cover every P04 option candidate/requirement pair");}
   return result(errors);
 }
-export async function validateP06({context,outputs=[],phase="post"}={}){
+export function validateP06({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P05.json")))errors.push("missing prerequisite P05");return result(errors);}
   const summary=setPayload(outputs,"inventory-summary"),matrix=setPayload(outputs,"coverage-matrix"),gate=setPayload(outputs,"inventory-gate"),recovery=setPayload(outputs,"recovery");for(const [value,name] of [[summary,"InventorySummaryV1"],[matrix,"CoverageMatrixV1"],[gate,"InventoryGateV1"],[recovery,"PRecoveryLedgerV1"]])errors.push(...itemErrors(value,name));
   if(summary&&matrix&&gate){const computed=buildCoverageMatrix(summary);if(JSON.stringify(computed)!==JSON.stringify(matrix))errors.push("P06 coverage matrix differs from the effective inventory summary");const verified=validateInventoryGate({summary,coverageMatrix:matrix});if(verified.status!=="PASS"||gate.status!=="PASS")errors.push(...verified.errors,"P06 essential inventory coverage is blocked");}
   return result(errors);
 }
-export async function validateP07({context,outputs=[],phase="post"}={}){
+export function validateP07({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P06.json")))errors.push("missing prerequisite P06");return result(errors);}
   const allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),tracking=byRole(outputs,"tracking"),review=byRole(outputs,"review"),gaps=byRole(outputs,"optional-gaps");
   for(const [v,n] of [[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[tracking,"TrackingResultSetV1"],[review,"PIndependentReviewV1"],[gaps,"PGapSetV1"]])if(!v)errors.push(`P07 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
@@ -102,7 +102,7 @@ export async function validateP07({context,outputs=[],phase="post"}={}){
   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId||review.reviewerIdentity?.requestId===review.producerIdentity?.requestId))errors.push("P07 independent review is stale, rejected, or self-reviewed");
   return result(errors);
 }
-export async function validateP08({context,outputs=[],phase="post"}={}){
+export function validateP08({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P07.json")))errors.push("missing prerequisite P07");return result(errors);}
   const gaps=byRole(outputs,"gap-resolutions"),terminal=byRole(outputs,"terminal-gaps"),closure=byRole(outputs,"closure"),allocation=byRole(outputs,"allocation"),overlays=byRole(outputs,"overlays"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets"),census=byRole(outputs,"census");
   for(const [v,n] of [[gaps,"PGapResolutionSetV1"],[terminal,"TerminalGapLedgerV1"],[closure,"PSelectionClosureV1"],[allocation,"StoryboardAllocationV1"],[overlays,"OverlayResolutionV1"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"],[census,"SelectedMediaCensusV3"]])if(!v)errors.push(`P08 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
@@ -111,28 +111,28 @@ export async function validateP08({context,outputs=[],phase="post"}={}){
   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId))errors.push("P08 review binding is stale");
   return result(errors);
 }
-export async function validateP09({context,outputs=[],phase="post"}={}){
+export function validateP09({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P08.json")))errors.push("missing prerequisite P08");return result(errors);}
   const options=byRole(outputs,"options"),selection=byRole(outputs,"selection"),music=byRole(outputs,"music"),sfx=byRole(outputs,"sfx"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets");
   for(const [v,n] of [[options,"PAudioOptionSetV1"],[selection,"PAudioSelectionV1"],[music,"MusicPlanV2"],[sfx,"SfxPlanV2"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"]])if(!v)errors.push(`P09 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
   if(music&&sfx&&selection){try{const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const audio=readJson(path.join(context.root,byReceiptPath(context,"P09","options")));for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.selections.filter(row=>row.candidateId).map(row=>audio.options.find(option=>option.candidateId===row.candidateId)).filter(Boolean),wordAlignment:alignment,silencePolicies:context.profile?.audioSilencePolicies||[]});if(!check.ok)errors.push(...check.errors);}}catch(error){errors.push(`P09 audio bindings failed: ${error.message}`);}}
   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId))errors.push("P09 independent review is invalid");return result(errors);
 }
-export async function validateP10({context,outputs=[],phase="post"}={}){
+export function validateP10({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
   const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input");
   for(const [v,n] of [[lock,"StoryboardLockV2"],[graph,"RenderGraphV2"],[closure,"AssetClosureV1"],[census,"SelectedMediaCensusV3"],[input,"PChapterInputV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
   if(graph&&closure){const checked=validateRenderGraph(graph,{root:context.root});if(!checked.ok)errors.push(...checked.errors);if(renderGraphHash(buildAssetClosure(graph))!==renderGraphHash(closure)||closure.graphHash!==graph.graphHash)errors.push("P10 asset closure differs from the current render graph");}
   if(input&&(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash||!input.chapters.length))errors.push("P10 chapter input identity is stale");return result(errors);
 }
-export async function validateP11({context,outputs=[],phase="post"}={}){
+export function validateP11({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P10.json")))errors.push("missing prerequisite P10");return result(errors);}
   const audit=byRole(outputs,"chapter-audit"),manifest=byRole(outputs,"chapter-render-manifest");for(const [v,n] of [[audit,"PChapterAuditV1"],[manifest,"ChapterRenderManifestV1"]])if(!v)errors.push(`P11 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
   if(audit&&manifest){const input=readJson(path.join(context.root,byReceiptPath(context,"P10","chapter-input")));const expected=input.chapters.map(row=>row.chapterId).sort(),actual=manifest.chapters.map(row=>row.id).sort();if(audit.status!=="PASS"||audit.chapters.some(row=>row.status!=="PASS")||JSON.stringify(expected)!==JSON.stringify(actual)||manifest.episodeId!==context.episode||manifest.runId!==context.runId||manifest.stageRunId!==context.stageRunId)errors.push("P11 audit or current render manifest does not cover every locked chapter");const legacy={episode:context.episode,chapters:manifest.chapters.map(row=>({id:row.id,dur:input.chapters.find(ch=>ch.chapterId===row.id)?.endMs/1000-input.chapters.find(ch=>ch.chapterId===row.id)?.startMs/1000}))};const checked=validateChapterManifest({manifest:legacy,root:context.root,episode:context.episode});if(!checked.ok)errors.push(...checked.errors);}
   return result(errors);
 }
 function byReceiptPath(context,stageId,role){const file=path.join(context.paths.receipts,`${stageId}.json`);const receipt=readJson(file),row=receipt.outputs.find(item=>item.role===role);if(!row)throw new Error(`${stageId} lacks output ${role}`);return row.path;}
-export async function validateP12({context,outputs=[],phase="post"}={}){
+export function validateP12({context,outputs=[],phase="post"}={}){
   const errors=[];
   if(phase==="pre"){
     if(!fs.existsSync(path.join(context.paths.receipts,"P11.json")))errors.push("missing prerequisite P11");
@@ -181,7 +181,7 @@ export async function validateP12({context,outputs=[],phase="post"}={}){
   return result(errors);
 }
 const reviewSetIdentity=value=>({episodeId:value.episodeId,runId:value.runId});
-export async function validateP13({context,outputs=[],phase="post"}={}){
+export function validateP13({context,outputs=[],phase="post"}={}){
   const errors=[];
   if(phase==="pre"){
     if(!fs.existsSync(path.join(context.paths.receipts,"P12.json")))errors.push("missing prerequisite P12");
@@ -204,5 +204,16 @@ export async function validateP13({context,outputs=[],phase="post"}={}){
     if((purge.removedPaths||[]).some(relative=>fs.existsSync(contained(context.root,relative))))errors.push("P13 purge receipt names transient media that still exists");
   }
   return result(errors);
+}
+
+export function validatePStage({root,episode,jobId,runId,stageId,stageRunId=null,phase="resume",outputs=[]}={}){
+  const handler=validatePxx[stageId];
+  if(!handler)return result([`no P gate handler for ${stageId||"(missing)"}`]);
+  const context={root,episode,jobId,runId,stageRunId,paths:{receipts:path.join(root,"build/runtime/pipeline",episode,"receipts")}};
+  const runConfig=outputs.find(row=>row.role==="run-config")?.payload;
+  const capabilitySnapshot=outputs.find(row=>row.role==="capability-snapshot")?.payload;
+  if(runConfig)context.runConfig=runConfig;
+  if(capabilitySnapshot){context.capabilitySnapshot=capabilitySnapshot;context.profile={profileId:capabilitySnapshot.profileId};}
+  return handler({context,outputs,phase});
 }
 export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11,P12:validateP12,P13:validateP13});

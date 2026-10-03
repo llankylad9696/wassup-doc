@@ -195,9 +195,49 @@ const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){co
 assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
 
 const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});
-assert.equal(retired.status,2,"retired local transcription entrypoint did not fail closed");
-assert(/there is no local production fallback/.test(retired.stderr||""),"retired transcription refusal is ambiguous");
+if(retired.error?.code==="EPERM"){
+  // Restricted lane hosts may forbid child creation. Keep the direct behavioral assertion for
+  // hosts that can spawn; on EPERM, inspect the entrypoint's refusal path without turning the
+  // host limitation into an architecture regression failure.
+  const retiredSource=read("build/tools/transcribe_fast.py");
+  assert(/there is no local production fallback/.test(retiredSource),"retired transcription entrypoint must retain its explicit no-fallback refusal");
+  assert(/raise SystemExit\(2\)/.test(retiredSource)||/sys\.exit\(2\)/.test(retiredSource),"retired transcription entrypoint must refuse with exit code two");
+}else{
+  assert.equal(retired.status,2,"retired local transcription entrypoint did not fail closed");
+  assert(/there is no local production fallback/.test(retired.stderr||""),"retired transcription refusal is ambiguous");
+}
 
+const activeExecutionMap=JSON.parse(read("production/EXECUTION_MAP.json"));
+if(activeExecutionMap.pipelineId==="p00-p13-v1"){
+  const ids=Array.from({length:14},(_,index)=>`P${String(index).padStart(2,"0")}`),scripts=JSON.parse(read("package.json")).scripts||{};
+  assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.id),ids,"active production map must contain exactly P00-P13");
+  assert.deepEqual(activeExecutionMap.stages.map(stage=>stage.script),ids.map(id=>id.toLowerCase()),"each P stage must have one canonical package route");
+  for(const [index,stage] of activeExecutionMap.stages.entries()){
+    assert.equal(stage.owner,"persistent-supervisor",`${stage.id} must remain supervisor-owned`);
+    assert.equal(stage.stageRunnerName,stage.id,`${stage.id} runner identity is canonical`);
+    assert.equal(stage.gate?.mode,"enforce",`${stage.id} must fail closed in enforce mode`);
+    assert.equal(stage.gate?.validator,`validate${stage.id}`,`${stage.id} gate handler must be explicit`);
+    assert.equal(stage.gate?.module,"build/tools/lib/p_stage_gates.mjs",`${stage.id} gate owner must be the P gate registry`);
+    assert.deepEqual(stage.requires,index?[ids[index-1]]:[],`${stage.id} prerequisites must be the current P predecessor`);
+    assert.equal(stage.next,ids[index+1]||null,`${stage.id} next stage must remain in the P graph`);
+    assert.deepEqual(stage.evidence,[`build/runtime/pipeline/EP###/receipts/${stage.id}.json`],`${stage.id} receipt path is canonical`);
+    const route=scripts[stage.script]||"";
+    assert(route.includes(`node build/tools/stage_runner.mjs ${stage.id} --evidence build/runtime/pipeline/EP###/receipts/${stage.id}.json -- node ${stage.executable}`),`${stage.id} package route must bind the runner, receipt, and executable`);
+  }
+  assert.equal(scripts.p07a,undefined,"P07 substeps cannot become selectable package stages");
+  assert.equal(scripts.p07b,undefined,"P07 substeps cannot become selectable package stages");
+  const executor=read("build/tools/autopilot.mjs"),supervisor=read("build/tools/lib/autopilot_supervisor.mjs"),runner=read("build/tools/stage_runner.mjs"),runtime=read("build/tools/lib/p_pipeline_supervisor.mjs"),recovery=read("build/tools/lib/p_recovery_resolver.mjs"),engine=read("engine/runtime/engine_pipeline.mjs");
+  assert(/if\(isPipelineMap\(activeMap\)\)[\s\S]{0,260}return pipelineStartup\(\{root,job,launcher:npmLauncher\}\)/.test(executor),"P startup must dispatch P00 before legacy prepare/mode/preflight");
+  assert(/Branch before legacy startup recovery, S-stage[\s\S]{0,600}if\(isPipelineMap\(liveMap\)\)/.test(supervisor),"P recovery must branch before legacy recovery actions");
+  assert(/resolvePRecovery/.test(runtime)&&/validatePStageReceipt/.test(recovery),"P resume must be receipt-validated and P-owned");
+  assert(/const handler=validatePxx\[stage\][\s\S]{0,280}phase:"pre"/.test(runner),"P pre-dispatch gates must run before the producer child is spawned");
+  assert(/validatePStageReceipt/.test(runner)&&/status!=="COMPLETE"/.test(runner),"stage runner must independently validate typed P results and receipts");
+  assert(/loadExecutionMap\(root\)/.test(engine)&&/evaluatePStageEvidence/.test(engine)&&/P production is supervisor-owned/.test(engine),"engine pipeline must validate P receipts without running a second producer");
+  assert.doesNotMatch(executor,/if\(isPipelineMap\(activeMap\)\)[\s\S]{0,700}runPackage\("prepare:episode"/,"P00 startup cannot fall through to legacy preparation");
+  assert(!Object.keys(scripts).some(key=>/^s(?:0[1-9]|[12][0-9]|30)$/.test(key)),"legacy S stages cannot be package-selectable");
+  assert.equal((activeExecutionMap.concurrency?.sideStages||[]).length,0,"P graph cannot dispatch side stages");
+  console.log("TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified.");
+}else{
 const history=read("build/tools/fetch_history_media.mjs"),providerClients=read("build/tools/lib/provider_clients.mjs"),ledger=read("build/tools/lib/invocation_log.mjs");
 assert(/mediaSearchConcurrencyPolicy/.test(history)&&/mediaSearchProviderConcurrency/.test(history)&&/concurrencyPolicy\.maxGlobal/.test(history)&&/adaptiveSearchCoverage/.test(history)&&!/QUERY_PROVIDER_CONCURRENCY/.test(history),"full-provider search lost provider-configured bounded concurrency or adaptive comparison depth");
 assert(/candidate_progress\.json/.test(history)&&/running-not-usable/.test(history)&&/failed-not-usable/.test(history),"interrupted provider search diagnostics are no longer explicit and non-usable");
@@ -888,7 +928,7 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
   assert(retiredProviderIds.every(id=>!Object.hasOwn(freeFirst.deprecatedOptionalProviders||{},id)),"retired providers must not remain optional baseline dependencies");
   for(const script of [["deep","seek","_sweep.mjs"].join(""),["opencode","_sweep.mjs"].join(""),["triage","_findings.mjs"].join("")])assert(!fs.existsSync(path.join(ROOT,"build/tools",script)),`prototype sweep entrypoint remains active: ${script}`);
   const currentBlueprint=read("PRODUCTION_EXECUTION_BLUEPRINT.md");
-  assert.match(currentBlueprint,/P1[\s\S]*P10[\s\S]*S01[\s\S]*S30/,"current blueprint must use the ten-phase map for operator progress");
+  assert.match(currentBlueprint,/P00[\s\S]*P13[\s\S]*S01[\s\S]*S30/,"current blueprint must use the fourteen-stage P00-P13 map and retain S01-S30 only as historical adapters");
   const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
   assert(retiredProviderIds.every(id=>llmRouting.deprecatedProviders?.[id]==="provider-deprecated"),"retired providers require typed routing tombstones");
   assert(Object.values(llmRouting.tasks||{}).every(spec=>!retiredProviderIds.includes(String(spec?.provider||"").toLowerCase())),"deprecated providers must not remain in active LLM task routes");
@@ -898,3 +938,4 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
   for(const symbol of [["media-review-",retiredMediaProviderTerm[0]].join(""),["Q","WEN","_MEDIA_ENABLED"].join(""),[retiredMediaProviderTerm[0],"Backoff"].join(""),["standing","Q","wen","TransmissionAuthority"].join("")])assert(!mediaReviewSource.toLowerCase().includes(symbol.toLowerCase()),`retired media dispatch path remains: ${symbol}`);
 }
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
+}

@@ -13,6 +13,9 @@ import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBu
 import {readJson} from "./lib/files.mjs";
 import {readW194DryrunContext} from "./lib/w194_dryrun_guard.mjs";
 import {heartbeatSupervisorSideLaneLeaseFromEnv} from "./lib/supervisor_side_lane_lease.mjs";
+import {loadExecutionMap} from "./execution_map.mjs";
+import {validatePxx} from "./lib/p_stage_gates.mjs";
+import {validatePStageReceipt,validatePStageResult} from "./lib/p_stage_runtime.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -55,6 +58,28 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
+const runnerEpisode=resolveRunnerEpisode();
+const isPStage=/^P(?:0[0-9]|1[0-3])$/.test(stage);
+let pJob=null,pJobId=null,pMap=null;
+if(isPStage){
+  pMap=loadExecutionMap(process.cwd());
+  const declared=pMap.stages.find(row=>row.id===stage), fixed=declared?.executable?.replaceAll("/","\\");
+  if(!declared||approvedScript!==stage.toLowerCase()||childArgv[1]?.replaceAll("/","\\")!==fixed)throw new Error("P stage route differs from the validated production map");
+  if(readEngineGateMode(process.cwd())!=="enforce")throw new Error("P stage requires enforce-only engine gate mode");
+  const pArgs=childArgv.slice(2);if(pArgs.length!==4||pArgs[0]!=="--episode"||pArgs[2]!=="--job"||pArgs.some((value,index)=>index%2===0&&!value)||pArgs[1]!==runnerEpisode)throw new Error("P stage accepts only the current episode and supervisor-resolved job arguments");
+  const jobFlag=childArgv.indexOf("--job"),jobRelative=jobFlag>=0?String(childArgv[jobFlag+1]||"").replaceAll("\\","/"):"";
+  if(jobFlag<0||!jobRelative.startsWith("production/jobs/")||jobRelative.split("/").some(part=>!part||part==="."||part===".."))throw new Error("P stage requires the supervisor-resolved claimed job path");
+  pJobId=jobRelative.split("/").at(-1);
+  try{pJob=readJson(path.join(process.cwd(),jobRelative,"job.json"));}catch{throw new Error("P stage claimed job manifest is missing or malformed");}
+  if(String(pJob.jobId)!==pJobId||String(pJob.episode||"").toUpperCase()!==String(runnerEpisode||"").toUpperCase()||pJob.pipelineId!=="p00-p13-v1")throw new Error("P stage job identity or pipeline selection is stale");
+  const leaseFile=path.join(process.cwd(),jobRelative,".supervisor-lease","owner.json");
+  let lease;try{lease=readJson(leaseFile);}catch{throw new Error("P stage requires a current supervisor lease");}
+  const leaseAge=Date.now()-Date.parse(lease.heartbeatAt||"");
+  if(lease.released===true||!Number.isSafeInteger(Number(lease.pid))||!Number.isFinite(leaseAge)||leaseAge<0||leaseAge>120000)throw new Error("P stage supervisor lease is stale or released");
+  const handler=validatePxx[stage],prior=stage==="P00"?{}:{[declared.requires[0]]:true};
+  const pre=await handler({context:{root:process.cwd(),episode:runnerEpisode,jobId:pJobId,paths:{receipts:path.join(process.cwd(),"build/runtime/pipeline",runnerEpisode,"receipts")}},outputs:[],phase:"pre",evidence:prior});
+  if(!pre.ok)throw new Error(`P stage pre-dispatch gate failed: ${pre.errors.join("; ")}`);
+}
 const w194SmokeContext=readW194DryrunContext(process.cwd(),"smoke");
 if(w194SmokeContext){
   if(!/^(?:node|node\.exe)$/i.test(childArgv[0]))throw new Error("W194 smoke mode only accepts the real Node package target");
@@ -65,7 +90,6 @@ if(w194SmokeContext){
   if(smokeResult.error)throw new Error(`W194 real-command smoke target failed to start: ${redactSecretText(smokeResult.error.message,{env:smokeEnv})}`);
   process.exit(smokeResult.status??1);
 }
-const runnerEpisode=resolveRunnerEpisode();
 const evidence=values("--evidence").map(value=>value.replaceAll("EP###",runnerEpisode||"EP###"));
 function w181ShadowStageAuthorization(root,stageId,episode){
   if(process.env.W181_SHADOW_ONLY!=="1"||!["S13","S15","S16","S17","S18"].includes(stageId))return null;
@@ -135,7 +159,7 @@ if (diskStage) {
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
   : poolSliceJournalStageName(stage,{route:approvedScript,args:childArgv,sliceKey:process.env.POOL_STREAM_SLICE_KEY});
-const timingStageId=journalStage===stage ? stageIdForRunner(process.cwd(),stage,approvedScript) : null;
+const timingStageId=journalStage===stage&&!isPStage ? stageIdForRunner(process.cwd(),stage,approvedScript) : null;
 function bundledBinary(name){
   const arch=process.arch==="ia32"?"ia32":"x64";
   const candidates=name==="ffmpeg"
@@ -181,7 +205,7 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 // An approved stage may launch a tightly bound helper (for example preflight's media-provider
 // probe). The helper receives the same unforgeable token and this owner PID; stage_context
 // accepts only that exact descendant relationship, never a copied run ID by itself.
-const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,timingStageId:timingStageId||undefined,timingTool:approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
+const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,timingStageId:timingStageId||undefined,timingTool:approvedScript,declaredStage:journalStage===stage?undefined:stage,jobId:pJobId||undefined,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
@@ -222,6 +246,26 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
   else if (code===0){
     const root=process.cwd();
     try {
+      if(isPStage){
+        const episode=String(runnerEpisode||"").toUpperCase(),runsRoot=path.join(root,"build/runtime/pipeline",episode,"runs");
+        let resultFile=null;
+        try{for(const run of fs.readdirSync(runsRoot,{withFileTypes:true}).filter(row=>row.isDirectory())){const candidate=path.join(runsRoot,run.name,"stages",stage,"attempts",tracker.runId,"result.json");if(fs.existsSync(candidate)){resultFile=candidate;break;}}}catch{}
+        if(!resultFile)throw new Error("P stage did not persist its invocation-bound result");
+        const pResult=readJson(resultFile),resultCheck=validatePStageResult(pResult);
+        if(!resultCheck.ok||pResult.stageId!==stage||pResult.stageRunId!==tracker.runId||pResult.episodeId!==episode||pResult.jobId!==pJobId)throw new Error(`P stage result is invalid or belongs to another invocation: ${resultCheck.errors.join("; ")}`);
+        if(code!==0||pResult.status!=="COMPLETE"){
+          tracker.fail(`P stage ${pResult.status.toLowerCase()}: ${pResult.error?.code||"typed outcome"}`,{details:{pStageResultPath:path.relative(root,resultFile).replaceAll("\\","/"),pStageResultHash:crypto.createHash("sha256").update(fs.readFileSync(resultFile)).digest("hex"),status:pResult.status}});
+          process.exitCode=code??1;return;
+        }
+        const expectedReceipt=`build/runtime/pipeline/${episode}/receipts/${stage}.json`;
+        if(pResult.receiptPath!==expectedReceipt)throw new Error("P stage result points at a foreign receipt");
+        const receiptFile=path.resolve(root,pResult.receiptPath),receipt=readJson(receiptFile),receiptHash=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(receiptFile)).digest("hex")}`;
+        if(receiptHash!==pResult.receiptHash)throw new Error("P stage result receipt hash is stale");
+        const verified=await validatePStageReceipt({root,episode,jobId:pJobId,runId:pResult.runId,stageId:stage,receipt,phase:"resume"});
+        if(!verified.ok)throw new Error(`P post-stage gate failed: ${verified.errors.join("; ")}`);
+        tracker.complete({evidence:[path.relative(root,receiptFile).replaceAll("\\","/")],summary:`${stage} receipt and gate passed`,details:{pipelineId:pMap.pipelineId,runId:pResult.runId,receiptHash:pResult.receiptHash,gate:receipt.gate}});
+        process.exitCode=0;return;
+      }
       const stageId=engineStageForRunner(root,stage);
       const shadowAuthorization=w181ShadowStageAuthorization(root,stageId,runnerEpisode);
       if(shadowAuthorization){

@@ -55,6 +55,9 @@ import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
 import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journal.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
+import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineStageResults,runPStageBoundary,completePJob,inspectPBoundary} from "./p_pipeline_supervisor.mjs";
+import {loadExecutionMap} from "../execution_map.mjs";
+import {validatePStageResult} from "./p_stage_runtime.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -2436,7 +2439,7 @@ export function createNpmPackageLauncher({
       const result = spawn(
         nodePath,
         [npmExecPath, "run", packageScript, "--", ...argv.map(String)],
-        { cwd: root, stdio, env: { ...env, ...extraEnv } },
+        { cwd: root, stdio, env: { ...env, ...extraEnv }, shell: false, windowsHide: true },
       );
       return { ...result, packageScript };
     },
@@ -6593,6 +6596,14 @@ export class AutopilotSupervisor {
   isClaimable(dir, policy) {
     try {
       let job = json(path.join(dir, "job.json"));
+      let activeMap;
+      try { activeMap=json(path.join(this.root,"production/EXECUTION_MAP.json")); } catch { activeMap=null; }
+      if(isPipelineMap(activeMap)) {
+        if(job.state?.status==="completed") return false;
+        const eligible=Date.parse(job.state?.deferredWorker?.nextEligibleAt||"");
+        if(job.state?.deferredWorker?.status==="deferred-p-stage"&&Number.isFinite(eligible)&&eligible>this.now()) return false;
+        return true;
+      }
       const state = job.state || {}, failure = state.failure || job.failure || {};
       let adoptedRepairReady = false;
       const policyRoot = this.candidateEngineRoot || this.root;
@@ -6662,6 +6673,16 @@ export class AutopilotSupervisor {
     }
   }
   claim(policy) {
+    let activeMap;
+    try { activeMap=json(path.join(this.root,"production","EXECUTION_MAP.json")); }
+    catch(error) { return {status:"engine-not-ready",reason:`production execution map is unavailable: ${error.message}`}; }
+    if(isPipelineMap(activeMap)) {
+      try { loadExecutionMap(this.root); }
+      catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
+    } else if(activeMap && typeof activeMap === "object" &&
+      (activeMap.pipelineId === "p00-p13-v1" || activeMap.entryStage === "P00" || activeMap.terminalStage === "P13" || activeMap.schemaVersion === 4 || activeMap.production === true)) {
+      return {status:"engine-not-ready",reason:"production execution map is malformed: incomplete P00-P13 graph"};
+    }
     // A ship drain may be written after run() checks its boundary but before this
     // claim pass begins. Honor it before sweeping, moving inbox jobs or leasing one.
     if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
@@ -7364,6 +7385,21 @@ export class AutopilotSupervisor {
     return { ok: true, reasoningRuns: runs };
   }
   complete(dir, job, policy) {
+    let map=null;try{map=json(path.join(this.root,"production/EXECUTION_MAP.json"));}catch{}
+    if(isPipelineMap(map)) {
+      const resolved=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map,now:this.now()});
+      if(resolved.boundary||resolved.recovery?.states?.at(-1)?.id!=="P13"||resolved.recovery?.states?.at(-1)?.state!==RecoveryState.COMPLETED_VALID)
+        return {ok:false,error:"P13 receipt and closed-run verification are not current"};
+      const completionFile=path.join(this.root,"build/delivery_complete.json");
+      let completion;
+      try{completion=json(completionFile);}catch(error){return {ok:false,error:`P13 retained delivery completion is missing: ${error.message}`};}
+      const completed={jobId:job.jobId,episode:job.episode,pipelineId:map.pipelineId,deliveryComplete:{path:norm(path.relative(this.root,completionFile)),sha256:sha(completionFile)},final:completion.final,completedAt:iso()};
+      this.persist(dir,job,{status:"completed",completion:completed,failure:null,deferredWorker:null});
+      const target=job.jobId?completedJobDirectoryForEpisode(this.root,job.episode,job.jobId):path.join(this.paths(policy).completed,path.basename(dir));
+      fs.mkdirSync(path.dirname(target),{recursive:true});
+      if(!fs.existsSync(target))renameWithRetry(dir,target);
+      return {ok:true,completion:completed};
+    }
     let complete;
     try {
       complete = validateClose(this.root, job.episode);
@@ -7495,7 +7531,9 @@ export class AutopilotSupervisor {
     });
     if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
     const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
-    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
+    const boundary = isPipelineMap(map)
+      ? (job.pipelineId==="p00-p13-v1" ? inspectPBoundary({root:this.root,job,map}).stage : {id:"MIGRATION_REQUIRED",state:"migration-required",reason:"legacy job requires explicit P pipeline migration"})
+      : null;
     let leaseOwner = null;
     try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
@@ -7504,12 +7542,26 @@ export class AutopilotSupervisor {
     const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null,
       sideChildrenStopped: stopSupervisorSideLaneChildren({root: this.root, isProcessAlive: this.isProcessAlive, stopTree: this.stopSideStageTree}).length});
     if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
-    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json"))) {
-      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
-      return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
+    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json");
+    let rawMap;
+    try { rawMap = json(mapFile); }
+    catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
+    // Only a complete, explicitly identified P00-P13 graph enters the P
+    // supervisor.  Retained-input/legacy fixture maps continue through the
+    // historical reader helpers; an incomplete P descriptor fails closed
+    // before any claim, lease, startup, or recovery write.
+    if(isPipelineMap(rawMap)) {
+      try { loadExecutionMap(this.root); }
+      catch(error) { return {status:"engine-not-ready",reason:`production execution map is malformed: ${error.message}`}; }
+      return runPStageBoundary({supervisor:this,dryRun,stopBefore,relinquishOnEngineNotReady});
     }
-    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json"),
-      phases = fs.existsSync(mapFile) ? json(mapFile).phases : null;
+    const pDescriptor = rawMap && typeof rawMap === "object" &&
+      (rawMap.pipelineId === "p00-p13-v1" || rawMap.entryStage === "P00" || rawMap.terminalStage === "P13" || rawMap.schemaVersion === 4 || rawMap.production === true);
+    if(pDescriptor) return {status:"engine-not-ready",reason:"production execution map is malformed: incomplete P00-P13 graph"};
+    // Hard rule (W308/W309): production runs only the P00-P13 graph. A missing or legacy S-stage map is not a fallback route.
+    return {status:"engine-not-ready",reason:rawMap?"production execution map is not the P00-P13 pipeline; legacy S-stage dispatch is retired":"production execution map is missing"};
+    const activeMap = rawMap;
+    const phases = activeMap.phases;
     if (!Array.isArray(phases) || !phases.length) {
       const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
       return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
@@ -7532,6 +7584,23 @@ export class AutopilotSupervisor {
     }
   }
   runStageBoundary({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, refreshCursorBefore = true } = {}) {
+    if(dryRun){
+      const dryPolicy=readPolicy(this.root);let dryMap=null;
+      try{dryMap=json(path.join(this.root,"production/EXECUTION_MAP.json"));}catch{}
+      if(isPipelineMap(dryMap)){
+        const activeRoot=this.paths(dryPolicy).active;
+        let dirs=[];try{dirs=fs.readdirSync(activeRoot,{withFileTypes:true}).filter(row=>row.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(row=>path.join(activeRoot,row.name));}catch{}
+        for(const jobDir of dirs){
+          let previewJob;try{previewJob=json(path.join(jobDir,"job.json"));}catch{return {status:"planned",stage:"manifest-validation",jobId:path.basename(jobDir)};}
+          if(previewJob.state?.status==="completed")continue;
+          if(!previewJob.episode)return {status:"planned",stage:"episode-reservation",jobId:previewJob.jobId||path.basename(jobDir)};
+          const preview=resolvePipelineBoundary({root:this.root,episode:previewJob.episode,job:previewJob,map:dryMap,now:this.now()});
+          return {status:"planned",stage:preview.boundary?.id||"close-validation",pipelineId:dryMap.pipelineId,jobId:previewJob.jobId};
+        }
+        let inboxCount=0;try{inboxCount=fs.readdirSync(this.paths(dryPolicy).inbox,{withFileTypes:true}).filter(row=>row.isDirectory()&&!row.name.startsWith(".")).length;}catch{}
+        return inboxCount?{status:"planned",stage:"intake",pipelineId:dryMap.pipelineId}:{status:"idle",pipelineId:dryMap.pipelineId};
+      }
+    }
     if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
     const policy = readPolicy(this.root),
       claim = this.claim(policy);
@@ -7546,6 +7615,74 @@ export class AutopilotSupervisor {
     let exactSuccessorProjection = null;
     try {
       job = json(path.join(dir, "job.json"));
+      // P owns its complete lifecycle. Branch before legacy startup recovery, S-stage
+      // terminal recovery, cursor repair, and workflow work-order reconciliation.
+      let liveMap=null;
+      try { liveMap=json(path.join(this.root,"production/EXECUTION_MAP.json")); } catch { /* validateManifest reports malformed machine state */ }
+      if(isPipelineMap(liveMap)) {
+        job=validateManifest(this.root,dir);
+        if(job.pipelineId!=="p00-p13-v1") {
+          this.releaseLease(dir,"legacy-job-migration-required");
+          return {status:"migration-required",jobId:job.jobId,episode:job.episode||null,reason:"legacy job requires the explicit P pipeline migration route"};
+        }
+        if(!job.episode){this.releaseLease(dir,"p-pipeline-requires-reserved-episode");return {status:"repair-required",reason:"P00 requires a job-owned reserved episode"};}
+        const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
+        if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
+        if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
+        const deferred=job.state?.deferredWorker;
+        if(selected.boundary&&deferred?.status==="deferred-p-stage"&&deferred.stage===selected.boundary.id){
+          const eligibleAt=Date.parse(deferred.nextEligibleAt||"");
+          if(!Number.isFinite(eligibleAt)||eligibleAt>this.now())return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:deferred.nextEligibleAt||null,reason:deferred.reason||"P stage is waiting for its recorded eligibility"};
+          this.persist(dir,job,{deferredWorker:null});job=json(path.join(dir,"job.json"));
+        }
+        if(!selected.boundary){
+          const closed=completePJob({supervisor:this,dir,job,policy});
+          return closed.ok?{status:"completed",episode:job.episode,pipelineId:liveMap.pipelineId}:{status:"repair-required",reason:"P13 receipt exists but guarded job close did not validate"};
+        }
+        this.heartbeat(dir);
+        // W309 v2 4.3: recheck ownership and drain at the actual dispatch boundary.
+        const leaseOwner=json(path.join(dir,".supervisor-lease","owner.json"));
+        if(leaseOwner?.instanceId!==this.instanceId||leaseOwner?.pid!==this.processId||leaseOwner?.released)
+          return {status:"leased",jobId:job.jobId,episode:job.episode};
+        if(autopilotDrainRequested(this.root,this.processId)) return {status:"drain-requested"};
+        const invocation=pipelineStageCommand({root:this.root,stage:selected.boundary,job});
+        const priorResults=new Set(listPipelineStageResults({root:this.root,episode:job.episode}));
+        const result=this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{}});
+        const newResults=listPipelineStageResults({root:this.root,episode:job.episode}).filter(file=>!priorResults.has(file));
+        let stageResult=null;
+        if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
+        let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
+        // W309 v2 2.2/4.3: a COMPLETE result is a claim, not completion evidence.
+        if(validResult&&stageResult.status==="COMPLETE") {
+          try {
+            const expectedReceipt=`build/runtime/pipeline/${job.episode}/receipts/${selected.boundary.id}.json`;
+            const receiptFile=path.join(this.root,expectedReceipt),receipt=json(receiptFile);
+            const checked=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
+            validResult=stageResult.receiptPath===expectedReceipt&&stageResult.receiptHash===`sha256:${sha(receiptFile)}`&&
+              receipt.stageRunId===stageResult.stageRunId&&receipt.runId===stageResult.runId&&
+              checked.recovery.runId===stageResult.runId&&
+              checked.recovery.states.find(row=>row.id===selected.boundary.id)?.state===RecoveryState.COMPLETED_VALID;
+          } catch { validResult=false; }
+        }
+        if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
+          const reason=redactSecretText(String(stageResult?.error?.message||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),code=stageResult?.error?.code||null;
+          const deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status);
+          const classification=deferred?(code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
+          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,nextEligibleAt:stageResult.nextEligibleAt,provider:null,recordedAt:this.timestamp(),reason}}:
+            {status:"repair-required",failure:{stage:selected.boundary.id,classification,message:reason,recordedAt:this.timestamp()}};
+          this.persist(dir,job,patch);
+          // W309 v2 §4.3 preserves owner-controlled infrastructure handoff for P stages.
+          if(relinquishOnEngineNotReady && classification === "engine-not-ready") {
+            const release=this.releaseLease(dir,classification);
+            if(release) {
+              this.persist(dir,job,{leaseRelease:{...release,recordedAt:this.timestamp(),handoff:"owner-controlled"}});
+              return {status:"relinquished",reason:classification,release};
+            }
+          }
+          return {status:deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
+        }
+        return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
+      }
       revisionPending=this.hasPublishedRevision({job,policy})||Boolean(job.state?.pendingRevision);
       if (isLegacyStartupInfrastructureFailure(job)) {
         this.persist(dir, job, {

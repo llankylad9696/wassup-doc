@@ -540,7 +540,7 @@
         {
           "kind": "test",
           "file": "build/tools/test_execution_blueprint.mjs",
-          "symbol": "EP###"
+          "symbol": "loadProductionStageRegistry"
         }
       ],
       "status": "enforced"
@@ -619,8 +619,8 @@
     },
     {
       "id": "no-local-media-library",
-      "statement": "HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. S10 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient episode storage when a stage needs them. S30 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, and intermediate renders while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
-      "source": "AGENTS.md: HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. S10 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient episode storage when a stage needs them. S30 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, and intermediate renders while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
+      "statement": "HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. P04 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient run storage when a stage needs them. P13 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, chapter renders, and other intermediates while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
+      "source": "AGENTS.md: HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. P04 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient run storage when a stage needs them. P13 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, chapter renders, and other intermediates while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
       "enforcement": [
         {
           "kind": "guard",
@@ -689,7 +689,7 @@
     {
       "id": "normal-production-runs-through-supervisor",
       "statement": "Normal episode work enters through the persistent supervisor, which owns dispatch, bounded recovery, assembly, QA, and delivery; package scripts are not a hand-operated episode sequence.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: Normal production runs from a channel checkout through npm.cmd run autopilot -- --watch. The persistent supervisor claims the job, verifies episode identity and profile/config, dispatches only ready work, persists typed blockers, applies bounded recovery, and owns final assembly and delivery. Individual package scripts below are stage routes used by the supervisor or authorized diagnostics; do not turn them into a hand-operated episode sequence.\ndocs/CHANNEL_LAUNCH_PLAYBOOK.md: Episode jobs enter the approved channel's production inbox and are owned by the persistent supervisor. Normal production starts from that channel checkout with npm.cmd run autopilot -- --watch. Do not operate an episode by manually chaining package scripts. Before intake, verify the channel profile, approved voice, source/rights configuration, channel standards, available provider routes, and job manifest. State and recovery rules are in AGENTS.md and PRODUCTION_MASTER.md.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: `production/EXECUTION_MAP.json` is the machine authority for the fourteen production stages, prerequisites, package routes, evidence paths, gates, recovery units, and supervisor ownership. The map is schema v4 (`p00-p13-v1`). The persistent supervisor is the only production dispatcher: `npm.cmd run autopilot -- --watch`. Individual `pNN` routes are guarded stage entrypoints, not a hand-operated episode workflow.\ndocs/CHANNEL_LAUNCH_PLAYBOOK.md: Episode jobs enter the approved channel's production inbox and are owned by the persistent supervisor. Normal production starts from that channel checkout with npm.cmd run autopilot -- --watch. The supervisor selects P00-P13 only. P00 binds the job, approved profile, retained script/narration/transcript inputs, and run configuration; P01/P02 validate those retained inputs before P03 begins new downstream work. A legacy S-stage job requires explicit migration and cannot be silently adopted. Do not operate an episode by manually chaining package scripts. Before intake, verify the channel profile, approved voice, source/rights configuration, channel standards, available provider routes, and job manifest. State and recovery rules are in AGENTS.md and PRODUCTION_MASTER.md.",
       "enforcement": [
         {
           "kind": "gate",
@@ -703,7 +703,7 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_autopilot_supervisor.mjs",
+          "file": "build/tools/test_p_supervisor.mjs",
           "symbol": "AutopilotSupervisor"
         }
       ],
@@ -938,7 +938,7 @@
     {
       "id": "provider-transport-failures-stay-distinct",
       "statement": "A provider transport or cooldown remains distinct from semantic, assignment, rights, evidence, or resource failure; persist eligibility and do not reinterpret transport as a miss.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - A transient transport/cooldown remains distinct from semantic, resource, assignment, action-window, rights, or evidence failure. Persist its exact eligibility condition; continue independent ready work; never reinterpret transport as a miss.",
+      "source": "AGENTS.md: - A transient provider failure is not a semantic miss. Persist its typed defer/cooldown and eligibility time, continue independent ready work, and resume only when current.",
       "enforcement": [
         {
           "kind": "gate",
@@ -956,7 +956,7 @@
     {
       "id": "s15-pre-dispatch-refusals-stay-infrastructure",
       "statement": "A pre-dispatch capacity, budget, route, or credential refusal proves that no provider review occurred; classify it as infrastructure, retry the exact current-batch review work when healthy, and never write it as review_failed or widen S12.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - A pre-dispatch capacity, budget, route, or credential refusal proves that no provider review occurred. Classify it as infrastructure, persist the exact current-batch review retry, and retry those beats when the route is healthy; never write it as `review_failed` or authorize S12 widening.",
+      "source": "AGENTS.md: Use build/config/failure_policy.json and the exact job/work-order reason. Common classes are transient (persist defer and wait for eligibility), infrastructure (route or dependency unavailable), engine-defect (repair the owning engine path through an authorized order), input-config (repair the channel input/profile and revalidate), policy-rights (hold; no bypass), creative-quality (resolve findings and obtain the required independent review), and control-flow (follow the supervisor's next action, lease, or work-order state). Keep the machine's typed cause; do not turn every failure into a retry.",
       "enforcement": [
         {
           "kind": "validator",
@@ -979,7 +979,7 @@
     {
       "id": "s15-frontier-is-global-bounded-and-authorized",
       "statement": "S15 performs global assignment analysis before more review and widens acquisition only for a proven resource deficit with an explicit authorized frontier.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - S15 requires global assignment analysis before acquiring more review. Current reviewed alternatives permit solver-only reassignment; materialized unreviewed alternatives get minimum exact review; acquisition widens only after a proven resource deficit and an explicit authorized frontier.",
+      "source": "AGENTS.md: - S12-S14 preserve completed work and resumable checkpoints according to current hashes. S15 recovery is typed, global, bounded, and limited to its authorized frontier; no generic widening after a consumed recovery.",
       "enforcement": [
         {
           "kind": "gate",
@@ -997,7 +997,7 @@
     {
       "id": "generated-media-cannot-replace-evidence-bearing-gaps",
       "statement": "Generated media is limited to terminal-attested eligible residuals and cannot replace factual, named, rights-bearing, or action-required source evidence.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - S17 cannot substitute generated media for a factual, named, rights-bearing, or action-required source gap. S18 is the deterministic complete-coverage boundary before storyboard work.",
+      "source": "PRODUCTION_MASTER.md: - S16 applies only the current, final, globally valid attested assignment. Provisional selection is not final selection. S17 runs only for terminal-attested generation-eligible residuals; generated media cannot stand in for factual, named, rights-bearing, or action-required source evidence unless current policy expressly permits the treatment.",
       "enforcement": [
         {
           "kind": "gate",
@@ -1020,7 +1020,7 @@
     {
       "id": "s25-s30-require-supervisor-and-current-verification",
       "statement": "S25 assembly is supervisor-owned, S29 finalizes only current verification, and S30 closes without deleting evidence.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S25 guarded assembly | S24; current audited chapters | run:episode; guarded outer-supervisor assembly capability | build/RUN_SUMMARY.md; build/run_summary_identity.json | Supervisor-owned; do not invoke as ordinary manual episode workflow. |\nPRODUCTION_MASTER.md: - S28 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. S29 finalizes from that verification. S30 preserves hash-bound JSON evidence and the delivered final video, purges episode media bytes, and never invokes a project reset.",
+      "source": "AGENTS.md: - Normal production runs from the channel project through the persistent supervisor: npm.cmd run autopilot -- --watch. The supervisor owns intake, leases, P-stage dispatch, bounded recovery, guarded assembly, QA, delivery, and non-destructive close.",
       "enforcement": [
         {
           "kind": "gate",
@@ -1400,7 +1400,7 @@
         },
         {
           "kind": "test",
-          "file": "build/tools/test_autopilot_supervisor.mjs",
+          "file": "build/tools/test_p_supervisor.mjs",
           "symbol": "600 heartbeats leave stage event history unchanged"
         }
       ],
@@ -2579,7 +2579,7 @@
     {
       "id": "storyboard-lock-enforces-visual-standards",
       "statement": "Storyboard lock checks the complete visual standards contract before accepting the reviewed board.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S21 storyboard cycles | S18, S19, S20; census and approved audio plans | storyboard:cycle; configured creative author and independent reviewer | build/storyboard; build/storyboard_cycle_lock.json | Bounded reviewed revisions; lock on the first clean independent pass. |",
+      "source": "PRODUCTION_MASTER.md: - Owned-library files require inventory and independent review. S15 review binds the current candidate/preview set, typed findings, rights, and assignment evidence.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2602,7 +2602,7 @@
     {
       "id": "delivery-final-file-quality-binds-upload-master",
       "statement": "S28 independently verifies final-file cadence, sync, black/freeze runs, clipping, composited text, asset closure, upload profile, and final watch-through.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S28 delivery verification | Fresh final pass from S26 plus current S27 and final media/package | run audit:final-media on the 1080p final, verify cadence/sync/black/freeze/clipping and asset closure, create the 1440p upload master, then run delivery:verify to bind delivery identities | build/final_media_pass.json; videos/EP###/EP###_UPLOAD_1440P.mp4; build/delivery_verification.json; QA/audio/meta pass records | Binds final-file QA, independent final watch-through, upload profile and current delivery evidence. |",
+      "source": "AGENTS.md: - P10 locks and compiles the accepted allocation, overlays, audio, asset closure, and chapter inputs. P11 renders each current chapter with GPU and audits its output. P12 performs independent chapter/final review, guarded assembly, and delivery verification. P13 finalizes only from current verification, records actual purge evidence, and closes the run.",
       "enforcement": [
         {
           "kind": "validator",
@@ -2625,7 +2625,7 @@
     {
       "id": "delivery-packaging-binds-measured-winners",
       "statement": "S28 rejects delivery packaging without current channel research and package artifacts bound to measured title and thumbnail patterns.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S28 delivery verification | Fresh final pass from S26 plus current S27 and final media/package | run audit:final-media on the 1080p final, verify cadence/sync/black/freeze/clipping and asset closure, create the 1440p upload master, then run delivery:verify to bind delivery identities | build/final_media_pass.json; videos/EP###/EP###_UPLOAD_1440P.mp4; build/delivery_verification.json; QA/audio/meta pass records | Binds final-file QA, independent final watch-through, upload profile and current delivery evidence. |",
+      "source": "AGENTS.md: - P10 locks and compiles the accepted allocation, overlays, audio, asset closure, and chapter inputs. P11 renders each current chapter with GPU and audits its output. P12 performs independent chapter/final review, guarded assembly, and delivery verification. P13 finalizes only from current verification, records actual purge evidence, and closes the run.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2972,7 +2972,7 @@
     {
       "id": "stale-s08-preflight-refreshes-before-consumers",
       "statement": "S08 preflight freshness is checked before downstream consumers; stale provider bindings trigger one bounded S08 refresh and resume the failed consumer, while genuine provider FAIL remains provider-retryable.",
-      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: Resolver checks the stamp's episode, provider registry/contracts/docs, live coverage, and TTL before downstream consumers. A stale stamp triggers one bounded S08 refresh before the failed consumer resumes; a real provider FAIL remains provider-retryable and deferred.",
+      "source": "plan/orders/W270/SCHEMATICS/W309.v2.astra.md: P04 searches eligible providers and persists resumable pages plus full normalized candidate records.",
       "enforcement": [
         {
           "kind": "validator",

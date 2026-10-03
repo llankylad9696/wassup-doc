@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {loadExecutionMap} from "../execution_map.mjs";
 import {assertNarrationTimingSource} from "./narration_alignment.mjs";
+import {validateNarrationAlignment} from "./narration_alignment.mjs";
 
 const HASH = /^[a-f0-9]{64}$/i;
 const EPISODE = /^EP\d{3}$/;
-const TIMING_STAGES = new Set(["S06", "S07", "S08", "S09", "S19", "S20"]);
+const TIMING_STAGES = new Set(Array.from({length:10},(_,index)=>`P${String(index+3).padStart(2,"0")}`));
 const typedError = (code, message, details) => Object.assign(new Error(message), {code, ...(details ? {details} : {})});
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
@@ -20,13 +23,19 @@ function wordFrontier(alignment) {
 /** Load and validate the retained S05 word alignment and bind its canonical content hash. */
 export function requireWordAlignment({root = process.cwd(), episode} = {}) {
   if (typeof episode !== "string" || !EPISODE.test(episode.toUpperCase())) throw typedError("MISSING_FIELD", "episode must match EP###");
-  let artifact;
-  try { artifact = assertNarrationTimingSource({root, episode: episode.toUpperCase()}); }
-  catch (error) {
-    const code = error.code === "NARRATION_ALIGNMENT_MISSING" || error.code === "NARRATION_ALIGNMENT_SOURCE_MISSING"
-      ? "MISSING_FIELD"
-      : error.code === "NARRATION_ALIGNMENT_STALE" ? "STALE_CHECKPOINT" : "SCHEMA_MISMATCH";
-    throw typedError(code, error.message, error.details);
+  let artifact,receipt;
+  try {
+    const base=path.join(root,"build/runtime/pipeline",episode.toUpperCase()),pointer=JSON.parse(fs.readFileSync(path.join(base,"current.json"),"utf8"));
+    if(pointer.episodeId!==episode.toUpperCase()||!pointer.runId)throw typedError("STALE_CHECKPOINT","current P pipeline pointer is stale");
+    receipt=JSON.parse(fs.readFileSync(path.join(base,"receipts","P02.json"),"utf8"));
+    if(receipt.episodeId!==pointer.episodeId||receipt.jobId!==pointer.jobId||receipt.runId!==pointer.runId||receipt.stageId!=="P02"||receipt.gate?.status!=="PASS")throw typedError("STALE_CHECKPOINT","P02 receipt is stale");
+    const row=receipt.outputs?.find(output=>output.role==="narration-alignment");if(!row)throw typedError("MISSING_FIELD","P02 receipt lacks narration alignment");
+    const file=path.resolve(root,row.path);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw typedError("SCHEMA_MISMATCH","P02 alignment path escapes project root");
+    const bytes=fs.readFileSync(file),hash=`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;if(hash!==row.sha256)throw typedError("STALE_CHECKPOINT","P02 alignment bytes differ from the current receipt");
+    artifact=JSON.parse(bytes.toString("utf8"));const validation=validateNarrationAlignment(artifact,{episodeId:episode.toUpperCase()});if(!validation.valid)throw typedError("SCHEMA_MISMATCH",`P02 alignment is invalid: ${validation.errors.join("; ")}`);
+  } catch (error) {
+    if(["MISSING_FIELD","STALE_CHECKPOINT","SCHEMA_MISMATCH"].includes(error?.code))throw error;
+    throw typedError(error?.code==="ENOENT"?"MISSING_FIELD":"SCHEMA_MISMATCH",error.message,error.details);
   }
   const alignmentHash = crypto.createHash("sha256").update(stable(artifact)).digest("hex");
   return {artifact, alignmentHash, inputFingerprint: artifact.provenance.inputFingerprint, wordFrontier: wordFrontier(artifact)};

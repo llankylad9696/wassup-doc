@@ -1,19 +1,19 @@
 # Channel project boundary
 
-The engine checkout owns shared code, stage maps, schemas, provider adapters, and universal policies. A channel is a separate Git worktree under ../channels/<slug>; it owns its profile, approved voice and brand, channel standards, episode inputs/research, job records, media evidence, runtime state, and rendered outputs. The channel registry is ../channels/registry.json and is the inventory authority; do not infer the channel list from this page.
+The engine checkout owns shared code, the P00-P13 production map, schemas, provider adapters, and universal policies. A channel is a separate Git worktree under ../channels/<slug>; it owns its approved profile and voice, brand, channel standards, retained episode inputs/research, job records, media evidence, runtime state, and rendered outputs. P00 binds those retained inputs before production can proceed. The channel registry is ../channels/registry.json and is the inventory authority; do not infer the channel list from this page.
 
 ## Ownership
 
 | Area | Owner | Current source |
 | --- | --- | --- |
-| Episode lifecycle and stage evidence | Engine policy executed in the channel checkout | production/EXECUTION_MAP.json and build/tools/stage_runner.mjs |
+| Episode lifecycle and stage evidence | P00-P13 engine policy executed by the channel supervisor | production/EXECUTION_MAP.json, P-stage gates, and build/tools/stage_runner.mjs |
 | Domain behavior and reusable strategy adapters | Engine | build/config/domain_strategies.json |
 | Audience, editorial identity, narration voice, format, standards, brand | Channel | build/intelligence/channel_profile.json, build/config/narration_profile.json, and the channel's production/profile files |
 | Script, evidence ledger, media plan, candidate/review evidence, episode audio/media, jobs, reservations, renders, delivery files | Channel/episode | Channel-local scripts, research, assets, production, build, and videos paths |
 | Provider adapters, execution map, schemas, gates, release evidence | Engine | Engine release synchronized into the channel |
 | Credentials | Engine/account environment; never copied into a channel repository | Engine environment resolver and channel_project.json read-through policy |
 
-Runtime evidence is channel-local. Among the paths classified as runtime are episode cursor, stage journal/status, production mode, intake, preflight output, inbox, jobs, reservations, completions, provider cooldowns, and job logs. The channel runtime policy controls Git ignore/index treatment; do not manually copy, clear, or reclassify it.
+Runtime evidence is channel-local. Among the paths classified as runtime are the pipeline pointer, P-stage receipts/checkpoints, episode cursor, stage journal/status, intake, inbox, jobs, reservations, completions, provider cooldowns, and job logs. The channel runtime policy controls Git ignore/index treatment; do not manually copy, clear, or reclassify it. Historical S01-S30 evidence remains readable through explicit adapters but cannot complete a P stage.
 
 ## Create and inspect a channel
 

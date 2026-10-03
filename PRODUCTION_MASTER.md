@@ -4,9 +4,9 @@ This is the current schema-v3 production contract. Executable gates and live mac
 
 ## Lifecycle and episode identity
 
-- Normal episodes enter through the persistent channel supervisor: npm.cmd run autopilot -- --watch. It owns job intake, production mode, preflight, dispatch, bounded recovery, guarded assembly, result routing, QA, delivery, and non-destructive close.
+- Normal episodes enter through the persistent channel supervisor: npm.cmd run autopilot -- --watch. It owns the P00-P13 pipeline, job intake, leases, bounded recovery, guarded assembly, QA, delivery, and close. P00 binds the retained-input boundary and approved profile; P13 closes only after delivery verification and transient-media purge evidence.
 - The channel job and production mode determine episode identity. Explicit episode arguments, plans, progress, and evidence must agree. The stage runner binds actions to the current stage, owner, and evidence; do not manually write cursor, journal, lease, preflight, selection, review, delivery, or completion state.
-- The ten phases and thirty stages are defined only by production/EXECUTION_MAP.json. Read PRODUCTION_EXECUTION_BLUEPRINT.md for the human-readable stage matrix.
+- The fourteen production stages P00-P13 are defined only by production/EXECUTION_MAP.json. Historical S01-S30 artifacts remain readable through explicit adapters and cannot advance a P job. Read PRODUCTION_EXECUTION_BLUEPRINT.md for the human-readable stage matrix.
 
 ## 2026-07-16 UNIFIED MEDIA-FIRST CONTRACT
 
@@ -28,12 +28,12 @@ The heading retains the original contract adoption date because production/EXECU
 ## Audio, storyboard, render, and delivery
 
 - S19 and S20 consume validated episode plans, preserve exact provenance and timing, and permit policy-valid owned/silence/zero-generation paths. Event sounds must not imply an event absent from the beat-s narration or cited evidence.
-- S21 converges through the configured bounded independent-review workflow and locks on a clean pass. S22 deterministically binds lock, compilation, geometry, render input, compatibility serialization, and verification. Never hand-edit build/data.mjs. S23 renders those resolved inputs; S24 checks structure, sequence, text, layout, content, and media.
+- P07 converges through bounded independent review of the complete allocation and overlays. P08 binds selected sources and current rights. P09 records reviewed word-timed audio plans. P10 locks the render graph and measured asset closure; P11 renders and audits each declared chapter. Never hand-edit compatibility render data.
 - S25 assembly is guarded and supervisor-owned. S26 routes only the current hash-bound run result. S27 independently evaluates current rendered frames against bound storyboard intent and requires complete current coverage with no failing verdicts. Repairs return through the guarded path with valid unchanged work reused.
-- S28 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. S29 finalizes from that verification. S30 preserves hash-bound JSON evidence and the delivered final video, purges episode media bytes, and never invokes a project reset.
+- P12 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. P13 finalizes from that verification, records actual purge/tombstone evidence, preserves the delivered final video and small JSON evidence, and never invokes a project reset.
 
 ## Portability and truthful completion
 
 Channel, audience, language, niche, format, voice, and episode variation belong in approved channel/runtime inputs and registered adapters, especially build/config/domain_strategies.json. Unknown explicit strategies fail closed; ordinary channel variation is not a reason to edit universal gate code.
 
-A green fixture, offline suite, capability label, filename, or old release does not prove a complete current-engine episode. build/audit/production_readiness_registry.json is the lifecycle authority. At this revision the registry records full S01-S30 production as NOT_YET_PROVEN. Report that boundary until its real-episode proof criteria are satisfied.
+A green fixture, offline suite, capability label, filename, or old release does not prove a complete current-engine episode. build/audit/production_readiness_registry.json is the lifecycle authority. Full P00-P13 production remains NOT_YET_PROVEN until its real-episode proof criteria are satisfied.

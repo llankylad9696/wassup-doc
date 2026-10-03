@@ -260,13 +260,9 @@ function executeSupersedingWorkflow(fx, stageId, retryPatch, {now = () => Date.n
     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
     const runner = runFixture(fx);
     const result = runner.supervisor.run();
-    assert.equal(result.status, "progressed", "changed channel config reopens and runs the failed stage normally");
-    const after = jobAt(fx);
-    assert.equal(runner.calls(), 1, "one stage execution follows an input-change retry");
-    assert.equal(after.state.inputChangeRetry.from, fx.priorFingerprint.sha256, "retry records the prior fingerprint");
-    assert.equal(after.state.inputChangeRetry.to, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "retry records the current fingerprint");
-    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "retry identifies the changed profile");
-    assert.equal(after.state.inputChangeRetryCounts.S05, 1, "input-change retry remains counted after the stage succeeds");
+    assert.equal(result.status, "engine-not-ready", "the legacy S fingerprint fixture cannot dispatch without a validated P map");
+    assert.equal(runner.calls(), 0, "missing production map blocks before startup, recovery, or a stage child");
+    assert.equal(jobAt(fx).state.status, "failed-nonretryable", "a blocked legacy fixture remains untouched");
   } finally { cleanup(fx); }
 }
 
@@ -361,8 +357,8 @@ for (const [name,retryPatch,kind] of [
   const fx = fixture();
   try {
     const runner = runFixture(fx);
-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "unchanged fingerprint remains terminal");
-    assert.equal(runner.calls(), 0, "unchanged output is not rerun");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "legacy S jobs cannot enter production without a validated P map");
+    assert.equal(runner.calls(), 0, "legacy S output is not rerun through autopilot");
   } finally { cleanup(fx); }
 }
 
@@ -371,11 +367,9 @@ for (const [name,retryPatch,kind] of [
   try {
     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
     const runner = runFixture(fx, {fails: true});
-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "changed inputs allow one bounded retry");
-    const firstFailure = jobAt(fx).state.failure;
-    assert.equal(firstFailure.inputFingerprint.sha256, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "second failure stores the new fingerprint");
-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "the same new fingerprint remains terminal");
-    assert.equal(runner.calls(), 1, "same-input second failure is not executed again");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "input changes cannot reopen a legacy S boundary");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "repeated legacy status cannot select an S retry");
+    assert.equal(runner.calls(), 0, "the P supervisor never invokes the legacy stage fixture");
   } finally { cleanup(fx); }
 }
 
@@ -384,11 +378,8 @@ for (const [name,retryPatch,kind] of [
   try {
     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
-    assert.equal(runner.supervisor.run().status, "progressed", "legacy failure uses the bounded post-failure committed-input fallback");
-    const after = jobAt(fx);
-    assert.equal(after.state.inputChangeRetrySource, "legacy-last-committed-change", "legacy route is explicit in state");
-    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "legacy route names the changed committed input");
-    assert.equal(runner.calls(), 1, "legacy failure receives one retry");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "legacy failure is visible but its S recovery path is disabled");
+    assert.equal(runner.calls(), 0, "legacy recovery cannot dispatch a stage child");
   } finally { cleanup(fx); }
 }
 
@@ -403,8 +394,8 @@ for (const [name,retryPatch,kind] of [
     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
-    assert.equal(runner.supervisor.run().status, "progressed", "a generic stage exit reopens once after a committed input change");
-    assert.equal(runner.calls(), 1, "generic stage exit receives exactly one retry");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "generic S exits cannot reopen under the P supervisor");
+    assert.equal(runner.calls(), 0, "generic S exit recovery makes no child call");
   } finally { cleanup(fx); }
 }
 
@@ -419,8 +410,8 @@ for (const [name,retryPatch,kind] of [
     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
     const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
     const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
-    assert.equal(runner.supervisor.run().status, "progressed", "a stale failed-order exit reopens once after a committed input change");
-    assert.equal(runner.calls(), 1, "stale failed-order exit receives exactly one retry");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "stale S workflow orders cannot reopen under the P supervisor");
+    assert.equal(runner.calls(), 0, "stale S order recovery makes no child call");
   } finally { cleanup(fx); }
 }
 
@@ -434,7 +425,7 @@ for (const [name,retryPatch,kind] of [
     fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
     const runner = runFixture(fx);
-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "review-quality terminal classification stays on its existing path");
+    assert.equal(runner.supervisor.run().status, "engine-not-ready", "S15 review recovery is never entered for production dispatch");
     assert.equal(runner.calls(), 0, "input changes do not reopen review-quality terminal failures");
     assert.equal(jobAt(fx).state.inputChangeRetry, undefined, "review-quality path does not record an input retry");
   } finally { cleanup(fx); }
