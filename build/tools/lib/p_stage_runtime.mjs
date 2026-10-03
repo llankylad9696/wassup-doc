@@ -20,6 +20,11 @@ import {redactSecretText} from "./secret_redaction.mjs";
 import {readEngineGateMode} from "./engine_gate.mjs";
 
 const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
+const P_ADAPTER_TOOLS = Object.freeze({
+  "p12-guarded-concat": Object.freeze({stageId:"P12",tool:"guarded-concat",scope:"CONCAT"}),
+  "p12-final-media-audit": Object.freeze({stageId:"P12",tool:"final-media-audit",scope:"FINAL_MEDIA_AUDIT"}),
+  "p12-delivery-verification": Object.freeze({stageId:"P12",tool:"delivery-verification",scope:"DELIVERY_VERIFY"}),
+});
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
 const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const hashFile = file => `sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
@@ -80,7 +85,29 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   }
   const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
   fs.mkdirSync(runDir,{recursive:true});
-  return {root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{}};
+  const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,
+    serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
+    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{adapterTools:new Map()}};
+  context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
+  if(stageId==="P12"||stageId==="P13"){
+    const adapters=await import("./p_delivery_adapters.mjs");
+    if(stageId==="P12")context.services.p12=adapters.createP12ProductionServices({context});
+    if(stageId==="P13")context.services.p13=adapters.createP13ProductionServices({context});
+  }
+  return context;
+}
+
+/** Execute only a registered in-process P adapter with the live parent P capability. */
+export async function runPAdapterTool({context,adapterId,tool,args={},scope}={}) {
+  const allowed=P_ADAPTER_TOOLS[adapterId];
+  if(!allowed||allowed.tool!==tool||allowed.scope!==scope||allowed.stageId!==context?.stageId)throw new Error("P adapter tool or scope is not allowlisted for this stage");
+  const capability=context?.serviceCapability;
+  if(!capability||capability.pipelineId!=="p00-p13-v1"||capability.stageId!==context.stageId||capability.episodeId!==context.episode||capability.runId!==context.runId||capability.stageRunId!==context.stageRunId)throw new Error("P adapter service capability is stale or invalid");
+  const implementation=context.services?.adapterTools?.get(adapterId);
+  if(typeof implementation!=="function")throw new Error(`P adapter implementation is unavailable: ${adapterId}`);
+  const result=await implementation({context,args,scope,tool});
+  if(!result||result.status!=="PASS"||result.adapterId!==adapterId||result.stageRunId!==context.stageRunId)throw new Error(`P adapter ${adapterId} returned an incomplete or unbound tool result`);
+  return result;
 }
 export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce}={}) {
   let context;

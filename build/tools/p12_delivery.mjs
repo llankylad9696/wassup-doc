@@ -1,4 +1,8 @@
 import {DELIVERY_FILES, atomicJson, binding, readJson, validateDeliveryInputs} from "./lib/delivery_integrity.mjs";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import {runPStage} from "./lib/p_stage_runtime.mjs";
+import {produceP12 as produceP12Stage} from "./lib/p_delivery_adapters.mjs";
 
 const episodeId = value => {
   const episode = String(value || "").toUpperCase();
@@ -40,3 +44,10 @@ export function verifyDelivery({root = process.cwd(), episode} = {}) {
   atomicJson(root, DELIVERY_FILES.verification, verification);
   return verification;
 }
+
+export const produceP12 = produceP12Stage;
+export async function main(argv = process.argv.slice(2)) {
+  const result = await runPStage({stageId: "P12", argv, produce: produceP12Stage});
+  return result.status === "COMPLETE" ? 0 : result.status === "DEFERRED" || result.status === "BACKOFF" ? 75 : 1;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) process.exitCode = await main();

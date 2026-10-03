@@ -325,10 +325,11 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
 }
 
 /** Resume-safe P13 purge for explicit run-owned media paths under M or chapter work. */
-export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null} = {}) {
+export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null} = {}) {
   const ep=assertEpisode(episode);
   if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Array.isArray(paths)||!paths.length)throw new TypeError("P13 purge requires a runId and explicit non-empty media path list");
-  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,receiptPath=`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`,prior=readJson(base,receiptPath);
+  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
+  const receiptFile=safeProjectFile(base,receiptPath,"P13 purge receipt"),prior=fs.existsSync(receiptFile)?JSON.parse(fs.readFileSync(receiptFile,"utf8")):null;
   const rows=paths.map(value=>{
     const relative=rel(value);
     if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)

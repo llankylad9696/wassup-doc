@@ -64,13 +64,12 @@ export function validateRunSummaryIdentity(root, episode) {
   const identity=readJson(root,identityFile),summarySha=sha256File(root,summary);
   const pointer=currentPipelinePointer(root,episode);
   if(pointer){
-    const graphFile="build/render_graph.json",chapterFile=`videos/${episode}/chapters/render_manifest.json`,receiptFile=`build/runtime/pipeline/${episode}/receipts/P12.json`;
-    requireFile(root,graphFile);requireFile(root,chapterFile);requireFile(root,receiptFile);
-    const graph=readJson(root,graphFile),chapters=readJson(root,chapterFile);
-    const p12=readJson(root,receiptFile);
-    const graphHash=graph.graphHash,chapterManifestHash=sha256File(root,chapterFile);
-    if(p12.episodeId!==episode||p12.jobId!==pointer.jobId||p12.runId!==pointer.runId||p12.stageId!=="P12"||p12.gate?.status!=="PASS"||identity.episode!==episode||identity.stage!=="P12"||identity.runId!==pointer.runId||identity.stageRunId!==p12.stageRunId||!identity.assemblyRunId||identity.graphHash!==graphHash||identity.chapterManifestHash!==chapterManifestHash||identity.runSummary?.path!==summary||identity.runSummary?.sha256!==summarySha||chapters.episodeId!==episode||chapters.runId!==pointer.runId||chapters.renderGraphHash!==graphHash) throw new Error("RUN_SUMMARY is not bound to the current P12 pipeline run, graph, and chapter manifest");
-    if(identity.classification!=="fresh-final-pass")throw new Error("P12 assembly classification is not a fresh final pass");
+    const graphFile="build/render_graph.json",chapterFile=`videos/${episode}/chapters/render_manifest.json`,assemblyFile=`build/runtime/pipeline/${episode}/runs/${pointer.runId}/delivery/assembly.json`,receiptFile=`build/runtime/pipeline/${episode}/receipts/P12.json`;
+    requireFile(root,graphFile);requireFile(root,chapterFile);requireFile(root,assemblyFile);
+    const graph=readJson(root,graphFile),chapters=readJson(root,chapterFile),assembly=readJson(root,assemblyFile);
+    const graphHash=graph.graphHash,chapterManifestHash=sha256File(root,chapterFile),assemblyHash=sha256File(root,assemblyFile);
+    if(assembly.schemaVersion!=="PAssemblyIdentityV1"||assembly.episodeId!==episode||assembly.stage!=="P12"||assembly.runId!==pointer.runId||identity.episodeId!==episode||identity.stage!=="P12"||identity.runId!==pointer.runId||identity.stageRunId!==assembly.stageRunId||identity.assemblyRunId!==assembly.assemblyRunId||identity.graphHash!==graphHash||assembly.graphHash!==graphHash||identity.chapterManifestHash!==chapterManifestHash||assembly.chapterManifestHash!==chapterManifestHash||identity.summaryHash!==summarySha||assembly.summaryHash!==summarySha||identity.classification!=="fresh-final-pass"||identity.finalHash!==assembly.finalHash||chapters.episodeId!==episode||chapters.runId!==pointer.runId||chapters.renderGraphHash!==graphHash) throw new Error("RUN_SUMMARY is not bound to the current P12 pipeline run, graph, and chapter manifest");
+    if(fs.existsSync(fullPath(root,receiptFile))){const p12=readJson(root,receiptFile),row=p12.outputs?.find(item=>item.role==="assembly");if(p12.episodeId!==episode||p12.jobId!==pointer.jobId||p12.runId!==pointer.runId||p12.stageId!=="P12"||p12.gate?.status!=="PASS"||p12.stageRunId!==assembly.stageRunId||row?.path!==assemblyFile||row.sha256!==assemblyHash)throw new Error("committed P12 receipt does not bind its assembly identity");}
     return {identity,summarySha,classified:{classification:"fresh-final-pass",next:"P13"},pipeline:pointer};
   }
   if(identity.episode!==episode || identity.stage!=="S25" || identity.stageRunnerName!=="outer-supervisor-guarded-assembly" || !identity.assemblyRunId || identity.runSummary?.path!==summary || identity.runSummary?.sha256!==summarySha) throw new Error("RUN_SUMMARY is not bound to this episode's canonical S25 assembly run");
@@ -209,7 +208,7 @@ function validatePackagingOutputs(root,episode,finalSha256,meta,media){
 
 function creditsPackHasOverflow(pack){return Number(pack?.inPinnedComment||0)>0;}
 export function validateDeliveryInputs(root, episode) {
-  const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
+  const routed=validateRoute(root,episode),expectedNext=routed.pipeline?"P13":"S28";if(routed.route.classification!=="fresh-final-pass"||routed.route.next!==expectedNext)throw new Error(`delivery verification requires fresh-final-pass -> ${expectedNext} route`);
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
   const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
   const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const meta=readJson(root,DELIVERY_FILES.metadata);

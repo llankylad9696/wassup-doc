@@ -19,6 +19,7 @@ import {validate as validateJson} from "./schema_check.mjs";
 
 const schema=name=>JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`,import.meta.url),"utf8"));
 const digest=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
+const digestRaw=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const contained=(root,rel)=>{if(typeof rel!=="string"||path.isAbsolute(rel)||path.win32.isAbsolute(rel)||rel.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new Error("unsafe retained path");const file=path.resolve(root,rel);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error("retained path escapes project root");return file;};
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const byRole=(outputs,role)=>outputs.find(row=>row.role===role)?.payload;
@@ -131,4 +132,77 @@ export async function validateP11({context,outputs=[],phase="post"}={}){
   return result(errors);
 }
 function byReceiptPath(context,stageId,role){const file=path.join(context.paths.receipts,`${stageId}.json`);const receipt=readJson(file),row=receipt.outputs.find(item=>item.role===role);if(!row)throw new Error(`${stageId} lacks output ${role}`);return row.path;}
-export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11});
+export async function validateP12({context,outputs=[],phase="post"}={}){
+  const errors=[];
+  if(phase==="pre"){
+    if(!fs.existsSync(path.join(context.paths.receipts,"P11.json")))errors.push("missing prerequisite P11");
+    return result(errors);
+  }
+  const payloads=new Map(outputs.map(row=>[row.role,row.payload]));
+  const expected=[["chapter-audit","PChapterAuditV1"],["reviews","PIndependentReviewSetV1"],["assembly","PAssemblyIdentityV1"],["verification","DeliveryVerificationV3"]];
+  for(const [role,name] of expected){const value=payloads.get(role);if(!value){errors.push(`P12 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+  const audit=payloads.get("chapter-audit"),reviews=payloads.get("reviews"),assembly=payloads.get("assembly"),verification=payloads.get("verification");
+  if(audit&&reviews&&assembly&&verification){
+    if([audit,reviewSetIdentity(reviews),assembly].some(value=>value.episodeId!==context.episode||value.runId!==context.runId)||verification.episode!==context.episode)errors.push("P12 payload episode/run identity mismatch");
+    const graph=readJson(path.join(context.root,"build/render_graph.json")),manifestPath=`videos/${context.episode}/chapters/render_manifest.json`,manifestFile=contained(context.root,manifestPath);
+    const manifestExists=fs.existsSync(manifestFile),manifest=manifestExists?readJson(manifestFile):null;
+    if(!manifestExists)errors.push("P12 current chapter render manifest is missing");
+    else {
+      const manifestHash=digestRaw(manifestFile);
+      if(manifest.episodeId!==context.episode||manifest.runId!==context.runId||manifest.renderGraphHash!==graph?.graphHash||audit.renderGraphHash!==graph?.graphHash||audit.chapterManifestHash!==manifestHash||assembly.graphHash!==graph?.graphHash||assembly.chapterManifestHash!==manifestHash)errors.push("P12 QA and assembly are not bound to current graph/chapter hashes");
+      const chapterById=new Map((manifest.chapters||[]).map(row=>[row.id,row]));
+      const audited=(audit.chapters||[]).map(row=>row.chapterId);
+      for(const chapter of manifest.chapters||[]){
+        try{const file=contained(context.root,chapter.path);if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||digestRaw(file)!==chapter.sha256)errors.push(`P12 current chapter bytes are missing, unsafe, or stale: ${chapter.id}`);}
+        catch{errors.push(`P12 current chapter bytes are missing or unsafe: ${chapter.id}`);}
+      }
+      if(!chapterById.size||chapterById.size!==(manifest.chapters||[]).length||JSON.stringify([...chapterById.keys()].sort())!==JSON.stringify([...audited].sort())||audit.chapters.some(row=>{
+        const chapter=chapterById.get(row.chapterId),checkIds=(row.checks||[]).map(check=>check.id);
+        return row.pass!==true||!chapter||row.inputHash!==chapter.sha256||checkIds.length!==6||new Set(checkIds).size!==6||["structure","sequence","text","layout","content","media"].some(id=>!checkIds.includes(id))||row.checks.some(check=>check.status!=="PASS");
+      }))errors.push("P12 chapter QA is not complete, current, and passing");
+    }
+    const reviewRows=reviews.reviews||[],chapterReview=reviewRows.find(row=>row.scope==="P12_CHAPTERS"),finalReview=reviewRows.find(row=>row.scope==="P12_FINAL"),creative=reviewRows.find(row=>row.scope==="P12_CREATIVE");
+    if(reviewRows.length!==3||!chapterReview||!finalReview||!creative||reviewRows.some(row=>row.verdict!=="PASS"))errors.push("P12 lacks passing chapter, final, and creative review receipts");
+    const finalHash=`sha256:${assembly.finalHash}`;
+    const expectedChapterItems=(manifest?.chapters||[]).map(row=>({itemId:`chapter:${row.id}`,sha256:`sha256:${row.sha256}`}));
+    const currentReview=(review,scope,items)=>{
+      if(!review)return false;
+      const findings=(review.findings||[]).map(row=>row.itemId),observed=[...(review.observedMediaHashes||[])].sort(),expected=[...items.map(row=>row.sha256)].sort();
+      return review.episodeId===context.episode&&review.runId===context.runId&&review.scope===scope&&review.verdict==="PASS"&&review.route?.provider==="agent-space"&&review.route?.model==="gpt-6-luna"&&review.route?.reasoningEffort==="high"&&review.reviewerIdentity?.provider==="agent-space"&&review.reviewerIdentity?.model==="gpt-6-luna"&&review.producerIdentity?.sessionId!==review.reviewerIdentity?.sessionId&&review.producerIdentity?.requestId!==review.reviewerIdentity?.requestId&&findings.length===items.length&&JSON.stringify([...findings].sort())===JSON.stringify(items.map(row=>row.itemId).sort())&&observed.length===expected.length&&JSON.stringify(observed)===JSON.stringify(expected);
+    };
+    if(!currentReview(chapterReview,"P12_CHAPTERS",expectedChapterItems)||!currentReview(finalReview,"P12_FINAL",[{itemId:"assembled-final",sha256:finalHash}]))errors.push("P12 independent Luna reviews do not bind complete current chapter and final media coverage");
+    if(chapterReview&&finalReview&&(chapterReview.reviewerIdentity?.sessionId===finalReview.reviewerIdentity?.sessionId||chapterReview.reviewerIdentity?.requestId===finalReview.reviewerIdentity?.requestId))errors.push("P12 chapter and final review identities are not independent");
+    if(creative?.reviewerIdentity?.provider!=="claude-local"||creative?.reviewerIdentity?.model!=="claude-opus-5-5"||creative?.route?.provider!=="claude-local"||creative?.route?.model!=="claude-opus-5-5"||creative?.route?.reasoningEffort!=="high")errors.push("P12 creative acceptance is not from the configured Opus route");
+    if(creative&&(creative.episodeId!==context.episode||creative.runId!==context.runId||creative.scope!=="P12_CREATIVE"||creative.producerIdentity?.sessionId!==finalReview?.reviewerIdentity?.sessionId||creative.producerIdentity?.requestId!==finalReview?.reviewerIdentity?.requestId||creative.reviewerIdentity?.sessionId===finalReview?.reviewerIdentity?.sessionId||creative.reviewerIdentity?.requestId===finalReview?.reviewerIdentity?.requestId||creative.inputHashes?.assembly!==`sha256:${crypto.createHash("sha256").update(JSON.stringify(assembly)).digest("hex")}`))errors.push("P12 Opus creative acceptance does not bind the current assembly and independent media review");
+    const finalFile=contained(context.root,verification.final?.path||"");
+    const summaryFile=path.join(context.root,"build/RUN_SUMMARY.md");
+    if(assembly.stage!=="P12"||assembly.stageRunId!==context.stageRunId||assembly.classification!=="fresh-final-pass"||!fs.existsSync(summaryFile)||digestRaw(summaryFile)!==assembly.summaryHash||verification.status!=="delivery-verified"||verification.episode!==context.episode||verification.assemblyRunId!==assembly.assemblyRunId||verification.final?.path!==`videos/${context.episode}/${context.episode}_FINAL.mp4`||verification.final?.sha256!==assembly.finalHash||!fs.existsSync(finalFile)||digestRaw(finalFile)!==assembly.finalHash)errors.push("P12 delivery verification does not bind the current P12 assembly final");
+  }
+  return result(errors);
+}
+const reviewSetIdentity=value=>({episodeId:value.episodeId,runId:value.runId});
+export async function validateP13({context,outputs=[],phase="post"}={}){
+  const errors=[];
+  if(phase==="pre"){
+    if(!fs.existsSync(path.join(context.paths.receipts,"P12.json")))errors.push("missing prerequisite P12");
+    return result(errors);
+  }
+  const payloads=new Map(outputs.map(row=>[row.role,row.payload]));
+  const expected=[["completion","DeliveryCompleteV3"],["purge-receipt","P13MediaPurgeReceiptV1"],["retention-receipt","PRetentionReceiptV1"],["close","PProjectCloseV3"]];
+  for(const [role,name] of expected){const value=payloads.get(role);if(!value){errors.push(`P13 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+  const completion=payloads.get("completion"),purge=payloads.get("purge-receipt"),retention=payloads.get("retention-receipt"),close=payloads.get("close");
+  if(completion&&purge&&retention&&close){
+    const episode=context.episode,runId=context.runId;
+    if(completion.episode!==episode||completion.status!=="production-delivery-complete"||purge.episodeId!==episode||purge.runId!==runId||retention.episodeId!==episode||retention.runId!==runId||close.episodeId!==episode||close.runId!==runId)errors.push("P13 payload episode/run identity mismatch");
+    const completeHash=digestRaw(contained(context.root,"build/delivery_complete.json")),verificationFile=`build/runtime/pipeline/${episode}/runs/${runId}/delivery/verification.json`,verificationHash=digestRaw(contained(context.root,verificationFile));
+    const purgePath=`build/runtime/pipeline/${episode}/runs/${runId}/finalization/purge.json`;
+    const removed=[...(purge.removedPaths||[])],removedHash=crypto.createHash("sha256").update(removed.join("\n")).digest("hex");
+    if(purge.completionHash!==completeHash||purge.verificationHash!==verificationHash||completion.deliveryVerification?.sha256!==verificationHash||retention.completionHash!==completeHash||retention.verificationHash!==verificationHash||close.completionHash!==completeHash||close.verificationHash!==verificationHash||retention.purgeReceiptHash!==digestRaw(contained(context.root,purgePath))||close.purgeReceiptHash!==retention.purgeReceiptHash||removedHash!==purge.removedPathsHash||new Set(removed).size!==removed.length||JSON.stringify(removed)!==JSON.stringify([...removed].sort()))errors.push("P13 completion, verification, retention, and purge hashes disagree");
+    if(completion.final?.path!==`videos/${episode}/${episode}_FINAL.mp4`||JSON.stringify(retention.final)!==JSON.stringify(completion.final)||JSON.stringify(close.final)!==JSON.stringify(completion.final)||purge.final?.sha256!==completion.final?.sha256||close.stage!=="P13"||close.status!=="complete"||purge.status!=="PURGED")errors.push("P13 retained final or close identity is invalid");
+    const finalFile=contained(context.root,completion.final?.path||"");
+    if(!fs.existsSync(finalFile)||digestRaw(finalFile)!==completion.final.sha256)errors.push("P13 retained final video is missing or changed");
+    if((purge.removedPaths||[]).some(relative=>fs.existsSync(contained(context.root,relative))))errors.push("P13 purge receipt names transient media that still exists");
+  }
+  return result(errors);
+}
+export const validatePxx=Object.freeze({P00:validateP00,P01:validateP01,P02:validateP02,P03:validateP03,P04:validateP04,P05:validateP05,P06:validateP06,P07:validateP07,P08:validateP08,P09:validateP09,P10:validateP10,P11:validateP11,P12:validateP12,P13:validateP13});

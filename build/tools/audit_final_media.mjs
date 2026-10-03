@@ -10,11 +10,12 @@ import {measureRenderedAudio, validateAudioMetrics} from "./lib/audio_qa.mjs";
 import {analyzeFramePresentationTimes, build1440UploadMasterArgs, loadDeliveryProfile, parseDetectedRuns, parsePresentationTimestamps} from "./lib/delivery_profiles.mjs";
 import {FINAL_WATCHTHROUGH_PASS, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./lib/final_watchthrough.mjs";
 import {validateConcatAssetClosure, validateFinalMediaDiagnostics, validateUploadMaster} from "./lib/final_media_audit.mjs";
+import {fileURLToPath} from "node:url";
 
-verifyGateIntegrity("audit_final_media.mjs");
-requireStageContext("audit_final_media.mjs");
-const require = createRequire(import.meta.url), root = process.cwd(), ep = String(process.argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
-if (!/^EP\d{3}$/.test(ep)) throw new Error("usage: npm run audit:final-media -- EP###");
+const require = createRequire(import.meta.url);
+export function auditFinalMedia({root = process.cwd(), episode, env = process.env, log = null} = {}) {
+const ep = String(episode || "").toUpperCase();
+if (!/^EP\d{3}$/.test(ep)) throw new Error("final media audit requires explicit episode identity");
 const profileEntry = loadDeliveryProfile(root), profile = profileEntry.profile;
 const finalRelative = `videos/${ep}/${ep}_FINAL.mp4`, uploadRelative = `videos/${ep}/${ep}_UPLOAD_1440P.mp4`;
 const finalFile = safeProjectFile(root, finalRelative, "1080p final master"), uploadFile = safeProjectFile(root, uploadRelative, "1440p upload master");
@@ -29,8 +30,8 @@ const requirePackageBinary = (packageName, fallback) => {
   try { const value = require(packageName); const binary = typeof value === "string" ? value : value?.path; return binary && fs.existsSync(binary) ? binary : fallback; }
   catch { return fallback; }
 };
-const ffmpeg = process.env.FFMPEG_PATH || requirePackageBinary("ffmpeg-static", "ffmpeg");
-const ffprobe = process.env.FFPROBE_PATH || requirePackageBinary("ffprobe-static", "ffprobe");
+const ffmpeg = env.FFMPEG_PATH || requirePackageBinary("ffmpeg-static", "ffmpeg");
+const ffprobe = env.FFPROBE_PATH || requirePackageBinary("ffprobe-static", "ffprobe");
 const run = (binary, args, label, timeout = 3600000) => {
   const result = spawnSync(binary, args, {encoding: "utf8", shell: false, windowsHide: true, timeout, maxBuffer: 24 * 1024 * 1024});
   if (result.error || result.status !== 0) throw new Error(`${label} failed: ${String(result.stderr || result.error?.message || `exit ${result.status}`).slice(-1800)}`);
@@ -81,4 +82,14 @@ const updated = {
 const tempPass = `${mediaPassFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
 fs.writeFileSync(tempPass, `${JSON.stringify(updated, null, 2)}\n`, {flag: "wx"});
 renameWithRetry(tempPass, mediaPassFile, {removeSourceOnFailure: true});
-console.log(`FINAL MEDIA QA PASS ${ep}: 1920x1080 H.264 High ${profile.video.frameRate} fps; upload master ${uploadRelative} (${uploadMaster.bytes} bytes)`);
+const result = {episode:ep,final:finalRelative,finalSha256,uploadMaster,finalFileQa:updated.finalFileQa};
+if (typeof log === "function") log(`FINAL MEDIA QA PASS ${ep}: 1920x1080 H.264 High ${profile.video.frameRate} fps; upload master ${uploadRelative} (${uploadMaster.bytes} bytes)`);
+return result;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  verifyGateIntegrity("audit_final_media.mjs");
+  requireStageContext("audit_final_media.mjs");
+  const episode=String(process.argv.find(value=>/^EP\d{3}$/i.test(value))||process.env.EPISODE_ID||"").toUpperCase();
+  auditFinalMedia({root:process.cwd(),episode,env:process.env,log:console.log});
+}
