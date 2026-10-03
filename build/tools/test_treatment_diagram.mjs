@@ -48,6 +48,7 @@ assert.ok(Math.abs(widths[2] / widths[0] - 1.8) < 1e-9, "reference width ratio m
 const depth = render({ params: fixtures["depth-scale"], look, beat, canvas });
 assert.ok(depth.html.includes('data-depth="300"'));
 assert.ok(depth.qa.expectText.includes("Marker"));
+assert.match(depth.timeline, /\{y:0\},\{y:-24\.000/, "depth labels stay inside the title-safe area during the viewport pan");
 
 const crossSection = render({params:fixtures["cross-section"],look,beat,canvas});
 assert.match(crossSection.html,/data-anchor-id="fixture-episode-dam-water-level"/);

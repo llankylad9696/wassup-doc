@@ -351,6 +351,7 @@ function renderFor(id, input = {}) {
   const motion = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.02,x:0,y:0" : "scale:1.12,x:0,y:0" : TRANSITIONS.has(id) ? "x:0" : "opacity:1";
   const from = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.12,x:0,y:0" : "scale:1.02,x:0,y:0" : TRANSITIONS.has(id) ? "x:-1200" : "opacity:0";
   const camera = CAMERA_TREATMENTS.has(id) ? cameraScales(id, params) : null;
+  const focusBlurPx = id === "rack-focus" ? 8 + 3 * camera.amplitude : 0;
   const cameraWidth = Number(input.canvas?.width || look.canvas?.width) || 1920;
   const cameraHeight = Number(input.canvas?.height || look.canvas?.height) || 1080;
   const dollyFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.from, cameraWidth, cameraHeight) : null;
@@ -358,7 +359,7 @@ function renderFor(id, input = {}) {
   const dollyForegroundFrom = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundFrom, cameraWidth, cameraHeight) : null;
   const dollyForegroundTo = id === "camera-dolly-zoom" ? dollyZoomOffset(params.target, camera.foregroundTo, cameraWidth, cameraHeight) : null;
   const cameraTimeline = CAMERA_TREATMENTS.has(id) ? id === "rack-focus"
-    ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(${focusBlurPx.toFixed(2)}px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(${focusBlurPx.toFixed(2)}px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : id === "parallax-zoom" || id === "parallax-unzoom" || id === "camera-rig-depth-stack" || id === "camera-dolly-zoom"
       ? id === "camera-dolly-zoom"
         ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)},x:${dollyFrom.x.toFixed(2)},y:${dollyFrom.y.toFixed(2)}},{scale:${camera.to.toFixed(4)},x:${dollyTo.x.toFixed(2)},y:${dollyTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${camera.foregroundFrom.toFixed(4)},x:${dollyForegroundFrom.x.toFixed(2)},y:${dollyForegroundFrom.y.toFixed(2)}},{scale:${camera.foregroundTo.toFixed(4)},x:${dollyForegroundTo.x.toFixed(2)},y:${dollyForegroundTo.y.toFixed(2)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`

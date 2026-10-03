@@ -324,7 +324,7 @@ ${selector} .comparison-before-after{position:absolute;inset:0;display:flex;flex
 ${selector} .comparison-before-after-stage{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:${orientation === "portrait" ? "18px" : "16px"};background:var(--cmp-ink);box-shadow:0 18px 50px color-mix(in srgb,var(--cmp-ink) 44%,transparent);}
 ${selector} .comparison-before-after-stage .comparison-image{position:absolute;inset:0;object-fit:cover;}
 ${selector} .comparison-after-image{clip-path:inset(0 100% 0 0);}
-${selector} .comparison-pane-header{position:absolute;z-index:7;top:4%;max-width:42%;padding:8px 14px;border-radius:6px;background:color-mix(in srgb,var(--cmp-ink) 92%,transparent);color:var(--cmp-paper);font-family:var(--cmp-display);font-size:clamp(14px,1.5vw,28px);font-weight:800;line-height:1.1;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 10px var(--cmp-ink);pointer-events:none;}
+${selector} .comparison-pane-header{position:absolute;z-index:7;top:14%;max-width:42%;padding:8px 14px;border-radius:6px;background:color-mix(in srgb,var(--cmp-ink) 92%,transparent);color:var(--cmp-paper);font-family:var(--cmp-display);font-size:clamp(14px,1.5vw,28px);font-weight:800;line-height:1.1;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 10px var(--cmp-ink);pointer-events:none;}
 ${selector} .comparison-pane-header--before{left:3%;}
 ${selector} .comparison-pane-header--after{right:3%;text-align:right;}
 ${selector} .comparison-wipe{position:absolute;z-index:5;top:0;bottom:0;left:0;width:4px;background:var(--cmp-accent);box-shadow:0 0 22px color-mix(in srgb,var(--cmp-accent) 70%,transparent);}

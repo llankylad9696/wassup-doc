@@ -314,7 +314,8 @@ function renderDepthScale(params, look, canvas, beat, id) {
   }).join("");
   const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-depth-viewport">${ruler}${zoneMarkup}${markerMarkup}</g>${svgEnd()}`;
   const selectors = [...zones.map((_, index) => `#${id}-zone-${index}`), ...markers.map((_, index) => `#${id}-marker-${index}`)];
-  return { svg, selectors, pan: { name: "depth-viewport", axis: "y", to: -Math.max(0, (y1 - y0) * 0.38) }, assets: [], qa: [...zones.flatMap((zone) => [readLabel(zone), fmtWithUnit(readNumber(zone, "depthStart", "start", "from"), zone.unit || params.unit), fmtWithUnit(readNumber(zone, "depthEnd", "end", "to"), zone.unit || params.unit)]), ...markers.flatMap((marker) => [readLabel(marker), ...(finite(marker.value) ? [fmtWithUnit(marker.value, marker.unit || params.unit)] : [])])] };
+  // Keep the shallow-zone label below the title-safe area for every sampled frame.
+  return { svg, selectors, pan: { name: "depth-viewport", axis: "y", to: -24 }, assets: [], qa: [...zones.flatMap((zone) => [readLabel(zone), fmtWithUnit(readNumber(zone, "depthStart", "start", "from"), zone.unit || params.unit), fmtWithUnit(readNumber(zone, "depthEnd", "end", "to"), zone.unit || params.unit)]), ...markers.flatMap((marker) => [readLabel(marker), ...(finite(marker.value) ? [fmtWithUnit(marker.value, marker.unit || params.unit)] : [])])] };
 }
 
 function renderSizeCompare(params, look, canvas, beat, id) {

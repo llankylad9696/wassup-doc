@@ -145,6 +145,11 @@ const locatorFragment = assertFragment(locator, locatorParams, ATTRIBUTION);
 const routeFragment = assertFragment(route, routeParams, ATTRIBUTION);
 const choroplethFragment = assertFragment(choropleth, choroplethParams, ATTRIBUTION);
 const globeFragment = assertFragment(globe, globeParams, globeParams.textureAttribution);
+assert.match(locatorFragment.timeline, /scale:\.35,y:-30/);
+assert.match(locatorFragment.timeline, /scale:1\.2,duration:/, "locator pin drops and pulses within the beat");
+assert.match(locatorFragment.timeline, /q=t\*t\*\(3-2\*t\)/, "locator camera changes smoothly across the whole beat");
+assert.match(choroplethFragment.timeline, /downcase/);
+assert.match(choroplethFragment.timeline, /rgba\(0,0,0,0\)/, "unknown geometry joins do not receive one misleading uniform value");
 for (const fragment of [locatorFragment, routeFragment]) {
   assert.match(fragment.html, /data-brand-component-id="title-card" data-brand-component-version="1"/);
   assert.match(fragment.html, /data-brand-component-id="source-card" data-brand-component-version="1"/);

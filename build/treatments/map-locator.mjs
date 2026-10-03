@@ -67,8 +67,12 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
   const body = `<div data-role="map-pin" aria-hidden="true"></div><div data-role="map-label">${escapeHtml(params.label)}</div>`;
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
   const reveal = Math.min(.5, Math.max(.01, duration * .18), duration * .5);
-  const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-pin"]`)},{opacity:0,scale:.45},{opacity:1,scale:1,duration:${reveal.toFixed(4)},ease:"back.out(1.5)"},t0+${Math.min(.24, duration * .12).toFixed(4)});` +
-    `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-label"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34, duration * .16).toFixed(4)});` +
+  const pin = JSON.stringify(`${selector} [data-role="map-pin"]`);
+  const pulseDuration = Math.min(.14, duration * .08);
+  const pulseAt = Math.max(reveal, duration - pulseDuration * 2);
+  const timeline = `tl.fromTo(${pin},{opacity:0,scale:.35,y:-30},{opacity:1,scale:1,y:0,duration:${reveal.toFixed(4)},ease:"back.out(1.7)"},t0);` +
+    `tl.to(${pin},{scale:1.2,duration:${pulseDuration.toFixed(4)},ease:"power1.out",yoyo:true,repeat:1},t0+${pulseAt.toFixed(4)});` +
+    `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-label"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.12, duration * .08).toFixed(4)});` +
     mapRuntimeTimeline({ selector, rootId, mode: "locator", duration, params, theme });
   return {
     html,

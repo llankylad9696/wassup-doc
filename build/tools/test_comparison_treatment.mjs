@@ -74,6 +74,7 @@ assert.match(rendered.timeline, /duration:0\.6000, ease:'power3\.inOut'/);
 assert.match(rendered.html, /data-role="pane-header-before">Before<\/span>/, "the before pane header is rendered outside the image reveal mask");
 assert.match(rendered.html, /data-role="pane-header-after">After<\/span>/, "the after pane header is rendered outside the image reveal mask");
 assert.match(rendered.css, /\.comparison-pane-header\{position:absolute;z-index:7;/, "both pane headers sit above the clipped images and wipe line");
+assert.match(rendered.css, /\.comparison-pane-header\{[^}]*top:14%;/, "pane headers clear the fixture sample labels at all wipe positions");
 assert.ok(rendered.assets.every(asset => /^[a-f0-9]{64}$/.test(asset.sha256)), "comparison output keeps source hashes bound");
 assert.deepEqual(rendered.assets.map(asset => asset.role), ["before", "after"]);
 
