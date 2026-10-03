@@ -255,6 +255,32 @@ export function cameraPoseForProgress({ variant = "turntable", progress = 0, rad
   };
 }
 
+/** Position a scale comparison from the projected model bounds and measured label width. */
+export function computeScaleLayout({ projectedBounds, width, height, widgetWidth, labelHeight, objectHeightMeters, referenceHeightMeters }) {
+  if (!projectedBounds || ![width, height, widgetWidth, labelHeight, objectHeightMeters, referenceHeightMeters].every(finite)
+    || width <= 0 || height <= 0 || widgetWidth <= 0 || labelHeight <= 0 || objectHeightMeters <= 0 || referenceHeightMeters <= 0
+    || ![projectedBounds.left, projectedBounds.right, projectedBounds.top, projectedBounds.bottom].every(finite)) return null;
+  const safeInsetX = width * 0.05;
+  const safeInsetY = height * 0.05;
+  const clearance = 48.02 * width / 1920;
+  const rightX = projectedBounds.right + clearance;
+  const leftX = projectedBounds.left - clearance - widgetWidth;
+  const x = rightX + widgetWidth <= width - safeInsetX ? rightX : leftX >= safeInsetX ? leftX : null;
+  if (x === null || projectedBounds.bottom > height - safeInsetY) return null;
+  const baselineY = projectedBounds.bottom;
+  const labelGap = 8 * height / 1080;
+  const maximumBarHeight = Math.min(height * 0.28, baselineY - safeInsetY - labelHeight - labelGap);
+  if (maximumBarHeight <= 0) return null;
+  const unitScale = maximumBarHeight / Math.max(objectHeightMeters, referenceHeightMeters);
+  const objectBarHeight = objectHeightMeters * unitScale;
+  const referenceBarHeight = referenceHeightMeters * unitScale;
+  return {
+    x, top: baselineY - labelHeight - labelGap - Math.max(objectBarHeight, referenceBarHeight),
+    width: widgetWidth, height: labelHeight + labelGap + Math.max(objectBarHeight, referenceBarHeight),
+    baselineY, objectBarHeight, referenceBarHeight, clearance,
+  };
+}
+
 function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background }) {
   const sceneConfig = {
     id,
@@ -277,6 +303,7 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const cameraForProgress = ${cameraPoseForProgress.toString()};
+const computeScaleLayout = ${computeScaleLayout.toString()};
 const root = document.querySelector('.tr-object-3d[data-beat="${esc(id)}"]');
 const canvas = root?.querySelector('[data-object3d-canvas]');
 const loading = root?.querySelector('[data-object3d-loading]');
@@ -407,6 +434,50 @@ if (root && canvas && stage) {
       label.style.top = ((endY / height) * 100).toFixed(3) + '%';
     });
   };
+  const updateScaleIndicator = () => {
+    const indicator = root.querySelector('[data-object3d-scale]');
+    if (!indicator || !model) return;
+    const labels = indicator.querySelector('[data-scale-labels]');
+    const objectBar = indicator.querySelector('[data-scale-object-bar]');
+    const referenceBar = indicator.querySelector('[data-scale-reference-bar]');
+    if (!labels || !objectBar || !referenceBar) return;
+    const boundsBox = new THREE.Box3().setFromObject(modelRoot);
+    const projected = [];
+    for (const x of [boundsBox.min.x, boundsBox.max.x]) for (const y of [boundsBox.min.y, boundsBox.max.y]) for (const z of [boundsBox.min.z, boundsBox.max.z]) {
+      const point = new THREE.Vector3(x, y, z).project(camera);
+      projected.push({ x: (point.x * 0.5 + 0.5) * CONFIG.canvas.width, y: (-point.y * 0.5 + 0.5) * CONFIG.canvas.height });
+    }
+    const rootRect = root.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const projectedScaleX = stageRect.width / CONFIG.canvas.width;
+    const projectedScaleY = stageRect.height / CONFIG.canvas.height;
+    const projectedBounds = {
+      left: stageRect.left - rootRect.left + Math.min(...projected.map((point) => point.x)) * projectedScaleX,
+      right: stageRect.left - rootRect.left + Math.max(...projected.map((point) => point.x)) * projectedScaleX,
+      top: stageRect.top - rootRect.top + Math.min(...projected.map((point) => point.y)) * projectedScaleY,
+      bottom: stageRect.top - rootRect.top + Math.max(...projected.map((point) => point.y)) * projectedScaleY,
+    };
+    const labelHeight = labels.offsetHeight;
+    const widgetWidth = labels.offsetWidth;
+    const layout = computeScaleLayout({ projectedBounds, width: root.clientWidth, height: root.clientHeight, widgetWidth, labelHeight,
+      objectHeightMeters: Number(CONFIG.params.modelDimensions.heightMeters), referenceHeightMeters: Number(CONFIG.params.referenceHeightMeters) });
+    if (!layout) {
+      indicator.hidden = true;
+      root.dataset.object3dError = 'MODEL3D_SCALE_LAYOUT_UNSAFE';
+      return;
+    }
+    indicator.hidden = false;
+    indicator.style.left = layout.x.toFixed(2) + 'px';
+    indicator.style.top = layout.top.toFixed(2) + 'px';
+    indicator.style.width = layout.width.toFixed(2) + 'px';
+    indicator.style.height = layout.height.toFixed(2) + 'px';
+    objectBar.style.height = layout.objectBarHeight.toFixed(2) + 'px';
+    referenceBar.style.height = layout.referenceBarHeight.toFixed(2) + 'px';
+    indicator.dataset.projectedLeft = projectedBounds.left.toFixed(2);
+    indicator.dataset.projectedRight = projectedBounds.right.toFixed(2);
+    indicator.dataset.projectedBase = layout.baselineY.toFixed(2);
+    indicator.dataset.indicatorClearance = layout.clearance.toFixed(2);
+  };
   const renderAt = (absoluteTime) => {
     if (!sceneState.ready || !model) return;
     const progress = Math.max(0, Math.min(1, (Number(absoluteTime) - CONFIG.beatStart) / CONFIG.duration));
@@ -416,6 +487,7 @@ if (root && canvas && stage) {
     modelRoot.rotation.y = cameraSpec.angle * 0.035;
     renderer.render(scene, camera);
     updateCallouts();
+    updateScaleIndicator();
     root.dataset.object3dProgress = progress.toFixed(6);
     root.dataset.object3dCameraDistance = cameraSpec.distance.toFixed(6);
   };
@@ -516,12 +588,11 @@ export function render({ params = {}, look = {}, media = null, beat = {}, canvas
   const callouts = Array.isArray(params.callouts) ? params.callouts : [];
   const calloutSvg = callouts.length ? `<svg class="object3d-callout-svg" data-object3d-callout-svg viewBox="0 0 ${Number(canvas.width) || 1920} ${Number(canvas.height) || 1080}" preserveAspectRatio="none" aria-hidden="true">${callouts.map((_, index) => `<line data-callout-line="${index}" x1="0" y1="0" x2="0" y2="0" />`).join("")}</svg>` : "";
   const calloutLabels = callouts.map((callout, index) => `<div class="object3d-callout" data-callout-index="${index}">${esc(callout.label)}</div>`).join("");
-  const scaleRatio = params.variant === "scale" ? Math.min(1, Math.max(0.08, Number(params.referenceHeightMeters || 1) / Math.max(0.001, Number(params.modelDimensions?.heightMeters || 1)))) : 0;
   const cssSelector = `.tr-object-3d[data-beat="${esc(id)}"]`;
   const html = `<div class="tr-object-3d" data-treatment="object-3d" data-beat="${esc(id)}" data-variant="${esc(params.variant)}" data-model-file="${esc(modelFile)}" data-object3d-stage>
   <div class="object3d-halo" aria-hidden="true"></div>
   <div class="object3d-stage" data-object3d-stage><canvas data-object3d-canvas width="${Number(canvas.width) || 1920}" height="${Number(canvas.height) || 1080}"></canvas></div>
-  ${params.variant === "scale" ? `<div class="object3d-scale-ref" data-scale-ratio="${scaleRatio.toFixed(6)}" style="height:${(28 * scaleRatio).toFixed(3)}%;"><span class="object3d-scale-head"></span><span class="object3d-scale-body"></span><span class="object3d-scale-label">${esc(params.referenceLabel || "Reference")}</span></div>` : ""}
+  ${params.variant === "scale" ? `<div class="object3d-scale" data-object3d-scale data-scale-ratio="${(Number(params.modelDimensions.heightMeters) / Number(params.referenceHeightMeters)).toFixed(6)}"><div class="object3d-scale-labels" data-scale-labels><span class="object3d-scale-label">${esc(params.referenceLabel || "Human")} · ${Number(params.referenceHeightMeters).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m</span><span class="object3d-scale-label">Object · ${Number(params.modelDimensions.heightMeters).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m</span></div><div class="object3d-scale-bars"><span class="object3d-scale-bar object3d-scale-bar-reference" data-scale-reference-bar></span><span class="object3d-scale-bar object3d-scale-bar-object" data-scale-object-bar></span></div></div>` : ""}
   ${calloutSvg}${calloutLabels}
   <div class="object3d-copy">${title ? `<div class="object3d-kicker">${esc(title)}</div>` : ""}${subtitle ? `<div class="object3d-subtitle">${esc(subtitle)}</div>` : ""}</div>
   ${attribution ? `<div class="object3d-source-disclosure" data-object3d-source>Source: ${esc(attribution)}</div>` : ""}
@@ -542,10 +613,13 @@ ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;fon
 ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
 ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
 ${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
-${cssSelector} .object3d-scale-ref{position:absolute;z-index:3;right:8%;bottom:11%;width:7%;min-height:8%;max-height:28%;border-left:3px solid ${palette.accent2};transform-origin:bottom center;}
-${cssSelector} .object3d-scale-head{position:absolute;left:50%;top:0;width:18%;aspect-ratio:1;border-radius:50%;background:${palette.accent2};transform:translate(-50%,-110%);}
-${cssSelector} .object3d-scale-body{position:absolute;left:50%;bottom:0;width:58%;height:78%;background:${palette.accent2};transform:translateX(-50%);clip-path:polygon(35% 0,65% 0,82% 36%,100% 100%,0 100%,18% 36%);}
-${cssSelector} .object3d-scale-label{position:absolute;right:calc(100% + 12px);bottom:0;white-space:nowrap;color:${palette.accent2};font-size:clamp(14px,1vw,22px);font-weight:700;}
+${cssSelector} .object3d-scale{position:absolute;z-index:3;box-sizing:border-box;pointer-events:none;}
+${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.1;}
+${cssSelector} .object3d-scale-label{display:block;}
+${cssSelector} .object3d-scale-bars{position:absolute;left:0;right:0;bottom:0;height:0;display:flex;align-items:flex-end;gap:12px;padding:0 6px;box-sizing:border-box;}
+${cssSelector} .object3d-scale-bar{display:block;width:32px;min-height:1px;background:${palette.accent2};border-radius:4px 4px 0 0;box-shadow:0 0 0 2px ${palette.background};}
+${cssSelector} .object3d-scale-bar-reference{opacity:.72;}
+${cssSelector} .object3d-scale-bar-object{opacity:1;}
 ${cssSelector} .object3d-rights-guard{position:absolute;z-index:5;right:4.5%;top:7%;padding:7px 10px;border:1px solid ${palette.accent2};border-radius:3px;color:${palette.accent2};background:${palette.panel};font-size:clamp(12px,.8vw,16px);font-weight:700;letter-spacing:.04em;}
 ${cssSelector} .object3d-source-disclosure,${cssSelector} .object3d-reconstruction-disclosure{position:absolute;z-index:5;left:5%;bottom:6%;padding:8px 12px;background:${palette.panel};color:${palette.ink};font-size:clamp(14px,.9vw,20px);}
 ${cssSelector} .object3d-reconstruction-disclosure{left:auto;right:5%;top:7%;bottom:auto;border:1px solid ${palette.accent2};color:${palette.accent2};font-weight:700;}
@@ -557,8 +631,12 @@ ${cssSelector} [hidden]{display:none !important;}`;
   const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${calloutEnter.toFixed(4)},stagger:${Math.min(.04, timelineDuration * .02).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.04, timelineDuration * .02).toFixed(4)});` : ""}`;
   const assets = modelFile ? [{ role: "model", file: modelFile, sha256: text(media?.sha256 || media?.fileSha256 || params.modelSha256).toLowerCase() }] : [];
   if (environmentFile) assets.push({ role: "environment-hdri", file: environmentFile, ...(text(params.environmentSha256 || media?.environmentSha256) ? { sha256: text(params.environmentSha256 || media.environmentSha256) } : {}) });
-  const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label)), ...(attribution ? [`Source: ${attribution}`] : []), ...(proceduralFallback ? [params.reconstructionLabel] : [])].filter(Boolean);
-  const expectElements = ["[data-object3d-canvas]", "[data-object3d-ready]", ...(callouts.length ? ["[data-object3d-callout-svg]", "[data-callout-index]"] : []), ...(rightsGuard ? ["[data-rights-guard]"] : []), ...(attribution ? ["[data-object3d-source]"] : []), ...(proceduralFallback ? ["[data-object3d-disclosure]"] : [])];
+  const scaleLabels = params.variant === "scale" ? [
+    `${params.referenceLabel || "Human"} · ${Number(params.referenceHeightMeters).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m`,
+    `Object · ${Number(params.modelDimensions.heightMeters).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m`,
+  ] : [];
+  const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label)), ...scaleLabels, ...(attribution ? [`Source: ${attribution}`] : []), ...(proceduralFallback ? [params.reconstructionLabel] : [])].filter(Boolean);
+  const expectElements = ["[data-object3d-canvas]", "[data-object3d-ready]", ...(params.variant === "scale" ? ["[data-object3d-scale]", "[data-scale-reference-bar]", "[data-scale-object-bar]"] : []), ...(callouts.length ? ["[data-object3d-callout-svg]", "[data-callout-index]"] : []), ...(rightsGuard ? ["[data-rights-guard]"] : []), ...(attribution ? ["[data-object3d-source]"] : []), ...(proceduralFallback ? ["[data-object3d-disclosure]"] : [])];
   const moduleScript = sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background: palette.background });
   const rootClose = html.lastIndexOf("</div>");
   return { html: `${html.slice(0, rootClose)}${moduleScript}</div>`, css, timeline, assets, qa: { expectText: rightsGuard ? [...expectText, "NASA endorsement restricted"] : expectText, expectElements } };

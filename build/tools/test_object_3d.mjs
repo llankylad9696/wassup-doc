@@ -5,7 +5,8 @@ import path from "node:path";
 import sharp from "sharp";
 import { renderTreatmentFragment } from "./lib/treatment_registry.mjs";
 import { resolveTurntableBrowser, renderTurntableContactSheet } from "./lib/model3d_turntable.mjs";
-import { TREATMENT_ID, PARAMS_SCHEMA, MODEL3D_LIMITS, validateParams, cameraForProgress, render } from "../treatments/object-3d.mjs";
+import * as THREE from "three";
+import { TREATMENT_ID, PARAMS_SCHEMA, MODEL3D_LIMITS, validateParams, cameraForProgress, computeScaleLayout, render } from "../treatments/object-3d.mjs";
 
 const ROOT = path.resolve(process.cwd());
 const FIXTURE_DIR = path.join(ROOT, "build", "fixtures", "model3d");
@@ -111,13 +112,50 @@ const calloutFragment = renderTreatmentFragment({
 });
 assert.match(calloutFragment.css, /\.object3d-callout\{[^}]*font-size:clamp\(28px,/);
 
-const scaleFragment = render({ params: { variant: "scale", modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.8, referenceLabel: "Human", proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" }, beat: { id: "scale-layout-fixture", durationSec: 4 }, canvas: { width: 1920, height: 1080, fps: 30 } });
-assert.match(scaleFragment.css, /\.object3d-scale-ref\{[^}]*right:8%;bottom:11%;width:7%;min-height:8%;max-height:28%/);
-assert.match(scaleFragment.html, /data-scale-ratio="0\.900000" style="height:25\.200%;"/);
-const safeBox = { left: 1920 * .85, right: 1920 * .92, bottom: 1080 * .89, top: 1080 * (.89 - .28 - .02) };
-assert.ok(safeBox.left >= 1920 * .05 && safeBox.right <= 1920 * .95 && safeBox.top >= 1080 * .05 && safeBox.bottom <= 1080 * .95, "the full scale indicator, including its raised head, stays inside the 1920x1080 title-safe frame");
-const projectedModelViewportRight = 1920 * (1 - .17);
-assert.ok(projectedModelViewportRight < safeBox.left, `the projected object bbox is clipped to the 83% stage and clears the scale indicator by ${(safeBox.left - projectedModelViewportRight).toFixed(0)}px`);
+const scaleParams = { variant: "scale", modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.75, referenceLabel: "Human", proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" };
+const scaleFragment = render({ params: scaleParams, beat: { id: "scale-layout-fixture", durationSec: 4 }, canvas: { width: 1920, height: 1080, fps: 30 } });
+assert.match(scaleFragment.html, /data-scale-ratio="1\.142857"/);
+assert.match(scaleFragment.html, /Human · 1\.75 m/);
+assert.match(scaleFragment.html, /Object · 2 m/);
+assert.match(scaleFragment.css, /\.object3d-scale-labels\{[^}]*font-size:clamp\(28px,/);
+assert.match(scaleFragment.css, /\.object3d-scale-bar-reference/);
+assert.match(scaleFragment.css, /\.object3d-scale-bar-object/);
+assert.match(scaleFragment.html, /new THREE\.Box3\(\)\.setFromObject\(modelRoot\)/, "scale clearance uses the camera-projected model bounds");
+assert.match(scaleFragment.html, /updateCallouts\(\);\s*updateScaleIndicator\(\);/, "scale layout is recalculated on every render frame");
+assert.ok(scaleFragment.qa.expectElements.includes("[data-scale-reference-bar]") && scaleFragment.qa.expectElements.includes("[data-scale-object-bar]"), "both proportional bars are required in visual QA");
+
+const projectedScaleBoundsAt = (progress) => {
+  const bounds = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 2, 1));
+  const radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
+  const pose = cameraForProgress({ variant: "scale", progress, radius, params: scaleParams });
+  const camera = new THREE.PerspectiveCamera(32, 1920 / 1080, 0.01, 1000);
+  camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  const modelRoot = new THREE.Group();
+  modelRoot.rotation.y = pose.angle * 0.035;
+  const model = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshBasicMaterial());
+  modelRoot.add(model);
+  modelRoot.updateMatrixWorld(true);
+  const worldBox = new THREE.Box3().setFromObject(modelRoot);
+  const points = [];
+  for (const x of [worldBox.min.x, worldBox.max.x]) for (const y of [worldBox.min.y, worldBox.max.y]) for (const z of [worldBox.min.z, worldBox.max.z]) {
+    const projected = new THREE.Vector3(x, y, z).project(camera);
+    points.push({ x: (projected.x * .5 + .5) * 1920 * .83, y: (-projected.y * .5 + .5) * 1080 });
+  }
+  return { left: Math.min(...points.map((point) => point.x)), right: Math.max(...points.map((point) => point.x)), top: Math.min(...points.map((point) => point.y)), bottom: Math.max(...points.map((point) => point.y)) };
+};
+for (const progress of [.1, .5, .9]) {
+  const projectedBounds = projectedScaleBoundsAt(progress);
+  const layout = computeScaleLayout({ projectedBounds, width: 1920, height: 1080, widgetWidth: 300, labelHeight: 68, objectHeightMeters: 2, referenceHeightMeters: 1.75 });
+  assert.ok(layout, `a safe scale layout exists at ${Math.round(progress * 100)}%`);
+  assert.ok(layout.x >= 1920 * .05 && layout.x + layout.width <= 1920 * .95, `scale indicator stays inside horizontal title-safe bounds at ${Math.round(progress * 100)}%`);
+  assert.ok(layout.top >= 1080 * .05 && layout.baselineY <= 1080 * .95, `scale indicator stays inside vertical title-safe bounds at ${Math.round(progress * 100)}%`);
+  const horizontalGap = layout.x >= projectedBounds.right ? layout.x - projectedBounds.right : projectedBounds.left - (layout.x + layout.width);
+  assert.ok(horizontalGap >= 48, `scale indicator clears projected object bbox by ${horizontalGap.toFixed(1)}px at ${Math.round(progress * 100)}%`);
+  assert.ok(Math.abs(layout.objectBarHeight / layout.referenceBarHeight - (2 / 1.75)) < 1e-9, "bar heights preserve the real object to human height ratio");
+  assert.equal(layout.baselineY, projectedBounds.bottom, "indicator bars share the projected object base baseline");
+}
 
 const browser = resolveTurntableBrowser();
 if (!browser) {
