@@ -119,6 +119,17 @@ try {
   assert.notEqual(staged.assets[0].file, source);
   assert.ok(fs.existsSync(path.join(stagedRoot, ...staged.assets[0].file.split("/"))));
   assert.match(staged.html, /assets\/treatments\/object-3d\//);
+  // A bare-filename asset referenced both plainly and via ../ is rewritten once, never nested in its own staged path.
+  const bareRoot = path.join(stagedRoot, "bare-root");
+  fs.mkdirSync(bareRoot, { recursive: true });
+  fs.writeFileSync(path.join(bareRoot, "photo.jpg"), "fixture bytes");
+  const bare = stageTreatmentFragmentAssets(bareRoot, path.join(stagedRoot, "bare-comp"), "push-in", {
+    html: `<img src="photo.jpg"><img src="../photo.jpg">`, css: `.x{background:url(photo.jpg)}`, timeline: "",
+    assets: [{ role: "source", file: "photo.jpg" }, { role: "depth", file: "photo.jpg" }],
+    qa: { expectText: [], expectElements: [] },
+  });
+  assert.equal((bare.html.match(/assets\/treatments\//g) || []).length, 2, "each reference staged exactly once");
+  assert.doesNotMatch(bare.html + bare.css, /assets\/treatments\/[^"')]*assets\/treatments\//, "no nested staged paths");
 } finally {
   removeTempDirSafe(stagedRoot);
 }

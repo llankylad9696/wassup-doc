@@ -149,13 +149,21 @@ function stagedLeaf(asset, used) {
   return alternate;
 }
 
-function replaceAssetReference(source, original, replacement) {
-  let output = String(source ?? "");
-  const normalizedOriginal = slash(original).replace(/^\.\//, "");
-  for (const candidate of [`../../../../${normalizedOriginal}`, `../../../${normalizedOriginal}`, `../../${normalizedOriginal}`, `../${normalizedOriginal}`, normalizedOriginal, original]) {
-    if (candidate) output = output.split(candidate).join(replacement);
+// Rewrite every emitted asset reference in ONE pass. Sequential split/join re-scanned already rewritten output, so a
+// bare filename (or `../name`) matched again inside its own staged path and produced
+// assets/treatments/<id>/<hash>/assets/treatments/<id>/<hash>/<name>, a missing image (catalog qualification 2026-10-03).
+function replaceAssetReferences(source, replacements) {
+  const map = new Map();
+  for (const [original, replacement] of replacements) {
+    const normalizedOriginal = slash(original).replace(/^\.\//, "");
+    for (const candidate of [`../../../../${normalizedOriginal}`, `../../../${normalizedOriginal}`, `../../${normalizedOriginal}`, `../${normalizedOriginal}`, normalizedOriginal, original]) {
+      if (candidate && !map.has(candidate)) map.set(candidate, replacement);
+    }
   }
-  return output;
+  if (!map.size) return String(source ?? "");
+  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp([...map.keys()].sort((a, b) => b.length - a.length).map(escape).join("|"), "g");
+  return String(source ?? "").replace(pattern, match => map.get(match));
 }
 
 /** Stage hash-verified fragment assets and rewrite every emitted reference to local URLs. */
@@ -186,9 +194,7 @@ export function stageTreatmentFragmentAssets(root, compositionDir, treatmentId, 
     return { role: asset.role, file: relative, sha256: asset.sha256 };
   });
   const rewritten = { ...fragment, assets };
-  for (const field of ["html", "css", "timeline"]) {
-    for (const [original, replacement] of replacements) rewritten[field] = replaceAssetReference(rewritten[field], original, replacement);
-  }
+  for (const field of ["html", "css", "timeline"]) rewritten[field] = replaceAssetReferences(rewritten[field], replacements);
   return rewritten;
 }
 
