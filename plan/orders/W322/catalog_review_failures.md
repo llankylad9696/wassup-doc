@@ -1,0 +1,45 @@
+- catalog hw-arrow: shows: the label 'Synthetic component' and its associated arrow/box are barely visible/illegible in the 10% column | checks: fail legibility and completeness at 10% | verdict because: annotation labels must be legible and present across all columns, including 10%.
+- catalog hw-box-label: shows: dark blue background with yellow bounding boxes and 'Synthetic component' labels; checks: check 1 pass, check 2 pass, check 3 fail; verdict because: the source image is not preserved, leaving the marked subject unidentifiable.
+- catalog hw-callout-circle: shows: a yellow circle and "Synthetic component" label on a dark blue background across 10%, 50%, and 90% columns | checks: 1: Pass, 2: Fail, 3: Fail, 4: Pass | verdict because: the source image is entirely dark, making it impossible to identify the marked subject, and the label at 10% is not legibl
+- catalog outline-draw: shows: 10% column is nearly black with barely visible annotations; 50% and 90% columns show orange outlines and 'Synthetic component' labels on a solid dark blue background; checks: check 2 fail, check 3 fail | verdict because: the source image is not preserved/visible to identify the marked subject
+- catalog vox-annotate: shows: 10% column is nearly black with an illegible label and faint box; 50% and 90% columns show a yellow box and legible 'Synthetic component' label on a dark blue background | checks: Check 1: PASS; Check 2: FAIL; Check 3: FAIL; Check 4: FAIL | verdict because: The source image is not preserved e
+- catalog hw-path-text: shows: source image is almost entirely blacked out across all columns; label and path are barely visible in 10% column | checks: 1: Fail, 2: Fail (10% column), 3: Fail, 4: Fail | verdict because: the source image is not preserved, making the subject unidentifiable, and the 10% column lacks visible l
+- catalog yt-circle-pointer: shows: a yellow circle with a pointer and the label "Synthetic component" across 10%, 50%, and 90% columns on a solid dark blue background; at 10%, the annotations are nearly invisible | checks: check 1 pass, check 2 fail, check 3 fail | verdict because: the label is not legible at 10% due to low op
+- catalog freeze-frame-dressing: shows: almost entirely dark frames at 10%, 50%, and 90%, with a barely visible label at 10% and legible 'Synthetic component' labels at 50% and 90% | checks: 2 fails, 3 fails, 4 fails | verdict because: the source image is not preserved enough to identify the subject, and the annotation label is nea
+- catalog camera-rig-depth-stack: shows: three black frames each with a 'Synthetic source still' label | checks: 1. fail, 2. fail, 3. fail, 4. pass | verdict because: no subject is visible and no motion can be observed as the frames are entirely black.
+- catalog parallax-zoom: shows: solid dark blue background with labels '10%', '50%', '90%' and 'Synthetic source still' | checks: check 1 fail, check 3 fail | verdict because: no visual subject or motion is present in the provided frames, making it impossible to verify framing or motion smoothness.
+- catalog parallax-unzoom: shows: solid dark blue frames at 10%, 50%, and 90% with the text "Synthetic source still" at the bottom | checks: 1-fail, 2-fail, 3-fail, 4-pass | verdict because: the image contains no visible subject or content, making it impossible to verify framing, borders, or motion for the parallax-unzoom tre
+- catalog push-in: shows: three solid dark frames with 'Synthetic source still' labels at 10%, 50%, and 90% | checks: 1 fail, 2 pass, 3 fail, 4 pass | verdict because: there is no visible subject or image content, making it impossible to verify the push-in motion or subject framing.
+- catalog pull-back-reveal: shows: a dark blank background with labels 'Synthetic source still' at 10%, 50%, and 90% | checks: check 1 fails, check 3 fails, check 4 passes | verdict because: no subject or motion is visible to verify the pull-back-reveal treatment
+- catalog camera-dolly-zoom: shows: blank dark frames with 'Synthetic source still' labels | checks: 1 fail, 2 pass, 3 fail, 4 pass | verdict because: there is no visible image content to verify the subject's framing or the smoothness of the camera-dolly-zoom motion.
+- catalog decline-chart: gemini call failed: Gemini admission journal read failed
+- catalog count-up: gemini call failed: Gemini admission journal read failed
+- catalog number-wheel: gemini call failed: Gemini admission journal read failed
+- catalog split-flap-board: gemini call failed: Gemini admission journal read failed
+- catalog mk-line-graph: gemini call failed: Gemini admission journal read failed
+- catalog animated-bar-chart: gemini call failed: Gemini admission journal read failed
+- catalog nyt-graph: gemini call failed: Gemini admission journal read failed
+- catalog bar-chart-race: gemini call failed: Gemini admission journal read failed
+- catalog comparison-split: gemini call failed: Gemini admission journal read failed
+- catalog before-after-wipe: gemini call failed: Gemini admission journal read failed
+- catalog us-map-flow: gemini call failed: Gemini admission journal read failed
+- catalog us-map: gemini call failed: Gemini admission journal read failed
+- catalog marker-highlight: gemini call failed: Gemini admission journal read failed
+- catalog strikethrough-replace: gemini call failed: Gemini admission journal read failed
+- catalog grain-overlay: gemini call failed: Gemini admission journal read failed
+- catalog warm-grain: gemini call failed: Gemini admission journal read failed
+- catalog vignette: gemini call failed: Gemini admission journal read failed
+- catalog grade-split-reveal: gemini call failed: Gemini admission journal read failed
+- catalog pan-stations: gemini call failed: Gemini admission journal read failed
+- catalog scroll-camera-story: gemini call failed: Gemini admission journal read failed
+- catalog titlecard-calm: gemini call failed: Gemini admission journal read failed
+- catalog vignelli: gemini call failed: Gemini admission journal read failed
+- catalog swiss-grid: gemini call failed: Gemini admission journal read failed
+- catalog lt-side-rule: gemini call failed: Gemini admission journal read failed
+- catalog lt-accent-underline: gemini call failed: Gemini admission journal read failed
+- catalog cut-the-curve: gemini call failed: Gemini admission journal read failed
+- catalog match-cut: gemini call failed: Gemini admission journal read failed
+- catalog text-match-cut: gemini call failed: Gemini admission journal read failed
+- catalog directional-wipe: gemini call failed: Gemini admission journal read failed
+- catalog fade-through: gemini call failed: Gemini admission journal read failed
+- catalog light-sweep-pass: gemini call failed: Gemini admission journal read failed
