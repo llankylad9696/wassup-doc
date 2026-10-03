@@ -10,8 +10,8 @@ import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {protectedSuiteOutputEvidence, sha256} from "./protected_validation_evidence.mjs";
 
 // A test's own "PASS G01 ..." sub-check lines never change the runner ledger digest.
-assert.deepEqual(protectedSuiteOutputEvidence("PASS a.mjs 0.10s\nPASS G01 admission and pure dry-run\nFAIL b.mjs 2.00s timeout=5ms\n").outputRows,
-  [{status: "PASS", test: "a.mjs"}, {status: "FAIL", test: "b.mjs"}]);
+assert.deepEqual(protectedSuiteOutputEvidence("PASS a.mjs 0.10s\nPASS G01 admission and pure dry-run\nFAIL b.mjs 2.00s timeout=5ms\nPASS c.mjs#2\n").outputRows,
+  [{status: "PASS", test: "a.mjs"}, {status: "FAIL", test: "b.mjs"}, {status: "PASS", test: "c.mjs#2"}]);
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const git = (cwd, ...args) => {
@@ -94,8 +94,8 @@ try {
   assert.equal(authority.kind,"delegated"); assert.equal(authority.actor,"agent"); assert.equal(authority.delegation.delegationId,state.delegationId);
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode:otherEpisode}),/scoped to EP\d{3}, not EP\d{3}/,"delegated gate authority cannot cross its episode scope");
   const suiteResults=[
-    {mode:"critical",status:"passed",failed:0,...protectedSuiteOutputEvidence("PASS fixture-critical 0.01s\n")},
-    {mode:"all",status:"passed",failed:0,...protectedSuiteOutputEvidence("PASS fixture-all 0.01s\n")},
+    {mode:"critical",status:"passed",failed:0,...protectedSuiteOutputEvidence("PASS fixture-critical.mjs 0.01s\n")},
+    {mode:"all",status:"passed",failed:0,...protectedSuiteOutputEvidence("PASS fixture-all.mjs\n")},
     {mode:"stress",status:"not-required",failed:0,reason:"no declared supervisor/concurrency/lease/journal path changed since the previous release",changedPaths:[]},
   ];
   const validationEvidence={schemaVersion:2,status:"passed",commit:targetCommit,sourceCommit:targetCommit,generatedAt:"2026-08-21T00:00:00.000Z",engineTreeHash,engineTreeAlgorithm:"sha256(git-tree-content-v1)",stressRequired:false,changedPaths:[],suites:suiteResults,suiteResultsHash:sha256(suiteResults),protectedFiles:{"build/tools/lib/gate_integrity.mjs":"new"}};
