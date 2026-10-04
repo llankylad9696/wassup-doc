@@ -44,6 +44,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
    The new release includes every fix to date, including the P00 status-file fix. If the suite fails, the release does
    not start; see .tmp/full/fails.txt.
 
+9. UPDATE 00:45 (2026-10-05), final Opus state:
+   - Release 28e1a2b3 was built and synced to the channel (includes W368 and every fix before it). The scratch
+     rehearsal: adopt, migrate and autopilot checks PASS; P00 PASS.
+   - channel_profiles.json is ENGINE-owned. The projection refresh is committed in the engine (67f43e2), AFTER release
+     28e1a2b3, so the next release carries it. It is also applied by hand to the scratch copy.
+   - P01 now fails "output-budget-rejected". admitLunaOutputBudget (lib/p_luna_routes.mjs) needs
+     context.services.measureCodexInput and codexOutputCapability, which production never provides (only test stubs).
+   - RUNNING: W369. Astra on Codex designs those production services (plan/orders/W369/W369-ORDER.md). NEXT: copy
+     .worktrees/W369/plan/orders/W270/SCHEMATICS/W369.astra.md into main, commit, run `lane_build W369 codex`, patch
+     the scratch copy, and rerun the canary (step 2 below) until P01-P06 pass. Then the suite, one release, then the
+     real run.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
