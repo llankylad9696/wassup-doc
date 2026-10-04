@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "internet-archive",
+  "probeType": "live",
+  "endpointLabel": "archive.org",
+  "contractHash": "c48dfda7f394e4ccc034047dfaf288e0765230aa3e6ca0c38b8006485a8126e8",
+  "requestHash": "6baa7c2635468b2866e2ba999df53ef13639425cd440f67cc56d0e36c789d440",
+  "responseHash": "f570d2c4fcacc503177e52000bc2123d62fd2e02a1a7dbe82a9c3ad66cd3a0e3",
+  "observedPaths": [
+    "response",
+    "response.docs",
+    "response.docs.0",
+    "response.docs.0.collection",
+    "response.docs.0.identifier",
+    "response.docs.0.mediatype",
+    "response.docs.0.title",
+    "response.docs.0.year",
+    "response.numFound",
+    "response.start",
+    "responseHeader",
+    "responseHeader.QTime",
+    "responseHeader.params",
+    "responseHeader.params.fields",
+    "responseHeader.params.qin",
+    "responseHeader.params.query",
+    "responseHeader.params.rows",
+    "responseHeader.params.start",
+    "responseHeader.params.wt",
+    "responseHeader.status"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-04T13:55:49.366Z"
+}

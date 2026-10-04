@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "commons-agency",
+  "probeType": "live",
+  "endpointLabel": "commons.wikimedia.org",
+  "contractHash": "7b7f353fc557bf47ae8873ad04e4b1eaffcb607fbc4b89489f343d74c6f88141",
+  "requestHash": "2641a59653408b4a57c98f5c6764c049e9230f3966f00ae3a2acaaefd81b4ecb",
+  "responseHash": "688d401ed6447a04b61b8b5aea327e975f2f69ec5596d800d49a0b230236ea4b",
+  "observedPaths": [
+    "batchcomplete",
+    "query",
+    "query.search",
+    "query.searchinfo",
+    "query.searchinfo.totalhits"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-04T13:55:44.404Z"
+}

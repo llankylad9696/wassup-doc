@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "youtube",
+  "probeType": "live",
+  "endpointLabel": "local-command",
+  "contractHash": "25bd149d95662bf0b5dddda7b952e5389934fa1e31877380619f473be0231f02",
+  "requestHash": "7ce21600b1856522f47fa87a50cc28246c755923225c91fa8a308323af38b579",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T13:56:18.178Z"
+}

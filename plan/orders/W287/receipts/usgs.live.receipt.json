@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "usgs",
+  "probeType": "live",
+  "endpointLabel": "www.sciencebase.gov",
+  "contractHash": "addcad8bcab2016014d4c9ff1c25b5cd0959a7dd840c7a616b9c1f4d67e1166f",
+  "requestHash": "95cce58ed9b9cb1364a741b779fefa8e00b7eea8b1ca27b2e47b1d1271edb281",
+  "responseHash": "58fbac1d68fc2aa45d8a51577d50402b594fcd583d777133f128751ba8029aba",
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "DEFERRED",
+  "error": {
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
+  },
+  "recordedAt": "2026-10-04T13:56:16.890Z"
+}

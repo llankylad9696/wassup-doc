@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "dpla",
+  "probeType": "live",
+  "endpointLabel": "api.dp.la",
+  "contractHash": "0ae6376796ca18a3d02f15bfaf51a1a1a897dd2489b8602a837813b996a22899",
+  "requestHash": "f49f0f04bb4f65101966537263407aaed869268ad9af4da102f3b43d0d9da45d",
+  "responseHash": "ead803f494e2f40e436684c338878c91db9cc7c4c62b2f2453ff3eac11411888",
+  "observedPaths": [
+    "count",
+    "docs",
+    "facets",
+    "limit",
+    "start"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-04T13:55:45.862Z"
+}

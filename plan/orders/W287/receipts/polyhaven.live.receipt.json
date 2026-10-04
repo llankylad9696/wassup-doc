@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "polyhaven",
+  "probeType": "live",
+  "endpointLabel": "api.polyhaven.com",
+  "contractHash": "5bc70ba24333c22b29fb8285d5811f157123d79ba06650cfe66830ccc5955273",
+  "requestHash": "0adee65742d68c1c7fde025b2ebdae75f35e80f7a119bde4a10b2f93da0a964d",
+  "responseHash": "923bd02f157ec98c7db16824557a970fef6bb49b4e684b2197a11a51be44de56",
+  "observedPaths": [
+    "considered",
+    "hybrid",
+    "keywordMatches",
+    "minScore",
+    "model",
+    "query",
+    "results",
+    "results.0",
+    "results.0.score",
+    "results.0.slug",
+    "total",
+    "type"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 48,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
+  },
+  "recordedAt": "2026-10-04T13:56:09.804Z"
+}

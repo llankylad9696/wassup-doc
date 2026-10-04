@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "wikimedia",
+  "probeType": "live",
+  "endpointLabel": "commons.wikimedia.org",
+  "contractHash": "c1c8c6427f90bf5e1b5737d23971df81e5aa44bda025bb2c5ec7433450ea26ab",
+  "requestHash": "66ea5f434339c2a999130f00ed5b6c27fb9bf253e6c7a9df2e6d3410b684b878",
+  "responseHash": "ae6a10b473ec727f20c67766f55c2ad23940e1e4a62d309c6ab521e6393ae8bc",
+  "observedPaths": [
+    "batchcomplete",
+    "continue",
+    "continue.continue",
+    "continue.sroffset",
+    "query",
+    "query.search",
+    "query.search.0",
+    "query.search.0.ns",
+    "query.search.0.pageid",
+    "query.search.0.size",
+    "query.search.0.snippet",
+    "query.search.0.timestamp",
+    "query.search.0.title",
+    "query.search.0.wordcount",
+    "query.searchinfo",
+    "query.searchinfo.suggestion",
+    "query.searchinfo.suggestionsnippet",
+    "query.searchinfo.totalhits"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T13:56:18.168Z"
+}
