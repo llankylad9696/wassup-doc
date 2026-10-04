@@ -1,0 +1,246 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W367.astra.md b/plan/orders/W270/SCHEMATICS/W367.astra.md
+new file mode 100644
+index 0000000..d135f7c
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W367.astra.md
+@@ -0,0 +1,203 @@
++# W367 — repair the eleven post-W366 suite failures
++
++Kind: lane_build
++Diagnosis base: 38ce3e23089958c01d50ad5331bbf9386d5572db.
++Draft disposition: implement exactly the changes below; preserve unrelated work.
++
++Files:
++build/tools/lib/llm_client.mjs
++build/tools/lib/p_delivery_adapters.mjs
++build/tools/test_candidate_checks.mjs
++build/tools/test_channel_profile_cli.mjs
++build/tools/test_designed_scene_qualification.mjs
++build/tools/test_gemini_routing.mjs
++build/tools/test_inventory_summary.mjs
++build/tools/test_maps_globe_treatments.mjs
++build/tools/test_p04_discovery_routing.mjs
++build/tools/test_p03_p06_pipeline.mjs
++build/tools/test_p12_p13_pipeline.mjs
++build/tools/test_w22c_providers.mjs
++build/tools/test_channel_init_portability.mjs
++
++## Authority, evidence, and restrictions
++
++The W367 diagnosis order and its supplied standing authority govern this schematic. The implementation lane changes only the Files list. No qualification registry/index/receipt, provider qualification, schema, protected gate, profile, package dependency, runtime production state, or authority-record changes. No commit, release, production resume, rendering, provider/model call, upload, publication, or redispatch. All acceptance is offline; keep transport/child test doubles where already supplied. Do not install dependencies or fetch missing fixture assets. A missing prerequisite fails visibly.
++
++The director's failure log is `plan/orders/W367/failures.txt`, SHA-256 `06d0db191c370809d78c6ae4ef7589ece013aea5bb0c95a6ae36cc6ffcd6331f`. It describes the main-checkout run after qualification publication `3020026`. Do not mistake catalog lifecycle state, effective receipt validity in another worktree, or this diagnosis for fresh qualification evidence.
++
++Design references below are under `plan/orders/W270/SCHEMATICS/`:
++
++| Failed test | Decision | Governing design and exact cause |
++| --- | --- | --- |
++| test_candidate_checks | TEST | W365A item 5 requires CandidateV2.transferRecipe. The otherwise positive fixture lacks it and correctly receives INVALID checks/REJECT. |
++| test_inventory_summary | TEST | W365A item 5; W365B item 4. Its candidate factory lacks the required recipe; do not remove inventory validation or hash checks. |
++| test_p04_discovery_routing | TEST | W365A items 3 and 5. fullCandidate omits transferRecipe, so discovery correctly refuses persisted malformed records. |
++| test_p03_p06_pipeline | TEST | W365A item 5; W365B recovery/check contracts. The injected recovered candidate lacks transferRecipe. |
++| test_channel_profile_cli | TEST | W360B section 2 and W364 diagnosis/item 5 require effective qualification. The test searches blockedSignals globally by treatment ID, confusing an optional signal's blocked group with an essential rule using the same qualified fallback. |
++| test_designed_scene_qualification | TEST | W364 items 2 and 5: blocked/no refs only **until actual publication**. The test freezes that intermediate lifecycle state despite the subsequent director publication. |
++| test_gemini_routing | TEST | W363 sections 1 and 6 explicitly allow Astra/Sol in the exact four-task editorial option group while preserving workers, reviewers, and non-authoritative Gemini. The whole-routing JSON prohibition is obsolete. |
++| test_maps_globe_treatments | TEST | W366 section 1 deliberately removes the source replacement/old normalGap candidate loop. Three regex assertions still demand the removed implementation. Test the shared geometry and its runtime wiring instead. |
++| test_p12_p13_pipeline | BOTH | W365C item 9 adds the required findings envelope. Both setupP12's injected audit and the real auditP12Chapters success return in p_delivery_adapters omit it. |
++| test_w22c_providers | CODE | W363 section 1 says ordinary tasks retain their old path. Both resolveTask and runLlmTask compare missing editorialOptionsRef with missing editorialModelOptions.id, so undefined === undefined hijacks a non-editorial task. This is not a W360 provider-policy change. Preserve the provider-deprecated assertion. |
++| test_channel_init_portability | TEST HARNESS | W360B's offline isolated-fixture discipline and W365D's portability boundary apply; no new production channel-init contract is needed. The test recursively copies unrelated live-checkout material. In this worktree its filter admits 2,028 files / 735,001,634 bytes, including 681,981,938 bytes under build/releases. The recorded 299,946 ms timeout has no stack/phase evidence; copying/cleanup is a demonstrated unbounded dependency, not a proven exclusive cause of the timeout. Bound the fixture and retain every assertion/child check. |
++
++## 1. Complete four CandidateV2 fixtures
++
++Change only the fixture constructors in the four named tests. Do not change CandidateV2, normalizers, checks, inventories, discovery, or recovery code. Use explicit synthetic recipe metadata; do not invoke a live resolver or derive hashes by reading a provider credential/configuration.
++
++For each complete candidate `c`, add this property before any check, candidate hash, ledger, or inventory is built:
++
++```js
++transferRecipe: {
++  providerId: c.providerId,
++  providerItemId: c.providerItemId,
++  recordUri: c.sourceUrl,
++  adapterHash: /* file-local hash("fixture-transfer-adapter-v1") */,
++  contractHash: c.provenance.contractHash,
++  sourceKind: c.mediaType,
++  renditionPolicy: "provider-default",
++  providerMetadata: {},
++}
++```
++
++`c` above describes the existing fixture values, not a required new global variable. In factories, build a local row, attach its recipe, then return it. These four fixtures use schema-supported image/video source kinds and safe example.test source URLs. Do not add `transferRecipe` to fieldStates, which has an exact key set. Do not change candidate contentHash or requestHash. Existing canonical hash calls must see the completed recipe rather than a hardcoded replacement hash.
++
++Exact sites:
++
++1. `test_candidate_checks.mjs`: the single `candidate` literal; use provider `fixture`, item `one`, its existing sourceUrl, `hash("contract")`, and sourceKind `video`.
++2. `test_inventory_summary.mjs`: `candidate(candidateId, changes)`. Apply `...changes` first, then derive the recipe from the resulting row so identity overrides cannot produce an unrelated recipe. Keep proxy directUrl-null and stale relevance-score variants as they are.
++3. `test_p04_discovery_routing.mjs`: `fullCandidate(providerId, candidateId)`. Derive recipe identity from the returned row (including its existing providerItemId); do not substitute the page's candidate ID for another item identity. Keep the current routing-fixture mediaType and all routing, defer, generation eligibility and content-change assertions.
++4. `test_p03_p06_pipeline.mjs`: the `candidate:recovered` literal. Use provider `test-provider`, item `recovered-item`, existing sourceUrl, `hash("provider-contract")`, and sourceKind `image`. Keep independent recheck counts, recovery limit, prior receipt hashes, zero-round defer and no-S-stage assertions unchanged.
++
++Import `validateCandidateV2` from `./lib/candidate_normalizer.mjs` in each file and explicitly assert `[]` for the positive constructed candidates before their use. In candidate_checks also clone the completed candidate, delete only transferRecipe, assert validation reports transferRecipe and runCandidateChecks still rejects it. This preserves fail-closed coverage. Do not replace existing negative assertions with schema-error assertions: their original intended rights/proxy/relevance/capability failures must remain reachable after this repair.
++
++Read-only in-memory diagnosis with the recipe added passed the candidate-check assertions up to its local temporary-file probe, the complete inventory-summary assertions, and the complete P04 routing assertions. This is supporting evidence, not a replacement for acceptance.
++
++## 2. Scope profile blocked-signal assertions to their rule
++
++In `test_channel_profile_cli.mjs`, keep the effectiveSnapshot construction, qualifications:[] negative case, approval checks, seven essential rules, and every qualificationRequired assertion. Do not edit channel_profile_builder or change optional-signal policy.
++
++Add a local helper:
++
++```js
++const blocksForRule = (proposal, rule) => proposal.blockedSignals.filter(block =>
++  block.evidenceRefs.some(ref => rule.evidenceRefs.includes(ref)));
++```
++
++Find the object-3d essential rule before deriving threeDStatus, assert that rule exists, and search only `blocksForRule(proposal, object3dEssentialRule)` for object-3d. In the essential-rule loop replace the global `.find(...)` with the same rule-scoped lookup. Scope `heldObject3d` to heldEssentialRule in the qualifications:[] case too. Keep asserting that every effectively unqualified candidate/fallback in that rule has CAPABILITY_UNAVAILABLE; every effectively qualified candidate/fallback is absent from that rule's capability hold.
++
++The optional branch in channel_profile_builder intentionally records all requested IDs for a blocked optional signal and emits no optional rule. A qualified `diagram` fallback in such a group does not mean `diagram` is unqualified for the independent essential cutaway rule. Preserve that group-level evidence.
++
++Add one deterministic mixed-status regression in this test, using existing evidenceSources and collectChannelEvidence/buildChannelProfileProposal (no receipt publication):
++
++- Clone effectiveSnapshot in memory, set its `diagram` and `still-motion` rows to qualified with a nonempty explicitly synthetic hash ref, and its `scroll-camera-story` row to blocked with no refs. This is a builder-only input fixture, never passed off as real qualification or written to engine config.
++- Supply two distinct-source, confidence/support 0.9 positive observations for essential family `diagram`, candidate `["diagram"]`, fallback `["still-motion"]`, mechanism_explanation trigger and source-claim data. Supply a separate optional observation, confidence 0.65/support 0.8, family `timeline`, candidate `["scroll-camera-story"]`, fallback `["diagram"]`, phase_change trigger and source-claim data. Use unique observation IDs, valid ordinary signal fields, minimum duration 900, median spacing 18000, observedCount 1, and distinct cooldown groups. Keep current registry proposal thresholds.
++- Assert the essential diagram rule exists and remains qualificationRequired, has no rule-scoped capability block, the optional timeline has no emitted rule, and its CAPABILITY_UNAVAILABLE block still contains both scroll-camera-story and diagram. This reproduces the shared-fallback condition even when current worktree receipts are stale.
++
++## 3. Make designed-scene qualification tests lifecycle independent
++
++In `test_designed_scene_qualification.mjs`, replace only the two initial assertions demanding raw `status === "blocked"` and empty qualificationRefs. Retain validateTreatmentRegistry, renderer/module checks, all rendered-fragment assertions, buildOnly composition checks, synthetic publisher positive/negative tests, and renderer-byte invalidation.
++
++Immediately after loading registry/treatment, build an in-memory capability snapshot using that registry, `qualifications: []`, `engineCommit: "a".repeat(40)`, `profileId: "fixture-profile"`, and `qualificationInputsHash(root)`. Assert its designed-scene row is blocked and its qualificationRefs equal the sorted raw treatment refs (the snapshot preserves referenced identities even when their receipts are unavailable). This directly preserves the invariant that a catalog label or reference alone cannot authorize a treatment. Do not assert a permanent raw qualified state either. Later synthetic current-evidence publication already proves qualification becomes effective and mutation invalidates it. All synthetic publication writes remain within the existing owned temporary fixture; never overwrite real registry/evidence.
++
++## 4. Preserve Gemini and worker restrictions with the W363 exception
++
++In `test_gemini_routing.mjs`, import `validateEditorialModelOptions` and `P_EDITORIAL_TASKS` from `./lib/p_editorial_options.mjs`. Preserve every existing Gemini model/fallback/budget/non-acceptance assertion and the workerProductionRoutes check (only the existing authority.exclusiveWith metadata exclusion remains).
++
++Replace the final blanket routing regex check as follows:
++
++1. Assert validateEditorialModelOptions(routing).ok is true, reporting errors on failure.
++2. Assert the committed models are exactly `["gpt-6-astra", "gpt-6-sol", "claude-opus-5-5"]`; assert group task keys equal Object.keys(P_EDITORIAL_TASKS).
++3. For each of those exact tasks assert the exact group reference, mayAccept:false, and absence of provider/model/reasoningEffort/fallbackModels overrides. For every other task assert no editorialOptionsRef property.
++4. Clone routing, delete **only** editorialModelOptions, and retain the original `/astra|\bsol\b/i` rejection on the entire remaining object. Do not exempt all tasks, reviews, fallback arrays, or arbitrary sibling fields.
++5. Add negative cloned configurations setting semantic-frame-review.model to gpt-6-astra and p05-adjudicate.fallbackModels to `["gpt-6-sol"]`; assert the validator rejects each. These are in-memory negative cases, with no dispatch.
++
++## 5. Replace obsolete map implementation regexes with geometric assertions
++
++In `test_maps_globe_treatments.mjs`, import `layoutRouteLabels` from `../treatments/map-common.mjs`. Remove exactly the three stale checks for `nx=-dy/length,ny=dx/length`, `normalGap<=202`, and `routeClearance>=clearance`. Retain all other fragment, seek, bounded tween, map acquisition, geometry, asset, rights and deterministic-source assertions.
++
++Replace those three assertions with:
++
++- `routeFragment.timeline.includes(layoutRouteLabels.toString())` is true; route markup contains data-route-vertex-index 0, 1 and 2. This binds the tested implementation to the renderer.
++- Call the helper with full projected horizontal route `[[400,500],[900,500],[1400,500]]`, viewport 1920x1080, strokeWidth 26, clearance 64, and three labels indexed/anchored 0/1/2, each width 180 and height 60. Reserve rectangle `{left:24, top:24, right:1896, bottom:380}` to make the negative-normal side unavailable. Assert three results, each centre x equals its bound vertex x, centre y > 500, and each top minus 500 minus 13 >=64 (allow numerical epsilon 1e-6). Independently assert complete rectangles inside the 24-pixel inset and pairwise eight-pixel separation.
++- Repeat with reservation `{left:24, top:620, right:1896, bottom:1056}`. Assert three centres y < 500 with matching centre x and `500 - rect.bottom - 13 >=64`. Independently check inset/separation again. This checks both normals and actual full-stroke clearance, without demanding one implementation's variable spellings.
++- Repeat the first call after the second and deep-equal its result to the first. Add an impossible 100x100 viewport / 500x100 label case and assert MAP_ROUTE_LABEL_LAYOUT_UNSAFE.
++
++Keep `test_w366_route_geometry.mjs` unchanged and run it in acceptance for its recorded bent route, reversal, reservation and runtime-binding coverage. Do not reduce the 64-pixel placement clearance, sixteen-pixel external QA floor, or stroke width.
++
++## 6. Complete PChapterAuditV1 in fixture and production
++
++In `test_p12_p13_pipeline.mjs` setupP12's chapterAudit add top-level:
++
++```js
++findings: failedAudit ? ["chapter-one: content audit failed"] : [],
++```
++
++Keep failedAudit's content check FAIL, pass:false, the expected QA_BLOCK rejection and zero concat calls. Add `assert.deepEqual(...chapter-audit output.payload.findings, [])` after the successful P12 call. Add a separate missing-findings negative case by wrapping a fresh setupP12 service's auditChapters, cloning its returned audit, deleting findings, and returning the malformed clone. Override concat with a counting throw; assert produceP12 rejects with `PChapterAuditV1 rejected` plus `findings`, and concat remains uncalled. Perform this before P13 assertions while preserving chapter bytes/hashes exactly as the existing failedAudit case does.
++
++In `build/tools/lib/p_delivery_adapters.mjs`, change the final successful return of **auditP12Chapters** to include `findings: []`. This private producer currently throws on any failed chapter and returns only after all six checks for every chapter passed; retain all those validations and throws unchanged. The empty findings array describes the existing successful path, not a replacement for running checks. Do not add schema defaults or insert an empty array at the consumer to conceal malformed injected/older audit objects. Do not change independent review, packaging, concat, P13 purge, or gate semantics.
++
++## 7. Repair W363 option dispatch without changing provider deprecation
++
++In `build/tools/lib/llm_client.mjs`, eliminate **both** missing-value comparisons (resolveTask near line 50 and runLlmTask near line 1459).
++
++In resolveTask, before ordinary provider/model validation:
++
++- Only enter the option-reference handling branch when `Object.hasOwn(spec, "editorialOptionsRef")`.
++- Require a nonempty string reference exactly `p07-p09-editorial-v1`, routing.editorialModelOptions.id exactly the same string, and taskName one of `p07-base-allocation`, `p07-overlay-resolution`, `p08-gap-resolution`, `p09-audio-selection`. A present malformed reference, missing/mismatched group, or foreign task referencing the group throws an Error with code SCHEMA_MISMATCH before any adapter dispatch. Define the four-task membership as a private constant in this file; do not import p_editorial_options statically into its existing llm_client cycle.
++- For that valid structural reference return `{routing, spec, editorialOptions: true}`. Full policy/frozen context validation remains in the existing runEditorialCompletion route; do not bypass it.
++- With no reference property, execute the existing ordinary provider/model validation unchanged, even when the config has no editorialModelOptions or has a null/empty-id group. Preserve retired-provider recognition and unknown/missing-provider/model errors.
++
++In runLlmTask destructure `editorialOptions = false` from resolveTask and use `if (editorialOptions)` for the existing P-stage branch. Keep missing-context AUTH_UNAVAILABLE, dynamic import, route transport forwarding and all ordinary/deprecated-provider logic unchanged. creativeAuthorTaskRoute continues returning allowlisted:false for valid option references and its ordinary tuple for non-option tasks.
++
++In `test_w22c_providers.mjs` keep the existing provider-deprecated assertion and all injected Claude/Agent.Space/script-loop tests. Import creativeAuthorTaskRoute alongside runLlmTask and extend only local routing fixtures:
++
++1. The existing legacy config (no group/no reference) must produce provider-deprecated with completionStatus rejected-before-dispatch. Repeat with editorialModelOptions:null and then `{id:""}` while leaving the deprecated task without a reference; expect the same result.
++2. Without a group, an ordinary task with an unknown provider must reject as unknown provider; an active provider with no model must reject as no model configured. Use creativeAuthorTaskRoute for these synchronous pre-dispatch assertions.
++3. Load the real routing JSON read-only via `new URL("../config/llm_routing.json", import.meta.url)` and copy it into the fixture root. For each exact editorial task, creativeAuthorTaskRoute reports its reference and allowlisted:false; runLlmTask without pEditorialContext returns AUTH_UNAVAILABLE/rejected-before-dispatch. No transport is invoked.
++4. Clone that config for each negative case: set one exact task reference to null, empty string, or a foreign ID; remove the option group; change the group's ID; add foreign-task with the valid reference (also give it a valid ordinary provider/model to prove it cannot fall through). Each creativeAuthorTaskRoute call throws code SCHEMA_MISMATCH. Restore the fixture config between cases. Never mutate real routing configuration.
++
++The existing p_editorial_options and production-model-route tests in acceptance cover admitted option dispatch/policy. Do not change deprecatedProviders or assert AUTH_UNAVAILABLE as the correct result for a retired ordinary provider.
++
++## 8. Bound channel-init portability fixture construction
++
++In `test_channel_init_portability.mjs`, remove `excludedPrefixes`, `shouldCopy`, and `fs.cpSync(ROOT, tempRoot, ...)`. Replace them with an explicit unique list `fixtureFiles` containing all eight existing `preserved` entries plus exactly:
++
++```text
++build/config/documentary_sourcing_policy.json
++build/config/disk_budget.json
++build/gen.mjs
++build/tools/reset_episode.mjs
++build/tools/author_media_plan_generic_impl.mjs
++build/tools/research_evidence_generic.mjs
++```
++
++Copy each exact file from ROOT to the same relative path under tempRoot with mkdirSync/copyFileSync. Before copying assert its source is a regular non-symlink file, and assert resolved destination stays under tempRoot. No directory walks, runtime libraries, release archives, media bytes, credentials, node_modules, external junctions, or broad config copy. The child tests continue loading their modules from ROOT as today; they inspect the initialized fixture through cwd/WASSUP_TEST_PROJECT_ROOT. The legacy contract's only constraintRef is the generated production/FORMAT_DNA.json, so no additional tree is needed.
++
++Retain all current hash-preservation, loaders, neutral format/profile, empty SFX kit, idle cursor, sanitized child environment and both child-test assertions. Keep the two current 120,000 ms child deadlines, shell:false and windowsHide:true; do not increase suite deadlines or skip a child. Set child maxBuffer explicitly to 1 MiB and keep existing failure messages distinguishing which child failed. Add simple phase diagnostics before bootstrap and each child so a future timeout has a location.
++
++Before clearCopiedState, seed only these small synthetic stale files inside tempRoot: `build/runtime/fixture-stale.json`, `build/media_plan.json`, `production/jobs/fixture-stale.json`, `production/reservations/fixture-stale.json`, `production/completed/fixture-stale.json`, and `production/inbox/fixture-stale.json`, each containing `{ "fixture": true }`. After clearCopiedState assert each is gone; continue the existing writeChannelOwnedFiles flow. This retains actual stale-state removal coverage despite the bounded source fixture. The initialized cursor must still be idle. The fixture must have no build/releases or copied media library. Do not change channel_init.mjs or emulate the production functions with test-only replacements.
++
++## Verification and handoff
++
++All commands below must pass with installed dependencies and offline test doubles. Do not reinterpret a child-process sandbox `spawn EPERM` as an assertion regression; report it with the command and leave acceptance unclaimed. No automatic requalification follows from these tests. Report actual changed paths, each result, and any blocked check. Keep the director's eleven-failure log unchanged.
++
++Acceptance:
++node --test build/tools/test_candidate_checks.mjs
++node --test build/tools/test_channel_profile_cli.mjs
++node --test build/tools/test_designed_scene_qualification.mjs
++node --test build/tools/test_gemini_routing.mjs
++node --test build/tools/test_inventory_summary.mjs
++node --test build/tools/test_maps_globe_treatments.mjs
++node --test build/tools/test_p04_discovery_routing.mjs
++node --test build/tools/test_p03_p06_pipeline.mjs
++node --test build/tools/test_p12_p13_pipeline.mjs
++node --test build/tools/test_w22c_providers.mjs
++node --test build/tools/test_channel_init_portability.mjs
++node --test build/tools/test_w366_route_geometry.mjs
++node --test build/tools/test_production_model_routes.mjs
++node --test build/tools/test_p_editorial_options.mjs
++node --test build/tools/test_capability_registry.mjs
++node --test build/tools/test_w365_delivery_runtime.mjs
++
++W367-SCHEMATIC-COMPLETE: yes
+diff --git a/plan/orders/W367/W367.report.md b/plan/orders/W367/W367.report.md
+new file mode 100644
+index 0000000..49a3380
+--- /dev/null
++++ b/plan/orders/W367/W367.report.md
+@@ -0,0 +1,31 @@
++# W367 diagnosis report
++
++Completed the exact implementation schematic at `plan/orders/W270/SCHEMATICS/W367.astra.md`. It classifies all eleven failures, cites the merged W360B/W363/W364/W365/W366 designs, lists all thirteen implementation files, and supplies sixteen offline acceptance commands including all eleven requested tests.
++
++Two production repairs are specified: stop absent editorial-reference values from hijacking ordinary LLM tasks, and include required findings in the successful P12 chapter audit. Remaining changes repair fixtures, scope qualification assertions correctly, test W366 geometry behavior, and bound the portability test's source copy. No code, tests, qualification evidence, packet, or production state was edited. No network/provider call, render, delegation, commit, release, or publication occurred.
++
++Changed paths:
++
++- `plan/orders/W270/SCHEMATICS/W367.astra.md`
++- `plan/orders/W367/W367.report.md`
++
++Validation:
++
++- Schematic format/path check: PASS; thirteen unique existing allowed paths, sixteen existing test commands, all eleven required tests, exact final marker.
++- Read-only in-memory proposed CandidateV2 recipe updates: PASS for candidate checks before their filesystem probe, the complete inventory-summary assertions, and complete P04 routing assertions. Source files remained unchanged.
++- Read-only mixed-status profile fixture: confirmed one qualified essential rule and a separate blocked optional group containing its shared qualified diagram fallback.
++- Read-only geometry calls: confirmed both specified normal-side cases produce complete rectangles with sixty-four pixels of full-stroke clearance.
++- Portability inspection: existing filter admits 735,001,634 bytes; specified fourteen-file fixture totals 792,143 bytes in this checkout. Timeout phase remains unproven; the schematic preserves both child checks and adds phase diagnostics.
++- `node --test build/tools/test_w366_route_geometry.mjs`: BLOCKED by test-runner child spawn EPERM before assertions. No full acceptance or suite-pass claim. The diagnosis order did not authorize implementation.
++
++Evidence identities:
++
++- HEAD and effective packet runtime identity: `38ce3e23089958c01d50ad5331bbf9386d5572db` (matched using the canonical packet reader).
++- Failure log SHA-256: `06d0db191c370809d78c6ae4ef7589ece013aea5bb0c95a6ae36cc6ffcd6331f`.
++- Schematic SHA-256: `c0bad921bf5f35b5c78b23bfd76753f07b0d658a4ed82d6048d0f5fb55c7c058`.
++
++Requested worker: gpt-6-astra. Returned model/effort, request/response IDs, exact token usage and numeric lane output ceiling: unavailable in this execution context. Protocol: current Codex execution session. Authority: supplied W367 diagnosis order; no new authority record or delegation created. Completion: schematic complete. Blocker: normal Node test-runner child spawning is denied here; implementation acceptance remains for the implementation lane/director.
++
++Next permitted action: director dispatches the bounded implementation schematic through the existing lane workflow; this diagnosis lane does not dispatch it.
++
++W367-SCHEMATIC-COMPLETE: yes
