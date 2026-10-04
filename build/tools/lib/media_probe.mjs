@@ -3,6 +3,7 @@ import path from "node:path";
 import {createHash} from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {nativeMediaReadPath} from "./media_object_paths.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -11,6 +12,7 @@ function ffprobePath(contract = {}) {
   const bundled = path.join(ROOT, "node_modules", "ffprobe-static", "bin", process.platform, process.arch, `ffprobe${process.platform === "win32" ? ".exe" : ""}`);
   return process.env.FFPROBE_PATH || (fs.existsSync(bundled) ? bundled : "ffprobe");
 }
+function hashFile(file){const fd=fs.openSync(file,"r"),buffer=Buffer.allocUnsafe(1024*1024),hash=createHash("sha256");try{let count;while((count=fs.readSync(fd,buffer,0,buffer.length,null))>0)hash.update(buffer.subarray(0,count));return hash.digest("hex");}finally{fs.closeSync(fd);}}
 
 /** Probe already materialized local media. Remote URLs are never fetched by this helper. */
 export function probeMediaTechnical({file, url, contract = {}} = {}) {
@@ -28,11 +30,12 @@ export function probeMediaTechnical({file, url, contract = {}} = {}) {
   const runner = typeof contract.runner === "function" ? contract.runner : spawnSync;
   let result;
   try {
-    result = runner(ffprobePath(contract), ["-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate", "-of", "json", absolute], {encoding: "utf8", timeout: Number.isSafeInteger(contract.timeoutMs) ? contract.timeoutMs : 30000, shell: false});
+    result = runner(ffprobePath(contract), ["-v", "error", "-show_entries", "format=duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate", "-of", "json", nativeMediaReadPath(absolute)], {encoding: "utf8", timeout: Number.isSafeInteger(contract.timeoutMs) ? contract.timeoutMs : 30000, shell: false});
   } catch (error) {
-    return {status: "UNKNOWN", reason: `ffprobe could not run (${error?.code || "probe-error"})`, evidenceRef: null};
+    return {status: "INFRASTRUCTURE", errorClass:error?.code==="ENOENT"?"MISSING_EXECUTABLE":"TOOL_CRASH",reason: `ffprobe could not run (${error?.code || "probe-error"})`, evidenceRef: null};
   }
-  if (result?.error || result?.status !== 0) return {status: result?.status === 1 ? "REJECT" : "UNKNOWN", reason: result?.status === 1 ? "media is not decodable" : "ffprobe is unavailable or failed", evidenceRef: null};
+  if (result?.error) return {status:"INFRASTRUCTURE",errorClass:result.error.code==="ENOENT"?"MISSING_EXECUTABLE":"TOOL_CRASH",reason:"ffprobe is unavailable or failed",evidenceRef:null};
+  if (result?.status !== 0) return {status: result?.status === 1 ? "REJECT" : "INFRASTRUCTURE", errorClass:result?.status===1?null:"TOOL_CRASH",reason: result?.status === 1 ? "media is not decodable" : "ffprobe is unavailable or failed", evidenceRef: null};
   let data;
   try { data = JSON.parse(String(result.stdout || "")); }
   catch { return {status: "INVALID", reason: "ffprobe returned malformed JSON", evidenceRef: null}; }
@@ -48,7 +51,7 @@ export function probeMediaTechnical({file, url, contract = {}} = {}) {
     mediaKind: stream?.codec_type || null,
     fileSha256: null,
   };
-  measured.fileSha256 = createHash("sha256").update(fs.readFileSync(absolute)).digest("hex");
+  measured.fileSha256 = hashFile(absolute);
   const limits = contract.technical || {};
   const invalid = (limits.minWidth && measured.width !== null && measured.width < limits.minWidth)
     || (limits.minHeight && measured.height !== null && measured.height < limits.minHeight)

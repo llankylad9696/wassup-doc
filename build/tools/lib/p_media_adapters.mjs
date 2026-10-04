@@ -10,6 +10,7 @@ import {loadProviderContract, contractHash, sha256, validateProviderContract} fr
 import {validateQualificationReceipt} from "./provider_qualification_evidence.mjs";
 import {buildQueryVariants} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
+import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -69,30 +70,36 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const contractDoc = read(context.root, "build/config/provider_contracts.json");
   const providers = {};
   const queryRows = [];
-  const {allProviderIds}=qualifyProviderRoutes({context});
-  const qualifiedRoutes=new Set(qualifyProviderRoutes({context}).eligibleProviderIds);
+  const {allProviderIds,eligibleProviderIds:qualifiedIds}=qualifyProviderRoutes({context});
+  const qualifiedRoutes=new Set(qualifiedIds);
   const eligible = [];
+  const skippedProviders=[];
   for (const providerId of allProviderIds) {
     const contract = contractDoc.providers?.[providerId]?.contract;
-    if (!contract || contract.routeState !== "QUALIFIED") continue;
-    if (contract.costPolicy?.billingClass !== "free" || contract.costPolicy?.incrementalCostUsd !== 0 || !contract.costPolicy?.evidenceRef) continue;
-    if(!qualifiedRoutes.has(providerId))continue;
+    const provider=registry.providers?.find(row=>row.id===providerId);
+    const supported=new Set(contract?.mediaTypes||contract?.supportedMediaTypes||provider?.mediaTypes||[]);
+    const compatible=requirements.some(requirement=>{const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;return !kind||supported.size===0||supported.has(kind)||supported.has(({video:"open-video",image:"still"})[kind]||kind);});
+    const reason=!contract?"provider-contract-missing":contract.routeState!=="QUALIFIED"?"route-not-qualified":contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef?"non-free-or-unproven-route":!qualifiedRoutes.has(providerId)?"qualification-evidence-stale":!compatible?"no-compatible-request-media-kind":null;
+    if(reason){skippedProviders.push({providerId,reason});continue;}
     eligible.push(providerId);
-    for (const requirement of requirements) for (const variant of buildQueryVariants({requirement,providerId,contract,protectedContext:requirement.inventoryQuery.protectedContext})) {
-      queryRows.push({...variant,requirementId:requirement.opportunityId,providerId});
+    for (const requirement of requirements) {
+      const requestOptions={requirement,providerId,contract,protectedContext:requirement.inventoryQuery?.protectedContext||{}};
+      const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
+      if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
+      for(const variant of buildQueryVariants(requestOptions))queryRows.push(variant);
     }
     providers[providerId] = (query, options) => searchProviderPage(providerId, query, options);
   }
   const providerIds = allProviderIds;
   const providerPreflight = await adaptS08ProviderPreflight({context,providerIds});
   if(typeof run==="function"){
-    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible});
-    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible};
+    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders});
+    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
   }
   const reuseIdentity = digest({requirements, contracts:contractDoc.providers, adapters:eligible.map(id=>[id,"provider-adapter-current"]), eligible});
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,runId:context.runId,reuseIdentity});
-  return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible};
+  return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
 }
 
 export function probePSourceTechnical({file,kind,contract={},qualification=null,sourceRefs=[]}={}) {
@@ -118,6 +125,7 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
 
 /** Resolve bytes only into the current run's transient episode workspace and bind their source recipe. */
 export async function materializePSource({context,candidate,requirement}={}) {
+  if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate has no supported current rights evidence",asset:null,file:null,qualification:null};
   const customMaterializer=context?.services?.materializeCandidate;
   let materializer=customMaterializer;
   if(typeof materializer!=="function"){
@@ -127,15 +135,14 @@ export async function materializePSource({context,candidate,requirement}={}) {
   const expectedMediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate?.mediaType]||candidate?.mediaType;
   let resolved;
   try{
-    resolved=typeof customMaterializer==="function"
-      ? await materializer({context,candidate,requirement})
-      : await materializer({candidate,expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
+    resolved=await materializer({context,candidate,requirement,purpose:requirement?.purpose||"editorial-check",expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
     if(resolved?.schemaVersion==="PCandidateMaterializationV1")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256,qualification:null};
     else if(typeof resolved?.file!=="string"&&typeof resolved?.relativePath==="string")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256};
   }catch(error){if(error?.code==="AUTH_UNAVAILABLE")return {status:"UNKNOWN",reason:error.message,asset:null,file:null,qualification:null};throw error;}
   if(!resolved||typeof resolved!=="object"||typeof resolved.file!=="string"||!resolved.file.trim())return {status:"UNKNOWN",reason:"materializer returned no local file",asset:null,file:null,qualification:null};
   const file=path.resolve(resolved.file),root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",context.runId);
   if(!file.startsWith(`${workspace}${path.sep}`)||!fs.existsSync(file)||!fs.statSync(file).isFile())return {status:"INVALID",reason:"materialized bytes are outside the current transient run workspace",asset:null,file:null,qualification:null};
+  for(let parent=path.dirname(file);parent.startsWith(workspace);parent=path.dirname(parent)){const stat=fs.lstatSync(parent);if(stat.isSymbolicLink())return {status:"INVALID",reason:"materialized media path contains a reparse point",asset:null,file:null,qualification:null};if(parent===workspace)break;}
   const bytes=fs.readFileSync(file),sourceHash=crypto.createHash("sha256").update(bytes).digest("hex");
   if(candidate.contentHash&&candidate.contentHash!==sourceHash)return {status:"INVALID",reason:"materialized bytes do not match the candidate content hash",asset:null,file,qualification:null};
   if(!candidate.rights||candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate lacks a current rights evidence reference",asset:null,file,qualification:null};
@@ -152,29 +159,38 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   if(typeof custom==="function")return custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe});
   const rubric=context.profile?.relevanceRubric||requirement.relevanceRubric;
   const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
+  const expiry=candidate?.rights?.expiresAt||candidate?.rights?.expiryDate||candidate?.rights?.validUntil;
+  if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now())){
+    const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"rights admission blocked media transfer and model review",evidenceRef:null},observation});
+    return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
+  }
   const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement});
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
   const measured=probe?.measured||{};
   const technicalCandidate={...candidate,contentHash:measured.fileSha256||candidate.contentHash,technical:{...candidate.technical,bytes:measured.bytes??candidate.technical.bytes,codec:measured.codec??candidate.technical.codec,width:measured.width??candidate.technical.width,height:measured.height??candidate.technical.height,durationMs:measured.durationMs??candidate.technical.durationMs,audioChannels:measured.channels??candidate.technical.audioChannels},fieldStates:{...candidate.fieldStates,contentHash:measured.fileSha256?"VALUE":candidate.fieldStates.contentHash,bytes:Number.isFinite(measured.bytes)?"VALUE":candidate.fieldStates.bytes,codec:measured.codec?"VALUE":candidate.fieldStates.codec,width:Number.isInteger(measured.width)?"VALUE":candidate.fieldStates.width,height:Number.isInteger(measured.height)?"VALUE":candidate.fieldStates.height,durationMs:Number.isFinite(measured.durationMs)?"VALUE":candidate.fieldStates.durationMs,audioChannels:Number.isInteger(measured.channels)?"VALUE":candidate.fieldStates.audioChannels}};
   const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
   const services=createProductionMediaServices({context});
+  if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE"});
   const relevance=await services.p05Relevance({candidate:technicalCandidate,requirement,rubric});
+  if(relevance?.cause)throw Object.assign(new Error(relevance.reason||"relevance transport failed"),{code:relevance.cause});
   const scoredCandidate={...technicalCandidate,relevance:relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null}};
   const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation});
-  if(materialization?.status==="MATERIALIZED"&&typeof context.services?.materializeCandidate!=="function"){
-    const bound=await services.materializeCandidate({candidate:scoredCandidate,expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:{...candidate.rights,checkHash:sha256(initial)},runId:context.runId});
+  if(materialization?.status==="MATERIALIZED"){
+    const bound=await services.materializeCandidate({context,candidate:scoredCandidate,requirement,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:{...candidate.rights,checkHash:sha256(initial)},runId:context.runId});
     materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
     materialization.asset.recipe.recipeHash=bound.recipeHash;
     materialization.pcCandidate=bound;
   }
   let adjudication=null;
+  const bindPair=(check,ctx)=>{check.checkedPair=buildPCheckedPair({candidate:scoredCandidate,requirement,check,checkContext:ctx,materialization,observation,adjudicationReceipt:check.opusAdjudicationReceipt,routeVersion:relevance.routeVersion||null,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex"),modelVersion:relevance.authoredBy?.model||null});return check;};
   if(initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))adjudication=await services.p05Adjudicate({candidate:scoredCandidate,requirement,evidence:{checkContextHash:checkContext.contextHash,relevance:relevance.reason||relevance.value||null}});
   if(adjudication?.status==="VALUE"){
     const receipt={receiptId:`p05-opus-${adjudication.requestId}`,sha256:sha256({candidateHash:sha256(scoredCandidate),requirementHash:sha256(requirement),verdict:adjudication.value,requestId:adjudication.requestId,authoredBy:adjudication.authoredBy})};
     const adjudicatedContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:receipt});
-    return {check:runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation}),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication};
+    const checked=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation});
+    return {check:bindPair(checked,adjudicatedContext),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication};
   }
-  return {check:initial,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication};
+  return {check:bindPair(initial,checkContext),checkContext,materialization,checkedCandidate:scoredCandidate,adjudication};
 }
 
 export function providerContractDigest(root, providerId) { return contractHash(loadProviderContract(root,providerId)); }

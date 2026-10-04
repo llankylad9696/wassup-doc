@@ -3,6 +3,10 @@ import crypto from "node:crypto";
 
 const token=value=>crypto.createHash("sha256").update(String(value||"")).digest("hex").slice(0,24);
 
+export function nativeMediaReadPath(file,{platform=process.platform}={}){
+  const value=String(file||"");if(platform!=="win32")return value;const absolute=path.win32.resolve(value);return absolute.length>=240?path.win32.toNamespacedPath(absolute):value;
+}
+
 // Cache path tokens are locators only. The JSON metadata stores and revalidates every full
 // batch/source/content hash before reuse, so shortening a pathname never shortens trust identity.
 export function mediaObjectCachePaths({root,batchHash,sourceKey,episode=null,mediaSha256="",artifactType="",ext=".bin",pid=process.pid,nonce="pending"}){

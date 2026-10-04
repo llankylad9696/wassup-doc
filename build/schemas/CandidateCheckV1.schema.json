@@ -17,6 +17,7 @@
     "geminiObservationRef": {"type": ["object", "null"], "additionalProperties": false, "required": ["kind", "sha256", "source"], "properties": {"kind": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}, "source": {"type": "string", "minLength": 1}}},
     "geminiStatus": {"enum": ["OBSERVED", "UNKNOWN"]},
     "opusAdjudicationReceipt": {"type": ["object", "null"]},
+    "checkedPair": {"type": ["object", "null"]},
     "decision": {"enum": ["REJECT", "ELIGIBLE_FOR_EDITORIAL_REVIEW"]}
   },
   "$defs": {

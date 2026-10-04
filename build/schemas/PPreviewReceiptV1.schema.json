@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PPreviewReceiptV1.schema.json",
+  "title": "PPreviewReceiptV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sourceContentSha256", "previewSha256", "recipe", "measurement", "temporalWindowMs", "relativePath"],
+  "properties": {
+    "schemaVersion": {"const": "PPreviewReceiptV1"},
+    "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "previewSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "recipe": {"type": "object"},
+    "measurement": {"type": "object"},
+    "temporalWindowMs": {"type": "object", "additionalProperties": false, "required": ["start", "end"], "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1}}},
+    "relativePath": {"type": "string", "minLength": 1}
+  }
+}

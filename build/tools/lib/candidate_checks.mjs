@@ -4,6 +4,7 @@ import {fileURLToPath} from "node:url";
 import {sha256} from "./provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
+import {validatePCheckedPair} from "./p_candidate_evidence.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -155,4 +156,4 @@ export function buildUncertaintyLedger(input = {}) {
   return ledger;
 }
 
-export function validateCandidateCheck(value) { return validateJsonSchema(value, CHECK_SCHEMA); }
+export function validateCandidateCheck(value) { const errors=validateJsonSchema(value,CHECK_SCHEMA);if(value?.checkedPair){const pair=validatePCheckedPair(value.checkedPair);if(!pair.ok)errors.push(...pair.errors.map(error=>`checkedPair: ${error}`));if(value.checkedPair.candidateId!==value.candidateId||value.checkedPair.requirementId!==value.requirementId)errors.push("checkedPair identity differs from CandidateCheckV1");}return errors; }

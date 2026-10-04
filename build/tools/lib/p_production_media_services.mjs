@@ -17,7 +17,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(!candidate||!candidate.candidateId||!runId||runId!==context.runId)throw fail("MISSING_FIELD","candidate and current run identity are required");
   const mediaKind=kindOf(candidate.mediaType);
   if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
-  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri)throw fail("UNKNOWN_RIGHTS","candidate requires known rights evidence before materialization");
+  const expiry=candidate.rights?.expiresAt||candidate.rights?.expiryDate||candidate.rights?.validUntil;
+  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!new Set(["public-domain","cc0","cc-by","cc-by-sa","free-to-use","no-known-restrictions","pd-usgov"]).has(String(candidate.rights?.license||"").toLowerCase())||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS","candidate requires current supported rights evidence before materialization");
   const suppliedRights=rightsReceipt?.rights||rightsReceipt;
   if(!suppliedRights||["status","license","statement","evidenceUri"].some(key=>suppliedRights[key]!==candidate.rights[key]))throw fail("STALE_CHECKPOINT","materialization rights receipt does not match the normalized candidate");
   const root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",runId);
@@ -27,14 +28,17 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const ownedPath=candidate.providerId==="owned-library"?candidate.providerItemId:candidate.provenance?.ownedPath||null;
   const recipe={providerId:candidate.providerId,providerItemId:candidate.providerItemId,sourceUrl:candidate.directUrl||null,ownedPath,contractHash:candidate.provenance?.contractHash||null};
   const extension=path.extname(ownedPath||candidate.directUrl||"").replace(/[^.a-z0-9]/gi,"").slice(0,12)||({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
-  const file=path.join(workspace,`${sha(`${candidate.candidateId}\0${candidate.contentHash||sha(candidate)}`).slice(0,40)}${extension}`);
+  const sourceObjectKey=sha(`${candidate.providerId}\0${candidate.providerItemId}\0${candidate.contentHash||sha(candidate)}`);
+  const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${extension}`);
   let bytes=null;
-  if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
+  if(fs.existsSync(file))bytes=fs.readFileSync(file);
+  else if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
   else if(typeof ownedPath==="string"){
     const rootsDoc=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_library_roots.json"),"utf8"));
     const declared=rootsDoc.roots.map(row=>path.resolve(root,row.path));
     const source=path.resolve(root,ownedPath);
     if(!declared.some(base=>source===base||source.startsWith(`${base}${path.sep}`))||!fs.existsSync(source)||!fs.lstatSync(source).isFile()||fs.lstatSync(source).isSymbolicLink())throw fail("TECHNICAL_REJECT","owned candidate is outside a declared media root");
+    for(let parent=path.dirname(source);parent.startsWith(root);parent=path.dirname(parent)){if(fs.lstatSync(parent).isSymbolicLink())throw fail("TECHNICAL_REJECT","owned candidate path contains a reparse point");if(parent===root)break;}
     bytes=fs.readFileSync(source);
   } else if(typeof context.services?.downloadProviderCandidate==="function")bytes=await context.services.downloadProviderCandidate({candidate,recipe,expectedMediaKind});
   else {
@@ -62,33 +66,37 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
 
 export function createProductionMediaServices({context}={}){
   if(!context?.root||!context.episode||!context.runId)throw new TypeError("production media services require the current P stage context");
+  const frozenContext=Object.freeze({...context,services:undefined});
+  const raw=Object.freeze({...context.services});
+  const routeContext=Object.freeze({...context,services:raw});
   return {
-    materializeCandidate:args=>materialize({context,...args}),
+    materializeCandidate:args=>materialize({context:routeContext,...args,runId:args?.runId||frozenContext.runId,expectedMediaKind:args?.expectedMediaKind||kindOf(args?.candidate?.mediaType)}),
     async p05Relevance({candidate,requirement,rubric}={}){
-      const invoke=context.services?.p05Relevance;
+      const invoke=raw.p05RelevanceTransport||raw.p05Relevance;
       if(!rubric||!Number.isFinite(Number(rubric.minimumScore))||!Number.isFinite(Number(rubric.minimumCoverage)))return {status:"UNKNOWN",reason:"approved profile has no canonical frozen P05 relevance rubric"};
       const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric)};
       const userText=JSON.stringify(canonical(evidence));
       let response;
-      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-relevance",{episode:context.episode,requestId:`p05-${evidence.candidateHash.slice(0,20)}`,systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, and warning. Do not accept or select media.",userText,jsonMode:true,maxOutputTokens:1500,reasoningEffort:"medium"});}}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}`};}
+      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context:routeContext});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-relevance",{episode:context.episode,requestId:`p05-${evidence.candidateHash.slice(0,20)}`,systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms. Do not accept or select media.",userText,jsonMode:true,maxOutputTokens:1500,reasoningEffort:"medium"});}}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}`,cause:error.code||"TRANSPORT_FAILURE"};}
       const author=response?.authoredBy||{};
       let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
       if(author.provider!=="agent-space"||author.model!=="gpt-6-luna"||!author.requestId||response?.routeProvenance?.routeId!=="agent-space/gpt-6-luna"||
          value?.candidateHash!==evidence.candidateHash||value?.requirementHash!==evidence.requirementHash||
          !Number.isFinite(value?.score)||!Number.isFinite(value?.coverage)||!Array.isArray(value?.matchedTerms))return {status:"UNKNOWN",reason:"Luna response envelope is unauthenticated or does not bind frozen candidate and requirement evidence"};
-      return {status:"VALUE",value:{score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:author,requestId:author.requestId};
+      return {status:"VALUE",value:{queryTerms:Array.isArray(value.queryTerms)?value.queryTerms:(candidate.relevance?.queryTerms||[]),score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:author,requestId:author.requestId,routeVersion:response.routeProvenance.routeId};
     },
     async p05Adjudicate({candidate,requirement,evidence}={}){
-      const invoke=context.services?.p05Adjudicate;
+      const invoke=raw.p05AdjudicateTransport||raw.p05Adjudicate;
       const input={candidateHash:sha(candidate),requirementHash:sha(requirement),evidence};
-      let response;try{if(typeof invoke==="function")response=await invoke({task:"p05-adjudicate",userText:JSON.stringify(canonical(input)),...input,context});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-adjudicate",{episode:context.episode,requestId:`p05-adjudicate-${input.candidateHash.slice(0,16)}`,systemText:"Resolve only the supplied ambiguous relevance evidence. Return strict JSON with candidateHash, requirementHash, and verdict (RELEVANT, IRRELEVANT, or UNRESOLVED). Do not select media.",userText:JSON.stringify(canonical(input)),jsonMode:true,maxOutputTokens:2500,reasoningEffort:"high"});}}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication route unavailable: ${error.code||"provider-error"}`};}
+       let response;try{if(typeof invoke==="function")response=await invoke({task:"p05-adjudicate",userText:JSON.stringify(canonical(input)),...input,context:routeContext});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-adjudicate",{episode:context.episode,requestId:`p05-adjudicate-${input.candidateHash.slice(0,16)}`,systemText:"Resolve only the supplied ambiguous relevance evidence. Return strict JSON with candidateHash, requirementHash, and verdict (RELEVANT, IRRELEVANT, or UNRESOLVED). Do not select media.",userText:JSON.stringify(canonical(input)),jsonMode:true,maxOutputTokens:2500,reasoningEffort:"high"});}}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication route unavailable: ${error.code||"provider-error"}`,cause:error.code||"TRANSPORT_FAILURE"};}
       const author=response?.authoredBy||{};
       let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
       if(author.provider!=="claude-local"||author.model!=="claude-opus-5-5"||!author.requestId||response?.routeProvenance?.routeId!=="claude-local/claude-opus-5-5"||value?.candidateHash!==input.candidateHash||value?.requirementHash!==input.requirementHash||!new Set(["RELEVANT","IRRELEVANT","UNRESOLVED"]).has(value?.verdict))return {status:"UNKNOWN",reason:"Opus adjudication envelope is unauthenticated or stale"};
       return {status:"VALUE",value:value.verdict,authoredBy:author,requestId:author.requestId};
     },
     async p06GapRecovery({context:requestContext,gaps,frontierHash,semanticRounds}={}){
-      if(typeof context.services?.p06GapRecovery==="function")return context.services.p06GapRecovery({context:requestContext||context,gaps,frontierHash,semanticRounds});
+      const invoke=raw.p06GapRecoveryTransport||raw.p06GapRecovery;
+      if(typeof invoke==="function")return invoke({context:requestContext||routeContext,gaps,frontierHash,semanticRounds});
       return (gaps||[]).map(()=>({disposition:"DEFERRED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"AUTH_UNAVAILABLE",action:"DEFER",message:"registered P04/P05 recovery route is unavailable",retryable:true}}));
     },
   };

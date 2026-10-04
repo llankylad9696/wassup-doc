@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PCheckedPairV1.schema.json",
+  "title": "PCheckedPairV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateId", "requirementId", "source", "sourceHash", "contentHash", "requirementHash", "technical", "preview", "score", "check", "checkContext", "observation", "adjudicationReceipt", "versions", "candidateHash"],
+  "properties": {
+    "schemaVersion": {"const": "PCheckedPairV1"},
+    "candidateId": {"type": "string", "minLength": 1},
+    "requirementId": {"type": "string", "minLength": 1},
+    "source": {"type": "object"},
+    "sourceHash": {"$ref": "#/$defs/hash"},
+    "contentHash": {"$ref": "#/$defs/hash"},
+    "requirementHash": {"$ref": "#/$defs/hash"},
+    "technical": {"type": ["object", "null"]},
+    "preview": {"$ref": "#/$defs/preview"},
+    "score": {"type": ["object", "null"]},
+    "check": {"type": "object"},
+    "checkContext": {"type": ["object", "null"]},
+    "observation": {"type": ["object", "null"]},
+    "adjudicationReceipt": {"type": ["object", "null"]},
+    "versions": {"type": "object", "additionalProperties": false, "required": ["rubric", "prompt", "model", "route"], "properties": {"rubric": {"type": ["string", "null"]}, "prompt": {"type": ["string", "null"]}, "model": {"type": ["string", "null"]}, "route": {"type": ["string", "null"]}}},
+    "candidateHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "preview": {"type": ["object", "null"], "additionalProperties": false, "required": ["schemaVersion", "sourceContentSha256", "previewSha256", "recipe", "measurement", "temporalWindowMs", "relativePath"], "properties": {"schemaVersion": {"const": "PPreviewReceiptV1"}, "sourceContentSha256": {"$ref": "#/$defs/hash"}, "previewSha256": {"$ref": "#/$defs/hash"}, "recipe": {"type": "object"}, "measurement": {"type": "object"}, "temporalWindowMs": {"type": "object", "additionalProperties": false, "required": ["start", "end"], "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1}}}, "relativePath": {"type": "string", "minLength": 1}}}
+  }
+}

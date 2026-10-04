@@ -5,7 +5,8 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS13S15CandidateChecks} from "./lib/p_media_adapters.mjs";
 import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
 
-const sha=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
 function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
 export async function produceP05(context){
@@ -19,11 +20,8 @@ export async function produceP05(context){
   for(const pair of pairs.values()){
     if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
     const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot});
-    if(reviewed.materialization?.status==="INVALID")throw Object.assign(new Error(reviewed.materialization.reason||"candidate source materialization is invalid"),{code:"TECHNICAL_REJECT"});
     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
-    if(reviewed.materialization?.status==="UNKNOWN"&&reviewed.check.checks.some(row=>row.status==="UNKNOWN"&&row.type==="technical"))throw Object.assign(new Error(reviewed.materialization.reason||"candidate bytes are unavailable for bounded technical checks"),{code:"AUTH_UNAVAILABLE"});
-    checks.push(reviewed.check);if(reviewed.checkedCandidate){const measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId))contexts.push(reviewed.checkContext);
-    if(reviewed.check.checks.some(row=>row.status==="UNKNOWN"&&row.type==="technical"))throw Object.assign(new Error("candidate bytes are missing for bounded technical checks"),{code:"AUTH_UNAVAILABLE"});
+    let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);
   }
   const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});

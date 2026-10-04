@@ -1,0 +1,50 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const hash=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
+const fail=(message,code="STALE_CHECKPOINT")=>Object.assign(new Error(message),{code});
+const sourceView=candidate=>({candidateId:candidate?.candidateId,providerId:candidate?.providerId,providerItemId:candidate?.providerItemId,mediaType:candidate?.mediaType,sourceUrl:candidate?.sourceUrl||null,directUrl:candidate?.directUrl||null,rights:candidate?.rights,contentHash:candidate?.contentHash,requestHash:candidate?.requestHash,fieldStates:candidate?.fieldStates,provenance:candidate?.provenance});
+
+export function buildPCheckedPair({candidate,requirement,check,checkContext,materialization=null,observation=null,adjudicationReceipt=null,routeVersion=null,rubricVersion=null,promptVersion=null,modelVersion=null}={}){
+  if(!candidate?.candidateId||!requirement?.opportunityId||!check||check.candidateId!==candidate.candidateId||check.requirementId!==requirement.opportunityId)throw fail("checked pair must bind one current candidate and requirement","MISSING_FIELD");
+  const source=sourceView(candidate), sourceHash=hash(source), requirementHash=hash(requirement), contextHash=hash(checkContext||null);
+  const technical=materialization?.probe||check.checks?.find(row=>row.type==="technical")?.evidenceRef||null;
+  const pairView={sourceHash,contentHash:candidate.contentHash,requirementHash,technicalHash:hash(technical),previewHash:materialization?.preview?.previewSha256||null,score:candidate.relevance||null,contextHash,rubricVersion,promptVersion,modelVersion,routeVersion,observationHash:observation?hash(observation):null,adjudicationHash:adjudicationReceipt?hash(adjudicationReceipt):null};
+  const value={schemaVersion:"PCheckedPairV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,source,sourceHash,contentHash:candidate.contentHash,requirementHash,technical,preview:materialization?.preview||null,score:candidate.relevance||null,check:structuredClone(check),checkContext:structuredClone(checkContext)||null,observation:observation?structuredClone(observation):null,adjudicationReceipt:adjudicationReceipt?structuredClone(adjudicationReceipt):null,versions:{rubric:rubricVersion,prompt:promptVersion,model:modelVersion,route:routeVersion},candidateHash:hash(pairView)};
+  const errors=validatePCheckedPair(value);if(!errors.ok)throw fail(`PCheckedPairV1 is invalid: ${errors.errors.join("; ")}`,"SCHEMA_MISMATCH");return value;
+}
+
+export function validatePCheckedPair(value){
+  const errors=[];if(!value||value.schemaVersion!=="PCheckedPairV1")errors.push("schemaVersion must be PCheckedPairV1");
+  for(const key of ["sourceHash","contentHash","requirementHash","candidateHash"])if(!/^[a-f0-9]{64}$/.test(String(value?.[key]||"")))errors.push(`${key} must be a SHA-256 hash`);
+  if(value?.sourceHash&&value.sourceHash!==hash(value.source))errors.push("source identity hash is stale");
+  if(!value?.candidateId||value?.source?.candidateId!==value?.candidateId)errors.push("source identity must bind candidateId");
+  if(value?.source?.contentHash!==value?.contentHash)errors.push("source content hash differs from immutable content identity");
+  if(value?.checkContext?.requirement&&hash(value.checkContext.requirement)!==value.requirementHash)errors.push("requirement hash differs from pair context");
+  if(!value?.requirementId||!value?.checkContext||!value?.check)errors.push("requirement, check, and pair-specific checkContext are required");
+  if(value?.check?.candidateId!==value?.candidateId||value?.check?.requirementId!==value?.requirementId)errors.push("check does not bind this pair");
+  if(value?.preview&&(!/^[a-f0-9]{64}$/.test(String(value.preview.previewSha256||""))||value.preview.originalContentSha256===value.preview.previewSha256))errors.push("preview must bind a distinct measured derivative hash");
+  if(!errors.length){const view={sourceHash:value.sourceHash,contentHash:value.contentHash,requirementHash:value.requirementHash,technicalHash:hash(value.technical),previewHash:value.preview?.previewSha256||null,score:value.score||null,contextHash:hash(value.checkContext),rubricVersion:value.versions?.rubric??null,promptVersion:value.versions?.prompt??null,modelVersion:value.versions?.model??null,routeVersion:value.versions?.route??null,observationHash:value.observation?hash(value.observation):null,adjudicationHash:value.adjudicationReceipt?hash(value.adjudicationReceipt):null};if(hash(view)!==value.candidateHash)errors.push("canonical checked-pair hash is stale");}
+  return {ok:errors.length===0,errors};
+}
+
+export function resolvePCheckedCandidate({candidate,requirement,check,checkContext,materialization}={}){
+  const pair=buildPCheckedPair({candidate,requirement,check,checkContext,materialization,observation:materialization?.observation||null,adjudicationReceipt:check?.opusAdjudicationReceipt||null,routeVersion:checkContext?.routeVersion||null,rubricVersion:checkContext?.rubricVersion||null,promptVersion:checkContext?.promptVersion||null,modelVersion:checkContext?.modelVersion||null});
+  return {candidate,requirement,check,checkContext,materialization:materialization||null,pair,candidateHash:pair.candidateHash};
+}
+
+/** Create a measured preview derivative inside the declared transient run root. */
+export async function buildPPreview({file,root,episode,runId,window,recipe,measure}={}){
+  if(!file||!root||!/^EP\d{3}$/.test(String(episode||""))||!runId||!window||!Number.isFinite(window.startMs)||!Number.isFinite(window.endMs)||window.startMs<0||window.endMs<=window.startMs||window.endMs-window.startMs>30000)throw fail("bounded preview request is malformed","MISSING_FIELD");
+  const base=path.resolve(root,"videos",episode,"_work",runId);fs.mkdirSync(base,{recursive:true});const realBase=fs.realpathSync(base);if(realBase!==base)throw fail("preview root contains a reparse point","TECHNICAL_REJECT");
+  const sourceHash=await fileHash(file);const previewPath=path.join(base,`preview-${sourceHash.slice(0,20)}-${window.startMs}-${window.endMs}.mp4`);
+  if(!fs.existsSync(previewPath)){
+    if(typeof measure?.extract!=="function")throw fail("bounded preview extractor is unavailable","AUTH_UNAVAILABLE");
+    await measure.extract({input:file,output:previewPath,startMs:window.startMs,endMs:window.endMs,recipe});
+  }
+  const previewHash=await fileHash(previewPath);const measurement=typeof measure?.probe==="function"?await measure.probe(previewPath):null;if(!measurement||measurement.status!=="PASS")throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
+  return {schemaVersion:"PPreviewReceiptV1",sourceContentSha256:sourceHash,previewSha256:previewHash,recipe:recipe||{},measurement,temporalWindowMs:{start:window.startMs,end:window.endMs},relativePath:path.relative(root,previewPath).replaceAll("\\","/")};
+}
+async function fileHash(file){return await new Promise((resolve,reject)=>{const digest=crypto.createHash("sha256"),stream=fs.createReadStream(file);stream.on("data",chunk=>digest.update(chunk));stream.on("error",reject);stream.on("end",()=>resolve(digest.digest("hex")));});}

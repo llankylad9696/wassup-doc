@@ -49,8 +49,9 @@ function checkIndex(checks, checkContexts) {
     if (!object(row) || !row.requirement || !id(row.requirement.opportunityId)) throw new TypeError("checkContexts must bind each original P03 requirement");
     const built = buildCandidateCheckContext(row);
     if (built.contextHash !== row.contextHash) throw new TypeError("stale rubric/check context hash");
-    if (contexts.has(row.requirement.opportunityId)) throw new TypeError("check context opportunity IDs must be unique");
-    contexts.set(row.requirement.opportunityId, built);
+    const contextKey=row.requirement.opportunityId+"\0"+row.contextHash;
+    if (contexts.has(contextKey)) throw new TypeError("check context pair identities must be unique");
+    contexts.set(contextKey, built);
   }
   const indexed = new Map();
   for (const check of checks) {
@@ -59,7 +60,7 @@ function checkIndex(checks, checkContexts) {
     const rows = new Map(check.checks.map(row => [row.type, row.status]));
     if (indexed.has(key)) indexed.set(key, null);
     else {
-      const context = contexts.get(check.requirementId);
+      const context = contexts.get(check.requirementId+"\0"+check.checkContextHash);
       const contextMatches = context && context.contextHash === check.checkContextHash && hash(context.requirement) === check.requirementHash;
       const adjudication = rows.get("adjudication");
       const validAdjudication = adjudication === "PASS" || adjudication === "NOT_APPLICABLE" && check.checks.find(row => row.type === "adjudication")?.reason === "no ambiguity requires editorial adjudication";
@@ -117,7 +118,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     for (const candidateId of sorted(candidates.filter(object).map(row => row.candidateId).filter(id))) {
       const candidate = byCandidate.get(candidateId);
       const evidence = checkByPair.get(candidateId + "\0" + opportunity.opportunityId);
-      if (!candidate || !evidence || evidence.candidateHash !== hash(candidate) || evidence.requirementHash !== hash(opportunity)) continue;
+      if (!candidate || !evidence || evidence.candidateHash !== hash(candidate) || evidence.requirementHash !== hash(opportunity) || evidence.checkedPair&&(evidence.checkedPair.contentHash!==candidate.contentHash||evidence.checkedPair.requirementHash!==hash(opportunity)||evidence.checkedPair.sourceHash!==hash(evidence.checkedPair.source))) continue;
       const capCheck = evidence.checks.find(row => row.type === "capability");
       const checkedTreatments = capCheck?.evidenceRef?.sha256 ? treatments : [];
       const applicableTreatments = checkedTreatments.filter(treatmentId => {
