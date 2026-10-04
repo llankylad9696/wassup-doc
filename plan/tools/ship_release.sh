@@ -175,7 +175,8 @@ else
   say "adopt FAILED (exit $adopt_status)"
   exit 1
 fi
-git -C "$channel" add -f build/gate_manifest.json
+# The manifest references its validation evidence by hash; an uncommitted evidence file failed the next preflight.
+git -C "$channel" add -f build/gate_manifest.json build/gate_evidence
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"
 if [ -n "$invalidate_s12_reason" ]; then
