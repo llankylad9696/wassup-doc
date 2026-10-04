@@ -259,13 +259,16 @@ export function cameraPoseForProgress({ variant = "turntable", progress = 0, rad
 export function computeScaleLayout({ projectedBounds, width, height, widgetWidth, labelHeight, objectHeightMeters, referenceHeightMeters }) {
   if (!projectedBounds || ![width, height, widgetWidth, labelHeight, objectHeightMeters, referenceHeightMeters].every(finite)
     || width <= 0 || height <= 0 || widgetWidth <= 0 || labelHeight <= 0 || objectHeightMeters <= 0 || referenceHeightMeters <= 0
-    || ![projectedBounds.left, projectedBounds.right, projectedBounds.top, projectedBounds.bottom].every(finite)) return null;
+    || ![projectedBounds.left, projectedBounds.right, projectedBounds.top, projectedBounds.bottom].every(finite)
+    || projectedBounds.right <= projectedBounds.left || projectedBounds.bottom <= projectedBounds.top) return null;
   const safeInsetX = width * 0.05;
   const safeInsetY = height * 0.05;
-  const clearance = 48.02 * width / 1920;
-  const rightX = projectedBounds.right + clearance;
-  const leftX = projectedBounds.left - clearance - widgetWidth;
-  const x = rightX + widgetWidth <= width - safeInsetX ? rightX : leftX >= safeInsetX ? leftX : null;
+  const clearance = 48.02 * width / 1920 + 2;
+  const shadow = 2;
+  const effectiveWidth = Math.max(widgetWidth, 88);
+  const rightX = projectedBounds.right + clearance + shadow;
+  const leftX = projectedBounds.left - clearance - shadow - effectiveWidth;
+  const x = rightX + effectiveWidth <= width - safeInsetX ? rightX : leftX >= safeInsetX ? leftX : null;
   if (x === null || projectedBounds.bottom > height - safeInsetY) return null;
   const baselineY = projectedBounds.bottom;
   const labelGap = 8 * height / 1080;
@@ -276,9 +279,20 @@ export function computeScaleLayout({ projectedBounds, width, height, widgetWidth
   const referenceBarHeight = referenceHeightMeters * unitScale;
   return {
     x, top: baselineY - labelHeight - labelGap - Math.max(objectBarHeight, referenceBarHeight),
-    width: widgetWidth, height: labelHeight + labelGap + Math.max(objectBarHeight, referenceBarHeight),
-    baselineY, objectBarHeight, referenceBarHeight, clearance,
+    width: effectiveWidth, height: labelHeight + labelGap + Math.max(objectBarHeight, referenceBarHeight),
+    baselineY, objectBarHeight, referenceBarHeight, clearance, labelGap,
+    barsTop: labelHeight + labelGap,
+    bounds: { left: x - shadow, top: baselineY - labelHeight - labelGap - Math.max(objectBarHeight, referenceBarHeight) - shadow, right: x + effectiveWidth + shadow, bottom: baselineY + shadow },
   };
+}
+
+export function projectStageBoundsToRoot({ projectedBounds, canvasWidth, canvasHeight, stageRect, rootRect, rootWidth, rootHeight }) {
+  const numbers = [canvasWidth, canvasHeight, rootWidth, rootHeight, stageRect?.left, stageRect?.top, stageRect?.width, stageRect?.height, rootRect?.left, rootRect?.top, rootRect?.width, rootRect?.height, projectedBounds?.left, projectedBounds?.right, projectedBounds?.top, projectedBounds?.bottom];
+  if (!numbers.every(Number.isFinite) || numbers.some((n, i) => i < 4 && n <= 0) || stageRect.width <= 0 || stageRect.height <= 0 || rootRect.width <= 0 || rootRect.height <= 0) throw new Error("MODEL3D_SCALE_LAYOUT_UNSAFE: invalid projected coordinate conversion");
+  const sx = rootWidth / rootRect.width, sy = rootHeight / rootRect.height;
+  const x = (v) => ((stageRect.left + v / canvasWidth * stageRect.width) - rootRect.left) * sx;
+  const y = (v) => ((stageRect.top + v / canvasHeight * stageRect.height) - rootRect.top) * sy;
+  return { left: x(projectedBounds.left), right: x(projectedBounds.right), top: y(projectedBounds.top), bottom: y(projectedBounds.bottom) };
 }
 
 function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background }) {
@@ -304,6 +318,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const cameraForProgress = ${cameraPoseForProgress.toString()};
 const computeScaleLayout = ${computeScaleLayout.toString()};
+const projectStageBoundsToRoot = ${projectStageBoundsToRoot.toString()};
 const root = document.querySelector('.tr-object-3d[data-beat="${esc(id)}"]');
 const canvas = root?.querySelector('[data-object3d-canvas]');
 const loading = root?.querySelector('[data-object3d-loading]');
@@ -449,30 +464,27 @@ if (root && canvas && stage) {
     }
     const rootRect = root.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
-    const projectedScaleX = stageRect.width / CONFIG.canvas.width;
-    const projectedScaleY = stageRect.height / CONFIG.canvas.height;
-    const projectedBounds = {
-      left: stageRect.left - rootRect.left + Math.min(...projected.map((point) => point.x)) * projectedScaleX,
-      right: stageRect.left - rootRect.left + Math.max(...projected.map((point) => point.x)) * projectedScaleX,
-      top: stageRect.top - rootRect.top + Math.min(...projected.map((point) => point.y)) * projectedScaleY,
-      bottom: stageRect.top - rootRect.top + Math.max(...projected.map((point) => point.y)) * projectedScaleY,
-    };
+    const projectedBounds = projectStageBoundsToRoot({ projectedBounds: { left: Math.min(...projected.map((point) => point.x)), right: Math.max(...projected.map((point) => point.x)), top: Math.min(...projected.map((point) => point.y)), bottom: Math.max(...projected.map((point) => point.y)) }, canvasWidth: CONFIG.canvas.width, canvasHeight: CONFIG.canvas.height, stageRect, rootRect, rootWidth: root.clientWidth, rootHeight: root.clientHeight });
     const labelHeight = labels.offsetHeight;
     const widgetWidth = labels.offsetWidth;
     const layout = computeScaleLayout({ projectedBounds, width: root.clientWidth, height: root.clientHeight, widgetWidth, labelHeight,
       objectHeightMeters: Number(CONFIG.params.modelDimensions.heightMeters), referenceHeightMeters: Number(CONFIG.params.referenceHeightMeters) });
     if (!layout) {
-      indicator.hidden = true;
       root.dataset.object3dError = 'MODEL3D_SCALE_LAYOUT_UNSAFE';
-      return;
+      throw new Error('MODEL3D_SCALE_LAYOUT_UNSAFE');
     }
     indicator.hidden = false;
+    delete root.dataset.object3dError;
     indicator.style.left = layout.x.toFixed(2) + 'px';
     indicator.style.top = layout.top.toFixed(2) + 'px';
     indicator.style.width = layout.width.toFixed(2) + 'px';
     indicator.style.height = layout.height.toFixed(2) + 'px';
     objectBar.style.height = layout.objectBarHeight.toFixed(2) + 'px';
     referenceBar.style.height = layout.referenceBarHeight.toFixed(2) + 'px';
+    const bars = indicator.querySelector('.object3d-scale-bars');
+    if (bars) { bars.style.top = layout.barsTop.toFixed(2) + 'px'; bars.style.bottom = '0px'; }
+    objectBar.style.left = '50px'; objectBar.style.width = '32px'; objectBar.style.position = 'absolute'; objectBar.style.bottom = '0px';
+    referenceBar.style.left = '6px'; referenceBar.style.width = '32px'; referenceBar.style.position = 'absolute'; referenceBar.style.bottom = '0px';
     indicator.dataset.projectedLeft = projectedBounds.left.toFixed(2);
     indicator.dataset.projectedRight = projectedBounds.right.toFixed(2);
     indicator.dataset.projectedBase = layout.baselineY.toFixed(2);
@@ -530,7 +542,14 @@ if (root && canvas && stage) {
         root.dataset.object3dTriangles = String(stats.triangles);
         root.dataset.object3dTextureMax = String(stats.maxTextureDimension);
         if (loading) loading.setAttribute('aria-hidden', 'true');
-        renderAt(window.__hfThreeTime || CONFIG.beatStart);
+        try { renderAt(window.__hfThreeTime || CONFIG.beatStart); }
+        catch (fallbackError) {
+          const code = String(fallbackError?.code || fallbackError?.message || 'MODEL3D_RENDER_FAILED');
+          root.dataset.object3dError = code;
+          if (errorNode) { errorNode.textContent = code; errorNode.hidden = false; }
+          reject(fallbackError);
+          return;
+        }
         resolve({ ...stats, fallback: 'procedural' });
         return;
       }
@@ -616,7 +635,7 @@ ${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;paddi
 ${cssSelector} .object3d-scale{position:absolute;z-index:3;box-sizing:border-box;pointer-events:none;}
 ${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.1;}
 ${cssSelector} .object3d-scale-label{display:block;}
-${cssSelector} .object3d-scale-bars{position:absolute;left:0;right:0;bottom:0;height:0;display:flex;align-items:flex-end;gap:12px;padding:0 6px;box-sizing:border-box;}
+${cssSelector} .object3d-scale-bars{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;}
 ${cssSelector} .object3d-scale-bar{display:block;width:32px;min-height:1px;background:${palette.accent2};border-radius:4px 4px 0 0;box-shadow:0 0 0 2px ${palette.background};}
 ${cssSelector} .object3d-scale-bar-reference{opacity:.72;}
 ${cssSelector} .object3d-scale-bar-object{opacity:1;}

@@ -399,9 +399,9 @@ function renderTimeline(params, look, canvas, beat, id) {
     const yearLabel = text(row.yearLabel || row.dateLabel || row.displayDate || row.year);
     return `<g id="${id}-event-${index}" class="diagram-item" data-diagram-event="${index}" data-year="${year}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="13" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 12 : labelY - 36).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 24 : labelY + 29).toFixed(3)}" text-anchor="middle">${esc(yearLabel)}</text></g>`;
   }).join("");
-  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-timeline-viewport"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>${tickMarkup}${eventMarkup}</g>${svgEnd()}`;
+  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-timeline-viewport"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/><rect id="${id}-timeline-progress" x="${x0}" y="${y - 8}" width="0" height="16" rx="8" fill="${colors.accent2}"/>${tickMarkup}${eventMarkup}</g>${svgEnd()}`;
   const selectors = rows.map((_, index) => `#${id}-event-${index}`);
-  return { svg, selectors, assets: [], qa: rows.flatMap((row, index) => [readLabel(row), text(row.yearLabel || row.dateLabel || row.displayDate || row.year)]) };
+  return { svg, selectors, progress: { name: "timeline-progress", attribute: "width", to: x1 - x0 }, assets: [], qa: rows.flatMap((row, index) => [readLabel(row), text(row.yearLabel || row.dateLabel || row.displayDate || row.year)]) };
 }
 
 export function render({ params, look = {}, media = null, beat = {}, canvas = {} } = {}) {

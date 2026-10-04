@@ -32,13 +32,6 @@ function angularDistance(a, b) {
   return 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(Math.max(0, 1 - haversine)));
 }
 
-function addNormalRouteLabelCandidates(timeline) {
-  const anchor = "candidates=[];for(let gap=34;gap<=202;gap+=24)";
-  const withNormals = "candidates=[];const nearest=line.reduce((best,point,index)=>{const distance=Math.hypot(point[0]-anchor.x,point[1]-anchor.y);return distance<best.distance?{index,distance}:best;},{index:0,distance:Infinity}).index,before=line[Math.max(0,nearest-1)]||line[nearest],after=line[Math.min(line.length-1,nearest+1)]||line[nearest],dx=after[0]-before[0],dy=after[1]-before[1],length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;for(let normalGap=34;normalGap<=202;normalGap+=24){for(const sign of [1,-1]){const centerX=anchor.x+nx*normalGap*sign,centerY=anchor.y+ny*normalGap*sign,rect={left:centerX-boxWidth/2,top:centerY-boxHeight/2,right:centerX+boxWidth/2,bottom:centerY+boxHeight/2},key=\"normal:\"+sign+\":\"+normalGap;candidates.push({rect,key});}}for(let gap=34;gap<=202;gap+=24)";
-  if (!timeline.includes(anchor)) throw new Error("map-route runtime is missing its route-label candidate insertion point");
-  return timeline.replace(anchor, withNormals);
-}
-
 export function interpolateRoute(coordinates, progress) {
   const points = coordinates.map((point) => point.map(Number));
   if (points.length === 1) return { coordinate: points[0], segment: 0, prefix: [points[0]] };
@@ -104,16 +97,16 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
   const duration = beatDuration(beat), beatId = text(beat.id) || "beat", key = slug(beatId), rootId = `map-route-${key}`;
   const size = resolvedCanvas(look, canvas), theme = mapTheme(look), selector = `.tr-map-route[data-beat="${cssAttr(beatId)}"]`;
   const labels = [
-    { coordinate: params.coordinates[0], label: params.startLabel, kind: "start" },
-    ...(params.waypoints || []).map((row) => ({ coordinate: params.coordinates[row.index], label: row.label, kind: "waypoint" })),
-    { coordinate: params.coordinates.at(-1), label: params.endLabel, kind: "end" },
+    { coordinate: params.coordinates[0], vertexIndex: 0, label: params.startLabel, kind: "start" },
+    ...(params.waypoints || []).map((row) => ({ coordinate: params.coordinates[row.index], vertexIndex: row.index, label: row.label, kind: "waypoint" })),
+    { coordinate: params.coordinates.at(-1), vertexIndex: params.coordinates.length - 1, label: params.endLabel, kind: "end" },
   ];
   const leaders = `<svg data-role="map-route-label-leaders" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" aria-hidden="true">${labels.map((_, index) => `<line data-role="map-route-label-leader" data-index="${index}" x1="0" y1="0" x2="0" y2="0"/>`).join("")}</svg>`;
-  const body = leaders + labels.map((row, index) => `<div data-role="map-waypoint" data-kind="${row.kind}" data-coordinate="${escapeHtml(JSON.stringify(row.coordinate))}" data-index="${index}">${escapeHtml(row.label)}</div>`).join("");
+  const body = leaders + labels.map((row, index) => `<div data-role="map-waypoint" data-kind="${row.kind}" data-coordinate="${escapeHtml(JSON.stringify(row.coordinate))}" data-route-vertex-index="${row.vertexIndex}" data-index="${index}">${escapeHtml(row.label)}</div>`).join("");
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
   const reveal = Math.min(.42, Math.max(.01, duration * .14), duration * .45);
-  const routeRuntime = addNormalRouteLabelCandidates(mapRuntimeTimeline({ selector, rootId, mode: "route", duration, params, theme }));
-  const timeline = labels.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-waypoint"][data-index="${index}"]`)},{opacity:1,scale:.85},{opacity:1,scale:1,duration:${reveal.toFixed(4)},ease:"power3.out"},t0);`).join("") + routeRuntime;
+  const routeRuntime = mapRuntimeTimeline({ selector, rootId, mode: "route", duration, params, theme });
+  const timeline = labels.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-waypoint"][data-index="${index}"]`)},{opacity:0},{opacity:1,duration:${reveal.toFixed(4)},ease:"power3.out"},t0);`).join("") + routeRuntime;
   return {
     html,
     css: baseMapCss({ selector, theme, width: size.width, height: size.height }),

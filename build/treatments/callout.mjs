@@ -125,6 +125,13 @@ function seededUnit(seed, index) {
   return (value >>> 0) / 4294967296;
 }
 function pointTarget(target, width, height) { return { x: target.x * width, y: target.y * height, w: target.w * width, h: target.h * height }; }
+export function projectCalloutTarget(target, { sourceWidth, sourceHeight, width, height }) {
+  if (![sourceWidth, sourceHeight, width, height, target?.x, target?.y, target?.w, target?.h].every(Number.isFinite) || [sourceWidth, sourceHeight, width, height, target.w, target.h].some(v => v <= 0)) throw new Error("CALLOUT_TARGET_UNSAFE: invalid dimensions or target");
+  const scale = Math.max(width / sourceWidth, height / sourceHeight), offsetX = (width - sourceWidth * scale) / 2, offsetY = (height - sourceHeight * scale) / 2;
+  const left = target.x * sourceWidth * scale + offsetX, top = target.y * sourceHeight * scale + offsetY, right = (target.x + target.w) * sourceWidth * scale + offsetX, bottom = (target.y + target.h) * sourceHeight * scale + offsetY;
+  if (left < 0 || top < 0 || right > width || bottom > height) throw new Error("CALLOUT_TARGET_UNSAFE: target is outside the visible image");
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
 function cameraPose(target, width, height, variant = "") {
   const scale = variant === "arrow" ? 1.04 : clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 1.04, 3.6);
   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
@@ -175,7 +182,7 @@ function shapeMarkup(variant, target, label, beatId, index, width, height, color
   const { x, y, w, h } = target;
   if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   if (variant === "underline") {
-    const lineY = clamp(y + h + Math.min(18, height * 0.018), 0, height), length = Math.max(1, w);
+    const lineY = clamp(y + h, 0, height), length = Math.max(1, w);
     return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   }
   if (variant === "circle") {
@@ -189,7 +196,7 @@ function shapeMarkup(variant, target, label, beatId, index, width, height, color
 }
 function defsMarkup(beatId, colors) {
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
-  return `<defs><marker id="${markerId}" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
+  return `<defs><marker id="${markerId}" markerWidth="12" markerHeight="12" refX="12" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
 }
 
 function timelineFor({ beatId, duration, variant, count, poses, width, height }) {
@@ -201,7 +208,7 @@ function timelineFor({ beatId, duration, variant, count, poses, width, height })
   for (let index = 0; index < count; index += 1) {
     const at = intro + spacing * index, moveDuration = index > 0 ? Math.min(spacing, Math.max(0.01, d * 0.38), Math.max(0, d - at)) : 0, drawAt = Math.min(d - event, at + Math.min(event * 0.16, 0.06)), drawDuration = Math.max(0.005, Math.min(event * 0.84, d - drawAt));
     if (index > 0 && moveDuration > 0) lines.push(`tl.to(trCamera,{scale:${poses[index].scale.toFixed(4)},x:${poses[index].x.toFixed(4)},y:${poses[index].y.toFixed(4)},duration:${moveDuration.toFixed(4)},ease:"expo.inOut"},t0+${at.toFixed(4)});`);
-    lines.push(`const trTarget${index}=trRoot.querySelector('[data-role="callout-target"][data-sequence-index="${index}"]');if(trTarget${index}){tl.fromTo(trTarget${index},{opacity:0,scale:0.96},{opacity:1,scale:1,duration:${Math.max(0.005, Math.min(event * 0.42, d - at)).toFixed(4)},ease:"power3.out"},t0+${at.toFixed(4)});`);
+    lines.push(`const trTarget${index}=trRoot.querySelector('[data-role="callout-target"][data-sequence-index="${index}"]');if(trTarget${index}){tl.fromTo(trTarget${index},{opacity:0},{opacity:1,duration:${Math.max(0.005, Math.min(event * 0.42, d - at)).toFixed(4)},ease:"power3.out"},t0+${at.toFixed(4)});`);
     if (["underline", "circle"].includes(variant)) {
       const stroke = variant === "circle" ? ".callout-circle" : ".callout-underline";
       lines.push(`const trStroke${index}=trTarget${index}.querySelector("${stroke}");if(trStroke${index}){tl.fromTo(trStroke${index},{strokeDashoffset:Number(trStroke${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
@@ -223,7 +230,8 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const variant = text(params.variant).trim().toLowerCase();
   const resolved = resolvedCanvas(look, canvas), colors = lookColors(look), beatId = beatIdFor(beat), duration = beatDuration(beat), asset = mediaAsset(media);
   const entries = [{ target: params.target, label: params.label }, ...(Array.isArray(params.sequence) ? params.sequence.map(sequenceTarget) : [])];
-  const targets = entries.map((entry) => pointTarget(entry.target, resolved.width, resolved.height)), poses = targets.map((target) => cameraPose(target, resolved.width, resolved.height, variant));
+  const sourceWidth = Number(media?.width) > 0 ? Number(media.width) : resolved.width, sourceHeight = Number(media?.height) > 0 ? Number(media.height) : resolved.height;
+  const targets = entries.map((entry) => projectCalloutTarget(entry.target, { sourceWidth, sourceHeight, width: resolved.width, height: resolved.height })), poses = targets.map((target) => cameraPose(target, resolved.width, resolved.height, variant));
   const image = asset ? `<img data-role="media" class="callout-media" src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
   const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, colors)}</g>`).join("");
   const svg = `<svg data-role="overlay" viewBox="0 0 ${resolved.width} ${resolved.height}" preserveAspectRatio="none" aria-hidden="true">${defsMarkup(beatId, colors)}${shapes}</svg>`;

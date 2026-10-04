@@ -258,7 +258,23 @@ async function makeSyntheticImages() {
   const foregroundSvg = `<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><circle cx="610" cy="500" r="170" fill="${colors[0]}" stroke="#F8F4EA" stroke-width="24"/></svg>`;
   await sharp(Buffer.from(foregroundSvg)).png().toFile(foregroundFile);
   rows.foreground = { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) };
+  const calloutFile = path.join(SOURCE_DIR, "synthetic-callout.png");
+  await sharp(Buffer.from(calloutFixtureSvg())).png().toFile(calloutFile);
+  rows.callout = { file: calloutFile, relative: relativeRoot(calloutFile), sha256: sha256(calloutFile), width: 1920, height: 1080 };
   return rows;
+}
+
+export function calloutFixtureSpec() {
+  return { width: 1920, height: 1080, subject: { cx: 680, cy: 500, r: 170, strokeWidth: 24, fill: '#FF3B81' }, target: { x: 498/1920, y: 318/1080, w: 364/1920, h: 364/1080 } };
+}
+
+export function calloutFixtureSvg() {
+  const s = calloutFixtureSpec();
+  return `<svg width="${s.width}" height="${s.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/><circle cx="${s.subject.cx}" cy="${s.subject.cy}" r="${s.subject.r}" fill="${s.subject.fill}" stroke="#F8F4EA" stroke-width="${s.subject.strokeWidth}"/><rect x="1110" y="420" width="590" height="120" rx="24" fill="#071A33" opacity=".92"/><text x="1150" y="495" fill="#F8F4EA" font-size="54" font-family="Arial" font-weight="700">SOURCE DETAIL</text><rect x="6" y="6" width="1908" height="1068" fill="none" stroke="#00FF00" stroke-width="12"/></svg>`;
+}
+
+export function choroplethFixtureCameras() {
+  return { wideCamera: { center: [25,-27], zoom: 4.9, bearing: 0, pitch: 0 }, targetCamera: { center: [25,-27], zoom: 5.0, bearing: 0, pitch: 0 } };
 }
 
 async function makeParallaxPhotoFixture() {
@@ -468,7 +484,8 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
-  for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surround"]) add("callout", variant, { variant, target: { x: .266, y: .306, w: .177, h: .315 }, label: "Named detail" }, imageMedia(1));
+  const calloutSpec = calloutFixtureSpec(), calloutMedia = { file: images.callout.relative, sha256: images.callout.sha256, width: images.callout.width, height: images.callout.height, mediaType: "image" };
+  for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surround"]) add("callout", variant, { variant, target: calloutSpec.target, label: "Named detail" }, calloutMedia);
   for (const [variant, params] of Object.entries(chartFixtures())) add("chart", variant, params);
   const statCases = {
     number: { variant: "number", value: 300000, currency: "USD", locale: "en-US", sourceEvidence: { sourceId: "SYNTH-W279-stat", citation: "Synthetic number fixture; not factual evidence.", sha256: sha256Json({ sourceId: "SYNTH-W279-stat", value: 300000, currency: "USD" }) }, claimId: "SYNTH-W279-claim-stat", durationSec: DURATION, easing: "power3.out", missingDataPolicy: "error" },
@@ -515,7 +532,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
   add("brand-components", "channel-tokens", {}, null, {componentFixture:true});
   add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
   add("map-route", "default", { ...commonMap, title: "Cape Town route", coordinates: [[18.05, -33.99], [18.42, -33.91], [18.92, -33.78]], startLabel: "Atlantic edge", endLabel: "Cape Flats", waypoints: [{ index: 1, label: "City Bowl" }], zoom: 9.1, pitch: 0, bearing: 0 });
-  add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.55, -33.88], zoom: 8.8, bearing: 0, pitch: 0 } });
+  add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", ...choroplethFixtureCameras() });
   add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", coordinateCrs: "OGC:CRS84", geodataBinding: commonMap.geodataBinding, fallbackBehavior: "BLOCK", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 5.2 });
   if (hoover) {
     const inputFile = path.join(ROOT, "build", "fixtures", "maps", "hoover", "fixture_inputs.json");

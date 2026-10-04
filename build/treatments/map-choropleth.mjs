@@ -5,11 +5,26 @@ import {
 } from "./map-common.mjs";
 
 export const TREATMENT_ID = "map-choropleth";
-function regionFillExpression(params, theme, low, high) {
-  const values = params.regions.flatMap((row) => [String(row.id).trim().toLowerCase(), Number(row.value)]);
-  const valueByRegion = ["match", ["downcase", ["to-string", ["coalesce", ["get", params.regionIdProperty], ["id"]]]], ...values, null];
-  if (low === high) return "#E4A11B";
-  return ["case", ["==", ["to-number", valueByRegion, null], null], "rgba(0,0,0,0)", ["interpolate", ["linear"], ["to-number", valueByRegion, null], low, "#007D8A", (low + high) / 2, "#E4A11B", high, "#E64A3B"]];
+function parseColor(color) {
+  const value = String(color).trim(), hex = value.match(/^#([0-9a-f]{6})$/i), rgb = value.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+  if (hex) return [0,2,4].map(i => Number.parseInt(hex[1].slice(i,i+2),16));
+  if (rgb) return rgb.slice(1).map(Number);
+  throw new Error(`map-choropleth: unsupported theme colour ${value}`);
+}
+const linear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const srgb = c => c <= .0031308 ? 12.92*c : 1.055*(c ** (1/2.4))-.055;
+function mixColor(a,b,t) { return `#${parseColor(a).map((v,i)=>Math.round(255*srgb(linear(v/255)*(1-t)+linear(parseColor(b)[i]/255)*t)).toString(16).padStart(2,"0")).join("").toUpperCase()}`; }
+export function regionColorForValue(value, low, high, theme) {
+  if (![value,low,high].every(Number.isFinite) || high < low) throw new Error("map-choropleth: invalid colour domain");
+  for (const stop of [theme?.land, theme?.accent, theme?.accent2]) parseColor(stop);
+  if (high === low) return theme.accent;
+  const middle = (low + high) / 2, v = Math.max(low,Math.min(high,value));
+  return v <= middle ? mixColor(theme.land,theme.accent,(v-low)/(middle-low)) : mixColor(theme.accent,theme.accent2,(v-middle)/(high-middle));
+}
+export function regionFillExpression(params, theme, low, high) {
+  const pairs=[],seen=new Set();
+  for(const row of params.regions){const id=String(row.id).trim().toLowerCase();if(!id||seen.has(id))throw new Error("map-choropleth: duplicate or empty normalized region id");seen.add(id);pairs.push(id,regionColorForValue(Number(row.value),low,high,theme));}
+  return ["match",["downcase",["to-string",["coalesce",["get",params.regionIdProperty],["id"],""]]],...pairs,"rgba(0,0,0,0)"];
 }
 
 export const PARAMS_SCHEMA = {
@@ -62,8 +77,8 @@ export function validateParams(params) {
     params.regions.forEach((row, index) => {
       const id = text(row?.id);
       if (!id) errors.push(`regions[${index}].id is required`);
-      else if (ids.has(id)) errors.push(`regions[${index}].id is duplicated`);
-      ids.add(id);
+      else if (ids.has(id.trim().toLowerCase())) errors.push(`regions[${index}].id is duplicated`);
+      ids.add(id.trim().toLowerCase());
       stringValue(row?.label, `regions[${index}].label`, errors, 80);
       if (typeof row?.value !== "number" || !Number.isFinite(row.value)) errors.push(`regions[${index}].value must be finite`);
     });
@@ -84,16 +99,12 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
   const size = resolvedCanvas(look, canvas), theme = mapTheme(look), selector = `.tr-map-choropleth[data-beat="${cssAttr(beatId)}"]`;
   const sorted = [...params.regions].sort((a, b) => Number(b.value) - Number(a.value) || String(a.id).localeCompare(String(b.id)));
   const values = sorted.map((row) => Number(row.value)), low = Math.min(...values), high = Math.max(...values);
-  const swatchStyle = (value) => {
-    const ratio = high === low ? 1 : (Number(value) - low) / (high - low), upper = ratio > .5;
-    return `--legend-a:${upper ? "#E4A11B" : "#007D8A"};--legend-b:${upper ? "#E64A3B" : "#E4A11B"};--legend-mix:${((upper ? ratio - .5 : ratio) * 200).toFixed(2)}%`;
-  };
-  const body = `<div data-role="choropleth-legend"><div data-role="legend-title">${escapeHtml(params.legendTitle)}</div>${sorted.map((row, index) => `<div data-role="legend-row" data-index="${index}"><span data-role="legend-swatch" style="${swatchStyle(row.value)}"></span><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join("")}<div data-role="source-line">${escapeHtml(params.sourceLine)}</div></div>`;
+  const body = `<div data-role="choropleth-legend"><div data-role="legend-title">${escapeHtml(params.legendTitle)}</div>${sorted.map((row, index) => `<div data-role="legend-row" data-index="${index}"><span data-role="legend-swatch" style="background:${regionColorForValue(Number(row.value),low,high,theme)}"></span><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join("")}<div data-role="source-line">${escapeHtml(params.sourceLine)}</div></div>`;
   const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
   const extraCss = `${selector} [data-role="choropleth-legend"]{position:absolute;right:64px;top:64px;width:430px;padding:26px 28px;background:${theme.panel}f0;border-top:7px solid ${theme.accent};color:${theme.text};z-index:8;box-shadow:0 20px 55px #0008}` +
     `${selector} [data-role="legend-title"]{font-family:${theme.displayFont};font-size:31px;font-weight:820;line-height:1.08;margin-bottom:18px}` +
     `${selector} [data-role="legend-row"]{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:13px;min-height:38px;font-size:22px}` +
-    `${selector} [data-role="legend-swatch"]{display:block;width:16px;height:16px;border-radius:3px;background:color-mix(in srgb,var(--legend-a) calc(100% - var(--legend-mix)),var(--legend-b) var(--legend-mix));box-shadow:0 0 0 1px ${theme.text}55}` +
+    `${selector} [data-role="legend-swatch"]{display:block;width:16px;height:16px;border-radius:3px;box-shadow:0 0 0 1px ${theme.text}55}` +
     `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
     `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
   const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
