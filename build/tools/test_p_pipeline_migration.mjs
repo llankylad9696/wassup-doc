@@ -38,5 +38,15 @@ try {
 
   const leased=fixture();
   try {fs.writeFileSync(path.join(leased.jobDir,"lease.json"),JSON.stringify({expiresAt:new Date(Date.now()+60_000).toISOString(),ownerPid:process.pid}));await assert.rejects(()=>planLegacyMigration({root:leased.root,episode,jobDir:`production/jobs/${leased.jobId}`}),/live owner lease/);} finally {fs.rmSync(leased.root,{recursive:true,force:true});}
+  // Its own stage_runner wrapper (STAGE_RUN_ID) is not a competing producer; any other live stage still is.
+  const wrapped=fixture(),previousRunId=process.env.STAGE_RUN_ID;
+  try {
+    fs.mkdirSync(path.join(wrapped.root,"build"),{recursive:true});
+    fs.writeFileSync(path.join(wrapped.root,"build","stage_journal.json"),JSON.stringify({active:{"own-run":{stage:"pipeline-migration",episode,pid:process.pid}}}));
+    process.env.STAGE_RUN_ID="own-run";
+    await planLegacyMigration({root:wrapped.root,episode,jobDir:`production/jobs/${wrapped.jobId}`});
+    process.env.STAGE_RUN_ID="another-run";
+    await assert.rejects(()=>planLegacyMigration({root:wrapped.root,episode,jobDir:`production/jobs/${wrapped.jobId}`}),/active producer stage/);
+  } finally {if(previousRunId===undefined)delete process.env.STAGE_RUN_ID;else process.env.STAGE_RUN_ID=previousRunId;fs.rmSync(wrapped.root,{recursive:true,force:true});}
 } catch(error) {throw error;}
 console.log("P pipeline migration tests passed");
