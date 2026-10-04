@@ -43,9 +43,15 @@ CONTINUE_HERE.md. Check `git log --oneline -40` on branch `codex/astra` (main ch
 
 ## What is left, in order
 1. Finish W363 (if BLOCKED: read plan/orders/W363/W363.verify2.txt and the report, fix exactly, merge).
-2. Finish W364: run its qualification commands in the channel checkout. If it wrote a schematic,
-   build it with `bash plan/tools/lane_build.sh W364 codex`. Confirm in the scratch copy that buildCapabilitySnapshot
-   shows the essential treatments `qualified`.
+2. W364 treatment qualification. The diagnosis with exact operator commands is in
+   plan/orders/W364/W364.diagnosis.md. Its code part (designed-scene fixture coverage) is building now as
+   `lane_build W364`.
+   - Qualify ONCE, AFTER W363, W364 and W365* are all merged. Any later engine change makes the
+     qualificationInputsHash stale again.
+   - On the main engine checkout, run: render_treatment_fixture.mjs (--doctor, then full),
+     render_catalog_adopted_fixture.mjs, then publish_treatment_qualification.mjs with both summaries. Commit the
+     evidence, then release. Never publish into the adopted channel; channel_sync refuses that drift.
+   - All 11 essential treatment IDs must PASS. Never relax qualificationRequired.
 3. Run the fast local suite (below). It must be fully clean.
 4. Release and rehearse: `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
    - The rehearsal runs the real P00-P06 on a scratch copy.
