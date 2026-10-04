@@ -22,19 +22,18 @@ schematic names that exact change. Do not tidy or "improve" anything else. Follo
 
 ## Failures from the director run (fix these)
 auto_tier_targets: added 0
-[0] node --test build/tools/test_provider_contract_schema.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 231.9957 
-[0] node --test build/tools/test_provider_probe_receipt.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 228.0954 
-[0] node --test build/tools/test_w360_provider_qualification.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 70.5911 
-[0] node --test build/tools/test_w360_provider_probe_adapters.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 238.7135 
-[1] node --test build/tools/test_w360_committed_provider_eligibility.mjs ::  ✖ failing tests:  test at build\tools\test_w360_committed_provider_eligibility.mjs:1:1 ✖ build\tools\test_w360_committed_provider_eligibility.mjs (197.873ms)   'test failed' 
-[0] node --test build/tools/test_p04_discovery_routing.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 323.8178 
-[0] node --test build/tools/test_p04_frontier.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 504.9873 
-[0] node --test build/tools/test_candidate_checks.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 79.3268 
-[1] node build/tools/test_architecture_regressions.mjs :: - openverse: undocumented query-length limit must make the route ineligible - usgs-3dep: undocumented query-length limit must make the route ineligible - nasa-svs: undocumented query-length limit must make the route ineligible - nasa: undocumented query-length limit must make the route ineligible  Node.js v24.16.0 
+[0] node --test build/tools/test_provider_contract_schema.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 250.4633 
+[0] node --test build/tools/test_provider_probe_receipt.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 237.9776 
+[0] node --test build/tools/test_w360_provider_qualification.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 78.6115 
+[0] node --test build/tools/test_w360_provider_probe_adapters.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 268.4513 
+[0] node --test build/tools/test_p04_discovery_routing.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 364.9436 
+[0] node --test build/tools/test_p04_frontier.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 518.6254 
+[0] node --test build/tools/test_candidate_checks.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 86.0706 
+[1] node build/tools/test_architecture_regressions.mjs :: ContractError: query exceeds the effective character limit   code: 'CAPABILITY_UNAVAILABLE',   details: { length: 112, limit: 100 } }  Node.js v24.16.0 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
 [0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
-[1] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1025 engine source files checked build/tools/lib/provider_clients.mjs:999:333: identifier request undefined-identifier scan: FAIL (1 finding) 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1025 engine source files checked undefined-identifier scan: PASS 
 
 ## Original order (context)
 # W360A
