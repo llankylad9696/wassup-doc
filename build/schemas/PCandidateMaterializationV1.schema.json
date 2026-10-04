@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PCandidateMaterializationV1.schema.json",
+  "title": "PCandidateMaterializationV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateId", "contentSha256", "relativePath", "mediaKind", "probe", "rightsReceiptHash", "recipeHash", "transient"],
+  "properties": {
+    "schemaVersion": {"const": "PCandidateMaterializationV1"},
+    "candidateId": {"type": "string", "minLength": 1},
+    "contentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "relativePath": {"type": "string", "minLength": 1},
+    "mediaKind": {"enum": ["video", "image", "audio", "data", "designed"]},
+    "probe": {"type": "object"},
+    "rightsReceiptHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "recipeHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "transient": {"const": true}
+  }
+}

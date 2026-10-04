@@ -389,7 +389,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "commons-agency": {
@@ -669,7 +675,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "loc": {
@@ -960,7 +972,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "europeana": {
@@ -1237,7 +1255,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "smithsonian": {
@@ -1512,7 +1536,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "internet-archive": {
@@ -1794,7 +1824,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "openverse": {
@@ -2069,7 +2105,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "nara": {
@@ -2355,7 +2397,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "dpla": {
@@ -2626,7 +2674,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "noaa-photo": {
@@ -2901,7 +2955,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "usgs": {
@@ -3178,7 +3238,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "usgs-3dep": {
@@ -3464,7 +3530,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "trove": {
@@ -3741,7 +3813,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "pexels": {
@@ -4018,7 +4096,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "pixabay": {
@@ -4295,7 +4379,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "unsplash": {
@@ -4569,7 +4659,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "freesound": {
@@ -4844,7 +4940,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "nasa": {
@@ -5119,7 +5221,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "nasa-svs": {
@@ -5392,7 +5500,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "nasa-3d": {
@@ -5663,7 +5777,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "polyhaven": {
@@ -5934,7 +6054,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "logo-dev": {
@@ -6206,7 +6332,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "brandfetch": {
@@ -6478,7 +6610,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "klipy": {
@@ -6748,7 +6886,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "youtube": {
@@ -7018,7 +7162,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
+          "currency": "USD",
+          "evidenceRef": null
+        }
       }
     },
     "gpt-image-2-codex": {
@@ -7336,7 +7486,13 @@
           "RENDER_FAILURE",
           "QA_FAILURE",
           "STALE_CHECKPOINT"
-        ]
+        ],
+        "costPolicy": {
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
+          "currency": "USD",
+          "evidenceRef": "build/tools/lib/fixture_episode.mjs"
+        }
       }
     }
   },

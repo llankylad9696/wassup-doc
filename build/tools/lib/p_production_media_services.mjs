@@ -1,0 +1,95 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {validate as validateSchema} from "./schema_check.mjs";
+import {probePSourceTechnical} from "./p_media_adapters.mjs";
+
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
+const kindOf=value=>({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"}[value]||value);
+const fail=(code,message)=>Object.assign(new Error(message),{code});
+
+function rightsReceiptHash(candidate,receipt){
+  return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
+}
+
+async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId}){
+  if(!candidate||!candidate.candidateId||!runId||runId!==context.runId)throw fail("MISSING_FIELD","candidate and current run identity are required");
+  const mediaKind=kindOf(candidate.mediaType);
+  if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
+  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri)throw fail("UNKNOWN_RIGHTS","candidate requires known rights evidence before materialization");
+  const suppliedRights=rightsReceipt?.rights||rightsReceipt;
+  if(!suppliedRights||["status","license","statement","evidenceUri"].some(key=>suppliedRights[key]!==candidate.rights[key]))throw fail("STALE_CHECKPOINT","materialization rights receipt does not match the normalized candidate");
+  const root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",runId);
+  fs.mkdirSync(workspace,{recursive:true});
+  const realRoot=fs.realpathSync(root),realWorkspace=fs.realpathSync(workspace);
+  if(realWorkspace!==workspace||!realWorkspace.startsWith(`${realRoot}${path.sep}`))throw fail("TECHNICAL_REJECT","transient media workspace contains a symlink or escapes the project");
+  const ownedPath=candidate.providerId==="owned-library"?candidate.providerItemId:candidate.provenance?.ownedPath||null;
+  const recipe={providerId:candidate.providerId,providerItemId:candidate.providerItemId,sourceUrl:candidate.directUrl||null,ownedPath,contractHash:candidate.provenance?.contractHash||null};
+  const extension=path.extname(ownedPath||candidate.directUrl||"").replace(/[^.a-z0-9]/gi,"").slice(0,12)||({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
+  const file=path.join(workspace,`${sha(`${candidate.candidateId}\0${candidate.contentHash||sha(candidate)}`).slice(0,40)}${extension}`);
+  let bytes=null;
+  if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
+  else if(typeof ownedPath==="string"){
+    const rootsDoc=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_library_roots.json"),"utf8"));
+    const declared=rootsDoc.roots.map(row=>path.resolve(root,row.path));
+    const source=path.resolve(root,ownedPath);
+    if(!declared.some(base=>source===base||source.startsWith(`${base}${path.sep}`))||!fs.existsSync(source)||!fs.lstatSync(source).isFile()||fs.lstatSync(source).isSymbolicLink())throw fail("TECHNICAL_REJECT","owned candidate is outside a declared media root");
+    bytes=fs.readFileSync(source);
+  } else if(typeof context.services?.downloadProviderCandidate==="function")bytes=await context.services.downloadProviderCandidate({candidate,recipe,expectedMediaKind});
+  else {
+    if(!/^https?:\/\//i.test(candidate.directUrl||""))throw fail("AUTH_UNAVAILABLE","candidate has no registered provider refetch URL");
+    const {qualifyProviderRoutes}=await import("./p_media_adapters.mjs");
+    if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
+    const {loadProviderContract,contractHash}=await import("./provider_contracts.mjs");
+    if(contractHash(loadProviderContract(root,candidate.providerId))!==candidate.provenance?.contractHash)throw fail("STALE_CHECKPOINT","candidate provider contract hash is stale");
+    if(fs.existsSync(file))bytes=fs.readFileSync(file);
+    else{const {download}=await import("./http.mjs");await download(candidate.directUrl,file,{expectedKind:mediaKind});bytes=fs.readFileSync(file);}
+  }
+  if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
+  const contentSha256=sha(bytes);
+  if(candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
+  if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
+  else fs.writeFileSync(file,bytes,{flag:"wx"});
+  const relativePath=path.relative(root,file).replaceAll("\\","/");
+  const providerContract={};
+  const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
+  const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
+  const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
+  const errors=validateSchema(result,schema);if(errors.length)throw fail("SCHEMA_MISMATCH",errors.join("; "));
+  return result;
+}
+
+export function createProductionMediaServices({context}={}){
+  if(!context?.root||!context.episode||!context.runId)throw new TypeError("production media services require the current P stage context");
+  return {
+    materializeCandidate:args=>materialize({context,...args}),
+    async p05Relevance({candidate,requirement,rubric}={}){
+      const invoke=context.services?.p05Relevance;
+      if(!rubric||!Number.isFinite(Number(rubric.minimumScore))||!Number.isFinite(Number(rubric.minimumCoverage)))return {status:"UNKNOWN",reason:"approved profile has no canonical frozen P05 relevance rubric"};
+      const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric)};
+      const userText=JSON.stringify(canonical(evidence));
+      let response;
+      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-relevance",{episode:context.episode,requestId:`p05-${evidence.candidateHash.slice(0,20)}`,systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, and warning. Do not accept or select media.",userText,jsonMode:true,maxOutputTokens:1500,reasoningEffort:"medium"});}}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}`};}
+      const author=response?.authoredBy||{};
+      let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
+      if(author.provider!=="agent-space"||author.model!=="gpt-6-luna"||!author.requestId||response?.routeProvenance?.routeId!=="agent-space/gpt-6-luna"||
+         value?.candidateHash!==evidence.candidateHash||value?.requirementHash!==evidence.requirementHash||
+         !Number.isFinite(value?.score)||!Number.isFinite(value?.coverage)||!Array.isArray(value?.matchedTerms))return {status:"UNKNOWN",reason:"Luna response envelope is unauthenticated or does not bind frozen candidate and requirement evidence"};
+      return {status:"VALUE",value:{score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:author,requestId:author.requestId};
+    },
+    async p05Adjudicate({candidate,requirement,evidence}={}){
+      const invoke=context.services?.p05Adjudicate;
+      const input={candidateHash:sha(candidate),requirementHash:sha(requirement),evidence};
+      let response;try{if(typeof invoke==="function")response=await invoke({task:"p05-adjudicate",userText:JSON.stringify(canonical(input)),...input,context});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-adjudicate",{episode:context.episode,requestId:`p05-adjudicate-${input.candidateHash.slice(0,16)}`,systemText:"Resolve only the supplied ambiguous relevance evidence. Return strict JSON with candidateHash, requirementHash, and verdict (RELEVANT, IRRELEVANT, or UNRESOLVED). Do not select media.",userText:JSON.stringify(canonical(input)),jsonMode:true,maxOutputTokens:2500,reasoningEffort:"high"});}}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication route unavailable: ${error.code||"provider-error"}`};}
+      const author=response?.authoredBy||{};
+      let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
+      if(author.provider!=="claude-local"||author.model!=="claude-opus-5-5"||!author.requestId||response?.routeProvenance?.routeId!=="claude-local/claude-opus-5-5"||value?.candidateHash!==input.candidateHash||value?.requirementHash!==input.requirementHash||!new Set(["RELEVANT","IRRELEVANT","UNRESOLVED"]).has(value?.verdict))return {status:"UNKNOWN",reason:"Opus adjudication envelope is unauthenticated or stale"};
+      return {status:"VALUE",value:value.verdict,authoredBy:author,requestId:author.requestId};
+    },
+    async p06GapRecovery({context:requestContext,gaps,frontierHash,semanticRounds}={}){
+      if(typeof context.services?.p06GapRecovery==="function")return context.services.p06GapRecovery({context:requestContext||context,gaps,frontierHash,semanticRounds});
+      return (gaps||[]).map(()=>({disposition:"DEFERRED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"AUTH_UNAVAILABLE",action:"DEFER",message:"registered P04/P05 recovery route is unavailable",retryable:true}}));
+    },
+  };
+}

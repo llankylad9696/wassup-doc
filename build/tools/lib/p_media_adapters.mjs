@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {spawnSync} from "node:child_process";
 import {probeMediaTechnical} from "./media_probe.mjs";
 import {searchProviderPage} from "./provider_clients.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
-import {loadProviderContract, contractHash} from "./provider_contracts.mjs";
+import {loadProviderContract, contractHash, sha256} from "./provider_contracts.mjs";
 import {buildQueryVariants} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 
@@ -14,11 +16,15 @@ const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, rela
 export function adaptS10OwnedInventory({context, requirements = []} = {}) {
   const source = context?.services?.ownedInventory;
   if (typeof source === "function") return source({context, requirements});
-  const file = path.join(context.root, "production", "OWNED_MEDIA_ROOTS.json");
-  let declarations = {roots: []};
-  if (fs.existsSync(file)) declarations = read(context.root, "production/OWNED_MEDIA_ROOTS.json");
-  if (!Array.isArray(declarations.roots)) throw Object.assign(new Error("declared owned roots are malformed"), {code:"SCHEMA_MISMATCH"});
-  return {schemaVersion:"OwnedInventoryV1", roots: declarations.roots.map(row => ({path:row.path,sourceHash:row.sha256||null})), assets:[], metadataRecipes:[], requirementsHash:digest(requirements)};
+  const declarations=read(context.root,"build/config/media_library_roots.json");
+  if (!Array.isArray(declarations.roots)||!Array.isArray(declarations.excludeDirectoryNames)) throw Object.assign(new Error("declared media library roots are malformed"), {code:"SCHEMA_MISMATCH"});
+  const assets=[],metadataRecipes=[],rootRows=[];
+  const types={".mp4":"video",".mov":"video",".webm":"video",".mkv":"video",".jpg":"image",".jpeg":"image",".png":"image",".webp":"image",".gif":"image",".mp3":"audio",".wav":"audio",".m4a":"audio",".ogg":"audio",".flac":"audio"};
+  const visit=(rootPath,relative,role)=>{let entries;try{entries=fs.readdirSync(path.join(context.root,relative),{withFileTypes:true});}catch(error){if(error.code==="ENOENT")return;throw error;}for(const entry of entries){if(declarations.excludeDirectoryNames.includes(entry.name))continue;const child=path.posix.join(relative.replaceAll("\\","/"),entry.name),absolute=path.join(context.root,child);if(entry.isSymbolicLink())continue;if(entry.isDirectory()){visit(rootPath,child,role);continue;}if(!entry.isFile()||role==="decorative-background")continue;const mediaType=types[path.extname(entry.name).toLowerCase()];if(!mediaType)continue;const bytes=fs.readFileSync(absolute),contentHash=crypto.createHash("sha256").update(bytes).digest("hex"),candidateId=`owned-v1-${digest({path:child,contentHash}).slice(0,32)}`,rightsFile=`${absolute}.rights.json`;let right={status:"UNKNOWN",license:null,statement:null,evidenceUri:null};if(fs.existsSync(rightsFile)){try{const row=JSON.parse(fs.readFileSync(rightsFile,"utf8"));if(row.status==="KNOWN"&&row.license&&row.evidenceUri)right={status:"KNOWN",license:row.license,statement:row.statement||null,evidenceUri:row.evidenceUri};}catch{}}
+      const queryHash=digest({candidateId,contentHash,role}),candidate={schemaVersion:"2.0.0",candidateId,providerId:"owned-library",providerItemId:child,mediaType,sourceUrl:null,directUrl:new URL(child,pathToFileURL(path.resolve(context.root)+path.sep)).href,thumbnailUrl:null,rights:right,technical:{mimeType:null,codec:null,bytes:null,width:null,height:null,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},relevance:{queryTerms:[],matchedTerms:[],coverage:null,score:null,warning:null},contentHash,requestHash:queryHash,fieldStates:{mediaType:"VALUE",sourceUrl:"ABSENT",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:right.status==="KNOWN"?"VALUE":"UNKNOWN",mimeType:"UNKNOWN",codec:"UNKNOWN",bytes:"UNKNOWN",width:"UNKNOWN",height:"UNKNOWN",durationMs:"UNKNOWN",frameRate:"UNKNOWN",colorSpace:"UNKNOWN",audioChannels:"UNKNOWN",contentHash:"VALUE"},provenance:{contractHash:digest(declarations),requestHash:queryHash,rawRecordHash:contentHash,queryVariantId:`owned-${role}`,retrievedAt:new Date().toISOString()}};
+      assets.push(candidate);metadataRecipes.push({candidateId,contentSha256:contentHash,ownedPath:child,root:rootPath,role,rightsReceipt: right.status==="KNOWN"?right:null});}};
+  for(const row of declarations.roots){if(!row||typeof row.path!=="string"||!row.path.trim()||!row.role)throw Object.assign(new Error("media library root row is malformed"),{code:"SCHEMA_MISMATCH"});const absolute=path.resolve(context.root,row.path);if(!absolute.startsWith(`${path.resolve(context.root)}${path.sep}`))throw Object.assign(new Error("media library root escapes the project"),{code:"SCHEMA_MISMATCH"});const rootHash=fs.existsSync(absolute)?digest(fs.readdirSync(absolute).sort()):null;rootRows.push({path:row.path,role:row.role,sourceHash:rootHash});if(["subject-media","credited-excerpt"].includes(row.role))visit(row.path,row.path,row.role);}
+  return {schemaVersion:"OwnedInventoryV1",roots:rootRows,assets,metadataRecipes,requirementsHash:digest(requirements)};
 }
 
 export async function adaptS08ProviderPreflight({context, providerIds = []} = {}) {
@@ -26,27 +32,40 @@ export async function adaptS08ProviderPreflight({context, providerIds = []} = {}
   if (typeof preflight === "function") return preflight({context, providerIds});
   const registry = read(context.root, "build/config/provider_registry.json");
   const contracts = read(context.root, "build/config/provider_contracts.json");
+  const qualified=new Set(qualifyProviderRoutes({context}).eligibleProviderIds);
   const rows = providerIds.map(providerId => {
     const contract = contracts.providers?.[providerId]?.contract;
     const provider = registry.providers?.find(row => row.id === providerId);
-    return {providerId, enabled:provider?.enabled===true, routeState:contract?.routeState||"DISABLED", status:provider?.enabled===true&&contract?.routeState==="QUALIFIED"?"eligible":"policy-ineligible", reason:provider?.enabled!==true?"provider-disabled":contract?.routeState!=="QUALIFIED"?"provider-route-not-qualified":""};
+    return {providerId, enabled:provider?.enabled===true, routeState:contract?.routeState||"DISABLED", status:qualified.has(providerId)?"eligible":"policy-ineligible", reason:qualified.has(providerId)?"":"route-not-fully-qualified"};
   });
   return {schemaVersion:"ProviderPreflightV1", current:true, providers:rows, checkedAt:new Date().toISOString()};
 }
 
+export function qualifyProviderRoutes({context}={}){
+  const registry=read(context.root,"build/config/provider_registry.json"),contractDoc=read(context.root,"build/config/provider_contracts.json");
+  const docsFile=path.join(context.root,"build/config/provider_docs_audit.json"),docs=fs.existsSync(docsFile)?read(context.root,"build/config/provider_docs_audit.json"):null;
+  const receipts=path.join(context.root,"plan/orders/W287/receipts"),mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
+  const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
+  const eligibleProviderIds=[];
+  for(const providerId of allProviderIds){const contract=contractDoc.providers?.[providerId]?.contract;if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef)continue;const audit=docs?.providers?.[providerId],receiptFile=path.join(receipts,`${providerId}.live.receipt.json`);let receipt=null;try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));}catch{}const recordedAt=Date.parse(receipt?.recordedAt),completeProbe=receipt?.probeType==="live"&&/^[a-f0-9]{64}$/.test(receipt?.requestHash||"")&&/^[a-f0-9]{64}$/.test(receipt?.responseHash||"")&&Array.isArray(receipt?.rightsEvidencePaths)&&receipt.rightsEvidencePaths.length>0&&Array.isArray(receipt?.technicalEvidencePaths)&&receipt.technicalEvidencePaths.length>0;if(audit?.status!=="healthy"||!Array.isArray(audit?.docsUrls)||!audit.docsUrls.some(value=>typeof value==="string"&&value.trim())||!Number.isFinite(Date.parse(audit.verifiedAt))||Date.parse(audit.verifiedAt)>Date.now()||!audit.docsUrls.includes(contract.costPolicy.evidenceRef)||!completeProbe||receipt.verdict!=="PASS"||receipt.providerId!==providerId||receipt.contractHash!==contractHash(contract))continue;eligibleProviderIds.push(providerId);}
+  return {allProviderIds,eligibleProviderIds};
+}
+
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
   const run = context?.services?.providerFrontier;
-  if (typeof run === "function") return run({context, requirements, queries});
+  if(typeof run==="function")return run({context,requirements,queries});
   const registry = read(context.root, "build/config/provider_registry.json");
   const contractDoc = read(context.root, "build/config/provider_contracts.json");
   const providers = {};
   const queryRows = [];
-  const allProviderIds = registry.providers.filter(row => row.id !== "fixture-local" && row.enabled).map(row=>row.id).sort();
+  const {allProviderIds}=qualifyProviderRoutes({context});
+  const qualifiedRoutes=new Set(qualifyProviderRoutes({context}).eligibleProviderIds);
   const eligible = [];
   for (const providerId of allProviderIds) {
     const contract = contractDoc.providers?.[providerId]?.contract;
     if (!contract || contract.routeState !== "QUALIFIED") continue;
-    if (contract.incrementalCostUsd !== 0 && contract.billingClass !== "free") continue;
+    if (contract.costPolicy?.billingClass !== "free" || contract.costPolicy?.incrementalCostUsd !== 0 || !contract.costPolicy?.evidenceRef) continue;
+    if(!qualifiedRoutes.has(providerId))continue;
     eligible.push(providerId);
     for (const requirement of requirements) for (const variant of buildQueryVariants({requirement,providerId,contract,protectedContext:requirement.inventoryQuery.protectedContext})) {
       queryRows.push({...variant,requirementId:requirement.opportunityId,providerId});
@@ -55,6 +74,10 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   }
   const providerIds = allProviderIds;
   const providerPreflight = await adaptS08ProviderPreflight({context,providerIds});
+  if(typeof run==="function"){
+    const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible});
+    return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible};
+  }
   const reuseIdentity = digest({requirements, contracts:contractDoc.providers, adapters:eligible.map(id=>[id,"provider-adapter-current"]), eligible});
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,runId:context.runId,reuseIdentity});
@@ -62,7 +85,15 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
 }
 
 export function probePSourceTechnical({file,kind,contract={},qualification=null,sourceRefs=[]}={}) {
-  if (["video","image","audio"].includes(kind)) return probeMediaTechnical({file,contract});
+  const mediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[kind]||kind;
+  if (["video","image","audio"].includes(mediaKind)) {
+    const probe=probeMediaTechnical({file,contract});
+    if(probe.status!=="PASS"||mediaKind!=="audio")return probe;
+    const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../.."),bundled=path.join(root,"node_modules","ffprobe-static","bin",process.platform,process.arch,`ffprobe${process.platform==="win32"?".exe":""}`),binary=process.env.FFPROBE_PATH||(fs.existsSync(bundled)?bundled:"ffprobe");
+    const extra=spawnSync(binary,["-v","error","-show_entries","stream=sample_rate,channels,codec_name:format=duration,size","-of","json",path.resolve(file)],{encoding:"utf8",timeout:30000,shell:false});
+    if(extra.error||extra.status!==0)return {...probe,status:"UNKNOWN",reason:"audio sample-rate/channel probe is unavailable",measured:{...probe.measured,sampleRateHz:null,channels:null}};
+    try{const parsed=JSON.parse(extra.stdout||""),stream=(parsed.streams||[]).find(row=>row.codec_type==="audio")||(parsed.streams||[])[0],sampleRateHz=Number(stream?.sample_rate),channels=Number(stream?.channels);if(!Number.isSafeInteger(sampleRateHz)||sampleRateHz<1||!Number.isSafeInteger(channels)||channels<1)return {...probe,status:"UNKNOWN",reason:"audio probe omitted sample rate or channel count",measured:{...probe.measured,sampleRateHz:null,channels:null}};return {...probe,measured:{...probe.measured,sampleRateHz,channels}};}catch{return {...probe,status:"UNKNOWN",reason:"audio probe returned malformed stream metadata",measured:{...probe.measured,sampleRateHz:null,channels:null}};}
+  }
   if (kind === "data") {
     try { const bytes=fs.readFileSync(file); const payload=JSON.parse(bytes.toString("utf8")); if(!payload||typeof payload!=="object"||Array.isArray(payload))return {status:"INVALID",reason:"data source is not a JSON object",evidenceRef:null}; const schema=qualification?.schema;if(!schema)return {status:"UNKNOWN",reason:"data source has no declared schema",evidenceRef:null};const errors=validateSchema(payload,schema);return errors.length?{status:"INVALID",reason:"data source fails its declared schema",evidenceRef:null}:{status:"PASS",measured:{fileSha256:crypto.createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length},evidenceRef:{kind:"data-source",sha256:crypto.createHash("sha256").update(bytes).digest("hex"),source:sourceRefs[0]||"declared-source"}}; } catch { return {status:"UNKNOWN",reason:"data payload or schema is unavailable",evidenceRef:null}; }
   }
@@ -76,10 +107,22 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
 
 /** Resolve bytes only into the current run's transient episode workspace and bind their source recipe. */
 export async function materializePSource({context,candidate,requirement}={}) {
-  const materializer=context?.services?.materializeCandidate;
-  if(typeof materializer!=="function")return {status:"UNKNOWN",reason:"no qualified transient media materializer is available",asset:null,file:null,qualification:null};
-  const resolved=await materializer({context,candidate,requirement});
-  if(!resolved||typeof resolved!="object"||typeof resolved.file!=="string"||!resolved.file.trim())return {status:"UNKNOWN",reason:"materializer returned no local file",asset:null,file:null,qualification:null};
+  const customMaterializer=context?.services?.materializeCandidate;
+  let materializer=customMaterializer;
+  if(typeof materializer!=="function"){
+    const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
+    materializer=createProductionMediaServices({context}).materializeCandidate;
+  }
+  const expectedMediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate?.mediaType]||candidate?.mediaType;
+  let resolved;
+  try{
+    resolved=typeof customMaterializer==="function"
+      ? await materializer({context,candidate,requirement})
+      : await materializer({candidate,expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
+    if(resolved?.schemaVersion==="PCandidateMaterializationV1")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256,qualification:null};
+    else if(typeof resolved?.file!=="string"&&typeof resolved?.relativePath==="string")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256};
+  }catch(error){if(error?.code==="AUTH_UNAVAILABLE")return {status:"UNKNOWN",reason:error.message,asset:null,file:null,qualification:null};throw error;}
+  if(!resolved||typeof resolved!=="object"||typeof resolved.file!=="string"||!resolved.file.trim())return {status:"UNKNOWN",reason:"materializer returned no local file",asset:null,file:null,qualification:null};
   const file=path.resolve(resolved.file),root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",context.runId);
   if(!file.startsWith(`${workspace}${path.sep}`)||!fs.existsSync(file)||!fs.statSync(file).isFile())return {status:"INVALID",reason:"materialized bytes are outside the current transient run workspace",asset:null,file:null,qualification:null};
   const bytes=fs.readFileSync(file),sourceHash=crypto.createHash("sha256").update(bytes).digest("hex");
@@ -87,18 +130,40 @@ export async function materializePSource({context,candidate,requirement}={}) {
   if(!candidate.rights||candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate lacks a current rights evidence reference",asset:null,file,qualification:null};
   const relative=path.relative(root,file).replaceAll("\\","/"),mediaKind=["video","open-video"].includes(candidate.mediaType)?"video":["audio","music","sfx"].includes(candidate.mediaType)?"audio":["image","still","map","document","diagram","open-photo"].includes(candidate.mediaType)?"image":candidate.mediaType;
   if(!["video","image","audio","data","designed"].includes(mediaKind))return {status:"INVALID",reason:"candidate media type has no materialization contract",asset:null,file,qualification:null};
-  const asset={assetId:`asset-v1-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${sourceHash}`).digest("hex")}`,candidateId:candidate.candidateId,kind:mediaKind,path:relative,sourceHash,rightsReceiptHash:crypto.createHash("sha256").update(JSON.stringify({rights:candidate.rights,provenance:candidate.provenance})).digest("hex"),recipe:{providerId:candidate.providerId,sourceUrl:candidate.directUrl,providerItemId:candidate.providerItemId,contractHash:candidate.provenance.contractHash,parametersHash:crypto.createHash("sha256").update(JSON.stringify({requirementId:requirement.opportunityId})).digest("hex")},geometry:Number.isInteger(candidate.technical.width)&&Number.isInteger(candidate.technical.height)?{width:candidate.technical.width,height:candidate.technical.height}:null,probeHash:sourceHash,lifetime:"transient-candidate",inputHashes:{candidate:crypto.createHash("sha256").update(JSON.stringify(candidate)).digest("hex")}};
-  return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:probePSourceTechnical({file,kind:candidate.mediaType,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
+  const exactRightsHash=resolved.rightsReceiptHash||crypto.createHash("sha256").update(JSON.stringify({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:sourceHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance.contractHash,checkHash:null})).digest("hex");
+  const recipe={providerId:candidate.providerId,sourceUrl:candidate.directUrl,providerItemId:candidate.providerItemId,contractHash:candidate.provenance.contractHash,recipeHash:resolved.recipeHash||null};
+  const asset={assetId:`asset-v1-${crypto.createHash("sha256").update(`${candidate.candidateId}\0${sourceHash}`).digest("hex")}`,candidateId:candidate.candidateId,kind:mediaKind,path:relative,sourceHash,rightsReceiptHash:exactRightsHash,recipe,geometry:Number.isInteger(candidate.technical.width)&&Number.isInteger(candidate.technical.height)?{width:candidate.technical.width,height:candidate.technical.height}:null,probeHash:sourceHash,lifetime:"transient-candidate",inputHashes:{candidate:crypto.createHash("sha256").update(JSON.stringify(candidate)).digest("hex")}};
+  return {status:"MATERIALIZED",file,sourceHash,asset,qualification:resolved.qualification||null,probe:resolved.probe||probePSourceTechnical({file,kind:mediaKind,contract:resolved.probeContract||{},qualification:resolved.qualification||null,sourceRefs:[candidate.rights.evidenceUri]})};
 }
 
 export async function adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot,observation=null,mediaProbe=null}={}) {
   const custom=context?.services?.candidateChecks;
   if(typeof custom==="function")return custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe});
-  const rubric=requirement.relevanceRubric||context.profile.relevanceRubric;
+  const rubric=context.profile?.relevanceRubric||requirement.relevanceRubric;
   const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
   const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement});
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
-  return {check:runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation}),checkContext,materialization};
+  const measured=probe?.measured||{};
+  const technicalCandidate={...candidate,contentHash:measured.fileSha256||candidate.contentHash,technical:{...candidate.technical,bytes:measured.bytes??candidate.technical.bytes,codec:measured.codec??candidate.technical.codec,width:measured.width??candidate.technical.width,height:measured.height??candidate.technical.height,durationMs:measured.durationMs??candidate.technical.durationMs,audioChannels:measured.channels??candidate.technical.audioChannels},fieldStates:{...candidate.fieldStates,contentHash:measured.fileSha256?"VALUE":candidate.fieldStates.contentHash,bytes:Number.isFinite(measured.bytes)?"VALUE":candidate.fieldStates.bytes,codec:measured.codec?"VALUE":candidate.fieldStates.codec,width:Number.isInteger(measured.width)?"VALUE":candidate.fieldStates.width,height:Number.isInteger(measured.height)?"VALUE":candidate.fieldStates.height,durationMs:Number.isFinite(measured.durationMs)?"VALUE":candidate.fieldStates.durationMs,audioChannels:Number.isInteger(measured.channels)?"VALUE":candidate.fieldStates.audioChannels}};
+  const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
+  const services=createProductionMediaServices({context});
+  const relevance=await services.p05Relevance({candidate:technicalCandidate,requirement,rubric});
+  const scoredCandidate={...technicalCandidate,relevance:relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null}};
+  const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation});
+  if(materialization?.status==="MATERIALIZED"&&typeof context.services?.materializeCandidate!=="function"){
+    const bound=await services.materializeCandidate({candidate:scoredCandidate,expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:{...candidate.rights,checkHash:sha256(initial)},runId:context.runId});
+    materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
+    materialization.asset.recipe.recipeHash=bound.recipeHash;
+    materialization.pcCandidate=bound;
+  }
+  let adjudication=null;
+  if(initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))adjudication=await services.p05Adjudicate({candidate:scoredCandidate,requirement,evidence:{checkContextHash:checkContext.contextHash,relevance:relevance.reason||relevance.value||null}});
+  if(adjudication?.status==="VALUE"){
+    const receipt={receiptId:`p05-opus-${adjudication.requestId}`,sha256:sha256({candidateHash:sha256(scoredCandidate),requirementHash:sha256(requirement),verdict:adjudication.value,requestId:adjudication.requestId,authoredBy:adjudication.authoredBy})};
+    const adjudicatedContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:receipt});
+    return {check:runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation}),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication};
+  }
+  return {check:initial,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication};
 }
 
 export function providerContractDigest(root, providerId) { return contractHash(loadProviderContract(root,providerId)); }

@@ -34,6 +34,20 @@ export function runDiscoveryFrontier({requirements, queries, providers, checkpoi
   return runFrontier({requirements, queries, providers, checkpointStore, root, runId, reuseIdentity, now});
 }
 
+function mergeOwnedCandidates(frontier,requirements,owned){
+  const candidateRecords=new Map((frontier.candidateRecords||[]).map(row=>[`${row.providerId}\0${row.candidateId}`,row]));
+  const contentByCandidate=new Map();
+  for(const row of candidateRecords.values())if(row.providerId==="owned-library")contentByCandidate.set(row.candidateId,row.contentHash);
+  const queries=new Map((frontier.queryLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
+  const pages=new Map((frontier.candidateLedger||[]).map(row=>[`${row.requirementId}\0${row.providerId}\0${row.queryVariantId}\0${row.pageKey}`,row]));
+  for(const candidate of owned.assets||[]){
+    const oldHash=contentByCandidate.get(candidate.candidateId);if(oldHash&&oldHash!==candidate.contentHash)throw fail("SCHEMA_MISMATCH","owned candidate identity conflicts across content hashes");
+    const key=`owned-library\0${candidate.candidateId}`,prior=candidateRecords.get(key);if(prior&&digest(prior)!==digest(candidate))throw fail("SCHEMA_MISMATCH","owned candidate identity has conflicting rights or metadata");candidateRecords.set(key,candidate);contentByCandidate.set(candidate.candidateId,candidate.contentHash);
+    for(const requirement of requirements){const id=requirementId(requirement),queryVariantId=`owned-${digest({candidateId:candidate.candidateId,requirementId:id}).slice(0,24)}`,pageKey=`page-v1-${digest({candidateId:candidate.candidateId,requirementId:id})}`,entryKey=`${id}\0owned-library\0${queryVariantId}\0${pageKey}`,query={runId:frontier.runId,requirementId:id,providerId:"owned-library",queryVariantId,pageKey,cursor:null,rawResponseHash:candidate.contentHash,status:"completed",attempt:1,nextCursor:null,candidateIds:[candidate.candidateId],errors:[]};queries.set(entryKey,query);pages.set(entryKey,query);}
+  }
+  return {...frontier,candidateRecords:[...candidateRecords.values()],queryLedger:[...queries.values()],candidateLedger:[...pages.values()]};
+}
+
 function digest(value) {
   return crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 }
@@ -258,9 +272,16 @@ export async function produceP04(context){
   const requirements=readPArtifact({context,stageId:"P03",role:"requirements",schema:"VisualRequirementSetV1"});
   const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
   const ownedInventory=await adaptS10OwnedInventory({context,requirements:requirements.requirements});
-  const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=acquisition.frontier;
+  const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunities.items});const frontier=mergeOwnedCandidates(acquisition.frontier,opportunities.items,ownedInventory);
+  const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
+  const productionFrontier=typeof context.services?.providerFrontier!=="function";
+  if(productionFrontier&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
   if(["running","deferred"].includes(frontier.status)){const row=frontier.queryLedger.find(item=>["running","deferred"].includes(item.status));const cause=row?.errors?.at(-1)||{};throw Object.assign(new Error(cause.message||"provider frontier has unfinished work"),{code:cause.code||"TRANSPORT_FAILURE",nextEligibleAt:cause.nextEligibleAt||undefined});}
+  if(productionFrontier&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
   const discovered=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
+  const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
+  if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
   return {outputs:[
     {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},

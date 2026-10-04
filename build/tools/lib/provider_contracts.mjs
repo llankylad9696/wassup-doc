@@ -86,6 +86,9 @@ export function validateProviderContract(contract) {
   if (contract.effectiveMaxQueryChars !== null && (!Number.isSafeInteger(contract.effectiveMaxQueryChars) || contract.effectiveMaxQueryChars < 1)) errors.push("effectiveMaxQueryChars must be null or a positive integer");
   if (!Number.isSafeInteger(contract.engineSafetyCap) || contract.engineSafetyCap < 1) errors.push("engineSafetyCap must be a positive integer");
   if (contract.routeState === "QUALIFIED") {
+    if (!contract.costPolicy || contract.costPolicy.billingClass !== "free" || contract.costPolicy.incrementalCostUsd !== 0 ||
+        typeof contract.costPolicy.currency !== "string" || !contract.costPolicy.currency.trim() ||
+        typeof contract.costPolicy.evidenceRef !== "string" || !contract.costPolicy.evidenceRef.trim()) errors.push("qualified provider requires evidenced zero-incremental-cost policy");
     if (contract.queryLimitApplies && contract.documentedMaxQueryChars === null) errors.push("qualified provider requires a documented query character limit");
     if (contract.queryLimitApplies && contract.effectiveMaxQueryChars !== Math.min(contract.documentedMaxQueryChars || 0, contract.engineSafetyCap)) errors.push("effectiveMaxQueryChars must be the documented limit capped by engineSafetyCap");
     if (!contract.queryLimitApplies && contract.providerId !== "fixture-local") errors.push("only a local fixture may qualify without a provider query limit");
@@ -94,6 +97,11 @@ export function validateProviderContract(contract) {
     if (!Array.isArray(contract.ineligibleReasons) || !contract.ineligibleReasons.some(reason => typeof reason === "string" && reason.trim())) errors.push("ineligible provider must explain its route state");
     if (contract.documentedMaxQueryChars !== null || contract.effectiveMaxQueryChars !== null) errors.push("unqualified provider limits must be null");
   }
+  if (!contract.costPolicy || typeof contract.costPolicy !== "object" || Array.isArray(contract.costPolicy) || JSON.stringify(Object.keys(contract.costPolicy).sort()) !== JSON.stringify(["billingClass", "currency", "evidenceRef", "incrementalCostUsd"]) ||
+      !["free", "paid", "unknown"].includes(contract.costPolicy.billingClass) ||
+      !(contract.costPolicy.incrementalCostUsd === null || Number.isFinite(contract.costPolicy.incrementalCostUsd) && contract.costPolicy.incrementalCostUsd >= 0) ||
+      typeof contract.costPolicy.currency !== "string" || !contract.costPolicy.currency.trim() ||
+      !(contract.costPolicy.evidenceRef === null || typeof contract.costPolicy.evidenceRef === "string" && contract.costPolicy.evidenceRef.trim())) errors.push("costPolicy must declare billingClass, incrementalCostUsd, currency, and evidenceRef");
   if (typeof query.parameter !== "string" && query.parameter !== null) errors.push("query.parameter must be a string or null");
   if (!Array.isArray(query.supportedFilters) || query.supportedFilters.some(item => typeof item !== "string" || !item.trim())) errors.push("query.supportedFilters must be a string array");
   if (query.wideningSteps !== undefined && (!Array.isArray(query.wideningSteps) || query.wideningSteps.some(step => !QUERY_WIDENING_STEPS.includes(step)) || new Set(query.wideningSteps).size !== query.wideningSteps.length)) errors.push("query.wideningSteps must be a unique array of enumerated widening steps");
