@@ -12,7 +12,7 @@ assert.equal(assertFixtureEpisode(fixtureEpisode,"validate fixture scope"),fixtu
 
 test("enabled non-fixture routes need docs, matching live probe, and evidenced free cost",()=>{
   const result=qualifyProviderRoutes({context:{root,episode:fixtureEpisode}});
-  assert.deepEqual(result.eligibleProviderIds,[]);
+  assert.deepEqual(result.eligibleProviderIds,["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"]);
   assert.equal(result.allProviderIds.length,24);
 });
 

@@ -221,9 +221,22 @@ export async function testUnderusedProviderRoutes() {
     `${providerId} must be blocked before a provider request without documented query limits`,
   );
   await blocked("freesound","rain on metal",{limit:4,mediaType:"audio",acousticFilters:{duration:[1,8],brightness:[0.2,0.7]}});
-  await blocked("nasa-svs","ocean circulation",{limit:2,mediaType:"video"});
-  await blocked("usgs-3dep","valley transect",{terrainOperation:"profile",path:[[37,-122],[38,-121]],resolutionM:10,pointsPerSegment:2});
+  await blocked("smithsonian","valley transect",{limit:2,mediaType:"image"});
   strictAssert.equal(routeCalls,0,"ineligible routes must not invoke injected provider request functions");
+  const nasaSvsCalls=[];
+  await searchProvider("nasa-svs","ocean circulation",{limit:2,mediaType:"video",requestJson:async url=>{
+    nasaSvsCalls.push(String(url));
+    return {count:0,results:[]};
+  }});
+  strictAssert.equal(nasaSvsCalls.length,1,"reviewed not-documented limit evidence allows the qualified NASA SVS route");
+  const nasaSvsContract=loadProviderContract(process.cwd(),"nasa-svs");
+  let overLimitCalls=0;
+  await strictAssert.rejects(
+    () => searchProvider("nasa-svs","x".repeat(nasaSvsContract.engineSafetyCap+1),{limit:2,mediaType:"video",requestJson:async()=>{overLimitCalls++;return {count:0,results:[]};}}),
+    error=>error.code==="CAPABILITY_UNAVAILABLE",
+    "an over-limit protected query is rejected before provider dispatch",
+  );
+  strictAssert.equal(overLimitCalls,0,"an over-limit query never reaches the provider transport");
   return {cases:15};
 }
 

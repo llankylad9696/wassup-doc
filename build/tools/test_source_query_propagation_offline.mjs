@@ -11,8 +11,8 @@ const descriptor = sourceQueryDescriptor({
   providerId: "brandfetch",
   queryKind: "domain",
   query: "SaraLeeBread.com.",
-  operation: "brand-domain-lookup",
-  endpoint: "https://api.brandfetch.io/v2/brands/domain/{domain}",
+  operation: "brand-search-and-logo-head",
+  endpoint: "https://api.brandfetch.io/v2/search/{name}",
   requireQueryKind: true,
 });
 assert.deepEqual(descriptor, {
@@ -20,8 +20,8 @@ assert.deepEqual(descriptor, {
   queryKind: "domain",
   query: "saraleebread.com",
   normalizedQuery: "saraleebread.com",
-  operation: "brand-domain-lookup",
-  endpoint: "https://api.brandfetch.io/v2/brands/domain/{domain}",
+  operation: "brand-search-and-logo-head",
+  endpoint: "https://api.brandfetch.io/v2/search/{name}",
 });
 
 const identity = {
@@ -69,8 +69,8 @@ assert.deepEqual(telemetry.dispatchTrace, [{
   provider: "brandfetch",
   queryKind: "domain",
   query: "saraleebread.com",
-  operation: "brand-domain-lookup",
-  endpoint: "https://api.brandfetch.io/v2/brands/domain/{domain}",
+  operation: "brand-search-and-logo-head",
+  endpoint: "https://api.brandfetch.io/v2/search/{name}",
 }]);
 
 let rejectedAdapterCalls = 0;
@@ -78,8 +78,8 @@ await assert.rejects(() => dispatchSourceQuery({
   providerId: "brandfetch",
   queryKind: "keyword",
   query: "sara lee bread",
-  operation: "brand-domain-lookup",
-  endpoint: "https://api.brandfetch.io/v2/brands/domain/{domain}",
+  operation: "brand-search-and-logo-head",
+  endpoint: "https://api.brandfetch.io/v2/search/{name}",
   adapter: async () => { rejectedAdapterCalls += 1; return {candidates: []}; },
   telemetry: createSourceQueryTelemetry(),
 }), /does not support queryKind=keyword/);

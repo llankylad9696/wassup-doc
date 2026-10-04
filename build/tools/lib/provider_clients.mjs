@@ -1576,13 +1576,14 @@ async function searchProviderInternal(providerId, query, options, {qualification
     queryVariant,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
+  const requestJsonImpl = options?.requestJson || requestJson;
   normalizedOptions.requestJson = (url, requestOptions = {}, timeoutMs = 20000, maxAttemptsOverride = 0) => {
     const maximum=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
     const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
     let parsed;try{parsed=new URL(String(url));}catch{}
     if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
     if(typeof requestOptions.body==="string"){try{const body=JSON.parse(requestOptions.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});}catch(error){if(error instanceof ContractError)throw error;}}
-    return requestJson(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
+    return requestJsonImpl(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
   };
   if (qualificationProbe) normalizedOptions.requestHeaders = async (url, {accept = "*/*"} = {}) => {
     const response = await httpRequest(url, {method:"HEAD", headers:{accept}, redirect:"error"}, 10000);

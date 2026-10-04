@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
-import {loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
+import {buildQueryVariant, loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
 import {buildQueryVariants, canonicalQueryKey, validateQueryVariant, widenQueryVariant} from "./lib/query_builder.mjs";
 
 const contract = loadProviderContract(process.cwd(), "fixture-local");
 contract.queryLimitApplies = true;
-contract.documentedMaxQueryChars = 180;
-contract.effectiveMaxQueryChars = 160;
 contract.engineSafetyCap = 160;
+contract.queryLimitEvidence = {
+  status: "not-documented",
+  evidenceRef: "https://docs.example.test/provider/search",
+  sourceSha256: "a".repeat(64),
+  reviewedAt: "2026-10-01T00:00:00.000Z",
+  statement: "Reviewed official fixture documentation does not publish a query length limit.",
+  unit: "characters",
+};
+contract.documentedMaxQueryChars = null;
+contract.effectiveMaxQueryChars = contract.engineSafetyCap;
 contract.query.wideningSteps = ["add-approved-synonyms"];
 contract.query.approvedSynonyms = {reconstruction: ["building"]};
 contract.pagination.style = "cursor";
@@ -24,13 +32,18 @@ const protectedContext = {
   entities: ["Harbor Commission"], places: ["Port Royal"], eras: ["nineteen forty two"], exclusions: ["modern replica"],
 };
 const [variant] = buildQueryVariants({requirement, providerId: "fixture-local", contract, protectedContext});
-assert.equal(variant.documentedMaxQueryChars, 180);
+assert.equal(variant.documentedMaxQueryChars, null);
 assert.equal(variant.effectiveMaxQueryChars, 160);
 assert.ok(variant.query.length <= 160);
 for (const protectedTerm of [...protectedContext.entities, ...protectedContext.places, ...protectedContext.eras]) assert.ok(variant.query.includes(protectedTerm));
 assert.deepEqual(variant.protectedContext, {...protectedContext, exclusions: ["modern replica"]});
 assert.deepEqual(variant.negativeContext, ["modern replica"]);
 assert.equal(validateQueryVariant(variant).ok, true);
+assert.throws(
+  () => buildQueryVariant({contract, query: "x".repeat(contract.effectiveMaxQueryChars + 1)}),
+  error => error.code === "CAPABILITY_UNAVAILABLE",
+  "a protected query over a reviewed not-documented route's engine cap is rejected, not shortened",
+);
 assert.equal(canonicalQueryKey(variant), variant.canonicalKey);
 const unprotected = {...variant, query: variant.query.replace("Harbor Commission ", "")};
 unprotected.canonicalKey = canonicalQueryKey(unprotected);

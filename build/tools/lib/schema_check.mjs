@@ -25,7 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 // precisely the silent-no-op this design exists to prevent.
 const SUPPORTED_KEYWORDS = new Set([
   "type", "properties", "required", "items", "enum", "const", "$ref", "$defs",
-  "minItems", "maxItems", "minLength", "maxLength", "minProperties", "minimum", "maximum", "exclusiveMinimum", "oneOf", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
+  "minItems", "maxItems", "minLength", "maxLength", "minProperties", "minimum", "maximum", "exclusiveMinimum", "oneOf", "allOf", "if", "then", "else", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
   "$schema", "$id", "title", "description",
 ]);
@@ -64,6 +64,12 @@ function inspectSchema(schema, pointer = "(root)") {
     if (!Array.isArray(schema.oneOf) || schema.oneOf.length < 1) errors.push(`${pointer}/oneOf: must be a non-empty schema array`);
     else schema.oneOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/oneOf/${index}`)));
   }
+  if (schema.allOf !== undefined) {
+    if (!Array.isArray(schema.allOf) || schema.allOf.length < 1) errors.push(`${pointer}/allOf: must be a non-empty schema array`);
+    else schema.allOf.forEach((child, index) => errors.push(...inspectSchema(child, `${pointer}/allOf/${index}`)));
+  }
+  for (const keyword of ["if", "then", "else"]) if (schema[keyword] !== undefined) errors.push(...inspectSchema(schema[keyword], `${pointer}/${keyword}`));
+  if ((schema.then !== undefined || schema.else !== undefined) && schema.if === undefined) errors.push(`${pointer}: then/else require if`);
   if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
   if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
     errors.push(...inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
@@ -166,6 +172,12 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (schema.oneOf !== undefined && Array.isArray(schema.oneOf)) {
     const matching = schema.oneOf.filter(branch => validate(value, branch, pointer, effectiveRoot).length === 0).length;
     if (matching !== 1) errors.push(`${at}: value must match exactly one oneOf branch; matched ${matching}`);
+  }
+
+  if (Array.isArray(schema.allOf)) for (const branch of schema.allOf) errors.push(...validate(value, branch, pointer, effectiveRoot));
+  if (schema.if !== undefined) {
+    const branch = validate(value, schema.if, pointer, effectiveRoot).length === 0 ? schema.then : schema.else;
+    if (branch !== undefined) errors.push(...validate(value, branch, pointer, effectiveRoot));
   }
 
   if (typeOf(value) === "object") {

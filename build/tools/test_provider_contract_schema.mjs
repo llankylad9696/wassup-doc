@@ -104,14 +104,23 @@ await checkAsync("searchProvider blocks an isolated ineligible contract before d
   const fixtureRoot = fs.mkdtempSync(path.join(tmpdir(), "provider-ineligible-"));
   const configDir = path.join(fixtureRoot, "build", "config");
   fs.mkdirSync(configDir, {recursive:true});
-  const contractDoc = {schemaVersion:1, engineSafetyCaps:{wikimedia:96}, errorClasses:contracts.errorClasses, providers:{wikimedia:contracts.providers.wikimedia}};
+  const blockedWikimedia = structuredClone(contracts.providers.wikimedia);
+  blockedWikimedia.contract.routeState = "INELIGIBLE";
+  blockedWikimedia.contract.ineligibleReasons = ["query limit evidence remains unreviewed"];
+  blockedWikimedia.contract.queryLimitEvidence = {status:"unreviewed", evidenceRef:null, sourceSha256:null, reviewedAt:null, statement:"Official query-limit evidence has not been reviewed.", unit:null};
+  blockedWikimedia.contract.documentedMaxQueryChars = null;
+  blockedWikimedia.contract.effectiveMaxQueryChars = null;
+  const contractDoc = {schemaVersion:1, engineSafetyCaps:{wikimedia:96}, errorClasses:contracts.errorClasses, providers:{wikimedia:blockedWikimedia}};
   const registry = JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8"));
   fs.writeFileSync(path.join(configDir,"provider_contracts.json"),JSON.stringify(contractDoc));
   fs.writeFileSync(path.join(configDir,"provider_registry.json"),JSON.stringify(registry));
   const previous = process.cwd();
   try {
     process.chdir(fixtureRoot);
-    await assert.rejects(() => searchProvider("wikimedia", "documentary search"), error => error.code === "CAPABILITY_UNAVAILABLE");
+    await assert.rejects(() => searchProvider("wikimedia", "documentary search", {
+      env: {DOCUMENTARY_USER_AGENT: "W362 fixture", WIKIMEDIA_ACCESS_TOKEN: "fixture-token"},
+      requestJson: async () => { throw new Error("an unreviewed route must not dispatch"); },
+    }), error => error.code === "CAPABILITY_UNAVAILABLE");
   } finally {
     process.chdir(previous);
     fs.rmSync(fixtureRoot,{recursive:true,force:true});

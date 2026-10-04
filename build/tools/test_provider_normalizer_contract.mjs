@@ -4,6 +4,7 @@ import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {isCandidateV2Publishable, normalizeProviderRecord, ProviderShapeError, validateCandidateV2} from "./lib/provider_normalizer.mjs";
 
 const fixtureContract = loadProviderContract(process.cwd(), "fixture-local");
+const qualificationProbe = structuredClone(loadProviderContract(process.cwd(), "wikimedia").qualificationProbe);
 const contract = {
   ...structuredClone(fixtureContract),
   providerId: "fixture-contract-test",
@@ -12,6 +13,7 @@ const contract = {
   documentedMaxQueryChars: null,
   effectiveMaxQueryChars: null,
   ineligibleReasons: ["test contract has no documented external query limit"],
+  qualificationProbe,
 };
 
 function record(overrides = {}) {

@@ -50,11 +50,16 @@ assert.equal(isBotChallengeResponse({responseBody: "Please enable JavaScript and
 assert.equal(isBotChallengeResponse({message: "403 Forbidden"}), false);
 assert.ok(DPLA_ALLOWED_RIGHTS.includes("http://rightsstatements.org/vocab/NoC-US/1.0/"));
 
-await assert.rejects(() => searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
+const wikimediaTransportCalls = [];
+const wikimedia = await searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
   limit: 5, mediaType: "image", env: {DOCUMENTARY_USER_AGENT: "W209 fixture", WIKIMEDIA_ACCESS_TOKEN: "fixture-token"},
-  requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.wikimedia.search : recordedArchiveAdapters.wikimedia.info,
-}), error => error.code === "CAPABILITY_UNAVAILABLE",
-"the W270 provider-contract index requires an official documented query limit; Wikimedia remains ineligible while its contract has none");
+  requestJson: async url => {
+    wikimediaTransportCalls.push(String(url));
+    return String(url).includes("list=search") ? recordedArchiveAdapters.wikimedia.search : recordedArchiveAdapters.wikimedia.info;
+  },
+});
+assert.equal(wikimedia.candidates.length > 0, true, "reviewed not-documented query-limit evidence permits the qualified Wikimedia route");
+assert.ok(wikimediaTransportCalls.length > 0, "Wikimedia qualification uses the injected offline transport");
 
 await assert.rejects(() => searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
   limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async () => recordedArchiveAdapters.europeana.search,
@@ -325,9 +330,7 @@ await assertTyped(() => searchInternetArchive("broken query", {mediaType: "video
   if (url.includes("advancedsearch")) return fixture["internet-archive"].error;
   return fixture["internet-archive"].metadata;
 }},), "provider-request-failed");
-const noaa = await searchNoaaPhoto("deep sea submersible", {limit: 1, requestJson: mockRequest});
-assert.equal(noaa.candidates[0].license, "public-domain");
-assert.match(noaa.candidates[0].attribution, /NOAA/);
+await assertTyped(() => searchNoaaPhoto("deep sea submersible", {limit: 1, requestJson: mockRequest}), "catalog-unverified");
 const usgs = await searchUsgs("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest});
 assert.equal(usgs.candidates[0].license, "public-domain");
 assert.match(usgs.candidates[0].attribution, /USGS|Geological Survey/);
@@ -381,7 +384,7 @@ assert.ok(commonsFallback.candidates.every(candidate => candidate.rawRights && c
 
 await assertTyped(() => searchNara("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchDpla("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
-await assertTyped(() => searchNoaaPhoto("transport", {requestJson: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "rate-limited");
+await assertTyped(() => searchNoaaPhoto("transport", {requestJson: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "catalog-unverified");
 const locChallengeStateDir = makeTestTempDir("loc-challenge-limiter-");
 await assertTyped(() => searchLoc("blocked", {requestJson: async () => ({message: "Just a moment..."}), stateDir: locChallengeStateDir}), "provider-cooldown");
 const locChallengeState = JSON.parse(fs.readFileSync(path.join(locChallengeStateDir, "loc-json.json"), "utf8"));
@@ -393,7 +396,7 @@ await assertTyped(() => searchLoc("throttled", {requestJson: async () => { loc42
 assert.equal(loc429Calls, 1, "LoC 429 is never retried within the request");
 const loc429State = JSON.parse(fs.readFileSync(path.join(loc429StateDir, "loc-json.json"), "utf8"));
 assert.ok(Date.parse(loc429State.cooldown.until) >= Date.now() + 2 * 60 * 60 * 1000 - 2000, "Retry-After extends the documented LoC cooldown");
-await assertTyped(() => searchNoaaPhoto("blocked", {requestJson: async () => ({body: "<!doctype html><title>Just a moment...</title>"})}), "provider-blocked-bot-challenge");
+await assertTyped(() => searchNoaaPhoto("blocked", {requestJson: async () => ({body: "<!doctype html><title>Just a moment...</title>"})}), "catalog-unverified");
 await assertTyped(() => searchUsgs("blocked", {requestJson: async () => ({responseBody: "Checking your browser before accessing"})}), "provider-blocked-bot-challenge");
 
 console.log(`test_archival_sources: PASS (${ARCHIVAL_PROVIDER_IDS.length} adapters, rights mapping/rejection, normalization, detail resolution, pagination bounds, missing-key and typed transport errors)`);

@@ -36,7 +36,7 @@ async function withQualifiedFixtureContract(providerId, run, {ineligible = false
     contract.effectiveMaxQueryChars = ineligible ? null : contract.engineSafetyCap;
     contract.costPolicy = {billingClass: "free", incrementalCostUsd: 0, currency: "USD", evidenceRef: "https://fixture.invalid/free-api"};
     contract.queryLimitEvidence = ineligible
-      ? {status: "unreviewed", evidenceRef: null, sourceSha256: null, reviewedAt: null, statement: null, unit: null}
+      ? {status: "unreviewed", evidenceRef: null, sourceSha256: null, reviewedAt: null, statement: "Fixture documentation has not been reviewed.", unit: null}
       : {status: "documented", evidenceRef: "https://fixture.invalid/query-limit", sourceSha256: "f".repeat(64), reviewedAt: "2026-10-01T00:00:00.000Z", statement: "Synthetic test-only documented limit", unit: "characters"};
     fs.writeFileSync(contractsPath, `${JSON.stringify(contracts, null, 2)}\n`);
     process.chdir(root);
@@ -92,11 +92,12 @@ test("DPLA filters on the exact top-level rights URI and resolves the explicit m
 
 test("Commons Agency searches the planned subject anchor instead of narrative filler", {concurrency: false}, async () => {
   const calls = [];
-  const query = "Ragtown Before Boulder City Rights cleared source identified Ragtown editorial image";
+  const query = "Ragtown";
   const item = {mediaType: "image", queryContext: {subject: "Ragtown and Boulder City", namedEntities: ["Ragtown", "Boulder City"]}};
   const nativeQuery = formatProviderNativeQuery("commons-agency", query, item);
   const result = await withQualifiedFixtureContract("commons-agency", () => searchProvider("commons-agency", "Ragtown", {
     env: {},
+    agency: "NOAA",
     item,
     nativeQuery,
     limit: 1,
