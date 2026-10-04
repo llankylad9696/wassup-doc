@@ -1,6 +1,6 @@
 Kind: design
 Worker: gpt-6-astra
-Title: P07-P09 production model route: Opus 5.5 with Agent.Space Astra/Sol fallback when Opus quota is exhausted
+Title: P07-P09 production model route: Opus 5.5, Astra or Sol as equal configurable options
 
 Write only plan/orders/W270/SCHEMATICS/W363.astra.md and your report. Format (enforced by plan/tools/lane_build.sh):
 "Files:" then one path per line ending at a blank line (EVERY file the change touches, including every test that
@@ -11,9 +11,13 @@ overlays), P08 (gap resolution) and P09 (audio plan) call claude-opus-5-5 throug
 build/tools/lib/claude_local_client.mjs and p_route_clients.mjs). When the Opus weekly quota is exhausted, they pause at
 PAUSE_CHECKPOINT with substituteModel null (test_production_routing.mjs asserts this). The rule "production routes are
 Opus 5.5 + Luna only" is test-enforced (test_production_model_routes.mjs, rule registry, llm_routing.json).
-Design the change:
-1. P07-P09 model calls: Opus 5.5 first. On a typed Opus quota/limit exhaustion (not on other errors), use the Agent.Space
-   gpt-6-astra route, then gpt-6-sol, with effort medium or high (never xhigh/max). Every other stage keeps Opus + Luna only.
+Design the change (user correction: "its not a fallback it is an option, it can either be opus/astra or sol any of
+them can handle those sections"):
+1. P07-P09 model calls accept any of claude-opus-5-5, Agent.Space gpt-6-astra or gpt-6-sol as equal production options.
+   The operator selects them in config (one committed setting, e.g. in build/config/llm_routing.json: an ordered list
+   for P07-P09). Commit the setting as [gpt-6-astra, gpt-6-sol, claude-opus-5-5], because Opus weekly quota is nearly
+   spent until 2026-10-07. When the selected model is unavailable (typed quota or rate exhaustion), the next listed
+   option is used. Effort medium or high only, never xhigh/max. Every other stage keeps Opus + Luna only.
 2. Receipts and review evidence record the model actually used. Reuse identity and hashes must stay correct when the
    model changes; a resumed unit must not silently mix models without recording it.
 3. Update the enforced rule (rule registry, model-route tests, the routing test's substituteModel expectation) so it
