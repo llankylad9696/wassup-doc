@@ -45,6 +45,20 @@ try {
 
   const leased=fixture();
   try {fs.writeFileSync(path.join(leased.jobDir,"lease.json"),JSON.stringify({expiresAt:new Date(Date.now()+60_000).toISOString(),ownerPid:process.pid}));await assert.rejects(()=>planLegacyMigration({root:leased.root,episode,jobDir:`production/jobs/${leased.jobId}`}),/live owner lease/);} finally {fs.rmSync(leased.root,{recursive:true,force:true});}
+  // The wrapper journals itself between dry-run and apply; that must not make the plan stale (rehearsal, 2026-10-04).
+  const journaled=fixture();
+  try {
+    const writeJournal=label=>{fs.mkdirSync(path.join(journaled.root,"build"),{recursive:true});fs.writeFileSync(path.join(journaled.root,"build","stage_journal.json"),JSON.stringify({run:label}));fs.writeFileSync(path.join(journaled.root,"build","STAGE_STATUS.md"),`# ${label}\n`);};
+    writeJournal("dry-run");
+    const first=await planLegacyMigration({root:journaled.root,episode,jobDir:`production/jobs/${journaled.jobId}`});
+    writeJournal("apply");
+    const second=await planLegacyMigration({root:journaled.root,episode,jobDir:`production/jobs/${journaled.jobId}`});
+    assert.equal(second.planHash,first.planHash,"wrapper journal writes keep the plan identity");
+    assert.equal(second.retainedInventoryHash,first.retainedInventoryHash);
+    fs.writeFileSync(path.join(journaled.jobDir,"legacy-state.json"),JSON.stringify({stage:"S12",items:["changed"]}));
+    const third=await planLegacyMigration({root:journaled.root,episode,jobDir:`production/jobs/${journaled.jobId}`});
+    assert.notEqual(third.planHash,first.planHash,"a real source change still makes the plan stale");
+  } finally {fs.rmSync(journaled.root,{recursive:true,force:true});}
   // Its own stage_runner wrapper (STAGE_RUN_ID) is not a competing producer; any other live stage still is.
   const wrapped=fixture(),previousRunId=process.env.STAGE_RUN_ID;
   try {

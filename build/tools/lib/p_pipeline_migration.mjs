@@ -12,7 +12,11 @@ const fileHash=f=>digest(fs.readFileSync(f));
 const atomic=(f,v)=>{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=`${f}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(v,null,2)}\n`,{flag:"wx"});renameWithRetry(tmp,f,{removeSourceOnFailure:true});};
 const processAlive=pid=>{if(!Number.isInteger(Number(pid))||Number(pid)<=0)return false;try{process.kill(Number(pid),0);return true;}catch(error){return error.code==="EPERM";}};
 const walk=(root,dir,out=[],ignore=new Set(),base=dir)=>{for(const e of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const f=path.join(dir,e.name),local=path.relative(base,f).replaceAll("\\","/");if([...ignore].some(name=>local===name||local.startsWith(`${name}/`)))continue;if(e.isSymbolicLink())throw new Error("migration refuses symbolic links");if(e.isDirectory())walk(root,f,out,ignore,base);else if(e.isFile()){const rel=path.relative(root,f).replaceAll("\\","/");out.push({path:rel,sha256:fileHash(f),bytes:fs.statSync(f).size,kind:/\.(mp4|mp3|wav|jpg|jpeg|png|webp|mov)$/i.test(f)?"binary":"metadata"});}}return out;};
-function identityHash(value){const {createdAt,planHash,...stable}=value;return digest(JSON.stringify(stable));}
+// The stage_runner wrapper rewrites the stage journal and its status view on every run (dry-run and apply each
+// journal themselves), so their bytes are retained and restored but never part of the plan identity (2026-10-04).
+const WRAPPER_JOURNAL_FILES=new Set(["build/stage_journal.json","build/STAGE_STATUS.md"]);
+const identityRows=files=>files.map(row=>WRAPPER_JOURNAL_FILES.has(row?.path)?{path:row.path,kind:row.kind}:row);
+function identityHash(value){const {createdAt,planHash,...stable}=value;if(Array.isArray(stable.files))stable.files=identityRows(stable.files);return digest(JSON.stringify(stable));}
 const schema=name=>JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`,import.meta.url),"utf8"));
 export async function planLegacyMigration({root=process.cwd(),episode,jobDir}={}) {
   const e=String(episode||"").toUpperCase();if(!/^EP\d{3,}$/.test(e))throw new Error("episode is invalid");
@@ -28,7 +32,7 @@ export async function planLegacyMigration({root=process.cwd(),episode,jobDir}={}
   const extras=["PIPELINE_STATE.md","build/STAGE_STATUS.md","build/episode_cursor.json","build/stage_journal.json","production/EXECUTION_MAP.json",`videos/${e}/build`];
   for(const rel of extras){const target=path.resolve(root,rel);if(fs.existsSync(target)){const stat=fs.lstatSync(target);if(stat.isSymbolicLink())throw new Error("migration refuses symbolic links");const rows=stat.isDirectory()?walk(root,target):stat.isFile()?[{path:rel.replaceAll("\\","/"),sha256:fileHash(target),bytes:stat.size,kind:/\.(mp4|mp3|wav|jpg|jpeg|png|webp|mov)$/i.test(target)?"binary":"metadata"}]:[];for(const row of rows)if(!files.some(existing=>existing.path===row.path))files.push(row);}}
   files.sort((a,b)=>a.path.localeCompare(b.path));let head="unknown";try{head=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{}
-  const mapFile=path.join(root,"production","EXECUTION_MAP.json"),sourceMapHash=fileHash(mapFile),retainedInventoryHash=digest(JSON.stringify(files.filter(x=>x.kind==="metadata")));
+  const mapFile=path.join(root,"production","EXECUTION_MAP.json"),sourceMapHash=fileHash(mapFile),retainedInventoryHash=digest(JSON.stringify(identityRows(files.filter(x=>x.kind==="metadata"))));
   const body={schemaVersion:"MigrationPlanV1",episodeId:e,jobId:job.jobId,jobDir:path.relative(root,dir).replaceAll("\\","/"),sourceStateHash,sourceMapHash,sourceHeadHash:head,retainedInventoryHash,intendedPipelineId:"p00-p13-v1",files,createdAt:new Date().toISOString()};
   const planHash=identityHash(body),plan={...body,planHash};const errors=validateSchema(plan,schema("MigrationPlanV1"));if(errors.length)throw new Error(`migration plan schema invalid: ${errors.join("; ")}`);return plan;
 }
