@@ -1,0 +1,207 @@
+=== build/tools/test_candidate_checks.mjs
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'REJECT'
+- 'ELIGIBLE_FOR_EDITORIAL_REVIEW'
+--
+✖ build\tools\test_candidate_checks.mjs (754.2885ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_candidate_checks.mjs:1:1
+✖ build\tools\test_candidate_checks.mjs (754.2885ms)
+  'test failed'
+=== build/tools/test_channel_profile_cli.mjs
+AssertionError [ERR_ASSERTION]: diagram is not held when effectively qualified
++ actual - expected
+
++ {
++   evidenceRefs: [
+--
+✖ build\tools\test_channel_profile_cli.mjs (1894.2871ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_channel_profile_cli.mjs:1:1
+✖ build\tools\test_channel_profile_cli.mjs (1894.2871ms)
+  'test failed'
+=== build/tools/test_designed_scene_qualification.mjs
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'qualified'
+- 'blocked'
+--
+✖ build\tools\test_designed_scene_qualification.mjs (369.1273ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_designed_scene_qualification.mjs:1:1
+✖ build\tools\test_designed_scene_qualification.mjs (369.1273ms)
+  'test failed'
+=== build/tools/test_gemini_routing.mjs
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)))
+
+  generatedMessage: true,
+--
+✖ build\tools\test_gemini_routing.mjs (822.4777ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_gemini_routing.mjs:1:1
+✖ build\tools\test_gemini_routing.mjs (822.4777ms)
+  'test failed'
+=== build/tools/test_inventory_summary.mjs
+    if (validateCandidateV2(candidate).length) throw new TypeError("candidates must contain only valid CandidateV2 records");
+                                                     ^
+
+TypeError: candidates must contain only valid CandidateV2 records
+
+Node.js v24.16.0
+✖ build\tools\test_inventory_summary.mjs (1231.889ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_inventory_summary.mjs:1:1
+✖ build\tools\test_inventory_summary.mjs (1231.889ms)
+  'test failed'
+=== build/tools/test_maps_globe_treatments.mjs
+AssertionError [ERR_ASSERTION]: route label candidates follow both normals of the local route segment
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'tl.fromTo(".tr-map-route[data-beat=\\"map-beat-01\\"] [data-role=\\"map-waypoint\\"][data-index=\\"0\\"]",{opacity:0},{opacity:1,duration:0.4200,ease:"power3.out"},t0);tl.fromTo(".tr-map-route[data-beat=\\"map-beat-01\\"] [data-role=\\"map-waypoint\\"][data-index=\\"1\\"]",{opacity:0},{opacity:1,duration:0.4200,ease:"power3.out"},t0);tl.fromTo(".tr-map-route[data-beat=\\"map-beat-01\\"]
+    '  {const __wdData={"rootId":"map-route-map-beat-01","mode":"route","duration":5,"params":{"pmtilesFile":"assets/EP999/maps/fixture/basemap.pmtiles","pmtilesSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","styleFile":"assets/EP999/maps/fixture/style.json","styleSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","spriteJsonFile":"assets/EP999/m
+    '    const __wdLocal=(file)=>{const raw=String(file||"");if(!raw||/^(?:https?:|data:|blob:|file:|\\/\\/|[A-Za-z]:[\\\\/])/i.test(raw)||raw.split(/[\\\\/]/).includes(".."))throw new Error("map treatment requires a local project-relative asset");const url=new URL(raw,document.baseURI);if(url.origin!==document.location.origin)throw new Error("map treatment blocked non-local asset origin");return 
+    '    const __wdJson=async(file)=>{const response=await fetch(__wdLocal(file),{credentials:"same-origin"});if(!response.ok)throw new Error("local map asset failed: "+response.status);return response.json();};\n' +
+    '    const __wdClamp=(v,a,b)=>Math.max(a,Math.min(b,v));const __wdLon=(a,b,p)=>{const d=((b-a+540)%360)-180;return ((a+d*p+540)%360)-180;};\n' +
+    '    const __wdCamera=(a,b,p)=>{const t=__wdClamp(p,0,1),q=t*t*(3-2*t),ac=a.center||[0,0],bc=b.center||ac,bd=((Number(b.bearing||0)-Number(a.bearing||0)+540)%360)-180;return{center:[__wdLon(Number(ac[0]),Number(bc[0]),q),Number(ac[1])+(Number(bc[1])-Number(ac[1]))*q],zoom:Number(a.zoom??2)+(Number(b.zoom??a.zoom??2)-Number(a.zoom??2))*q,bearing:Number(a.bearing||0)+bd*q,pitch:Number(a.pitch||0
+    '    const __wdDist=(a,b)=>{const r=Math.PI/180,p1=a[1]*r,p2=b[1]*r,dp=(b[1]-a[1])*r,dl=(((b[0]-a[0]+540)%360)-180)*r,h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h)));};\n' +
+    '      const __wdPoint=(points,p)=>{if(points.length===1)return{coordinate:points[0],segment:0,prefix:[points[0]]};const lengths=[],total=points.slice(1).reduce((sum,point,i)=>{const value=__wdDist(points[i],point);lengths.push(value);return sum+value;},0),target=__wdClamp(p,0,1)*(total||1);let walked=0;for(let i=0;i<lengths.length;i+=1){const next=walked+lengths[i];if(target<=next||i===length
+--
+    '    const __wdIdle=(map,action)=>new Promise((resolve,reject)=>{let done=false,timer=0,quietTimer=0;const release=__wdAcquireRealRaf(),clock=window.__HF_VIRTUAL_TIME__,setRealTimeout=clock?.["originalSetTimeout"]||window.setTimeout.bind(window),clearRealTimeout=clock?.["originalClearTimeout"]||window.clearTimeout.bind(window);const cleanup=()=>{map.off("idle",onIdle);map.off("render",onRender
+    '    const __wdInitRelease=__wdAcquireRealRaf();const __wdReady=(async()=>{try{if(document.fonts?.ready)await document.fonts.ready;const vendor=window.__WD_TREATMENT_VENDOR_URLS||{};const maplibregl=window.maplibregl||(vendor.maplibre?await import(vendor.maplibre):await import("./assets/vendor/maplibre-gl.mjs"));if(vendor.maplibreWorker&&maplibregl.setWorkerUrl)maplibregl.setWorkerUrl(vendor.m
+    '      const style=await __wdJson(__wdData.params.styleFile);style.sources.basemap.url="pmtiles://"+__wdLocal(__wdData.params.pmtilesFile);const needsSprite=(style.layers||[]).some(layer=>{const layout=layer.layout||{};return layout["icon-image"]!==undefined||layout["fill-pattern"]!==undefined||layout["line-pattern"]!==undefined;});if(needsSprite)style.sprite=__wdLocal(__wdData.params.spriteJs
+    '      for(const layer of style.layers||[]){if(layer.id==="map-background")layer.paint={...(layer.paint||{}),"background-color":__wdData.theme.water};if(layer.id==="map-land"||layer.id==="map-landuse")layer.paint={...(layer.paint||{}),"fill-color":__wdData.theme.land};if(layer.id==="map-water")layer.paint={...(layer.paint||{}),"fill-color":__wdData.theme.water};if(layer.id==="map-roads")layer.
+    `      const mapNode=__wdRoot.querySelector('[data-role="map"]');const initial=__wdData.params.wideCamera||__wdData.params.camera||{center:[0,0],zoom:1};const __wdMapInitErrors=[];const map=new maplibregl.Map({container:mapNode,style,center:initial.center,zoom:initial.zoom,bearing:initial.bearing||0,pitch:initial.pitch||0,interactive:false,attributionControl:false,fadeDuration:0,preserveDrawin
+    '      await new Promise((resolve,reject)=>{if(map.loaded())return resolve();map.once("load",resolve);map.once("error",event=>reject(event.error||new Error("MapLibre load failed")));});map.resize();\n' +
+    '      const addGeo=(id,data,type,paint,beforeId)=>{if(map.getSource(id))return;map.addSource(id,{type:"geojson",data});map.addLayer({id,type,sour'... 13074 more characters,
+  expected: /nx=-dy\/length,ny=dx\/length/,
+  operator: 'match',
+  diff: 'simple'
+--
+✖ build\tools\test_maps_globe_treatments.mjs (731.9314ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+=== build/tools/test_p04_discovery_routing.mjs
+const fail = (code, message) => Object.assign(new Error(message), {code});
+                                              ^
+
+Error: persisted candidate is malformed: (root): missing required property "transferRecipe"
+  code: 'SCHEMA_MISMATCH'
+}
+
+Node.js v24.16.0
+✖ build\tools\test_p04_discovery_routing.mjs (1349.3667ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_p04_discovery_routing.mjs:1:1
+✖ build\tools\test_p04_discovery_routing.mjs (1349.3667ms)
+  'test failed'
+=== build/tools/test_p03_p06_pipeline.mjs
+    if (validateCandidateV2(candidate).length) throw new TypeError("candidates must contain only valid CandidateV2 records");
+                                                     ^
+
+TypeError: candidates must contain only valid CandidateV2 records
+
+Node.js v24.16.0
+✖ build\tools\test_p03_p06_pipeline.mjs (3368.0682ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_p03_p06_pipeline.mjs:1:1
+✖ build\tools\test_p03_p06_pipeline.mjs (3368.0682ms)
+  'test failed'
+=== build/tools/test_p12_p13_pipeline.mjs
+  if (errors.length) throw new Error(`${name} rejected: ${errors.join("; ")}`);
+                           ^
+
+Error: PChapterAuditV1 rejected: (root): missing required property "findings"
+
+Node.js v24.16.0
+✖ build\tools\test_p12_p13_pipeline.mjs (2039.568ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_p12_p13_pipeline.mjs:1:1
+✖ build\tools\test_p12_p13_pipeline.mjs (2039.568ms)
+  'test failed'
+=== build/tools/test_w22c_providers.mjs
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'AUTH_UNAVAILABLE'
+- 'provider-deprecated'
+--
+✖ build\tools\test_w22c_providers.mjs (1340.8709ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_w22c_providers.mjs:1:1
+✖ build\tools\test_w22c_providers.mjs (1340.8709ms)
+  'test failed'
+=== build/tools/test_channel_init_portability.mjs
+✖ build\tools\test_channel_init_portability.mjs (299946.4429ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+--
+✖ failing tests:
+
+test at build\tools\test_channel_init_portability.mjs:1:1
+✖ build\tools\test_channel_init_portability.mjs (299946.4429ms)
+  'test failed'
