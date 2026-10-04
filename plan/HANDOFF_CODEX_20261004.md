@@ -33,6 +33,14 @@ CONTINUE_HERE.md. Check `git log --oneline -40` on branch `codex/astra` (main ch
 - Qualified media providers: commons-agency, nasa, nasa-svs, openverse, unsplash, usgs-3dep, wikimedia. The other 17
   are listed under W361 in plan/POST_VIDEO1_BACKLOG.md (fix, never remove; LOC, NARA and Internet Archive matter most).
 
+- **W365 (running, user directive):** Astra on Codex inventories every runtime lesson of the old S01-S30 system
+  (git history, order reports, real EP001 state). It maps each lesson to P00-P13 and writes gap schematics
+  W365A..D. Luna lanes then build them automatically. Results: plan/orders/W365/W365.inventory.md and
+  plan/orders/W365*/ (MERGED/BLOCKED). Goal: nothing the S system already discovered can fail again.
+- **Luna rule (user):** Luna gets EXACT instructions only. Every schematic names every file (Files:), the exact change and
+  the acceptance tests. lane_build rejects any change outside Files:. Luna never decides design, never rewrites
+  existing test identities, never touches unlisted files. Astra (or the director) writes the exact spec first.
+
 ## What is left, in order
 1. Finish W363 (if BLOCKED: read plan/orders/W363/W363.verify2.txt and the report, fix exactly, merge).
 2. Finish W364: run its qualification commands in the channel checkout. If it wrote a schematic,
