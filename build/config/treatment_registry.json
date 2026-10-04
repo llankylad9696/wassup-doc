@@ -116,7 +116,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "96add67f1d3492b6c0f3ada3c9fd68975ffbffd554c085c77545be27377b28b3"
+        "0ac01b8da98f2310c826218dcb8769e8761d06881741069bd408c43fef3acd23"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -180,31 +180,82 @@
       "paramsSchema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["cardHeadline"],
+        "required": [
+          "cardHeadline"
+        ],
         "properties": {
-          "cardHeadline": {"type": "string", "minLength": 1, "maxLength": 180},
-          "cardClaim": {"type": "string", "minLength": 1, "maxLength": 320},
+          "cardHeadline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "cardClaim": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          },
           "visualBaseAsset": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["file"],
+            "required": [
+              "file"
+            ],
             "properties": {
-              "file": {"type": "string", "minLength": 1},
-              "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
-              "fileSha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
-              "kind": {"type": "string", "minLength": 1},
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              },
+              "fileSha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
               "rights": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["basis", "evidence", "provider", "recordUrl", "independentReview", "sourceBeatId", "entity"],
+                "required": [
+                  "basis",
+                  "evidence",
+                  "provider",
+                  "recordUrl",
+                  "independentReview",
+                  "sourceBeatId",
+                  "entity"
+                ],
                 "properties": {
-                  "basis": {"type": "string", "minLength": 1},
-                  "evidence": {"type": "string", "minLength": 1},
-                  "provider": {"type": "string", "minLength": 1},
-                  "recordUrl": {"type": "string"},
-                  "independentReview": {"type": "string", "minLength": 1},
-                  "sourceBeatId": {"type": "string"},
-                  "entity": {"type": "string", "minLength": 1}
+                  "basis": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "recordUrl": {
+                    "type": "string"
+                  },
+                  "independentReview": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sourceBeatId": {
+                    "type": "string"
+                  },
+                  "entity": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 }
               }
             }
@@ -220,8 +271,10 @@
       "costClass": "low",
       "hardwareClass": "cpu-light",
       "enabledByDefault": true,
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "85dba5ddcef0c5918b663e38b7b37741bcd8760e107a0c2efdfdd8b3a22c81e0"
+      ],
       "requiredDataKinds": [
         "media-candidate"
       ],
@@ -565,7 +618,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "4d14f451399b63c1b14b206e6f79b1ecda3a4eb329a53a130f2118d09080323f"
+        "0f38da1cf307c86616aa8ba30a1cd978eac7179aee874bd6fdb6c8fd5933e23b"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -864,7 +917,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "444c26c7b513977b19156162e84ec83b67362eff63ef8775ad3d5b87f37b6edf"
+        "4a8c5b2ea3c3a692114dd4b6bed0c82700c4ada2fc14bfff1588b45903510012"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -1040,7 +1093,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "63de1d40975903aa0acfff44ae78ebc46ef1114e25f6ccd45e000ccd97ab48f1"
+        "287f43fc66168a4eb387ca339a03dbf48e602489ec810f6c47f88785a2c2ff33"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -1147,8 +1200,10 @@
       "costClass": "zero",
       "hardwareClass": "light",
       "enabledByDefault": true,
-      "status": "blocked",
-      "qualificationRefs": [],
+      "status": "qualified",
+      "qualificationRefs": [
+        "9d9db1fdfec2d5e9b3f92b2fb6baf37e8da5af976e97fb9555dde158817906f0"
+      ],
       "requiredDataKinds": [
         "media-candidate"
       ],
@@ -1320,7 +1375,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "3d0492150e23171e563127ae5c78e84178333d98fbaf947ad4876a82a3e7a40f"
+        "505a6e86e6127a22fbdab3e99160191c87b5389041605947e40bca40c52c0657"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1510,7 +1565,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "fc4d1ae12563df9ff92016cfd9bbd52684ec5053927b6e8d7a6316281a3ee246"
+        "3d0cdc26465b654eee2b786d10d09ac57a67c166116fcf7672b9a5a27cdf25f4"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1890,7 +1945,7 @@
       "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
-        "99952d9a126a1cd12056555ebf09b3b3836cb5272aed8c0b09d8ecee9742f360"
+        "eabe9e452bc23c6f8721b6e944d3b095eb69d6bbe37c5bab8799a83a2d32070c"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1965,7 +2020,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "93be94ac0226bcbd57f3a0ccbb698a14e5e3bd7d329167cbdcc7521688c30ce3"
+        "53c856149b154d3d386a8061eaf5dd8d92bbb91cb47185ab5d9a540144a8ceda"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2031,7 +2086,7 @@
       "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
-        "aceb5c5071e14616a54f2a2825040d29dea2a7a71adc3cefe2c39bcc38134c18"
+        "91310f00c8a2b80732f58552d9c08ef4a5c51c0b2f6c41dcbb6684bfd250250f"
       ],
       "requiredDataKinds": [
         "entity",
@@ -2283,7 +2338,7 @@
       "enabledByDefault": false,
       "status": "qualified",
       "qualificationRefs": [
-        "e1eac2aaee051cf2caf47768ac856e7a71428e95585228a0ed3359b9e8d86d5e"
+        "fdafff638d2734bc2d7ed3d70d67ccfa9b7e9681ddc80ac361527f49b37f5b38"
       ],
       "requiredDataKinds": [
         "model3d"
@@ -2431,7 +2486,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ed9fe67219a105a90db810e96fa08e998655907b66ccc02dca652fa02fba4f52"
+        "84c8f38e31023a0256469a3655d8f14828d0630fa31065ccf34c81ce2e73e558"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2571,7 +2626,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "fda50bfb51ce4cd973f37cddb459c583e546c262113e719d9682b3e88cd5fe70"
+        "10171fab06fc00392b71e47562ac58a0ff4fe48090a80bb62235f98e4fdac73c"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2711,7 +2766,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "38c3bb912872b4cd177756fdd83c85d12a7bcb258d79ae4163d14244be095528"
+        "9e037961a071cabc7e0e04ca6bec1d3be7c98e2f8fb2452b665a1039afff3c76"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2867,7 +2922,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "1949d8eb59d191bc03b909428d0408f413a13993efea28e48baed6bc514c7088"
+        "4703642b931186ae5a2e5e929aa2cfb685256c277a2a1de780beea4b754b724a"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3007,7 +3062,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "8c2edfab1791f915cd31d410288f7ada8a5ff62bdec137717e92f533a4d02005"
+        "68dfe7b5b2a6b5073175d1bbcb81788f28f9e1e5cb209e053b317cb302ab3891"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3163,7 +3218,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "7f2b1c02a82e4471a50ccb67a53a667667991ae30a85e905a05d2e7031b34b39"
+        "266a3eabc5f27de3511492ed4cbee0d8a08edbbe9c8728f912d3fc38a0839a04"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3303,7 +3358,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "347ba75d7945b38f391693cd6583eb70ac3e9e743b90180fecc712e3188428fe"
+        "ab59be58ab9dbeb53d7273aec011f58a1e2647a33e102011f2bd85dde6ceb4ee"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3443,7 +3498,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "f80367983870fec0781f5d96ade904d871faf5161e48be50a659fc447828846c"
+        "7f968df504b8556b9319412f07456ba3f632de8be0afb6cca196397eafc506af"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3617,7 +3672,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "82f386096e1c6548c88e95fc2d940c1577baec1b54f1222bf38a589657c672e3"
+        "85a8a28f1f9d85defde38b3259a16f4b1ad2eb93eaba00b1dfd3bfe0130892db"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3791,7 +3846,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "c1e9913626228991e5a89481b82c0feebcc08b553a1f4753120bc26043ce3f18"
+        "78f5bd2afa094d66c511f54076efd295782c59f6d89f16f0e22a0880459ae5e7"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3965,7 +4020,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "042daae26c6d0e8eefa6a87e38e0845e4aae33e9d20f753e924fc5bac18fcad9"
+        "67c5e9ea939b13b3cc4e2b1cc8e2126b580efe0345c1db949eb82c2746821a0b"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4136,7 +4191,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "0ca7e40df0efb5098a64f24bbedef52ac758716220afb0b0fed816a55a897edc"
+        "682d407b3aa4c49e0a26e6ca2f3c79453c34772cc0ffb436e00b1f774f546f11"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4307,7 +4362,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b5527ecc5d5b7f5b748de81537e01f76c1d8e7d750922e4dff4cb2fb8b060578"
+        "82e27a37b2308beba7d4336300ed9b97f585bb8ec6ee149d9271992b21aaed9c"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4482,7 +4537,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "dbe27b1731e564fcc573f053258487d32725f8c7e26351446ad72522e1f803bb"
+        "14fd491fb6020732bba33488973358244ba6684d59ef60afdbde0772b06f1b92"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4661,7 +4716,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "0427c565234f422b103c2322af33ec583c6a6055eeba46cd329b45add8b5b7ac"
+        "9938d28113d502883dac63e8e70f24595299634e5cf8ff06b635d4480c91c2f7"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4847,7 +4902,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b3f36bd261f0517459d973cf66ff8b2effd16b94be3cb4c957ba965dcced55d2"
+        "ba61f49bae2356e4bca2305cb618b82dea487809cb01f5f47cedbed1c870a2a6"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5034,7 +5089,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "8c140b7f546b7f060d4a0274579ce339c19aac701aed892fde073fc48fe49b7f"
+        "f49c6381c4bb5723bf16710e8376f287f2dafe5db4f615cad5d677a4672497ca"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5221,7 +5276,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "2dedeed907810fdf44e2ab67b7554b9de9d2327157fd7816bb47c2b0a4dc60be"
+        "d26af0281a1069c7d7d299474c55dc7f2f3d7e630752ca4fc9f5bb1264c5ebdc"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5412,7 +5467,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ae6b36b401bc59eb8cdb7ffafedbac196ffbb80fc5f2e49bb26eec7399e715aa"
+        "d1d81bd90a26f2e4f280d814382b6da706dd59c86813ac1a8556888479744a6e"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5598,7 +5653,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "eaefa9a5d3900944f07de5273b4f501d472e6fb7a5113af3cacaf675f68cd93f"
+        "d83e66d0d59919aad4ac54045714cd0980bf9ccfcbea289666393c2e30a73119"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5789,7 +5844,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b4889a153a0c19e3a5af277d4ff70b897862b0e529ace00b189aa8505b61b869"
+        "db238fb260df230460c9385058995e64a821e138a3d91c402510c1a8e9191253"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5970,7 +6025,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ab74fb1068c3902904bbc7f56cb74d03c3f5c20d259deb4cd4625616876be085"
+        "ba9aded2b61a40bf65cf9954fc43b9b318128b0dca1d66f2c0f8c3081bf9af93"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -6212,7 +6267,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ab10511f4da37b6d42d4dbfd250d117f9bf363021fa5b732c176b4032fa9bea4"
+        "cf36fec80303d7c5edba2c1cb236b81975cba17dcfeb42db9b17f544b7d1c18b"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -6454,7 +6509,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "d7db3cc2aff4d9e616a69e819b67e9a8c9803a7fc9c9c9eb7a0acef4d8751a3b"
+        "de20152c8652357359757c9a017e06e592c44b0ecf5df13ee4143acc1ca1e12b"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -6771,7 +6826,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ca4f1b5218eacf7c552374c21a149a24788f05339d06d635f3de4482bc4e7ead"
+        "a1f0cccaaed395a19505c0ecb38fe87e886d23067cbee0a61f4e8cf4520f623c"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -7231,7 +7286,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "0faaf3c2cf1a2ed3bbfecb9bca92cacebba2594de3850e7b4ebb9bd01c5d4824"
+        "7d34ad8fe6c43cc4327e55e632b41244cf83e6b39dbecc945a5e88536ef98650"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7376,7 +7431,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ff8f74984099c8d954acc3db992d72756a1fbcf4108e0dbdcac8a527204ffe11"
+        "eb8617c0aff3e0bb26633fe38905689f87d92594c982b6644ad9996939cbe41a"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7479,7 +7534,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "3402fc7860ae57becfcc304b96763786b2bb11bbc86a17cd85a2cb461481054d"
+        "5dc37df0027571486c5b3645ba403c04ef2543d675a7984334d722037384173a"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7582,7 +7637,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "c7fdacdf4a4655ebd10121faea036232448bd2e5892473d86b9f5cd519e6908e"
+        "48a88b3f03e57c01442ee6271bd1e7a0e2041b6f728cf41e85cbd2916f889cc5"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7685,7 +7740,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "7292752178fe1c0910b7e4e2e09fea75e250f9e56195ef8229a40d0922088ad7"
+        "0f8f07ff843c5602916e893c83ffdb7d7d8ccb7595c1cca623b5219fee661574"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7847,7 +7902,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "75febdff5d4e486d3b7cc4e704691724b862c16be5d08aa515cc1d15e1d7300a"
+        "eb6f06b2388b8c5795a654c6d0d727c2636ae144764df1d090e2d7fc1c725d21"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7991,7 +8046,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "d9fdd9b91e70b2539ebc60c0e6bc9ed5252374f5dfe7a3e47f1327371ac7ae30"
+        "c867837aa5783530504f11147f7bbfffa8dd6bdd5a74f6f285ff330681166094"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8256,7 +8311,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "9361bda01554313bf03879fc23c62845e42a8e329b71a7602dc0d9e094b4e94c"
+        "df4f6c775e05d12ca8c5756ae08dfe941ab7435bf71b52926ad193dfd5900971"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8381,7 +8436,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "758c08a6905b982a38eddceeb93ebca6429a07be7ca5b5dee0d1f396ab34397d"
+        "796b737e7fee86831c0915e1a3014a5c184f284db49a8313ef49a03aad3dbc00"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8506,7 +8561,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "6888a0758743e3e01e3a686e302d22d1b60ac69dc4eeed541d3817ad88d292da"
+        "53bf4936ce20740d4f671dfad97a52ae0d4b3180f694b43717731bae3895ddb6"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8631,7 +8686,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ffaeb46af91a8821a73402e586e084d1c02ee3ade7792026a2337ab0b40c72a8"
+        "ddc6059efd379ed2b0cf16272a5bf9429a1d28d024ef47cef94386c202dd7f97"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8756,7 +8811,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "351557faf759fd021fb81052eb817e5dd1c8db1ffc40e08eb714f03f14f1c77a"
+        "4bb061a1232b5e5b35de8a7a65ab2be5da1b051009d68d603b3f74d869b24a00"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8929,7 +8984,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "f20fd7a6a4a33b190b72b76a9a12b96a88cd230ea7cc8c8eb03ce0707d0d259e"
+        "ac5cb9d380390dbec643a784ffbe16add6bc998b7c2a2bd78985095c78bcd441"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9100,7 +9155,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "1e34650f3a46f178cd380171ba38a254380fd165dae775c15e09afacbace3afd"
+        "2b60e3ec32539695289b16332148be735c9f41f57cc73ba0384f4b383f8b9894"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9273,7 +9328,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "139fe281642b536b7dc4f78ede4bbdddc67f636f5430ec3f424e394c68d68894"
+        "43611851a0857e9bddbc09e3541a9f24c682246504818e1a750bd487b1320dea"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9445,7 +9500,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "49732297b5ac81ce53c7b28eab579d26ccbfefdff4031631ead1d3eb4f17174b"
+        "854f8ec7315a3b8e11330229a280a06758934fc780859b460f301628a3647c9f"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9616,7 +9671,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "08cd4567ae361b85822ae6a02e78144b3e2c6ef5d9e34283086a6cc9b706c2f7"
+        "ba494dae76e9ed0984a8d2969080709e55bf89d6ad0e74ee3bd9d7f34e46a429"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9791,7 +9846,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ffad729e0e521cc2996bf634da6f2eadd38700890ff6fa93050a2fdc23c7e024"
+        "fd4f3ac03eede88f38ee539a99435b30ce50255b996ee1b20f298ed629741749"
       ],
       "requiredDataKinds": [
         "media-candidate"

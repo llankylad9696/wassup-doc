@@ -130,3 +130,15 @@ xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; t
   `lane_build W366` with Luna. Astra's diagnosis and operator commands are in plan/orders/W366/W366.diagnosis.md.
 - NEXT: after W366 merges, rerun qualification ONCE (module suite, catalog suite, publish), commit
   build/qualification/treatments, run the fast suite, then the release with --rehearse.
+
+## Update 2026-10-04 21:55 SAST
+- Treatment qualification DONE: all 11 essential treatments are qualified; evidence committed in 3020026.
+- The full suite then failed on 11 tests (contract collisions after W363-W366). Failure dump:
+  plan/orders/W367/failures.txt.
+- RUNNING (one background chain): W367, where Astra on Codex writes the exact fix schematic, then lane_build W367
+  (Luna), then the fast suite, then `REHEARSAL_STOP_BEFORE=P07 ship_release.sh titanic-works EP001 --rehearse`.
+  Check plan/orders/W367 (MERGED/BLOCKED), .tmp/ship_w358.log and .tmp/rehearsal/titanic-works.report.txt.
+- If the W367 lane changes any treatment renderer or qualification input, qualification goes stale. Rerun
+  `.tmp/w366_qualify.sh` (needs a clean tree) and commit build/qualification before releasing.
+- After the rehearsal passes through P06: run `bash plan/tools/ship_release.sh titanic-works EP001` (real adopt and
+  restart), then monitor.
