@@ -301,7 +301,17 @@
   "creativeAuthorRouteAllowlist": [
     "claude-local/claude-opus-5-5"
   ],
-  "independentReviewerRoute": {"provider":"agent-space","model":"gpt-6-luna","reasoningEffort":"high","mayAccept":true,"tasks":["p07-independent-review","p09-independent-review","p12-independent-review"]},
+  "independentReviewerRoute": {
+    "provider": "agent-space",
+    "model": "gpt-6-luna",
+    "reasoningEffort": "high",
+    "mayAccept": true,
+    "tasks": [
+      "p07-independent-review",
+      "p09-independent-review",
+      "p12-independent-review"
+    ]
+  },
   "creativeAuthorRoute": {
     "provider": "claude-local",
     "model": "claude-opus-5-5",
@@ -309,26 +319,103 @@
     "mayAccept": false
   },
   "boundedWorkerRoute": {
-    "scope": ["extraction", "scoring", "query-expansion"],
+    "scope": [
+      "extraction",
+      "scoring",
+      "query-expansion"
+    ],
     "routes": [
-      {"id": "codex-a", "provider": "codex-subscription", "model": "gpt-6-luna"},
-      {"id": "codex-b", "provider": "codex-subscription", "model": "gpt-6-luna"},
-      {"id": "agent-space-overflow", "provider": "agent-space", "model": "gpt-6-luna"}
+      {
+        "id": "codex-a",
+        "provider": "codex-subscription",
+        "model": "gpt-6-luna"
+      },
+      {
+        "id": "codex-b",
+        "provider": "codex-subscription",
+        "model": "gpt-6-luna"
+      },
+      {
+        "id": "agent-space-overflow",
+        "provider": "agent-space",
+        "model": "gpt-6-luna"
+      }
     ],
     "mayAccept": false
   },
   "opusOutageAction": "PAUSE_CHECKPOINT",
   "tasks": {
-    "p01-context-extract": {"provider":"agent-space","model":"gpt-6-luna","maxTokens":3000,"reasoningEffort":"medium","mayAccept":false},
-    "p01-context-adjudicate": {"provider":"claude-local","model":"claude-opus-5-5","maxTokens":3000,"reasoningEffort":"high","mayAccept":false,"onUnavailable":"PAUSE_CHECKPOINT"},
-    "p05-relevance": {"provider":"agent-space","model":"gpt-6-luna","maxTokens":1500,"reasoningEffort":"medium","mayAccept":false},
-    "p05-adjudicate": {"provider":"claude-local","model":"claude-opus-5-5","maxTokens":2500,"reasoningEffort":"high","mayAccept":false,"onUnavailable":"PAUSE_CHECKPOINT"},
-    "p07-overlay-resolution": {"provider":"claude-local","model":"claude-opus-5-5","maxTokens":4000,"reasoningEffort":"high","mayAccept":false,"onUnavailable":"PAUSE_CHECKPOINT"},
-    "p09-audio-selection": {"provider":"claude-local","model":"claude-opus-5-5","maxTokens":3000,"reasoningEffort":"high","mayAccept":false,"onUnavailable":"PAUSE_CHECKPOINT"},
-    "p07-independent-review": {"provider":"agent-space","model":"gpt-6-luna","maxTokens":3000,"reasoningEffort":"high","mayAccept":false},
-    "p09-independent-review": {"provider":"agent-space","model":"gpt-6-luna","maxTokens":2500,"reasoningEffort":"high","mayAccept":false},
-    "p12-independent-review": {"provider":"agent-space","model":"gpt-6-luna","maxTokens":3000,"reasoningEffort":"high","mayAccept":false},
-    "p12-creative-acceptance": {"provider":"claude-local","model":"claude-opus-5-5","maxTokens":3000,"reasoningEffort":"high","mayAccept":false,"onUnavailable":"PAUSE_CHECKPOINT"},
+    "p01-context-extract": {
+      "provider": "agent-space",
+      "model": "gpt-6-luna",
+      "maxTokens": 3000,
+      "reasoningEffort": "medium",
+      "mayAccept": false
+    },
+    "p01-context-adjudicate": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 3000,
+      "reasoningEffort": "high",
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT"
+    },
+    "p05-relevance": {
+      "provider": "agent-space",
+      "model": "gpt-6-luna",
+      "maxTokens": 1500,
+      "reasoningEffort": "medium",
+      "mayAccept": false
+    },
+    "p05-adjudicate": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 2500,
+      "reasoningEffort": "high",
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT"
+    },
+    "p07-overlay-resolution": {
+      "maxTokens": 4000,
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT",
+      "editorialOptionsRef": "p07-p09-editorial-v1"
+    },
+    "p09-audio-selection": {
+      "maxTokens": 3000,
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT",
+      "editorialOptionsRef": "p07-p09-editorial-v1"
+    },
+    "p07-independent-review": {
+      "provider": "agent-space",
+      "model": "gpt-6-luna",
+      "maxTokens": 3000,
+      "reasoningEffort": "high",
+      "mayAccept": false
+    },
+    "p09-independent-review": {
+      "provider": "agent-space",
+      "model": "gpt-6-luna",
+      "maxTokens": 2500,
+      "reasoningEffort": "high",
+      "mayAccept": false
+    },
+    "p12-independent-review": {
+      "provider": "agent-space",
+      "model": "gpt-6-luna",
+      "maxTokens": 3000,
+      "reasoningEffort": "high",
+      "mayAccept": false
+    },
+    "p12-creative-acceptance": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 3000,
+      "reasoningEffort": "high",
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT"
+    },
     "media-triage-metadata": {
       "provider": "gemini",
       "model": "gemma-4-26b-a4b-it",
@@ -496,20 +583,16 @@
       "mayAccept": false
     },
     "p07-base-allocation": {
-      "provider": "claude-local",
-      "model": "claude-opus-5-5",
       "maxTokens": 4000,
-      "reasoningEffort": "high",
       "mayAccept": false,
-      "onUnavailable": "PAUSE_CHECKPOINT"
+      "onUnavailable": "PAUSE_CHECKPOINT",
+      "editorialOptionsRef": "p07-p09-editorial-v1"
     },
     "p08-gap-resolution": {
-      "provider": "claude-local",
-      "model": "claude-opus-5-5",
       "maxTokens": 3000,
-      "reasoningEffort": "high",
       "mayAccept": false,
-      "onUnavailable": "PAUSE_CHECKPOINT"
+      "onUnavailable": "PAUSE_CHECKPOINT",
+      "editorialOptionsRef": "p07-p09-editorial-v1"
     },
     "creative-media-plan-intent-draft": {
       "provider": "claude-local",
@@ -637,5 +720,24 @@
     },
     "mayAccept": false
   },
-  "qualificationEvidencePath": "build/qualification/gemini_evidence_v1.json"
+  "qualificationEvidencePath": "build/qualification/gemini_evidence_v1.json",
+  "editorialModelOptions": {
+    "id": "p07-p09-editorial-v1",
+    "tasks": [
+      "p07-base-allocation",
+      "p07-overlay-resolution",
+      "p08-gap-resolution",
+      "p09-audio-selection"
+    ],
+    "models": [
+      "gpt-6-astra",
+      "gpt-6-sol",
+      "claude-opus-5-5"
+    ],
+    "reasoningEffort": "high",
+    "transport": "operator-host",
+    "timeoutMs": 900000,
+    "agentSpaceEnabled": false,
+    "onExhausted": "PAUSE_CHECKPOINT"
+  }
 }

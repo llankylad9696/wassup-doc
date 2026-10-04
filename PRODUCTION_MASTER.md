@@ -8,6 +8,12 @@ This is the current schema-v3 production contract. Executable gates and live mac
 - The channel job and production mode determine episode identity. Explicit episode arguments, plans, progress, and evidence must agree. The stage runner binds actions to the current stage, owner, and evidence; do not manually write cursor, journal, lease, preflight, selection, review, delivery, or completion state.
 - The fourteen production stages P00-P13 are defined only by production/EXECUTION_MAP.json. Historical S01-S30 artifacts remain readable through explicit adapters and cannot advance a P job. Read PRODUCTION_EXECUTION_BLUEPRINT.md for the human-readable stage matrix.
 
+## W363 editorial model options
+
+- Only `p07-base-allocation`, `p07-overlay-resolution`, `p08-gap-resolution`, and `p09-audio-selection` use `editorialModelOptions` from `build/config/llm_routing.json`. The committed order is Astra, Sol, then Opus; an operator may reorder or choose a unique nonempty subset of those exact models. All use medium or high effort. Engineering and supervisor workers remain Luna-only; independent reviewer and P12 acceptance routes remain unchanged.
+- Capacity exhaustion is typed. The dispatcher advances only on quota or rate exhaustion, records each attempt and actual route, and pauses at the checkpoint after every configured option is exhausted. Authentication, transport, malformed output, model mismatch, and review failures do not advance the option list.
+- Agent.Space is disabled by default. Its use requires current task authorization and hash-bound admission of both available balance and zero incremental charge; no top-up is permitted. P00 freezes the complete option group and task specs, and each logical result binds that policy, unit identity, actual model/transport/account, and response hash. Codex child CLI receipts identify `codex-exec`; direct current-session completions require the registered mailbox/session bridge and identify `codex-session`.
+
 ## 2026-07-16 UNIFIED MEDIA-FIRST CONTRACT
 
 The heading retains the original contract adoption date because production/EXECUTION_MAP.json links to it. The rules below describe the current checked-out code and configuration.

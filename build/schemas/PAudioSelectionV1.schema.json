@@ -1,1 +1,370 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PAudioSelectionV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","selections","decisionReceipt"],"properties":{"schemaVersion":{"const":"PAudioSelectionV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","pattern":"^run-v1-[a-f0-9]{64}$"},"selections":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["kind","requirementId","candidateId","silenceReason"],"properties":{"kind":{"enum":["music","sfx"]},"requirementId":{"type":"string"},"candidateId":{"type":["string","null"]},"silenceReason":{"type":["string","null"]}}}},"decisionReceipt":{"type":"object","additionalProperties":false,"required":["provider","model","requestId","decisionHash"],"properties":{"provider":{"const":"claude-local"},"model":{"const":"claude-opus-5-5"},"requestId":{"type":"string"},"decisionHash":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PAudioSelectionV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "episodeId",
+    "runId",
+    "selections",
+    "decisionReceipt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "PAudioSelectionV1"
+    },
+    "episodeId": {
+      "type": "string",
+      "pattern": "^EP[0-9]{3}$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run-v1-[a-f0-9]{64}$"
+    },
+    "selections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "requirementId",
+          "candidateId",
+          "silenceReason"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "music",
+              "sfx"
+            ]
+          },
+          "requirementId": {
+            "type": "string"
+          },
+          "candidateId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "silenceReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "decisionReceipt": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "requestId",
+            "decisionHash"
+          ],
+          "properties": {
+            "provider": {
+              "const": "claude-local"
+            },
+            "model": {
+              "const": "claude-opus-5-5"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "decisionHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "requestId",
+            "decisionHash",
+            "routeEvidence",
+            "budgetReservationId"
+          ],
+          "properties": {
+            "provider": {
+              "enum": [
+                "claude-local",
+                "codex-subscription",
+                "agent-space"
+              ]
+            },
+            "model": {
+              "enum": [
+                "claude-opus-5-5",
+                "gpt-6-astra",
+                "gpt-6-sol"
+              ]
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "decisionHash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "routeEvidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schemaVersion",
+                "taskName",
+                "stageId",
+                "runId",
+                "policyHash",
+                "logicalUnitId",
+                "executionHash",
+                "configuredModels",
+                "selectedModel",
+                "provider",
+                "transport",
+                "accountId",
+                "reasoningEffort",
+                "returnedModel",
+                "modelEvidence",
+                "identitySource",
+                "sessionId",
+                "requestId",
+                "responseId",
+                "providerRequestId",
+                "providerResponseId",
+                "budgetReservationId",
+                "promptHash",
+                "responseHash",
+                "usage",
+                "startedAt",
+                "completedAt",
+                "attempts"
+              ],
+              "properties": {
+                "schemaVersion": {
+                  "const": "PEditorialRouteEvidenceV1"
+                },
+                "taskName": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "enum": [
+                    "P07",
+                    "P08",
+                    "P09"
+                  ]
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "policyHash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "logicalUnitId": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "executionHash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "configuredModels": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "gpt-6-astra",
+                      "gpt-6-sol",
+                      "claude-opus-5-5"
+                    ]
+                  }
+                },
+                "selectedModel": {
+                  "enum": [
+                    "gpt-6-astra",
+                    "gpt-6-sol",
+                    "claude-opus-5-5"
+                  ]
+                },
+                "provider": {
+                  "enum": [
+                    "claude-local",
+                    "codex-subscription",
+                    "agent-space"
+                  ]
+                },
+                "transport": {
+                  "enum": [
+                    "claude-code-cli",
+                    "codex-exec",
+                    "codex-session",
+                    "agent-space-responses"
+                  ]
+                },
+                "accountId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reasoningEffort": {
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
+                },
+                "returnedModel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "modelEvidence": {
+                  "enum": [
+                    "provider-response",
+                    "invocation",
+                    "host-session"
+                  ]
+                },
+                "identitySource": {
+                  "enum": [
+                    "provider",
+                    "engine"
+                  ]
+                },
+                "sessionId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "requestId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "responseId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerRequestId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "providerResponseId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "budgetReservationId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "promptHash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "responseHash": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "usage": {
+                  "type": "object"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "attempts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "budgetReservationId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "properties": {
+                    "provider": {
+                      "const": "claude-local"
+                    },
+                    "model": {
+                      "const": "claude-opus-5-5"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "model"
+                  ]
+                },
+                {
+                  "properties": {
+                    "provider": {
+                      "const": "codex-subscription"
+                    },
+                    "model": {
+                      "enum": [
+                        "gpt-6-astra",
+                        "gpt-6-sol"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "model"
+                  ]
+                },
+                {
+                  "properties": {
+                    "provider": {
+                      "const": "agent-space"
+                    },
+                    "model": {
+                      "enum": [
+                        "gpt-6-astra",
+                        "gpt-6-sol"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "model"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -79,7 +79,7 @@ function validateChoice(choice, options, gap, policy) {
     if (prohibited || !allowed.has(choice.generatedResidualId)) throw new TypeError("gap residual is not eligible for policy-qualified generation");
   }
   const terminalCode = choice.terminalCode ?? (selected.length ? "RESOLVED" : null);
-  if (!terminalCode || !["RESOLVED", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "RESIDUAL_BLOCKED"].includes(terminalCode)) throw new TypeError("Opus choice requires an enumerated terminalCode");
+  if (!terminalCode || !["RESOLVED", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "PAUSED_OPUS_UNAVAILABLE", "PAUSED_EDITORIAL_UNAVAILABLE", "RESIDUAL_BLOCKED"].includes(terminalCode)) throw new TypeError("editorial choice requires an enumerated terminalCode");
   if (terminalCode === "RESOLVED" && selected.length !== 1) throw new TypeError("RESOLVED requires exactly one enumerated option");
   if (terminalCode !== "RESOLVED" && selected.length) throw new TypeError("terminal gap cannot also select an option");
   if (terminalCode === "RESIDUAL_BLOCKED" && (!gap.originalRequirement.evidenceRequired && !gap.originalRequirement.actionRequired && !gap.originalRequirement.namedEntityRequired)) throw new TypeError("RESIDUAL_BLOCKED is only valid for evidence, action, or named-entity gaps");
@@ -180,7 +180,7 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     }
     if(deferred.length>deferredAtStart)continue;
     let budgetReservationId;
-    try { budgetReservationId = reserveBudget(policy.opusBudget, policy); }
+    try { budgetReservationId = opusClient?.managedEditorialBudget?null:reserveBudget(policy.opusBudget, policy); }
     catch (error) {
       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "QUOTA_EXHAUSTED", selected: null, decision: null, requestId: null, budgetReservationId: null}));
       continue;
@@ -195,22 +195,19 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     let response;
     try {
       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-      response = await call({task:TASK,provider:PROVIDER,model:MODEL,options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}});
+      response = await call({task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL,budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}}:{}),options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high"});
     } catch (error) {
-      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
-      continue;
+      if(error?.code==="QUOTA_EXHAUSTED"||error?.errorClass==="QUOTA_EXHAUSTED") {results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}if(!opusClient?.managedEditorialBudget){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"PAUSED_OPUS_UNAVAILABLE",selected:null,decision:null,requestId,budgetReservationId}));continue;}throw error;
     }
     if (response?.errorClass || response?.error || response?.transportStatus&&response.transportStatus!=="complete") {
-      const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();
-      results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: code === "QUOTA_EXHAUSTED" ? "QUOTA_EXHAUSTED" : "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
-      continue;
+      const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();if(code==="QUOTA_EXHAUSTED"){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}throw Object.assign(new Error("P08 editorial transport failed"),{code});
     }
-    if ((response?.provider || response?.authoredBy?.provider) !== PROVIDER || (response?.model || response?.authoredBy?.model) !== MODEL) throw new TypeError("P08 decision did not come from the configured production Opus route");
+    if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===response.provider&&m===response.model))throw new TypeError("P08 decision has invalid configured editorial route evidence");}else if ((response?.provider || response?.authoredBy?.provider) !== PROVIDER || (response?.model || response?.authoredBy?.model) !== MODEL) throw new TypeError("P08 decision did not come from the configured production Opus route");
     const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
     if(!text(responseRequestId))throw new TypeError("P08 decision is missing its authentic request identity");
     const decision = parseJson(response);
     const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, policy);
-    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId, decisionHash: hash(decision)};
+    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId:response?.budgetReservationId||budgetReservationId,...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(decision)};
     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
@@ -240,6 +237,7 @@ export async function produceP08(context){
     const resolved=await resolveGaps({gaps,frontier,opusClient:route.opusClient,policy});
     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
+    const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
   const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});

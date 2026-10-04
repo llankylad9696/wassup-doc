@@ -28,6 +28,7 @@ import {produceP12, produceP13} from "./lib/p_delivery_adapters.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {runEditorialCompletion,policyHash} from "./lib/p_editorial_options.mjs";
 
 const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d)/)?.[1];
 const fixtureEpisode = assertFixtureEpisode(`EP${fixtureSeries}03`, "exercise production routing policy");
@@ -46,14 +47,13 @@ for (const [name, config] of [["llm routing", llm], ["worker orchestration", wor
       configuredModels.push(value.toLowerCase());
     }
   };
-  collectRouteModels(config);
+  if(name==="llm routing"){const copy={...config};delete copy.editorialModelOptions;collectRouteModels(copy);}else collectRouteModels(config);
   assert.ok(configuredModels.every(model => !/gpt-6-astra|gpt-6-sol/.test(model)), `${name} cannot route production to Astra or Sol`);
 }
 assert.deepEqual(llm.creativeAuthorRoute, {provider: "claude-local", model: "claude-opus-5-5", reasoningEffort: "medium", mayAccept: false});
 assert.equal(llm.opusOutageAction, "PAUSE_CHECKPOINT");
-for (const task of ["p07-base-allocation", "p08-gap-resolution"]) {
-  assert.equal(llm.tasks[task].provider, "claude-local", `${task} remains Opus-owned`);
-  assert.equal(llm.tasks[task].model, "claude-opus-5-5", `${task} cannot substitute Luna on outage`);
+for (const task of ["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"]) {
+  assert.equal(llm.tasks[task].editorialOptionsRef, llm.editorialModelOptions.id, `${task} references the scoped editorial options`);
   assert.equal(llm.tasks[task].onUnavailable, "PAUSE_CHECKPOINT");
 }
 for (const route of [llm.boundedWorkerRoute, workers.productionRoutes.boundedWorkerRoute]) {
@@ -108,17 +108,14 @@ try {
   const runConfig=createRunConfig({episodeId:fixtureEpisode,channelId:"fixture-channel",engineCommit:"a".repeat(40),profileHash:`sha256:${"b".repeat(64)}`,policyHash:`sha256:${"c".repeat(64)}`,capabilitySnapshotHash:`sha256:${"d".repeat(64)}`,deliveryProfileHash:`sha256:${"e".repeat(64)}`,providerContractHashes:{},inputHashes:{"fixture-input":`sha256:${"f".repeat(64)}`},reasoningEffort:"medium"});
   const stageRoot=path.join(fixtureRoot,"build","runtime","pipeline",fixtureEpisode), receipts=path.join(stageRoot,"receipts"), runPath=path.join(stageRoot,"runs",runId);
   const checkpoints=openCheckpointStore({root:fixtureRoot,runId});
-  const stageCalls=[],legacyCalls=[],externalCalls=[],completed=new Set(),attempts=new Map(),opusCheckpoint=path.join(fixtureRoot,"build","runtime","pipeline",fixtureEpisode,"opus-checkpoint.json");
+  const stageCalls=[],legacyCalls=[],externalCalls=[],completed=new Set(),attempts=new Map();
   const fixtureServices={provider:stage=>externalCalls.push({kind:"provider",stage}),model:(stage,model)=>externalCalls.push({kind:"model",stage,model}),renderer:stage=>externalCalls.push({kind:"renderer",stage,gpu:true})};
-  let crashOnce=true, opusOutage=false, paused=null;
+  const editorConfig={...llm,editorialModelOptions:{...llm.editorialModelOptions,models:["claude-opus-5-5","gpt-6-astra","gpt-6-sol"]}};fs.mkdirSync(path.join(fixtureRoot,"build/config"),{recursive:true});fs.writeFileSync(path.join(fixtureRoot,"build/config/llm_routing.json"),JSON.stringify(editorConfig));const quota=()=>Object.assign(new Error("typed capacity exhaustion"),{code:"QUOTA_EXHAUSTED",scope:"account"});const editorialContext=(runId="run-fixture")=>({root:fixtureRoot,episode:fixtureEpisode,runId,stageId:"P07",policy:{paidApiBudgetUsd:0,editorialModelOptions:{group:editorConfig.editorialModelOptions,taskSpecs:Object.fromEntries(editorConfig.editorialModelOptions.tasks.map(name=>[name,editorConfig.tasks[name]])),policyHash:policyHash(editorConfig)}},services:{}});
+  let crashOnce=true;
   const receiptSchema=JSON.parse(fs.readFileSync("build/schemas/PipelineStageReceiptV1.schema.json","utf8"));
   const dispatch=stage=>{
     assert.equal(typeof realProducers[stage.id],"function",`${stage.id} dispatch resolves its real producer`);
     stageCalls.push({stage:stage.id,script:stage.script,args:["--episode",fixtureEpisode,"--job","production/jobs/fixture-routing"]});
-    if(opusOutage&&stage.id==="P07"){
-      if(!fs.existsSync(opusCheckpoint)){fs.mkdirSync(path.dirname(opusCheckpoint),{recursive:true});fs.writeFileSync(opusCheckpoint,JSON.stringify({stage:"P07",runId,status:"PAUSE_CHECKPOINT",model:"claude-opus-5-5",substituteModel:null}));}
-      paused={stage:stage.id,reason:"PAUSE_CHECKPOINT",substituteModel:null};return {status:"paused"};
-    }
     const count=(attempts.get(stage.id)||0)+1;attempts.set(stage.id,count);
     if(stage.id==="P05"&&crashOnce){crashOnce=false;return {status:"crashed",stage:stage.id};}
     if(completed.has(stage.id))return {status:"reused",stage:stage.id};
@@ -142,9 +139,11 @@ try {
   assert.deepEqual(stageCalls.filter(row=>row.stage).map(row=>row.stage),stageIds.slice(0,6).concat("P05",stageIds.slice(6)),"supervisor emits P00-P13 and retries only the crashed P05 unit");
   assert.deepEqual([...completed],stageIds,"all fourteen P stages complete through the supervisor boundary");
   assert.equal(legacyCalls.length,0,"no S-stage command was dispatched");assert.equal(stageCalls.every(row=>/^P(?:0[0-9]|1[0-3])$/.test(row.stage)),true,"only P stage commands were captured");
-  assert.equal(externalCalls.some(row=>row.kind==="provider"&&row.stage.startsWith("S")),false,"fixture provider boundary never enters an S stage");assert.equal(externalCalls.some(row=>row.kind==="renderer"&&!row.gpu),false,"fixture render service is always GPU-bound");assert.equal(externalCalls.some(row=>row.kind==="model"&&row.model.includes("gpt-6-astra")),false,"fixture model service never routes to Astra");
+  assert.equal(externalCalls.some(row=>row.kind==="provider"&&row.stage.startsWith("S")),false,"fixture provider boundary never enters an S stage");assert.equal(externalCalls.some(row=>row.kind==="renderer"&&!row.gpu),false,"fixture render service is always GPU-bound");assert.equal(externalCalls.some(row=>row.kind==="model"&&row.model.includes("gpt-6-astra")),false,"generic fixture stage dispatch does not route to Astra");
   const frontier=invalidatePDependents({root:fixtureRoot,job,map:executionMap,stageId:"P05",changedInputs:["fixture-input"]});assert.deepEqual(frontier.invalidatedStageIds,stageIds.slice(5),"one changed input reopens only its dependent frontier");assert.equal(frontier.invalidatedStageIds.includes("P04"),false,"completed ancestors remain reusable");
-  opusOutage=true;completed.clear();stageIds.slice(0,7).forEach(id=>completed.add(id));stageCalls.length=0;paused=null;const outage=await runPStageBoundary({supervisor});assert.equal(outage.status,"paused");assert.deepEqual(paused,{stage:"P07",reason:"PAUSE_CHECKPOINT",substituteModel:null},"Opus outage pauses at its checkpoint without a substitute model");assert.equal(stageCalls.at(-1).stage,"P07","the outage is observed at the Opus owned boundary");
-  opusOutage=false;completed.clear();stageCalls.length=0;crashOnce=true;for(let i=0;i<15;i++)await runPStageBoundary({supervisor});const perStage=Object.fromEntries(stageIds.map(id=>[id,stageCalls.filter(row=>row.stage===id).length]));assert.equal(perStage.P04,1,"resume never repeats a completed P04 work unit");assert.equal(perStage.P05,2,"resume repeats only the interrupted P05 work unit");assert.equal(perStage.P13,1,"resume never repeats completed P13 work");
+  editorConfig.editorialModelOptions.models=["claude-opus-5-5","gpt-6-astra"];fs.writeFileSync(path.join(fixtureRoot,"build/config/llm_routing.json"),JSON.stringify(editorConfig));let called=[];const first=await runEditorialCompletion({context:editorialContext("run-one"),taskName:"p07-base-allocation",input:{systemText:"stable",userText:"{}",jsonMode:true,requestedOutputTokens:100},transports:{accounts:[{id:"codex-a",home:"fixture-a"}],claude:async()=>{called.push("opus");throw quota();},codex:async a=>{called.push(a.model);return {text:"{}",requestId:"a-request",sessionId:"a-session",usage:{available:false}};}}});assert.equal(first.routeEvidence.selectedModel,"gpt-6-astra");assert.deepEqual(called,["opus","gpt-6-astra"]);
+  editorConfig.editorialModelOptions.models=["gpt-6-astra","gpt-6-sol"];fs.writeFileSync(path.join(fixtureRoot,"build/config/llm_routing.json"),JSON.stringify(editorConfig));const second=await runEditorialCompletion({context:editorialContext("run-two"),taskName:"p07-base-allocation",input:{systemText:"stable",userText:"{}",jsonMode:true,requestedOutputTokens:100},transports:{accounts:[{id:"codex-a",home:"fixture-a"}],codex:async a=>{if(a.model==="gpt-6-astra")throw Object.assign(new Error("model exhausted"),{code:"QUOTA_EXHAUSTED",scope:"model"});return {text:"{}",requestId:"sol-request",sessionId:"sol-session",usage:{available:false}};}}});assert.equal(second.routeEvidence.selectedModel,"gpt-6-sol");
+  editorConfig.editorialModelOptions.models=["gpt-6-astra","gpt-6-sol"];fs.writeFileSync(path.join(fixtureRoot,"build/config/llm_routing.json"),JSON.stringify(editorConfig));let exhausted;try{await runEditorialCompletion({context:editorialContext("run-three"),taskName:"p07-base-allocation",input:{systemText:"stable",userText:"{}",jsonMode:true,requestedOutputTokens:100},transports:{accounts:[{id:"codex-a",home:"fixture-a"}],codex:async()=>{throw quota();}}});}catch(e){exhausted=e;}assert.equal(exhausted?.code,"QUOTA_EXHAUSTED");assert.equal(exhausted?.action,"PAUSE_CHECKPOINT");assert.equal(exhausted?.substituteModel,null);assert.equal(exhausted?.attempts?.every(row=>["exhausted","skipped"].includes(row.status)),true,"all-capacity result records every exhausted or cooldown-suppressed option");
+  completed.clear();stageCalls.length=0;crashOnce=true;for(let i=0;i<15;i++)await runPStageBoundary({supervisor});const perStage=Object.fromEntries(stageIds.map(id=>[id,stageCalls.filter(row=>row.stage===id).length]));assert.equal(perStage.P04,1,"resume never repeats a completed P04 work unit");assert.equal(perStage.P05,2,"resume repeats only the interrupted P05 work unit");assert.equal(perStage.P13,1,"resume never repeats completed P13 work");
 } finally { removeTempDirSafe(fixtureRoot); }
 console.log("test_production_routing: PASS");

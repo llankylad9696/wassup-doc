@@ -47,6 +47,7 @@ function resolveTask(root, taskName) {
   const routing = readRoutingConfig(root);
   const spec = routing.tasks[taskName];
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
+  if (spec.editorialOptionsRef === routing.editorialModelOptions?.id) return {routing, spec, editorialOptions:true};
   const provider = String(spec.provider || "").trim().toLowerCase();
   const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider);
   const retiredProvider = routing.deprecatedProviders?.[provider] === "provider-deprecated";
@@ -62,6 +63,7 @@ export function isCreativeAuthorRouteAllowed(routing, {provider, model} = {}) {
 
 export function creativeAuthorTaskRoute(root, taskName) {
   const {routing, spec} = resolveTask(root, taskName);
+  if(spec.editorialOptionsRef)return {provider:null,model:null,maxTokens:spec.maxTokens,allowlisted:false,editorialOptionsRef:spec.editorialOptionsRef};
   return {provider: spec.provider, model: spec.model, maxTokens: spec.maxTokens, allowlisted: isCreativeAuthorRouteAllowed(routing, spec)};
 }
 
@@ -403,7 +405,7 @@ export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
   if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
-  if (/claude-cli-missing|claude-auth-required|claude-usage-limit|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
+  if (/agent-space-quota-exhausted|claude-cli-missing|claude-auth-required|claude-usage-limit|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
     return String(error?.errorClass || error?.code || "provider-error").trim();
   }
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
@@ -1454,6 +1456,11 @@ export function mediaTransmissionDecision({
 export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
   const { routing, spec } = resolveTask(root, taskName);
+  if(spec.editorialOptionsRef===routing.editorialModelOptions?.id){
+    if(!input.pEditorialContext)return typedFailure({errorClass:"AUTH_UNAVAILABLE",reason:"editorial route requires engine-created P-stage context",completionStatus:"rejected-before-dispatch",provider:null,model:null});
+    const {runEditorialCompletion}=await import("./p_editorial_options.mjs");
+    return runEditorialCompletion({context:input.pEditorialContext,taskName,input,transports:input.pEditorialContext.services?.editorialTransports});
+  }
   const deprecatedProvider = String(spec.provider || "").trim().toLowerCase();
   if (routing.deprecatedProviders?.[deprecatedProvider] === "provider-deprecated") {
     return typedFailure({

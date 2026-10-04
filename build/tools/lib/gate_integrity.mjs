@@ -58,6 +58,12 @@ export const GATE_FILES_HARDCODED = [
   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
   "build/tools/lib/p_stage_gates.mjs",
   "build/tools/lib/p_stage_runtime.mjs",
+  "build/tools/lib/p_editorial_options.mjs",
+  "build/tools/lib/p_editorial_session.mjs",
+  "build/tools/p_editorial_session.mjs",
+  "build/tools/test_p_editorial_options.mjs",
+  "build/tools/test_p_editorial_session.mjs",
+  "build/tools/test_p_editorial_provenance.mjs",
   "build/schemas/ChapterRenderManifestV1.schema.json",
   "build/schemas/DeliveryCompleteV3.schema.json",
   "build/schemas/DeliveryVerificationV3.schema.json",
@@ -634,6 +640,8 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/lib/codex_text_client.mjs",
+  "build/tools/test_codex_text_client.mjs",
   "build/qualification/treatments/index.json",
   "build/qualification/treatments/receipts/animated-bar-chart.json",
   "build/qualification/treatments/receipts/atmosphere.json",

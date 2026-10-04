@@ -2876,10 +2876,68 @@
                 "minLength": 1
               },
               "producerIdentity": {
-                "$ref": "#/$defs/identity"
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
               },
               "reviewerIdentity": {
-                "$ref": "#/$defs/identity"
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  }
+                }
               },
               "route": {
                 "type": "object",
@@ -2975,6 +3033,50 @@
               "reviewedAt": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "producerIdentities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "provider",
+                    "model",
+                    "sessionId",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "allocation",
+                        "overlays"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "executionHash": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  }
+                }
               }
             },
             "$defs": {
@@ -2993,6 +3095,70 @@
                   },
                   "provider": {
                     "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  }
+                }
+              },
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local"
+                    ]
                   },
                   "sessionId": {
                     "type": "string"

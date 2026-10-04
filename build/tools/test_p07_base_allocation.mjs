@@ -8,6 +8,8 @@ import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.m
 import {allocateBaseAndSignature, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
 import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
+import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -49,6 +51,15 @@ assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
 assert.deepEqual(valid.beats.map(row => [row.wordStartMs, row.wordEndMs]), [[0, 500], [500, 1000]], "timing comes from word alignment");
 assert.equal(valid.beats[1].opusDecisionReceipt.model, "claude-opus-5-5");
+
+const editorialText=JSON.stringify(decision(choices)),editorialHash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:canonicalizeForHash(value)).digest("hex")}`,editorialPolicy={policyHash:`sha256:${"b".repeat(64)}`,group:{models:["gpt-6-astra"]}};
+const editorialRouteEvidence={schemaVersion:"PEditorialRouteEvidenceV1",taskName:"p07-base-allocation",stageId:"P07",runId:`run-v1-${"a".repeat(64)}`,policyHash:editorialPolicy.policyHash,logicalUnitId:editorialHash("unit"),executionHash:"",configuredModels:["gpt-6-astra"],selectedModel:"gpt-6-astra",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",reasoningEffort:"high",returnedModel:"gpt-6-astra",modelEvidence:"provider-response",identitySource:"provider",sessionId:"codex-session",requestId:"codex-request",responseId:"codex-response",providerRequestId:null,providerResponseId:null,budgetReservationId:"codex-budget",promptHash:editorialHash("prompt"),responseHash:editorialHash(editorialText),usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),attempts:[{attemptId:"attempt-codex",provider:"codex-subscription",transport:"codex-exec",model:"gpt-6-astra",accountId:"codex-a",status:"completed",code:null,nextEligibleAt:null,requestId:"codex-request",responseId:"codex-response",usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString()}]};
+const {executionHash:_unusedEditorialHash,...editorialHashBody}=editorialRouteEvidence;editorialRouteEvidence.executionHash=editorialHash(editorialHashBody);
+let productionRequest;const editorialClient={managedEditorialBudget:true,editorialPolicyHash:editorialPolicy.policyHash,complete:async request=>{productionRequest=request;return {text:editorialText,provider:"codex-subscription",model:"gpt-6-astra",requestId:"codex-request",budgetReservationId:"codex-budget",routeEvidence:editorialRouteEvidence};}};
+const optionAllocation=await allocateBaseAndSignature({inventory,opportunities,wordAlignment,opusClient:editorialClient,opusBudget:{remainingUsd:0}});
+assert.equal(Object.hasOwn(productionRequest,"provider"),false);assert.equal(Object.hasOwn(productionRequest,"model"),false,"the object client resolves its route from frozen options instead of a producer-pinned model");
+assert.equal(optionAllocation.opusDecisionReceipt.model,"gpt-6-astra");assert.equal(optionAllocation.beats[0].opusDecisionReceipt.routeEvidence.executionHash,editorialRouteEvidence.executionHash);
+assert.equal(validateEditorialReceipt(optionAllocation.opusDecisionReceipt,{taskName:"p07-base-allocation",policy:editorialPolicy}).ok,true,"configured Astra result keeps complete route provenance");
 
 const fabricated = await assert.rejects(allocateBaseAndSignature({inventory, opportunities, wordAlignment,
   opusClient: clientFor(decision([{...choices[0], candidateId: "invented"}, choices[1]])), opusBudget: budget}), /allocation rejected.*stale or unqualified/i);

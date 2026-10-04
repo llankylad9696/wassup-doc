@@ -9,6 +9,7 @@ import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {adaptS21AllocationReview} from "./lib/p_editorial_adapters.mjs";
+import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
@@ -20,21 +21,21 @@ function validIndependentReview(review,{episodeId,runId,scope,producerIdentity,i
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
-export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays}={}){
+export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null}={}){
   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
   const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot};
-  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot});
+  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,...(editorialPolicyHash?{editorialPolicyHash}:{})});
   const baseFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/base.checkpoint.json");
   let allocationCheckpoint=readCheckpoint(baseFile,{kind:"P07_BASE",inputHash:baseInputHash,episodeId,runId});
   let allocation=allocationCheckpoint?.allocation;
   if(!allocation){
     allocation=await allocateBaseAndSignature({inventory,opportunities:allocationContext.opportunities,wordAlignment,opusClient:baseClient,opusBudget});
     const checked=validateStoryboardAllocation(allocation,allocationContext);if(!checked.ok)throw new TypeError(`P07 base allocation rejected: ${checked.errors.join("; ")}`);
-    const review=validIndependentReview(await reviewAllocation({allocation,episodeId,runId,scope:"P07_BASE",inputHash:baseInputHash}),{episodeId,runId,scope:"P07_BASE",producerIdentity:{sessionId:allocation.opusDecisionReceipt.requestId},inputHash:baseInputHash});
+    const review=validIndependentReview(await reviewAllocation({allocation,episodeId,runId,scope:"P07_BASE",inputHash:baseInputHash}),{episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
     allocationCheckpoint={allocation,review};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:allocationCheckpoint,payloadHash:renderGraphHash(allocationCheckpoint)});
   }
   const checkedBase=validateStoryboardAllocation(allocation,allocationContext);if(!checkedBase.ok)throw Object.assign(new Error(`P07 base checkpoint failed current validation: ${checkedBase.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
-  validIndependentReview(allocationCheckpoint.review,{episodeId,runId,scope:"P07_BASE",producerIdentity:{sessionId:allocation.opusDecisionReceipt.requestId},inputHash:baseInputHash});
+  validIndependentReview(allocationCheckpoint.review,{episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
   const overlayInputHash=renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment});
   const overlayFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/overlays.checkpoint.json");
   let overlayCheckpoint=readCheckpoint(overlayFile,{kind:"P07_OVERLAYS",inputHash:overlayInputHash,episodeId,runId});
@@ -42,11 +43,11 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   if(!overlays){
     overlays=await resolveOverlays({baseAllocation:allocation,options:overlayOptions,wordAlignment,opusClient:overlayClient});
     const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checked.valid)throw new TypeError(`P07 overlay resolution rejected: ${checked.errors.join("; ")}`);
-    const review=validIndependentReview(await reviewOverlays({allocation,overlays,episodeId,runId,scope:"P07_OVERLAY",inputHash:overlayInputHash}),{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:{sessionId:overlays.opusDecisionReceipt.requestId},inputHash:overlayInputHash});
+    const review=validIndependentReview(await reviewOverlays({allocation,overlays,episodeId,runId,scope:"P07_OVERLAY",inputHash:overlayInputHash}),{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
     overlayCheckpoint={overlays,review};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:overlayInputHash,payload:overlayCheckpoint,payloadHash:renderGraphHash(overlayCheckpoint)});
   }
   const checkedOverlay=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlay checkpoint failed current validation: ${checkedOverlay.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
-  validIndependentReview(overlayCheckpoint.review,{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:{sessionId:overlays.opusDecisionReceipt.requestId},inputHash:overlayInputHash});
+  validIndependentReview(overlayCheckpoint.review,{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
   return {allocation,overlays,baseInputHash,overlayInputHash,baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
 }
 
@@ -88,9 +89,9 @@ export async function produceP07(context){
     const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 substep. Return strict JSON verdict PASS or FAIL and findings. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:2000});
     if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P07 independent substep review transport failed"),{code:"AUTH_UNAVAILABLE"});
     let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P07 independent substep review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
-    return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:payload.opusDecisionReceipt.requestId,requestId:payload.opusDecisionReceipt.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+    const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   };
-  const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
+  const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
   const allocation=stepped.allocation,overlays=stepped.overlays;
   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
   const review=await adaptS21AllocationReview({context,allocation,overlays,lunaClient:route.lunaClient});

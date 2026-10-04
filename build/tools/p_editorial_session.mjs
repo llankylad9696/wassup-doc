@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {registerEditorialSession,listPendingEditorialSession,submitEditorialSessionResult} from "./lib/p_editorial_session.mjs";
+
+function parseArgs(argv){const out={_:[]};for(let i=0;i<argv.length;i++){const token=argv[i];if(token.startsWith("--")){const key=token.slice(2);if(Object.hasOwn(out,key)||!argv[i+1]||argv[i+1].startsWith("--"))throw new Error("invalid session CLI arguments");out[key]=argv[++i];}else out._.push(token);}return out;}
+function inputFile(root,value){if(typeof value!=="string"||!value)throw new Error("session input file is required");const file=path.resolve(root,value),base=path.resolve(root);if(file===base||!file.startsWith(base+path.sep)||!fs.statSync(file).isFile())throw new Error("session input file must stay inside --root");return file;}
+export async function main(argv=process.argv.slice(2)){const args=parseArgs(argv),[command]=args._;if(!command||!args.root||!/^EP\d{3}$/.test(args.episode||"")||!/^run-v1-[a-f0-9]{64}$/.test(args.run||""))throw new Error("register|pending|submit and current --root --episode --run identities are required");const context={root:path.resolve(args.root),episode:args.episode,runId:args.run};if(command==="register")return registerEditorialSession({context,descriptor:JSON.parse(fs.readFileSync(inputFile(context.root,args.descriptor),"utf8"))});if(command==="pending")return listPendingEditorialSession({context});if(command==="submit"){if(!/^[0-9a-f-]{36}$/i.test(args.request||""))throw new Error("--request must be a UUID");const response=JSON.parse(fs.readFileSync(inputFile(context.root,args.response),"utf8"));return submitEditorialSessionResult({context,requestId:args.request,response});}throw new Error("unknown editorial session command");}
+if(import.meta.url===pathToFileURL(path.resolve(process.argv[1]||"")).href)main().then(value=>process.stdout.write(`${JSON.stringify(value)}\n`)).catch(error=>{process.stderr.write(`${error.message}\n`);process.exitCode=1;});

@@ -1,0 +1,43 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const hash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex")}`;
+const fail=(code,message)=>Object.assign(new Error(message),{code,errorClass:code});
+const TASK_STAGE=Object.freeze({"p07-base-allocation":"P07","p07-overlay-resolution":"P07","p08-gap-resolution":"P08","p09-audio-selection":"P09"});
+function dir(context){if(!context?.root||!context.episode||!context.runId)throw fail("AUTH_UNAVAILABLE","Codex session bridge requires active run identity");return path.join(context.root,"build","runtime","pipeline",context.episode,"runs",context.runId,"editorial-session");}
+function atomic(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,JSON.stringify(value,null,2)+"\n",{flag:"wx"});fs.renameSync(temp,file);}
+function contained(root,file){const target=path.resolve(root,file),base=path.resolve(root);if(target===base||!target.startsWith(base+path.sep))throw fail("AUTH_UNAVAILABLE","editorial session path escapes root");return target;}
+export function registerEditorialSession({context,descriptor}={}){
+ const allowed=["schemaVersion","host","sessionId","accountId","model","reasoningEffort","identitySource","expiresAt"],expiry=Date.parse(descriptor?.expiresAt);
+ if(Object.keys(descriptor||{}).some(k=>!allowed.includes(k))||allowed.some(k=>!Object.hasOwn(descriptor||{},k))||descriptor?.schemaVersion!==1||descriptor?.host!=="codex"||typeof descriptor?.sessionId!=="string"||!descriptor.sessionId.trim()||!["codex-a","codex-b"].includes(descriptor.accountId)||!["gpt-6-astra","gpt-6-sol"].includes(descriptor.model)||!["medium","high"].includes(descriptor.reasoningEffort)||!["provider","engine"].includes(descriptor.identitySource)||!Number.isFinite(expiry)||expiry<=Date.now())throw fail("AUTH_UNAVAILABLE","invalid or expired Codex session registration");
+ const record={...descriptor,registrationHash:hash(descriptor),runId:context.runId,episode:context.episode};atomic(path.join(dir(context),"registration.json"),record);return record;
+}
+export function readEditorialSessionRegistration({context}={}){try{const value=JSON.parse(fs.readFileSync(path.join(dir(context),"registration.json"),"utf8"));return value.runId===context.runId&&value.episode===context.episode&&Date.parse(value.expiresAt)>Date.now()?value:null;}catch{return null;}}
+export function requestEditorialSessionCompletion({context,taskName,input={},model,reasoningEffort="high",maxOutputTokens,deadline=Date.now()+900000,requestId=null,onRequest,signal}={}){
+ const root=dir(context),registration=readEditorialSessionRegistration({context});if(!registration)throw fail("AUTH_UNAVAILABLE","current Codex session is not registered for this run");
+ if(registration.model!==model||registration.reasoningEffort!==reasoningEffort||TASK_STAGE[taskName]!==context.stageId)throw fail("AUTH_UNAVAILABLE","registered Codex session does not match requested task, stage, or model");
+ const prompt={systemText:input.systemText||"",userText:input.userText||""};let packet;
+ if(requestId){try{packet=JSON.parse(fs.readFileSync(contained(context.root,path.join(root,"requests",`${requestId}.json`)),"utf8"));}catch{throw fail("STALE_CHECKPOINT","pending Codex session request is missing");}if(packet.runId!==context.runId||packet.episode!==context.episode||packet.taskName!==taskName||packet.model!==model||packet.promptHash!==hash(prompt)||packet.registrationHash!==registration.registrationHash)throw fail("STALE_CHECKPOINT","pending Codex session request binding changed");}
+ else{requestId=crypto.randomUUID();packet={schemaVersion:1,requestId,runId:context.runId,episode:context.episode,stageId:context.stageId,taskName,policyHash:context.policy?.editorialModelOptions?.policyHash,promptHash:hash(prompt),model,reasoningEffort,maxOutputTokens,deadline:new Date(deadline).toISOString(),registrationHash:registration.registrationHash,prompt};atomic(path.join(root,"requests",`${requestId}.json`),packet);onRequest?.(requestId);}
+ return waitForResult(root,packet,registration,signal);
+}
+async function waitForResult(root,packet,registration,signal){
+ while(Date.now()<Date.parse(packet.deadline)){
+  if(signal?.aborted)throw fail("TRANSPORT_FAILURE","Codex session request was cancelled");
+  const file=path.join(root,"responses",`${packet.requestId}.json`);
+  if(fs.existsSync(file)){const response=JSON.parse(fs.readFileSync(file,"utf8"));if(response.requestHash!==hash(packet)||response.registrationHash!==registration.registrationHash||response.model!==packet.model||response.accountId!==registration.accountId||response.sessionId!==registration.sessionId||typeof response.text!=="string")throw fail("PROVIDER_SHAPE_ERROR","Codex session result failed binding checks");return {...response,requestId:packet.requestId,responseId:response.responseId||null,providerRequestId:response.providerRequestId||null,providerResponseId:response.providerResponseId||null,provider:"codex-subscription",transport:"codex-session",identitySource:"engine",modelEvidence:"host-session"};}
+  await new Promise(resolve=>{const timer=setTimeout(resolve,100);signal?.addEventListener("abort",()=>{clearTimeout(timer);resolve();},{once:true});});
+ }
+ throw fail("TRANSPORT_FAILURE","Codex session response timed out");
+}
+export function listPendingEditorialSession({context}={}){const root=dir(context),registration=readEditorialSessionRegistration({context});if(!registration)throw fail("AUTH_UNAVAILABLE","current Codex session is absent or expired");const requests=path.join(root,"requests");return fs.existsSync(requests)?fs.readdirSync(requests).filter(name=>name.endsWith(".json")).map(name=>JSON.parse(fs.readFileSync(path.join(requests,name),"utf8"))).filter(row=>row.runId===context.runId&&row.episode===context.episode&&row.registrationHash===registration.registrationHash&&Date.parse(row.deadline)>Date.now()&&!fs.existsSync(path.join(root,"responses",`${row.requestId}.json`))):[];}
+export function submitEditorialSessionResult({context,requestId,response}={}){
+ const root=dir(context),requestFile=contained(context.root,path.join(root,"requests",`${requestId}.json`)),request=JSON.parse(fs.readFileSync(requestFile,"utf8")),registration=readEditorialSessionRegistration({context});if(!registration)throw fail("AUTH_UNAVAILABLE","Codex session registration is absent or expired");
+ if(request.runId!==context.runId||request.episode!==context.episode)throw fail("STALE_CHECKPOINT","foreign Codex session request");if(Date.parse(request.deadline)<=Date.now())throw fail("TRANSPORT_FAILURE","Codex session result arrived after its deadline");
+ if(request.registrationHash!==registration.registrationHash||response?.sessionId!==registration.sessionId||response?.accountId!==registration.accountId||response?.model!==request.model||response?.reasoningEffort!==request.reasoningEffort||typeof response?.text!=="string"||Buffer.byteLength(response.text)>request.maxOutputTokens*16)throw fail("PROVIDER_SHAPE_ERROR","mismatched Codex session response");
+ const file=contained(context.root,path.join(root,"responses",`${requestId}.json`)),value={...response,requestHash:hash(request),registrationHash:registration.registrationHash,usage:response.usage||{available:false}};
+ if(fs.existsSync(file)){const old=JSON.parse(fs.readFileSync(file,"utf8"));if(hash(old)!==hash(value))throw fail("PROVIDER_SHAPE_ERROR","conflicting duplicate Codex session response");return old;}atomic(file,value);return value;
+}
+export async function submitEditorialSessionResultFile(options={}){return submitEditorialSessionResult(options);}
+export async function runRegisteredSessionCompletion({context,taskName,input,model,reasoningEffort,maxOutputTokens,deadline}={}){const registration=readEditorialSessionRegistration({context}),complete=context.services?.currentCodexSession?.complete;if(!registration||registration.model!==model||registration.reasoningEffort!==reasoningEffort||!complete)throw fail("AUTH_UNAVAILABLE","current-session direct completion service is unavailable or mismatched");const response=await complete({taskName,input,model,reasoningEffort,maxOutputTokens,deadline});if(response?.model!==model||response?.sessionId!==registration.sessionId||response?.accountId!==registration.accountId||typeof response.text!=="string")throw fail("PROVIDER_SHAPE_ERROR","current-session response identity is incomplete");return {...response,provider:"codex-subscription",transport:"codex-session",modelEvidence:"host-session",identitySource:"provider"};}

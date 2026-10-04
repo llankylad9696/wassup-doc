@@ -11,6 +11,7 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 const text = value => typeof value === "string" && value.trim().length > 0;
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const exactKeys = (value, keys) => isObject(value) && Object.keys(value).every(key => keys.includes(key));
+function validDecisionReceipt(value,taskName){if(!isObject(value))return false;const evidence=value.routeEvidence;if(!evidence)return exactKeys(value,["provider","model","requestId","budgetReservationId","decisionHash"])&&value.provider===PROVIDER&&value.model===MODEL&&text(value.requestId)&&text(value.budgetReservationId)&&/^[a-f0-9]{64}$/.test(value.decisionHash||"");const pair=`${evidence.provider}/${evidence.selectedModel}`;return exactKeys(value,["provider","model","requestId","budgetReservationId","routeEvidence","decisionHash"])&&value.provider===evidence.provider&&value.model===evidence.selectedModel&&value.requestId===evidence.requestId&&value.budgetReservationId===evidence.budgetReservationId&&evidence.taskName===taskName&&evidence.stageId==="P07"&&["claude-local/claude-opus-5-5","codex-subscription/gpt-6-astra","codex-subscription/gpt-6-sol"].includes(pair)&&text(evidence.sessionId)&&text(evidence.requestId)&&evidence.sessionId!==evidence.requestId&&/^sha256:[a-f0-9]{64}$/.test(evidence.policyHash||"")&&/^sha256:[a-f0-9]{64}$/.test(evidence.executionHash||"")&&/^[a-f0-9]{64}$/.test(value.decisionHash||"");}
 const parseJson = result => {
   if (isObject(result) && typeof result.text === "string") return JSON.parse(result.text);
   if (typeof result === "string") return JSON.parse(result);
@@ -92,7 +93,7 @@ function validateContext(value, context) {
       else if (row.wordStartMs !== Math.min(...aligned.map(word => word.startMs)) || row.wordEndMs !== Math.max(...aligned.map(word => word.endMs))) errors.push(`${label} timing does not match its aligned word range`);
     }
     if (!text(row.rationale)) errors.push(`${label}.rationale is required`);
-    if (!exactKeys(row.opusDecisionReceipt, ["provider", "model", "requestId", "budgetReservationId", "decisionHash"]) || row.opusDecisionReceipt.provider !== PROVIDER || row.opusDecisionReceipt.model !== MODEL || !text(row.opusDecisionReceipt.requestId) || !text(row.opusDecisionReceipt.budgetReservationId) || !/^[a-f0-9]{64}$/.test(row.opusDecisionReceipt.decisionHash || "")) errors.push(`${label} requires its Opus decision and budget receipt`);
+    if (!validDecisionReceipt(row.opusDecisionReceipt,"p07-base-allocation")) errors.push(`${label} requires its policy-validated editorial decision and budget receipt`);
     if (!Array.isArray(row.fallbackChain) || row.fallbackChain.some(item => !exactKeys(item, ["treatmentId", "candidateId"]) || !text(item.treatmentId) || !text(item.candidateId) || !row.opportunityIds?.every(id => candidateTreatmentPairs.has(`${id}\0${item.candidateId}\0${item.treatmentId}`)))) errors.push(`${label}.fallbackChain contains a stale or unqualified option`);
     if (!Array.isArray(row.parameterOptions) || row.parameterOptions.some(item => !exactKeys(item, ["name", "value"]) || !text(item.name))) errors.push(`${label}.parameterOptions must be an array of named values`);
   }
@@ -102,7 +103,7 @@ function validateContext(value, context) {
   }
   if (!/^EP\d{3}$/.test(value?.episodeId || "") || !text(value?.allocationId)) errors.push("episodeId and allocationId are required and episodeId must be valid");
   const receipt = value?.opusDecisionReceipt;
-  if (!exactKeys(receipt, ["provider", "model", "requestId", "budgetReservationId", "decisionHash"]) || receipt.provider !== PROVIDER || receipt.model !== MODEL || !text(receipt.requestId) || !text(receipt.budgetReservationId) || !/^[a-f0-9]{64}$/.test(receipt.decisionHash || "")) errors.push("a current Opus decision and budget receipt are mandatory");
+  if (!validDecisionReceipt(receipt,"p07-base-allocation")) errors.push("a current editorial decision and budget receipt are mandatory");
   return {ok: errors.length === 0, errors};
 }
 
@@ -163,7 +164,7 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
-  const budgetReceipt = reservation(opusBudget, estimatedUsd);
+  const managedEditorial=Boolean(opusClient?.managedEditorialBudget);const budgetReceipt = managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget, estimatedUsd);
   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
   const systemText = [
@@ -175,16 +176,16 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:4000,reasoningEffort:"high",budgetReservation:{...budgetReceipt,estimatedUsd}};
+    const request={task:TASK,...(!managedEditorial?{provider:PROVIDER,model:MODEL,budgetReservation:{...budgetReceipt,estimatedUsd}}:{}),systemText,userText,jsonMode:true,requestedOutputTokens:4000,reasoningEffort:"high"};
     if(typeof opusClient==="function")request.requestId=requestId;
     response = await call(request);
   } catch (error) {
-    throw Object.assign(new Error(`Opus allocation unavailable; P07a paused: ${error.message}`), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+    throw Object.assign(new Error(`P07a editorial allocation deferred: ${error.message}`), {code:error.code||error.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error.action||"PAUSE_CHECKPOINT"});
   }
   if ((response?.transportStatus && response.transportStatus !== "complete") || response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation transport failed; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
   const provider = response?.provider || response?.authoredBy?.provider;
   const model = response?.model || response?.authoredBy?.model;
-  if (provider !== PROVIDER || model !== MODEL) throw new TypeError("allocation response did not come from the configured production Opus route");
+  if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===provider&&m===model))throw new TypeError("allocation response has invalid configured editorial route evidence");}else if (provider !== PROVIDER || model !== MODEL) throw new TypeError("allocation response did not come from the configured production Opus route");
   const responseRequestId=response.requestId||response.authoredBy?.requestId;
   if(!text(responseRequestId))throw new TypeError("allocation response is missing its authentic request identity");
   let decision;
@@ -201,14 +202,14 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
       parameterOptions.push({name: "target", value: selectedOption.subjectBbox});
     }
     const beatReceipt = {provider, model, requestId: responseRequestId,
-      budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(row))};
+      budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
       treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
     opusDecisionReceipt: {provider, model, requestId: responseRequestId,
-      budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(decision))}};
+      budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot});
   if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);
   return allocation;

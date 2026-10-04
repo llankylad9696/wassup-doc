@@ -5,17 +5,20 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {selectWorkers} from "./lib/model_worker_pool.mjs";
 import {resolveAutomaticRepairRoute, validateRepairReport} from "./lib/automatic_repair.mjs";
+import {validateEditorialModelOptions,policyHash} from "./lib/p_editorial_options.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const readJson = relative => JSON.parse(fs.readFileSync(path.join(ROOT, relative), "utf8"));
 const routes=readJson("build/config/llm_routing.json"),workerRoutes=readJson("build/config/worker_orchestration.json");
-for(const [name,provider,model,effort] of [["p01-context-extract","agent-space","gpt-6-luna","medium"],["p01-context-adjudicate","claude-local","claude-opus-5-5","high"],["p05-relevance","agent-space","gpt-6-luna","medium"],["p05-adjudicate","claude-local","claude-opus-5-5","high"],["p07-overlay-resolution","claude-local","claude-opus-5-5","high"],["p09-audio-selection","claude-local","claude-opus-5-5","high"],["p07-independent-review","agent-space","gpt-6-luna","high"],["p09-independent-review","agent-space","gpt-6-luna","high"],["p12-independent-review","agent-space","gpt-6-luna","high"],["p12-creative-acceptance","claude-local","claude-opus-5-5","high"]]) {const task=routes.tasks?.[name];assert.equal(task?.provider,provider,`${name} provider`);assert.equal(task?.model,model,`${name} model`);assert.equal(task?.reasoningEffort,effort,`${name} effort`);assert.equal(task?.mayAccept,false,`${name} acceptance authority`);assert.equal(task?.fallbackModels,undefined,`${name} may not overflow to another route`);}
+for(const [name,provider,model,effort] of [["p01-context-extract","agent-space","gpt-6-luna","medium"],["p01-context-adjudicate","claude-local","claude-opus-5-5","high"],["p05-relevance","agent-space","gpt-6-luna","medium"],["p05-adjudicate","claude-local","claude-opus-5-5","high"],["p07-independent-review","agent-space","gpt-6-luna","high"],["p09-independent-review","agent-space","gpt-6-luna","high"],["p12-independent-review","agent-space","gpt-6-luna","high"],["p12-creative-acceptance","claude-local","claude-opus-5-5","high"]]) {const task=routes.tasks?.[name];assert.equal(task?.provider,provider,`${name} provider`);assert.equal(task?.model,model,`${name} model`);assert.equal(task?.reasoningEffort,effort,`${name} effort`);assert.equal(task?.mayAccept,false,`${name} acceptance authority`);assert.equal(task?.fallbackModels,undefined,`${name} may not overflow to another route`);}
+for(const name of ["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"]){assert.equal(routes.tasks[name].editorialOptionsRef,routes.editorialModelOptions.id);assert.equal(routes.tasks[name].mayAccept,false);assert.equal(routes.tasks[name].fallbackModels,undefined);}
 assert.deepEqual(routes.independentReviewerRoute.tasks,["p07-independent-review","p09-independent-review","p12-independent-review"]);assert.equal(routes.independentReviewerRoute.reasoningEffort,"high");assert.deepEqual(workerRoutes.productionRoutes.independentReviewerRoute.tasks,routes.independentReviewerRoute.tasks);
 const forbiddenPattern = /astra|gpt-6-sol|5\.6-sol/i;
 const isForbiddenModel = value => typeof value === "string" && forbiddenPattern.test(value);
 
 function findForbiddenModelRoutes(value, source, route = source, key = "") {
   const findings = [];
+  if(source.endsWith("llm_routing.json")&&route.endsWith(".editorialModelOptions")&&value?.id==="p07-p09-editorial-v1")return findings;
   if (Array.isArray(value)) {
     for (const [index, child] of value.entries()) findings.push(...findForbiddenModelRoutes(child, source, `${route}[${index}]`, key));
     return findings;
@@ -60,9 +63,17 @@ function assertAllowed(sources) {
 }
 
 assertAllowed(routeSources);
+assert.equal(validateEditorialModelOptions(routes).ok,true,"the exact editorial option group passes its policy validator");
 assert.deepEqual(findUnboundedEfforts(routeSources), [], "production routes must reject unbounded xhigh/max effort");
 const allowedDecisionRoutes = new Set(["claude-local/claude-opus-5-5", "codex-subscription/gpt-6-luna", "agent-space/gpt-6-luna"]);
+assert.equal(validateEditorialModelOptions(routeSources["build/config/llm_routing.json"]).ok,true,"the exact W363 editorial option group is valid");
+assert.deepEqual(routeSources["build/config/llm_routing.json"].editorialModelOptions.models,["gpt-6-astra","gpt-6-sol","claude-opus-5-5"],"the committed initial option order is Astra, Sol, then Opus");
+assert.match(policyHash(routeSources["build/config/llm_routing.json"]),/^sha256:[a-f0-9]{64}$/);
+for(const models of [["gpt-6-astra"],["gpt-6-sol"],["claude-opus-5-5"],["gpt-6-sol","claude-opus-5-5"],["claude-opus-5-5","gpt-6-astra","gpt-6-sol"]])assert.equal(validateEditorialModelOptions({...routeSources["build/config/llm_routing.json"],editorialModelOptions:{...routeSources["build/config/llm_routing.json"].editorialModelOptions,models}}).ok,true);
+for(const models of [[],["gpt-6-astra","gpt-6-astra"],["gpt-6-luna"],["astra"],["gpt-6-astra","foreign-model"],["gpt-6-astra","gpt-6-sol","claude-opus-5-5","extra"]])assert.equal(validateEditorialModelOptions({...routes,editorialModelOptions:{...routes.editorialModelOptions,models}}).ok,false,`invalid option list ${models}`);
+for(const inject of [copy=>copy.tasks["p07-base-allocation"].model="gpt-6-astra",copy=>copy.tasks["p05-adjudicate"].fallbackModels=["gpt-6-sol"],copy=>copy.creativeAuthorRouteAllowlist.push("codex-subscription/gpt-6-astra"),copy=>copy.editorialModelOptions.extra="gpt-6-sol",copy=>copy.tasks["foreign-p07-task"]={editorialOptionsRef:"p07-p09-editorial-v1"}]){const copy=structuredClone(routes);inject(copy);assert.equal(validateEditorialModelOptions(copy).ok,false,"a valid group cannot exempt a forbidden sibling field");}
 for (const [taskName, route] of Object.entries(routeSources["build/config/llm_routing.json"].tasks || {})) {
+  if(route.editorialOptionsRef==="p07-p09-editorial-v1"){assert(["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"].includes(taskName));continue;}
   const key = `${route.provider}/${route.model}`;
   if (route.provider === "gemini") assert.equal(route.mayAccept, false, `${taskName} Gemini observation route must be non-authoritative`);
   else assert(allowedDecisionRoutes.has(key), `${taskName} must use an approved production route, found ${key}`);
@@ -115,4 +126,4 @@ for (const model of ["gpt-6-astra", "gpt-6-sol"]) {
 const policyFixture = structuredClone(routeSources);
 policyFixture["production/SUPERVISOR_POLICY.json"].reasoning.codexModel = "gpt-6-astra";
 assert(findForbiddenRoutes(policyFixture).length > 0, "SUPERVISOR_POLICY reasoning.codexModel is a production route and must be checked");
-console.log("PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected");
+console.log("PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes");

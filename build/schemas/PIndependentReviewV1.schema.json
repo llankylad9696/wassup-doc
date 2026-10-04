@@ -1,1 +1,333 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PIndependentReviewV1","type":"object","additionalProperties":false,"required":["episodeId","runId","reviewId","scope","producerIdentity","reviewerIdentity","route","inputHashes","observedMediaHashes","findings","verdict","requestId","responseId","usage","reviewedAt"],"properties":{"episodeId":{"type":"string"},"runId":{"type":"string","pattern":"^run-v1-[0-9a-f]{64}$"},"reviewId":{"type":"string","minLength":1},"scope":{"type":"string","minLength":1},"producerIdentity":{"$ref":"#/$defs/identity"},"reviewerIdentity":{"$ref":"#/$defs/identity"},"route":{"type":"object","additionalProperties":false,"required":["provider","model","reasoningEffort"],"properties":{"provider":{"enum":["agent-space","claude-local"]},"model":{"enum":["gpt-6-luna","claude-opus-5-5"]},"reasoningEffort":{"enum":["medium","high"]}}},"inputHashes":{"type":"object","additionalProperties":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"}},"observedMediaHashes":{"type":"array","items":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"}},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["itemId","code","severity","evidenceRefs"],"properties":{"itemId":{"type":"string"},"code":{"type":"string"},"severity":{"type":"string"},"evidenceRefs":{"type":"array","items":{"type":"string"}}}}},"verdict":{"enum":["PASS","FAIL"]},"requestId":{"type":"string"},"responseId":{"type":["string","null"]},"usage":{"type":"object"},"reviewedAt":{"type":"string","format":"date-time"}},"$defs":{"identity":{"type":"object","additionalProperties":false,"required":["model","provider","sessionId","requestId"],"properties":{"model":{"type":"string"},"provider":{"type":"string"},"sessionId":{"type":"string"},"requestId":{"type":"string"}}}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PIndependentReviewV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "episodeId",
+    "runId",
+    "reviewId",
+    "scope",
+    "producerIdentity",
+    "reviewerIdentity",
+    "route",
+    "inputHashes",
+    "observedMediaHashes",
+    "findings",
+    "verdict",
+    "requestId",
+    "responseId",
+    "usage",
+    "reviewedAt"
+  ],
+  "properties": {
+    "episodeId": {
+      "type": "string"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^run-v1-[0-9a-f]{64}$"
+    },
+    "reviewId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "sessionId",
+        "requestId"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executionHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "reviewerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "sessionId",
+        "requestId"
+      ],
+      "properties": {
+        "model": {
+          "enum": [
+            "gpt-6-luna",
+            "claude-opus-5-5"
+          ]
+        },
+        "provider": {
+          "enum": [
+            "agent-space",
+            "claude-local"
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "reasoningEffort"
+      ],
+      "properties": {
+        "provider": {
+          "enum": [
+            "agent-space",
+            "claude-local"
+          ]
+        },
+        "model": {
+          "enum": [
+            "gpt-6-luna",
+            "claude-opus-5-5"
+          ]
+        },
+        "reasoningEffort": {
+          "enum": [
+            "medium",
+            "high"
+          ]
+        }
+      }
+    },
+    "inputHashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "observedMediaHashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "code",
+          "severity",
+          "evidenceRefs"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ]
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "responseId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "usage": {
+      "type": "object"
+    },
+    "reviewedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "producerIdentities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "provider",
+          "model",
+          "sessionId",
+          "requestId"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "allocation",
+              "overlays"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "executionHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "sessionId",
+        "requestId"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    "producerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "sessionId",
+        "requestId"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executionHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "reviewerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "provider",
+        "sessionId",
+        "requestId"
+      ],
+      "properties": {
+        "model": {
+          "enum": [
+            "gpt-6-luna",
+            "claude-opus-5-5"
+          ]
+        },
+        "provider": {
+          "enum": [
+            "agent-space",
+            "claude-local"
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

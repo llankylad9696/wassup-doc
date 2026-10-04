@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {resolveGaps, validateGapResolution, buildTerminalGapLedger} from "./p08_gap_resolution.mjs";
 import {buildQueryVariants} from "./lib/query_builder.mjs";
@@ -54,4 +55,34 @@ await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: staleFrontier, op
 const ledger = buildTerminalGapLedger([paused.resolutions[0]]);
 assert.equal(ledger.rows[0].opusDecisionReceipt,null,"terminal pauses preserve absence of a real decision");
 assert.equal(validateGapResolution(noRepeat.resolutions[0], {gap: makeGap(), frontier: makeFrontier()}).ok, true);
+
+// The configured editorial object client may resolve P08 with Astra/Sol. Its
+// model and transport evidence comes from the client envelope, never the JSON choice.
+const p08Text = JSON.stringify({terminalCode: "NO_COVERAGE"});
+const p08Time0 = "2026-10-04T00:00:00.000Z", p08Time1 = "2026-10-04T00:00:01.000Z";
+const p08Sha = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
+const p08Evidence = {
+  schemaVersion: "PEditorialRouteEvidenceV1", taskName: "p08-gap-resolution", stageId: "P08", runId: `run-v1-${"9".repeat(64)}`,
+  policyHash: p08Sha("policy"), logicalUnitId: p08Sha("unit"), executionHash: p08Sha("execution"),
+  configuredModels: ["gpt-6-astra", "gpt-6-sol"], selectedModel: "gpt-6-sol", provider: "codex-subscription", transport: "codex-exec", accountId: "codex-b",
+  reasoningEffort: "high", returnedModel: "gpt-6-sol", modelEvidence: "provider-response", identitySource: "provider", sessionId: "codex-session",
+  requestId: "p08-request", responseId: "p08-response", providerRequestId: null, providerResponseId: null, budgetReservationId: "p08-budget",
+  promptHash: p08Sha("prompt"), responseHash: p08Sha(p08Text), usage: {available: false}, startedAt: p08Time0, completedAt: p08Time1,
+  attempts: [{attemptId: "p08-attempt", provider: "codex-subscription", transport: "codex-exec", model: "gpt-6-sol", accountId: "codex-b", status: "completed", code: null, nextEligibleAt: null, requestId: "p08-request", responseId: "p08-response", usage: {available: false}, startedAt: p08Time0, completedAt: p08Time1}],
+};
+let managedRequest;
+const managedClient = {managedEditorialBudget: true, complete: async request => {
+  managedRequest = request;
+  return {text: p08Text, provider: "codex-subscription", model: "gpt-6-sol", requestId: "p08-request", budgetReservationId: "p08-budget", routeEvidence: p08Evidence};
+}};
+const managed = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: managedClient, policy});
+assert.equal(Object.hasOwn(managedRequest, "provider"), false, "P08 object clients resolve the model from frozen options");
+assert.equal(Object.hasOwn(managedRequest, "model"), false);
+assert.equal(managed.resolutions[0].opusDecisionReceipt.model, "gpt-6-sol");
+assert.equal(managed.resolutions[0].opusDecisionReceipt.routeEvidence.executionHash, p08Evidence.executionHash);
+
+const managedExhausted = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("all configured models exhausted"), {code: "QUOTA_EXHAUSTED"}); }}, policy});
+assert.equal(managedExhausted.resolutions[0].terminalCode, "QUOTA_EXHAUSTED");
+assert.equal(managedExhausted.resolutions[0].opusDecisionReceipt, null, "exhaustion never creates a model decision receipt");
+await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"}); }}, policy}), error => error.code === "AUTH_UNAVAILABLE");
 console.log("P08 bounded gap resolution tests passed");

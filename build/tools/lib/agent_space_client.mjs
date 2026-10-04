@@ -93,7 +93,8 @@ export async function callAgentSpaceText({
   } catch (error) {
     const status = Number(error?.status || 0);
     if (status === 401 || status === 403) { error.code = "agent-space-auth-required"; error.errorClass = error.code; }
-    else if (status === 429) { error.code = "agent-space-rate-limit"; error.errorClass = error.code; error.retryable = true; }
+    else if (status === 402) { error.code = "agent-space-quota-exhausted"; error.errorClass = error.code; error.normalizedCode="QUOTA_EXHAUSTED"; error.retryable = false; }
+    else if (status === 429) { error.code = "agent-space-rate-limit"; error.errorClass = error.code; error.normalizedCode="RATE_LIMIT"; error.retryable = true; }
     else if (!error.code) { error.code = status >= 500 ? "agent-space-unavailable" : "agent-space-error"; error.errorClass = error.code; }
     throw error;
   }

@@ -311,14 +311,26 @@
   "rules": [
     {
       "id": "p07a-opus-base-signature-allocation",
-      "statement": "P07a allocates only current enumerated candidate and qualified treatment IDs, covers every mandatory signature opportunity, binds aligned word timing and an Opus budget receipt, and pauses on Opus outage.",
-      "source": "W298 schematic: P07a base/signature allocation; shared contract index: StoryboardAllocationV1 and BeatAllocationV1.",
+      "statement": "P07a allocates only current enumerated candidate and qualified treatment IDs, covers every mandatory signature opportunity, binds aligned word timing and policy-validated P07-P09 editorial route evidence, and pauses only after configured options are capacity exhausted.",
+      "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: equal configured P07-P09 editorial model options; shared contract index: StoryboardAllocationV1 and BeatAllocationV1.",
       "enforcement": [
         {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export async function allocateBaseAndSignature"},
         {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export function validateStoryboardAllocation"},
         {"kind": "test", "file": "build/tools/test_p07_base_allocation.mjs", "symbol": "mandatory signature coverage"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p07-p09-editorial-model-options",
+      "statement": "Only the four exact P07-P09 editorial author tasks may use the configured Opus, Astra, or Sol option group; typed capacity exhaustion may advance in order, and every receipt binds the frozen policy, actual route, run/unit identity, transport, and output hash.",
+      "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: W363 equal configured editorial model options.",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/p_editorial_options.mjs","symbol":"validateEditorialModelOptions"},
+        {"kind":"validator","file":"build/tools/lib/p_editorial_options.mjs","symbol":"validateEditorialReceipt"},
+        {"kind":"test","file":"build/tools/test_p_editorial_options.mjs","symbol":"editorial options"},
+        {"kind":"test","file":"build/tools/test_production_model_routes.mjs","symbol":"W363 editorial option group"}
+      ],
+      "status":"enforced"
     },
     {
       "id": "token-lean-opus",
@@ -1618,8 +1630,8 @@
     },
     {
       "id": "p08-gap-resolution-is-bounded-and-opus-owned",
-      "statement": "P08 may widen only current affected gaps through enumerated protected-context-preserving query steps; Opus selects only listed provider results or qualified residuals, and outages pause at a receipt without fabricating evidence or action.",
-      "source": "plan/orders/W270/SCHEMATICS/W300.astra.md: P08 bounded widening, terminal receipts, and Opus outage pause.",
+      "statement": "P08 may widen only current affected gaps through enumerated protected-context-preserving query steps; configured editorial options select only listed provider results or qualified residuals, and non-capacity failures defer without fabricating evidence or action.",
+      "source": "plan/orders/W270/SCHEMATICS/W363.astra.md: P08 bounded widening and typed editorial option exhaustion.",
       "enforcement": [
         {"kind": "validator", "file": "build/tools/p08_gap_resolution.mjs", "symbol": "resolveGaps"},
         {"kind": "test", "file": "build/tools/test_p08_gap_resolution.mjs", "symbol": "P08 bounded gap resolution tests passed"}

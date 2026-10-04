@@ -62,7 +62,7 @@ function wordMap(wordAlignment) {
 function allocationBeatMap(baseAllocation) {
   if (!isObject(baseAllocation) || !Array.isArray(baseAllocation.beats) || !text(baseAllocation.episodeId)) throw new TypeError("baseAllocation with episodeId and beats is required");
   if (!exactKeys(baseAllocation, ["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt"]) || baseAllocation.schemaVersion !== "StoryboardAllocationV1" || !/^EP\d{3}$/.test(baseAllocation.episodeId) || !text(baseAllocation.allocationId)) throw new TypeError("baseAllocation does not match StoryboardAllocationV1");
-  const validReceipt = receipt => exactKeys(receipt, ["provider", "model", "requestId", "budgetReservationId", "decisionHash"]) && receipt.provider === "claude-local" && receipt.model === "claude-opus-5-5" && text(receipt.requestId) && text(receipt.budgetReservationId) && /^[a-f0-9]{64}$/.test(receipt.decisionHash || "");
+  const validReceipt = receipt => {const e=receipt?.routeEvidence;if(e)return exactKeys(receipt,["provider","model","requestId","budgetReservationId","routeEvidence","decisionHash"])&&receipt.provider===e.provider&&receipt.model===e.selectedModel&&receipt.requestId===e.requestId&&receipt.budgetReservationId===e.budgetReservationId&&e.taskName==="p07-base-allocation"&&e.stageId==="P07"&&text(e.sessionId)&&e.sessionId!==e.requestId&&/^sha256:[a-f0-9]{64}$/.test(e.executionHash||"");return exactKeys(receipt, ["provider", "model", "requestId", "budgetReservationId", "decisionHash"]) && receipt.provider === "claude-local" && receipt.model === "claude-opus-5-5" && text(receipt.requestId) && text(receipt.budgetReservationId) && /^[a-f0-9]{64}$/.test(receipt.decisionHash || "");};
   if (!validReceipt(baseAllocation.opusDecisionReceipt)) throw new TypeError("baseAllocation requires its current Opus decision receipt");
   const beats = new Map();
   for (const beat of baseAllocation.beats) {
@@ -212,14 +212,14 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:1200,reasoningEffort:"high"};
+    const request={task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL}:{}),systemText,userText,jsonMode:true,requestedOutputTokens:1200,reasoningEffort:"high"};
     if(typeof opusClient==="function")request.requestId=requestId;
     response = await call(request);
-  } catch {
-    throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  } catch(error) {
+    throw Object.assign(new Error("P07b editorial overlay selection is unavailable"), {code:error.code||error.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error.action||"PAUSE_CHECKPOINT"});
   }
   if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
-  if ((response?.provider||response?.authoredBy?.provider) !== PROVIDER || (response?.model||response?.authoredBy?.model) !== MODEL) throw new TypeError("overlay decision did not come from the configured production Opus route");
+  if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===response.provider&&m===response.model))throw new TypeError("overlay decision has invalid configured editorial route evidence");}else if ((response?.provider||response?.authoredBy?.provider) !== PROVIDER || (response?.model||response?.authoredBy?.model) !== MODEL) throw new TypeError("overlay decision did not come from the configured production Opus route");
   const decision = parseResponse(response);
   const selectedIds = validateDecision(decision, context.rows);
   const byId = new Map(prepared.map(row => [row.option.optionId, row]));
@@ -235,7 +235,7 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
     baseAllocationHash: inputIdentity.baseAllocationHash,
     wordAlignmentHash: inputIdentity.wordAlignmentHash,
     overlays,
-    opusDecisionReceipt: {provider: PROVIDER, model: MODEL, requestId: authoredRequestId, decisionHash: hashValue({selectedOptionIds: selectedIds})},
+    opusDecisionReceipt: {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: authoredRequestId, ...(response?.routeEvidence?{budgetReservationId:response.budgetReservationId,routeEvidence:response.routeEvidence}:{}), decisionHash: hashValue({selectedOptionIds: selectedIds})},
   };
   const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment});
   if (!checked.valid) throw new TypeError(`overlay resolution rejected: ${checked.errors.join("; ")}`);
@@ -260,7 +260,7 @@ export function validateOverlayResolution(value, context = {}) {
   if (value.baseAllocationHash !== baseHash) errors.push("base allocation hash is stale");
   if (value.wordAlignmentHash !== alignmentHash) errors.push("word alignment hash is stale");
   const receipt = value.opusDecisionReceipt;
-  if (receipt?.provider !== PROVIDER || receipt?.model !== MODEL || !text(receipt?.requestId)) errors.push("a current Opus request receipt is required");
+  const routeReceipt=receipt?.routeEvidence,validEditorial=routeReceipt&&routeReceipt.taskName===TASK&&routeReceipt.stageId==="P07"&&receipt.provider===routeReceipt.provider&&receipt.model===routeReceipt.selectedModel&&receipt.requestId===routeReceipt.requestId&&receipt.budgetReservationId===routeReceipt.budgetReservationId&&text(routeReceipt.sessionId)&&routeReceipt.sessionId!==routeReceipt.requestId&&/^sha256:[a-f0-9]{64}$/.test(routeReceipt.policyHash||"")&&/^sha256:[a-f0-9]{64}$/.test(routeReceipt.executionHash||"")&&[["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>routeReceipt.provider===p&&routeReceipt.selectedModel===m);if(!(validEditorial||receipt?.provider===PROVIDER&&receipt?.model===MODEL&&text(receipt?.requestId)))errors.push("a current editorial request receipt is required");
   const rows = Array.isArray(value.overlays) ? value.overlays : [];
   const optionMap = new Map(prepared.rows.map(option => [option.optionId, option]));
   const ids = rows.map(row => row?.optionId);
