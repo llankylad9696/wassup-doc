@@ -143,31 +143,49 @@ function withIndexLock(action) {
   const token = crypto.randomUUID();
   const owner = {pid: process.pid, host: os.hostname(), token, createdAt: new Date().toISOString()};
   let acquired = false;
-  // Time-bounded (not attempt-bounded) so a loaded machine cannot turn contention into failure; on Windows a
-  // lock file being deleted by its owner makes open(wx) fail with EPERM/EACCES/EBUSY, which is contention too.
+  const ownerFile = path.join(file, "owner.json");
+  // A directory creation is the atomic claim. Unlike an open(wx) file removed at release, the
+  // directory remains present until the owner has finished the read-modify-write transaction, so
+  // Windows delete-pending behavior cannot let a second writer enter during lock-file deletion.
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
+    let created = false;
     try {
-      const fd = fs.openSync(file, "wx", 0o600);
-      try { fs.writeFileSync(fd, `${JSON.stringify(owner)}\n`); fs.fsyncSync(fd); }
-      finally { fs.closeSync(fd); }
+      fs.mkdirSync(file);
+      created = true;
+      fs.writeFileSync(ownerFile, `${JSON.stringify(owner)}\n`, {flag: "wx"});
       acquired = true;
       break;
     } catch (error) {
-      if (["EPERM", "EACCES", "EBUSY"].includes(error?.code)) { sleep(10); continue; }
-      if (error?.code !== "EEXIST") throw error;
-      const current = readJsonSafe(file, null);
-      let stale = false;
-      try { stale = !current ? Date.now() - fs.statSync(file).mtimeMs > 30000 : !ownerAlive(current); } catch {}
-      if (stale) { try { fs.rmSync(file, {force: true}); } catch {} continue; }
-      sleep(10);
+      if (created) {
+        try { fs.rmSync(file, {recursive: true, force: true}); } catch {}
+        throw error;
+      }
+      if (error?.code === "EEXIST" || error?.code === "ENOTDIR" || ["EPERM", "EACCES", "EBUSY"].includes(error?.code)) {
+        // Read both layouts so an interrupted upgrade can still wait for or recover the old file lock.
+        let current = null;
+        let stat = null;
+        try {
+          stat = fs.statSync(file);
+          current = stat.isDirectory() ? readJsonSafe(path.join(file, "owner.json"), null) : readJsonSafe(file, null);
+        } catch {}
+        let stale = false;
+        try { stale = !current ? Date.now() - stat.mtimeMs > 30000 : !ownerAlive(current); } catch {}
+        if (stale) { try { fs.rmSync(file, {recursive: true, force: true}); } catch {} continue; }
+        sleep(10);
+        continue;
+      }
+      throw error;
     }
   }
   if (!acquired) throw new Error("timed out waiting for the media library metadata index lock");
   try { return action(); }
   finally {
-    const current = readJsonSafe(file, null);
-    if (current?.token === token) fs.rmSync(file, {force: true});
+    const current = readJsonSafe(ownerFile, null);
+    if (current?.token === token) {
+      try { fs.unlinkSync(ownerFile); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+      fs.rmdirSync(file);
+    }
   }
 }
 
