@@ -39,8 +39,9 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   if(!STAGES.has(stageId)) throw new Error("unknown P stage");
   if(stageId==="P00"&&readEngineGateMode(root)!=="enforce")throw new Error("P00 requires the current enforce gate");
   const args=parseArgs(argv), episode=args["--episode"].toUpperCase(), jobRel=args["--job"].replaceAll("\\","/");
-  requirePStageContext({stageId,episode,jobId:jobRel.split("/").at(-1)});
   if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
+  let claimedJobId=null;try{claimedJobId=json(path.join(contained(root,jobRel),"job.json")).jobId;}catch{throw new Error("P stage job manifest is missing or invalid");}
+  requirePStageContext({stageId,episode,jobId:claimedJobId,jobDir:jobRel});
   const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
   if(!job.jobId||path.resolve(jobDirectoryForEpisode(root,episode,job.jobId,{requireMatch:true}))!==path.resolve(jobDir)) throw new Error("job manifest identity does not match stage argument");
   if(String(job.episode||"").toUpperCase()!==episode) throw new Error("stage episode differs from claimed job");

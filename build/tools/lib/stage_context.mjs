@@ -35,12 +35,13 @@ export function requireStageContext(toolName,{episode=null,jobId=null,bindStage=
   return true;
 }
 
-export function requirePStageContext({stageId,episode,jobId}={}) {
+// jobDir is the claimed job directory (legacy directories may differ from the jobId); identity is the manifest jobId.
+export function requirePStageContext({stageId,episode,jobId,jobDir=null}={}) {
   if(!/^P(?:0[0-9]|1[0-3])$/.test(String(stageId||""))) throw new TypeError("a declared P00-P13 stage is required");
-  const root=process.cwd(),manifestFile=path.join(root,"production","jobs",String(jobId||""),"job.json");
+  const root=process.cwd(),dir=jobDir?path.resolve(root,String(jobDir)):path.join(root,"production","jobs",String(jobId||"")),manifestFile=path.join(dir,"job.json");
   let job;try{job=JSON.parse(fs.readFileSync(manifestFile,"utf8"));}catch{throw new Error("P stage job manifest is missing or invalid");}
-  if(String(job.episode||"").toUpperCase()!==String(episode||"").toUpperCase()||job.pipelineId!=="p00-p13-v1") throw new Error("P stage job identity or pipeline selection is stale");
-  const leasePath=path.join(root,"production","jobs",String(jobId||""),"lease.json");
+  if(job.jobId!==jobId||String(job.episode||"").toUpperCase()!==String(episode||"").toUpperCase()||job.pipelineId!=="p00-p13-v1") throw new Error("P stage job identity or pipeline selection is stale");
+  const leasePath=path.join(dir,"lease.json");
   if(fs.existsSync(leasePath)){
     let lease;try{lease=JSON.parse(fs.readFileSync(leasePath,"utf8"));}catch{throw new Error("P stage lease is malformed");}
     if(lease.jobId!==jobId||lease.episode!==episode||!lease.ownerPid||Date.now()-Date.parse(lease.heartbeatAt||lease.acquiredAt||0)>120000)throw new Error("P stage lease is stale or belongs to another job");

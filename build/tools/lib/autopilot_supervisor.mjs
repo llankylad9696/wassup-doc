@@ -6783,7 +6783,9 @@ export class AutopilotSupervisor {
       try {
         original = json(source);
       } catch {}
-    const derived = path.basename(dir),
+    // Keep a valid manifest jobId: a legacy directory name can differ from its jobId, and replacing it
+    // detached the job from its episode reservation (EP001 canary rehearsal, 2026-10-04).
+    const derived = /^[a-z0-9][a-z0-9_-]{2,80}$/i.test(String(original.jobId || "")) ? original.jobId : path.basename(dir),
       jobId = /^[a-z0-9][a-z0-9_-]{2,80}$/i.test(derived)
         ? derived
         : "invalid-job";

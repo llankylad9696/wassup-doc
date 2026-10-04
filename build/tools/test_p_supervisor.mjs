@@ -41,6 +41,9 @@ const episode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
     const legacyMap = loadExecutionMap(legacyRoot);
     const command = pipelineStageCommand({root: legacyRoot, stage: legacyMap.stages[0], job: {jobId: "fixture-legacy-job", episode}});
     assert.deepEqual(command.args.slice(-2), ["--job", "production/jobs/legacy-dir"]);
+    // Recording a manifest failure keeps the manifest jobId (it once became the directory name).
+    new AutopilotSupervisor({root: legacyRoot}).recordManifestFailure(path.join(legacyRoot, "production", "jobs", "legacy-dir"), new Error("fixture failure"));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(legacyRoot, "production", "jobs", "legacy-dir", "job.json"), "utf8")).jobId, "fixture-legacy-job");
   } finally { removeTempDirSafe(legacyRoot); }
 }
 const otherEpisode = assertFixtureEpisode(`EP${Number(episode.slice(2)) + 1}`);
