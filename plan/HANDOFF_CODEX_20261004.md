@@ -81,3 +81,14 @@ xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; t
 - Every HyperFrames render uses `--gpu`. No blind render retries.
 - No local media library. No junctions or symlinks in deletable dirs. Never `git checkout` in the main checkout.
 - Production routes: Opus 5.5 + Luna, except P07-P09, which may use Opus, Astra or Sol (W363).
+
+## Hardening to do after EP001 starts (user question, 2026-10-04: "how do we stop these issues at scale?")
+1. Readiness gate: one command, run before any episode starts, that checks every external prerequisite at once and
+   lists ALL failures: profile selected, treatment qualifications current, provider receipts current, keys present,
+   retained inputs bound. It runs on every release and every new channel.
+2. Real-data end-to-end canary as a release gate: the scratch rehearsal through P13 on a real channel copy, not
+   fixture-only tests.
+3. Type checking across modules (`tsc --checkJs` with JSDoc types on stage contracts). It would have caught the
+   true-vs-{ok} return mismatch and the missing import.
+4. Qualification evidence (providers, treatments) is produced by tooling, never left as a manual step. Its staleness
+   is detected and re-run automatically when the engine changes.
