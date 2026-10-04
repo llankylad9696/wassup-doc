@@ -20,7 +20,7 @@ if [ -e "$scratch" ]; then
   rm -rf "$scratch"
 fi
 say "clone $channel at $(git -C "$channel" rev-parse --short HEAD)"
-git clone -q --local --no-hardlinks "$channel" "$scratch" || { say "FAIL clone"; exit 1; }
+git -c core.longpaths=true clone -q --local --no-hardlinks --config core.longpaths=true "$channel" "$scratch" || { say "FAIL clone"; exit 1; }
 # Runtime state is gitignored; copy it without media, the sealed ledger archive, or dependencies.
 cmd.exe //c robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")" /E /SL /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP \
   /XD .git node_modules .worktrees assets videos episode-media tool_invocation_log.segments \
