@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { subjectBboxForShot } from "./lib/adaptive_contract.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import {parsePModelJson} from "./lib/p_model_json.mjs";
 
 const TASK = "p07-base-allocation";
 const MODEL = "claude-opus-5-5";
@@ -13,8 +14,7 @@ const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const exactKeys = (value, keys) => isObject(value) && Object.keys(value).every(key => keys.includes(key));
 function validDecisionReceipt(value,taskName){if(!isObject(value))return false;const evidence=value.routeEvidence;if(!evidence)return exactKeys(value,["provider","model","requestId","budgetReservationId","decisionHash"])&&value.provider===PROVIDER&&value.model===MODEL&&text(value.requestId)&&text(value.budgetReservationId)&&/^[a-f0-9]{64}$/.test(value.decisionHash||"");const pair=`${evidence.provider}/${evidence.selectedModel}`;return exactKeys(value,["provider","model","requestId","budgetReservationId","routeEvidence","decisionHash"])&&value.provider===evidence.provider&&value.model===evidence.selectedModel&&value.requestId===evidence.requestId&&value.budgetReservationId===evidence.budgetReservationId&&evidence.taskName===taskName&&evidence.stageId==="P07"&&["claude-local/claude-opus-5-5","codex-subscription/gpt-6-astra","codex-subscription/gpt-6-sol"].includes(pair)&&text(evidence.sessionId)&&text(evidence.requestId)&&evidence.sessionId!==evidence.requestId&&/^sha256:[a-f0-9]{64}$/.test(evidence.policyHash||"")&&/^sha256:[a-f0-9]{64}$/.test(evidence.executionHash||"")&&/^[a-f0-9]{64}$/.test(value.decisionHash||"");}
 const parseJson = result => {
-  if (isObject(result) && typeof result.text === "string") return JSON.parse(result.text);
-  if (typeof result === "string") return JSON.parse(result);
+  if (isObject(result) && typeof result.text === "string"||typeof result === "string") return parsePModelJson(result,{taskName:TASK}).value;
   return result;
 };
 

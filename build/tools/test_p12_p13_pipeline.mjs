@@ -10,6 +10,7 @@ import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
 import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {validateProductionLunaPolicy,lunaPolicyHash} from "./lib/p_luna_routes.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "02", "create P12/P13 pipeline fixture");
 const root = makeTestTempDir("p12-p13-pipeline-");
@@ -23,6 +24,8 @@ const write = (relative, value) => {
 const fileSha = relative => sha(fs.readFileSync(path.join(root, relative)));
 const binding = relative => ({path: relative, sha256: fileSha(relative)});
 const runId = `run-v1-${sha("p12-p13-fixture")}`;
+const routing=JSON.parse(fs.readFileSync(path.join(process.cwd(),"build/config/llm_routing.json"),"utf8"));
+const lunaPolicyCheck=validateProductionLunaPolicy(routing),lunaPolicy={group:lunaPolicyCheck.group,taskSpecs:lunaPolicyCheck.taskSpecs,policyHash:lunaPolicyHash(lunaPolicyCheck)};
 const stageRunId = "stage-p12-fixture";
 const finalRelative = `videos/${episode}/${episode}_FINAL.mp4`;
 const chapterRelative = `videos/${episode}/chapters/chapter-one/render.mp4`;
@@ -30,10 +33,17 @@ const chapterManifestRelative = `videos/${episode}/chapters/render_manifest.json
 const graphHash = sha("render graph fixture");
 
 function review({scope, producer, reviewer, observedHash, id}) {
+  const producerRow=Object.fromEntries(["model","provider","sessionId","requestId","accountId","executionHash"].filter(key=>producer?.[key]!==undefined).map(key=>[key,producer[key]]));
+  let routeEvidence=null;
+  if(reviewer.provider==="codex-subscription"){
+    const responseText=JSON.stringify({verdict:"PASS",findings:[{itemId:scope==="P12_CHAPTERS"?"chapter:chapter-one":"assembled-final",code:"clear",severity:"info",evidenceRefs:["observed-media"]}]}),base={schemaVersion:1,taskName:"p12-independent-review",stageId:"P12",runId,policyHash:lunaPolicy.policyHash,logicalUnitId:id,selectedModel:"gpt-6-luna",provider:"codex-subscription",transport:reviewer.transport,accountId:reviewer.accountId,reasoningEffort:"high",returnedModel:"gpt-6-luna",modelEvidence:"provider-response",identitySource:"engine",sessionId:reviewer.sessionId,requestId:reviewer.requestId,responseId:`response-${id}`,providerRequestId:null,providerResponseId:null,promptHash:`sha256:${sha(id)}`,responseHash:`sha256:${sha(responseText)}`,rawResponseHash:null,usage:{available:false},outputBudget:{requestedOutputTokens:6000,providerOutputTokens:8100,dispatchOutputTokens:8100,reservedOutputTokens:8100,reservedHeadroomTokens:2100,reservationControl:"max_tokens",reservationSupported:true,admitted:true},admissionEvidenceHash:null,startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),attempts:[{accountId:reviewer.accountId,provider:"codex-subscription",model:"gpt-6-luna",transport:reviewer.transport,status:"complete",code:null,startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),eligibleAt:null,usage:{available:false}}]};
+    const canonical=value=>JSON.stringify(value,(_,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);routeEvidence={...base,executionHash:`sha256:${sha(canonical(base))}`};
+  }
   return {
     episodeId: episode, runId, reviewId: id, scope,
-    producerIdentity: producer, reviewerIdentity: reviewer,
-    route: {provider: reviewer.provider, model: reviewer.model, reasoningEffort: "high"},
+    producerIdentity: producerRow, reviewerIdentity: reviewer,
+    route: {provider: reviewer.provider, model: reviewer.model, reasoningEffort: "high",...(reviewer.accountId?{accountId:reviewer.accountId,transport:reviewer.transport}:{})},
+    ...(routeEvidence?{routeEvidence,accountId:reviewer.accountId,transport:reviewer.transport}:{}),
     inputHashes: {media: `sha256:${observedHash}`}, observedMediaHashes: [`sha256:${observedHash}`],
     findings: [{itemId: scope === "P12_CHAPTERS" ? "chapter:chapter-one" : "assembled-final", code: "clear", severity: "info", evidenceRefs: ["observed-media"]}],
     verdict: "PASS", requestId: reviewer.requestId, responseId: `response-${id}`, usage: {available: false}, reviewedAt: new Date().toISOString(),
@@ -65,7 +75,7 @@ function setupP12({failedAudit = false} = {}) {
     },
     review: async ({scope}) => {
       reviewIndex += 1;
-      const reviewer = {model: "gpt-6-luna", provider: "agent-space", sessionId: `luna-${reviewIndex}`, requestId: `luna-request-${reviewIndex}`};
+      const reviewer = {model: "gpt-6-luna", provider: "codex-subscription", transport:"codex-session",accountId:"codex-b",sessionId: `luna-${reviewIndex}`, requestId: `luna-request-${reviewIndex}`};
       const observedHash = scope === "P12_CHAPTERS" ? chapterHash : fileSha(finalRelative);
       return review({scope, producer, reviewer, observedHash, id: `review-${reviewIndex}`});
     },
@@ -92,7 +102,9 @@ function setupP12({failedAudit = false} = {}) {
   for (const relative of [DELIVERY_FILES.media, DELIVERY_FILES.semantic, DELIVERY_FILES.visual, DELIVERY_FILES.metadata,
     `build/semantic_qa/${episode}/review_sheet.json`, `build/semantic_qa/final_watchthrough_sheet.json`,
     "build/final_watchthrough_pass.json", "build/final_watchthrough_review.json", `videos/${episode}/${episode}_UPLOAD_1440P.mp4`, DELIVERY_FILES.map]) write(relative, "fixture evidence");
-  const context = {root, episode, jobId: "job-fixture", runId, stageRunId, stageId: "P12", serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P12", episodeId: episode, runId, stageRunId}, services: {adapterTools: new Map()}};
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),`${JSON.stringify(routing)}\n`);
+  const configBytes=fs.readFileSync(path.join(root,"build/config/llm_routing.json"));
+  const context = {root, episode, jobId: "job-fixture", runId, stageRunId, stageId: "P12",policy:{productionLunaTransport:lunaPolicy},runConfig:{inputHashes:{"build/config/llm_routing.json":`sha256:${sha(configBytes)}`}}, serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P12", episodeId: episode, runId, stageRunId}, services: {adapterTools: new Map()}};
   return {context, services, chapterManifest, chapterBytes, chapterHash};
 }
 

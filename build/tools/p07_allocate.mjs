@@ -10,18 +10,21 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {adaptS21AllocationReview} from "./lib/p_editorial_adapters.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
+import {parsePModelJson} from "./lib/p_model_json.mjs";
+import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
 function readCheckpoint(file,{kind,inputHash,episodeId,runId}={}){if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,"utf8"));if(value.schemaVersion!==1||value.kind!==kind||value.episodeId!==episodeId||value.runId!==runId||value.inputHash!==inputHash||value.payloadHash!==renderGraphHash(value.payload))throw Object.assign(new Error(`STALE_CHECKPOINT: ${kind} checkpoint identity or bytes changed`),{code:"STALE_CHECKPOINT"});return value.payload;}
 
-function validIndependentReview(review,{episodeId,runId,scope,producerIdentity,inputHash}={}){
-  if(!review||review.episodeId!==episodeId||review.runId!==runId||review.scope!==scope||review.verdict!=="PASS"||review.producerIdentity?.sessionId!==producerIdentity.sessionId||review.reviewerIdentity?.provider!=="agent-space"||review.reviewerIdentity?.model!=="gpt-6-luna"||review.reviewerIdentity?.sessionId===producerIdentity.sessionId||review.reviewerIdentity?.requestId===producerIdentity.requestId||review.inputHashes?.allocation!==`sha256:${inputHash}`)throw new TypeError("P07 independent review is stale, self-reviewed, or incomplete");
+function validIndependentReview(review,{context,episodeId,runId,scope,producerIdentity,inputHash}={}){
+  const routeCheck=validateLunaReceipt(review?.routeEvidence,{context,taskName:"p07-independent-review",policyHash:context?.policy?.productionLunaTransport?.policyHash});
+  if(!routeCheck.ok||!review||review.episodeId!==episodeId||review.runId!==runId||review.scope!==scope||review.verdict!=="PASS"||review.producerIdentity?.sessionId!==producerIdentity.sessionId||review.reviewerIdentity?.sessionId===producerIdentity.sessionId||review.reviewerIdentity?.requestId===producerIdentity.requestId||review.inputHashes?.allocation!==`sha256:${inputHash}`)throw new TypeError("P07 independent review is stale, self-reviewed, or incomplete");
   return review;
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
-export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null}={}){
+export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,context}={}){
   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
   const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot};
   const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,...(editorialPolicyHash?{editorialPolicyHash}:{})});
@@ -31,11 +34,11 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   if(!allocation){
     allocation=await allocateBaseAndSignature({inventory,opportunities:allocationContext.opportunities,wordAlignment,opusClient:baseClient,opusBudget});
     const checked=validateStoryboardAllocation(allocation,allocationContext);if(!checked.ok)throw new TypeError(`P07 base allocation rejected: ${checked.errors.join("; ")}`);
-    const review=validIndependentReview(await reviewAllocation({allocation,episodeId,runId,scope:"P07_BASE",inputHash:baseInputHash}),{episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
+    const review=validIndependentReview(await reviewAllocation({allocation,episodeId,runId,scope:"P07_BASE",inputHash:baseInputHash}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
     allocationCheckpoint={allocation,review};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:allocationCheckpoint,payloadHash:renderGraphHash(allocationCheckpoint)});
   }
   const checkedBase=validateStoryboardAllocation(allocation,allocationContext);if(!checkedBase.ok)throw Object.assign(new Error(`P07 base checkpoint failed current validation: ${checkedBase.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
-  validIndependentReview(allocationCheckpoint.review,{episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
+  validIndependentReview(allocationCheckpoint.review,{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(allocation.opusDecisionReceipt),inputHash:baseInputHash});
   const overlayInputHash=renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment});
   const overlayFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/overlays.checkpoint.json");
   let overlayCheckpoint=readCheckpoint(overlayFile,{kind:"P07_OVERLAYS",inputHash:overlayInputHash,episodeId,runId});
@@ -43,11 +46,11 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   if(!overlays){
     overlays=await resolveOverlays({baseAllocation:allocation,options:overlayOptions,wordAlignment,opusClient:overlayClient});
     const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checked.valid)throw new TypeError(`P07 overlay resolution rejected: ${checked.errors.join("; ")}`);
-    const review=validIndependentReview(await reviewOverlays({allocation,overlays,episodeId,runId,scope:"P07_OVERLAY",inputHash:overlayInputHash}),{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
+    const review=validIndependentReview(await reviewOverlays({allocation,overlays,episodeId,runId,scope:"P07_OVERLAY",inputHash:overlayInputHash}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
     overlayCheckpoint={overlays,review};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:overlayInputHash,payload:overlayCheckpoint,payloadHash:renderGraphHash(overlayCheckpoint)});
   }
   const checkedOverlay=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checkedOverlay.valid)throw Object.assign(new Error(`P07 overlay checkpoint failed current validation: ${checkedOverlay.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
-  validIndependentReview(overlayCheckpoint.review,{episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
+  validIndependentReview(overlayCheckpoint.review,{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(overlays.opusDecisionReceipt),inputHash:overlayInputHash});
   return {allocation,overlays,baseInputHash,overlayInputHash,baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
 }
 
@@ -86,12 +89,12 @@ export async function produceP07(context){
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const overlayOptions=buildOverlayOptions({options,requirements,alignment,inventory:inv});
   const checkpointReview=async({scope,payload,inputHash})=>{
-    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 substep. Return strict JSON verdict PASS or FAIL and findings. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:2000});
-    if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P07 independent substep review transport failed"),{code:"AUTH_UNAVAILABLE"});
-    let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P07 independent substep review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
-    const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 substep. Return strict JSON verdict PASS or FAIL and findings. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
+    if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error(response.reason||"P07 independent substep review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE",errorClass:response.errorClass});
+    const decision=typeof response?.text==="string"?parsePModelJson(response,{root:context.root,taskName:"p07-independent-review"}).value:response,receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p07-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
+    const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
   };
-  const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
+  const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
   const allocation=stepped.allocation,overlays=stepped.overlays;
   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
   const review=await adaptS21AllocationReview({context,allocation,overlays,lunaClient:route.lunaClient});

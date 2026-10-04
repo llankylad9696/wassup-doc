@@ -26,6 +26,7 @@ assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTok
 assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTokens: 200, supportsOutputReservation: false}).ok, false, "unsupported native reservation must fail closed before dispatch");
 assert.equal(admitOutputBudget({requestedOutputTokens: 20, providerMaxOutputTokens: 27}).providerOutputTokens, 27, "reservation boundary rounds up to at least 35 percent");
 assert.equal(admitOutputBudget({requestedOutputTokens: 100}).errorClass, "output-budget-rejected", "missing provider capacity must fail closed");
+for(const [logical,reserved] of [[16000,21600],[1500,2025],[8000,10800],[6000,8100]]){const result=admitOutputBudget({requestedOutputTokens:logical,providerMaxOutputTokens:reserved,supportsOutputReservation:true,reservationControl:"max_tokens",inputTokens:0});assert.equal(result.ok,true,`W368 reservation boundary ${logical}`);assert.equal(result.providerOutputTokens,reserved);assert.equal(admitOutputBudget({requestedOutputTokens:logical,providerMaxOutputTokens:reserved-1,supportsOutputReservation:true,reservationControl:"max_tokens"}).ok,false,`one token below W368 boundary ${logical}`);}
 
 const geminiRoute = resolveDispatchRoute({
   taskName: "media-review",

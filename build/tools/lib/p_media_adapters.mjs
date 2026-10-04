@@ -188,9 +188,9 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     const receipt={receiptId:`p05-opus-${adjudication.requestId}`,sha256:sha256({candidateHash:sha256(scoredCandidate),requirementHash:sha256(requirement),verdict:adjudication.value,requestId:adjudication.requestId,authoredBy:adjudication.authoredBy})};
     const adjudicatedContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:receipt});
     const checked=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation});
-    return {check:bindPair(checked,adjudicatedContext),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication};
+    return {check:bindPair(checked,adjudicatedContext),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt||null};
   }
-  return {check:bindPair(initial,checkContext),checkContext,materialization,checkedCandidate:scoredCandidate,adjudication};
+  return {check:bindPair(initial,checkContext),checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt||null};
 }
 
 export function providerContractDigest(root, providerId) { return contractHash(loadProviderContract(root,providerId)); }

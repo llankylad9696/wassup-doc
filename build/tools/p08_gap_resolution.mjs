@@ -11,6 +11,7 @@ import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
+import {parsePModelJson} from "./lib/p_model_json.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -23,8 +24,7 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 const text = value => typeof value === "string" && value.trim().length > 0;
 const stable = value => Array.isArray(value) ? `[${value.map(stable).join(",")}]` : isObject(value) ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}` : JSON.stringify(value);
 const parseJson = value => {
-  if (isObject(value) && typeof value.text === "string") return JSON.parse(value.text);
-  if (typeof value === "string") return JSON.parse(value);
+  if (isObject(value) && typeof value.text === "string"||typeof value === "string") return parsePModelJson(value,{taskName:TASK}).value;
   return value;
 };
 

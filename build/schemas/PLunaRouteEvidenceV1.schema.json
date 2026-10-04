@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PLunaRouteEvidenceV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "taskName",
+    "stageId",
+    "runId",
+    "policyHash",
+    "logicalUnitId",
+    "executionHash",
+    "selectedModel",
+    "provider",
+    "transport",
+    "accountId",
+    "reasoningEffort",
+    "returnedModel",
+    "modelEvidence",
+    "identitySource",
+    "sessionId",
+    "requestId",
+    "responseId",
+    "providerRequestId",
+    "providerResponseId",
+    "promptHash",
+    "responseHash",
+    "usage",
+    "outputBudget",
+    "admissionEvidenceHash",
+    "startedAt",
+    "completedAt",
+    "attempts"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "taskName": {
+      "enum": [
+        "p01-context-extract",
+        "p05-relevance",
+        "p07-independent-review",
+        "p09-independent-review",
+        "p12-independent-review"
+      ]
+    },
+    "stageId": {
+      "enum": [
+        "P01",
+        "P05",
+        "P07",
+        "P09",
+        "P12"
+      ]
+    },
+    "runId": {
+      "type": "string"
+    },
+    "policyHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "logicalUnitId": {
+      "type": "string"
+    },
+    "executionHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "selectedModel": {
+      "const": "gpt-6-luna"
+    },
+    "provider": {
+      "enum": [
+        "codex-subscription",
+        "agent-space"
+      ]
+    },
+    "transport": {
+      "enum": [
+        "codex-exec",
+        "codex-session",
+        "agent-space-responses"
+      ]
+    },
+    "accountId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reasoningEffort": {
+      "enum": [
+        "medium",
+        "high"
+      ]
+    },
+    "returnedModel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modelEvidence": {
+      "enum": [
+        "provider-response",
+        "invocation",
+        "host-session"
+      ]
+    },
+    "identitySource": {
+      "enum": [
+        "provider",
+        "engine"
+      ]
+    },
+    "sessionId": {
+      "type": "string"
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "responseId": {
+      "type": "string"
+    },
+    "providerRequestId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "providerResponseId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "promptHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "responseHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "rawResponseHash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "usage": {
+      "type": "object"
+    },
+    "outputBudget": {
+      "type": "object"
+    },
+    "admissionEvidenceHash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "attempts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

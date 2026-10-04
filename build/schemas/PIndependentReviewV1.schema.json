@@ -89,7 +89,8 @@
         "provider": {
           "enum": [
             "agent-space",
-            "claude-local"
+            "claude-local",
+            "codex-subscription"
           ]
         },
         "sessionId": {
@@ -97,6 +98,26 @@
         },
         "requestId": {
           "type": "string"
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "codex-a",
+            "codex-b",
+            null
+          ]
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "codex-exec",
+            "codex-session",
+            "agent-space-responses",
+            "claude-code-cli"
+          ]
         }
       }
     },
@@ -112,7 +133,8 @@
         "provider": {
           "enum": [
             "agent-space",
-            "claude-local"
+            "claude-local",
+            "codex-subscription"
           ]
         },
         "model": {
@@ -125,6 +147,26 @@
           "enum": [
             "medium",
             "high"
+          ]
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "codex-a",
+            "codex-b",
+            null
+          ]
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "codex-exec",
+            "codex-session",
+            "agent-space-responses",
+            "claude-code-cli"
           ]
         }
       }
@@ -238,6 +280,29 @@
           }
         }
       }
+    },
+    "accountId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "codex-a",
+        "codex-b",
+        null
+      ]
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "codex-exec",
+        "codex-session",
+        "agent-space-responses",
+        "claude-code-cli"
+      ]
+    },
+    "routeEvidence": {
+      "type": "object"
     }
   },
   "$defs": {
@@ -262,6 +327,19 @@
         },
         "requestId": {
           "type": "string"
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transport": {
+          "enum": [
+            "codex-exec",
+            "codex-session",
+            "agent-space-responses"
+          ]
         }
       }
     },
@@ -318,7 +396,8 @@
         "provider": {
           "enum": [
             "agent-space",
-            "claude-local"
+            "claude-local",
+            "codex-subscription"
           ]
         },
         "sessionId": {
@@ -326,6 +405,19 @@
         },
         "requestId": {
           "type": "string"
+        },
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transport": {
+          "enum": [
+            "codex-exec",
+            "codex-session",
+            "agent-space-responses"
+          ]
         }
       }
     }

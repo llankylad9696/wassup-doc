@@ -3,6 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {probePSourceTechnical} from "./p_media_adapters.mjs";
+import {parsePModelJson} from "./p_model_json.mjs";
+import {validateLunaReceipt} from "./p_luna_routes.mjs";
+import {createPRouteClients} from "./p_route_clients.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -69,6 +72,7 @@ export function createProductionMediaServices({context}={}){
   const frozenContext=Object.freeze({...context,services:undefined});
   const raw=Object.freeze({...context.services});
   const routeContext=Object.freeze({...context,services:raw});
+  const routes=createPRouteClients({context:routeContext});
   return {
     materializeCandidate:args=>materialize({context:routeContext,...args,runId:args?.runId||frozenContext.runId,expectedMediaKind:args?.expectedMediaKind||kindOf(args?.candidate?.mediaType)}),
     async p05Relevance({candidate,requirement,rubric}={}){
@@ -77,20 +81,20 @@ export function createProductionMediaServices({context}={}){
       const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric)};
       const userText=JSON.stringify(canonical(evidence));
       let response;
-      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context:routeContext});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-relevance",{episode:context.episode,requestId:`p05-${evidence.candidateHash.slice(0,20)}`,systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms. Do not accept or select media.",userText,jsonMode:true,maxOutputTokens:1500,reasoningEffort:"medium"});}}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}`,cause:error.code||"TRANSPORT_FAILURE"};}
-      const author=response?.authoredBy||{};
-      let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
-      if(author.provider!=="agent-space"||author.model!=="gpt-6-luna"||!author.requestId||response?.routeProvenance?.routeId!=="agent-space/gpt-6-luna"||
+      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context:routeContext});else response=await routes.lunaClient.call("p05-relevance",{systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms. Do not accept or select media.",userText,jsonMode:true,requestedOutputTokens:routes.getTaskSpec("p05-relevance").maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
+      const author=response?.authoredBy||{},receipt=response?.routeEvidence;let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("P05 response has no authenticated model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName:"p05-relevance"}).value;}catch(error){return {status:"UNKNOWN",reason:`Luna relevance completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
+      const receiptCheck=validateLunaReceipt(receipt,{context,taskName:"p05-relevance",policyHash:context.policy?.productionLunaTransport?.policyHash});
+      if(!receiptCheck.ok||!receipt.requestId||
          value?.candidateHash!==evidence.candidateHash||value?.requirementHash!==evidence.requirementHash||
          !Number.isFinite(value?.score)||!Number.isFinite(value?.coverage)||!Array.isArray(value?.matchedTerms))return {status:"UNKNOWN",reason:"Luna response envelope is unauthenticated or does not bind frozen candidate and requirement evidence"};
-      return {status:"VALUE",value:{queryTerms:Array.isArray(value.queryTerms)?value.queryTerms:(candidate.relevance?.queryTerms||[]),score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:author,requestId:author.requestId,routeVersion:response.routeProvenance.routeId};
+      return {status:"VALUE",value:{queryTerms:Array.isArray(value.queryTerms)?value.queryTerms:(candidate.relevance?.queryTerms||[]),score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:{...author,provider:receipt.provider,model:receipt.selectedModel,accountId:receipt.accountId},requestId:receipt.requestId,routeVersion:`${receipt.provider}/${receipt.selectedModel}`,relevanceReceipt:{candidateHash:evidence.candidateHash,requirementHash:evidence.requirementHash,envelope:receipt}};
     },
     async p05Adjudicate({candidate,requirement,evidence}={}){
       const invoke=raw.p05AdjudicateTransport||raw.p05Adjudicate;
       const input={candidateHash:sha(candidate),requirementHash:sha(requirement),evidence};
        let response;try{if(typeof invoke==="function")response=await invoke({task:"p05-adjudicate",userText:JSON.stringify(canonical(input)),...input,context:routeContext});else{const {runLlmTask}=await import("./llm_client.mjs");response=await runLlmTask(context.root,"p05-adjudicate",{episode:context.episode,requestId:`p05-adjudicate-${input.candidateHash.slice(0,16)}`,systemText:"Resolve only the supplied ambiguous relevance evidence. Return strict JSON with candidateHash, requirementHash, and verdict (RELEVANT, IRRELEVANT, or UNRESOLVED). Do not select media.",userText:JSON.stringify(canonical(input)),jsonMode:true,maxOutputTokens:2500,reasoningEffort:"high"});}}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication route unavailable: ${error.code||"provider-error"}`,cause:error.code||"TRANSPORT_FAILURE"};}
       const author=response?.authoredBy||{};
-      let value=response?.result||response?.value;try{if(!value&&typeof response?.text==="string")value=JSON.parse(response.text);}catch{}
+      let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("P05 Opus response has no structured model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName:"p05-adjudicate"}).value;}catch(error){return {status:"UNKNOWN",reason:`Opus adjudication completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
       if(author.provider!=="claude-local"||author.model!=="claude-opus-5-5"||!author.requestId||response?.routeProvenance?.routeId!=="claude-local/claude-opus-5-5"||value?.candidateHash!==input.candidateHash||value?.requirementHash!==input.requirementHash||!new Set(["RELEVANT","IRRELEVANT","UNRESOLVED"]).has(value?.verdict))return {status:"UNKNOWN",reason:"Opus adjudication envelope is unauthenticated or stale"};
       return {status:"VALUE",value:value.verdict,authoredBy:author,requestId:author.requestId};
     },

@@ -10,6 +10,7 @@ import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
+import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -86,23 +87,25 @@ const noGapInventory = {...inventory, terminalGap: [{code: "CAPABILITY_SNAPSHOT_
 await assert.rejects(allocateBaseAndSignature({inventory: noGapInventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices)), opusBudget: budget}), /terminal gaps/);
 
 const checkpointRoot=makeTestTempDir("p07-allocation-checkpoint-");
+const lunaFixture=createLunaTransportFixture({taskName:"p07-independent-review",base:process.cwd()}),lunaContext={...lunaFixture.context,root:checkpointRoot,episode:episodeId,runId:"run-v1-"+"f".repeat(64),stageId:"P07"};
 try {
   const inventoryWithCapability={...inventory,capabilitySnapshot:capabilities};
   const alignedForOverlay={artifactType:"NarrationAlignmentV1",schemaVersion:"1.0.0",audio:{sha256:sha("fixture-audio"),durationMs:1000,sampleRateHz:48000},words:wordAlignment.words,chapters:[{chapterId:"chapter-fixture",startMs:0,endMs:1000,startWordId:"w-000001",endWordId:"w-000002"}],provenance:{source:"S05",retained:true,sourceArtifactPath:`videos/${episodeId}/build/transcript/audio.json`,sourceArtifactHash:sha("source-audio"),adapter:"narration-alignment-v1",adapterVersion:"1.0.0",engineCommit:"a".repeat(40),inputFingerprint:sha("alignment")}};
   let baseCalls=0,overlayCalls=0;
   const independentReview=async ({allocation:reviewAllocation,overlays,scope,inputHash})=>{
     const producerRequest=overlays?overlays.opusDecisionReceipt.requestId:reviewAllocation.opusDecisionReceipt.requestId;
+    const text=JSON.stringify({verdict:"PASS",findings:[]}),routeEvidence=makeLunaReceipt({context:lunaContext,taskName:"p07-independent-review",accountId:"codex-b",transport:"codex-session",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`,responseId:`review-response-${scope}`,text,requestedOutputTokens:8000});
     return {episodeId,runId:"run-v1-"+"f".repeat(64),reviewId:`review-${scope}`,scope,
       producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:producerRequest,requestId:producerRequest},
-      reviewerIdentity:{provider:"agent-space",model:"gpt-6-luna",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`},
-      route:{provider:"agent-space",model:"gpt-6-luna",reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:[],verdict:"PASS",requestId:`independent-${scope}`,responseId:null,usage:{status:"unavailable"},reviewedAt:"2026-10-03T00:00:00.000Z"};
+      reviewerIdentity:{provider:"codex-subscription",model:"gpt-6-luna",sessionId:`reviewer-${scope}`,requestId:`independent-${scope}`,accountId:"codex-b",transport:"codex-session"},
+      route:{provider:"codex-subscription",model:"gpt-6-luna",reasoningEffort:"high",accountId:"codex-b",transport:"codex-session"},routeEvidence,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:[],verdict:"PASS",requestId:`independent-${scope}`,responseId:`response-${scope}`,usage:{available:false},reviewedAt:"2026-10-03T00:00:00.000Z"};
   };
   const baseClient=clientFor(decision(choices),()=>{baseCalls++;});
   const overlayFailure=async request=>{overlayCalls++;assert.equal(request.reasoningEffort,"high");throw Object.assign(new Error("overlay transport deferred"),{code:"AUTH_UNAVAILABLE"});};
-  await assert.rejects(allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-1",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient,overlayClient:overlayFailure,opusBudget:budget,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)}),/overlay selection is unavailable/);
+  await assert.rejects(allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-1",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient,overlayClient:overlayFailure,opusBudget:budget,context:lunaContext,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)}),/overlay selection is unavailable/);
   assert.equal(baseCalls,1);assert.equal(fs.existsSync(path.join(checkpointRoot,"build/runtime/pipeline",episodeId,"runs","run-v1-"+"f".repeat(64),"allocation/base.checkpoint.json")),true);
-  const completed=await allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-2",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient:async()=>{throw new Error("unchanged base allocation must be reused");},overlayClient:request=>{overlayCalls++;return clientFor({selectedOptionIds:[]})(request);},opusBudget:budget,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)});
+  const completed=await allocateWithSeparateCheckpoints({root:checkpointRoot,episodeId,runId:"run-v1-"+"f".repeat(64),stageRunId:"stage-attempt-2",inventory:inventoryWithCapability,opportunities:opportunities.requirements,wordAlignment:alignedForOverlay,baseClient:async()=>{throw new Error("unchanged base allocation must be reused");},overlayClient:request=>{overlayCalls++;return clientFor({selectedOptionIds:[]})(request);},opusBudget:budget,context:lunaContext,reviewAllocation:args=>independentReview(args),reviewOverlays:args=>independentReview(args)});
   assert.equal(baseCalls,1,"overlay recovery reuses the exact base checkpoint");assert.equal(completed.overlays.overlays.length,0);assert.equal(overlayCalls,2);
-} finally {const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(checkpointRoot).startsWith(tempBase));removeTempDirSafe(checkpointRoot);}
+} finally {const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(checkpointRoot).startsWith(tempBase));removeTempDirSafe(checkpointRoot);lunaFixture.cleanup();}
 
 console.log("P07a base allocation PASS: enumerated IDs, mandatory signature coverage, current capability, word timing, budget exhaustion, and Opus outage pause verified.");

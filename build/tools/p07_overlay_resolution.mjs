@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";
 import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOverlay} from "./tracking_worker.mjs";
+import {parsePModelJson} from "./lib/p_model_json.mjs";
 
 const PROVIDER = "claude-local";
 const MODEL = "claude-opus-5-5";
@@ -147,8 +148,7 @@ function compactOption(option, trackingResult) {
 }
 
 function parseResponse(response) {
-  if (typeof response?.text === "string") return JSON.parse(response.text);
-  if (typeof response === "string") return JSON.parse(response);
+  if (typeof response?.text === "string"||typeof response === "string") return parsePModelJson(response,{taskName:TASK}).value;
   return response;
 }
 

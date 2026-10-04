@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {admitLunaOutputBudget,validateLunaReceipt} from "./p_luna_routes.mjs";
+import {parsePModelJson} from "./p_model_json.mjs";
 
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const hashValue = value => String(value || "").replace(/^sha256:/, "");
@@ -46,19 +48,28 @@ export function createPActualMediaReviewTransport({context, routeClients, servic
       }
       return {itemId: row.itemId, source: packetFile(context.root, row), frames: row.framePackets.map(item => packetFile(context.root, item)), audio: row.audioStems.map(item => packetFile(context.root, item))};
     });
-    const response = await transport({episodeId, runId, scope, packets: materialized, producerId, producerRequestId,
-      modalities: ["image/jpeg", "audio/wav"], mayAccept: true});
+    const taskName="p12-independent-review",requestedOutputTokens=routeClients?.getTaskSpec?.(taskName)?.maxTokens;
+    if(!Number.isInteger(requestedOutputTokens))throw unavailable();
+    const identity=await services.actualMediaReviewIdentity?.({taskName,context,scope});
+    if(!identity||!['codex-a','codex-b'].includes(identity.accountId)||identity.transport!=="codex-session"||typeof identity.sessionId!=="string"||!identity.sessionId)throw unavailable();
+    const packetSetHash=`sha256:${crypto.createHash("sha256").update(JSON.stringify(materialized)).digest("hex")}`;
+    const admission=await admitLunaOutputBudget({context,taskName,accountId:identity.accountId,transport:identity.transport,requestedOutputTokens,request:{taskName,episodeId,runId,scope,packetSetHash,packets:materialized,modalities:["image/jpeg","audio/wav"]}});
+    const response = await transport({taskName,episodeId, runId, scope, packets: materialized, packetSetHash, producerId, producerRequestId,
+      routePolicy:context.policy?.productionLunaTransport,requestedOutputTokens,outputBudget:admission.budget,nativeReservation:admission.nativeReservation,capabilityEvidenceHash:admission.capability.evidenceHash,accountId:identity.accountId,transport:identity.transport,sessionId:identity.sessionId,modalities: ["image/jpeg", "audio/wav"], mayAccept: false});
     const all = rows => rows.flatMap(row => row.map(item => item.sha256)).sort();
     const expectedFrames = all(materialized.map(row => row.frames)), expectedAudio = all(materialized.map(row => row.audio));
     const observed = response?.observedMediaHashes || {};
+    const parsedDecision=typeof response?.text==="string"?parsePModelJson(response,{root:context.root,taskName:"p12-independent-review"}).value:null;
     const normalize = rows => Array.isArray(rows) ? rows.map(value => `sha256:${hashValue(value)}`).sort() : [];
-    if (!response || response.route?.provider !== "agent-space" || response.route?.model !== "gpt-6-luna" || response.route?.reasoningEffort !== "high" ||
-        response.route?.mayAccept !== false || !response.requestId || !response.responseId || !response.reviewerId || response.reviewerId === producerId ||
+    const receiptCheck=validateLunaReceipt(response?.routeEvidence,{context,taskName,policyHash:context.policy?.productionLunaTransport?.policyHash});
+    if (!response || !receiptCheck.ok || response.route?.provider !== response.routeEvidence?.provider || response.route?.model !== response.routeEvidence?.selectedModel || response.route?.transport!==response.routeEvidence?.transport || response.route?.accountId!==response.routeEvidence?.accountId || response.route?.provider !== "codex-subscription" || response.route?.model !== "gpt-6-luna" || response.route?.reasoningEffort !== "high" ||
+        response.route?.mayAccept !== false || response.mayAccept!==false || !response.requestId || !response.responseId || !response.reviewerId || response.reviewerId === producerId || response.routeEvidence?.sessionId===producerId || response.routeEvidence?.requestId===producerRequestId || response.routeEvidence?.accountId!==identity.accountId || response.routeEvidence?.transport!==identity.transport || response.routeEvidence?.outputBudget?.providerOutputTokens!==admission.budget.providerOutputTokens || response.nativeReservationEvidenceHash!==admission.capability.evidenceHash || response.appliedReservation?.tokens!==admission.budget.providerOutputTokens || response.appliedReservation?.requestHash!==packetSetHash ||
         response.producerId !== producerId || response.producerRequestId !== producerRequestId || !Number.isFinite(Date.parse(response.observedAt || "")) ||
-        !["PASS", "FAIL"].includes(response.verdict) || !Array.isArray(response.findings) ||
+        !["PASS", "FAIL"].includes(parsedDecision?.verdict||response.verdict) || !Array.isArray(parsedDecision?.findings||response.findings) ||
         JSON.stringify(normalize(observed.frames)) !== JSON.stringify(expectedFrames) || JSON.stringify(normalize(observed.audio)) !== JSON.stringify(expectedAudio)) {
       throw Object.assign(new Error("actual-media review response lacks authentic independent route or complete observed frame/audio provenance"), {code: "QA_BLOCK"});
     }
-    return {...response, mediaHashes: {frames: observed.frames, audio: observed.audio}};
+    for(const row of packets){packetFile(context.root,row);for(const item of row.framePackets)packetFile(context.root,item);for(const item of row.audioStems)packetFile(context.root,item);}
+    return {...response,...(parsedDecision?{verdict:parsedDecision.verdict,findings:parsedDecision.findings}:{}),accountId:response.routeEvidence.accountId,transport:response.routeEvidence.transport,mediaHashes: {frames: observed.frames, audio: observed.audio}};
   };
 }

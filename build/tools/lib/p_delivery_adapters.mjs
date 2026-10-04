@@ -18,6 +18,8 @@ import {validateRenderGraph} from "./render_graph.mjs";
 import {inspectProfileProbe} from "./delivery_profiles.mjs";
 import {finalWatchthroughSheetPath} from "./final_watchthrough.mjs";
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
+import {parsePModelJson} from "./p_model_json.mjs";
+import {validateLunaReceipt} from "./p_luna_routes.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -500,20 +502,21 @@ export function createP12ProductionServices({context} = {}) {
         producerRequestId: producerIdentity?.requestId, root});
       const expectedHashes = packets.map(row => row.sha256.startsWith("sha256:") ? row.sha256 : `sha256:${row.sha256}`).sort();
       const normalizedHashes = values => Array.isArray(values) ? values.map(value => value.startsWith("sha256:") ? value : `sha256:${value}`).sort() : [];
-      if (!envelope || envelope.producerId !== producerIdentity?.sessionId || !envelope.reviewerId || envelope.reviewerId === envelope.producerId ||
+      const receiptCheck=validateLunaReceipt(envelope?.routeEvidence,{context,taskName:"p12-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
+      if (!envelope || !receiptCheck.ok || envelope.producerId !== producerIdentity?.sessionId || !envelope.reviewerId || envelope.reviewerId === envelope.producerId ||
           !envelope.requestId || !envelope.responseId || JSON.stringify(normalizedHashes(envelope.mediaHashes?.frames)) !== JSON.stringify(expectedFrameHashes.map(value => `sha256:${value}`).sort()) ||
           JSON.stringify(normalizedHashes(envelope.mediaHashes?.audio)) !== JSON.stringify(expectedAudioHashes.map(value => `sha256:${value}`).sort()) ||
-          envelope.route?.provider !== "agent-space" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.reasoningEffort !== "high" ||
+          envelope.route?.provider !== "codex-subscription" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.transport!==envelope.routeEvidence?.transport || envelope.route?.accountId!==envelope.routeEvidence?.accountId || envelope.route?.reasoningEffort !== "high" ||
           typeof envelope.observedAt !== "string" || !Number.isFinite(Date.parse(envelope.observedAt)) || !["PASS", "FAIL"].includes(envelope.verdict) || !Array.isArray(envelope.findings)) {
         throw Object.assign(new Error("P12 Luna actual-media transport response is missing authentic identities or exact observed frame/audio hashes"), {code: "QA_BLOCK"});
       }
-      const reviewerIdentity = {model: envelope.route.model, provider: envelope.route.provider, sessionId: envelope.reviewerId, requestId: envelope.requestId};
+      const reviewerIdentity = {model: envelope.route.model, provider: envelope.route.provider, sessionId: envelope.reviewerId, requestId: envelope.requestId,accountId:envelope.routeEvidence.accountId,transport:envelope.routeEvidence.transport};
       const packetHashes = Object.fromEntries([
         ...expectedFrameHashes.map((value, index) => [`frame:${String(index + 1).padStart(4, "0")}`, `sha256:${value}`]),
         ...expectedAudioHashes.map((value, index) => [`audio:${String(index + 1).padStart(4, "0")}`, `sha256:${value}`]),
       ]);
       return {episodeId, runId, reviewId: `p12-${scope.toLowerCase()}-${envelope.responseId}`, scope,
-        producerIdentity, reviewerIdentity, route: envelope.route,
+        producerIdentity, reviewerIdentity, route: envelope.route,routeEvidence:envelope.routeEvidence,accountId:envelope.routeEvidence.accountId,transport:envelope.routeEvidence.transport,
         inputHashes: packetHashes,
         observedMediaHashes: expectedHashes, findings: Array.isArray(envelope.findings) ? envelope.findings : [], verdict: envelope.verdict,
         requestId: envelope.requestId, responseId: envelope.responseId, usage: envelope.usage || {available: false}, reviewedAt: envelope.observedAt};
@@ -528,7 +531,7 @@ export function createP12ProductionServices({context} = {}) {
       const prompt = `Review the independent P12 media review for ${active.episode}. Assembly: ${JSON.stringify(assembly)}. Review: ${JSON.stringify(independentReview)}. Return JSON with verdict and findings; identify any concern and do not override missing evidence.`;
       const response = await routes.opusClient.call("p12-creative-acceptance", {userText: prompt, jsonMode: true, requestedOutputTokens: 3000});
       if (response.error) throw Object.assign(new Error(response.reason || "P12 Opus acceptance route failed"), {code: "QA_BLOCK"});
-      let parsed; try { parsed = JSON.parse(response.text); } catch { throw Object.assign(new Error("P12 Opus acceptance returned malformed JSON"), {code: "QA_BLOCK"}); }
+      const parsed=parsePModelJson(response,{root:active.root,taskName:"p12-creative-acceptance"}).value;
       const requestId = response.requestId || response.authoredBy?.requestId || "";
       const identity = {model: response.authoredBy?.model || "claude-opus-5-5", provider: response.authoredBy?.provider || "claude-local", sessionId: response.authoredBy?.sessionId || requestId, requestId};
       return {episodeId: active.episode, runId: active.runId, reviewId: `p12-creative-${requestId || active.stageRunId}`, scope: "P12_CREATIVE",

@@ -10,6 +10,7 @@ import {runEngineOnly} from "./lib/director_tooling.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
+import {validateEditorialModelOptions} from "./lib/p_editorial_options.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
 const retiredProviderIds=[["deep","seek"].join(""),["ali","baba"].join("")];
@@ -417,12 +418,15 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 // broken input (a fake multimodal-but-retired-provider task, a fake mayAccept:true triage task, a
 // zeroed ceiling) before being trusted here, per the plan's own verification requirement.
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
+assert.equal(validateEditorialModelOptions(llmRouting).ok,true,"W363's exact four-task options group remains independently validated");
 const supervisorPolicy=JSON.parse(read("production/SUPERVISOR_POLICY.json"));
-const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space"]);
+const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space","codex-subscription"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
+  if(spec.editorialOptionsRef){assert.equal(spec.editorialOptionsRef,"p07-p09-editorial-v1",`only the exact W363 option tasks may omit a concrete provider (${taskName})`);assert(llmRouting.editorialModelOptions.tasks.includes(taskName),`${taskName} must be listed in W363 editorial options`);continue;}
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
+  if(spec.provider==="codex-subscription")assert(["p01-context-extract","p05-relevance","p07-independent-review","p09-independent-review","p12-independent-review"].includes(taskName)&&spec.model==="gpt-6-luna",`Codex subscription production routes are limited to exact W368 Luna tasks (${taskName})`);
   assert(typeof spec.model==="string"&&spec.model.length>0,`llm_routing.json task "${taskName}" has no model`);
   assert(!retiredRouteTerms.some(term=>JSON.stringify(spec).toLowerCase().includes(term)),`task "${taskName}" references a deprecated provider/model`);
   if(spec.requiresVision||spec.requiresAudio){

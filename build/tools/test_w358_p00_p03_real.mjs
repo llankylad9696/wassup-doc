@@ -21,6 +21,8 @@ import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {profileHash} from "./lib/channel_profile_validator.mjs";
 import {canonicalizeForHash} from "./lib/stage_input_fingerprint.mjs";
+import {validateProductionLunaPolicy,lunaPolicyHash} from "./lib/p_luna_routes.mjs";
+import {makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 // The audit copy lives in the main checkout; this test also runs from lane/release worktrees under .worktrees/<id>.
@@ -128,10 +130,11 @@ try {
 
   const runInputHashes = {};
   const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
-  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
   runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
   const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
   const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
+  const lunaRouting=read(temp,"build/config/llm_routing.json"),lunaPolicyCheck=validateProductionLunaPolicy(lunaRouting);assert.equal(lunaPolicyCheck.ok,true);policy.productionLunaTransport={group:lunaPolicyCheck.group,taskSpecs:lunaPolicyCheck.taskSpecs,policyHash:lunaPolicyHash(lunaPolicyCheck)};
   const {loadDeliveryProfile} = await import("./lib/delivery_profiles.mjs");
   const delivery = loadDeliveryProfile(temp, channel.deliveryProfileId || null);
   const runConfig = createRunConfig({episodeId:episode,channelId:channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:hashCanonical(policy),capabilitySnapshotHash:hashCanonical(capabilitySnapshot),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:`sha256:${digest(fs.readFileSync(path.join(temp,"build/config/provider_contracts.json")))}`},inputHashes:runInputHashes,reasoningEffort:"medium"});
@@ -179,7 +182,7 @@ try {
   });
   const negativeContext=[{negativeContextId:"retained-evidence-boundary",mustAvoid:["details absent from retained narration and cited sources"]}];
   const extraction={claims:claimRows,entities:[...entityMap.values()],aliases:[],dates:[...dateMap.values()],places:[...placeMap.values()],actions:[...actionMap.values()],sourceRefs,negativeContext,beatContext,ambiguities:[]};
-  context.services.lunaClient={call:async()=>({text:JSON.stringify(extraction),provider:"fixture-free-rehearsal-stub",model:"gpt-6-luna",usage:{status:"unavailable"}})};
+  context.stageId="P01";context.services.lunaClient={getTaskSpec:task=>task==="p01-context-extract"?{maxTokens:16000}:null,call:async(task,input)=>{const text=JSON.stringify(extraction);return{text,routeEvidence:makeLunaReceipt({context,taskName:task,accountId:"codex-b",transport:"codex-session",requestId:"p01-fixture-request",responseId:"p01-fixture-response",text,requestedOutputTokens:input.requestedOutputTokens})};}};
   context.services.opusClient={call:async()=>{throw new Error("unexpected editorial adjudication in deterministic rehearsal");}};
 
   const p01 = await produceP01(context);

@@ -25,6 +25,7 @@ import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLl
 import {creativeAuthorRouteRevision} from "./creative_reuse_identity.mjs";
 import {callClaudeLocal} from "./claude_local_client.mjs";
 import {callAgentSpaceText} from "./agent_space_client.mjs";
+import {P_LUNA_TASKS,validateProductionLunaPolicy,runLunaCompletion} from "./p_luna_routes.mjs";
 import {createGeminiAdmission} from "./gemini_admission.mjs";
 import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
@@ -56,7 +57,7 @@ function resolveTask(root, taskName) {
     return {routing, spec, editorialOptions: true};
   }
   const provider = String(spec.provider || "").trim().toLowerCase();
-  const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider);
+  const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider) || (provider==="codex-subscription"&&Object.hasOwn(P_LUNA_TASKS,taskName)&&spec.model==="gpt-6-luna");
   const retiredProvider = routing.deprecatedProviders?.[provider] === "provider-deprecated";
   if (!activeProvider && !retiredProvider) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
   if (!spec.model) throw new Error(`llm_client: task "${taskName}" has no model configured`);
@@ -1467,6 +1468,11 @@ export async function runLlmTask(root, taskName, input = {}) {
     if(!input.pEditorialContext)return typedFailure({errorClass:"AUTH_UNAVAILABLE",reason:"editorial route requires engine-created P-stage context",completionStatus:"rejected-before-dispatch",provider:null,model:null});
     const {runEditorialCompletion}=await import("./p_editorial_options.mjs");
     return runEditorialCompletion({context:input.pEditorialContext,taskName,input,transports:input.pEditorialContext.services?.editorialTransports});
+  }
+  if(Object.hasOwn(P_LUNA_TASKS,taskName)){
+    if(spec.provider!=="codex-subscription"||spec.model!=="gpt-6-luna"||!input.pLunaContext)return typedFailure({errorClass:"AUTH_UNAVAILABLE",reason:"production Luna route requires an exact configured task and engine-created P-stage context",completionStatus:"rejected-before-dispatch",provider:spec.provider,model:spec.model});
+    const checked=validateProductionLunaPolicy(routing);if(!checked.ok)return typedFailure({errorClass:"SCHEMA_MISMATCH",reason:checked.reason,completionStatus:"rejected-before-dispatch",provider:spec.provider,model:spec.model});
+    try{return await runLunaCompletion({context:input.pLunaContext,taskName,input,routing,accountSelector:input.pLunaContext.services?.selectCodexAccounts,transport:input.pLunaContext.services?.codexTextTransport});}catch(error){return typedFailure({errorClass:error.errorClass||error.code||"TRANSPORT_FAILURE",reason:error.message,completionStatus:error.completionStatus||(["output-budget-rejected","AUTH_UNAVAILABLE","SCHEMA_MISMATCH"].includes(error.code)?"rejected-before-dispatch":"failed"),provider:error.provider||spec.provider,model:error.model||spec.model,routeEvidence:error.routeEvidence||null,outputBudget:error.outputBudget||null,normalizedCode:error.normalizedCode,action:error.action,retryable:error.retryable,nextEligibleAt:error.nextEligibleAt,attempts:error.attempts||undefined,usage:error.usage||{available:false}});}
   }
   const deprecatedProvider = String(spec.provider || "").trim().toLowerCase();
   if (routing.deprecatedProviders?.[deprecatedProvider] === "provider-deprecated") {

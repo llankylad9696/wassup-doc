@@ -51,6 +51,9 @@ for (const [name, config] of [["llm routing", llm], ["worker orchestration", wor
   assert.ok(configuredModels.every(model => !/gpt-6-astra|gpt-6-sol/.test(model)), `${name} cannot route production to Astra or Sol`);
 }
 assert.deepEqual(llm.creativeAuthorRoute, {provider: "claude-local", model: "claude-opus-5-5", reasoningEffort: "medium", mayAccept: false});
+assert.equal(llm.independentReviewerRoute.provider,"codex-subscription");
+assert.deepEqual(llm.productionLunaTransport.tasks,["p01-context-extract","p05-relevance","p07-independent-review","p09-independent-review","p12-independent-review"]);
+assert.deepEqual(llm.productionLunaTransport.accounts,["codex-a","codex-b"]);
 assert.equal(llm.opusOutageAction, "PAUSE_CHECKPOINT");
 for (const task of ["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"]) {
   assert.equal(llm.tasks[task].editorialOptionsRef, llm.editorialModelOptions.id, `${task} references the scoped editorial options`);

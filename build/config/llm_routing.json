@@ -302,7 +302,7 @@
     "claude-local/claude-opus-5-5"
   ],
   "independentReviewerRoute": {
-    "provider": "agent-space",
+    "provider": "codex-subscription",
     "model": "gpt-6-luna",
     "reasoningEffort": "high",
     "mayAccept": true,
@@ -343,12 +343,27 @@
     ],
     "mayAccept": false
   },
+  "productionLunaTransport": {
+    "id": "p-luna-subscription-v1",
+    "tasks": [
+      "p01-context-extract",
+      "p05-relevance",
+      "p07-independent-review",
+      "p09-independent-review",
+      "p12-independent-review"
+    ],
+    "transport": "operator-host",
+    "accounts": ["codex-a", "codex-b"],
+    "timeoutMs": 900000,
+    "agentSpaceEnabled": false,
+    "onExhausted": "PAUSE_CHECKPOINT"
+  },
   "opusOutageAction": "PAUSE_CHECKPOINT",
   "tasks": {
     "p01-context-extract": {
-      "provider": "agent-space",
+      "provider": "codex-subscription",
       "model": "gpt-6-luna",
-      "maxTokens": 3000,
+      "maxTokens": 16000,
       "reasoningEffort": "medium",
       "mayAccept": false
     },
@@ -361,7 +376,7 @@
       "onUnavailable": "PAUSE_CHECKPOINT"
     },
     "p05-relevance": {
-      "provider": "agent-space",
+      "provider": "codex-subscription",
       "model": "gpt-6-luna",
       "maxTokens": 1500,
       "reasoningEffort": "medium",
@@ -388,23 +403,23 @@
       "editorialOptionsRef": "p07-p09-editorial-v1"
     },
     "p07-independent-review": {
-      "provider": "agent-space",
+      "provider": "codex-subscription",
       "model": "gpt-6-luna",
-      "maxTokens": 3000,
+      "maxTokens": 8000,
       "reasoningEffort": "high",
       "mayAccept": false
     },
     "p09-independent-review": {
-      "provider": "agent-space",
+      "provider": "codex-subscription",
       "model": "gpt-6-luna",
-      "maxTokens": 2500,
+      "maxTokens": 8000,
       "reasoningEffort": "high",
       "mayAccept": false
     },
     "p12-independent-review": {
-      "provider": "agent-space",
+      "provider": "codex-subscription",
       "model": "gpt-6-luna",
-      "maxTokens": 3000,
+      "maxTokens": 6000,
       "reasoningEffort": "high",
       "mayAccept": false
     },

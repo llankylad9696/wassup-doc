@@ -8,6 +8,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {adaptS19S20AudioOptions,materializePAudioOption} from "./lib/p_media_adapters.mjs";
@@ -199,7 +200,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
 }
 
 /** Opus selects enumerated options; silence needs an explicit profile policy reason. */
-export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null, auditions = []} = {}) {
+export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null, auditions = [], root = process.cwd()} = {}) {
   if (!isObject(allocation) || !Array.isArray(allocation.beats) || !Array.isArray(options) || !Array.isArray(approvedSilenceReasons))
     throw new TypeError("allocation, options, and approvedSilenceReasons are required");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
@@ -217,7 +218,7 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
   if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("audio selection transport failed"),{code:response?.errorClass||"AUTH_UNAVAILABLE"});
   const provider = response?.provider||response?.authoredBy?.provider, model = response?.model||response?.authoredBy?.model;
   if(response?.routeEvidence){if(response.routeEvidence.taskName!=="p09-audio-selection"||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===provider&&m===model))throw new TypeError("audio selection has invalid configured editorial route evidence");}else if (provider !== "claude-local" || model !== "claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
-  let decision; try { decision = typeof response?.text === "string" ? JSON.parse(response.text) : typeof response === "string" ? JSON.parse(response) : response; } catch { throw new TypeError("audio selection response is not valid JSON"); }
+  let decision; try { decision = typeof response?.text === "string"||typeof response === "string" ? parsePModelJson(response,{root,taskName:"p09-audio-selection"}).value : response; } catch (error) { throw error; }
   if (!Array.isArray(decision?.selections) || decision.selections.length !== available.length) throw new TypeError("audio selection must cover every kind and requirement");
   const selections = [], selectedOptions = [];
   for (const row of available) {
@@ -373,7 +374,7 @@ export async function produceP09(context){
     auditions.push(audition);
   }
   const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions});
-  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements,auditions});
+  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements,auditions,root:context.root});
   if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});
   const materialized=[];
   for(const option of selection.options){const candidate=uniqueCandidates.find(row=>row.candidateId===option.candidateId),asset=pairAsset.get(`${option.candidateId}\0${option.requirementId}`)||materialByCandidate.get(option.candidateId);if(!candidate||!asset)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current checked-pair materialization`),{code:"STALE_CHECKPOINT"});if(asset.rightsReceiptHash!==option.rightsReceipt||asset.sourceHash!==option.sourceHash||asset.kind!=="audio")throw Object.assign(new Error(`P09 selected audio option differs from B-lane source/rights materialization for ${option.optionId}`),{code:"RIGHTS_BLOCK"});if(!materialized.some(row=>row.assetId===asset.assetId))materialized.push(asset);}
@@ -382,10 +383,10 @@ export async function produceP09(context){
   for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies,requirements});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
   const routeInfo=selection.decisionReceipt;
   const selectedAuditions=auditions.filter(row=>selection.options.some(option=>option.candidateId===row.candidateId));
-  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict PASS or FAIL and findings. This review cannot change the selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:2400,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
+  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict PASS or FAIL and findings. This review cannot change the selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:route.lunaClient.getTaskSpec("p09-independent-review").maxTokens,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
   if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
-  let decision;try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}
-  if(response.provider!=="agent-space"||response.model!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
+  const decision=parsePModelJson(response,{root:context.root,taskName:"p09-independent-review"}).value;
+  if(response.routeEvidence?.provider!=="codex-subscription"||response.routeEvidence?.selectedModel!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
   const producer=editorialProducerIdentity(routeInfo);const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx,selectedAuditions}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{selection:`sha256:${pHash(selection.decisionReceipt)}`,music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`,...Object.fromEntries(selectedAuditions.map(row=>[`audition.${row.candidateId}`,`sha256:${pHash(row)}`]))},observedMediaHashes:selectedAuditions.map(row=>`sha256:${row.windowHash}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};

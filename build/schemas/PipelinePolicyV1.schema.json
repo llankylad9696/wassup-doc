@@ -1,1 +1,56 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PipelinePolicyV1","type":"object","additionalProperties":false,"required":["schemaVersion","pipelineId","gateMode","reasoningEffort","paidApiBudgetUsd","allowedDecisionModels","maxStageConcurrency","maxProviderConcurrency","maxTransportAttempts","maxWideningRounds","maxEditorialRepairs","maxRenderAttempts","wordAlignmentOnly","retainFinalVideo"],"properties":{"schemaVersion":{"const":"PipelinePolicyV1"},"pipelineId":{"const":"p00-p13-v1"},"gateMode":{"const":"enforce"},"reasoningEffort":{"enum":["medium","high"]},"paidApiBudgetUsd":{"const":0},"allowedDecisionModels":{"const":["claude-opus-5-5","gpt-6-luna"]},"maxStageConcurrency":{"const":1},"maxProviderConcurrency":{"const":1},"maxTransportAttempts":{"const":3},"maxWideningRounds":{"const":2},"maxEditorialRepairs":{"const":2},"maxRenderAttempts":{"const":2},"wordAlignmentOnly":{"const":true},"retainFinalVideo":{"const":true},"editorialModelOptions":{"type":"object","additionalProperties":false,"required":["group","taskSpecs","policyHash"],"properties":{"group":{"type":"object","required":["id","tasks","models","reasoningEffort","transport","timeoutMs","agentSpaceEnabled","onExhausted"]},"taskSpecs":{"type":"object","additionalProperties":{"type":"object"}},"policyHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"}}}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PipelinePolicyV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pipelineId", "gateMode", "reasoningEffort", "paidApiBudgetUsd", "allowedDecisionModels", "maxStageConcurrency", "maxProviderConcurrency", "maxTransportAttempts", "maxWideningRounds", "maxEditorialRepairs", "maxRenderAttempts", "wordAlignmentOnly", "retainFinalVideo"],
+  "properties": {
+    "schemaVersion": {"const": "PipelinePolicyV1"},
+    "pipelineId": {"const": "p00-p13-v1"},
+    "gateMode": {"const": "enforce"},
+    "reasoningEffort": {"enum": ["medium", "high"]},
+    "paidApiBudgetUsd": {"const": 0},
+    "allowedDecisionModels": {"const": ["claude-opus-5-5", "gpt-6-luna"]},
+    "maxStageConcurrency": {"const": 1},
+    "maxProviderConcurrency": {"const": 1},
+    "maxTransportAttempts": {"const": 3},
+    "maxWideningRounds": {"const": 2},
+    "maxEditorialRepairs": {"const": 2},
+    "maxRenderAttempts": {"const": 2},
+    "wordAlignmentOnly": {"const": true},
+    "retainFinalVideo": {"const": true},
+    "productionLunaTransport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "taskSpecs", "policyHash"],
+      "properties": {
+        "group": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "tasks", "transport", "accounts", "timeoutMs", "agentSpaceEnabled", "onExhausted"],
+          "properties": {
+            "id": {"const": "p-luna-subscription-v1"},
+            "tasks": {"const": ["p01-context-extract", "p05-relevance", "p07-independent-review", "p09-independent-review", "p12-independent-review"]},
+            "transport": {"const": "operator-host"},
+            "accounts": {"const": ["codex-a", "codex-b"]},
+            "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 900000},
+            "agentSpaceEnabled": {"type": "boolean"},
+            "onExhausted": {"const": "PAUSE_CHECKPOINT"}
+          }
+        },
+        "taskSpecs": {"type": "object", "additionalProperties": {"type": "object"}},
+        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "editorialModelOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "taskSpecs", "policyHash"],
+      "properties": {
+        "group": {"type": "object", "required": ["id", "tasks", "models", "reasoningEffort", "transport", "timeoutMs", "agentSpaceEnabled", "onExhausted"]},
+        "taskSpecs": {"type": "object", "additionalProperties": {"type": "object"}},
+        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    }
+  }
+}
