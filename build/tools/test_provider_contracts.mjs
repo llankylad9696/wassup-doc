@@ -170,7 +170,8 @@ export function testProviderContracts(root = process.cwd()) {
     const machineContract = loadProviderContract(root, adapter);
     const validation = validateProviderContract(machineContract);
     if (!validation.ok) errors.push(`${adapter}: ${validation.errors.join("; ")}`);
-    if (machineContract.queryLimitApplies && machineContract.documentedMaxQueryChars === null && machineContract.routeState !== "INELIGIBLE") {
+    // W360: a reviewed "not-documented" record (official docs URL + fetched-bytes hash) may qualify with the engine safety cap.
+    if (machineContract.queryLimitApplies && machineContract.documentedMaxQueryChars === null && machineContract.routeState !== "INELIGIBLE" && machineContract.queryLimitEvidence?.status !== "not-documented") {
       errors.push(`${adapter}: undocumented query-length limit must make the route ineligible`);
     }
   }
