@@ -93,7 +93,7 @@ function setupP12({failedAudit = false} = {}) {
     `build/semantic_qa/${episode}/review_sheet.json`, `build/semantic_qa/final_watchthrough_sheet.json`,
     "build/final_watchthrough_pass.json", "build/final_watchthrough_review.json", `videos/${episode}/${episode}_UPLOAD_1440P.mp4`, DELIVERY_FILES.map]) write(relative, "fixture evidence");
   const context = {root, episode, jobId: "job-fixture", runId, stageRunId, stageId: "P12", serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P12", episodeId: episode, runId, stageRunId}, services: {adapterTools: new Map()}};
-  return {context, services, chapterManifest};
+  return {context, services, chapterManifest, chapterBytes, chapterHash};
 }
 
 function p13Services(context, {interruptFirstPurge = false} = {}) {
@@ -134,7 +134,7 @@ function p13Services(context, {interruptFirstPurge = false} = {}) {
 }
 
 try {
-  const {context: p12Context, services: p12AdapterServices, chapterManifest} = setupP12();
+  const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash} = setupP12();
   const p12Result = await produceP12(p12Context, p12AdapterServices);
   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
   assert.equal(p12Result.outputs.find(row => row.role === "verification").payload.status, "delivery-verified");
@@ -143,6 +143,10 @@ try {
   assert.deepEqual(p12Gate, {ok: true, errors: []}, "P12 passes only with complete current chapter QA, independent review, assembly and delivery evidence");
 
   const blocked = setupP12({failedAudit: true});
+  assert.equal(fs.readFileSync(path.join(root, chapterRelative), "utf8"), chapterBytes,
+    "a later failed QA fixture must not replace the chapter bytes already bound by P12");
+  assert.equal(fileSha(chapterRelative), chapterHash,
+    "the P12-bound chapter hash remains exact until P13 freezes the chapter set");
   let concatCalls = 0;
   blocked.services.concat = async () => { concatCalls += 1; throw new Error("failed QA must not reach concat"); };
   await assert.rejects(() => produceP12(blocked.context, blocked.services), /chapter semantic\/visual QA failed/);
@@ -164,12 +168,19 @@ try {
     gate: {status: "PASS"}, outputs: [{role: "verification", path: verificationPath, sha256: fileSha(verificationPath), payloadSchema: "DeliveryVerificationV3"}]});
 
   const firstPurgePath = chapterManifest.chapters[0].path;
+  assert.equal(fs.readFileSync(path.join(root, firstPurgePath), "utf8"), chapterBytes,
+    "P13 freeze starts from the exact non-empty chapter render bytes that P12 reviewed");
   assert.equal(fileSha(firstPurgePath), chapterManifest.chapters[0].sha256,
     "P13 interruption starts only after P12-bound chapter bytes are still intact");
   const candidateMediaPath = `videos/${episode}/_work/${runId}/candidate.mp4`;
   write(candidateMediaPath, "run-owned candidate media");
   const interruptedServices = p13Services(p13Context, {interruptFirstPurge: true});
   await assert.rejects(() => produceP13(p13Context, interruptedServices), /paused after durable progress/);
+  const purgeCheckpoint = JSON.parse(fs.readFileSync(path.join(root,
+    `build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`), "utf8"));
+  assert.ok(purgeCheckpoint.artifacts.some(row => row.path === firstPurgePath && row.sha256 === chapterHash && row.bytes === Buffer.byteLength(chapterBytes)),
+    "P13 persists the exact P12-bound chapter tombstone before an interrupted purge returns");
+  assert.ok(purgeCheckpoint.purgedPaths.includes(firstPurgePath), "P13 interruption follows durable chapter purge progress");
   assert.equal(fs.existsSync(path.join(root, firstPurgePath)), false, "P13 records and removes a run-owned chapter before interruption");
   assert.equal(fs.existsSync(path.join(root, candidateMediaPath)), false, "P13 records and removes run-scoped candidate media before interruption");
   const resumed = await produceP13(p13Context, interruptedServices);
