@@ -53,7 +53,7 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
 }
 
 /** Start the pinned local producer once so its browser lease pool survives chapter jobs. */
-export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 30_000, maxDurationSeconds = 600 } = {}) {
+export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 30_000, maxDurationSeconds = 600, env = {} } = {}) {
   const root = path.resolve(projectRoot);
   const isolated = createNetworkIsolatedHyperFramesCli(root, { producerServer: true });
   const isolatedDist = path.join(path.dirname(path.dirname(isolated.cli)), "dist");
@@ -77,6 +77,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     stdio: ["ignore", "pipe", "pipe"],
     env: {
       ...process.env,
+      ...env,
       PRODUCER_PORT: String(port),
       PRODUCER_MAX_CONCURRENT_RENDERS: "1",
       PRODUCER_DISABLE_HEALTH_WORKER: "1",
@@ -115,6 +116,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
   let closed = false;
   return {
     startupSeconds,
+    cliSha256: isolated.sha256,
     async render({ projectDir, outputPath, fps, quality, timeoutMs: renderTimeout = 30 * 60 * 1000 }) {
       if (closed) throw new Error("HyperFrames render session is closed");
       const requestStart = performance.now();

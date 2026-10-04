@@ -76,10 +76,12 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     priorId = row.id;
   }
   const registeredTreatments = new Map(registry.treatments.map(row => [row.id, row]));
-  const assetMap = new Map();
+  const assetMap = new Map(), assetByCandidate = new Map();
   for (const row of assets) {
     if (!isObject(row) || !isText(row.assetId) || assetMap.has(row.assetId) || !HASH.test(row.sourceHash || "") || !HASH.test(row.rightsReceipt || "")) throw new TypeError("asset rows require unique assetId, sourceHash, and rightsReceipt");
     assetMap.set(row.assetId, row);
+    const candidateId = row.candidateId || row.selectedCandidateId || null;
+    if (candidateId) { if (assetByCandidate.has(candidateId) && assetByCandidate.get(candidateId).assetId !== row.assetId) throw new TypeError(`candidate ${candidateId} maps to conflicting materialized assets`); assetByCandidate.set(candidateId, row); }
   }
   const beats = new Map();
   for (const beat of allocation.beats) {
@@ -101,14 +103,14 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
   }
   for (const overlay of overlays.overlays) {
     const base = beats.get(overlay?.beatId);
-    if (!isObject(overlay) || !isText(overlay.optionId) || !base || overlay.selectedCandidateId !== base.beat.candidateId ||
+    if (!isObject(overlay) || !isText(overlay.optionId) || !base || !isText(overlay.selectedCandidateId) ||
         capabilities.get(overlay.treatmentId)?.status !== "qualified") throw new TypeError("overlay has a dangling beat/candidate key or unqualified treatment");
     if (overlay.requiresTracking && (!HASH.test(overlay.sourceMediaHash || "") || !isObject(overlay.trackingResult) || !isObject(overlay.transformMapping))) throw new TypeError("tracked overlay lacks current tracking or geometry evidence");
   }
   const cues = audioCues(audio, allocation);
   const nodes = [], refs = new Map(), rights = new Map(), renderer = new Map();
   for (const {beat, capability, parameters} of beats.values()) {
-    const asset = assetMap.get(beat.candidateId);
+    const asset = assetByCandidate.get(beat.candidateId) || assetMap.get(beat.candidateId);
     if (!asset) throw new TypeError("beat " + beat.beatId + " refers to missing asset " + beat.candidateId);
     if (!validGeometry(asset.geometry)) throw new TypeError("asset " + asset.assetId + " has a geometry gap");
     const paramsHash = renderGraphHash(parameters);
@@ -122,7 +124,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     for (const dep of capability.rendererDependencies || []) renderer.set(dep.rendererId, dep);
   }
   for (const overlay of overlays.overlays) {
-    const base = beats.get(overlay.beatId).beat, asset = assetMap.get(base.candidateId), capability = capabilities.get(overlay.treatmentId);
+    const base = beats.get(overlay.beatId).beat, selectedCandidateId = overlay.selectedCandidateId, asset = assetByCandidate.get(selectedCandidateId) || assetMap.get(selectedCandidateId), capability = capabilities.get(overlay.treatmentId);
     if (!asset || (overlay.sourceMediaHash && overlay.sourceMediaHash !== asset.sourceHash)) throw new TypeError("overlay " + overlay.optionId + " source hash does not match its selected asset");
     const parameters = {
       kind: overlay.kind, requiresTracking: overlay.requiresTracking, transformMapping: overlay.transformMapping,
@@ -138,7 +140,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
   }
   for (const cue of cues) {
     if (cue.candidateId === null) continue;
-    const asset = assetMap.get(cue.candidateId);
+    const asset = assetByCandidate.get(cue.candidateId) || assetMap.get(cue.candidateId);
     if (!asset || asset.sourceHash !== cue.sourceHash || asset.rightsReceipt !== cue.rightsReceipt) throw new TypeError("audio cue " + cue.cueId + " has a missing or stale asset/rights foreign key");
     const parameters = {fadeInMs: cue.fadeInMs, fadeOutMs: cue.fadeOutMs, levelDb: cue.levelDb, silencePolicy: cue.silencePolicy};
     nodes.push({nodeId: "node-" + renderGraphHash({cueId: cue.cueId, sourceHash: cue.sourceHash}).slice(0, 24), kind: cue.kind, beatId: cue.eventId,
@@ -175,8 +177,10 @@ export function validateRenderGraph(graph, context = {}) {
   if (!HASH.test(graph?.graphHash || "")) errors.push("graphHash is missing or malformed");
   else { const payload = {...graph}; delete payload.graphHash; if (renderGraphHash(payload) !== graph.graphHash) errors.push("graphHash does not match content"); }
   const ids = new Set((graph?.nodes || []).map(row => row.nodeId));
+  if(ids.size!==(graph?.nodes||[]).length)errors.push("graph contains duplicate node IDs");
   for (const edge of graph?.edges || []) if (!ids.has(edge.from) || !ids.has(edge.to)) errors.push("dangling edge " + edge.from + " -> " + edge.to);
   const assets = new Map((graph?.assetRefs || []).map(row => [row.assetId, row]));
+  if(assets.size!==(graph?.assetRefs||[]).length)errors.push("graph contains duplicate or conflicting asset IDs");
   const receipts = new Map((graph?.rightsReceipts || []).map(row => [row.assetId, row.receiptHash]));
   const beatIds = new Set((graph?.foreignKeys || []).filter(row => row.kind === "beat").map(row => row.id));
   for (const node of graph?.nodes || []) {
@@ -201,7 +205,8 @@ export function validateRenderGraph(graph, context = {}) {
     try {
       const parts = compileParts({...context.inputs, capabilitySnapshot: context.capabilitySnapshot || context.inputs.capabilitySnapshot, root: context.root || ROOT});
       if (renderGraphHash(parts.sourceHashes) !== renderGraphHash(graph.sourceHashes)) errors.push("graph source hashes are stale");
-      if (parts.nodes.length !== graph.nodes?.length) errors.push("graph node count differs from current inputs");
+      if (renderGraphHash(parts.nodes) !== renderGraphHash(graph.nodes)) errors.push("graph nodes differ from the canonical selected sources, rights, treatments, or timing");
+      if (renderGraphHash(parts.refs) !== renderGraphHash(graph.assetRefs)||renderGraphHash(parts.rights) !== renderGraphHash(graph.rightsReceipts)) errors.push("graph source or rights closure differs from canonical materializations");
     } catch (error) { errors.push(error.message); }
   }
   return {ok: errors.length === 0, errors};
@@ -219,6 +224,7 @@ export function compileRenderGraph({lock, allocation, overlays, audio, assets, c
       lock.capabilitySnapshotHash !== capabilitySnapshot.registryHash) throw new TypeError("storyboard lock is stale for current inputs");
   const foreignKeys = [
     ...allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})),
+    ...assets.filter(row=>row.candidateId).map(row=>({kind:"candidate-asset",id:row.candidateId,ref:row.assetId})),
     ...overlays.overlays.map(row => ({kind: "overlay", id: row.optionId, ref: row.beatId})),
     ...parts.cues.map(row => ({kind: "audio-cue", id: row.cueId, ref: row.eventId})),
   ].sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));

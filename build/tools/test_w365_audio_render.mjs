@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {auditionPAudioCandidate,validatePAudioAudition} from "./p09_audio_plan.mjs";
+import {buildPChapterAudioPlan} from "./lib/p_chapter_audio.mjs";
+import {renderPChapterSet} from "./p11_render_chapters.mjs";
+import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+
+const episode=assertFixtureEpisode(`EP${String(970+(process.pid%30)).padStart(3,"0")}`),hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+const root=makeTestTempDir("w365c-audio-render-");
+try{
+  const runId=`run-v1-${hash(`${episode}:render`)}`,audioBytes=Buffer.from("audition audio bytes"),windowBytes=Buffer.from("measured transient window"),audioHash=hash(audioBytes),windowHash=hash(windowBytes),sourceRel="build/runtime/pipeline/fixture/source.wav";
+  fs.mkdirSync(path.dirname(path.join(root,sourceRel)),{recursive:true});fs.writeFileSync(path.join(root,sourceRel),audioBytes);
+  const candidate={candidateId:"candidate-audio",mediaType:"music",contentHash:audioHash},asset={candidateId:candidate.candidateId,assetId:"asset-audio",path:sourceRel,sourceHash:audioHash,rightsReceiptHash:hash("rights"),kind:"audio"};
+  const context={root,episode,runId,services:{extractAudioWindow:({outputPath})=>{fs.writeFileSync(outputPath,windowBytes);return outputPath;}}};
+  const observation={provider:"gemini",model:"fixture-observer",requestId:"observer-request",responseId:"observer-response",observedAt:"2026-10-04T00:00:00.000Z",summary:"The music has a soft opening, an even pulse, and no abrupt transient in the auditioned passage.",scorecard:{fit:8},mayAccept:false,observedMediaHashes:[audioHash,windowHash]};
+  const reviewer={reviewer:{provider:"agent-space",model:"gpt-6-luna",sessionId:"review-session",requestId:"review-request"},verdict:"PASS",observedMediaHashes:[windowHash]};
+  const audition=await auditionPAudioCandidate({context,candidate,asset,requirement:{opportunityId:"audio-opportunity"},measurement:{durationMs:10000,sampleRateHz:48000,channels:2},transport:async request=>{assert.equal(request.windowHash,windowHash);assert.equal(request.window.endMs-request.window.startMs,7500);return observation;},reviewer:async()=>reviewer});
+  assert.equal(validatePAudioAudition(audition,{candidate,asset,episode,runId}).ok,true);
+  const falseObserved=structuredClone(audition);falseObserved.observedMediaHashes=[];
+  assert.equal(validatePAudioAudition(falseObserved,{candidate,asset,episode,runId}).ok,false,"JSON-only review cannot claim actual media observation");
+  const selfReviewed=structuredClone(audition);selfReviewed.reviewer={provider:"gemini",model:"fixture-observer",sessionId:"observer-request",requestId:"observer-request"};
+  assert.equal(validatePAudioAudition(selfReviewed,{candidate,asset,episode,runId}).ok,false,"observation and independent reviewer identities must differ");
+  await assert.rejects(auditionPAudioCandidate({context:{...context,services:{extractAudioWindow:context.services.extractAudioWindow}},candidate,asset,measurement:{durationMs:10000,sampleRateHz:48000,channels:2}}),error=>error.code==="AUTH_UNAVAILABLE");
+
+  const voicePath="assets/retained.wav",cuePath=sourceRel;fs.mkdirSync(path.join(root,"assets"),{recursive:true});fs.writeFileSync(path.join(root,voicePath),Buffer.from("silent retained narration"));
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/vo_master_policy.json",import.meta.url),path.join(root,"build/config/vo_master_policy.json"));
+  const voiceHash=hash(fs.readFileSync(path.join(root,voicePath))),cue={cueId:"cue-a",kind:"music",assetId:"asset-audio",sourceHash:audioHash,timelineStartMs:400,timelineEndMs:2400,sourceOffsetMs:250,gainDb:-12,fadeInMs:150,fadeOutMs:250,automation:[]};
+  const chapterInput={schemaVersion:"PChapterInputV1",episodeId:episode,runId,chapterId:"chapter-a",presentationStartMs:0,presentationEndMs:3000,narration:{path:voicePath,sha256:voiceHash,sourceStartMs:500,durationMs:3000},assets:[],overlays:[],audioCues:[cue]};
+  const audioManifest={assets:[{assetId:"asset-audio",candidateId:candidate.candidateId,path:cuePath,sourceHash:audioHash,rightsReceiptHash:asset.rightsReceiptHash,kind:"audio"}]};
+  const audioPlan=buildPChapterAudioPlan({chapterInput,assetManifest:audioManifest,root});
+  assert(audioPlan.filterComplex.includes("atrim=start=0.500000:duration=3.000000"),"narration source offset and bounded chapter duration are explicit");
+  assert(audioPlan.filterComplex.includes("atrim=start=0.250000:duration=2.000000"),"cue source trim is explicit");
+  assert(audioPlan.filterComplex.includes("afade=t=in")&&audioPlan.filterComplex.includes("afade=t=out"),"cue fades are applied in the audio graph");
+  assert(audioPlan.filterComplex.includes("volume=0.251189"),"cue gain is converted from decibels at sample mixing time");
+  assert(audioPlan.filterComplex.includes("sidechaincompress"),"voice-first ducking is applied in the mixed samples");
+  assert(!audioPlan.filterComplex.includes("data-source-offset-ms"),"mix does not rely on unsupported HyperFrames audio attributes");
+
+  const chaptersRoot=path.join(root,"videos",episode,"chapters"),chapterDir=path.join(chaptersRoot,"chapter-a");fs.mkdirSync(chapterDir,{recursive:true});
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));fs.writeFileSync(path.join(root,"package.json"),"{}\n");
+  fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"retained voice");fs.writeFileSync(path.join(chapterDir,"index.html"),"<audio src=\"../../../../assets/TH_Converted.mp3\"></audio>");fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"mix source");fs.writeFileSync(path.join(chapterDir,"p"),"PChapter input closure");
+  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile};
+  const grants=()=>({stageRunId:"fixture-stage",parentRunId:"fixture-stage",env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture-token"}});
+  let sessions=0,renders=0,closed=0,active=0,maxActive=0;
+  const factory=async(_root,options)=>{sessions++;assert(options.env.HYPERFRAMES_HANDOFF_TOKEN);return {cliSha256:hash("pinned-cli"),async render(request){renders++;active++;maxActive=Math.max(maxActive,active);assert.equal(request.gpu,true);assert.equal(typeof request.fps,"string");assert.equal(request.fps,String(profile.profile.video.frameRate));fs.writeFileSync(request.outputPath,"mock rendered chapter");active--;return {elapsedSeconds:1};},async close(){closed++;}};};
+  const probe=()=>({status:0,error:null,stdout:JSON.stringify({format:{duration:"3.000"},streams:[{codec_type:"video",codec_name:"h264",width:1920,height:1080,r_frame_rate:"30/1"},{codec_type:"audio",codec_name:"aac",sample_rate:"48000",channels:2}]})});
+  const composition={chapterId:"chapter-a",durationMs:3000,inputHash:hash("child"),html:{sha256:hash("html")},timeline:{sha256:hash("timeline")}};
+  const consumeGrant=()=>({purpose:"complete-episode-assembly"});
+  const rows=await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
+  assert.equal(sessions,1);assert.equal(renders,1);assert.equal(closed,1);assert.equal(maxActive,1);assert.equal(rows[0].durationMs,3000);
+  sessions=0;renders=0;closed=0;
+  await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
+  assert.equal(sessions,1);assert.equal(renders,0,"valid hash/probe/toolchain cache reuses a successful chapter");assert.equal(closed,1);
+  fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"changed source offset or cue input");sessions=0;renders=0;closed=0;
+  await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
+  assert.equal(renders,1,"changed transitive source bytes rerender only the affected chapter");
+  let failureClosed=0;
+  await assert.rejects(renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:async()=>({cliSha256:hash("failure"),render:async()=>{throw new Error("child failure");},close:async()=>{failureClosed++;}}),issueGrant:grants,consumeGrant,probeChild:probe}));
+  assert.equal(failureClosed,1,"render session closes after failure");
+  console.log("W365C audio/render PASS: actual-byte audition evidence, sample-level cue plan, single sequential GPU session, typed failure cleanup, and changed-only chapter reuse verified.");
+}finally{removeTempDirSafe(root);}

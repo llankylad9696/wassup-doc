@@ -49,9 +49,20 @@ if (P_MODE) {
     const dir=path.resolve(ROOT,target),index=path.join(dir,"index.html"),timelineFile=path.join(dir,"timeline.json");
     if(!dir.startsWith(ROOT+path.sep)||!fs.existsSync(index)||!fs.existsSync(timelineFile))throw new Error("PChapter composition or deterministic timeline is missing/unsafe");
     const timeline=readJson(timelineFile);if(timeline.schemaVersion!=="PChapterTimelineV1"||!Array.isArray(timeline.items)||timeline.items.some(row=>!Number.isInteger(row.startMs)||!Number.isInteger(row.durationMs)||row.durationMs<0))throw new Error("PChapter timeline is malformed");
-    const out=path.join(dir,"render.mp4"),isolated=createNetworkIsolatedHyperFramesCli(ROOT);
-    const result=spawnSync(process.execPath,[isolated.cli,"render",dir,"-o",out,"--format","mp4","--quality","delivery","--fps","30","--gpu"],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",stdio:"inherit",env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
-    if(result.error||result.status!==0||!fs.existsSync(out))throw new Error(`P-mode HyperFrames render failed${result.error?`: ${result.error.message}`:` with exit ${result.status}`}`);
+    const durationMs=Number(timeline.durationMs),out=path.join(dir,"render.mp4"),profile=loadDeliveryProfile(ROOT),fps=String(profile.profile.video.frameRate),quality=profile.profile.renderQuality||profile.profile.quality?.renderQuality||"delivery";
+    if(!Number.isFinite(durationMs)||durationMs<1||!/^\d+(?:\.\d+)?$/.test(fps))throw new Error("PChapter timing or frozen delivery fps is invalid");
+    const isolated=createNetworkIsolatedHyperFramesCli(ROOT),check=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+    if(check.error||check.status!==0)throw new Error(`P-mode pinned HyperFrames check failed: ${check.error?.message||check.stderr||check.status}`);
+    const session=await startHyperFramesRenderSession(ROOT,{maxDurationSeconds:durationMs/1000,env:process.env});
+    try{await session.render({projectDir:dir,outputPath:out,fps,quality,timeoutMs:Math.max(900000,Math.round(durationMs*5))});}
+    finally{await session.close();}
+    if(!fs.existsSync(out))throw new Error("P-mode HyperFrames producer exited without a rendered chapter");
+    const probe=spawnSync(ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});
+    if(probe.error||probe.status!==0)throw new Error("P-mode HyperFrames render has no valid output probe");
+    const parsed=JSON.parse(probe.stdout||"{}"),video=(parsed.streams||[]).find(row=>row.codec_type==="video"),measured=Number(parsed.format?.duration);
+    if(!video||!Number.isFinite(measured)||Math.abs(measured-durationMs/1000)>0.5)throw new Error("P-mode rendered duration or video stream differs from the chapter lock");
+    const inputFingerprint=chapterFingerprint(ROOT,dir);if(!inputFingerprint)throw new Error("P-mode chapter input fingerprint is missing");
+    fs.writeFileSync(path.join(dir,"render_provenance.json"),JSON.stringify({schemaVersion:1,episode:path.basename(path.dirname(path.dirname(dir))).toUpperCase(),chapter:path.basename(dir),outputSha256:sha256(out),bytes:fs.statSync(out).size,inputFingerprint,toolchainHash:isolated.sha256,durationSeconds:measured,quality,fps:Number(fps),deliveryProfile:{id:profile.id,sha256:profile.sha256},gpu:true},null,2)+"\n");
     process.exit(0);
   } catch(error) { console.error(`P-mode render refused: ${error.message}`); process.exit(1); }
 }

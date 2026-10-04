@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
+import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -37,11 +38,27 @@ function assetsFromCensus(census) {
   }return [...byId.values()];
 }
 
-export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, root = ROOT} = {}) {
+export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, assetManifest = null, root = ROOT} = {}) {
   const rows = censusRows(census);
   if (!isObject(allocation) || !Array.isArray(allocation.beats) || allocation.episodeId !== census.episode) throw new TypeError("allocation episode identity does not match census");
   if (!isObject(capabilitySnapshot) || capabilitySnapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(capabilitySnapshot.treatments) || !HASH.test(capabilitySnapshot.registryHash || "")) throw new TypeError("capabilitySnapshot is malformed or absent");
-  const assets = assetsFromCensus(census);
+  const assets = assetManifest ? (() => {
+    if (assetManifest.schemaVersion !== "AssetMaterializationManifestV1" || assetManifest.episodeId !== allocation.episodeId || !Array.isArray(assetManifest.assets)) throw new TypeError("canonical selected materialization manifest is malformed or stale");
+    const candidates = new Map();
+    const materialized = assetManifest.assets.map(row => {
+      if (!row?.assetId || !row.candidateId || candidates.has(row.candidateId) || !HASH.test(row.sourceHash || "") || !HASH.test(row.rightsReceiptHash || "")) throw new TypeError("canonical materialization requires unique candidateId-to-assetId mapping and source/rights hashes");
+      candidates.set(row.candidateId, row);
+      return {assetId:row.assetId,candidateId:row.candidateId,sourceHash:row.sourceHash,rightsReceipt:row.rightsReceiptHash,geometry:row.geometry||row.mediaGeometry||null,allocationId:row.allocationId||null};
+    });
+    for (const row of rows) {
+      const selected = candidates.get(row.candidateId);
+      if (!selected) throw new TypeError(`census candidate ${row.candidateId} is absent from canonical materializations`);
+      const content = row.selectedFileSha256 || row.fileSha256 || row.contentHash || row.sourceHash;
+      const rights = row.rightsReceipt || row.rightsHash || row.rightsEvidenceHash;
+      if (content && content !== selected.sourceHash || rights && rights !== selected.rightsReceiptHash) throw new TypeError(`census content or rights differ from canonical materialization ${row.candidateId}`);
+    }
+    return materialized;
+  })() : assetsFromCensus(census);
   const censusBeatIds = new Set(rows.map(row => row.beatId).filter(Boolean));
   const censusAllocationIds = new Set(rows.map(row => row.allocationId).filter(Boolean));
   for (const beat of allocation.beats) {
@@ -57,7 +74,7 @@ export function lockAndCompileStoryboard({allocation, overlays, audio, census, c
     schemaVersion: "StoryboardLockV2", episodeId: allocation.episodeId,
     lockId: "lock-v2-" + renderGraphHash(sourceHashes).slice(0, 24), sourceHashes,
     capabilitySnapshotHash: capabilitySnapshot.registryHash,
-    foreignKeys: allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})).sort((a, b) => a.id.localeCompare(b.id)),
+    foreignKeys: [...allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})), ...assets.filter(row=>row.candidateId).map(row=>({kind:"candidate-asset",id:row.candidateId,ref:row.assetId}))].sort((a, b) => a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id)),
     wordTiming: allocation.beats.map(row => ({eventId: row.beatId, wordStartMs: row.wordStartMs, wordEndMs: row.wordEndMs,
       startSec: row.wordStartMs / 1000, endSec: row.wordEndMs / 1000})).sort((a, b) => a.wordStartMs - b.wordStartMs || a.eventId.localeCompare(b.eventId)),
     treatmentParameters: parameterRows,
@@ -112,18 +129,18 @@ export async function produceP10(context){
   const audioAssets=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const alignmentBinding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
-  if(!alignmentBinding?.audioInput||alignmentBinding.chapterWordSpans.length!==8)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and eight chapter spans"),{code:"MISSING_FIELD"});
+  if(!alignmentBinding?.audioInput||!Array.isArray(alignmentBinding.chapterWordSpans)||!alignmentBinding.chapterWordSpans.length)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and chapter spans"),{code:"MISSING_FIELD"});
   const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
-  const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,root:context.root});
+  const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
   writeRenderInputAtomic({root:context.root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
-  const input={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:alignment.provenance.inputFingerprint,narrationPath,narrationSha256:audioInput.audioSha256,deliveryProfileHash:profile.sha256,assetManifestHash:`sha256:${crypto.createHash("sha256").update(JSON.stringify(combinedAssets.assets)).digest("hex")}`,chapters:alignmentBinding.chapterWordSpans.map(ch=>{const beats=allocation.beats.filter(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs).sort((a,b)=>a.wordStartMs-b.wordStartMs);let cursor=ch.startMs;const presentationIntervals=beats.map((beat,index)=>{const next=beats[index+1];const interval={beatId:beat.beatId,chapterId:ch.chapterId,startMs:cursor,endMs:next?Math.min(ch.endMs,next.wordStartMs):ch.endMs};cursor=interval.endMs;return interval;});if(!presentationIntervals.length||cursor!==ch.endMs)throw Object.assign(new Error(`P10 has no complete visual hold partition for ${ch.chapterId}`),{code:"COVERAGE_BLOCK"});return {chapterId:ch.chapterId,startMs:ch.startMs,endMs:ch.endMs,presentationIntervals};})};
+  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:combinedAssets,allocation,overlays,audio});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
-  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input.json`,payload:input,schema:"PChapterInputV1"},{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
+  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P10",argv,produce:produceP10});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

@@ -5,8 +5,11 @@ import {loadTreatmentRenderer,renderTreatmentFragment,resolveTreatment} from "./
 import {renameWithRetry} from "./files.mjs";
 import {renderGraphHash} from "./render_graph.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
+import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
+import {validate as validateSchema} from "./schema_check.mjs";
 
 const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const HASH=/^[a-f0-9]{64}$/i;
 function projectFile(root,relative){if(typeof relative!=="string"||path.isAbsolute(relative)||path.win32.isAbsolute(relative)||relative.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new TypeError("unsafe P render asset path");const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new TypeError("P render asset escapes project root");return file;}
 const escape=value=>String(value).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
@@ -50,8 +53,14 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
   return manifest;
 }
 
-export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure,narrationHash,deliveryProfileHash}={}){
+export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure,narrationHash,deliveryProfileHash,children=null,context=null}={}){
   const errors=[];
+  if(chapterInput?.schemaVersion==="PChapterInputIndexV1"){
+    const checked=validatePChapterInputIndex(chapterInput,{children,context});errors.push(...checked.errors);
+    if(chapterInput.graphHash!==renderGraph?.graphHash||chapterInput.closureHash!==assetClosure?.closureHash||chapterInput.alignmentHash!==narrationHash||chapterInput.profileHash!==deliveryProfileHash)errors.push("chapter input index bindings are stale");
+    const graphCheck=validateRenderGraph(renderGraph);if(!graphCheck.ok)errors.push(...graphCheck.errors);
+    return {ok:errors.length===0,errors};
+  }
   if(chapterInput?.schemaVersion==="PChapterInputV1"){
     const result=validateRenderGraph(renderGraph);if(!result.ok)errors.push(...result.errors);
     if(chapterInput.graphHash!==renderGraph?.graphHash)errors.push("chapter input graph binding is stale");
@@ -70,8 +79,8 @@ export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure
 
 const safeMs=(n)=>Number.isInteger(n)&&n>=0;
 function validatePChapterInput(input, graph, contextHash) {
-  const errors=[];
-  if(!input||input.schemaVersion!=="PChapterInputV1")errors.push("PChapterInputV1 is required");
+  const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PChapterInputV1.schema.json",import.meta.url),"utf8"));
+  const errors=validateSchema(input,schema);
   if(input?.contextHash!==contextHash)errors.push("P00 contextHash binding is stale");
   if(input?.graphHash!==graph?.graphHash)errors.push("P10 graphHash binding is stale");
   for(const key of ["presentationStartMs","presentationEndMs","spokenStartMs","spokenEndMs"])
@@ -83,56 +92,58 @@ function validatePChapterInput(input, graph, contextHash) {
 }
 
 /** Build a deterministic, sized HyperFrames composition from a single immutable P10 chapter input. */
-export async function emitPChapter({context,renderGraph,chapterInput,assetManifest,rendererRegistry={}}={}) {
+export async function emitPChapter({context,renderGraph,chapterInput,assetManifest,rendererRegistry={},chapterAudio=null}={}) {
   const root=path.resolve(context?.root||""),ep=context?.episode;
   const checked=validatePChapterInput(chapterInput,renderGraph,context?.contextHash);
   if(!checked.ok)throw Object.assign(new Error(checked.errors.join("; ")),{code:"STALE_CHECKPOINT"});
   if(assetManifest?.episodeId!==ep||assetManifest?.runId!==context.runId||!Array.isArray(assetManifest.assets))throw new TypeError("current canonical P10 asset manifest is required");
   const map=new Map(assetManifest.assets.map(a=>[a.assetId,a]));
   const declared=new Map((chapterInput.assets||[]).map(a=>[a.assetId,a]));
-  for(const [id,row] of declared){const current=map.get(id);if(!current||current.path!==row.path||current.sourceHash!==row.sourceHash||((current.assetKind||current.kind)!==row.assetKind))throw Object.assign(new Error(`PChapterInput asset ${id} differs from the current canonical asset manifest`),{code:"STALE_CHECKPOINT"});}
+  for(const [id,row] of declared){const current=map.get(id);if(!current||current.path!==row.path||current.sourceHash!==row.sourceHash||((current.assetKind||current.kind)!==row.assetKind)||JSON.stringify(current.geometry||null)!==JSON.stringify(row.geometry||null))throw Object.assign(new Error(`PChapterInput asset ${id} differs from the current canonical asset manifest`),{code:"STALE_CHECKPOINT"});}
   const resolveAsset=(id,expectedHash)=>{const a=map.get(id);if(!a||a.sourceHash!==expectedHash)throw new TypeError(`P10 asset ${id} is absent or stale`);const file=projectFile(root,a.path);if(hashFile(file)!==expectedHash)throw new TypeError(`P10 asset bytes changed for ${id}`);return {asset:a,file};};
-  const width=Number(context.deliveryProfile?.video?.width),height=Number(context.deliveryProfile?.video?.height);
+  const width=Number(context.deliveryProfile?.profile?.video?.width),height=Number(context.deliveryProfile?.profile?.video?.height);
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw new TypeError("bound delivery profile canvas is invalid");
-  const timeline=[],supportingAssets=[], clips=[];
+  const timeline=[],supportingAssets=[], styles=[], clips=[];
+  if(!chapterAudio||!HASH.test(chapterAudio.sha256||"")||!chapterAudio.receipt||chapterAudio.receipt.outputHash!==chapterAudio.sha256)throw new TypeError("current measured chapter mix and receipt are required");
+  const mixFile=projectFile(root,chapterAudio.path);if(hashFile(mixFile)!==chapterAudio.sha256)throw new TypeError("chapter mix bytes differ from its receipt");
   const narration=chapterInput.narration, narrationBound=projectFile(root,narration.path);
   if(hashFile(narrationBound)!==narration.sha256)throw Object.assign(new Error("retained narration bytes changed"),{code:"STALE_CHECKPOINT"});
-  timeline.push({id:`narration-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:narration.durationMs,sourceOffsetMs:narration.sourceStartMs,gainDb:0});
-  clips.push(`<audio class="clip" data-role="retained-narration" data-start="0" data-duration="${(narration.durationMs/1000).toFixed(3)}" data-source-offset-ms="${narration.sourceStartMs}" data-track-index="0" src="${escape(path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),narrationBound).replaceAll("\\","/"))}"></audio>`);
+  const mixRel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),mixFile).replaceAll("\\","/");
+  timeline.push({id:`chapter-mix-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:chapterAudio.receipt.durationMs,sourceOffsetMs:0,gainDb:0,sourceHash:chapterAudio.sha256,receiptHash:crypto.createHash("sha256").update(JSON.stringify(chapterAudio.receipt)).digest("hex")});
+  clips.push(`<audio class="clip" data-role="chapter-audio-mix" data-start="0" data-duration="${(chapterAudio.receipt.durationMs/1000).toFixed(3)}" data-media-start="0" data-volume="1" data-track-index="0" src="${escape(mixRel)}"></audio>`);
   for(const node of renderGraph.nodes){
     const declaredAsset=declared.get(node.assetId);
     const start=Math.max(declaredAsset?.timelineStartMs??node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(declaredAsset?.timelineEndMs??node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;
     const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/");let html="";
     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
-    if(kind==="video")html=`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`;
-    else if(kind==="image")html=`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
-    else if(kind==="data"||kind==="designed"){
+    if(kind==="data"||kind==="designed"){
       const row=(node.rendererDependencies||[]).find(dep=>rendererRegistry[dep.rendererId]);
       if(!row)throw new TypeError(`no qualified renderer is registered for ${kind} asset ${node.assetId}`);
       const renderer=rendererRegistry[row.rendererId];
       const result=await renderer({beat:{id:node.beatId},media:asset,timing:{sourceStartMs:node.wordStartMs,timelineStartMs:start},canvas:{width,height},startMs:start,endMs:end,params:node.treatmentParameters||{},context:{...context,node}});
       if(!result||typeof result.html!=="string"||!Array.isArray(result.timeline)||!Array.isArray(result.supportingAssets))throw new TypeError("qualified renderer returned an invalid composition contract");
-      html=result.html;timeline.push(...result.timeline.map(row=>({...row,nodeId:node.nodeId})));supportingAssets.push(...result.supportingAssets);
+      html=`<div class="p-safe-zone" data-safe-zone="true">${result.html}</div>`;if(result.css)styles.push(result.css);timeline.push(...result.timeline.map(row=>({...row,nodeId:node.nodeId})));supportingAssets.push(...result.supportingAssets);
+    }else if(["video","image"].includes(kind)){
+      const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs}),loaded=await loadTreatmentRenderer(root,treatment);
+      const fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId},params:node.treatmentParameters||{},context:{node,asset,chapter:chapterInput,sourcePath:rel,sourceHash:node.sourceHash,sourceGrade:asset.sourceGrade||asset.geometry||null}});
+      const source=kind==="video"?`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`:`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
+      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div></div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
+      if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
     timeline.push({id:node.nodeId,kind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:Number(asset.sourceOffsetMs||0)});
     clips.push(`<div class="clip" data-node-id="${escape(node.nodeId)}" data-start="${((start-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}">${html}</div>`);
   }
-  for(const cue of chapterInput.audioCues||[]){
-    const {asset,file}=resolveAsset(cue.assetId,cue.sourceHash);if((asset.assetKind||asset.kind)!=="audio")throw new TypeError("audio cue asset is not audio");
-    const start=cue.timelineStartMs,end=cue.timelineEndMs;if(!safeMs(start)||!safeMs(end)||end<=start||!Number.isFinite(cue.gainDb))throw new TypeError("audio cue timing/mix is malformed");
-    timeline.push({id:`cue-${cue.cueId}`,kind:"audio",startMs:start,durationMs:end-start,sourceOffsetMs:cue.sourceOffsetMs,gainDb:cue.gainDb,fadeInMs:cue.fadeInMs,fadeOutMs:cue.fadeOutMs,automation:cue.automation||[]});
-    clips.push(`<audio class="clip" data-cue-id="${escape(cue.cueId)}" data-start="${(start/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}" data-source-offset-ms="${cue.sourceOffsetMs}" data-gain-db="${cue.gainDb}" data-fade-in-ms="${cue.fadeInMs||0}" data-fade-out-ms="${cue.fadeOutMs||0}" data-automation="${escape(JSON.stringify(cue.automation||[]))}" src="${escape(path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/"))}"></audio>`);
-  }
   const dirRel=`videos/${ep}/chapters/${chapterInput.chapterId}`,dir=projectFile(root,dirRel);fs.mkdirSync(dir,{recursive:true});
   const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const name=`support-${item.sha256}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
   const compositionId=`p11-${ep}-${chapterInput.chapterId}`;
-  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}</style></head><body><main data-composition-id="${escape(compositionId)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
+  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}.p-safe-zone{position:absolute;inset:8%;overflow:hidden}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
   for(const [oldPath,newPath] of rewrite)html=html.replaceAll(escape(oldPath),escape(newPath));
   const index=path.join(dir,"index.html"),tmp=`${index}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,html,{flag:"wx"});renameWithRetry(tmp,index,{removeSourceOnFailure:true});
   const timelineDoc={schemaVersion:"PChapterTimelineV1",compositionId,canvas:{width,height},durationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,items:timeline};
   const timelinePath=path.join(dir,"timeline.json"),timelineBytes=JSON.stringify(timelineDoc,null,2)+"\n";fs.writeFileSync(timelinePath,timelineBytes);
-  const manifest={schemaVersion:"PChapterManifestV1",episodeId:ep,runId:context.runId,stageRunId:context.stageRunId,chapterId:chapterInput.chapterId,graphHash:renderGraph.graphHash,contextHash:context.contextHash,inputHash:crypto.createHash("sha256").update(JSON.stringify(chapterInput)).digest("hex"),html:{path:`${dirRel}/index.html`,sha256:hashFile(index)},timeline:{path:`${dirRel}/timeline.json`,sha256:hashFile(timelinePath)},supportingAssets:support,renderInputs:[]};
+  const manifest={schemaVersion:"PChapterManifestV1",episodeId:ep,runId:context.runId,stageRunId:context.stageRunId,chapterId:chapterInput.chapterId,graphHash:renderGraph.graphHash,contextHash:context.contextHash,inputHash:crypto.createHash("sha256").update(`${JSON.stringify(chapterInput,null,2)}\n`).digest("hex"),audioMixHash:chapterAudio.sha256,audioReceipt:chapterAudio.receipt,html:{path:`${dirRel}/index.html`,sha256:hashFile(index)},timeline:{path:`${dirRel}/timeline.json`,sha256:hashFile(timelinePath)},supportingAssets:support,renderInputs:[{path:chapterAudio.path,sha256:chapterAudio.sha256}]};
+  const fingerprintMarker=path.join(dir,"p");fs.writeFileSync(fingerprintMarker,`${JSON.stringify({inputHash:manifest.inputHash,audioMixHash:chapterAudio.sha256,graphHash:renderGraph.graphHash})}\n`);
   const target=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}/manifest.json`);fs.writeFileSync(target,JSON.stringify(manifest,null,2)+"\n");return manifest;
 }
 
