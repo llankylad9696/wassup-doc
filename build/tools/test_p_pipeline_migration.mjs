@@ -6,6 +6,13 @@ import path from "node:path";
 import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {planLegacyMigration,applyLegacyMigration,validateMigrationReceipt} from "./lib/p_pipeline_migration.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
+import {parse as parseMigrationArgs} from "./migrate_p_pipeline.mjs";
+
+// The dry-run prints planSha256 as sha256:<hex>; --apply must accept it with or without the prefix (rehearsal, 2026-10-04).
+for (const given of ["sha256:" + "a".repeat(64), "a".repeat(64)]) {
+  assert.equal(parseMigrationArgs(["--apply", "--episode", "EPX", "--job", "production/jobs/x", "--plan-sha256", given])["--plan-sha256"], "sha256:" + "a".repeat(64));
+}
+assert.throws(() => parseMigrationArgs(["--apply", "--episode", "EPX", "--job", "production/jobs/x", "--plan-sha256", "sha256:zz"]), /apply requires --plan-sha256/);
 
 const episode=`EP9${String(Date.now()%100).padStart(2,"0")}`;assert.match(episode,FIXTURE_EPISODE_RE);
 const hash=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");

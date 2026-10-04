@@ -33,6 +33,10 @@ MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")
   /XD .git node_modules .worktrees assets videos episode-media \
   /XF '*.mp4' '*.mov' '*.webm' '*.wav' '*.mp3' '*.m4a' '*.png' '*.jpg' '*.jpeg' '*.webp' > "$root/.tmp/rehearsal/$slug.robocopy.log" 2>&1
 rc=$?; [ $rc -lt 8 ] || { say "FAIL runtime copy (robocopy $rc; see $slug.robocopy.log)"; exit 1; }
+# Adoption replays the critical suite in an isolated checkout that links <root>/node_modules; copy the channel's
+# dependencies (no junctions: /XJ) so the scratch tree stays link-free and safe to delete.
+MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$channel/node_modules")" "$(cygpath -w "$scratch/node_modules")" /E /XJ /MT:16 /R:0 /W:0 /NFL /NDL /NJH /NJS /NP > /dev/null 2>&1
+[ $? -lt 8 ] || { say "FAIL node_modules copy"; exit 1; }
 # robocopy rewrote tracked files with the channel's checkout line endings; restore them so the copy is as clean as the channel.
 git -C "$scratch" -c core.longpaths=true checkout -q -- . || { say "FAIL restoring tracked files"; exit 1; }
 [ -z "$(git -C "$scratch" status --porcelain)" ] || say "note: scratch differs from HEAD: $(git -C "$scratch" status --porcelain | head -5 | tr '\n' ' ')"
@@ -52,7 +56,7 @@ export PRODUCTION_AGENT=agent
 step adopt npm.cmd run mode -- --adopt-release --episode "$episode"
 plan_hash=""
 if step migrate-dry-run npm.cmd run pipeline:migrate -- --dry-run --episode "$episode" --job "$job"; then
-  plan_hash="$(grep -oE '"planSha256":"[a-f0-9]{64}"' "$root/.tmp/rehearsal/$slug.migrate-dry-run.log" | tail -1 | grep -oE '[a-f0-9]{64}')"
+  plan_hash="$(grep -oE '"planSha256":"(sha256:)?[a-f0-9]{64}"' "$root/.tmp/rehearsal/$slug.migrate-dry-run.log" | tail -1 | grep -oE '[a-f0-9]{64}')"
 fi
 if [ -n "$plan_hash" ]; then step migrate-apply npm.cmd run pipeline:migrate -- --apply --episode "$episode" --job "$job" --plan-sha256 "$plan_hash"
 else failures=$((failures+1)); say "FAIL migrate-apply (no plan hash from dry-run)"; fi
