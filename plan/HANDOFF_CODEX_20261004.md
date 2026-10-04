@@ -116,3 +116,17 @@ xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; t
   When it finishes, commit build/qualification/treatments/ (index plus receipts) and check that all 11 essential IDs
   are PASS. Then run the fast suite, then step 4 (release with --rehearse).
 - If publication refuses or treatments fail: diagnose (no blind rerenders), fix the renderer, then rerun the script once.
+
+## Update 2026-10-04 20:45 SAST
+- The qualification run finished. Module suite FAILED: 51 beats, 11 failures. Run dir:
+  `.tmp/w364-qualification-1f74a54419304941bf7fd8074337719b`.
+  - ESSENTIAL failures: map-route (S27: the 90% label fails check 8) and object-3d (S27: the scale indicator is clipped
+    at the bottom).
+  - Non-essential failures: callout overlayAligned (5 variants), diagram timeline motionPresent, map-choropleth seam
+    and fill.
+  - The catalog suite did NOT run: PowerShell 5.1 with $ErrorActionPreference='Stop' died on node stderr. Rerun the
+    node steps from bash instead.
+- RUNNING: W366. Astra on Codex writes exact renderer fixes (plan/orders/W270/SCHEMATICS/W366.astra.md), then
+  `lane_build W366` with Luna. Astra's diagnosis and operator commands are in plan/orders/W366/W366.diagnosis.md.
+- NEXT: after W366 merges, rerun qualification ONCE (module suite, catalog suite, publish), commit
+  build/qualification/treatments, run the fast suite, then the release with --rehearse.
