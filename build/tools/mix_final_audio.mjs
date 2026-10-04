@@ -18,6 +18,21 @@ import {requireAi33NarrationProfile} from "./lib/narration_profile.mjs";
 
 verifyGateIntegrity("mix_final_audio.mjs");
 const root=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
+if (args.includes("--chapter-owned")) {
+  const episode=String(value("--episode")).toUpperCase(),input=path.resolve(root,value("--input")),output=path.resolve(root,value("--output")),stageRunId=String(process.env.STAGE_RUN_ID||""),runId=String(process.env.PIPELINE_RUN_ID||"");
+  if(!/^EP\d{3}$/.test(episode)||!value("--input")||!value("--output")||!fs.existsSync(input)||!stageRunId||!/^run-v1-[a-f0-9]{64}$/.test(runId))throw new Error("chapter-owned audio verification requires episode, input/output and current pipeline/stage identities");
+  if(path.relative(root,output).replaceAll("\\","/")!==`videos/${episode}/_tmp_final.mp4`)throw new Error("chapter-owned audio output must target this episode's guarded concat temporary file");
+  const ffprobe=process.env.FFPROBE_PATH||"ffprobe",probe=spawnSync(ffprobe,["-v","error","-show_entries","stream=codec_type,codec_name","-of","json",input],{encoding:"utf8",shell:false,windowsHide:true});
+  if(probe.error||probe.status!==0)throw new Error(`chapter-owned audio continuity probe failed: ${probe.error?.message||probe.stderr||probe.status}`);
+  const streams=JSON.parse(probe.stdout).streams||[];
+  if(!streams.some(row=>row.codec_type==="audio"))throw new Error("chapter-owned audio continuity failed: P11 render contains no audio stream");
+  fs.copyFileSync(input,output);
+  const profile=loadDeliveryProfile(root),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),doc={schemaVersion:2,episode,runId:stageRunId,pipelineRunId:runId,stageRunId,ownership:"P11_CHAPTER_RENDER",deliveryProfile:{id:profile.id,path:profile.path,sha256:profile.sha256},input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),output:path.relative(root,output).replaceAll("\\","/"),outputSha256:sha(output),audioStreams:streams.filter(row=>row.codec_type==="audio").map(row=>({codec:row.codec_name||"unknown"})),continuity:"byte-identical-chapter-owned-audio",cueMixAppliedInP11:true,additionalCueMixApplied:false,verifiedAt:new Date().toISOString()};
+  const attestationFile=path.join(root,"build",`audio_mix_${episode}.json`),temp=`${attestationFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,attestationFile,{removeSourceOnFailure:true});
+  console.log(`CHAPTER-OWNED AUDIO PASS ${episode}: input and output hashes bound; no second cue mix applied`);
+  process.exit(0);
+}
 const deliveryProfile=loadDeliveryProfile(root);
 const adaptiveContract=loadPersistedAdaptiveContract(root);
 const baseVoPolicy=loadVoMasterPolicy(root);

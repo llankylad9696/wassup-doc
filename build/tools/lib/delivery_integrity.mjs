@@ -98,6 +98,32 @@ function validateVisual(root, episode, semanticSha) {
 function validateFinalMediaPass(root,episode,{purgeReceipt=null}={}){
   const media=readJson(root,DELIVERY_FILES.media),final=String(media.final||"").replaceAll("\\","/");
   if(media.episode!==episode||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current final MP4");
+  if(media.audio?.ownership==="P11_CHAPTER_RENDER"){
+    const pointer=currentPipelinePointer(root,episode),mix={path:media.audio.mixAttestation,sha256:media.audio.mixAttestationSha256};
+    assertBinding(root,mix,"chapter-owned audio continuity attestation");
+    const attestation=readJson(root,mix.path);
+    if(!pointer||attestation.schemaVersion!==2||attestation.episode!==episode||attestation.pipelineRunId!==pointer.runId||attestation.runId!==media.runId||attestation.stageRunId!==media.runId||attestation.ownership!=="P11_CHAPTER_RENDER"||attestation.outputSha256!==media.finalSha256||attestation.continuity!=="byte-identical-chapter-owned-audio"||attestation.cueMixAppliedInP11!==true||attestation.additionalCueMixApplied!==false||!Array.isArray(attestation.audioStreams)||!attestation.audioStreams.length)throw new Error("P12 chapter-owned audio continuity evidence is missing, stale, or indicates a second mix");
+    if(media.audio.narrationContinuity!=="byte-identical-concat"||media.audio.p09CueMixing!=="applied-once-in-P11"||!Array.isArray(media.audio.chapterAudio)||!media.audio.chapterAudio.length)throw new Error("P12 audio ownership does not bind P09 cue application and the P11 chapter audio set");
+    const concatPath=media.concatManifest,concatSha=media.concatManifestSha256;
+    assertBinding(root,{path:concatPath,sha256:concatSha},"P12 chapter concat manifest");
+    const concat=readJson(root,concatPath),rows=media.audio.chapterAudio;
+    if(concat.episode!==episode||concat.runId!==media.runId||concat.orderedChapterIds?.length!==rows.length||concat.entries?.length!==rows.length||concat.entries.some((entry,index)=>entry.file!==rows[index].path||entry.sha256!==rows[index].sha256))throw new Error("P12 chapter-owned audio set does not match the frozen P11 concat inputs");
+    const pointerPath=`build/runtime/pipeline/${episode}/runs/${pointer.runId}/finalization/run_media_purge.json`,purgeFile=fullPath(root,pointerPath);
+    const tombstones=fs.existsSync(purgeFile)?(readJson(root,pointerPath).artifacts||[]):[];
+    for(const row of rows){
+      const file=fullPath(root,row.path);
+      if(fs.existsSync(file)){if(sha256File(root,row.path)!==row.sha256)throw new Error(`P12 chapter audio changed after mix: ${row.path}`);}
+      else if(!tombstones.some(item=>item.path===row.path&&item.sha256===row.sha256))throw new Error(`P12 chapter audio is missing without a current P13 tombstone: ${row.path}`);
+    }
+    const profileEntry=loadDeliveryProfile(root),profile={...profileEntry.profile,id:profileEntry.id,sha256:profileEntry.sha256};
+    if(media.deliveryProfile?.id!==profileEntry.id||media.deliveryProfile?.path!==profileEntry.path||media.deliveryProfile?.sha256!==profileEntry.sha256)throw new Error("final_media_pass is not bound to the current approved delivery profile");
+    const qa=media.finalFileQa,metrics=qa?.metrics;
+    if(qa?.schemaVersion!==1||qa.status!=="PASS"||qa.finalSha256!==media.finalSha256||qa.profileSha256!==profileEntry.sha256||metrics?.ok!==true||metrics?.cadence?.constantFrameRate!==true||metrics?.audioMetrics?.clipping!==false||metrics?.textOverflow?.status!=="PASS"||metrics?.textOverflow?.finalSha256!==media.finalSha256||!Array.isArray(metrics.blackRunsSeconds)||!Array.isArray(metrics.freezeRunsSeconds))throw new Error("final-file QA is missing, failed, or stale");
+    if(metrics.blackRunsSeconds.some(value=>Number(value)>profile.quality.maximumBlackRunSeconds+0.001)||metrics.freezeRunsSeconds.some(value=>Number(value)>profile.quality.maximumFreezeRunSeconds+0.001))throw new Error("final-file QA records black frames or freezes beyond profile thresholds");
+    const observedProbe={format:metrics.probe?.format,streams:[metrics.probe?.video,metrics.probe?.audio].filter(Boolean)},profileProbe=inspectProfileProbe(observedProbe,profile);
+    if(!profileProbe.ok)throw new Error(`final-file ffprobe evidence does not meet the current delivery profile: ${profileProbe.issues.join("; ")}`);
+    return {media,final,attestation,mix,music:null,sfx:null,profile:profileEntry,uploadMaster:media.uploadMaster||null,watchthrough:null};
+  }
   const mix={path:media.audio?.mixAttestation,sha256:media.audio?.mixAttestationSha256},music={path:media.audio?.musicManifest,sha256:media.audio?.musicManifestSha256},sfx={path:media.audio?.sfxManifest,sha256:media.audio?.sfxManifestSha256};assertBinding(root,mix,"audio mix attestation");assertBinding(root,music,"music manifest");assertBinding(root,sfx,"SFX manifest");
   const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
   if(attestation.sotManifest){assertBinding(root,{path:attestation.sotManifest,sha256:attestation.sotManifestSha256},"SOT manifest");for(const clip of attestation.sotClips||[])assertBinding(root,{path:clip.path,sha256:clip.sha256},`SOT audio ${clip.id||"unknown"}`);}
@@ -207,11 +233,41 @@ function validatePackagingOutputs(root,episode,finalSha256,meta,media){
 }
 
 function creditsPackHasOverflow(pack){return Number(pack?.inPinnedComment||0)>0;}
+function validateP12DeliveryPackage(root,episode,finalSha256){
+  const pointer=currentPipelinePointer(root,episode);
+  if(!pointer)return null;
+  const relative=`build/runtime/pipeline/${episode}/runs/${pointer.runId}/delivery/package.json`;
+  requireFile(root,relative);
+  const value=readJson(root,relative),roles=["metadata","chapters","thumbnails","standards","semanticQa","visualQa","actualMediaReviews","finalWatchthrough","finalWatchthroughReview","uploadMaster","rightsJson","rightsMarkdown","creditsMarkdown","creditsDocx","pinnedCommentDraft"];
+  if(value.schemaVersion!=="P12DeliveryPackageV1"||value.episodeId!==episode||value.runId!==pointer.runId||value.stageRunId!==value.producerIdentity?.sessionId||value.finalSha256!==finalSha256)throw new Error("P12 delivery package is stale or not bound to the current run and final");
+  for(const role of roles){const item=value.artifacts?.[role];if(!item?.path||!/^[a-f0-9]{64}$/i.test(String(item.sha256||"")))throw new Error(`P12 delivery package lacks current ${role} evidence`);
+    if(role==="uploadMaster"&&!fs.existsSync(fullPath(root,item.path))){
+      const retentionPath=`build/retention/receipts/${episode}.json`,media=readJson(root,DELIVERY_FILES.media);
+      if(!fs.existsSync(fullPath(root,retentionPath))||readJson(root,retentionPath).status!=="PURGED"||media.uploadMaster?.sha256!==item.sha256)throw new Error("P12 upload-master package artifact is missing without current purge evidence");
+    }else assertBinding(root,item,`P12 ${role}`);
+  }
+  const metadata=readJson(root,value.artifacts.metadata.path),chapters=readJson(root,value.artifacts.chapters.path),thumbnail=readJson(root,value.artifacts.thumbnails.path),watchthrough=readJson(root,value.artifacts.finalWatchthrough.path),watchReview=readJson(root,value.artifacts.finalWatchthroughReview.path),semantic=readJson(root,value.artifacts.semanticQa.path),visual=readJson(root,value.artifacts.visualQa.path),actualReviews=readJson(root,value.artifacts.actualMediaReviews.path),media=readJson(root,DELIVERY_FILES.media);
+  if(metadata.status!=="PASS"||metadata.episode!==episode||metadata.pipelineRunId!==pointer.runId||metadata.runId!==value.stageRunId||metadata.stageRunId!==value.stageRunId||metadata.finalSha256!==finalSha256||chapters.runId!==pointer.runId||chapters.episodeId!==episode||thumbnail.runId!==pointer.runId||thumbnail.producerRunId!==value.stageRunId||
+      watchthrough.episode!==episode||watchthrough.status!=="PASS"||watchthrough.runId!==pointer.runId||watchthrough.pipelineRunId!==pointer.runId||!watchthrough.stageRunId||watchthrough.finalSha256!==finalSha256||watchthrough.producerRunId===watchReview.reviewerRunId||
+      semantic.schemaVersion!=="P12SemanticQaV1"||semantic.episode!==episode||semantic.runId!==pointer.runId||semantic.status!=="PASS"||semantic.finalSha256!==finalSha256||
+      semantic.reviewerIdentity?.sessionId===semantic.producerIdentity?.sessionId||visual.schemaVersion!=="P12VisualQaV1"||visual.episode!==episode||visual.runId!==pointer.runId||visual.status!=="PASS"||
+      !Number.isInteger(visual.chapterCount)||visual.chapterCount<1||visual.reviewerIdentity?.sessionId===visual.producerIdentity?.sessionId||media.finalSha256!==finalSha256)throw new Error("P12 delivery package contains stale or dummy producer/reviewer evidence");
+  const reviews=actualReviews.reviews||[];
+  if(actualReviews.schemaVersion!=="P12ActualMediaReviewSetV1"||actualReviews.episodeId!==episode||actualReviews.runId!==pointer.runId||reviews.length!==2||
+      reviews.some(row=>row.episodeId!==episode||row.runId!==pointer.runId||row.verdict!=="PASS"||row.route?.provider!=="agent-space"||row.route?.model!=="gpt-6-luna"||row.route?.reasoningEffort!=="high"||
+        row.reviewerIdentity?.provider!=="agent-space"||row.reviewerIdentity?.model!=="gpt-6-luna"||!row.requestId||!row.responseId||!Array.isArray(row.observedMediaHashes)||!row.observedMediaHashes.length||
+        row.producerIdentity?.sessionId===row.reviewerIdentity?.sessionId||row.producerIdentity?.requestId===row.reviewerIdentity?.requestId)||
+      reviews[0].reviewerIdentity?.sessionId===reviews[1].reviewerIdentity?.sessionId||reviews[0].reviewerIdentity?.requestId===reviews[1].reviewerIdentity?.requestId)throw new Error("P12 actual-media review set is missing, stale, non-independent, or failed");
+  return {path:relative,sha256:sha256File(root,relative),artifacts:value.artifacts};
+}
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode),expectedNext=routed.pipeline?"P13":"S28";if(routed.route.classification!=="fresh-final-pass"||routed.route.next!==expectedNext)throw new Error(`delivery verification requires fresh-final-pass -> ${expectedNext} route`);
-  for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
+  for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.metadata,DELIVERY_FILES.map,...(routed.pipeline?[]:[DELIVERY_FILES.semantic,DELIVERY_FILES.visual])])requireFile(root,f);
   const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
-  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const meta=readJson(root,DELIVERY_FILES.metadata);
+  const p12Package=validateP12DeliveryPackage(root,episode,media.finalSha256);
+  const semantic=p12Package?{pass:readJson(root,p12Package.artifacts.semanticQa.path),passFile:p12Package.artifacts.semanticQa.path,sheetFile:p12Package.artifacts.actualMediaReviews.path}:validateSemantic(root,episode);
+  const visual=p12Package?readJson(root,p12Package.artifacts.visualQa.path):validateVisual(root,episode,sha256File(root,DELIVERY_FILES.semantic));
+  const meta=readJson(root,DELIVERY_FILES.metadata);
   if(meta.episode!==episode||meta.finalSha256!==media.finalSha256||!meta.transcriptSha256||!meta.youtubeSha256||!meta.srtSha256)throw new Error("metadata package is failed, incomplete, or not bound to current final");
   validateRightsPacket(root,episode,meta);
   const packaging=validatePackagingOutputs(root,episode,media.finalSha256,meta,media);
@@ -233,14 +289,15 @@ export function validateDeliveryInputs(root, episode) {
     standardsInputs=Object.fromEntries([youtubeFile,thumbFile,chapterFile,DELIVERY_FILES.metadata].map(file=>[file,sha256File(root,file)]));
     standardsAudit={path:relative,sha256:sha256File(root,relative)};
   }
-  return {routed,media,semantic,visual,meta,final,packaging,standardsAudit,packagingStandards,standardsInputs,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx,uploadMaster:finalMedia.uploadMaster,watchthrough:finalMedia.watchthrough};
+  return {routed,media,semantic,visual,meta,final,packaging,standardsAudit,packagingStandards,standardsInputs,p12Package,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx,uploadMaster:finalMedia.uploadMaster,watchthrough:finalMedia.watchthrough};
 }
 export function validateFinalization(root, episode) {
   const verify=readJson(root,DELIVERY_FILES.verification);if(verify.episode!==episode||verify.status!=="delivery-verified"||!verify.assemblyRunId)throw new Error("delivery verification is not valid for this episode");
   for(const [label,value] of Object.entries({route:verify.route,runSummary:verify.runSummary,runSummaryIdentity:verify.runSummaryIdentity,finalMediaPass:verify.finalMediaPass,semanticQa:verify.semanticQa,semanticReviewSheet:verify.semanticQa?.reviewSheet,visualQa:verify.visualQa,metadata:verify.metadata,standardsAudit:verify.standardsAudit,uploadMaster:verify.uploadMaster,finalWatchthrough:verify.finalWatchthrough?.pass,finalWatchthroughReviewSheet:verify.finalWatchthrough?.reviewSheet,finalWatchthroughReview:verify.finalWatchthrough?.review,final:verify.final,executionMap:verify.executionMap}))if(value)assertBinding(root,value,label);
-  const meta=readJson(root,DELIVERY_FILES.metadata),finalMedia=validateFinalMediaPass(root,episode);
+  const meta=readJson(root,DELIVERY_FILES.metadata),finalMedia=validateFinalMediaPass(root,episode),p12Package=validateP12DeliveryPackage(root,episode,finalMedia.media.finalSha256);
   validateRightsPacket(root,episode,meta);
   validatePackagingOutputs(root,episode,finalMedia.media.finalSha256,meta,finalMedia.media);
+  if(p12Package&&JSON.stringify(verify.packaging?.p12Package)!==JSON.stringify(p12Package))throw new Error("P13 verification does not bind the current P12 producer package");
   if(JSON.stringify(verify.packaging?.bindings)!==JSON.stringify(meta.packaging))throw new Error("S28 verification does not bind the current caption, SEO, thumbnail, chapter, card, end-screen, and rights artifacts");
   return verify;
 }
@@ -249,9 +306,10 @@ export function validateClose(root, episode,{purgeReceipt=null}={}) {
   const retainedPurge=purgeReceipt?validateEpisodeMediaPurgeReceipt({root,episode,completion:complete,receipt:purgeReceipt,deliveryCompleteSha256:sha256File(root,DELIVERY_FILES.complete)}):null;
   const bindings={deliveryVerification:complete.deliveryVerification,route:complete.route,runSummary:complete.runSummary,runSummaryIdentity:complete.runSummaryIdentity,finalMediaPass:complete.finalMediaPass,semanticQa:complete.semanticQa,semanticReviewSheet:complete.semanticQa?.reviewSheet,visualQa:complete.visualQa,metadata:complete.metadata,standardsAudit:complete.standardsAudit,uploadMaster:complete.uploadMaster,finalWatchthrough:complete.finalWatchthrough?.pass,finalWatchthroughReviewSheet:complete.finalWatchthrough?.reviewSheet,finalWatchthroughReview:complete.finalWatchthrough?.review,final:complete.final,executionMap:complete.executionMap};
   for(const [label,value] of Object.entries(bindings))if(value){if(label==="uploadMaster"&&!fs.existsSync(fullPath(root,value.path))&&retainedPurge?.expectedArtifacts?.some(row=>row.path===value.path&&row.sha256===value.sha256))continue;assertBinding(root,value,label);}
-  const meta=readJson(root,DELIVERY_FILES.metadata),finalMedia=validateFinalMediaPass(root,episode,{purgeReceipt:retainedPurge});
+  const meta=readJson(root,DELIVERY_FILES.metadata),finalMedia=validateFinalMediaPass(root,episode,{purgeReceipt:retainedPurge}),p12Package=validateP12DeliveryPackage(root,episode,finalMedia.media.finalSha256);
   validateRightsPacket(root,episode,meta);
   validatePackagingOutputs(root,episode,finalMedia.media.finalSha256,meta,finalMedia.media);
+  if(p12Package&&JSON.stringify(complete.packaging?.p12Package)!==JSON.stringify(p12Package))throw new Error("P13 completion does not retain the current P12 producer package binding");
   const verification=readJson(root,DELIVERY_FILES.verification);
   if(JSON.stringify(complete.packaging)!==JSON.stringify(verification.packaging)||JSON.stringify(complete.packaging?.bindings)!==JSON.stringify(meta.packaging))throw new Error("S30 completion does not retain the current S28 packaging bindings");
   return complete;

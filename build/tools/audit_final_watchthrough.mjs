@@ -13,6 +13,8 @@ verifyGateIntegrity("audit_final_watchthrough.mjs");
 requireStageContext("audit_final_watchthrough.mjs");
 const root = process.cwd(), args = process.argv.slice(2), ep = String(args.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 if (!/^EP\d{3}$/.test(ep)) throw new Error("usage: npm run audit:semantic:final-extract -- EP###");
+const pipelineRunId = String(process.env.PIPELINE_RUN_ID || ""), stageRunId = String(process.env.STAGE_RUN_ID || "");
+if (!/^run-v1-[a-f0-9]{64}$/.test(pipelineRunId) || !stageRunId) throw new Error("final watch-through requires current pipeline and stage-run identities");
 const finalRelative = `videos/${ep}/${ep}_FINAL.mp4`, semanticRelative = `build/semantic_qa/${ep}/review_sheet.json`;
 const storyboardRelative = "build/storyboard/final.json", scriptBeatsRelative = `scripts/${ep}/beats.json`, sheetRelative = finalWatchthroughSheetPath(ep);
 const finalFile = safeProjectFile(root, finalRelative, "assembled final MP4"), sheetFile = safeProjectFile(root, sheetRelative, "final watch-through sheet");
@@ -47,7 +49,7 @@ if (args.includes("--verify")) {
   const reviewRelative = FINAL_WATCHTHROUGH_REVIEW;
   const pass = {
     schemaVersion: 1, episode: ep, status: "PASS", verifiedAt: new Date().toISOString(), final: finalRelative,
-    finalSha256: finalFileSha, producerRunId: validation.producerRunId, reviewerRunId: validation.reviewerRunId,
+    runId: pipelineRunId, pipelineRunId, stageRunId, finalSha256: finalFileSha, producerRunId: validation.producerRunId, reviewerRunId: validation.reviewerRunId,
     reviewSheet: {path: sheetRelative, sha256: sha(sheetFile)}, review: {path: reviewRelative, sha256: sha(reviewFile)}, sampleCount: validation.sampleCount,
     sourceHashes: sheet.sourceHashes,
   };

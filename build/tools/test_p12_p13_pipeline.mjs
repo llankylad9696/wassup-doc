@@ -164,7 +164,8 @@ try {
     gate: {status: "PASS"}, outputs: [{role: "verification", path: verificationPath, sha256: fileSha(verificationPath), payloadSchema: "DeliveryVerificationV3"}]});
 
   const firstPurgePath = chapterManifest.chapters[0].path;
-  write(firstPurgePath, "chapter bytes for resume fixture");
+  assert.equal(fileSha(firstPurgePath), chapterManifest.chapters[0].sha256,
+    "P13 interruption starts only after P12-bound chapter bytes are still intact");
   const candidateMediaPath = `videos/${episode}/_work/${runId}/candidate.mp4`;
   write(candidateMediaPath, "run-owned candidate media");
   const interruptedServices = p13Services(p13Context, {interruptFirstPurge: true});

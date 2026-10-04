@@ -269,7 +269,9 @@ async function main() {
   const manifest = await packageThumbnails({ root, episode, packageData, outputDir, source: valueOf(args, "--background") || null, generateBackground: args.includes("--generate-background") });
   const manifestFile = path.resolve(root, outputDir, "package.json");
   fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
-  fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, createdAt: new Date().toISOString() }, null, 2)}\n`);
+  const stageRunId = String(process.env.STAGE_RUN_ID || ""), pipelineRunId = String(process.env.PIPELINE_RUN_ID || "");
+  if (!stageRunId || !/^run-v1-[a-f0-9]{64}$/.test(pipelineRunId)) throw new Error("thumbnail packaging requires current P12 stage and pipeline identities");
+  fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, runId: pipelineRunId, producerRunId: stageRunId, createdAt: new Date().toISOString() }, null, 2)}\n`);
   console.log(JSON.stringify(manifest, null, 2));
 }
 

@@ -26,6 +26,11 @@ export function verifyDelivery({root = process.cwd(), episode} = {}) {
       chapterCount: checked.packagingStandards.chapterCount, checkedAt: new Date().toISOString()};
     audit.inputHashes = {...(audit.inputHashes || {}), ...checked.standardsInputs};
     atomicJson(root, checked.standardsAudit.path, audit);
+    if (checked.p12Package) {
+      const packageDoc = readJson(root, checked.p12Package.path);
+      packageDoc.artifacts.standards.sha256 = binding(root, checked.standardsAudit.path).sha256;
+      atomicJson(root, checked.p12Package.path, packageDoc);
+    }
     checked = validateDeliveryInputs(root, ep);
   }
   const current = {final: {path: checked.media.final, sha256: checked.media.finalSha256}};
@@ -34,10 +39,14 @@ export function verifyDelivery({root = process.cwd(), episode} = {}) {
     assemblyRunId: checked.routed.identity.assemblyRunId,
     route: binding(root, DELIVERY_FILES.route), runSummary: binding(root, DELIVERY_FILES.summary),
     runSummaryIdentity: binding(root, DELIVERY_FILES.identity), finalMediaPass: binding(root, DELIVERY_FILES.media),
-    semanticQa: {...binding(root, DELIVERY_FILES.semantic), reviewSheet: binding(root, checked.semantic.sheetFile)},
-    visualQa: binding(root, DELIVERY_FILES.visual), metadata: binding(root, DELIVERY_FILES.metadata),
-    packaging: checked.packaging, uploadMaster: binding(root, checked.uploadMaster.path),
-    finalWatchthrough: {pass: binding(root, "build/final_watchthrough_pass.json"), reviewSheet: binding(root, checked.watchthrough.sheetRelative), review: binding(root, "build/final_watchthrough_review.json")},
+    semanticQa: {...binding(root, checked.semantic.passFile || DELIVERY_FILES.semantic), reviewSheet: binding(root, checked.semantic.sheetFile)},
+    visualQa: binding(root, checked.p12Package?.artifacts?.visualQa?.path || DELIVERY_FILES.visual), metadata: binding(root, DELIVERY_FILES.metadata),
+    packaging: {...checked.packaging, ...(checked.p12Package ? {p12Package: checked.p12Package} : {})}, uploadMaster: binding(root, checked.uploadMaster.path),
+    finalWatchthrough: {
+      pass: binding(root, checked.p12Package?.artifacts?.finalWatchthrough?.path || "build/final_watchthrough_pass.json"),
+      reviewSheet: binding(root, checked.p12Package?.artifacts?.finalWatchthroughReviewSheet?.path || checked.watchthrough?.sheetRelative),
+      review: binding(root, checked.p12Package?.artifacts?.finalWatchthroughReview?.path || "build/final_watchthrough_review.json"),
+    },
     ...(checked.standardsAudit ? {standardsAudit: checked.standardsAudit} : {}),
     final: current.final, executionMap: binding(root, DELIVERY_FILES.map),
   };
