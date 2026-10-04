@@ -23,7 +23,7 @@ Inputs (read them directly):
   build/tools/lib/autopilot_supervisor.mjs (P branch of runStageBoundary, claim, persist, recordManifestFailure),
   build/tools/autopilot.mjs, build/tools/p00_*.mjs .. p13_*.mjs, production/EXECUTION_MAP.json, build/schemas/P*.json.
 - REAL channel state, already migrated by the rehearsal (a scratch copy, safe to read):
-  C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.tmp/rehearsal/titanic-works
+  C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.tmp/audit/titanic-works
   especially production/jobs/titanic-works-v1/job.json (+ migrations/, revisions/r1/), production/reservations/EP001,
   production/inbox/titanic-works-v1-hoover-dam.rev-1, build/intake/retained_boundary_EP001.json, build/stage_journal.json,
   build/episode_cursor.json, build/config/channel_profiles.json, build/qualification/treatments/.
