@@ -106,3 +106,13 @@ xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; t
    true-vs-{ok} return mismatch and the missing import.
 4. Qualification evidence (providers, treatments) is produced by tooling, never left as a manual step. Its staleness
    is detected and re-run automatically when the engine changes.
+
+## Update 2026-10-04 19:45 SAST
+- MERGED: W363 (P07-P09 Opus/Astra/Sol), W364 (designed-scene module and fixture), W365A-D (the S-system runtime
+  lessons inventory; 118 facts, 50 gaps fixed; plan/orders/W365/W365.inventory.md).
+- RUNNING: one-time treatment qualification on the main engine checkout: `.tmp/w364_qualify.ps1` (extracted from
+  plan/orders/W364/W364.diagnosis.md). Log: `.tmp/w364_qualify.log`. Run dir: `.tmp/w364-qualification-*`. It does GPU
+  fixture renders, the catalog suite and Gemma/Flash-Lite free review, then publish_treatment_qualification.mjs.
+  When it finishes, commit build/qualification/treatments/ (index plus receipts) and check that all 11 essential IDs
+  are PASS. Then run the fast suite, then step 4 (release with --rehearse).
+- If publication refuses or treatments fail: diagnose (no blind rerenders), fix the renderer, then rerun the script once.
