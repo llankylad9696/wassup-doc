@@ -1,0 +1,629 @@
+diff --git a/build/tools/lib/asset_manifest.mjs b/build/tools/lib/asset_manifest.mjs
+new file mode 100644
+index 0000000..0f503ab
+--- /dev/null
++++ b/build/tools/lib/asset_manifest.mjs
+@@ -0,0 +1,29 @@
++import crypto from "node:crypto";
++import {canonicalJson} from "./provider_contracts.mjs";
++
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const canonicalText=value=>JSON.stringify(canonicalJson(value));
++const text=value=>typeof value==="string"&&value.trim().length>0;
++const lexical=(left,right)=>left<right?-1:left>right?1:0;
++
++export function canonicalAssetManifest(rows){
++  if(!Array.isArray(rows))throw new TypeError("asset manifest rows must be an array");
++  const assetsByKey=new Map();
++  for(const source of rows){
++    if(!source||typeof source!=="object"||Array.isArray(source))throw new TypeError("asset manifest rows must be objects");
++    const candidateId=source.candidateId,contentSha256=source.contentSha256||source.sourceHash,assetKind=source.assetKind||source.kind;
++    if(!text(candidateId)||! /^[a-f0-9]{64}$/i.test(contentSha256||"")||!text(assetKind))throw new TypeError("asset rows require candidateId, contentSha256, and assetKind");
++    const key=canonicalText({candidateId,contentSha256:contentSha256.toLowerCase(),assetKind});
++    const row={...source,candidateId,contentSha256:contentSha256.toLowerCase(),assetKind};
++    delete row.sourceHash;delete row.kind;
++    const prior=assetsByKey.get(key);
++    if(prior){
++      for(const field of ["rightsReceiptHash","rightsReceipt","recipe"]){if(canonicalText(prior[field]??null)!==canonicalText(row[field]??null))throw new TypeError(`duplicate asset ${candidateId} has conflicting ${field}`);}
++      continue;
++    }
++    assetsByKey.set(key,row);
++  }
++  const assets=[...assetsByKey.values()].sort((a,b)=>lexical(a.candidateId,b.candidateId)||lexical(a.contentSha256,b.contentSha256)||lexical(a.assetKind,b.assetKind));
++  const canonical={schemaVersion:"PAssetManifestV1",assets};
++  return {...canonical,manifestHash:hash(canonicalText(canonical))};
++}
+diff --git a/build/tools/lib/p_editorial_adapters.mjs b/build/tools/lib/p_editorial_adapters.mjs
+index 4c95058..264d98f 100644
+--- a/build/tools/lib/p_editorial_adapters.mjs
++++ b/build/tools/lib/p_editorial_adapters.mjs
+@@ -6,13 +6,14 @@ const schema=JSON.parse(await (await import("node:fs/promises")).readFile(new UR
+ 
+ /** Independently review one complete, hash-bound P07 allocation and overlay decision. */
+ export async function adaptS21AllocationReview({context,allocation,overlays,lunaClient}={}){
+-  if(!context?.episode||!context?.runId||allocation?.episodeId!==context.episode||overlays?.episodeId!==context.episode||typeof lunaClient?.call!=="function")throw Object.assign(new Error("P07 review requires current allocation, overlays, and the configured Luna reviewer"),{code:"MISSING_FIELD"});
++  if(!context?.episode||!context?.runId||allocation?.episodeId!==context.episode||overlays?.episodeId!==context.episode||typeof lunaClient?.complete!=="function")throw Object.assign(new Error("P07 review requires current allocation, overlays, and the configured Luna reviewer"),{code:"MISSING_FIELD"});
+   const allocationHash=digest(allocation),overlayHash=digest(overlays),producerRequestId=allocation.opusDecisionReceipt?.requestId;
+   if(!producerRequestId||overlays.opusDecisionReceipt?.provider!=="claude-local"||overlays.opusDecisionReceipt?.model!=="claude-opus-5-5")throw Object.assign(new Error("P07 editorial decisions lack current Opus provenance"),{code:"QA_BLOCK"});
+-  const response=await lunaClient.call("p07-independent-review",{episodeId:context.episode,runId:context.runId,scope:"P07_COMPLETE",allocation,overlays,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot,reviewInstructions:"Independently review the complete allocation and overlays against the supplied evidence, timing, capabilities, rights, tracking, density and cooldown. Return strict JSON with verdict PASS or FAIL, findings, and reviewer identity."});
++  const response=await lunaClient.complete({task:"p07-independent-review",systemText:"Independently review the complete P07 allocation and overlays against the hash-bound evidence provided. Return strict JSON with verdict PASS or FAIL and findings. Do not include or assert reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope:"P07_COMPLETE",allocation,overlays,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:3000});
++  if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P07 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
+   let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P07 independent reviewer returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
+-  const author=decision.authoredBy||decision.reviewerIdentity||{},provider=author.provider||decision.provider,model=author.model||decision.model;
+-  const review={episodeId:context.episode,runId:context.runId,reviewId:`p07-${digest({allocationHash,overlayHash}).slice(0,24)}`,scope:"P07_COMPLETE",producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:producerRequestId,requestId:producerRequestId},reviewerIdentity:{provider,model,sessionId:author.sessionId||decision.sessionId,requestId:author.requestId||decision.requestId},route:{provider,model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${allocationHash}`,overlays:`sha256:${overlayHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:author.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
++  const provider=response.provider,model=response.model;
++  const review={episodeId:context.episode,runId:context.runId,reviewId:`p07-${digest({allocationHash,overlayHash}).slice(0,24)}`,scope:"P07_COMPLETE",producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:producerRequestId,requestId:producerRequestId},reviewerIdentity:{provider,model,sessionId:response.sessionId,requestId:response.requestId},route:{provider,model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${allocationHash}`,overlays:`sha256:${overlayHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+   const errors=validateSchema(review,schema);
+   if(errors.length||provider!=="agent-space"||model!=="gpt-6-luna"||review.reviewerIdentity.sessionId===producerRequestId||review.reviewerIdentity.requestId===producerRequestId)throw Object.assign(new Error(`P07 independent review is invalid: ${errors.join("; ")}`),{code:"QA_BLOCK"});
+   if(review.verdict!=="PASS")throw Object.assign(new Error("P07 independent reviewer rejected the allocation or overlays"),{code:"QA_BLOCK"});
+diff --git a/build/tools/lib/p_route_clients.mjs b/build/tools/lib/p_route_clients.mjs
+index e3cab57..ac63e63 100644
+--- a/build/tools/lib/p_route_clients.mjs
++++ b/build/tools/lib/p_route_clients.mjs
+@@ -7,9 +7,31 @@ function taskSpec(root,name){const routes=JSON.parse(fs.readFileSync(path.join(r
+ export function createPRouteClients({context}={}) {
+   if(!context?.root||!context?.episode||!context?.runId)throw new TypeError("P route clients require an active stage context");
+   const allowed={opus:new Map([["p01-context-adjudicate","high"],["p05-adjudicate","high"],["p07-base-allocation","high"],["p07-overlay-resolution","high"],["p08-gap-resolution","high"],["p09-audio-selection","high"],["p12-creative-acceptance","high"]]),luna:new Map([["p01-context-extract","medium"],["p05-relevance","medium"],["p07-independent-review","high"],["p09-independent-review","high"],["p12-independent-review","high"]])};
+-  const make=(tier,defaultTask)=>({call:async(taskOrInput,input)=>{const task=typeof taskOrInput==="string"?taskOrInput:defaultTask;const body=typeof taskOrInput==="string"?input:taskOrInput;const effort=allowed[tier].get(task);if(!effort)throw new Error(`task ${task} is outside the ${tier} P client scope`);const spec=taskSpec(context.root,task);if(spec.reasoningEffort!==effort)throw new Error(`route effort mismatch for ${task}`);if(tier==="luna"&&spec.provider==="agent-space"&&(spec.model!=="gpt-6-luna"||spec.mayAccept!==false))throw new Error(`unqualified Luna overflow route blocked: ${task}`);const creativeCallBudget=spec.provider==="claude-local"?{maxCalls:20,runId:context.runId,episode:context.episode,taskName:task}:undefined;return runLlmTask(context.root,task,{...body,episode:context.episode,creativeCallBudget,routeProvenance:{requestedProvider:spec.provider,requestedModel:spec.model}});}});
++  const make=(tier,defaultTask)=>{
++    const call=async(taskOrInput,input)=>{const task=typeof taskOrInput==="string"?taskOrInput:defaultTask;const body=typeof taskOrInput==="string"?input:taskOrInput;const effort=allowed[tier].get(task);if(!effort)throw new Error(`task ${task} is outside the ${tier} P client scope`);const spec=taskSpec(context.root,task);if(spec.reasoningEffort!==effort)throw new Error(`route effort mismatch for ${task}`);if(tier==="luna"&&spec.provider==="agent-space"&&(spec.model!=="gpt-6-luna"||spec.mayAccept!==false))throw new Error(`unqualified Luna overflow route blocked: ${task}`);const creativeCallBudget=spec.provider==="claude-local"&&!body?.budgetReservation?{maxCalls:20,runId:context.runId,episode:context.episode,taskName:task}:undefined;return runLlmTask(context.root,task,{...body,episode:context.episode,creativeCallBudget,routeProvenance:{requestedProvider:spec.provider,requestedModel:spec.model}});};
++    return {call,complete:async(request={})=>{
++      if(!request||typeof request!=="object"||typeof request.task!=="string")throw new TypeError("complete request.task is required");
++      const spec=taskSpec(context.root,request.task);
++      const expectedEffort=allowed[tier].get(request.task);
++      if(!expectedEffort)throw new Error(`task ${request.task} is outside the ${tier} P client scope`);
++      if(request.model&&request.model!==spec.model||request.effort&&request.effort!==expectedEffort||request.reasoningEffort&&request.reasoningEffort!==expectedEffort)throw new Error(`complete request route identity differs from configured task ${request.task}`);
++      if(typeof request.systemText!=="string"||!request.systemText.trim()||typeof request.userText!=="string"||!request.userText.trim()||request.jsonMode!==true)throw new TypeError("complete requires stable systemText, bound userText, and structured JSON mode");
++      if(!Number.isInteger(request.requestedOutputTokens)||request.requestedOutputTokens<1||!Number.isInteger(spec.maxTokens)||request.requestedOutputTokens>spec.maxTokens)throw new RangeError(`complete output budget exceeds or omits the configured ceiling for ${request.task}`);
++      const startedAt=new Date().toISOString();
++      const raw=await call(request.task,{systemText:request.systemText,userText:request.userText,jsonMode:request.jsonMode===true,requestedOutputTokens:request.requestedOutputTokens,episode:context.episode,budgetReservation:request.budgetReservation,routeProvenance:{requestedProvider:spec.provider,requestedModel:spec.model}});
++      const completedAt=new Date().toISOString();
++      const authored=raw?.authoredBy||{};
++      const envelope={text:raw?.text,provider:authored.actualResolvedProvider||authored.provider||raw?.provider||null,model:authored.actualResolvedModel||authored.model||raw?.model||null,sessionId:authored.sessionId||raw?.sessionId||null,requestId:authored.requestId||raw?.requestId||null,responseId:raw?.responseId||null,usage:raw?.usage??null,startedAt,completedAt};
++      const transportStatus=raw?.errorClass||raw?.error?raw?.completionStatus||"failed":"complete";
++      if(transportStatus==="complete"){
++        const validTime=value=>typeof value==="string"&&Number.isFinite(Date.parse(value));
++        if(typeof envelope.text!=="string"||typeof envelope.provider!=="string"||!envelope.provider.trim()||typeof envelope.model!=="string"||!envelope.model.trim()||typeof envelope.sessionId!=="string"||!envelope.sessionId.trim()||typeof envelope.requestId!=="string"||!envelope.requestId.trim()||typeof envelope.responseId!=="string"||!envelope.responseId.trim()||!envelope.usage||typeof envelope.usage!=="object"||Array.isArray(envelope.usage)||!validTime(envelope.startedAt)||!validTime(envelope.completedAt))throw Object.assign(new Error(`task ${request.task} returned an incomplete provider envelope`),{code:"PROVIDER_SHAPE_ERROR"});
++      }
++      return {...envelope,transportStatus,...(raw?.errorClass||raw?.error?{errorClass:raw.errorClass||"transport-failure",error:raw.error||null}:{})};
++    }};
++  };
+   const opusClient=make("opus","p01-context-adjudicate");
+   const lunaClient=make("luna","p01-context-extract");
+-  const opusBudget={maxCalls:20,reserve:(task)=>{const spec=taskSpec(context.root,task);if(spec.provider!=="claude-local")throw new Error("paid Opus route blocked");return reserveCreativeCall(context.root,{episode:context.episode,taskName:task,maxCalls:20,provider:spec.provider,model:spec.model,runId:context.runId});}};
++  const opusBudget={maxCalls:20,estimatedUsd:0,reserve:(request)=>{const task=typeof request==="string"?request:request?.task;if(!task)throw new TypeError("reservation requires request.task");const spec=taskSpec(context.root,task);if(spec.provider!=="claude-local")throw new Error("paid Opus route blocked");return reserveCreativeCall(context.root,{episode:context.episode,taskName:task,maxCalls:20,provider:spec.provider,model:spec.model,runId:context.runId});}};
+   return Object.freeze({opusClient,lunaClient,opusBudget});
+ }
+diff --git a/build/tools/p07_allocate.mjs b/build/tools/p07_allocate.mjs
+index cca2d59..c94acd0 100644
+--- a/build/tools/p07_allocate.mjs
++++ b/build/tools/p07_allocate.mjs
+@@ -51,6 +51,31 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
+ }
+ 
+ const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
++const requiresOverlay=op=>op?.overlay===true||["overlay","numeric","map","tracked","tracked-annotation"].some(value=>String(op?.kind||"").toLowerCase().includes(value))||(op?.dataRefs||[]).some(ref=>["coordinates","numeric","numeric-claim","numeric-series","entity"].includes(String(ref.kind||"").toLowerCase()))||(op?.candidateTreatmentIds||[]).some(id=>/(numeric|map|tracked)/i.test(id));
++function buildOverlayOptions({options,requirements,allocation,alignment,inventory}={}){
++  const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
++  const rows=[];
++  for(const op of requirements){
++    const treatmentIds=new Set(op.candidateTreatmentIds||[]);
++    const dedicated=requiresOverlay(op);
++    if(!op.beatId)continue;
++    const optionRows=(options||[]).filter(row=>row.opportunityId===op.opportunityId||row.requirementId===op.opportunityId);
++    for(const row of optionRows){
++      const candidateId=row.candidateId||row.selectedCandidateId;
++      const treatmentId=row.treatmentId;
++      if(!candidateId||!treatmentId||!treatmentIds.has(treatmentId))continue;
++      const opportunityOptions=inventory.usable.find(item=>item.opportunityId===op.opportunityId&&item.candidateId===candidateId)?.treatmentOptions||[];
++      if(!opportunityOptions.includes(treatmentId))continue;
++      const wordIds=op.sourceSpan?.wordIds||op.wordIds||[];if(!wordIds.length||wordIds.some(id=>!words.has(id)))continue;
++      const interval=[...wordIds].map(id=>words.get(id)).sort((a,b)=>a.startMs-b.startMs);
++      const tracked=row.requiresTracking===true||treatmentId==="tracked-annotation"||String(op.kind||"").includes("tracked");
++      const option={optionId:`${op.opportunityId}:${candidateId}:${treatmentId}`,beatId:op.beatId,selectedCandidateId:candidateId,treatmentId,kind:row.kind||op.kind||"overlay",requiresTracking:tracked,startWordId:interval[0].wordId,endWordId:interval.at(-1).wordId,cooldownGroup:row.cooldownGroup||op.cooldownGroup||op.ruleId||op.opportunityId,...(row.entityId||op.entityId?{entityId:row.entityId||op.entityId}:{})};
++      if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
++      if(dedicated||op.kind==="overlay")rows.push(option);
++    }
++  }
++  return rows.sort((a,b)=>a.optionId.localeCompare(b.optionId));
++}
+ export async function produceP07(context){
+   const inv=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
+   const options=readPArtifact({context,stageId:"P06",role:"motion-options",schema:"PipelineArtifactSetV1"}).items;
+@@ -58,19 +83,19 @@ export async function produceP07(context){
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+   const inventory={...inv,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot};
+   const route=context.services?.pRouteClients||createPRouteClients({context});
+-  const overlayOptions=[];
++  const overlayOptions=buildOverlayOptions({options,requirements,alignment,inventory:inv});
+   const checkpointReview=async({scope,payload,inputHash})=>{
+-    const response=await route.lunaClient.call("p07-independent-review",{episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot,reviewInstructions:"Independently inspect only the supplied current P07 substep. Return strict JSON verdict PASS/FAIL and distinct Luna reviewer identity."});
++    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 substep. Return strict JSON verdict PASS or FAIL and findings. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:2000});
++    if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P07 independent substep review transport failed"),{code:"AUTH_UNAVAILABLE"});
+     let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P07 independent substep review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
+-    const author=decision.authoredBy||decision.reviewerIdentity||{};
+-    return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:payload.opusDecisionReceipt.requestId,requestId:payload.opusDecisionReceipt.requestId},reviewerIdentity:{provider:author.provider||decision.provider,model:author.model||decision.model,sessionId:author.sessionId||decision.sessionId,requestId:author.requestId||decision.requestId},route:{provider:author.provider||decision.provider,model:author.model||decision.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:author.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
++    return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:payload.opusDecisionReceipt.requestId,requestId:payload.opusDecisionReceipt.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+   };
+   const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
+   const allocation=stepped.allocation,overlays=stepped.overlays;
+   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
+   const review=await adaptS21AllocationReview({context,allocation,overlays,lunaClient:route.lunaClient});
+-  const covered=row=>allocation.beats.some(beat=>beat.beatId===row.beatId&&beat.opportunityIds.includes(row.opportunityId)&&row.candidateTreatmentIds.includes(beat.treatmentId))||overlays.overlays.some(item=>item.optionId===row.opportunityId&&item.treatmentId&&row.candidateTreatmentIds.includes(item.treatmentId));
+-  const essentialMisses=requirements.filter(row=>row.requiredness==="essential"&&!covered(row));
++  const covered=row=>{const dedicated=requiresOverlay(row);const base=!dedicated&&allocation.beats.some(beat=>beat.beatId===row.beatId&&beat.opportunityIds.includes(row.opportunityId)&&row.candidateTreatmentIds.includes(beat.treatmentId));const overlay=overlays.overlays.some(item=>overlayOptions.some(option=>option.optionId===item.optionId&&option.beatId===row.beatId&&option.treatmentId===item.treatmentId&&row.candidateTreatmentIds.includes(item.treatmentId)));return base||overlay;};
++  const essentialMisses=requirements.filter(row=>(row.requiredness==="essential"||String(row.requiredness||"").toUpperCase()==="MANDATORY"||row.evidenceRequired||row.namedEntityRequired||row.actionRequired)&&!covered(row));
+   if(essentialMisses.length)throw Object.assign(new Error(`P07 essential opportunities are not covered by selected base or overlays: ${essentialMisses.map(row=>row.opportunityId).join(", ")}`),{code:"COVERAGE_BLOCK"});
+   const optional=requirements.filter(row=>row.requiredness==="optional"&&!covered(row)).map(row=>({opportunityId:row.opportunityId,eligibility:"OPTIONAL_OMISSION",reason:"no selected qualified option"}));
+   const tracking=overlays.overlays.filter(row=>row.trackingResult).map(row=>row.trackingResult);
+diff --git a/build/tools/p07_base_allocation.mjs b/build/tools/p07_base_allocation.mjs
+index 1479155..56ab4a8 100644
+--- a/build/tools/p07_base_allocation.mjs
++++ b/build/tools/p07_base_allocation.mjs
+@@ -115,7 +115,7 @@ export function validateStoryboardAllocation(value, context) {
+ 
+ function reservation(budget, estimatedUsd) {
+   if (!isObject(budget)) throw new TypeError("opusBudget is required");
+-  if (!Number.isFinite(estimatedUsd) || estimatedUsd <= 0) throw new TypeError("opusBudget.estimatedUsd must be positive and finite");
++  if (!Number.isFinite(estimatedUsd) || estimatedUsd < 0) throw new TypeError("opusBudget.estimatedUsd must be non-negative and finite");
+   if (typeof budget.reserve === "function") {
+     const result = budget.reserve({task: TASK, provider: PROVIDER, model: MODEL, estimatedUsd});
+     if (!result || result.ok !== true || !text(result.reservationId)) throw Object.assign(new Error("Opus allocation budget is exhausted"), {code: "QUOTA_EXHAUSTED"});
+@@ -166,24 +166,27 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
+   const budgetReceipt = reservation(opusBudget, estimatedUsd);
+   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
+   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+-  const prompt = [
++  const systemText = [
+     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
+     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
+     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
+-    JSON.stringify(compactOptions),
+   ].join("\n");
++  const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:wordAlignment,options:compactOptions});
+   let response;
+   try {
+     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 4000, reasoningEffort: "high"});
++    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:4000,reasoningEffort:"high",budgetReservation:{...budgetReceipt,estimatedUsd}};
++    if(typeof opusClient==="function")request.requestId=requestId;
++    response = await call(request);
+   } catch (error) {
+     throw Object.assign(new Error(`Opus allocation unavailable; P07a paused: ${error.message}`), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+   }
+-  if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation unavailable; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+-  const provider = response?.authoredBy?.provider || response?.provider;
+-  const model = response?.authoredBy?.model || response?.model;
+-  const routeId = response?.routeProvenance?.routeId;
+-  if (provider !== PROVIDER || model !== MODEL || routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("allocation response did not come from the configured production Opus route");
++  if ((response?.transportStatus && response.transportStatus !== "complete") || response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation transport failed; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
++  const provider = response?.provider || response?.authoredBy?.provider;
++  const model = response?.model || response?.authoredBy?.model;
++  if (provider !== PROVIDER || model !== MODEL) throw new TypeError("allocation response did not come from the configured production Opus route");
++  const responseRequestId=response.requestId||response.authoredBy?.requestId;
++  if(!text(responseRequestId))throw new TypeError("allocation response is missing its authentic request identity");
+   let decision;
+   try { decision = parseJson(response); } catch { throw new TypeError("Opus allocation response is not valid JSON"); }
+   if (!Array.isArray(decision?.beats)) throw new TypeError("Opus allocation response has no beats array");
+@@ -197,14 +200,14 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
+       parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => option?.name !== "target"));
+       parameterOptions.push({name: "target", value: selectedOption.subjectBbox});
+     }
+-    const beatReceipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId,
++    const beatReceipt = {provider, model, requestId: responseRequestId,
+       budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(row))};
+     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
+       treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions, opusDecisionReceipt: beatReceipt};
+   });
+   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
+     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
+-    opusDecisionReceipt: {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId,
++    opusDecisionReceipt: {provider, model, requestId: responseRequestId,
+       budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(decision))}};
+   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot});
+   if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);
+diff --git a/build/tools/p07_overlay_resolution.mjs b/build/tools/p07_overlay_resolution.mjs
+index dd1ba8d..36a966a 100644
+--- a/build/tools/p07_overlay_resolution.mjs
++++ b/build/tools/p07_overlay_resolution.mjs
+@@ -200,29 +200,32 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
+   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
+   const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
+-  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionIds: compactOptions.map(row => row.optionId)};
++  const optionSetHash = hashValue(options);
++  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash};
+   const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
+-  const prompt = [
++  const systemText = [
+     "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
+     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
+     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
+-    JSON.stringify(compactOptions),
+   ].join("\n");
++  const userText=JSON.stringify({episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions});
+   let response;
+   try {
+     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 1200, reasoningEffort: "high"});
++    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:1200,reasoningEffort:"high"};
++    if(typeof opusClient==="function")request.requestId=requestId;
++    response = await call(request);
+   } catch {
+     throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+   }
+   if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+-  if (response?.authoredBy?.provider !== PROVIDER || response?.authoredBy?.model !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("overlay decision did not come from the configured production Opus route");
++  if ((response?.provider||response?.authoredBy?.provider) !== PROVIDER || (response?.model||response?.authoredBy?.model) !== MODEL) throw new TypeError("overlay decision did not come from the configured production Opus route");
+   const decision = parseResponse(response);
+   const selectedIds = validateDecision(decision, context.rows);
+   const byId = new Map(prepared.map(row => [row.option.optionId, row]));
+   const selected = selectedIds.map(id => byId.get(id));
+   const selectedRows = selected.map(({option}) => ({wordStartMs: option.wordStartMs, wordEndMs: option.wordEndMs}));
+-  const authoredRequestId = response.authoredBy.requestId || response.requestId || requestId;
++  const authoredRequestId = response.requestId || response.authoredBy?.requestId;
+   if (!text(authoredRequestId)) throw new TypeError("Opus overlay decision is missing its request receipt");
+   const overlays = selected.map(({option, trackingResult}) => buildOverlay(option, trackingResult, selectedRows));
+   const value = {
+diff --git a/build/tools/p08_gap_resolution.mjs b/build/tools/p08_gap_resolution.mjs
+index b591eb5..73d5e57 100644
+--- a/build/tools/p08_gap_resolution.mjs
++++ b/build/tools/p08_gap_resolution.mjs
+@@ -10,6 +10,7 @@ import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+ import {pathToFileURL} from "node:url";
+ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+ import {adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
++import {createPRouteClients} from "./lib/p_route_clients.mjs";
+ 
+ const TASK = "p08-gap-resolution";
+ const PROVIDER = "claude-local";
+@@ -33,7 +34,7 @@ function gapShapeErrors(gap) {
+   const errors = [];
+   if (Object.keys(gap).some(key => !keys.includes(key)) || keys.some(key => !Object.hasOwn(gap, key))) errors.push("gap has missing or additional fields");
+   if (!text(gap.gapId)) errors.push("gapId must be a nonempty string");
+-  if (!isObject(gap.originalRequirement) || !text(gap.originalRequirement.requirementId ?? gap.originalRequirement.id)) errors.push("originalRequirement must be a current typed requirement");
++  if (!isObject(gap.originalRequirement) || !text(gap.originalRequirement.requirementId ?? gap.originalRequirement.opportunityId ?? gap.originalRequirement.id)) errors.push("originalRequirement must be a current typed requirement");
+   if (!Array.isArray(gap.completedVariants) || gap.completedVariants.some(row => !validateQueryVariant(row).ok)) errors.push("completedVariants must contain valid QueryVariantV1 rows");
+   if (!Array.isArray(gap.providersTried) || gap.providersTried.some(id => !text(id)) || new Set(gap.providersTried).size !== gap.providersTried.length) errors.push("providersTried must be unique provider IDs");
+   if (!Array.isArray(gap.rejectionReasons) || gap.rejectionReasons.some(row => !isObject(row) || !text(row.code) || !text(row.reason))) errors.push("rejectionReasons must contain typed codes and reasons");
+@@ -45,7 +46,7 @@ function gapShapeErrors(gap) {
+ function assertCurrentGap(gap, frontier) {
+   const errors = gapShapeErrors(gap);
+   if (errors.length) throw new TypeError(`invalid P08 gap: ${errors.join("; ")}`);
+-  const requirementId = gap.originalRequirement.requirementId ?? gap.originalRequirement.id;
++  const requirementId = gap.originalRequirement.requirementId ?? gap.originalRequirement.opportunityId ?? gap.originalRequirement.id;
+   const current = frontier?.requirements instanceof Map ? frontier.requirements.get(requirementId) : frontier?.requirements?.[requirementId];
+   if (!current || stable(current) !== stable(gap.originalRequirement)) throw Object.assign(new Error(`gap ${gap.gapId} has stale or missing requirement lineage`), {code: "STALE_CHECKPOINT"});
+   for (const variant of gap.completedVariants) {
+@@ -185,29 +186,31 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
+       continue;
+     }
+     const requestId = `p08-${hash({gapId: gap.gapId, variants: completed.map(row => row.canonicalKey), options: discovered}).slice(0, 24)}`;
+-    const prompt = [
++    const systemText = [
+       "Resolve this current visual gap using only the compact enumerated options below.",
+       "Return strict JSON: {candidateId?,fallbackId?,generatedResidualId?,terminalCode}. Never invent evidence, action, entity, candidate, fallback, or residual IDs.",
+       "Choose a candidateId only from provider options; fallbackId only from qualifiedFallbackIds; generatedResidualId only from generatedResidualIds. Use terminalCode NO_COVERAGE when unresolved. Evidence, action, and named-entity requirements cannot use generated residuals.",
+-      JSON.stringify({gapId: gap.gapId, requirement: gap.originalRequirement, options: discovered, qualifiedFallbackIds: policy.qualifiedFallbackIds || [], generatedResidualIds: policy.generatedResidualIds || [], rejectionReasons}),
+     ].join("\n");
++    const userText=JSON.stringify({gapId:gap.gapId,requirement:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:policy.generatedResidualIds||[],rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed});
+     let response;
+     try {
+       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+-      response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: discovered, maxOutputTokens: Number(policy.maxOutputTokens || 3000), reasoningEffort: "high"});
++      response = await call({task:TASK,provider:PROVIDER,model:MODEL,options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}});
+     } catch (error) {
+       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
+       continue;
+     }
+-    if (response?.errorClass || response?.error) {
++    if (response?.errorClass || response?.error || response?.transportStatus&&response.transportStatus!=="complete") {
+       const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();
+       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: code === "QUOTA_EXHAUSTED" ? "QUOTA_EXHAUSTED" : "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
+       continue;
+     }
+-    if ((response?.authoredBy?.provider || response?.provider) !== PROVIDER || (response?.authoredBy?.model || response?.model) !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("P08 decision did not come from the configured production Opus route");
++    if ((response?.provider || response?.authoredBy?.provider) !== PROVIDER || (response?.model || response?.authoredBy?.model) !== MODEL) throw new TypeError("P08 decision did not come from the configured production Opus route");
++    const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
++    if(!text(responseRequestId))throw new TypeError("P08 decision is missing its authentic request identity");
+     const decision = parseJson(response);
+     const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, policy);
+-    const receipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, budgetReservationId, decisionHash: hash(decision)};
++    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId, decisionHash: hash(decision)};
+     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
+   }
+   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
+@@ -219,15 +222,34 @@ export async function produceP08(context){
+   const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
+   const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
+   const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
+-  if(optional.items.length){for(const gap of optional.items){const eligibility=adaptS17ResidualEligibility({context,gap,policy:context.policy});if(!eligibility.eligible)throw Object.assign(new Error(`P08 optional gap lacks an approved terminal decision: ${eligibility.reason}`),{code:"COVERAGE_BLOCK"});}throw Object.assign(new Error("P08 generation-eligible optional gaps still require an enumerated producer and independent review"),{code:"COVERAGE_BLOCK"});}
++  let resolutions=[];
++  if(optional.items.length){
++    const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
++    const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
++    const route=context.services?.pRouteClients||createPRouteClients({context});
++    const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunitySet.items});
++    const frontier=acquisition.frontier;
++    const gaps=optional.items.map(item=>{
++      const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
++      if(!originalRequirement)throw Object.assign(new Error(`P08 optional gap ${item.opportunityId} is absent from current P03 requirements`),{code:"STALE_CHECKPOINT"});
++      const completedIds=new Set(queryLedger.filter(row=>row.requirementId===item.opportunityId&&["completed","complete"].includes(String(row.status||"").toLowerCase())).map(row=>row.queryVariantId));
++      const completedVariants=frontier.queries.filter(row=>row.requirementId===item.opportunityId&&completedIds.has(row.variantId));
++      return {gapId:`gap-${item.opportunityId}`,originalRequirement,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code:"P07_OPTIONAL_OMISSION",reason:item.reason}],protectedContext:originalRequirement.inventoryQuery?.protectedContext,allowableWidening:originalRequirement.allowableWidening||[]};
++    });
++    const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false};
++    const resolved=await resolveGaps({gaps,frontier,opusClient:route.opusClient,policy});
++    if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
++    resolutions=resolved.resolutions;
++    for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
++  }
+   const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+   const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});
+   const cryptoMod=await import("node:crypto");
+-  const terminal=buildTerminalGapLedger([]);
++  const terminal=buildTerminalGapLedger(resolutions.filter(row=>row.terminalCode!=="RESOLVED"));
+   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
+   const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
+-  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:[]},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
++  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+ }
+ export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P08",argv,produce:produceP08});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+diff --git a/build/tools/p09_audio_plan.mjs b/build/tools/p09_audio_plan.mjs
+index d0ab17b..778a369 100644
+--- a/build/tools/p09_audio_plan.mjs
++++ b/build/tools/p09_audio_plan.mjs
+@@ -1,4 +1,5 @@
+ import fs from "node:fs";
++import crypto from "node:crypto";
+ import path from "node:path";
+ import {fileURLToPath,pathToFileURL} from "node:url";
+ import {sha256, canonicalJson} from "./lib/provider_contracts.mjs";
+@@ -60,14 +61,15 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
+       continue;
+     }
+     const rightsCheck = typed.get("rights");
+-    const rightsReceipt = sha(rightsCheck);
++    const rightsReceiptHash = candidate.rightsReceiptHash || result.rightsReceiptHash || rightsCheck.rightsReceiptHash || crypto.createHash("sha256").update(JSON.stringify({rights:candidate.rights,provenance:candidate.provenance})).digest("hex");
++    if(!HASH.test(rightsReceiptHash||"")){exclusions.push({candidateId,reason:"B_LANE_RIGHTS_RECEIPT_MISSING"});continue;}
+     options.push({
+       optionId: `audio-${sha({candidateId, requirementId: result.requirementId}).slice(0, 24)}`,
+       kind,
+       candidateId,
+       requirementId: result.requirementId,
+       sourceHash: candidate.contentHash.toLowerCase(),
+-      rightsReceipt,
++      rightsReceipt:rightsReceiptHash,
+       provenance: {
+         providerId: candidate.providerId,
+         providerRecordId: candidate.providerItemId,
+@@ -109,17 +111,20 @@ function optionRows(audioOptions) {
+   throw new TypeError("audioOptions or audioOptions.options must be an array");
+ }
+ 
+-function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
++function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = [], requirements = null} = {}) {
+   const beats = allocations(allocation), words = alignedWords(wordAlignment);
+   const options = optionRows(audioOptions).filter(row => row?.kind === kind);
++  const planned=requirements||beats.flatMap(beat=>["music","sfx"].map(audioKind=>({kind:audioKind,requirementId:beat.beatId,beatId:beat.beatId})));
+   const cues = [];
+-  for (const beat of beats) {
++  for (const requirement of planned.filter(row=>row.kind===kind)) {
++    const beat=beats.find(row=>row.beatId===requirement.beatId)||beats.find(row=>row.beatId===requirement.requirementId||(row.opportunityIds||[]).includes(requirement.requirementId));
++    if(!beat)throw new TypeError(`audio requirement ${requirement.requirementId} has no allocation beat`);
+     if (!Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs)
+       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} has invalid word timing`);
+-    const matches = options.filter(option => option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
++    const matches = options.filter(option => option.requirementId === requirement.requirementId || option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
+     if (matches.length > 1) throw new TypeError(`allocation beat ${beat.beatId} has ambiguous ${kind} options; final planning requires one selected option per requirement`);
+     const selected = matches[0] || null;
+-    const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === beat.beatId && typeof row.reason === "string" && row.reason.trim());
++    const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === requirement.requirementId && typeof row.reason === "string" && row.reason.trim());
+     if (!selected && !silence) throw new TypeError(`no-option ${kind} silence lacks an approved policy reason for ${beat.beatId}`);
+     const startMs = beat.wordStartMs, endMs = beat.wordEndMs;
+     const wordStartMs = Math.min(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.startMs));
+@@ -127,7 +132,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
+     if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || wordEndMs !== endMs)
+       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} does not match current word alignment`);
+     cues.push({
+-      cueId: `${kind}-${beat.beatId}`,
++      cueId: `${kind}-${requirement.requirementId}`,
+       kind,
+       eventId: beat.beatId,
+       candidateId: selected?.candidateId ?? null,
+@@ -147,20 +152,23 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
+ }
+ 
+ /** Opus selects enumerated options; silence needs an explicit profile policy reason. */
+-export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = []} = {}) {
++export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null} = {}) {
+   if (!isObject(allocation) || !Array.isArray(allocation.beats) || !Array.isArray(options) || !Array.isArray(approvedSilenceReasons))
+     throw new TypeError("allocation, options, and approvedSilenceReasons are required");
+   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+-  const requirements = allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beat})));
+-  const available = requirements.map(item => ({...item, options: options.filter(option => option.kind === item.kind && (option.requirementId === item.requirementId || item.beat.opportunityIds?.includes(option.requirementId)))}));
+-  const requestId = `p09-${sha({allocation: allocation.allocationId, options, approvedSilenceReasons}).slice(0, 24)}`;
+-  const prompt = ["Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs.", JSON.stringify(available.map(row => ({kind: row.kind, requirementId: row.requirementId, options: row.options.map(option => option.optionId)})))].join("\n");
++  const planned = requirements || allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beatId:beat.beatId})));
++  const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId)||(row.opportunityIds||[]).includes(item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
++  const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs. Use null only when the supplied approved silence reasons permit it.";
++  const userText=JSON.stringify({allocation,options,available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
+   const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+-  const response = await call({task: "p09-audio-selection", provider: "claude-local", model: "claude-opus-5-5", requestId, prompt, reasoningEffort: "high", maxOutputTokens: 2000});
+-  const provider = response?.authoredBy?.provider || response?.provider, model = response?.authoredBy?.model || response?.model;
+-  if (provider !== "claude-local" || model !== "claude-opus-5-5" || response?.routeProvenance?.routeId !== "claude-local/claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
++  const request={task:"p09-audio-selection",provider:"claude-local",model:"claude-opus-5-5",systemText,userText,jsonMode:true,requestedOutputTokens:2000,reasoningEffort:"high"};
++  if(typeof opusClient==="function")request.requestId=`p09-${sha({allocation:allocation.allocationId,options,approvedSilenceReasons}).slice(0,24)}`;
++  const response = await call(request);
++  if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("audio selection transport failed"),{code:response?.errorClass||"AUTH_UNAVAILABLE"});
++  const provider = response?.provider||response?.authoredBy?.provider, model = response?.model||response?.authoredBy?.model;
++  if (provider !== "claude-local" || model !== "claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
+   let decision; try { decision = typeof response?.text === "string" ? JSON.parse(response.text) : typeof response === "string" ? JSON.parse(response) : response; } catch { throw new TypeError("audio selection response is not valid JSON"); }
+-  if (!Array.isArray(decision?.selections) || decision.selections.length !== requirements.length) throw new TypeError("audio selection must cover every kind and requirement");
++  if (!Array.isArray(decision?.selections) || decision.selections.length !== available.length) throw new TypeError("audio selection must cover every kind and requirement");
+   const selections = [], selectedOptions = [];
+   for (const row of available) {
+     const picks = decision.selections.filter(item => item?.kind === row.kind && item?.requirementId === row.requirementId);
+@@ -177,12 +185,14 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
+       selections.push({kind: row.kind, requirementId: row.requirementId, candidateId: selected.candidateId, silenceReason: null});
+     }
+   }
+-  const requestReceipt = {provider, model, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, decisionHash: sha(decision)};
++  const authoredRequestId=response?.requestId||response?.authoredBy?.requestId;
++  if(typeof authoredRequestId!=="string"||!authoredRequestId.trim())throw new TypeError("audio selection response is missing its authentic request identity");
++  const requestReceipt = {provider, model, requestId:authoredRequestId, decisionHash: sha(decision)};
+   return {options: selectedOptions, selections, decisionReceipt: requestReceipt};
+ }
+ 
+-function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
+-  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies});
++function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment, silencePolicies = [],requirements=null} = {}) {
++  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies,requirements});
+   return {
+     schemaVersion,
+     planId: `${kind}-plan-${sha({allocation: allocation.allocationId, cues}).slice(0, 24)}`,
+@@ -211,7 +221,7 @@ export function validateAudioCuePlan(value, context = {}) {
+   if (value?.audioOptionsHash !== sha(context.audioOptions)) errors.push("audio options hash is stale");
+   if (value?.alignmentHash !== sha(context.wordAlignment)) errors.push("word alignment hash is stale");
+   try {
+-    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment, silencePolicies: context.silencePolicies || []}) : [];
++    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment, silencePolicies: context.silencePolicies || [],requirements:context.requirements||null}) : [];
+     let priorEnd = -1;
+     for (const cue of value?.cues || []) {
+       if (cue.endSec <= cue.startSec) errors.push(`${cue.cueId} has an invalid duration`);
+@@ -227,28 +237,64 @@ export function validateAudioCuePlan(value, context = {}) {
+ }
+ 
+ const pHash=value=>sha(value);
++export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null}={}){
++  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements});
++  const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio/selection.checkpoint.json");
++  if(fs.existsSync(file)){
++    let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 selection checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
++    if(saved.schemaVersion!==1||saved.inputHash!==inputHash||saved.payloadHash!==pHash(saved.payload))throw Object.assign(new Error("P09 selection checkpoint identity or bytes changed"),{code:"STALE_CHECKPOINT"});
++    const current=new Map(options.map(row=>[row.optionId,row]));
++    if(saved.payload.options.some(row=>!current.has(row.optionId)||pHash(row)!==pHash(current.get(row.optionId)))||saved.payload.selections.some(row=>row.candidateId&&!options.some(option=>option.candidateId===row.candidateId&&option.kind===row.kind&&option.requirementId===row.requirementId)))throw Object.assign(new Error("P09 selection checkpoint names stale audio options"),{code:"STALE_CHECKPOINT"});
++    return {file,inputHash,selection:saved.payload,reused:true};
++  }
++  return {file,inputHash,selection:null,reused:false};
++}
++export function persistAudioSelectionCheckpoint(checkpoint,payload){
++  fs.mkdirSync(path.dirname(checkpoint.file),{recursive:true});const value={schemaVersion:1,inputHash:checkpoint.inputHash,payload,payloadHash:pHash(payload)};
++  const temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,checkpoint.file);
++}
+ export async function produceP09(context){
+   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+   const candidates=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+   const checks=readPArtifact({context,stageId:"P05",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+   const visualRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+-  const requirements=allocation.beats.flatMap(beat=>beat.opportunityIds.flatMap(requirementId=>["music","sfx"].map(kind=>({requirementId,kind,beatId:beat.beatId}))));
++  const route=context.services?.pRouteClients||createPRouteClients({context});
++  const policyRef=context.profile?.audioPolicyRef;
++  if(!policyRef)throw Object.assign(new Error("P09 approved ChannelProfileV2 audioPolicyRef is missing"),{code:"MISSING_FIELD"});
++  const policyPath=typeof policyRef==="string"?policyRef:policyRef.path;
++  const audioPolicyFile=path.resolve(context.root,policyPath||"");
++  if(!policyPath||!audioPolicyFile.startsWith(path.resolve(context.root)+path.sep)||!fs.existsSync(audioPolicyFile))throw Object.assign(new Error("P09 approved audio policy reference is invalid or unavailable"),{code:"MISSING_FIELD"});
++  const audioPolicy=JSON.parse(fs.readFileSync(audioPolicyFile,"utf8"));
++  if(typeof policyRef==="object"&&policyRef.sha256&&crypto.createHash("sha256").update(fs.readFileSync(audioPolicyFile)).digest("hex")!==policyRef.sha256)throw Object.assign(new Error("P09 approved audio policy bytes are stale"),{code:"STALE_CHECKPOINT"});
++  const silencePolicies=[...(audioPolicy.allowedSilenceReasons?.music||[]).map(row=>({...row,kind:"music"})),...(audioPolicy.allowedSilenceReasons?.sfx||[]).map(row=>({...row,kind:"sfx"}))];
++  const requirementMap=new Map();
++  for(const candidate of candidates.filter(row=>["music","sfx"].includes(row.mediaType))){const check=checks.find(row=>row.candidateId===candidate.candidateId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW");if(!check)continue;const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId});}
++  for(const silence of silencePolicies){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
++  for(const beat of allocation.beats){
++    for(const kind of ["music","sfx"]){
++      if([...requirementMap.values()].some(row=>row.kind===kind&&row.beatId===beat.beatId))continue;
++      const id=`${kind}\0${beat.beatId}`;
++      requirementMap.set(id,{kind,requirementId:beat.beatId,beatId:beat.beatId});
++    }
++  }
++  const requirements=[...requirementMap.values()].sort((a,b)=>a.requirementId.localeCompare(b.requirementId)||a.kind.localeCompare(b.kind));
+   const discovered=await adaptS19S20AudioOptions({context,requirements,candidates,checks});
+   const options=discovered.options;
+-  const route=context.services?.pRouteClients||createPRouteClients({context});
+-  const silencePolicies=context.profile?.audioSilencePolicies||[];
+-  const selection=await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies});
++  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements});
++  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements});
++  if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});
+   const materialized=[];
+-  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});materialized.push(resolved.asset);}
+-  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music")});
+-  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx")});
+-  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
++  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});if(resolved.asset.rightsReceiptHash!==option.rightsReceipt)throw Object.assign(new Error(`P09 materialization rights receipt differs from selected B-lane receipt for ${option.optionId}`),{code:"RIGHTS_BLOCK"});materialized.push(resolved.asset);}
++  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music"),requirements});
++  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx"),requirements});
++  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies,requirements});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
+   const routeInfo=selection.decisionReceipt;
+-  const reviewRequest={task:"p09-independent-review",episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selection:selection.selections,music,sfx,reviewScope:"audio-cue-plans",reviewerInstructions:"Independently verify rights, provenance, word timing, intentional silence, and that no cue implies an unsupported event. Return strict JSON with verdict PASS or FAIL and findings."};
+-  const response=await route.lunaClient.call("p09-independent-review",reviewRequest);let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
+-  const reviewer=decision.authoredBy||decision.reviewerIdentity||{};if((reviewer.provider||decision.provider)!=="agent-space"||(reviewer.model||decision.model)!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!reviewer.sessionId||reviewer.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
+-  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:"agent-space",model:"gpt-6-luna",sessionId:reviewer.sessionId,requestId:reviewer.requestId||decision.requestId},route:{provider:"agent-space",model:"gpt-6-luna",reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:reviewer.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
++  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, silence policy, and visible/narrative evidence. Return strict JSON with verdict PASS or FAIL and findings. Do not provide identity, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:2400});
++  if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
++  let decision;try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}
++  if(response.provider!=="agent-space"||response.model!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
++  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:routeInfo.provider,model:routeInfo.model,sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
+   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
+diff --git a/build/tools/test_w358_p07_p10_real.mjs b/build/tools/test_w358_p07_p10_real.mjs
+new file mode 100644
+index 0000000..aee873e
+--- /dev/null
++++ b/build/tools/test_w358_p07_p10_real.mjs
+@@ -0,0 +1,51 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {FIXTURE_RANGE_LABEL,assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {canonicalAssetManifest} from "./lib/asset_manifest.mjs";
++import {audioSelectionCheckpoint,persistAudioSelectionCheckpoint} from "./p09_audio_plan.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++
++const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1),"exercise interrupted P09 selection checkpoint");
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const repeatedAsset={candidateId:"candidate-reused",sourceHash:hash("reused-bytes"),kind:"audio",rightsReceiptHash:hash("rights"),recipe:{providerId:"owned",sourceUrl:null,parametersHash:hash("recipe")}};
++assert.equal(canonicalAssetManifest([repeatedAsset,repeatedAsset]).assets.length,1,"one reused candidate produces one canonical asset row");
++assert.throws(()=>canonicalAssetManifest([repeatedAsset,{...repeatedAsset,rightsReceiptHash:hash("different-rights")}]),/conflicting rightsReceiptHash/);
++assert.throws(()=>canonicalAssetManifest([repeatedAsset,{...repeatedAsset,recipe:{...repeatedAsset.recipe,parametersHash:hash("different-recipe")}}]),/conflicting recipe/);
++const auditRoot="C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.tmp/audit/titanic-works";
++function filesBelow(root){if(!fs.existsSync(root))return [];const out=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())visit(file);else out.push(file);}};visit(root);return out;}
++const files=filesBelow(path.join(auditRoot,"build/runtime/pipeline"));
++const findJson=name=>files.filter(file=>path.basename(file)===name).map(file=>({file,value:JSON.parse(fs.readFileSync(file,"utf8"))}));
++const optionSets=findJson("motion_options.json"),opportunitySets=findJson("opportunities.json"),selectedAssets=findJson("assets.json");
++const runKey=optionSets.map(row=>({row,opportunity:opportunitySets.find(item=>item.value.episodeId===row.value.episodeId&&item.value.runId===row.value.runId)})).find(pair=>pair.opportunity&&pair.row.value.episodeId);
++assert(runKey,"real audit input missing: current P06 motion_options.json and matching P03 opportunities.json are required");
++const episodeId=runKey.row.value.episodeId;
++assert.match(episodeId,/^EP\d{3}$/);
++assert(runKey.row.value.items?.length,"real P06 motion options are empty");
++assert(runKey.opportunity.value.items?.length,"real P03 opportunities are empty");
++const assetArtifact=selectedAssets.find(row=>row.value.episodeId===episodeId&&Array.isArray(row.value.assets)&&row.value.assets.length);
++assert(assetArtifact,"real selected owned/provider materializations are missing");
++const canonical=canonicalAssetManifest(assetArtifact.value.assets.map(row=>({...row,contentSha256:row.sourceHash,assetKind:row.kind})));
++assert.equal(canonical.schemaVersion,"PAssetManifestV1");
++assert.match(canonical.manifestHash,/^[a-f0-9]{64}$/);
++
++const temp=makeTestTempDir("w358-p09-reuse-");
++try{
++  const runId=`run-v1-${hash(fixtureEpisode)}`;
++  const context={root:temp,episode:fixtureEpisode,runId};
++  const allocation={allocationId:`allocation-${fixtureEpisode}`,beats:[{beatId:"beat-a",wordStartMs:0,wordEndMs:100,opportunityIds:["op-a"]}]};
++  const options=[{optionId:"audio-a",kind:"music",candidateId:"candidate-a",requirementId:"op-a",sourceHash:hash("audio"),rightsReceiptHash:hash("rights"),provenance:{providerId:"fixture"}}];
++  const silencePolicies=[{kind:"sfx",requirementId:"beat-a",reason:"policy-qualified silence"}];
++  const first=audioSelectionCheckpoint({context,allocation,options,silencePolicies});
++  assert.equal(first.reused,false);
++  const payload={options,selections:[{kind:"music",requirementId:"beat-a",candidateId:"candidate-a"}],decisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"fixture-request",decisionHash:hash("decision")}};
++  persistAudioSelectionCheckpoint(first,payload);
++  const resumed=audioSelectionCheckpoint({context,allocation,options,silencePolicies});
++  assert.equal(resumed.reused,true,"interrupted P09 first write reuses its exact current selection checkpoint");
++  assert.deepEqual(resumed.selection,payload);
++  assert.throws(()=>audioSelectionCheckpoint({context,allocation,options:[],silencePolicies}),error=>error.code==="STALE_CHECKPOINT");
++}finally{removeTempDirSafe(temp);}
++
++console.log("W358 P07-P10 real-data checks and interrupted P09 checkpoint PASS");
