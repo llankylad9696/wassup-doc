@@ -22,14 +22,14 @@ schematic names that exact change. Do not tidy or "improve" anything else. Follo
 
 ## Failures from the director run (fix these)
 auto_tier_targets: added 0
-[0] node --test build/tools/test_channel_init_portability.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2889.4934 
-[0] node --test build/tools/test_channel_profile_validator.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 88.5033 
-[0] node --test build/tools/test_p00_capability_snapshot.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 71.9867 
-[0] node --test build/tools/test_p_retained_boundary.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 276.8435 
-[0] node --test build/tools/test_narration_alignment.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 103.809 
-[0] node --test build/tools/test_script_package.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 82.9032 
-[0] node --test build/tools/test_p03_requirements.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 292.9018 
-[1] node --test build/tools/test_w358_p00_p03_real.mjs :: Could not find 'build/tools/test_w358_p00_p03_real.mjs' 
+[0] node --test build/tools/test_channel_init_portability.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5314.3299 
+[0] node --test build/tools/test_channel_profile_validator.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 128.1311 
+[0] node --test build/tools/test_p00_capability_snapshot.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 90.4665 
+[0] node --test build/tools/test_p_retained_boundary.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 383.0824 
+[0] node --test build/tools/test_narration_alignment.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 148.0828 
+[0] node --test build/tools/test_script_package.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 101.1148 
+[0] node --test build/tools/test_p03_requirements.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 427.8144 
+[1] node --test build/tools/test_w358_p00_p03_real.mjs ::  ✖ failing tests:  test at build\tools\test_w358_p00_p03_real.mjs:1:1 ✖ build\tools\test_w358_p00_p03_real.mjs (1505.4411ms)   'test failed' 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
