@@ -1,0 +1,254 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W363.astra.md b/plan/orders/W270/SCHEMATICS/W363.astra.md
+new file mode 100644
+index 0000000..30786c5
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W363.astra.md
+@@ -0,0 +1,222 @@
++Files:
++AGENTS.md
++PRODUCTION_MASTER.md
++plan/orders/W270/SCHEMATICS/INDEX.md
++build/config/llm_routing.json
++build/config/rule_registry.json
++build/tools/lib/p_editorial_options.mjs
++build/tools/lib/codex_text_client.mjs
++build/tools/lib/p_editorial_session.mjs
++build/tools/p_editorial_session.mjs
++build/tools/lib/p_route_clients.mjs
++build/tools/lib/llm_client.mjs
++build/tools/lib/agent_space_client.mjs
++build/tools/lib/p_stage_runtime.mjs
++build/tools/lib/p_stage_gates.mjs
++build/tools/lib/p_editorial_adapters.mjs
++build/tools/lib/gate_integrity.mjs
++build/tools/p07_base_allocation.mjs
++build/tools/p07_overlay_resolution.mjs
++build/tools/p07_allocate.mjs
++build/tools/p08_gap_resolution.mjs
++build/tools/p09_audio_plan.mjs
++build/schemas/BeatAllocationV1.schema.json
++build/schemas/OverlayResolutionV1.schema.json
++build/schemas/GapResolutionV1.schema.json
++build/schemas/TerminalGapLedgerV1.schema.json
++build/schemas/PAudioSelectionV1.schema.json
++build/schemas/PIndependentReviewV1.schema.json
++build/schemas/PIndependentReviewSetV1.schema.json
++build/schemas/PipelineArtifactSetV1.schema.json
++build/schemas/PipelinePolicyV1.schema.json
++build/schemas/PipelineStageReceiptV1.schema.json
++build/tools/test_p_editorial_options.mjs
++build/tools/test_codex_text_client.mjs
++build/tools/test_p_editorial_session.mjs
++build/tools/test_p_editorial_provenance.mjs
++build/tools/test_production_model_routes.mjs
++build/tools/test_production_routing.mjs
++build/tools/test_p07_base_allocation.mjs
++build/tools/test_p07_overlay.mjs
++build/tools/test_p08_gap_resolution.mjs
++build/tools/test_audio_plan.mjs
++build/tools/test_agent_space_route.mjs
++build/tools/test_rule_registry.mjs
++
++Acceptance:
++node --test build/tools/test_p_editorial_options.mjs
++node --test build/tools/test_codex_text_client.mjs
++node --test build/tools/test_p_editorial_session.mjs
++node --test build/tools/test_p_editorial_provenance.mjs
++node --test build/tools/test_production_model_routes.mjs
++node --test build/tools/test_production_routing.mjs
++node --test build/tools/test_p07_base_allocation.mjs
++node --test build/tools/test_p07_overlay.mjs
++node --test build/tools/test_p08_gap_resolution.mjs
++node --test build/tools/test_audio_plan.mjs
++node --test build/tools/test_agent_space_route.mjs
++node --test build/tools/test_rule_registry.mjs
++node --test build/tools/test_p_supervisor.mjs
++node --test build/tools/test_w358_p00_p03_real.mjs
++node --test build/tools/test_w358_lifecycle_real.mjs
++node --test build/tools/test_render_graph_compile.mjs
++node --test build/tools/test_p12_p13_pipeline.mjs
++node --test build/tools/test_architecture_regressions.mjs
++node --test build/tools/test_execution_blueprint.mjs
++
++# W363: equal, configured editorial model options
++
++Design baseline: `5545660330a9ad864759c0d5f49b8aa49c6b0d80`. Draft disposition: implement afresh; there is no implementation draft in this checkout. The current user message supersedes the older W363-ORDER.md title and its Opus-first/Agent.Space-only wording. This schematic also supersedes the INDEX.md statements prohibiting Astra/Sol for these four tasks only.
++
++Verbatim user decisions: "p07-p09 should either be opus or astra/sol" and "its not a fallback it is an option, it can either be opus/astra or sol any of them can handle those sections". The ordered options choose the initial model and the next model after typed capacity exhaustion; none is an editorial quality downgrade. Do not call the feature an Opus fallback in config, UI, tests, or new documentation.
++
++This is a design deliverable, not authorization to run providers, resume an episode, spend, release, re-pin gates, commit, or publish. Implementation is confined to the Files block. Do not alter lane dispatch, supervisor worker selection, independent reviewer routes, image routes, account credentials, or account login. All tests use injected transports and fixture roots; no live probes. New test episodes use fixture_episode.mjs. No package scripts or new config files are needed.
++
++## 1. Exact scope and single source of model selection
++
++Add `editorialModelOptions` to build/config/llm_routing.json with exactly this initial value:
++
++```json
++{
++  "id": "p07-p09-editorial-v1",
++  "tasks": ["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"],
++  "models": ["gpt-6-astra", "gpt-6-sol", "claude-opus-5-5"],
++  "reasoningEffort": "high",
++  "transport": "operator-host",
++  "timeoutMs": 900000,
++  "agentSpaceEnabled": false,
++  "onExhausted": "PAUSE_CHECKPOINT"
++}
++```
++
++The operator changes only this group to choose/reorder options. A nonempty, unique subset/permutation of the three exact model IDs is valid; an empty list, duplicates, Luna, aliases, other models, or extra task names fail before dispatch. `reasoningEffort` accepts only medium/high. Commit high, not xhigh/max. No automatic date-triggered reorder on October seventh. `timeoutMs` is a positive integer no greater than 900000 and bounds one logical completion, including all its attempts, not each retry separately.
++
++For precisely the four tasks, replace provider/model/reasoningEffort fields with `editorialOptionsRef:"p07-p09-editorial-v1"`. Retain their existing maxTokens, mayAccept:false, schema/other constraints, and onUnavailable. Do not duplicate a primary model in each task or add fallbackModels. Every other task and the global creativeAuthorRoute/creativeAuthorRouteAllowlist/opusOutageAction remain unchanged. Do not add Astra/Sol to worker_orchestration.json or SUPERVISOR_POLICY.json. The P07/P09 independent reviewers remain their existing Luna routes; P12 acceptance remains Opus. Gemini observation routes remain non-authoritative.
++
++New build/tools/lib/p_editorial_options.mjs exports:
++
++* `P_EDITORIAL_TASKS`: frozen exact task-to-stage map (the first two map to P07, then P08 and P09).
++* `validateEditorialModelOptions(routing) -> {ok,errors}`: validate the group, all four references, effort, ceilings, and prohibit the reference elsewhere. Also reject Astra/Sol in other task routes, global creative allowlists, and fallbackModels. Check exact provider/model pairs, never a prefix exemption such as startsWith('p07').
++* `resolveEditorialOptions({routing,taskName,context}) -> {group,taskSpec,policyHash}`: require task-to-context.stageId equality, current episode/run identity and the frozen P00 group described below. `policyHash` is sha256 of canonical JSON of the group plus the four task specs. Missing/malformed config fails closed.
++* `runEditorialCompletion({context,taskName,input,transports,clock}) -> envelope`: implements sections 2-5. Optional injected transports/clock are test dependencies, not serializable request overrides.
++* `validateEditorialReceipt(receipt,{taskName,policy,requireRouteEvidence}) -> {ok,errors}` and `editorialProducerIdentity(receipt)`: one policy-aware validator/identity projection used by producers, reviews, and gates.
++
++Keep helpers independent of plan/. No imports or subprocess calls into plan/tools/lane.sh. It is a behavior reference, not a production executor.
++
++## 2. Dispatch, accounting, and typed availability
++
++In llm_client.mjs, check for the four exact configured references at the start of runLlmTask, before ordinary resolveTask/provider validation. Delegate those requests via a dynamic import of p_editorial_options.mjs, with a required engine-created `pEditorialContext` (root, episode, runId, stageId, policy, checkpointStore, services). Validate it against the active stage context; arbitrary strings in input.routeProvenance do not grant the exception. All non-option tasks retain the old code path and exact allowlists. Ordinary resolveTask must recognize a group reference for introspection without inventing a static provider/model. `creativeAuthorTaskRoute` must return allowlisted:false for these group references: the generic supervisor creative-author bridge cannot dispatch them outside their P-stage context. Legacy S/worker routes stay unchanged.
++
++In p_route_clients.mjs keep public names `opusClient`, `lunaClient`, and `opusBudget` for caller compatibility. For the four option tasks, both call and complete delegate through the above route, enforce group effort/output ceiling, and forward the whole transport envelope including routeEvidence. Remove only the blanket Astra/Sol prohibition for this exact branch. Other Opus calls retain exact effort checks. The object client exposes `managedEditorialBudget:true` and `editorialPolicyHash` for the option branch; it does not accept a model or provider pinned by the producer. A caller-specified mismatching route is rejected, never silently ignored. Do not relax the existing non-option complete envelope checks.
++
++Each logical call tries configured models in order. In Claude-host mode each Astra/Sol model uses eligible Codex accounts in round-robin order. Try each eligible account at most once for that model; shared account quota exhaustion suppresses that account for subsequent models until eligible, while a genuinely model-scoped rate limit suppresses only that account/model. After its eligible subscription attempts are exhausted, consider the optional Agent.Space transport for that same model if admitted below, then the next configured model. Opus always uses callClaudeLocal from claude_local_client.mjs with its existing lean flags and timeout; never introduce another Claude launcher. Preserve stable system instructions before per-unit JSON.
++
++Only adapter-classified QUOTA_EXHAUSTED or RATE_LIMIT permits progression to another account/model. Normalize `claude-usage-limit`, Codex structured usage/plan-limit errors, Agent.Space 402 (balance exhausted), and 429 to these typed errors; preserve scope, nextEligibleAt, original typed cause, and a sanitized short message. Agent.Space 402 is non-retryable for that transport until new balance evidence, never successful empty text. Add explicit 402 handling to callAgentSpaceText (`code` and `errorClass`: agent-space-quota-exhausted, `normalizedCode`: QUOTA_EXHAUSTED, `retryable`: false), with maxAttempts:1 for this dispatcher. Preserve its existing 429 code agent-space-rate-limit and add normalizedCode:RATE_LIMIT; the options dispatcher consumes the normalized code. Extend classifyLlmError to preserve the new typed 402 code for unrelated callers too. Authentication 401/403, CLI missing, invalid model, permission denial, network/5xx errors, timeout, invalid JSON, truncation, wrong returned model, semantic rejection, and independent review failure do not advance options. Do not copy lane.sh's inclusion of 401 in its quota regex. Normalize these failures to existing AUTH_UNAVAILABLE, TRANSPORT_FAILURE, PROVIDER_SHAPE_ERROR, SCHEMA_MISMATCH, or QA_BLOCK, as appropriate, retaining their typed cause.
++
++Availability records and the logical-call attempt journal live under the current run, atomically via checkpoint/file helpers. Persist an attempted reservation before dispatch and its sanitized result afterward. Known cooldowns are skipped without a request. A crash with an unresolved dispatched attempt is an uncertain completion, not exhaustion; retain it and defer/reconcile, never call another model blindly. A later attempt for the same unit uses the existing journal. In one call there is no loop back to an already tried candidate. When every eligible option is capacity-exhausted, persist status PAUSE_CHECKPOINT, substituteModel:null, attempts and earliest known nextEligibleAt; return/throw QUOTA_EXHAUSTED with action PAUSE_CHECKPOINT so the stage yields DEFERRED without a completion receipt. A success records selectedModel; substituteModel, retained only as compatibility diagnostic, equals that model when it differs from the initial configured option, otherwise null. Do not describe a successful alternative as a paused checkpoint.
++
++Reuse appendSpendLedger/reserveCreativeCall/releaseCreativeCall from llm_client.mjs; the new dispatcher does not create a second spend ledger. Preserve the twenty-call per-task/run bound across all models, accounts and transports (changing model must not reset it). Reserve once per actual dispatch; release only when evidence establishes that the provider did not accept it, using the existing release semantics. Remove premature Opus-only reservations in the production-managed paths of P07/P08; the successful envelope supplies the real budgetReservationId. Legacy injected unit clients retain their existing explicit budget contract. Opus/Codex subscription receipts carry billingClass:subscription, estimatedUsd:0, and actual usage or explicit unavailable usage; this does not claim provider usage was zero. Persist attempt costs even on failures when known. All ledger/error/journal writes use existing secret redaction; never store account home paths, auth contents, environment dumps, or raw stderr.
++
++Agent.Space is disabled in the committed group and is never automatically enabled by presence of an API key. Enabling it additionally requires a current task-route authorization and current balance/zero-incremental-charge admission supplied as `context.services.agentSpaceAdmission({taskName,model,maxTokens,policyHash})`. Return shape: `{authorized,balanceAvailable,incrementalCostUsd,evidenceHash,expiresAt}`. All booleans must be true where applicable, incrementalCostUsd must equal zero under frozen paidApiBudgetUsd:0, expiry must be current, and evidenceHash must be a valid bound hash. Positive balance alone does not override the zero-paid gate; unknown/positive charge is denied before network. Reuse callAgentSpaceText, never create a provider or top-up client. Default absence of admission skips this transport. This preserves an optional admitted transport without assuming today's exhausted balance is usable or labeling paid credit consumption free.
++
++## 3. Codex subscription transport: reuse the existing launcher
++
++New build/tools/lib/codex_text_client.mjs exports `callCodexText({root,model,reasoningEffort,systemText,userText,maxOutputTokens,timeoutMs,account,env,spawnImpl,resolveLauncher})` and `selectCodexAccounts({root,env,clock})`.
++
++Reuse resolveCodexLauncher from build/tools/lib/autopilot_supervisor.mjs, the shell-free stdin invocation pattern in build/tools/autopilot.mjs:createReasoningAdapter, and the account protocol in plan/tools/lane.sh:codex_all_homes/account_marker/run_codex_accounts. Do not call createReasoningAdapter for these completions: its Luna-only production worker restriction remains correct. Do not edit lane.sh to permit general Astra/Sol lanes. This is a narrow engine text adapter around the existing launcher, not a new provider.
++
++Resolve the repo-pinned CLI first from build/runtime/tools/codex-cli/node_modules, using its package bin JavaScript entry with process.execPath on Windows (or a resolved native executable). Then use explicit CODEX_CLI_PATH/resolveCodexLauncher. Never spawn a .cmd with shell:true. Follow the installed package metadata, not a guessed version-dependent native binary path. Missing/unsupported launcher is AUTH_UNAVAILABLE. Tests inject this lookup and child process; no installation or upgrade is part of W363.
++
++Use argv equivalent to `codex exec --json --ephemeral -m <exact-model> -s read-only -c approval_policy="never" -c model_provider="openai" -c model_reasoning_effort="<medium|high>" -c notify=[] -c features.apps=false -c features.browser_use=false -c features.computer_use=false -o <unique-output> -`, passing stable instructions and request JSON via stdin, shell:false and windowsHide:true. Use standard service tier for Astra/Sol, not Luna's priority setting. Disable inherited API-key/provider overrides in the child environment so this cannot become an API-billed request; use only the selected existing ChatGPT login. Do not edit global configs or credentials. The engine owns a unique output path in its run scratch directory; the model has no episode writer role. Do not claim a CLI max-output flag exists: enforce the requested output budget in the prompt plus the existing output-budget/response validation after completion, reject oversized/truncated output, and bound execution with timeout and an 8 MiB captured-output ceiling. CLI-advertised strict output limiting can be used only if proven by the installed CLI; it is not required for correctness of this adapter.
++
++Account A is os.homedir()/.codex; B is os.homedir()/.codex-b. Read the existing .tmp/codex_homes inventory if present, normalize/deduplicate it, and select only these A/B homes; no invented account or login. If inventory is absent, use the existing A/B directories that contain login state, without printing/reading credentials into application data. Set CODEX_HOME only in the child environment, never mutate process.env. A inherits no accidental outer CODEX_HOME override. Store only account IDs codex-a/codex-b in evidence.
++
++Read/increment root/.tmp/codex_rr once per logical call using an exclusive short-lived lock and atomic replace; first call starts A, next B, with the other account next. Read lane-compatible quota marker paths: .tmp/codex_quota_exhausted_until for A and that name plus '.' plus the normalized home with non-alphanumeric characters mapped to '_' for B. New writes use ISO UTC. Missing marker means eligible; malformed marker is an infrastructure error, not proof of exhaustion. Unknown quota reset persists a six-hour conservative cooldown and explicit resetTimeSource:conservative; stated resets preserve source:provider. Production's lock coordinates production callers; existing lane.sh is not lock-aware, so do not claim global race-free fairness with concurrent engineering lanes. That affects start preference only, never receipt identity, eligibility, or permitted scope.
++
++Capture the last assistant text from -o and validate against the final assistant event when both are present; never parse arbitrary stdout/log prose as the answer. Success requires exit zero, terminal successful turn event, nonempty output, no error/failed event, valid JSON, and output ceiling compliance. Exit zero plus a quota/error event or partial output is failure. Parse real session/thread, response/item IDs and usage from JSONL where available. Local request/response correlation IDs may be generated only with explicit identitySource:engine; provider IDs remain separate nullable fields. Do not invent provider IDs or usage.
++
++Receipt model is the exact CLI -m selection and returnedModel is the event's model when supplied. Reject a conflicting returned model; when absent record returnedModel:null and modelEvidence:invocation (not a fabricated model echo). Account plus launcher/provider override proves which subscription transport was selected; model-authored prose never supplies provenance. On timeout terminate/reap only the launched child and its owned descendants, never a broad process-name kill; wait for closure before proceeding or returning. Preserve bounded sanitized error output.
++
++## 4. Direct current Codex session, with an actual handoff
++
++A Node subprocess cannot make the surrounding Codex conversation generate text by setting an environment variable. No current-session engine adapter exists at this baseline. Implement a real request/result bridge, and distinguish it from codex exec in receipts. Do not label a child CLI call as the current session.
++
++Operator-host mode is explicit: P_EDITORIAL_HOST=claude uses the subscription child transport above; P_EDITORIAL_HOST=codex uses only the registered current-session bridge for Astra/Sol. If absent, select codex only when a valid current-session registration exists, otherwise claude. Never infer a Codex host from PRODUCTION_AGENT=codex-supervisor: it is also set by a watcher launched under Claude. Pass this environment through the existing inherited stage environment without changing supervisor routing.
++
++New lib/p_editorial_session.mjs exports `registerEditorialSession`, `requestEditorialSessionCompletion`, and `submitEditorialSessionResult`. The CLI build/tools/p_editorial_session.mjs exposes `register --descriptor <file>`, `pending`, and `submit --request <id> --response <file>`, all with explicit --root/--episode/--run and containment checks. It may write only its bridge records under `build/runtime/pipeline/<episode>/runs/<run>/editorial-session/`. Use the existing run/lease checks; never claim or advance a stage/job from this CLI. Register/pending/submit are internal host integration, not new production stage commands.
++
++Registration descriptor v1: `{schemaVersion:1,host:"codex",sessionId,accountId,model,reasoningEffort,identitySource,expiresAt}`. accountId is codex-a or codex-b; model is exactly Astra or Sol; effort medium/high. The host supplies runtime/session identity, never a model-written JSON assertion. Require nonexpired descriptor bound to this run; store its hash. Unknown account/model/session cannot be represented by a made-up value: return AUTH_UNAVAILABLE until the host provides actual session metadata. An injected `context.services.currentCodexSession.complete` can implement the same contract in-process, with the same validation and journal; the default subprocess path uses the mailbox.
++
++One immutable request packet has requestId (UUID), run/stage/task/unit identities, policyHash, promptHash, requested model/effort/output limit, deadline, registrationHash, and the compact system/user prompt. `pending` returns only current matching requests and their exact prompts. The current Codex host performs that bounded reasoning directly and submits its final text, with actual session/account/model metadata and available usage or `{available:false}`. Submission validates registration, request hash, deadline, model/effort, JSON/text ceiling and run lease. Reject stale, foreign, duplicate-conflicting, late, or mismatched responses. Store immutable accepted response bytes/hash atomically; only the waiting stage's normal producer and gate can turn them into an artifact. Repeated identical submission is idempotent. A response for one request never satisfies another.
++
++Wait for the result only until the remaining logical-call deadline, with cancellation. Pending work must be visible through `pending`; on interruption/restart reuse the same request/response. An absent registration, wrong host model or timeout is AUTH_UNAVAILABLE/TRANSPORT_FAILURE, not capacity exhaustion and not license to spawn a child or silently choose another model. A host-reported typed quota/rate error can advance to the next configured model; if the current session cannot supply that model, leave the new request pending until a matching host session is registered, bounded by its deadline. There is no programmatic promise to switch the current conversation's model. Opus options still use the lean Claude client. No background autonomous sibling session is described as a direct current-session response.
++
++## 5. Frozen policy, per-unit identity and receipts
++
++P00's policy keeps allowedDecisionModels:[claude-opus-5-5,gpt-6-luna] as the baseline and adds optional `editorialModelOptions` holding the validated group and four task specs plus policyHash. PipelinePolicyV1 declares this exact optional object; new P00 always includes it. This is a scoped exception, not a widened global allowlist. Existing frozen policies lacking it retain their original Opus-only meaning and cannot authorize Astra/Sol. Do not hand-migrate or rewrite a completed P00. Normal release/adoption/rebinding is outside this order. llm_routing.json already enters the P00 input hash; retain that binding. Reject any live config/group differing from the frozen policy before dispatch or reuse.
++
++Logical unit identity is SHA256 of canonical `{runId,stageId,taskName,policyHash,systemText,userText,jsonMode,requestedOutputTokens}`. Attempts never overwrite that identity. A successful result's execution hash additionally binds actual provider, transport, selected model, effort, accountId, session/request/response identities, registration hash where applicable, text hash, and schema/adapter version. Cache/checkpoint storage is under this unit and execution hash, not merely task name/initial model. Reuse a completed alternative result only through that unit's successful-result pointer with intact hashes and policy match; never store Sol text as an Astra cache response. A model switch before success creates a new attempt, not a rewritten earlier receipt. A completed result is reused without probing the first model again.
++
++Retain legacy `opusDecisionReceipt` field names to avoid a repository-wide data rename. New production receipts retain existing fields and add `routeEvidence`:
++
++```text
++schemaVersion: PEditorialRouteEvidenceV1
++taskName, stageId, runId, policyHash, logicalUnitId, executionHash
++configuredModels, selectedModel, provider, transport, accountId
++reasoningEffort, returnedModel, modelEvidence, identitySource
++sessionId, requestId, responseId, providerRequestId, providerResponseId
++budgetReservationId, promptHash, responseHash, usage, startedAt, completedAt
++attempts
++```
++
++All listed keys are required. Nullable keys: returnedModel/providerRequestId/providerResponseId (unavailable), accountId for Claude/Agent.Space. Others must be nonempty/valid typed values. provider/model pairs are claude-local/claude-opus-5-5, codex-subscription/gpt-6-astra|gpt-6-sol, and admitted agent-space/gpt-6-astra|gpt-6-sol. transport is claude-code-cli, codex-exec, codex-session, or agent-space-responses with matching pair. Codex accountId is always codex-a|codex-b. reasoningEffort is medium|high. Model evidence is provider-response, invocation, or host-session; identitySource is provider or engine. Use canonical hashes with `sha256:` prefixes here; leave existing decisionHash format and hash algorithm unchanged. executionHash is computed over routeEvidence excluding executionHash itself plus responseHash, not recursively over itself.
++
++Each attempt has `{attemptId,provider,transport,model,accountId,status,code,nextEligibleAt,requestId,responseId,usage,startedAt,completedAt}`; status is completed|exhausted|failed|skipped, code is null or the normalized error, IDs/times may be null only when not dispatched, usage is actual or explicitly unavailable. No prompt/stderr secrets. The outer receipt's provider/model/requestId/budgetReservationId must equal its evidence, selectedModel must be configured, and responseHash binds accepted text. Decision hashes still bind the parsed bounded choice; validation checks both layers. Top-level and per-beat allocation receipts must share the same execution evidence but have their existing distinct decision hashes.
++
++Update inline receipt schemas in BeatAllocationV1 (also covers StoryboardAllocationV1's existing reference), OverlayResolutionV1, GapResolutionV1, TerminalGapLedgerV1, and PAudioSelectionV1. Use schema_check-supported oneOf/if/then and local definitions; do not add unsupported external-ref behavior. Permit the exact existing legacy Opus receipt shape as a separate branch for historical readers/fixtures. New Astra/Sol receipts always require full evidence; new options-policy production also requires full evidence for Opus through the live gate. Legacy branches never allow Astra/Sol. Keep null non-decision receipts valid for paused gaps. Do not weaken additionalProperties:false or content/rights/timing constraints.
++
++PipelineStageReceiptV1 gains optional `modelCalls`, an array of deduplicated `{taskName,logicalUnitId,executionHash,provider,model,transport,accountId,sessionId,requestId,responseId,policyHash}`. New P07-P09 receipts under the options policy require this field (empty only when no author call exists, e.g. P08 with no optional gap). commitPStage/receipt verification in p_stage_runtime derive it from validated output receipts, never a model-authored list, and verify equality against those outputs on reuse. Other stages retain their receipt shape. If output provenance changes, manifest, receipt and all dependent review hashes change normally; never patch an old receipt to pass.
++
++## 6. Exact producer, resume, review and gate changes
++
++P07 base, P07 overlays, P08 choice, and P09 selection stop passing hardcoded provider/model/effort to the production object client; it resolves these from the group. Retain old callable fixture support as an explicit legacy-Opus-only path. Validate the returned receipt against task and frozen policy rather than `provider===claude-local && model===claude-opus-5-5`. Copy model/account/session evidence from the transport envelope, never from its text. Do not alter enumerated choices, output budgets, rights tests, media generation eligibility, or word timing.
++
++P07 base/overlay checkpoints include editorialPolicyHash in input identity when present. Include the full accepted receipt in payloadHash. A resumed overlay may use a different listed model while preserving a valid completed base; each carries its own evidence and independent review. Never re-author the base solely because its model is no longer first or temporarily unavailable. A policy/config change is stale, not a retry. The dispatcher journal caches a completed author call before its review, so a review interruption does not buy another author response. Existing policy-less checkpoint fixtures retain their old input identity.
++
++P08 must persist/reuse each completed gap decision through the logical-unit journal, independently of provider widening checkpoints. Change the blanket catch that currently converts all author failures into PAUSED_OPUS_UNAVAILABLE: capacity exhaustion creates QUOTA_EXHAUSTED with null decision receipt and no selection; authentication/timeout remain typed deferred errors and invalid output remains a typed failure. Never turn these into NO_COVERAGE or a successful terminal ledger. Add PAUSED_EDITORIAL_UNAVAILABLE for new model-neutral diagnostic rows, keeping PAUSED_OPUS_UNAVAILABLE readable for legacy evidence. Update both gap and terminal ledger enums. Transport diagnostics belong to checkpoint state, not model-selected terminal choices. produceP08 must not advance to COMPLETE when any such pause/non-decision is present. Widening limits and protected context do not reset on a model/account change.
++
++P09 logical author result is checkpointed before music/SFX plan/review so interruption reuses the same result. Its selection receipt binds response text/parsed choice; the independent review additionally binds the selection receipt hash as `inputHashes.selection`, alongside music/sfx. This prevents identical cue plans authored by different executions from borrowing an old review.
++
++In p07_allocate and p_editorial_adapters derive producerIdentity using editorialProducerIdentity. Do not equate sessionId to requestId for new receipts; use the real transport session. P07_COMPLETE covers two independently authored results: PIndependentReviewV1 gains optional `producerIdentities` array of `{role,provider,model,sessionId,requestId,accountId,executionHash}` (role allocation|overlays). Keep producerIdentity as the allocation identity for compatibility. New complete P07 reviews require both entries and inputHashes for both complete artifacts. P07_BASE/P07_OVERLAY each bind the corresponding producer and output receipt. The existing reviewer route fields stay Luna/Opus-only; only producer identities gain optional accountId/executionHash. Do not permit Astra/Sol as reviewers. P09 copies the selection producer's actual identity/account/execution hash.
++
++Mirror exactly those producer-identity additions in the embedded PIndependentReviewV1 definitions in PIndependentReviewSetV1.schema.json and PipelineArtifactSetV1.schema.json. Split producer/reviewer identity definitions where needed so adding producer metadata does not broaden reviewer routing. Do not rewrite other embedded artifact schemas. The new provenance test must validate the same review standalone and through both containers, including rejecting an Astra/Sol reviewer in the live gate.
++
++validateP07/validateP08/validateP09 in p_stage_gates independently rerun policy/receipt validation, cross-check review producer identities against actual artifacts, and require reviewer session AND request identities to differ from every producer they review (both base and overlays for P07_COMPLETE). A different account/model alone is not proof of independence. Preserve the existing Luna review allowlist. P12 gates do not change. Existing legacy schema readers remain useful, but cannot approve a new options-policy artifact missing route evidence.
++
++## 7. Rule registry, documentation and integrity
++
++Keep stable rule IDs `p07a-opus-base-signature-allocation` and `p08-gap-resolution-is-bounded-and-opus-owned` for history, replacing their statements/source with the bounded options behavior from this schematic. Add `p07-p09-editorial-model-options` with status enforced, this schematic as source, validator enforcement at validateEditorialModelOptions and validateEditorialReceipt, and tests at test_p_editorial_options.mjs and test_production_model_routes.mjs. This baseline has no standalone global Opus/Luna registry entry; do not invent a claim that one was found or remove unrelated rules. Do not change token-lean-opus or the paid-spend rule.
++
++AGENTS.md: amend only the routing sentence saying Codex subscription is Luna-only to state that engineering/supervisor workers remain Luna-only, with this exact four-task P07-P09 editorial exception using Astra/Sol subscription/session transport. Retain the canonical retired-route notice's line prefix and the other constraints (architecture regression scans it). PRODUCTION_MASTER.md: add the exact scope, configured ordering, typed exhaustion, zero-paid/disabled-Agent.Space default, frozen identity, and direct-session/child distinction. INDEX.md: replace only the P07/P08 Opus-exclusive descriptions and Routing and Gemini/Config keys prohibitions with a W363-scoped exception; all other stage contracts remain. Do not rewrite historical orders or the old handoff.
++
++Register new executable modules/schemas/tests in gate_integrity.mjs exactly once following existing tiers: policy/provenance validation, session submission, and tests HARDCODED; shell-free Codex transport AUTO. There is no new standalone schema file or config in this design. Preserve existing tiers for edited paths. No gate_manifest or gate evidence edits/re-pin. Subsequent release adoption is the operator's separate workflow.
++
++## 8. Required offline regressions (exact changes, not deleted safeguards)
++
++* test_production_model_routes: replace whole-tree Astra/Sol rejection with structural group/reference validation; permit IDs only in the exact group, not global routes, independent reviews, worker policy, supervisor policy, fallbackModels, creative allowlist, or invented task references. Check committed order and per-task refs. Test all three singleton options, reordered lists, all invalid lists/pairs/efforts and foreign-stage contexts. Retain existing unrelated Luna/Opus/OpenCode/effort assertions and negative fixture injections. The presence of an exact options group must not exempt sibling fields from scanning.
++* test_production_routing: replace the test's hand-authored Opus outage/substituteModel:null success expectation with injected calls through the real options dispatcher: Opus-first quota -> Astra succeeds, Astra-first quota -> Sol succeeds, all capacity exhausted -> PAUSE_CHECKPOINT/substituteModel:null/no completion. Keep crash/resume stage-order assertions; update the fixture's blanket no-Astra check to assert only exact P07-P09 author tasks may use it. Preserve no S-stage dispatch and GPU assertions. No mock may manufacture the dispatcher outcome being asserted.
++* test_p07_base_allocation and test_p07_overlay: replace unconditional request-provider/model assertions with a legacy callable case plus a production object-client case resolving configured options. Keep Opus legacy evidence tests. Add real route envelopes for Astra and Sol, changed/tampered model/account/policy/decision hash refusal, mixed base/overlay model success with correct independent provenance, and overlay/review interruption reusing the base without another call. Preserve all existing choice, mandatory signature, tracking, coverage, budget and word timing tests.
++* test_p08_gap_resolution: preserve legacy Opus outage/null-receipt fixture; add configured option progression, all-exhausted pause, non-capacity error propagation, completed-gap reuse, and no renewed widening after model change. Replace the obsolete assertion/comment that there can never be another production option. Keep bounds/rights/evidence rejection assertions.
++* test_audio_plan: replace the unconditional Opus-request tuple with legacy and options-client branches; verify actual selection identity plus selection hash in review, interruption reuse, and invalid producer/reviewer identity failure. Keep every timing/silence/provenance/invented-option test.
++* test_p_editorial_options (new): injected full state machine, cooldown persistence across process-like reopen, account/model attempt bound, non-capacity no-switch matrix, frozen-config mismatch, quota-budget not resetting across options, zero-paid admission, no Agent.Space call by default, and no cache replay under the wrong model. Test through runLlmTask as well as createPRouteClients to prevent a bypass through either entry point.
++* test_codex_text_client (new): verify argv/stdin, pinned launcher preference, paths with spaces/metacharacters, shell:false, timeout/owned-child cleanup, output cap, A/B round robin, distinct child CODEX_HOME without parent env mutation, skipped markers, typed auth versus quota, terminal JSONL requirement, partial output/nonzero exit, wrong model echo, usage-unavailable status, and account provenance. All process responses injected, no subscription calls. Test lane marker-compatible B path explicitly.
++* test_p_editorial_session (new): register/request/pending/submit/consume an actual fixture mailbox; verify no spawn or provider call for direct mode; reject stale run, expired registration, wrong model/account, foreign request, late result, duplicate conflicting result and fabricated missing identity. Interrupt after response persistence and resume without host re-authoring. Test in-process service parity, no registration as typed unavailable, and immutable accepted result.
++* test_p_editorial_provenance (new): schema and live gates for all allowed pairs and every forbidden cross-pair; legacy Opus reader acceptance versus new-policy missing-proof rejection; P00 frozen group/policy hash; stage modelCalls equality; mixed-model P07, P09 selection binding, tampered execution hash, same-session/different-request and same-request/different-session self-review rejection, and unchanged P12 allowlist. Use actual producers/gates with injected transport, not source-text-only checks.
++* test_agent_space_route: add 402 -> typed QUOTA_EXHAUSTED/nonretryable and 429 -> RATE_LIMIT cases without altering existing provider normalization expectations for unrelated calls. Test exhaustion with apparently valid partial text never passes.
++* test_rule_registry: assert the new scoped rule and its executable validators/tests; retain source quote and tier coverage checks. Preserve symbols referenced by old registry entries or update those exact entries with the replacement symbol.
++
++The unchanged tests listed under Acceptance guard other-stage routing, legacy frozen fixtures, render compile compatibility, and P12/P13. In particular test_p_supervisor's rejection of generic Astra/Sol workers, test_architecture_regressions' Luna-only recovery/authority rules, and test_worker_orchestration's authority assertions remain correct and must not be loosened. Tests with legacy Opus fixture receipts need no mass conversion because their legacy-only schema branch remains valid. New options-policy tests must never rely on that branch.
++
++Implementation completion means all listed offline checks pass, with no claim of account/model availability or real-episode proof. Report exact changed files, tests/results, blockers and required release/adoption separately. Do not execute a production canary to prove this design.
++
++W363-SCHEMATICS-COMPLETE: yes
+diff --git a/plan/orders/W363/W363.report.md b/plan/orders/W363/W363.report.md
+new file mode 100644
+index 0000000..aa6a655
+--- /dev/null
++++ b/plan/orders/W363/W363.report.md
+@@ -0,0 +1,20 @@
++# W363 design report
++
++Completed the implementation schematic at [W363.astra.md](../W270/SCHEMATICS/W363.astra.md).
++
++The design makes Astra, Sol and Opus equal configured options for exactly the four P07-P09 authoring tasks, initially ordered Astra, Sol, Opus. It specifies Codex subscription A/B rotation, a direct current-session request/result bridge, typed exhaustion, frozen policy and model/account-bound reuse, receipt and independent-review changes, and an Agent.Space transport disabled by default under zero-paid admission.
++
++Changed files:
++
++- plan/orders/W270/SCHEMATICS/W363.astra.md
++- plan/orders/W363/W363.report.md
++
++Validation: schematic format PASS (43 exact implementation paths; 19 node --test acceptance commands); acceptance targets exist or are explicitly declared new files. Reviewed schema container copies, old-model assertions, launcher and account paths, P00 policy, and P07-P09 receipt/review consumers. git diff --check passed before report creation. Implementation tests were not run: this order authorizes design only. No provider calls, paid spend, production run, gate re-pin, commit, or writes outside this worktree.
++
++Baseline HEAD: 5545660330a9ad864759c0d5f49b8aa49c6b0d80. Effective packet loaded through readControlPacket; runtime HEAD matches. The current user message governs over the older checked-in W363 order. Schematic SHA256: 4d5712fe0273d6ae6a3f039b4e741ac029f04e3f1a0adc1bc925d773b3780d90.
++
++Requested worker: gpt-6-astra; requested effort: lane default (design routes to high in lane.sh). Returned model/effort, request/response IDs and exact token usage: unavailable in this host's exposed telemetry. Protocol: Codex execution host; authority mode: director-dispatched W363 design order. Completion: complete. Design blockers: none.
++
++Implementation qualification still required: mock-based tests do not prove live account/model availability. Current-session mode requires real host registration and a matching model; the schematic explicitly fails closed rather than inventing a session/model identity or labeling a child CLI as direct execution. Existing P00 policies are not silently upgraded. Next permitted action: director review and bounded Luna implementation from this schematic, then offline acceptance; release/adoption remains separate.
++
++W363-SCHEMATICS-COMPLETE: yes
