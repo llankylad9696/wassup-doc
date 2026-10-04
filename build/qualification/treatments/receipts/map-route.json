@@ -1,15 +1,15 @@
 {
   "treatmentId": "map-route",
-  "registryHash": "2949a98f936a488890f12dd9684e09e902127d46292b0f00526890de03a6c013",
-  "engineCommit": "7da78cbba57881d850c870438a7ec819917c3ada",
-  "qualificationInputsHash": "b792cac60cba98f0154d7ff587502b46ae7a317a608a7470b7388d528e25ba42",
+  "registryHash": "c7fd09974fd77e77f4173c0ae495f69d5039ef0d59c47d55c1e806fc2b62ec11",
+  "engineCommit": "aae96a10a2172a4f2f9215dd2b4b7320684647f3",
+  "qualificationInputsHash": "162ebec4fc3ae036a1e1d363a0e958a7d56dec0a904bff59e2b66695362076ab",
   "fixtureId": "treatment-fixture-v5",
-  "inputManifestHash": "5dcb4dd3aea91a780a8b4d178749f84782c7865c2c4503d213744349d1c3c628",
-  "renderHash": "2e5688e83d8450e3ee567adb2787239e8f14676e52c553ae10ae956cc0e4d3b8",
+  "inputManifestHash": "6f15f52f81a58672eacd5f38b047f58ce8c6fce39c936a4fffabaac6cce3e237",
+  "renderHash": "82792c717d838f3200295bd0f8022232882dfd205baa5bd7c681d07c9f8480e2",
   "outputProbe": {
     "passed": true,
     "evidenceRefs": [
-      "dbdf613d6e4c9f06fb6229fc2b7dcf8535eca74713aaa58c9cfd4d9b55bb0b07"
+      "7789aeac39d95e0b809a2f3026878aefa09092f5f33a934f21b3eb7d0b54891d"
     ],
     "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
     "width": 1920,
@@ -22,31 +22,31 @@
   "timingChecks": {
     "passed": true,
     "evidenceRefs": [
-      "bc0cad467e09b845e8b036ec8933011c3b90637d0fc6e503a35c3c840b7c8989"
+      "c38504dc405f0a3ccad3e8d31f3682d1088555491e1407e497def0161b7fdd54"
     ]
   },
   "dataFidelityChecks": {
     "passed": true,
     "evidenceRefs": [
-      "bc0cad467e09b845e8b036ec8933011c3b90637d0fc6e503a35c3c840b7c8989"
+      "c38504dc405f0a3ccad3e8d31f3682d1088555491e1407e497def0161b7fdd54"
     ]
   },
   "visualReview": {
     "passed": true,
     "evidenceRefs": [
-      "98652d04b5ca63c5ff9bf297e21351fb36efab3838708e9be97dce1437b081ba"
+      "5a3346b4cec83ee5c57828928ba4a79ddd4da587e1779ec71cbb4f0ca1eb3805"
     ]
   },
   "performanceMetrics": {
-    "renderWallTimeMs": 68347.3636,
+    "renderWallTimeMs": 54143.062,
     "peakMemoryBytes": 0,
     "evidenceRefs": [
-      "e28c475eeb81e2828a5c3f59adefd258c71c543c35b9fc3573cd8fd6a9323bbb"
+      "d83be4ca4e11fd9ab56b22661d4c3f8ab320f77ed97a9dfa3adc1d837b4a7b9e"
     ]
   },
   "knownLimitations": [
     "Peak-memory telemetry was unavailable in the renderer summary."
   ],
   "verdict": "PASS",
-  "qualifiedAt": "2026-10-03T20:43:34.480Z"
+  "qualifiedAt": "2026-10-04T19:41:33.055Z"
 }

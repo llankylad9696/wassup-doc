@@ -2,19 +2,19 @@
   "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "map-choropleth",
   "family": "map-v1",
-  "registryHash": "2949a98f936a488890f12dd9684e09e902127d46292b0f00526890de03a6c013",
-  "engineCommit": "7da78cbba57881d850c870438a7ec819917c3ada",
+  "registryHash": "c7fd09974fd77e77f4173c0ae495f69d5039ef0d59c47d55c1e806fc2b62ec11",
+  "engineCommit": "aae96a10a2172a4f2f9215dd2b4b7320684647f3",
   "rendererPath": "build/treatments/map-choropleth.mjs",
-  "rendererHash": "f17b27fabf7d7ed83b17b9d58cde4b944bdea2cc542ca585f27ea992ecb532db",
+  "rendererHash": "75bdcfca62de3ec70728a91421823d8c2a06ae786da6fae6a9748e6803a34363",
   "fixtureId": "treatment-fixture-v5",
-  "fixtureHash": "0aec7c5341171d493f473c163591c00256c34140900b9d6254c84adb87b3e4f6",
+  "fixtureHash": "286e4a28e97febb7eb7b6edb0527f04d61a22bc2da08aaf08666aeab8541c5a9",
   "toolHashes": {
-    "renderFixture": "d6b15b4f57cdaab3fdc5d9b2c654d534ca8ee926507670f844f1615bfa28d909",
+    "renderFixture": "634bc71b18dd0fcbc8df327742e3b66db8e59d855d1200cf4682fcb952aeedd5",
     "capabilityRegistry": "4588ea1e567c18304df6ecc07a9ef0e128744ea3b6e7e69ef9e25aea9aebfd02"
   },
   "knownLimitations": [
-    "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING+S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
+    "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING"
   ],
   "verdict": "BLOCKED",
-  "reason": "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING+S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
+  "reason": "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING"
 }
