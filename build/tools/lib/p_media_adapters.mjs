@@ -6,7 +6,8 @@ import {spawnSync} from "node:child_process";
 import {probeMediaTechnical} from "./media_probe.mjs";
 import {searchProviderPage} from "./provider_clients.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
-import {loadProviderContract, contractHash, sha256} from "./provider_contracts.mjs";
+import {loadProviderContract, contractHash, sha256, validateProviderContract} from "./provider_contracts.mjs";
+import {validateQualificationReceipt} from "./provider_qualification_evidence.mjs";
 import {buildQueryVariants} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 
@@ -47,7 +48,17 @@ export function qualifyProviderRoutes({context}={}){
   const receipts=path.join(context.root,"plan/orders/W287/receipts"),mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
   const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
   const eligibleProviderIds=[];
-  for(const providerId of allProviderIds){const contract=contractDoc.providers?.[providerId]?.contract;if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef)continue;const audit=docs?.providers?.[providerId],receiptFile=path.join(receipts,`${providerId}.live.receipt.json`);let receipt=null;try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));}catch{}const recordedAt=Date.parse(receipt?.recordedAt),completeProbe=receipt?.probeType==="live"&&/^[a-f0-9]{64}$/.test(receipt?.requestHash||"")&&/^[a-f0-9]{64}$/.test(receipt?.responseHash||"")&&Array.isArray(receipt?.rightsEvidencePaths)&&receipt.rightsEvidencePaths.length>0&&Array.isArray(receipt?.technicalEvidencePaths)&&receipt.technicalEvidencePaths.length>0;if(audit?.status!=="healthy"||!Array.isArray(audit?.docsUrls)||!audit.docsUrls.some(value=>typeof value==="string"&&value.trim())||!Number.isFinite(Date.parse(audit.verifiedAt))||Date.parse(audit.verifiedAt)>Date.now()||!audit.docsUrls.includes(contract.costPolicy.evidenceRef)||!completeProbe||receipt.verdict!=="PASS"||receipt.providerId!==providerId||receipt.contractHash!==contractHash(contract))continue;eligibleProviderIds.push(providerId);}
+  for(const providerId of allProviderIds){
+    const contract=contractDoc.providers?.[providerId]?.contract;
+    if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||contract.costPolicy?.currency!=="USD"||!contract.costPolicy?.evidenceRef)continue;
+    if(!validateProviderContract(contract).ok)continue;
+    const limitEvidence=contract.queryLimitEvidence,audit=docs?.providers?.[providerId],receiptFile=path.join(receipts,`${providerId}.live.receipt.json`);let receipt=null;try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));}catch{}
+    const sourceMatches=Array.isArray(audit?.sourceHashes)&&audit.sourceHashes.some(row=>row?.url===limitEvidence?.evidenceRef&&row?.sha256===limitEvidence?.sourceSha256&&row?.status==="fetched");
+    const docsCurrent=audit?.status==="healthy"&&Array.isArray(audit.docsUrls)&&audit.docsUrls.includes(contract.costPolicy.evidenceRef)&&audit.docsUrls.includes(limitEvidence?.evidenceRef)&&sourceMatches&&Number.isFinite(Date.parse(audit.verifiedAt))&&Date.parse(audit.verifiedAt)<=Date.now()&&Number.isFinite(Date.parse(limitEvidence?.reviewedAt))&&Date.parse(limitEvidence.reviewedAt)<=Date.now();
+    const receiptValidation=validateQualificationReceipt({receipt,contract});
+    if(!docsCurrent||!receiptValidation.ok||receipt?.probeType!=="live"||receipt?.verdict!=="PASS")continue;
+    eligibleProviderIds.push(providerId);
+  }
   return {allProviderIds,eligibleProviderIds};
 }
 

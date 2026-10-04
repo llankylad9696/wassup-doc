@@ -8,6 +8,7 @@ import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {loadEnv} from "./lib/env.mjs";
 import {searchProviderQualificationProbe} from "./lib/provider_clients.mjs";
 import {withFetchLimit} from "./lib/http.mjs";
+import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RECEIPT_SCHEMA_VERSION = "1.0.0";
@@ -33,7 +34,7 @@ const AUTH = Object.freeze({
   freesound: {key: "FREESOUND_API_KEY", header: "authorization", prefix: "Token "},
   trove: {key: "TROVE_API_KEY", query: "key"},
   "logo-dev": {key: "LOGODEV_SECRET_KEY", header: "authorization", prefix: "Bearer "},
-  brandfetch: {key: "BRANDFETCH_API_KEY", header: "authorization", prefix: "Bearer "},
+  brandfetch: {key: "BRANDFETCH_CLIENT_ID", query: "c"},
   klipy: {key: "KLIPY_API_KEY", query: "key"},
 });
 
@@ -55,9 +56,10 @@ function safeEndpointLabel(endpoint) {
 }
 
 function safePaths(value, prefix = "", depth = 0, output = []) {
-  if (!value || typeof value !== "object" || depth > 3 || output.length >= 128) return output;
+  if (!value || typeof value !== "object" || depth > 12 || output.length >= 128) return output;
   for (const key of Object.keys(value).sort()) {
     if (!/^[A-Za-z0-9_$-]{1,80}$/.test(key)) continue;
+    if (output.length >= 128) break;
     const name = prefix ? `${prefix}.${key}` : key;
     output.push(name);
     if (output.length >= 128) break;
@@ -66,18 +68,10 @@ function safePaths(value, prefix = "", depth = 0, output = []) {
   return output;
 }
 
-function atPath(value, pathValue) {
-  return String(pathValue || "").split(".").filter(Boolean).reduce((current, key) => current?.[key], value);
-}
-
 function contractItemArray(value, contract) {
-  const items = atPath(value, contract?.response?.itemsPath);
+  const pathValue = contract?.qualificationProbe?.options?.evidenceItemsPath || contract?.response?.itemsPath;
+  const items = String(pathValue || "").split(".").reduce((current, key) => current != null && Object.hasOwn(current, key) ? current[key] : undefined, value);
   return Array.isArray(items) ? items : null;
-}
-
-function pathsPresent(items, declaredPaths) {
-  if (!Array.isArray(items) || !Array.isArray(declaredPaths)) return [];
-  return [...new Set(declaredPaths.filter(pathValue => items.some(item => atPath(item, pathValue) != null)))].sort();
 }
 
 function declaredLimits(contract) {
@@ -91,13 +85,18 @@ function declaredLimits(contract) {
   };
 }
 
-function result({providerId, contract, probeType, request, response = null, errorCode = null, errorMessage = null, responseBytes = null, responseHashOverride = null}) {
+function result({providerId, contract, probeType, request, response = null, errorCode = null, errorMessage = null, responseBytes = null, responseHashOverride = null, requestHashOverride = null}) {
   const itemArray = response == null ? null : contractItemArray(response, contract);
   let code = errorCode;
   let message = errorMessage;
   if (!code && !itemArray) {
     code = "PROVIDER_SHAPE_ERROR";
     message = "response did not contain the contract-declared item array";
+  }
+  let evidence = {observedPaths: response == null ? [] : safePaths(response), rightsEvidencePaths: [], technicalEvidencePaths: []};
+  if (!code && response != null) {
+    try { evidence = collectQualificationEvidence({response, contract}); }
+    catch (error) { code = ERROR_CODES.has(error?.code) ? error.code : "PROVIDER_SHAPE_ERROR"; message = error?.message || "provider evidence was invalid"; }
   }
   const responseHash = responseHashOverride || (responseBytes != null
     ? crypto.createHash("sha256").update(responseBytes).digest("hex")
@@ -107,8 +106,13 @@ function result({providerId, contract, probeType, request, response = null, erro
     method: String(request?.method || contract?.request?.method || "GET").toUpperCase(),
     endpointLabel: safeEndpointLabel(request?.endpoint || contract?.request?.endpoint),
     queryParameter: typeof contract?.query?.parameter === "string" ? contract.query.parameter : null,
-    queryValue: "[PROBE QUERY OMITTED]",
-    resultLimit: 1,
+    queryKind: contract?.qualificationProbe?.queryKind || "keyword",
+    query: contract?.qualificationProbe?.query || "",
+    queryOptions: contract?.qualificationProbe?.options || {},
+    resultLimit: contract?.qualificationProbe?.pageSize || 1,
+    maxRequests: contract?.qualificationProbe?.maxRequests || 1,
+    contractHash: contractHash(contract),
+    ...(providerId === "youtube" ? {transport:"yt-dlp-process",executable:path.basename(process.env.YT_DLP_PATH || process.env.YT_DLP_PYTHON || "python"),arguments:[...(process.env.YT_DLP_PATH?[]:["-m","yt_dlp"]),"--skip-download","--no-playlist","--playlist-end","1","--dump-single-json","--no-warnings","--socket-timeout","10","--retries","0",`ytsearch1:${contract.qualificationProbe.query}`]} : {}),
   };
   const receipt = {
     schemaVersion: RECEIPT_SCHEMA_VERSION,
@@ -116,21 +120,21 @@ function result({providerId, contract, probeType, request, response = null, erro
     probeType,
     endpointLabel: safeRequest.endpointLabel,
     contractHash: contractHash(contract),
-    requestHash: sha256(canonical(safeRequest)),
+    requestHash: requestHashOverride || sha256(canonical(safeRequest)),
     responseHash,
-    observedPaths: response == null ? [] : safePaths(response),
+    observedPaths: evidence.observedPaths,
     declaredLimits: declaredLimits(contract),
-    rightsEvidencePaths: pathsPresent(itemArray, contract?.rights?.evidencePaths),
-    technicalEvidencePaths: pathsPresent(itemArray, [
-      ...(contract?.technical?.mimePaths || []), ...(contract?.technical?.bytesPaths || []),
-      ...(contract?.technical?.dimensionPaths || []), ...(contract?.technical?.durationPaths || []),
-      ...(contract?.technical?.codecPaths || []), ...(contract?.technical?.frameRatePaths || []),
-      ...(contract?.technical?.colorSpacePaths || []), ...(contract?.technical?.audioChannelsPaths || []),
-    ]),
+    rightsEvidencePaths: evidence.rightsEvidencePaths,
+    technicalEvidencePaths: evidence.technicalEvidencePaths,
     verdict: code ? (TRANSIENT_ERRORS.has(code) ? "DEFERRED" : "FAIL") : "PASS",
     error: code ? {code, message: String(message || "probe failed").slice(0, 180)} : null,
     recordedAt: new Date().toISOString(),
   };
+  const validation = validateQualificationReceipt({receipt, contract});
+  if (!validation.ok && receipt.verdict === "PASS") {
+    receipt.verdict = "FAIL";
+    receipt.error = {code: "PROVIDER_SHAPE_ERROR", message: "provider qualification evidence failed validation"};
+  }
   return redactPersistedSecrets(receipt, {root: ROOT});
 }
 
@@ -172,7 +176,11 @@ function enabledMediaProviderIds(registry, contracts) {
 function liveRequestError(providerId, contract, env) {
   const endpoint = String(contract?.request?.endpoint || "");
   const method = String(contract?.request?.method || "").toUpperCase();
-  if (method !== "GET" || providerId === "fixture-local" || providerId === "youtube" || providerId === "usgs-3dep") return "CAPABILITY_UNAVAILABLE";
+  const probe = contract?.qualificationProbe;
+  if (!probe || !Array.isArray(probe.allowedEndpoints) || !probe.allowedEndpoints.length || providerId === "fixture-local") return "CAPABILITY_UNAVAILABLE";
+  if (!providerHasReviewedFreeRoute(providerId, contract)) return "CAPABILITY_UNAVAILABLE";
+  if (providerId === "youtube") return null;
+  if (!new Set(["GET", "POST", "HEAD"]).has(method)) return "CAPABILITY_UNAVAILABLE";
   const endpointUrl = endpoint.match(/^https?:\/\/[^\s,]+/i)?.[0];
   if (!endpointUrl) return "CAPABILITY_UNAVAILABLE";
   let url;
@@ -191,28 +199,50 @@ function liveRequestError(providerId, contract, env) {
   return null;
 }
 
-async function readBoundedBody(response) {
+function providerHasReviewedFreeRoute(providerId, contract) {
+  try {
+    const docs = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_docs_audit.json"), "utf8"));
+    const audit = docs.providers?.[providerId], evidence = contract.queryLimitEvidence;
+    return contract.costPolicy?.billingClass === "free" && contract.costPolicy?.incrementalCostUsd === 0
+      && contract.costPolicy?.currency === "USD" && typeof contract.costPolicy?.evidenceRef === "string"
+      && ["healthy", "needs-live-probe"].includes(audit?.status) && Array.isArray(audit.docsUrls)
+      && audit.docsUrls.includes(contract.costPolicy.evidenceRef) && audit.docsUrls.includes(evidence?.evidenceRef)
+      && Array.isArray(audit.sourceHashes)
+      && audit.sourceHashes.some(row => row.url === evidence.evidenceRef && row.sha256 === evidence.sourceSha256 && row.status === "fetched")
+      && audit.sourceHashes.some(row => row.url === contract.costPolicy.evidenceRef && /^[a-f0-9]{64}$/.test(String(row.sha256 || "")) && row.status === "fetched")
+      && Number.isFinite(Date.parse(audit.verifiedAt)) && Date.parse(audit.verifiedAt) <= Date.now()
+      && Number.isFinite(Date.parse(evidence.reviewedAt)) && Date.parse(evidence.reviewedAt) <= Date.now();
+  } catch { return false; }
+}
+
+async function readBoundedBody(response, maxBytes = MAX_RESPONSE_BYTES, idleMs = 3000) {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
-  const timeout = setTimeout(() => { void reader.cancel(); }, 3000);
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; void reader.cancel(); }, idleMs);
   try {
-    while (size < MAX_RESPONSE_BYTES) {
+    while (size <= maxBytes) {
       const {done, value} = await reader.read();
       if (done) break;
-      const remaining = MAX_RESPONSE_BYTES - size;
+      const remaining = maxBytes + 1 - size;
       const chunk = Buffer.from(value).subarray(0, remaining);
       chunks.push(chunk);
       size += chunk.length;
-      if (chunk.length < value.length) {
+      if (size > maxBytes || chunk.length < value.length) {
         await reader.cancel();
         const error = new Error("provider probe response exceeds the bounded hash size");
         error.code = "PROBE_RESPONSE_TOO_LARGE";
         throw error;
       }
     }
-    if (size >= MAX_RESPONSE_BYTES) {
+    if (timedOut) {
+      const error = new Error("provider probe response read timed out");
+      error.code = "PROBE_RESPONSE_TIMEOUT";
+      throw error;
+    }
+    if (size > maxBytes) {
       await reader.cancel();
       const error = new Error("provider probe response exceeds the bounded hash size");
       error.code = "PROBE_RESPONSE_TOO_LARGE";
@@ -224,10 +254,10 @@ async function readBoundedBody(response) {
     timeoutError.code = "PROBE_RESPONSE_TIMEOUT";
     throw timeoutError;
   } finally { clearTimeout(timeout); reader.releaseLock(); }
-  return Buffer.concat(chunks, size);
+  return Buffer.concat(chunks, Math.min(size,maxBytes));
 }
 
-function clampProviderResultLimit(url, options, method) {
+function clampProviderResultLimit(url, options, method, desiredLimit = 1, providerId = "") {
   const actualMethod = String(options.method || "GET").toUpperCase();
   if (actualMethod !== String(method || "GET").toUpperCase()) {
     const error = new Error("provider adapter request method differs from the declared probe contract");
@@ -237,9 +267,9 @@ function clampProviderResultLimit(url, options, method) {
   const parsed = new URL(url);
   const limitNames = new Set(["srlimit", "c", "rows", "page_size", "per_page", "limit", "count", "n", "num", "pagesize", "pageSize"]);
   for (const key of parsed.searchParams.keys()) {
-    if (!limitNames.has(key)) continue;
+    if (!limitNames.has(key) || providerId === "brandfetch" && key === "c") continue;
     const current = Number(parsed.searchParams.get(key));
-    if (Number.isFinite(current) && current > 1) parsed.searchParams.set(key, "1");
+    if (Number.isFinite(current)) parsed.searchParams.set(key, String(Math.max(Number(desiredLimit) || 1, current > desiredLimit ? desiredLimit : current)));
   }
   return {url: parsed.toString(), options: {...options, redirect: "error"}};
 }
@@ -252,44 +282,82 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
   const requestDescriptor = {method: contract.request.method, endpoint: contract.request.endpoint};
   let responseBytes = null;
   let responseStatus = null;
+  const exchanges = [];
+  const probe = contract.qualificationProbe;
+  if (!probe || probe.query.length > (contract.effectiveMaxQueryChars ?? contract.engineSafetyCap)) return result({providerId, contract, probeType: "live", request: requestDescriptor, errorCode: "CAPABILITY_UNAVAILABLE", errorMessage: "qualification query exceeds the effective character limit"});
   try {
     const adapterResult = await withFetchLimit({
-      maxRequests: 1,
-      onRequest: (url, options) => clampProviderResultLimit(url, options, contract.request.method),
+      maxRequests: probe.maxRequests,
+      fetchImpl: async (url, options) => {
+        const response = await globalThis.fetch(url, {...options, redirect:"manual"});
+        if (response.status >= 300 && response.status < 400) {
+          const error = new Error("qualification probe received a redirect outside the bounded request transcript");
+          error.code = "TRANSPORT_FAILURE";
+          error.status = response.status;
+          try { await response.body?.cancel(); } catch { /* Discard redirect body. */ }
+          throw error;
+        }
+        return response;
+      },
+      onRequest: (url, options) => {
+        const bounded = clampProviderResultLimit(url, options, options.method || contract.request.method, probe.pageSize, providerId);
+        const parsed = new URL(bounded.url);
+        const allowed = probe.allowedEndpoints.some(endpoint => { try { const u = new URL(endpoint); return u.origin === parsed.origin && (parsed.pathname === u.pathname || parsed.pathname.startsWith(u.pathname)); } catch { return false; } });
+        if (!allowed) { const error = new Error("qualification probe destination is not allowed by its contract"); error.code = "CAPABILITY_UNAVAILABLE"; throw error; }
+        const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
+        const maxChars=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
+        for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maxChars){const error=new Error("query exceeds the effective character limit");error.code="CAPABILITY_UNAVAILABLE";throw error;}
+        if(typeof bounded.options.body==="string"){try{const body=JSON.parse(bounded.options.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maxChars){const error=new Error("query exceeds the effective character limit");error.code="CAPABILITY_UNAVAILABLE";throw error;}}catch(error){if(error?.code==="CAPABILITY_UNAVAILABLE")throw error;}}
+        const params = Object.fromEntries([...parsed.searchParams.entries()].map(([key, value]) => [/^(?:key|api_key|token|c|client_id)$/i.test(key) ? key : key, /^(?:key|api_key|token|c|client_id)$/i.test(key) ? "[REDACTED]" : value]));
+        let body;
+        if (typeof bounded.options.body === "string") { try { body = JSON.parse(bounded.options.body); } catch { body = "[NON-JSON BODY OMITTED]"; } }
+        const redactBody=(value,key="")=>/^(?:key|api[_-]?key|token|client[_-]?id|secret)$/i.test(key)?"[REDACTED]":Array.isArray(value)?value.map(item=>redactBody(item)):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([name,item])=>[name,redactBody(item,name)])):value;
+        exchanges.push({sequence: exchanges.length + 1, method: String(bounded.options.method || "GET").toUpperCase(), endpoint: `${parsed.origin}${parsed.pathname}`, params, ...(body!==undefined?{body:redactBody(body)}:{})});
+        return bounded;
+      },
       onResponse: async response => {
         responseStatus = response.status;
-        responseBytes = await readBoundedBody(response);
+        responseBytes = await readBoundedBody(response, probe.maxResponseBytes, Math.min(probe.deadlineMs, 10000));
+        if (exchanges.length) exchanges.at(-1).response = {status: response.status, sha256: crypto.createHash("sha256").update(responseBytes).digest("hex")};
       },
-    }, () => searchProviderQualificationProbe({providerId, contract, env, requestDeadlineMs: 6500}));
+    }, () => searchProviderQualificationProbe({providerId, contract, env, requestDeadlineMs: probe.deadlineMs}));
+    const responseHash = exchanges.length === 1 ? exchanges[0].response.sha256 : exchanges.length ? sha256(exchanges.map(row => ({sequence: row.sequence, method: row.method, endpointLabel: safeEndpointLabel(row.endpoint), status: row.response?.status, responseSha256: row.response?.sha256}))) : adapterResult.rawResponseHash || sha256(adapterResult);
+    const requestHash = exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body!==undefined?{body}:{}), contractHash: contractHash(contract)}))) : sha256({providerId,contractHash:contractHash(contract),probe:contract.qualificationProbe,executable:path.basename(process.env.YT_DLP_PATH || process.env.YT_DLP_PYTHON || "python"),arguments:[...(process.env.YT_DLP_PATH?[]:["-m","yt_dlp"]),"--skip-download","--no-playlist","--playlist-end","1","--dump-single-json","--no-warnings","--socket-timeout","10","--retries","0",`ytsearch1:${contract.qualificationProbe.query}`]});
     return result({
       providerId,
       contract,
       probeType: "live",
       request: requestDescriptor,
       response: adapterResult,
-      responseHashOverride: responseBytes == null ? null : crypto.createHash("sha256").update(responseBytes).digest("hex"),
+      responseHashOverride: responseHash,
+      requestHashOverride: requestHash,
     });
   } catch (error) {
     const status = Number(responseStatus || error?.status || 0);
     const explicitCode = String(error?.code || "");
-    const code = status === 401 || status === 403 || explicitCode === "AUTH_UNAVAILABLE" ? "AUTH_UNAVAILABLE"
+    const authRequired = Boolean(AUTH[providerId]);
+    const code = status === 401 || status === 403 && authRequired || explicitCode === "AUTH_UNAVAILABLE" ? "AUTH_UNAVAILABLE"
+      : explicitCode === "YOUTUBE_COOLDOWN" ? "RATE_LIMIT"
       : status === 429 || explicitCode === "RATE_LIMIT" ? "RATE_LIMIT"
-        : ["PROBE_REQUEST_LIMIT_REACHED", "PROBE_RESPONSE_TOO_LARGE", "PROBE_RESPONSE_TIMEOUT", "PROBE_METHOD_MISMATCH"].includes(explicitCode) ? "CAPABILITY_UNAVAILABLE"
-          : ["PROVIDER_SHAPE_ERROR", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(explicitCode) ? explicitCode
-            : status >= 500 || explicitCode === "TRANSPORT_FAILURE" ? "TRANSPORT_FAILURE"
+        : providerId === "youtube" && ["ENOENT", "EPERM", "EACCES"].includes(explicitCode) ? "CAPABILITY_UNAVAILABLE"
+        : ERROR_CODES.has(explicitCode) ? explicitCode
+          : ["PROBE_REQUEST_LIMIT_REACHED", "PROBE_RESPONSE_TOO_LARGE", "PROBE_METHOD_MISMATCH"].includes(explicitCode) ? "CAPABILITY_UNAVAILABLE"
+          : explicitCode === "PROBE_RESPONSE_TIMEOUT" || status === 403 || status >= 500 || explicitCode === "TRANSPORT_FAILURE" ? "TRANSPORT_FAILURE"
               : "PROVIDER_SHAPE_ERROR";
     let observedResponse = null;
     if (responseBytes != null) {
       try { observedResponse = JSON.parse(responseBytes.toString("utf8")); }
       catch { observedResponse = null; }
     }
+    const responseHash = exchanges.length > 1 ? sha256(exchanges.filter(row => row.response).map(row => ({sequence: row.sequence, method: row.method, endpointLabel: safeEndpointLabel(row.endpoint), status: row.response.status, responseSha256: row.response.sha256}))) : responseBytes == null ? null : crypto.createHash("sha256").update(responseBytes).digest("hex");
     return result({
       providerId,
       contract,
       probeType: "live",
       request: requestDescriptor,
       response: observedResponse,
-      responseHashOverride: responseBytes == null ? null : crypto.createHash("sha256").update(responseBytes).digest("hex"),
+      responseHashOverride: responseHash,
+      requestHashOverride: exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body !== undefined ? {body} : {}), contractHash: contractHash(contract)}))) : null,
       errorCode: code,
       errorMessage: safeErrorMessage(code),
     });
@@ -330,11 +398,14 @@ export function writeProviderQualificationReceipt({root = ROOT, receipt} = {}) {
   return file;
 }
 
-async function runLiveMatrix() {
+async function runLiveMatrix(providerFilter = null) {
   const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
   const contracts = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_contracts.json"), "utf8"));
+  const liveProviderIds = enabledMediaProviderIds(registry, contracts).filter(id => id !== "fixture-local");
+  const registered = new Set(liveProviderIds);
+  if (providerFilter && !registered.has(providerFilter)) throw new Error(`--provider must name an enabled registered media provider: ${providerFilter}`);
   const env = {...loadEnv(ROOT), ...process.env};
-  for (const providerId of enabledMediaProviderIds(registry, contracts)) {
+  for (const providerId of liveProviderIds.filter(id => !providerFilter || id === providerFilter)) {
     const contract = contracts.providers[providerId]?.contract;
     const receipt = await runLiveProbe({providerId, contract, env});
     writeProviderQualificationReceipt({root: ROOT, receipt});
@@ -365,10 +436,13 @@ async function runFixtureMatrix() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--live")) {
-    await runLiveMatrix();
+    const providerIndex = process.argv.indexOf("--provider");
+    const providerFilter = providerIndex >= 0 ? process.argv[providerIndex + 1] : null;
+    if (providerIndex >= 0 && (!providerFilter || providerFilter.startsWith("--"))) throw new Error("--provider requires an enabled registered provider ID");
+    await runLiveMatrix(providerFilter);
   } else if (process.argv.includes("--fixtures")) {
     await runFixtureMatrix();
   } else {
-    process.stdout.write("Usage: node build/tools/provider_probe.mjs --fixtures | --live (Director environment only)\n");
+    process.stdout.write("Usage: node build/tools/provider_probe.mjs --fixtures | --live [--provider <registered-id>] (Director environment only)\n");
   }
 }

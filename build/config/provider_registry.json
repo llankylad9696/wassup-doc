@@ -217,7 +217,7 @@
     {
       "id": "noaa-photo",
       "name": "NOAA Photo Library / Ocean Exploration",
-      "host": "www.photolib.noaa.gov",
+      "host": "www.noaa.gov",
       "keys": [],
       "enabled": true,
       "required": true,
@@ -448,11 +448,11 @@
       "name": "Brandfetch",
       "host": "api.brandfetch.io",
       "keys": [
-        "BRANDFETCH_API_KEY"
+        "BRANDFETCH_CLIENT_ID"
       ],
       "enabled": true,
       "required": true,
-      "route": "npm run logos",
+      "route": "Brand Search and Logo API",
       "capabilities": [
         "brand-logo",
         "brand-assets",
@@ -485,7 +485,7 @@
       "keys": [],
       "enabled": true,
       "required": false,
-      "route": "npm run history (youtube-transformative tier)",
+      "route": "yt-dlp metadata-only ytsearch1 qualification; guarded transformative excerpt search",
       "capabilities": [
         "video"
       ],

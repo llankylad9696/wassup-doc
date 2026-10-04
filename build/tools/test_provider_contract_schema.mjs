@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {tmpdir} from "node:os";
 import {buildQueryVariant, contractHash, loadProviderContract, validateProviderContract, validateQueryVariant} from "./lib/provider_contracts.mjs";
 import {searchProvider, supportedProviderIds} from "./lib/provider_clients.mjs";
 import {validate} from "./lib/schema_check.mjs";
@@ -34,15 +35,17 @@ check("contracts cover every executable provider without removing entries", () =
     assert.deepEqual(result.errors, [], `${providerId}: ${result.errors.join("; ")}`);
   }
 });
-check("missing query-limit documentation leaves a route ineligible", () => {
-  const ineligible = Object.values(contracts.providers).map(row => row.contract).filter(contract => contract?.queryLimitApplies);
-  assert.ok(ineligible.length > 0);
-  for (const contract of ineligible) {
-    assert.equal(contract.documentedMaxQueryChars, null, contract.providerId);
-    assert.equal(contract.effectiveMaxQueryChars, null, contract.providerId);
-    assert.ok(["INELIGIBLE", "DISABLED"].includes(contract.routeState), contract.providerId);
-    assert.ok(contract.ineligibleReasons.length, contract.providerId);
-  }
+check("unreviewed remote query limits cannot qualify while reviewed absent limits retain the engine cap", () => {
+  const contract = loadProviderContract(root, "wikimedia");
+  const unreviewed = structuredClone(contract);
+  unreviewed.queryLimitEvidence = {status:"unreviewed", evidenceRef:null, sourceSha256:null, reviewedAt:null, statement:"Docs were not reviewed.", unit:null};
+  unreviewed.documentedMaxQueryChars = null;
+  unreviewed.effectiveMaxQueryChars = null;
+  unreviewed.routeState = "QUALIFIED";
+  assert.equal(validateProviderContract(unreviewed).ok, false);
+  assert.equal(contract.queryLimitEvidence.status, "not-documented");
+  assert.equal(contract.documentedMaxQueryChars, null);
+  assert.equal(contract.effectiveMaxQueryChars, contract.engineSafetyCap);
 });
 check("fixture-local is explicitly local and does not invent a provider query limit", () => {
   const contract = loadProviderContract(root, "fixture-local");
@@ -80,11 +83,16 @@ check("query filters fail closed when a provider has not declared support", () =
   assert.throws(() => buildQueryVariant({contract, query: "fixture search", filters: {unknownFilter: "x"}}), error => error.code === "CAPABILITY_UNAVAILABLE");
 });
 check("documented effective limit is enforced", () => {
-  const contract = loadProviderContract(root, "fixture-local");
+  const contract = loadProviderContract(root, "wikimedia");
   contract.queryLimitApplies = true;
   contract.documentedMaxQueryChars = 8;
   contract.effectiveMaxQueryChars = 8;
+  contract.engineSafetyCap = 8;
+  contract.qualificationProbe.query = "bridge";
+  contract.queryLimitEvidence = {...contract.queryLimitEvidence, status:"documented", statement:"The reviewed source documents an eight-character limit."};
   contract.routeState = "QUALIFIED";
+  contract.costPolicy = {billingClass:"free", incrementalCostUsd:0, currency:"USD", evidenceRef:contract.queryLimitEvidence.evidenceRef};
+  contract.ineligibleReasons = [];
   assert.throws(() => buildQueryVariant({contract, query: "query too long"}), error => error.code === "CAPABILITY_UNAVAILABLE");
 });
 check("malformed route state fails contract validation", () => {
@@ -92,8 +100,22 @@ check("malformed route state fails contract validation", () => {
   contract.routeState = "UNKNOWN";
   assert.equal(validateProviderContract(contract).ok, false);
 });
-await checkAsync("searchProvider blocks an ineligible route before dispatch", async () => {
-  await assert.rejects(() => searchProvider("wikimedia", "documentary search"), error => error.code === "CAPABILITY_UNAVAILABLE");
+await checkAsync("searchProvider blocks an isolated ineligible contract before dispatch", async () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(tmpdir(), "provider-ineligible-"));
+  const configDir = path.join(fixtureRoot, "build", "config");
+  fs.mkdirSync(configDir, {recursive:true});
+  const contractDoc = {schemaVersion:1, engineSafetyCaps:{wikimedia:96}, errorClasses:contracts.errorClasses, providers:{wikimedia:contracts.providers.wikimedia}};
+  const registry = JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8"));
+  fs.writeFileSync(path.join(configDir,"provider_contracts.json"),JSON.stringify(contractDoc));
+  fs.writeFileSync(path.join(configDir,"provider_registry.json"),JSON.stringify(registry));
+  const previous = process.cwd();
+  try {
+    process.chdir(fixtureRoot);
+    await assert.rejects(() => searchProvider("wikimedia", "documentary search"), error => error.code === "CAPABILITY_UNAVAILABLE");
+  } finally {
+    process.chdir(previous);
+    fs.rmSync(fixtureRoot,{recursive:true,force:true});
+  }
 });
 
 if (errors.length) {

@@ -4,7 +4,7 @@ import {renameWithRetry} from "./files.mjs";
 import path from "node:path";
 import os from "node:os";
 import {spawn, spawnSync} from "node:child_process";
-import {asUrl, requestJson, download, withRequestPolicy} from "./http.mjs";
+import {asUrl, requestJson, request as httpRequest, download, withRequestPolicy} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
 import {assessPresenterRisk,checkFaces} from "./face_check.mjs";
@@ -706,23 +706,24 @@ async function pexels(query, {limit, mediaType, env, item, nativeQuery}) {
 }
 
 // Pixabay rejects q values longer than 100 characters.  Authored search evidence remains the
-// original query in candidate/provenance records; only this adapter-bound request is shortened at
-// a word boundary so a long recovery query cannot become a deterministic 400 on every retry.
+// The provider's documentation publishes a 100-character boundary. Protected queries are never
+// shortened to fit; the contract's lower engine cap is checked before this adapter is called.
 export function pixabayRequestQuery(query, maxLength = 100) {
   const normalized = String(query || "").replace(/\s+/g, " ").trim();
-  if (normalized.length <= maxLength) return normalized;
-  const bounded = normalized.slice(0, maxLength + 1).replace(/\s+\S*$/, "").trim();
-  return bounded || normalized.slice(0, maxLength);
+  if (normalized.length > maxLength) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the effective character limit", {length:normalized.length,limit:maxLength});
+  return normalized;
 }
 
 async function pixabay(query, {limit, mediaType, env, nativeQuery}) {
   const key = credential(env, "PIXABAY_API_KEY");
   if (!key) throw new Error("PIXABAY_API_KEY missing");
   const video = mediaType === "video";
+  const requestedLimit=Math.max(1,Math.floor(Number(limit)||1));
+  const pageSize=Math.max(3,Math.min(200,50,requestedLimit));
   const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
     key,
     q:pixabayRequestQuery(nativeQuery?.params?.q || query),
-    per_page:Math.min(limit, 50),
+    per_page:pageSize,
     safesearch:"true",
     order:"popular",
     min_width:1280,
@@ -745,7 +746,7 @@ async function pixabay(query, {limit, mediaType, env, nativeQuery}) {
       downloadUrl, recordUrl:item.pageURL, creator:item.user, width:file?.width || item.imageWidth, height:file?.height || item.imageHeight,
       duration:item.duration, rawRights:"Pixabay Content License", license:"pixabay-content-license"
     })];
-  });
+  }).slice(0,requestedLimit);
   return providerResult(candidates,{totalAvailable:data.totalHits ?? data.total ?? candidates.length,responseShape:"hits[] + total/totalHits"});
 }
 
@@ -755,7 +756,7 @@ async function unsplash(query,{limit,mediaType,env,item,nativeQuery}){
   const orientation=nativeQuery?.params?.orientation||item?.orientation||"landscape";
   const data=await requestJson(asUrl("https://api.unsplash.com/search/photos",{query,page:1,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
   if(!Array.isArray(data.results))throw new Error("Unsplash response is missing results[]");
-  const candidates=data.results.flatMap(photo=>{const source=photo.urls?.raw||photo.urls?.full||photo.urls?.regular;const downloadUrl=resizedUnsplashUrl(source);if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:Math.min(Number(photo.width||1920),1920),height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
+  const candidates=data.results.flatMap(photo=>{const source=photo.urls?.raw||photo.urls?.full||photo.urls?.regular;const downloadUrl=resizedUnsplashUrl(source);if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:photo.width,height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
   return providerResult(candidates,{totalAvailable:data.total??candidates.length,next:data.total_pages>1?2:null,responseShape:"results[] + total + total_pages"});
 }
 
@@ -902,10 +903,11 @@ async function usgs3dep(query,{terrainOperation="profile",path=[],bbox=null,reso
   const result=terrainOperation==="dem-tiles"
     ? await searchUsgs3depDemTiles({bbox,resolution:demResolution,limit:25,requestJson})
     : await fetchUsgs3depProfile(path,{resolutionM,pointsPerSegment,requestJson});
-  return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[result]});
+  const geodataArtifact=terrainOperation==="profile"?{...result,rightsEvidence:{policyUrl:"https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",statement:"USGS NLDI/3DEP service provenance; consult the USGS copyrights and credits policy. This qualification does not clear any individual product for publication.",status:"review-required"}}:result;
+  return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[geodataArtifact]});
 }
 
-async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request = requestJson} = {}) {
+async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request = requestJson, qualificationProbe = false, requestHeaders = null} = {}) {
   if (!["image", "video"].includes(mediaType)) return providerResult([], {totalAvailable: 0, responseShape: "provider route supports image/video only"});
   const search = await request(asUrl("https://images-api.nasa.gov/search", {
     // NASA's catalog returns relevant subject records for concise keywords, but most S12
@@ -919,8 +921,9 @@ async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request 
   const items = (search.collection?.items || []).slice(0, Math.min(limit, 30));
   const resolved = await Promise.allSettled(items.map(async item => ({item, assets: await request(item.href)})));
   if (items.length && resolved.every(row => row.status === "rejected")) throw new Error("NASA asset-manifest resolution failed for every result");
-  const candidates = resolved.flatMap(row => {
+  const candidates = (await Promise.all(resolved.flatMap(row => {
     if (row.status !== "fulfilled") return [];
+    return [(async () => {
     const {item, assets} = row.value;
     const data = item.data?.[0] || {};
     const links = item.links || [];
@@ -945,8 +948,12 @@ async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request 
         };
         return rank(right) - rank(left);
       })[0];
-    if (!downloadUrl) return [];
-    return [candidate("nasa", query, {
+    if (!downloadUrl) return null;
+    const headerUrl = new URL(downloadUrl);
+    if (headerUrl.protocol === "http:" && headerUrl.hostname === "images-assets.nasa.gov") headerUrl.protocol = "https:";
+    const headers = qualificationProbe && typeof requestHeaders === "function" && !item.data?.[0]?.width && !item.data?.[0]?.height
+      ? await requestHeaders(headerUrl.toString(), {accept: mediaType === "video" ? "video/*" : "image/*"}) : null;
+    return candidate("nasa", query, {
       providerId: data.nasa_id || item.href,
       title: data.title,
       description: data.description || data.description_508,
@@ -958,54 +965,66 @@ async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request 
       date: data.date_created,
       rawRights: "NASA media usage guidelines; item credits and third-party restrictions require review",
       rightsStatus: "review-required",
-    })];
-  });
+      ...(headers ? {mime:headers.contentType,bytes:headers.contentLength} : {}),
+    });
+    })()];
+  }))).filter(Boolean);
   return providerResult(candidates, {
     totalAvailable: search.collection?.metadata?.total_hits ?? candidates.length,
     responseShape: "collection.items[] then per-item top-level asset URL[] or legacy collection.items[].href",
   });
 }
 
-async function nasa3d(query,{limit,mediaType,nativeQuery}) {
+async function nasa3d(query,{limit,mediaType,nativeQuery,qualificationProbe=false,requestJson:request=requestJson}) {
   if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"NASA 3D Resources route supports model3d only"});
-  const result = await searchNASA3D(nativeQuery?.params?.localIndexQuery||query, {limit});
+  const result = await searchNASA3D(nativeQuery?.params?.localIndexQuery||query, {limit,qualificationProbe,requestJsonImpl:request});
   const candidates = result.candidates.map(row => candidate("nasa-3d", query, row));
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
-async function polyhaven(query,{limit,mediaType,nativeQuery,requestJson:request=requestJson}={}) {
+async function polyhaven(query,{limit,mediaType,nativeQuery,qualificationProbe=false,requestJson:request=requestJson}={}) {
   if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"Poly Haven route supports model3d only"});
-  const result = await searchPolyHaven(nativeQuery?.params?.q||query, {limit,requestJsonImpl:request});
+  const result = await searchPolyHaven(nativeQuery?.params?.q||query, {limit,requestJsonImpl:request,qualificationProbe});
   const candidates = result.candidates.map(row => candidate("polyhaven", query, row));
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
-async function logoDev(query,{limit,mediaType,env,nativeQuery}){
+async function logoDev(query,{limit,mediaType,env,nativeQuery,qualificationProbe=false,requestJson:requestJsonImpl=requestJson}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
   const secret=credential(env,"LOGODEV_SECRET_KEY"),publicKey=credential(env,"LOGODEV_PUBLIC_KEY");
   if(!secret||!publicKey)throw new Error("LOGODEV_SECRET_KEY and LOGODEV_PUBLIC_KEY are required");
-  const data=await requestJson(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
+  const data=await requestJsonImpl(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
   if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
-  const candidates=data.slice(0,Math.min(limit,30)).flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];return[candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:512,format:"png",fallback:"404"}),downloadUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"}),recordUrl:`https://${domain}`,creator:item.name||domain,rawRights:"Logo.dev brand asset; exact identity and editorial use reviewed",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`})]});
+  const eligible=qualificationProbe?data.filter(item=>String(item.name||"").trim().toLowerCase()==String(query).trim().toLowerCase()||String(item.domain||"").trim().toLowerCase()==`${String(query).trim().toLowerCase()}.com`).slice(0,1):data.slice(0,Math.min(limit,30));
+   const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){const head=await requestJsonImpl(imageUrl,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});technicalEvidence={mimeType:head.headers.get("content-type"),bytes:Number(head.headers.get("content-length"))||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
   return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
 }
 
-async function brandfetch(query,{mediaType,env,item,nativeQuery}){
+async function brandfetch(query,{mediaType,env,item,nativeQuery,qualificationProbe=false,requestJson:request=requestJson}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
-  const key=credential(env,"BRANDFETCH_API_KEY");if(!key)throw new Error("BRANDFETCH_API_KEY missing");
+  const clientId=credential(env,"BRANDFETCH_CLIENT_ID");if(!clientId)throw Object.assign(new Error("BRANDFETCH_CLIENT_ID missing"),{code:"AUTH_UNAVAILABLE"});
   const domain=String(item?.domain||item?.brandDomain||nativeQuery?.params?.domain||query||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
   if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))throw new Error("brand-domain lookup requires an exact canonical hostname; fuzzy identifiers are not silently guessed");
-  const data=await requestJson(`https://api.brandfetch.io/v2/brands/domain/${encodeURIComponent(domain)}`,{headers:{authorization:`Bearer ${key}`,accept:"application/json"}});
-  const candidates=(data.logos||[]).flatMap((logo,logoIndex)=>(logo.formats||[]).filter(format=>format.src&&/^(?:svg|png|jpeg|jpg|webp)$/i.test(format.format||"")).map((format,formatIndex)=>candidate("brandfetch",query,{providerId:`${data.id||domain}:${logoIndex}:${formatIndex}`,title:`${data.name||domain} ${logo.type||"logo"} ${logo.theme||"default"}`,description:`Brandfetch ${logo.type||"logo"}, ${logo.theme||"default"} theme, ${format.format||"format"}`,mediaType:"image",previewUrl:format.src,downloadUrl:format.src,recordUrl:`https://${data.domain||domain}`,creator:data.name||domain,width:format.width,height:format.height,rawRights:"Brandfetch brand asset; exact identity and editorial use reviewed",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${data.name||domain} via Brandfetch`})));
-  return providerResult(candidates,{totalAvailable:candidates.length,responseShape:"brand object + logos[].formats[]"});
+  const searchUrl=`https://api.brandfetch.io/v2/search/${encodeURIComponent(domain)}?c=${encodeURIComponent(clientId)}`;
+  const raw=await request(searchUrl,{headers:{accept:"application/json"}});
+  const records=Array.isArray(raw)?raw:Array.isArray(raw?.results)?raw.results:Array.isArray(raw?.data)?raw.data:null;
+  if(!records)throw Object.assign(new Error("Brandfetch Brand Search response lacks the documented result array"),{code:"PROVIDER_SHAPE_ERROR"});
+  const exact=records.find(row=>String(row.domain||row.url||"").toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,"")===domain);
+  if(!exact)return providerResult([],{totalAvailable:records.length,responseShape:"Brand Search result array; no exact returned domain"});
+  const cdn=`https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}?c=${encodeURIComponent(clientId)}`;
+  let head={};
+  if(qualificationProbe){const response=await request(cdn,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});head={contentType:response.headers.get("content-type"),contentLength:Number(response.headers.get("content-length"))||null};}
+  const imageUrl=String(exact.icon||exact.logo||exact.image||cdn);
+  const row=candidate("brandfetch",query,{providerId:String(exact.brandId||exact.id||domain),title:String(exact.name||domain),description:String(exact.description||""),mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:String(exact.name||domain),technicalEvidence:{mimeType:head.contentType,bytes:head.contentLength},rawRights:"Brandfetch Brand Search/Logo API terms; exact brand identity and editorial use require review",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${exact.name||domain} via Brandfetch`});
+  return providerResult([row],{totalAvailable:records.length,responseShape:"Brand Search result array exact domain; Logo API metadata from bounded HEAD"});
 }
 
-async function klipy(query,{limit,mediaType,env,nativeQuery}){
+async function klipy(query,{limit,mediaType,env,nativeQuery,requestJson:request=requestJson}){
   if(!["image","gif","sticker"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports GIF/sticker images only"});
   const key=credential(env,"KLIPY_API_KEY");if(!key)throw new Error("KLIPY_API_KEY missing");
   const media = mediaType === "sticker" ? "stickers" : "gifs";
   const params = nativeQuery?.params || {};
-  const data=await requestJson(asUrl(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/${media}/search`,{
+  const data=await request(asUrl(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/${media}/search`,{
     q:params.q||query,
     page:params.page||1,
     per_page:Math.min(limit,50),
@@ -1022,18 +1041,20 @@ async function klipy(query,{limit,mediaType,env,nativeQuery}){
 // machine: available only via `python -m yt_dlp`). Same fallback resolution study_competitor.mjs
 // already uses.
 let resolvedYtDlp = null;
-function resolveYtDlp() {
+function resolveYtDlp({qualificationOnly = false} = {}) {
   if (resolvedYtDlp) return resolvedYtDlp;
   if(process.env.YT_DLP_PATH&&fs.existsSync(process.env.YT_DLP_PATH))return resolvedYtDlp={cmd:process.env.YT_DLP_PATH,pre:[]};
+  if(qualificationOnly)return {cmd:process.env.YT_DLP_PYTHON||"python",pre:["-m","yt_dlp"]};
   const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
   resolvedYtDlp = bare.status === 0 ? {cmd:"yt-dlp", pre:[]} : {cmd:"python", pre:["-m", "yt_dlp"]};
   return resolvedYtDlp;
 }
 
-function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
-  const {cmd, pre} = resolveYtDlp();
+function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificationOnly = false} = {}) {
+  const {cmd, pre} = resolveYtDlp({qualificationOnly});
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, [...pre, "--ignore-config", "--sleep-requests", "1", "--retries", "0", "--extractor-retries", "0", ...args, "--no-warnings"], {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
+    const invocation = qualificationOnly ? [...pre, "--skip-download", "--no-playlist", "--playlist-end", "1", "--dump-single-json", "--no-warnings", "--socket-timeout", "10", "--retries", "0", ...args] : [...pre, "--ignore-config", "--sleep-requests", "1", "--retries", "0", "--extractor-retries", "0", ...args, "--no-warnings"];
+    const child = spawn(cmd, invocation, {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
     let stdout = "", stderr = "", settled = false;
     const finish = (error, value) => {
       if (settled) return;
@@ -1043,30 +1064,54 @@ function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
     };
     const append = (current, chunk) => {
       const next = current + chunk.toString("utf8");
-      if (Buffer.byteLength(next) > 64e6) throw new Error("yt-dlp output exceeded 64MB");
+      if (Buffer.byteLength(next) > maxOutputBytes) { const error=new Error("yt-dlp output exceeded its bounded capture size");error.code="PROBE_RESPONSE_TOO_LARGE";throw error; }
       return next;
     };
     child.stdout.on("data", chunk => { try { stdout = append(stdout, chunk); } catch (error) { child.kill(); finish(error); } });
     child.stderr.on("data", chunk => { try { stderr = append(stderr, chunk); } catch (error) { child.kill(); finish(error); } });
-    child.on("error", error => finish(error));
+    child.on("error", error => {
+      if (qualificationOnly && ["ENOENT", "EPERM", "EACCES"].includes(String(error?.code || ""))) {
+        const unavailable = new Error("yt-dlp qualification process is unavailable");
+        unavailable.code = "CAPABILITY_UNAVAILABLE";
+        return finish(unavailable);
+      }
+      finish(error);
+    });
     child.on("close", status => {
       if (status !== 0) {
-        const error = new Error(`yt-dlp failed (status=${status}): ${stderr || "unknown error"}`);
+        const error = new Error(qualificationOnly ? "yt-dlp metadata qualification command failed" : `yt-dlp failed (status=${status}): ${stderr.slice(0,200) || "unknown error"}`);
         if (/sign in to confirm|not a bot|http error 429|too many requests|\b429\b/i.test(stderr)) error.code = "YOUTUBE_COOLDOWN";
         return finish(error);
       }
-      try { finish(null, stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))); }
+      try {
+        const rows = qualificationOnly ? [JSON.parse(stdout.trim())] : stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+        finish(null, qualificationOnly ? {rows, rawStdout:stdout} : rows);
+      }
       catch (error) { finish(error); }
     });
     const timer = setTimeout(() => {
       child.kill();
-      finish(new Error(`yt-dlp exceeded its ${timeoutMs}ms provider-query deadline`));
+      const error = new Error(`yt-dlp exceeded its ${timeoutMs}ms provider-query deadline`);
+      error.code = "PROBE_RESPONSE_TIMEOUT";
+      finish(error);
     }, timeoutMs);
   });
 }
 
-async function youtube(query, {limit, mediaType, env, item, nativeQuery}) {
+async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualificationProbe=false, requestDeadlineMs=30000}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
+  if (qualificationProbe) {
+    const captured=await ytDlpJson([`ytsearch1:${query}`], {timeoutMs:Math.min(30000,Number(requestDeadlineMs)||30000),maxOutputBytes:256*1024,qualificationOnly:true});
+    const rows=captured.rows.flatMap(row=>Array.isArray(row?.entries)?row.entries.slice(0,1):[row]);
+    const video=rows.find(row=>row&&typeof row==="object"&&row.id&&row.webpage_url&&typeof row.license==="string"&&row.license.trim()&&Number.isFinite(Number(row.duration))&&Array.isArray(row.formats));
+    if(!video)throw Object.assign(new Error("yt-dlp metadata omitted video identity, license, duration, or formats"),{code:"TECHNICAL_REJECT"});
+    const format=video.formats.find(row=>Number.isInteger(Number(row.width))&&Number(row.width)>0&&Number.isInteger(Number(row.height))&&Number(row.height)>0&&row.vcodec!=="none")||video.formats.find(row=>Number.isInteger(Number(row.width))&&Number(row.width)>0&&Number.isInteger(Number(row.height))&&Number(row.height)>0);
+    if(!format)throw Object.assign(new Error("yt-dlp metadata has no measured video dimensions"),{code:"TECHNICAL_REJECT"});
+    const row=candidate("youtube",query,{providerId:String(video.id),title:video.title||video.id,description:video.description||"",mediaType:"video",previewUrl:"",downloadUrl:String(video.webpage_url),recordUrl:String(video.webpage_url),creator:String(video.uploader||video.channel||""),duration:Number(video.duration)*1000,width:Number(format.width),height:Number(format.height),rawRights:`yt-dlp extracted license: ${video.license}; YouTube terms apply; transformative use requires independent review`,license:String(video.license),rightsStatus:"review-required",technicalEvidence:{width:Number(format.width),height:Number(format.height),durationMs:Number(video.duration)*1000,mimeType:format.ext?`video/${format.ext}`:null}});
+    const output=providerResult([row],{totalAvailable:1,responseShape:"yt-dlp metadata-only ytsearch1 result with observed license, uploader, duration and measured format"});
+    output.rawResponseHash=crypto.createHash("sha256").update(captured.rawStdout).digest("hex");
+    return output;
+  }
   const queryDeadlineAt = Date.now() + 90_000;
   const remainingMs = () => Math.max(1_000, queryDeadlineAt - Date.now());
   const policy = resolveYoutubeChannelPolicy({
@@ -1383,7 +1428,7 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
   const validation = validateProviderContract(contract);
   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
   const filters = {...(options?.contractFilters || options?.filters || {})};
-  if (options?.mediaType && !Object.hasOwn(filters, "mediaType")) filters.mediaType = options.mediaType;
+  if (options?.mediaType && !Object.hasOwn(filters, "mediaType") && (contract.filters.supported.includes("mediaType") || providerId !== "usgs-3dep")) filters.mediaType = options.mediaType;
   const variantInput = {
     contract,
     query,
@@ -1523,12 +1568,28 @@ async function searchProviderInternal(providerId, query, options, {qualification
   }
   const normalizedOptions = {
     ...(options || {}),
+    qualificationProbe,
     queryKind: descriptor.queryKind,
     operation: descriptor.operation,
     endpoint: descriptor.endpoint,
     providerContract: contract,
     queryVariant,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
+  };
+  normalizedOptions.requestJson = (url, requestOptions = {}, timeoutMs = 20000, maxAttemptsOverride = 0) => {
+    const maximum=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
+    const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
+    let parsed;try{parsed=new URL(String(url));}catch{}
+    if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
+    if(typeof requestOptions.body==="string"){try{const body=JSON.parse(requestOptions.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});}catch(error){if(error instanceof ContractError)throw error;}}
+    return requestJson(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
+  };
+  if (qualificationProbe) normalizedOptions.requestHeaders = async (url, {accept = "*/*"} = {}) => {
+    const response = await httpRequest(url, {method:"HEAD", headers:{accept}, redirect:"error"}, 10000);
+    const contentType = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const contentLength = Number(response.headers.get("content-length"));
+    if (!/^(?:image|video)\/[a-z0-9.+-]+$/.test(contentType) || !Number.isSafeInteger(contentLength) || contentLength <= 0) return null;
+    return {contentType, contentLength};
   };
   // Provider adapters use different native names for the same documented pagination contract.
   // Keep the original cursor and add its declared native alias at this one boundary.
@@ -1568,7 +1629,7 @@ async function searchProviderInternal(providerId, query, options, {qualification
   if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
   else if (cacheFile) writeProviderCache(cacheFile, result);
   const normalized = normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
-  return {...normalized, rawResponseHash: sha256(result)};
+  return {...normalized, rawResponseHash: result.rawResponseHash || sha256(result)};
 }
 
 export async function searchProvider(providerId, query, options) {
@@ -1611,18 +1672,24 @@ export async function searchProviderQualificationProbe({providerId, contract, en
     error.code = "SCHEMA_MISMATCH";
     throw error;
   }
-  const queryKind = providerId === "brandfetch" ? "domain" : undefined;
-  const query = queryKind === "domain" ? "example.com" : "qualification probe";
-  const mediaType = contract.filters?.supported?.includes("mediaType")
-    ? contract.query?.acceptedMediaKinds?.includes("image") ? "image" : contract.query?.acceptedMediaKinds?.[0]
-    : undefined;
+  const canary = contract.qualificationProbe;
+  if (!canary || typeof canary.query !== "string" || canary.query.length > (contract.effectiveMaxQueryChars ?? contract.engineSafetyCap)) {
+    const error = new Error("qualification probe is missing a valid canary query or exceeds its effective query limit");
+    error.code = "CAPABILITY_UNAVAILABLE";
+    throw error;
+  }
+  const queryKind = canary.queryKind;
+  const query = canary.query;
+  const mediaType = canary.mediaType;
   return searchProviderInternal(providerId, query, {
     env,
+    ...canary.options,
     queryKind,
     mediaType,
-    limit: 1,
+    limit: canary.pageSize,
     requestDeadlineMs,
-    item: {id: "provider-qualification-probe", name: "provider qualification probe", mediaType},
+    qualificationOptions: canary.options,
+    item: {id: "provider-qualification-probe", name: query, mediaType},
     requirementId: "provider-qualification-probe",
     disableProviderCache: true,
   }, {qualificationProbe: true});

@@ -68,10 +68,9 @@ function model3dCandidate({provider, providerAssetId, title, description = "", s
 
 /** Build the local NASA model index from a GitHub git-tree response. */
 export function buildNASA3DIndex(treeDocument, {branch = "master"} = {}) {
-  if (treeDocument?.truncated === true) {
-    throw new Error("NASA 3D Resources GitHub tree is truncated; refusing an incomplete model index");
-  }
-  const rows = Array.isArray(treeDocument) ? treeDocument : Array.isArray(treeDocument?.tree) ? treeDocument.tree : [];
+  if (treeDocument?.truncated === true) throw Object.assign(new Error("NASA 3D Resources GitHub tree is truncated; refusing an incomplete model index"),{code:"PROVIDER_SHAPE_ERROR"});
+  const rows = Array.isArray(treeDocument) ? treeDocument : treeDocument?.tree;
+  if (!Array.isArray(rows)) throw Object.assign(new Error("NASA 3D Resources response does not contain tree[]"),{code:"PROVIDER_SHAPE_ERROR"});
   const encodedBranch = String(branch).split("/").map(encodeURIComponent).join("/");
   const rawRoot = `https://raw.githubusercontent.com/nasa/NASA-3D-Resources/${encodedBranch}`;
   const repoRoot = `https://github.com/nasa/NASA-3D-Resources/blob/${encodedBranch}`;
@@ -120,23 +119,25 @@ let nasaRuntimeIndexKey = null;
 let nasaDefaultBranch = null;
 
 /** The repository has renamed its default branch before (main -> master 404); resolve it live. */
-async function resolveNASA3DBranch(requestJsonImpl) {
-  if (nasaDefaultBranch) return nasaDefaultBranch;
+async function resolveNASA3DBranch(requestJsonImpl, {qualificationProbe = false} = {}) {
+  if (nasaDefaultBranch && !qualificationProbe) return nasaDefaultBranch;
   const repo = await requestJsonImpl("https://api.github.com/repos/nasa/NASA-3D-Resources", {headers: {accept: "application/vnd.github+json", "user-agent": "TQP-hyper-media-pipeline/1.0"}});
   const branch = text(repo?.default_branch);
   if (!branch) throw new Error("NASA 3D Resources: GitHub repository metadata has no default_branch");
-  nasaDefaultBranch = branch;
+  if (!qualificationProbe) nasaDefaultBranch = branch;
   return branch;
 }
 
-export async function searchNASA3D(query, {limit = 30, branch = null, requestJsonImpl = requestJson} = {}) {
-  branch = text(branch) || await resolveNASA3DBranch(requestJsonImpl);
+export async function searchNASA3D(query, {limit = 30, branch = null, requestJsonImpl = requestJson, qualificationProbe = false} = {}) {
+  branch = text(branch) || await resolveNASA3DBranch(requestJsonImpl,{qualificationProbe});
   const key = `${branch}`;
-  if (!nasaRuntimeIndex || nasaRuntimeIndexKey !== key) {
+  if (qualificationProbe || !nasaRuntimeIndex || nasaRuntimeIndexKey !== key) {
     const encodedBranch = String(branch).split("/").map(encodeURIComponent).join("/");
     const treeUrl = `https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/${encodedBranch}`;
     const tree = await requestJsonImpl(asUrl(treeUrl, {recursive: "1"}), {headers: {accept: "application/vnd.github+json", "user-agent": "TQP-hyper-media-pipeline/1.0"}});
-    nasaRuntimeIndex = buildNASA3DIndex(tree, {branch});
+    const index=buildNASA3DIndex(tree,{branch});
+    if(qualificationProbe)return {candidates:searchNASA3DIndex(index,query,{limit}),totalAvailable:index.length,next:null,responseShape:"repository metadata default_branch -> current recursive git tree array; actual blob sizes"};
+    nasaRuntimeIndex = index;
     nasaRuntimeIndexKey = key;
   }
   const candidates = searchNASA3DIndex(nasaRuntimeIndex, query, {limit});
@@ -238,7 +239,14 @@ const polyHavenHeaders = Object.freeze({
   "user-agent": "TQP-hyper-media-pipeline/1.0 (Poly Haven API client)",
 });
 
-async function polyHavenAssetDetails(id, requestJsonImpl) {
+async function polyHavenAssetDetails(id, requestJsonImpl, {useCache = true} = {}) {
+  if (!useCache) {
+    const [info,files]=await Promise.all([
+      requestJsonImpl(`https://api.polyhaven.com/info/${encodeURIComponent(id)}`,{headers:polyHavenHeaders}),
+      requestJsonImpl(`https://api.polyhaven.com/files/${encodeURIComponent(id)}`,{headers:polyHavenHeaders}),
+    ]);
+    return {info,files};
+  }
   let cache = polyRuntimeAssetCaches.get(requestJsonImpl);
   if (!cache) {
     cache = new Map();
@@ -259,9 +267,10 @@ async function polyHavenAssetDetails(id, requestJsonImpl) {
   }
 }
 
-export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requestJson} = {}) {
-  const normalizedQuery = text(query).toLowerCase().slice(0, 100);
+export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requestJson, qualificationProbe = false} = {}) {
+  const normalizedQuery = text(query).toLowerCase();
   if (!normalizedQuery) throw new TypeError("Poly Haven search requires a non-empty query");
+  if(normalizedQuery.length>100)throw Object.assign(new Error("query exceeds the effective character limit"),{code:"CAPABILITY_UNAVAILABLE"});
   const requestedLimit = Number(limit);
   const resultLimit = Number.isFinite(requestedLimit) ? Math.min(10, Math.max(0, Math.floor(requestedLimit))) : 10;
   if (resultLimit === 0) return {candidates: [], totalAvailable: 0, next: null, responseShape: "search.results[].slug -> info/{slug} + files/{slug}"};
@@ -277,7 +286,7 @@ export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requ
   const resolved = await Promise.allSettled(selected.map(async result => {
     const id = text(typeof result === "string" ? result : result?.slug || result?.id || result?.assetId);
     if (!id) throw new Error("Poly Haven search result is missing its asset slug");
-    const {info, files} = await polyHavenAssetDetails(id, requestJsonImpl);
+    const {info, files} = await polyHavenAssetDetails(id, requestJsonImpl,{useCache:!qualificationProbe});
     const rights = polyRights(info);
     if (!rights) return null;
     const row = {
@@ -305,6 +314,7 @@ export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requ
       assetType: "model",
     });
   }));
+  if (qualificationProbe) { const failure = resolved.find(row => row.status === "rejected"); if (failure) throw failure.reason; }
   if (selected.length && resolved.every(row => row.status === "rejected")) throw new Error("Poly Haven metadata resolution failed for every search result");
   return {
     candidates: resolved.flatMap(row => row.status === "fulfilled" && row.value ? [row.value] : []),

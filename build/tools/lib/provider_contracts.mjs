@@ -18,6 +18,15 @@ const ERROR_CLASSES = new Set([
   "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "RENDER_FAILURE", "QA_FAILURE", "STALE_CHECKPOINT",
 ]);
 
+function isPrivateOrLocalHost(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host === "::1" || host === "::") return true;
+  const octets = host.split(".").map(Number);
+  if (octets.length !== 4 || octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return host.includes(":") && !/^[0-9a-f:]+$/i.test(host) ? true : host.includes(":") && /^(?:fc|fd|fe80):/i.test(host);
+  const [a, b] = octets;
+  return a === 0 || a === 10 || a === 127 || a >= 224 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127;
+}
+
 export class ContractError extends Error {
   constructor(code, message, details = {}) {
     super(message);
@@ -85,17 +94,50 @@ export function validateProviderContract(contract) {
   if (contract.documentedMaxQueryChars !== null && (!Number.isSafeInteger(contract.documentedMaxQueryChars) || contract.documentedMaxQueryChars < 1)) errors.push("documentedMaxQueryChars must be null or a positive integer");
   if (contract.effectiveMaxQueryChars !== null && (!Number.isSafeInteger(contract.effectiveMaxQueryChars) || contract.effectiveMaxQueryChars < 1)) errors.push("effectiveMaxQueryChars must be null or a positive integer");
   if (!Number.isSafeInteger(contract.engineSafetyCap) || contract.engineSafetyCap < 1) errors.push("engineSafetyCap must be a positive integer");
+  const limitEvidence = contract.queryLimitEvidence;
+  const limitEvidenceKeys = ["evidenceRef", "reviewedAt", "sourceSha256", "statement", "status", "unit"];
+  if (!limitEvidence || typeof limitEvidence !== "object" || Array.isArray(limitEvidence) || JSON.stringify(Object.keys(limitEvidence).sort()) !== JSON.stringify(limitEvidenceKeys)) errors.push("queryLimitEvidence must contain exactly status, evidenceRef, sourceSha256, reviewedAt, statement, and unit");
+  else {
+    if (!["documented", "not-documented", "unreviewed"].includes(limitEvidence.status)) errors.push("queryLimitEvidence.status is invalid");
+    if (typeof limitEvidence.statement !== "string" || !limitEvidence.statement.trim()) errors.push("queryLimitEvidence.statement must explain the evidence status");
+    if (limitEvidence.status === "unreviewed") {
+      if (limitEvidence.evidenceRef !== null || limitEvidence.sourceSha256 !== null || limitEvidence.reviewedAt !== null || limitEvidence.unit !== null) errors.push("unreviewed query limit evidence must not declare sources or limits");
+      if (contract.routeState === "QUALIFIED" && contract.providerId !== "fixture-local") errors.push("unreviewed query limit evidence cannot qualify a provider");
+    } else {
+      if (typeof limitEvidence.evidenceRef !== "string" || !/^https:\/\//i.test(limitEvidence.evidenceRef)) errors.push("reviewed query limit evidence requires an official HTTPS reference");
+      if (!/^[a-f0-9]{64}$/.test(String(limitEvidence.sourceSha256 || ""))) errors.push("reviewed query limit evidence requires a lowercase SHA-256");
+      if (!Number.isFinite(Date.parse(limitEvidence.reviewedAt)) || Date.parse(limitEvidence.reviewedAt) > Date.now()) errors.push("query limit evidence review time is invalid or in the future");
+      if (limitEvidence.unit !== "characters") errors.push("reviewed query limit evidence unit must be characters");
+      if (limitEvidence.status === "documented" && (!Number.isSafeInteger(contract.documentedMaxQueryChars) || contract.documentedMaxQueryChars < 1)) errors.push("documented query limit evidence requires a positive documentedMaxQueryChars");
+      if (limitEvidence.status === "not-documented" && contract.documentedMaxQueryChars !== null) errors.push("not-documented query limit evidence requires a null documentedMaxQueryChars");
+      if (contract.queryLimitApplies && contract.effectiveMaxQueryChars !== Math.min(contract.documentedMaxQueryChars ?? contract.engineSafetyCap, contract.engineSafetyCap)) errors.push("effectiveMaxQueryChars must be the documented limit capped by engineSafetyCap");
+    }
+  }
+  const probe = contract.qualificationProbe;
+  const probeKeys = ["allowedEndpoints", "deadlineMs", "maxRequests", "maxResponseBytes", "mediaType", "options", "pageSize", "query", "queryKind"];
+  if (contract.providerId !== "fixture-local" && (!probe || typeof probe !== "object" || Array.isArray(probe) || JSON.stringify(Object.keys(probe).sort()) !== JSON.stringify(probeKeys))) errors.push("qualificationProbe must contain its exact bounded probe fields");
+  else if (probe) {
+    if (typeof probe.query !== "string" || !probe.query.trim() || probe.query.length > contract.engineSafetyCap) errors.push("qualificationProbe.query must be nonempty and within the engine safety cap");
+    if (!new Set(["keyword", "domain", "spatial"]).has(probe.queryKind) || typeof probe.mediaType !== "string" || !probe.mediaType.trim()) errors.push("qualificationProbe queryKind or mediaType is invalid");
+    for (const key of ["maxRequests", "maxResponseBytes", "deadlineMs", "pageSize"]) if (!Number.isSafeInteger(probe[key]) || probe[key] < 1) errors.push(`qualificationProbe.${key} must be a positive integer`);
+    if (probe.maxRequests > (contract.providerId === "dpla" ? 6 : contract.providerId === "nasa-3d" ? 2 : 3)) errors.push("qualificationProbe.maxRequests exceeds the provider bound");
+    if (probe.deadlineMs !== 30000 || probe.maxResponseBytes !== (contract.providerId === "nasa-3d" ? 4 * 1024 * 1024 : 256 * 1024)) errors.push("qualificationProbe must use the declared deadline and response-byte bound");
+    const containsSecretKey=(value)=>value&&typeof value==="object"&&(Array.isArray(value)?value.some(containsSecretKey):Object.entries(value).some(([key,item])=>/(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|authorization)/i.test(key)||containsSecretKey(item)));
+    const optionsBytes=(()=>{try{return Buffer.byteLength(JSON.stringify(canonicalJson(probe.options)))}catch{return Infinity}})();
+    if (!probe.options || typeof probe.options !== "object" || Array.isArray(probe.options) || optionsBytes>8192 || containsSecretKey(probe.options) || !Array.isArray(probe.allowedEndpoints) || !probe.allowedEndpoints.length || new Set(probe.allowedEndpoints).size !== probe.allowedEndpoints.length || probe.allowedEndpoints.some(value => { try { if (contract.providerId === "youtube" && value === "yt-dlp://ytsearch1") return false; const u = new URL(value); return u.protocol !== "https:" || u.username || u.password || isPrivateOrLocalHost(u.hostname); } catch { return true; } })) errors.push("qualificationProbe options or endpoints are invalid");
+    if (request.method.toUpperCase()==="POST"&&contract.providerId!=="usgs-3dep") errors.push("only the read-only USGS 3DEP process may use POST for qualification");
+    if (probe.queryKind === "domain" && contract.providerId !== "brandfetch") errors.push("only Brandfetch may use the qualification domain query kind");
+  }
   if (contract.routeState === "QUALIFIED") {
     if (!contract.costPolicy || contract.costPolicy.billingClass !== "free" || contract.costPolicy.incrementalCostUsd !== 0 ||
         typeof contract.costPolicy.currency !== "string" || !contract.costPolicy.currency.trim() ||
         typeof contract.costPolicy.evidenceRef !== "string" || !contract.costPolicy.evidenceRef.trim()) errors.push("qualified provider requires evidenced zero-incremental-cost policy");
-    if (contract.queryLimitApplies && contract.documentedMaxQueryChars === null) errors.push("qualified provider requires a documented query character limit");
-    if (contract.queryLimitApplies && contract.effectiveMaxQueryChars !== Math.min(contract.documentedMaxQueryChars || 0, contract.engineSafetyCap)) errors.push("effectiveMaxQueryChars must be the documented limit capped by engineSafetyCap");
+    if (contract.queryLimitApplies && !["documented", "not-documented"].includes(contract.queryLimitEvidence?.status)) errors.push("qualified provider requires reviewed query limit evidence");
     if (!contract.queryLimitApplies && contract.providerId !== "fixture-local") errors.push("only a local fixture may qualify without a provider query limit");
     if (!Array.isArray(contract.ineligibleReasons) || contract.ineligibleReasons.length) errors.push("qualified provider must have no ineligibleReasons");
   } else {
     if (!Array.isArray(contract.ineligibleReasons) || !contract.ineligibleReasons.some(reason => typeof reason === "string" && reason.trim())) errors.push("ineligible provider must explain its route state");
-    if (contract.documentedMaxQueryChars !== null || contract.effectiveMaxQueryChars !== null) errors.push("unqualified provider limits must be null");
+    if (contract.queryLimitEvidence?.status === "unreviewed" && (contract.documentedMaxQueryChars !== null || contract.effectiveMaxQueryChars !== null)) errors.push("unreviewed provider limits must be null");
   }
   if (!contract.costPolicy || typeof contract.costPolicy !== "object" || Array.isArray(contract.costPolicy) || JSON.stringify(Object.keys(contract.costPolicy).sort()) !== JSON.stringify(["billingClass", "currency", "evidenceRef", "incrementalCostUsd"]) ||
       !["free", "paid", "unknown"].includes(contract.costPolicy.billingClass) ||
@@ -165,7 +207,7 @@ export function buildQueryVariant({contract, query, queryKind = "text", requirem
   const context = normalizeProtectedContext(protectedContext, query);
   if (context.mode === "structured") throw new ContractError("CAPABILITY_UNAVAILABLE", "no provider adapter is qualified to preserve structured protected context", {providerId: contract.providerId});
   const max = contract.effectiveMaxQueryChars;
-  if (max !== null && query.length > max) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the documented effective character limit", {providerId: contract.providerId, length: query.length, effectiveMaxQueryChars: max});
+  if (max !== null && query.length > max) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the effective character limit", {providerId: contract.providerId, length: query.length, effectiveMaxQueryChars: max});
   const hash = contractHash(contract);
   const normalizedFilters = Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({
     name,

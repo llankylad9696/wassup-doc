@@ -7,7 +7,7 @@ import {URL} from "node:url";
  * beside the adapters so the scheduler, cache boundary, and adapter invocation
  * all validate the same typed request before any external work is attempted.
  */
-export const SOURCE_QUERY_KINDS = Object.freeze(["keyword", "domain", "url", "identifier"]);
+export const SOURCE_QUERY_KINDS = Object.freeze(["keyword", "domain", "url", "identifier", "spatial"]);
 export const SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH = "SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH";
 
 const contract = (queryKinds, operation, endpoint) => Object.freeze({
@@ -28,9 +28,9 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   openverse: contract(["keyword"], "media-search", "https://api.openverse.org/v1/{images|audio}/"),
   nara: contract(["keyword"], "records-search", "https://catalog.archives.gov/api/v2/records/search"),
   dpla: contract(["keyword"], "items-search", "https://api.dp.la/v2/items"),
-  "noaa-photo": contract(["keyword"], "photo-search", "https://www.photolib.noaa.gov/search"),
+  "noaa-photo": contract(["keyword"], "photo-search", "https://www.noaa.gov/digital-library"),
   usgs: contract(["keyword"], "sciencebase-search", "https://www.sciencebase.gov/catalog/items"),
-  "usgs-3dep": contract(["keyword"], "terrain-profile-and-dem-tiles", "https://api.water.usgs.gov/nldi/pygeoapi/processes/nldi-xsatendpts/execution"),
+  "usgs-3dep": contract(["spatial"], "terrain-profile-and-dem-tiles", "https://api.water.usgs.gov/nldi/pygeoapi/processes/nldi-xsatendpts/execution"),
   trove: contract(["keyword"], "result-search", "https://api.trove.nla.gov.au/v3/result"),
   pexels: contract(["keyword"], "media-search", "https://api.pexels.com/v1/{search|videos/search}"),
   pixabay: contract(["keyword"], "media-search", "https://pixabay.com/api/{|videos/}"),
@@ -40,8 +40,8 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   "nasa-svs": contract(["keyword"], "svs-search-and-item-detail", "https://svs.gsfc.nasa.gov/api/search/"),
   "nasa-3d": contract(["keyword"], "repository-tree-search", "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/main"),
   polyhaven: contract(["keyword"], "semantic-model-search", "https://api.polyhaven.com/search"),
-  "logo-dev": contract(["identifier"], "brand-prefix-search", "https://api.logo.dev/search"),
-  brandfetch: contract(["domain"], "brand-domain-lookup", "https://api.brandfetch.io/v2/brands/domain/{domain}"),
+  "logo-dev": contract(["keyword"], "brand-search", "https://api.logo.dev/search"),
+  brandfetch: contract(["domain"], "brand-search-and-logo-head", "https://api.brandfetch.io/v2/search/{name}"),
   klipy: contract(["keyword"], "media-search", "https://api.klipy.com/v2/search"),
   youtube: contract(["keyword"], "transformative-search", "ytsearchN"),
   "fixture-local": contract(["keyword"], "fixture-corpus-search", "local-fixture-manifest"),
@@ -109,6 +109,7 @@ export function normalizeSourceQueryValue(queryKind, value) {
   if (kind === "keyword") return normalizeKeyword(value);
   if (kind === "domain") return normalizeDomain(value);
   if (kind === "url") return normalizeUrl(value);
+  if (kind === "spatial") return normalizeKeyword(value);
   return normalizeIdentifier(value);
 }
 

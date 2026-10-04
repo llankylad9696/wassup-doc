@@ -52,9 +52,10 @@ export function testProviderCoverageRegression() {
   assert(preflightSource.includes("buildProviderCoverageBinding")&&s12Source.includes("buildProviderCoverageBinding"),
     "real S08 producer and S12 consumer must both use the shared coverage-binding builder");
   const longQuery = "named subject evidence detail inspection process editorial photograph historical archive primary source artifact";
-  const boundedQuery = pixabayRequestQuery(longQuery);
-  assert(boundedQuery.length <= 100 && boundedQuery.length > 0, "Pixabay adapter must bound long queries to its 100-character request limit");
-  assert(!/\s$/.test(boundedQuery), "Pixabay bounded query must not end with whitespace");
+  // W360: protected queries are never shortened to fit; an over-limit query fails closed before the request.
+  let overLimit = null;
+  try { pixabayRequestQuery(longQuery); } catch (error) { overLimit = error; }
+  assert(overLimit?.code === "CAPABILITY_UNAVAILABLE" && overLimit.details?.limit === 100, "Pixabay adapter must reject queries over its 100-character request limit");
   assert(pixabayRequestQuery("  short query  ") === "short query", "Pixabay query normalization must be deterministic");
   return {cases:8};
 }

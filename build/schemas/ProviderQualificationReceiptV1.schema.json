@@ -25,8 +25,8 @@
         "maxPageSize": {"type": ["integer", "null"], "minimum": 1}
       }
     },
-    "rightsEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
-    "technicalEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
+    "rightsEvidencePaths": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_$-]+(?:\\.[A-Za-z0-9_$-]+)*$", "minLength": 1, "maxLength": 320}},
+    "technicalEvidencePaths": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_$-]+(?:\\.[A-Za-z0-9_$-]+)*$", "minLength": 1, "maxLength": 320}},
     "verdict": {"enum": ["PASS", "FAIL", "DEFERRED"]},
     "error": {
       "type": ["object", "null"], "additionalProperties": false,
@@ -37,5 +37,8 @@
       }
     },
     "recordedAt": {"type": "string", "format": "date-time"}
-  }
+  },
+  "allOf": [
+    {"if": {"properties": {"verdict": {"const": "PASS"}}, "required": ["verdict"]}, "then": {"properties": {"responseHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "rightsEvidencePaths": {"minItems": 1}, "technicalEvidencePaths": {"minItems": 1}}}}
+  ]
 }

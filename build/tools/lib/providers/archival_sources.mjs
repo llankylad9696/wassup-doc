@@ -962,7 +962,7 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
   });
 }
 
-export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, geometryTarget = null} = {}) {
+export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, geometryTarget = null, qualificationProbe = false} = {}) {
   const key = credential(env, "DPLA_API_KEY");
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
@@ -972,7 +972,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   const seen = new Set();
   const diagnostics = {rejectionReasons: {}, rejections: [], returnedDocs: 0, fullResolutionResolved: 0, fullResolutionPending: 0, resolutionReasons: {}, resolutionByPartner: {}};
   const resolutionState = {requests: 0, totalRequests: 0};
-  const maxProviderRequests = 5;
+  const maxProviderRequests = qualificationProbe ? 6 : 5;
   let totalAvailable = 0, next = null;
   for (const rightsUri of DPLA_FILTER_RIGHTS) {
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
@@ -1030,8 +1030,8 @@ function iaAllowedRights(value) {
     && !/under[_ -]?copyright|copyright status unknown|all rights reserved|restricted/i.test(raw);
 }
 
-export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 20} = {}) {
-  const wanted = limitOf(limit, 12), count = Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
+export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 20, qualificationProbe = false} = {}) {
+  const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
     q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType})`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, output: "json",
@@ -1054,12 +1054,17 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
     const metadata = meta.metadata || {};
     const rawRights = [metadata.licenseurl, metadata.license, metadata.rights, metadata["possible-copyright-status"], doc.licenseurl, doc["possible-copyright-status"]].map(rightsText).filter(Boolean).join(" | ");
     if (!iaAllowedRights(rawRights)) { reject(diagnostics, "rights-not-usable", doc.identifier); continue; }
+    const actualSize = Number(direct.size);
+    const sizeBytes = Number.isFinite(actualSize) && actualSize > 0 ? actualSize : null;
+    const durationValue = Number(direct.duration ?? direct.length);
+    const duration = Number.isFinite(durationValue) && durationValue > 0 && ["video", "audio"].includes(mediaType) ? durationValue : null;
     addCandidate(output, "internet-archive", query, {
       providerId: doc.identifier, title: metadata.title || doc.title, description: metadata.description, mediaType: mediaType === "map" ? "image" : mediaType,
       previewUrl: thumbnail ? `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(thumbnail.name)}` : `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
       downloadUrl: `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${encodeURIComponent(direct.name)}`,
       recordUrl: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`, creator: metadata.creator, date: metadata.date || doc.year,
-      width: direct.width, height: direct.height, duration: direct.length, rawRights,
+      width: direct.width, height: direct.height, duration, sizeBytes, bytes: sizeBytes, format: direct.format || null, mimeType: direct.mimeType || direct.mimetype || null,
+      technicalEvidence: {width: Number(direct.width) || null, height: Number(direct.height) || null, bytes: sizeBytes, durationMs: duration === null ? null : duration * 1000, format: direct.format || null, mimeType: direct.mimeType || direct.mimetype || null}, rawRights,
       attribution: "Internet Archive; verify the item-level license or copyright-status evidence before publication.",
     });
   }
@@ -1155,25 +1160,7 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
 }
 
 export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
-  const count = limitOf(limit, 25);
-  const url = asUrl("https://www.photolib.noaa.gov/search", {_format: "json", search_api_fulltext: nativeQuery?.params?.search_api_fulltext || query, page: nativeQuery?.params?.page ?? 0, items_per_page: Math.min(count, Number(nativeQuery?.params?.items_per_page) || count)});
-  const data = await json("noaa-photo", url, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
-  const items = data.results || data.items || data.data || [];
-  const output = [];
-  for (const item of items.slice(0, count)) {
-    const direct = findMediaUrl(item, mediaType);
-    const id = item.id || item.uuid || item.identifier || item.url;
-    const recordUrl = absoluteUrl(item.url || item.link || item.record_url || item.sourceUrl);
-    if (!direct || !id || !recordUrl) continue;
-    const rawRights = [item.rights, item.license, item.usage, item.credit].map(rightsText).filter(Boolean).join(" | ");
-    addCandidate(output, "noaa-photo", query, {
-      providerId: id, title: firstText(item.title, item.name), description: firstText(item.description, item.caption), mediaType,
-      previewUrl: absoluteUrl(item.thumbnail || item.preview || item.image) || direct, downloadUrl: direct, recordUrl,
-      creator: firstText(item.creator, item.photographer, item.credit), date: firstText(item.date, item.created), width: item.width, height: item.height,
-      rawRights, agencyPublicDomain: true, attribution: firstText(item.credit, agencyAttribution("noaa-photo")),
-    });
-  }
-  return providerResult(output, {totalAvailable: data.total ?? data.count ?? items.length, next: items.length >= count ? count : null, responseShape: "NOAA search results/items[] with direct image URL"});
+  throw new ProviderAdapterError("noaa-photo","catalog-unverified","Official NOAA digital-library page was blocked during documentation review and exposes no verified machine-readable endpoint; no catalog URL was inferred.",{query,mediaType});
 }
 
 export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
@@ -1191,7 +1178,7 @@ export async function searchUsgs(query, {limit = 10, mediaType = "image", native
       providerId: id, title: firstText(item.title, item.name), description: firstText(item.description, item.summary), mediaType,
       previewUrl: absoluteUrl(item.thumbnail || item.preview) || direct, downloadUrl: direct, recordUrl,
       creator: firstText(item.creator, item.contributor, item.organization), date: firstText(item.date, item.releaseDate),
-      rawRights, agencyPublicDomain: true, attribution: firstText(item.credits, agencyAttribution("usgs")),
+      rawRights, attribution: firstText(item.credits, agencyAttribution("usgs")),
     });
   }
   return providerResult(output, {totalAvailable: data.total || data.totalResults || items.length, next: items.length >= count ? count : null, responseShape: "ScienceBase catalog items[] with multimedia links"});

@@ -17,8 +17,8 @@ const fixture = JSON.parse(fs.readFileSync(path.join(root, "build/tools/fixtures
 const pass = runFixtureProbe({providerId: "fixture-local", contract, fixture});
 assert.equal(pass.verdict, "PASS");
 assert.equal(pass.error, null);
-assert.deepEqual(pass.rightsEvidencePaths, ["rightsEvidence"]);
-assert.deepEqual(pass.technicalEvidencePaths, ["technicalEvidence.bytes", "technicalEvidence.mimeType"]);
+assert.deepEqual(pass.rightsEvidencePaths, ["candidates.0.rightsEvidence"]);
+assert.deepEqual(pass.technicalEvidencePaths, ["candidates.0.technicalEvidence.bytes", "candidates.0.technicalEvidence.mimeType"]);
 assert.ok(pass.observedPaths.includes("candidates.0.providerItemId"));
 assert.ok(sha256Pattern.test(pass.requestHash));
 assert.ok(sha256Pattern.test(pass.responseHash));
@@ -65,10 +65,13 @@ globalThis.fetch = async (url, options) => {
   liveCalls++;
   const parsed = new URL(url);
   assert.equal(parsed.hostname, "archive.org");
-  assert.equal(parsed.searchParams.get("rows"), "1", "live probe must request one result");
   assert.equal(options.method || "GET", "GET");
-  assert.equal(options.redirect, "error", "live probe must not follow an uncounted redirect");
-  return new Response(JSON.stringify({response: {numFound: 0, docs: []}}), {
+  assert.equal(options.redirect, "manual", "live probe must refuse redirects outside its bounded transcript");
+  const payload=parsed.pathname==="/advancedsearch.php"
+    ? {response:{numFound:1,docs:[{identifier:"archive-probe-item",title:"Hoover Dam photograph",mediatype:"image"}]}}
+    : {metadata:{identifier:"archive-probe-item",title:"Hoover Dam photograph",licenseurl:"https://creativecommons.org/publicdomain/zero/1.0/",mediatype:"image"},files:[{name:"dam.jpg",format:"JPEG",size:"2048",width:640,height:480}]};
+  if(parsed.pathname==="/advancedsearch.php")assert.equal(parsed.searchParams.get("rows"),"1","live probe must request one result");
+  return new Response(JSON.stringify(payload), {
     status: 200,
     headers: {"content-type": "application/json"},
   });
@@ -79,9 +82,14 @@ try {
 } finally { globalThis.fetch = previousLiveFetch; }
 assert.equal(livePass.verdict, "PASS");
 assert.equal(livePass.error, null);
-assert.equal(liveCalls, 1, "live probe must make at most one provider request");
+assert.equal(liveCalls, 2, "Archive qualification uses one search and one item-metadata request");
 assert.ok(sha256Pattern.test(livePass.responseHash));
-assert.ok(livePass.observedPaths.includes("candidates"));
+assert.ok(livePass.observedPaths.includes("candidates.0.rawRights"));
+assert.ok(livePass.rightsEvidencePaths.includes("candidates.0.rawRights"));
+assert.ok(livePass.technicalEvidencePaths.includes("candidates.0.technicalEvidence.bytes"));
+const emptyArchive=runFixtureProbe({providerId:"internet-archive",contract:loadProviderContract(root,"internet-archive"),fixture:{response:{candidates:[],totalAvailable:0,next:null,responseShape:"empty"}}});
+assert.equal(emptyArchive.verdict,"FAIL");
+assert.equal(emptyArchive.error.code,"NO_COVERAGE");
 await assert.rejects(
   () => searchProvider("internet-archive", "ordinary production query", {env: {}}),
   error => error.code === "CAPABILITY_UNAVAILABLE",

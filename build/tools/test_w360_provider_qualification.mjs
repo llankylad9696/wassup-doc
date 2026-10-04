@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {FIXTURE_RANGE_LABEL, isFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
+import {contractHash, loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
+
+assert.equal(isFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]), true);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const fixtureContract = loadProviderContract(root, "fixture-local");
+const fixture = JSON.parse(fs.readFileSync(path.join(root, "build/tools/fixtures/provider-probes/fixture-local.json"), "utf8"));
+const evidence = collectQualificationEvidence({response: fixture.response, contract: fixtureContract});
+assert.deepEqual(evidence.rightsEvidencePaths, ["candidates.0.rightsEvidence"]);
+assert.deepEqual(evidence.technicalEvidencePaths, ["candidates.0.technicalEvidence.bytes", "candidates.0.technicalEvidence.mimeType"]);
+assert.ok(evidence.observedPaths.includes("candidates.0.technicalEvidence.bytes"));
+
+assert.throws(() => collectQualificationEvidence({response:{candidates:[]}, contract:fixtureContract}), error => error.code === "NO_COVERAGE");
+assert.throws(() => collectQualificationEvidence({response:{candidates:{bad:true}}, contract:fixtureContract}), error => error.code === "PROVIDER_SHAPE_ERROR");
+assert.throws(() => collectQualificationEvidence({response:{candidates:[{rightsEvidence:"review-required",technicalEvidence:{bytes:0,mimeType:""}}]}, contract:fixtureContract}), error => error.code === "UNKNOWN_RIGHTS");
+assert.throws(() => collectQualificationEvidence({response:{candidates:[{rightsEvidence:"CC0"},{technicalEvidence:{bytes:12,mimeType:"image/png"}}]}, contract:fixtureContract}), error => error.code === "PROVIDER_SHAPE_ERROR");
+assert.throws(() => collectQualificationEvidence({response:{candidates:[{rightsEvidence:"CC0",technicalEvidence:{bytes:12.5,mimeType:""}}]}, contract:fixtureContract}), error => error.code === "TECHNICAL_REJECT");
+assert.throws(() => collectQualificationEvidence({response:{candidates:[{rightsEvidence:"CC0",technicalEvidence:{bytes:12,mimeType:"image/png"}}]}, contract:{...fixtureContract,rights:{...fixtureContract.rights,evidencePaths:["__proto__.polluted"]}}}), error => error.code === "SCHEMA_MISMATCH");
+const nestedContract={...fixtureContract,response:{...fixtureContract.response,itemsPath:"payload.candidates"}};
+const nestedEvidence=collectQualificationEvidence({response:{payload:{candidates:[{rightsEvidence:{license:"CC0",source:"record"},technicalEvidence:{bytes:12,mimeType:"image/png"}}]}},contract:nestedContract});
+assert.deepEqual(nestedEvidence.rightsEvidencePaths,["payload.candidates.0.rightsEvidence"]);
+assert.ok(nestedEvidence.observedPaths.includes("payload.candidates.0.technicalEvidence.mimeType"));
+assert.throws(() => collectQualificationEvidence({response:{payload:{candidates:[{rightsEvidence:"CC0"},{technicalEvidence:{bytes:12,mimeType:"image/png"}}]}},contract:nestedContract}),error=>error.code==="PROVIDER_SHAPE_ERROR");
+assert.throws(() => collectQualificationEvidence({response:{candidates:[{rightsEvidence:{status:"review-required",policy:"UNKNOWN"},technicalEvidence:{bytes:12,mimeType:"image/png"}}]},contract:fixtureContract}),error=>error.code==="UNKNOWN_RIGHTS");
+
+const now = new Date().toISOString();
+const receipt = {schemaVersion:"1.0.0",providerId:"fixture-local",probeType:"fixture",endpointLabel:"local-fixture",contractHash:contractHash(fixtureContract),requestHash:"a".repeat(64),responseHash:"b".repeat(64),observedPaths:evidence.observedPaths,declaredLimits:{documentedMaxQueryChars:null,effectiveMaxQueryChars:null,engineSafetyCap:96,pageSize:1,maxPageSize:null},rightsEvidencePaths:evidence.rightsEvidencePaths,technicalEvidencePaths:evidence.technicalEvidencePaths,verdict:"PASS",error:null,recordedAt:now};
+assert.equal(validateQualificationReceipt({receipt,contract:fixtureContract}).ok,true);
+assert.equal(validateQualificationReceipt({receipt:{...receipt,contractHash:"c".repeat(64)},contract:fixtureContract}).ok,false);
+assert.equal(validateQualificationReceipt({receipt:{...receipt,recordedAt:new Date(Date.now()+60000).toISOString()},contract:fixtureContract}).ok,false);
+assert.equal(validateQualificationReceipt({receipt:{...receipt,rightsEvidencePaths:["candidates.8.rawRights"]},contract:fixtureContract}).ok,false);
+assert.equal(validateQualificationReceipt({receipt:{...receipt,observedPaths:[]},contract:fixtureContract}).ok,false);
+const remoteContract=loadProviderContract(root,"openverse");
+assert.equal(validateQualificationReceipt({receipt:{...receipt,providerId:"openverse",contractHash:contractHash(remoteContract)},contract:remoteContract}).ok,false);
+const changedLimit={...remoteContract,queryLimitEvidence:{...remoteContract.queryLimitEvidence,sourceSha256:"c".repeat(64)}};
+assert.equal(validateProviderContract(changedLimit).ok,true);
+assert.notEqual(contractHash(changedLimit),contractHash(remoteContract));
+assert.equal(validateQualificationReceipt({receipt:{...receipt,providerId:"openverse",probeType:"live",contractHash:contractHash(changedLimit)},contract:remoteContract}).ok,false);
+const unreviewed={...remoteContract,queryLimitEvidence:{status:"unreviewed",evidenceRef:null,sourceSha256:null,reviewedAt:null,statement:"query limit has not been reviewed",unit:null},documentedMaxQueryChars:null,effectiveMaxQueryChars:null};
+assert.equal(validateProviderContract(unreviewed).ok,false);
+const documented={...remoteContract,documentedMaxQueryChars:100,effectiveMaxQueryChars:96,queryLimitEvidence:{...remoteContract.queryLimitEvidence,status:"documented",statement:"Official documentation states a maximum query length of one hundred characters.",unit:"characters"}};
+assert.equal(validateProviderContract(documented).ok,true);
+assert.equal(validateProviderContract({...documented,effectiveMaxQueryChars:100}).ok,false);
+console.log("test_w360_provider_qualification: PASS");

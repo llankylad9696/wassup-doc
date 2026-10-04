@@ -21,7 +21,7 @@
   ],
   "providers": {
     "wikimedia": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.mediawiki.org/wiki/API:Search",
         "https://www.mediawiki.org/wiki/API:Imageinfo",
@@ -36,20 +36,24 @@
       "docsUrls": [
         "https://www.mediawiki.org/wiki/API:Search",
         "https://www.mediawiki.org/wiki/API:Imageinfo",
-        "https://www.mediawiki.org/wiki/OAuth/For_Developers"
+        "https://www.mediawiki.org/wiki/OAuth/For_Developers",
+        "https://commons.wikimedia.org/wiki/Commons:Licensing",
+        "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines"
       ],
       "specUrl": null,
       "specSha256": "1040cf69f2e50d70c12ea9b691431923a6bb0eafd153166ecb27dff9dbfc369f",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
           "method": "GET",
           "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=history&srlimit=1",
-          "headers": {"user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"}
+          "headers": {
+            "user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"
+          }
         },
         "assertions": [
           {
@@ -60,10 +64,32 @@
       },
       "sourceHashes": [
         {
+          "url": "https://commons.wikimedia.org/wiki/Commons:Licensing",
+          "kind": "documentation",
+          "sha256": "2db6a34cfba7f3a4b7ba1057fe2a5586d3038faf19e97f3cfa5b1f65eddd56a1",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines",
+          "kind": "documentation",
+          "sha256": "2d77c299d54a175f3d28534e95fbddf461fe9575c1bf9dfaa99e529d2b04a11e",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:32:00Z"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Imageinfo",
+          "kind": "documentation",
+          "sha256": "322abf64d9f3408045db2967feb8a88912c7f5932fdc39c34ed7c3cf5533a173",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
           "url": "https://www.mediawiki.org/wiki/API:Search",
           "kind": "documentation",
-          "sha256": "56a0e834d9c94c52b472334332f56946227292824966a926105c49ec6eaab162",
-          "status": "fetched"
+          "sha256": "ad009ac103f28b076815025f221af62f81bac4eb74f1c6920512c7793ed61bfb",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -83,14 +109,16 @@
       "docsUrls": [
         "https://www.mediawiki.org/wiki/API:Search",
         "https://www.mediawiki.org/wiki/API:Imageinfo",
-        "https://www.mediawiki.org/wiki/API:Etiquette"
+        "https://www.mediawiki.org/wiki/API:Etiquette",
+        "https://commons.wikimedia.org/wiki/Commons:Licensing",
+        "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines"
       ],
       "specUrl": null,
       "specSha256": "1040cf69f2e50d70c12ea9b691431923a6bb0eafd153166ecb27dff9dbfc369f",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-02T16:35:34Z",
-      "verifiedBy": "W253A",
+      "verifiedAt": "2026-10-04T14:53:06.189Z",
+      "verifiedBy": "W360A official documentation and live qualification",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -106,27 +134,43 @@
       },
       "sourceHashes": [
         {
-          "url": "https://www.mediawiki.org/wiki/API:Search",
+          "url": "https://commons.wikimedia.org/wiki/Commons:Licensing",
           "kind": "documentation",
-          "sha256": "67aa563b37b7ca1c83d9d127d065b4389078a8e4ba7d1804fda14877fd37a3c7",
-          "status": "fetched"
+          "sha256": "2db6a34cfba7f3a4b7ba1057fe2a5586d3038faf19e97f3cfa5b1f65eddd56a1",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         },
         {
-          "url": "https://www.mediawiki.org/wiki/API:Imageinfo",
+          "url": "https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines",
           "kind": "documentation",
-          "sha256": "c275674406c93c57ea44b117103a063e65cce0d9e342101abc69c49d83d820f9",
-          "status": "fetched"
+          "sha256": "2d77c299d54a175f3d28534e95fbddf461fe9575c1bf9dfaa99e529d2b04a11e",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:32:00Z"
         },
         {
           "url": "https://www.mediawiki.org/wiki/API:Etiquette",
           "kind": "documentation",
           "sha256": "81734d9f3e6c1f20e24dd240b5d019e2579bb96f80a551bf69395ab586cf9e9a",
           "status": "fetched"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Imageinfo",
+          "kind": "documentation",
+          "sha256": "322abf64d9f3408045db2967feb8a88912c7f5932fdc39c34ed7c3cf5533a173",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Search",
+          "kind": "documentation",
+          "sha256": "ad009ac103f28b076815025f221af62f81bac4eb74f1c6920512c7793ed61bfb",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "loc": {
-      "status": "cooldown",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.loc.gov/apis/json-and-yaml/",
         "https://www.loc.gov/apis/json-and-yaml/requests/endpoints/",
@@ -143,14 +187,15 @@
       "docsUrls": [
         "https://www.loc.gov/apis/json-and-yaml/",
         "https://www.loc.gov/apis/json-and-yaml/requests/endpoints/",
-        "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"
+        "https://www.loc.gov/apis/json-and-yaml/working-within-limits/",
+        "https://www.loc.gov/free-to-use/"
       ],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W33-ARCH",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -168,8 +213,23 @@
         {
           "url": "https://www.loc.gov/apis/json-and-yaml/",
           "kind": "documentation",
-          "sha256": null,
-          "status": "blocked"
+          "sha256": "a61f7d2362e1afd4f4dd7e38a059a13b931c84cc9c4ce59e20102721cc182f05",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:32:00Z"
+        },
+        {
+          "url": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/",
+          "kind": "documentation",
+          "sha256": "dd8806afb3b67cc1b3b11923b9c9c7de04ed363268f185fe0930fdba5e6a10f7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.loc.gov/free-to-use/",
+          "kind": "documentation",
+          "sha256": "8547cf258e7cf5eff4d749f3156099ab90b38c4c30a932771f0a5e2dc733d58d",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ],
       "cooldown": {
@@ -180,7 +240,7 @@
       }
     },
     "europeana": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812/Search+API+Documentation",
         "https://europeana.atlassian.net/wiki/spaces/EF/pages/2462351393/Accessing+the+APIs",
@@ -203,8 +263,8 @@
       "specSha256": "bc13f08b6cbc8a3b73b7b5f198e79f0963dfbf7271bafc622ad7155add94dabe",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -228,13 +288,21 @@
         {
           "url": "https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812/Search+API+Documentation",
           "kind": "documentation",
-          "sha256": "d9005051c3f899cb791c3eee8a5231f0f3d167edf6a96153dd8a1858b39a263e",
-          "status": "fetched"
+          "sha256": "d10d2330d8a0662fe0416cdd2ce1e602e0f7911342695422b249e88f099d87dc",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://europeana.atlassian.net/wiki/spaces/EF/pages/2462351393/Accessing+the+APIs",
+          "kind": "documentation",
+          "sha256": "45cd751ab786e48fee4b5407dfe6084484ee02cf1e08349bf7c5c3e0a32981e4",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "smithsonian": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://www.si.edu/openaccess",
         "https://www.si.edu/openaccess/faq",
@@ -256,8 +324,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -277,6 +345,13 @@
       },
       "sourceHashes": [
         {
+          "url": "https://edan.si.edu/openaccess/apidocs/",
+          "kind": "documentation",
+          "sha256": "ffe0fe2e2ac46f1efecee67594d013bd75336e39a40e52d7ffdfb40c3143a2d1",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
           "url": "https://www.si.edu/openaccess",
           "kind": "documentation",
           "sha256": null,
@@ -285,7 +360,7 @@
       ]
     },
     "internet-archive": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://archive.org/advancedsearch.php",
         "https://archive.org/developers/metadata-schema/",
@@ -311,8 +386,8 @@
       "specSha256": "33c41cf442ecb97471074b177631ace207702e9328068fb3f27deb51026adfe6",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -330,13 +405,28 @@
         {
           "url": "https://archive.org/advancedsearch.php",
           "kind": "documentation",
-          "sha256": "1ccca06e8e717ba4a15a318c9e9b958caecf67d003c997316e6bf97c6432b1bc",
-          "status": "fetched"
+          "sha256": "cb89dc5aeb3c9a84b844155b828b24b6ccde46a235fe4c62b982bcfc71a149fe",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://archive.org/developers/bots.html",
+          "kind": "documentation",
+          "sha256": "f4d8894fcb0e798169d9e1d651eb6e1fa9f82eb4fa6f2a0554a4661e8ef38ef6",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://archive.org/developers/md-read.html",
+          "kind": "documentation",
+          "sha256": "e6352af8ec93add39e0beb7038c65be86787f1da0aea114d97b77383f97a94a0",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "dpla": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://pro.dp.la/developers/api-codex",
         "https://pro.dp.la/developers/api-basics",
@@ -358,10 +448,11 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "provider-blocked-bot-challenge",
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "canary": {
         "request": {
@@ -391,7 +482,7 @@
       ]
     },
     "nara": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.archives.gov/research/catalog/help/api",
         "https://www.archives.gov/research/catalog/help/api-getting-started",
@@ -417,8 +508,8 @@
       "specSha256": "d45971ec7f6fa8bd1d4b6d6dc187768d8a76eb13a0171c13e1b7b7ddcb8ceb57",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -438,8 +529,16 @@
         {
           "url": "https://www.archives.gov/research/catalog/help/api",
           "kind": "documentation",
-          "sha256": "949f13975a93c2b9e0f97d909c4892a1f699b1afe773975cc58fcc34fae627cf",
-          "status": "fetched"
+          "sha256": "518dd87a8b112b35cf0cdc328e1b31e41cb33c0cb436dcb92705708e40e3c1ca",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.archives.gov/research/catalog/help/api-getting-started",
+          "kind": "documentation",
+          "sha256": "b86ac587f5e76b824b0c839f884a19b85f9fc2fab3947a479bca1936d7a5bcf0",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -495,7 +594,7 @@
       ]
     },
     "noaa-photo": {
-      "status": "challenge-no-documented-alternative",
+      "status": "blocked",
       "docs": [
         "https://www.photolib.noaa.gov/",
         "https://www.noaa.gov/digital-library"
@@ -513,10 +612,11 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "challenge-no-documented-alternative"
+        "challenge-no-documented-alternative",
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -541,7 +641,7 @@
       ]
     },
     "usgs": {
-      "status": "challenge-no-documented-alternative",
+      "status": "blocked",
       "docs": [
         "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
         "https://www.sciencebase.gov/catalog/"
@@ -559,10 +659,11 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "challenge-no-documented-alternative"
+        "challenge-no-documented-alternative",
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -587,7 +688,7 @@
       ]
     },
     "trove": {
-      "status": "healthy",
+      "status": "needs-review",
       "docs": [
         "https://trove.nla.gov.au/about/create-something/using-api"
       ],
@@ -605,8 +706,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -620,8 +721,9 @@
         {
           "url": "https://trove.nla.gov.au/about/create-something/using-api",
           "kind": "documentation",
-          "sha256": "d343626e9337decd2537f23c3e3355674e43563574144a58845d2b2f8099d8a2",
-          "status": "fetched"
+          "sha256": "f2cada95cf78f17f25a2a6a46746f9284d738ab5e93b85e208291f5229e61ff7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -648,8 +750,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:53:06.189Z",
+      "verifiedBy": "W360A official documentation and live qualification",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -675,11 +777,18 @@
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
+        },
+        {
+          "url": "https://docs.openverse.org/api/reference/authentication_and_throttling.html",
+          "kind": "documentation",
+          "sha256": "9d2b4d648dc8a71fbdc7d8a3518e9105829bd1958ca7832e65812167cd7c4087",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "freesound": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://freesound.org/docs/api/",
         "https://freesound.org/docs/api/authentication.html",
@@ -698,14 +807,15 @@
         "https://freesound.org/docs/api/",
         "https://freesound.org/docs/api/authentication.html",
         "https://freesound.org/docs/api/resources_apiv2.html#search-resources",
-        "https://freesound.org/docs/api/overview.html"
+        "https://freesound.org/docs/api/overview.html",
+        "https://freesound.org/help/tos_api/"
       ],
       "specUrl": null,
       "specSha256": "e08642be399c41a267d0be0177e50f3b6789ef7d57c332727d87782f583cdd49",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -731,7 +841,15 @@
           "url": "https://freesound.org/docs/api/",
           "kind": "documentation",
           "sha256": "e08642be399c41a267d0be0177e50f3b6789ef7d57c332727d87782f583cdd49",
-          "status": "fetched"
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://freesound.org/help/tos_api/",
+          "kind": "documentation",
+          "sha256": "be8d530e7bb5c3746e686b8206e3885e40c4499dd5f4aa5ac2a346d0c72e19c2",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -749,14 +867,15 @@
       ],
       "docsUrls": [
         "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
-        "https://api.nasa.gov/"
+        "https://api.nasa.gov/",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
       ],
       "specUrl": null,
       "specSha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-02T16:35:34Z",
-      "verifiedBy": "W253A",
+      "verifiedAt": "2026-10-04T14:53:06.189Z",
+      "verifiedBy": "W360A official documentation and live qualification",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -775,12 +894,20 @@
           "url": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
           "kind": "documentation",
           "sha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
-          "status": "fetched"
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+          "kind": "documentation",
+          "sha256": "0aeb7fe45b13858304295b15e9ae65c87b0caa1adf0127de48898445bb09a8d7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "nasa-3d": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://docs.github.com/en/rest/git/trees",
         "https://github.com/nasa/NASA-3D-Resources",
@@ -796,14 +923,15 @@
       "docsUrls": [
         "https://docs.github.com/en/rest/git/trees",
         "https://github.com/nasa/NASA-3D-Resources",
-        "https://nasa3d.arc.nasa.gov/"
+        "https://nasa3d.arc.nasa.gov/",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
       ],
       "specUrl": null,
       "specSha256": "e3051581254645e36e480c5e6f210d3b488863ddd9ea24b7a2bdfb334b54f08a",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -821,13 +949,28 @@
         {
           "url": "https://docs.github.com/en/rest/git/trees",
           "kind": "documentation",
-          "sha256": "28bf767d652d7085f19c6cd65bbadf2b60a894d2c9d8ee63385ff6e3ec7f1286",
-          "status": "fetched"
+          "sha256": "ad3a62333baeb56fb692abb1ec718f8ae3f86f8ebfad81c664e788bb8c02fdc8",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://github.com/nasa/NASA-3D-Resources",
+          "kind": "documentation",
+          "sha256": "f40bfb235a6d9362ddfb5c1c7dd078c6f09fc0bd01bf6614f81cc71f2ab239d8",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+          "kind": "documentation",
+          "sha256": "0aeb7fe45b13858304295b15e9ae65c87b0caa1adf0127de48898445bb09a8d7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "polyhaven": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://api.polyhaven.com/api-docs/swagger.json",
         "https://api.polyhaven.com/llms.txt",
@@ -843,20 +986,23 @@
       "docsUrls": [
         "https://api.polyhaven.com/api-docs/swagger.json",
         "https://api.polyhaven.com/llms.txt",
-        "https://polyhaven.com/license"
+        "https://polyhaven.com/license",
+        "https://polyhaven.com/llms.txt"
       ],
       "specUrl": "https://api.polyhaven.com/api-docs/swagger.json",
       "specSha256": "fd77a3ea2b17903398c05a02705d5488ec4b2db9bcc1bee3055aa42dc50fa603",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-02T16:35:34Z",
-      "verifiedBy": "W253A",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
           "method": "GET",
           "url": "https://api.polyhaven.com/search?q=rock&t=models&limit=1",
-          "headers": {"user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"}
+          "headers": {
+            "user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"
+          }
         },
         "assertions": [
           {
@@ -872,9 +1018,10 @@
       "sourceHashes": [
         {
           "url": "https://api.polyhaven.com/api-docs/swagger.json",
-          "kind": "spec",
-          "sha256": "fd77a3ea2b17903398c05a02705d5488ec4b2db9bcc1bee3055aa42dc50fa603",
-          "status": "fetched"
+          "kind": "documentation",
+          "sha256": "f83c8d56acc96f94ddc6d56139219797e72b59ea404e6ed25c6b5de96d977af6",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         },
         {
           "url": "https://api.polyhaven.com/llms.txt",
@@ -885,13 +1032,21 @@
         {
           "url": "https://polyhaven.com/license",
           "kind": "documentation",
-          "sha256": "0b7a23e05e933f7f28ffab64ac1302e215f44eeb69abbfac4f2c4fd331101be5",
-          "status": "fetched"
+          "sha256": "6f4f617c936d14d5a80db6a2ebec145c79277a760672501eef51bff7a0d4cbba",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://polyhaven.com/llms.txt",
+          "kind": "documentation",
+          "sha256": "9b1935b4890b09ccecb350ee17615441a63ee471ecb8837de5a25213d3d46ee7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "pexels": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://www.pexels.com/api/documentation/",
         "https://help.pexels.com/hc/en-us/articles/900006470063-What-steps-can-I-take-to-avoid-hitting-the-rate-limit"
@@ -911,10 +1066,11 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "provider-blocked-bot-challenge",
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "canary": {
         "request": {
@@ -944,7 +1100,7 @@
       ]
     },
     "pixabay": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://pixabay.com/api/docs/"
       ],
@@ -964,8 +1120,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -991,13 +1147,14 @@
         {
           "url": "https://pixabay.com/api/docs/",
           "kind": "documentation",
-          "sha256": "b9fe62a6bb569f972ef03c7baf071c0e70d2920bea7e2d5f9b0907a6f04f4b9f",
-          "status": "fetched"
+          "sha256": "c23eac8896006ec656d4edbe8747a15a1c2949f1bea58f5b643380a818302790",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "unsplash": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://unsplash.com/documentation",
         "https://unsplash.com/documentation/changelog",
@@ -1018,14 +1175,15 @@
         "https://unsplash.com/documentation",
         "https://unsplash.com/documentation/changelog",
         "https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines",
-        "https://help.unsplash.com/en/collections/1451694-api-guidelines"
+        "https://help.unsplash.com/en/collections/1451694-api-guidelines",
+        "https://unsplash.com/license"
       ],
       "specUrl": null,
       "specSha256": "9e73a9ae253060a41e107a8507cfbdf0123897294f6deb0de8daab5e7ee1c1b6",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -1046,13 +1204,21 @@
         {
           "url": "https://unsplash.com/documentation",
           "kind": "documentation",
-          "sha256": "dca70d39c44171933c93aa6c5ab7cf380a56dbfae43e09bbc3c69cec7bd3d46b",
-          "status": "fetched"
+          "sha256": "5bf4b0a459175c4d71d8f2a5b5383ca4420ff27f0f825fa86f292b53f51525ad",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://unsplash.com/license",
+          "kind": "documentation",
+          "sha256": "0ce2b23d0b23379f2ce5c70e88d1f25b59bd656976b1dd8677d75305f908bf67",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "logo-dev": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://www.logo.dev/docs/brand-search/introduction",
         "https://www.logo.dev/docs/platform/api-keys",
@@ -1070,14 +1236,15 @@
         "https://www.logo.dev/docs/brand-search/introduction",
         "https://www.logo.dev/docs/platform/api-keys",
         "https://docs.logo.dev/brand-search/introduction",
-        "https://docs.logo.dev/logo-api/introduction"
+        "https://docs.logo.dev/logo-api/introduction",
+        "https://www.logo.dev/pricing"
       ],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -1095,13 +1262,21 @@
         {
           "url": "https://www.logo.dev/docs/brand-search/introduction",
           "kind": "documentation",
-          "sha256": null,
-          "status": "blocked"
+          "sha256": "de14115f8524ae53864c9688e6a00084c82c6f0886f73a445367800ca7da9075",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.logo.dev/pricing",
+          "kind": "documentation",
+          "sha256": "03b44e0d84058da150dce5ccb840fa82763ac3c6b82a2f09e58d2fd12b871fd9",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "brandfetch": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://docs.brandfetch.com/reference/brand-api",
         "https://docs.brandfetch.com/guides/query-brand-api-logos",
@@ -1116,14 +1291,17 @@
       "docsUrls": [
         "https://docs.brandfetch.com/reference/brand-api",
         "https://docs.brandfetch.com/guides/query-brand-api-logos",
-        "https://docs.brandfetch.com/brand-api/overview"
+        "https://docs.brandfetch.com/brand-api/overview",
+        "https://docs.brandfetch.com/reference/brand-search-api",
+        "https://docs.brandfetch.com/logo-api/overview",
+        "https://brandfetch.com/developers/pricing"
       ],
       "specUrl": null,
       "specSha256": "66ccc993da6804ee63dfbc45a2ed27c47963039ab701eff020eff372026e1bf1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -1146,15 +1324,36 @@
       },
       "sourceHashes": [
         {
+          "url": "https://brandfetch.com/developers/pricing",
+          "kind": "documentation",
+          "sha256": "f93e18fda133313427bd57c36ed4a8f1bb76d95cfcb2aeb6ff46a5f8a40fa9d6",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://docs.brandfetch.com/logo-api/overview",
+          "kind": "documentation",
+          "sha256": "d87b31a02c1fc770e55e3b385fc7bef50c4c4fa716fb4e50e34b1b5c25daaef4",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
           "url": "https://docs.brandfetch.com/reference/brand-api",
           "kind": "documentation",
           "sha256": "892d62186e51212a3cddac0984cbd1f563190ed787d09f3001be2736d09e8396",
           "status": "fetched"
+        },
+        {
+          "url": "https://docs.brandfetch.com/reference/brand-search-api",
+          "kind": "documentation",
+          "sha256": "bdcfc5fe6405d86bbdc1e39089fd273ca5f3ece3f4d6d4738e3e2a83827b1b63",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "klipy": {
-      "status": "healthy",
+      "status": "blocked",
       "docs": [
         "https://docs.klipy.com/gifs-api",
         "https://github.com/KLIPY-com/Migrate-From-Tenor-To-Klipy"
@@ -1173,8 +1372,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
       ],
@@ -1200,13 +1399,14 @@
         {
           "url": "https://docs.klipy.com/gifs-api",
           "kind": "documentation",
-          "sha256": null,
-          "status": "blocked"
+          "sha256": "a9c47576ff742201316b5bbea725ad88f55798d1b9125647b1f69c0cac86d6cf",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
     "youtube": {
-      "status": "healthy",
+      "status": "needs-live-probe",
       "docs": [
         "https://github.com/yt-dlp/yt-dlp",
         "https://developers.google.com/youtube/terms/developer-policies"
@@ -1221,14 +1421,15 @@
       ],
       "docsUrls": [
         "https://github.com/yt-dlp/yt-dlp",
-        "https://developers.google.com/youtube/terms/developer-policies"
+        "https://developers.google.com/youtube/terms/developer-policies",
+        "https://www.youtube.com/static?template=terms"
       ],
       "specUrl": null,
       "specSha256": "9d23b539578ab65b1ab10d066956b61bceb3de9a1ded6ff69da2d361cdb48c83",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-04T14:22:00Z",
+      "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -1248,8 +1449,16 @@
         {
           "url": "https://github.com/yt-dlp/yt-dlp",
           "kind": "documentation",
-          "sha256": "05e5016186366a83a600debd518702c13b64a1c0f1a7dae2f64a888c67be6e36",
-          "status": "fetched"
+          "sha256": "faea18dc75dc64f06cb2de712bcef3bda67069457940e58b594eea497366d8af",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.youtube.com/static?template=terms",
+          "kind": "documentation",
+          "sha256": "553111d5c02435143a0dc567de0717f79ce4fe616d381e7f10ff005fda9b357b",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -2127,7 +2336,8 @@
         "https://svs.gsfc.nasa.gov/help/"
       ],
       "docsUrls": [
-        "https://svs.gsfc.nasa.gov/help/"
+        "https://svs.gsfc.nasa.gov/help/",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
       ],
       "auth": "none",
       "rules": [
@@ -2139,7 +2349,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedBy": "W70-TOOLGAPS",
+      "verifiedBy": "W360A official documentation and live qualification",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -2157,13 +2367,21 @@
           }
         ]
       },
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
+      "verifiedAt": "2026-10-04T14:53:06.189Z",
       "sourceHashes": [
         {
           "url": "https://svs.gsfc.nasa.gov/help/",
           "kind": "documentation",
           "sha256": "b1ae0f1e0b3d9e491382107209d2abbf86dabcfd9029c4e5b9c25af421e0513e",
-          "status": "fetched"
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+          "kind": "documentation",
+          "sha256": "0aeb7fe45b13858304295b15e9ae65c87b0caa1adf0127de48898445bb09a8d7",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:22:00Z"
         }
       ]
     },
@@ -2171,11 +2389,13 @@
       "status": "healthy",
       "docs": [
         "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
-        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download"
+        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
       ],
       "docsUrls": [
         "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
-        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download"
+        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
       ],
       "auth": "none",
       "rules": [
@@ -2188,7 +2408,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedBy": "W70-TOOLGAPS",
+      "verifiedBy": "W360A official documentation and live qualification",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -2202,13 +2422,20 @@
           }
         ]
       },
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
+      "verifiedAt": "2026-10-04T14:53:06.189Z",
       "sourceHashes": [
         {
           "url": "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
           "kind": "documentation",
           "sha256": "60bcb5695ae169ac2ca1d27ed6b88e5e68fa244c453795d8c604dbfb7bb02cfb",
           "status": "fetched"
+        },
+        {
+          "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+          "kind": "documentation",
+          "sha256": "e95039e1a0d2972e33bb724bc181af796531f77d45b43fc7bd4059e064824f3e",
+          "status": "fetched",
+          "fetchedAt": "2026-10-04T14:53:06.189Z"
         }
       ]
     }
