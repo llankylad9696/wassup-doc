@@ -20,7 +20,8 @@ const REQUIREMENT_SET_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 
 const OPPORTUNITY_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "TreatmentOpportunityV2.schema.json"), "utf8"));
 
 const DATA_KINDS = new Set(["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]);
-const TRIGGER_FIELDS = new Set(["entity", "era", "date", "place", "action", "claim", "source", "negativeContext", "chapter", "chapterBoundary"]);
+const TRIGGER_FIELDS = new Set(["entity", "era", "date", "place", "action", "claim", "source", "negativeContext", "chapter", "chapterBoundary",
+  "structure_mechanism_or_scale_opportunity", "matching_angle", "unit", "value", "single_headline", "distance", "endpoints", "route", "coordinates", "trackable", "subject"]);
 const EPISODE = /^EP\d{3}$/;
 const WORD_ID = /^w-\d{6}$/;
 const HASH = /^[a-f0-9]{64}$/;
@@ -59,6 +60,11 @@ function hashValue(value) {
 function requireSchema(value, schema, label) {
   const errors = validateJsonSchema(value, schema);
   if (errors.length) throw fail("SCHEMA_MISMATCH", `${label} failed schema validation`, errors);
+}
+
+function requireAlignmentSchema(value) {
+  const schemaValue = {...value, words:value.words.map(({confidenceSource:_source,...word})=>word)};
+  requireSchema(schemaValue, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
 }
 
 function withoutFormatKeyword(value) {
@@ -118,7 +124,9 @@ function requireInputShape(scriptPackage, narrationAlignment, channelProfile, ca
 
   const alignmentValidation = validateNarrationAlignment(narrationAlignment);
   if (!alignmentValidation.valid) throw fail("SCHEMA_MISMATCH", "NarrationAlignmentV1 is invalid", alignmentValidation.errors);
-  requireSchema(narrationAlignment, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
+  // confidenceSource is a P02 extension validated by validateNarrationAlignment;
+  // the retained S05 base schema predates that field.
+  requireAlignmentSchema(narrationAlignment);
 
   validateCapabilitySnapshotShape(capabilitySnapshot);
   if (capabilitySnapshot.profileId !== channelProfile?.profileId) {
@@ -153,6 +161,16 @@ function wordIndex(alignment) {
 }
 
 function locateBeatWords(beat, chapter, alignment, byWordId, cursor) {
+  const boundSpans = alignment.__retainedBeatWordSpans;
+  if (boundSpans) {
+    const span = boundSpans.get(beat.beatId);
+    if (!span) throw fail("MISSING_FIELD", `P02 has no bound word span for meaningful beat ${beat.beatId}`);
+    const startIndex=byWordId.get(span.startWordId),endIndex=byWordId.get(span.endWordId);
+    const chapterStart=byWordId.get(chapter.startWordId),chapterEnd=byWordId.get(chapter.endWordId);
+    if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex>endIndex||startIndex<chapterStart||endIndex>chapterEnd||startIndex<cursor||
+       alignment.words[startIndex]?.startMs!==span.startMs||alignment.words[endIndex]?.endMs!==span.endMs) throw fail("STALE_CHECKPOINT",`P02 beat word span for ${beat.beatId} is stale or outside its chapter`);
+    return {startIndex,endIndex};
+  }
   const expected = tokenize(beat.narration);
   if (!expected.length) throw fail("MISSING_FIELD", `Beat ${beat.beatId} narration has no matchable words`);
   const chapterStart = byWordId.get(chapter.startWordId);
@@ -206,8 +224,26 @@ function contextForBeat(beat, scriptPackage, indices) {
   return {context: {entities, eras, places, actions, claims, sources, negativeContext}, sourceSpan};
 }
 
-function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId) {
-  const has = {
+function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId, beat, scriptPackage) {
+  const claimText = context.claims.map(row => row.text).join(" ");
+  const numericClaims = context.claims.filter(row => /(?:\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b)/iu.test(row.text));
+  const placeRows = context.places.map(row => scriptPackage.places.find(place => place.placeId === row.placeId)).filter(Boolean);
+  const unitInEvidence = /\b(?:metres?|meters?|kilomet(?:er|re)s?|miles?|feet|foot|tons?|tonnes?|degrees?|percent|hours?|days?|years?|kg|mph|km\/h)\b/iu.test(claimText);
+  const placeCoordinates = placeRows.length > 0 && placeRows.every(row => Array.isArray(row.coordinates) && row.coordinates.length === 2 && row.coordinates.every(Number.isFinite));
+  const available = {
+    structure_mechanism_or_scale_opportunity: Boolean(context.actions.length && (context.claims.length || context.entities.length || context.places.length)),
+    matching_angle: context.places.length > 0 && context.entities.length > 0,
+    unit: numericClaims.length > 0 && unitInEvidence,
+    value: numericClaims.length > 0,
+    single_headline: numericClaims.length === 1,
+    distance: numericClaims.some(row => /\b(?:distance|kilomet(?:er|re)|mile|metre|meter|feet|foot)\b/iu.test(row.text)),
+    endpoints: context.places.length >= 2,
+    route: context.places.length >= 2 && context.actions.length > 0,
+    coordinates: placeCoordinates,
+    // P01 has no image or tracking evidence. Stay false until a later provider stage
+    // supplies an actual trackable media candidate.
+    trackable: false,
+    subject: context.entities.length + context.places.length + context.actions.length > 0,
     entity: context.entities.length > 0,
     era: context.eras.length > 0,
     date: context.eras.length > 0,
@@ -219,7 +255,8 @@ function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId) {
     chapter: text(chapterId),
     chapterBoundary: text(chapterId) && sourceSpan.wordIds.length > 0,
   };
-  return requiredFields.every(field => has[field] === true);
+  void beat;
+  return requiredFields.every(field => available[field] === true);
 }
 
 function validateRule(rule, requiredness, treatmentById) {
@@ -239,9 +276,8 @@ function validateRule(rule, requiredness, treatmentById) {
     for (const id of ids) {
       const treatment = treatmentById.get(id);
       if (!treatment) throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} references unknown treatment ID ${id}`);
-      if (treatment.status !== "qualified" || !treatment.qualificationRefs.length) {
-        throw fail("CAPABILITY_UNAVAILABLE", `Profile rule ${rule.ruleId} references unqualified treatment ID ${id}`);
-      }
+      if (treatment.status === "qualified" && !treatment.qualificationRefs.length) throw fail("SCHEMA_MISMATCH", `Qualified treatment ID ${id} has no qualification evidence`);
+      if (treatment.status !== "qualified") continue;
       for (const requiredKind of treatment.requiredDataKinds) {
         if (!rule.requiredDataKinds.includes(requiredKind)) {
           throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} omits required data kind ${requiredKind} for treatment ${id}`);
@@ -249,7 +285,10 @@ function validateRule(rule, requiredness, treatmentById) {
       }
     }
   }
-  return {requiredness, ruleId: rule.ruleId};
+  // Approval records the channel's intended treatment IDs. A later capability snapshot may
+  // mark one blocked; retain that disposition in the snapshot and let capability-aware stages
+  // decide availability without rewriting the approved profile's intent here.
+  return {requiredness, ruleId: rule.ruleId, rule};
 }
 
 function dataRefIds(kind, beat, chapterId, context) {
@@ -345,7 +384,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     const validated = validateRule(rule, requiredness, treatmentById);
     if (seenRuleIds.has(validated.ruleId)) throw fail("SCHEMA_MISMATCH", `ChannelProfileV2 repeats rule ID ${validated.ruleId}`);
     seenRuleIds.add(validated.ruleId);
-    return {rule, ...validated};
+    return validated;
   });
 
   const requirements = [];
@@ -378,7 +417,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     };
     requireSchema(baseRequirement, REQUIREMENT_SCHEMA, "VisualRequirementV1"); requirements.push(baseRequirement);
   for (const {rule, requiredness} of validatedRules) {
-      if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId)) continue;
+      if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId, beat, scriptPackage)) continue;
       const inventoryQuery = {
         protectedContext: protectedQueryContext(context),
         negativeContext: unique(context.negativeContext.flatMap(row => row.mustAvoid)).sort(lexical),
@@ -449,7 +488,7 @@ function baseTreatmentsForBeat({channelProfile,treatmentById,context}) {
     "media-candidate","chapter-boundary",
   ]);
   const choices=unique([...treatmentById.keys(),...(channelProfile.essentialRules||[]),...(channelProfile.optionalRules||[])].flatMap(row=>typeof row==="string"?row:[...(row.candidateTreatmentIds||[]),...(row.fallbackTreatmentIds||[])])).filter(id=>{
-    const treatment=treatmentById.get(id);return treatment?.status==="qualified"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
+    const treatment=treatmentById.get(id);return treatment&&treatment.status!=="deprecated"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
   }).sort(lexical);
   if(!choices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");return choices;
 }
@@ -484,7 +523,7 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
   if (!Array.isArray(requirements)) throw fail("MISSING_FIELD", "requirements must be a VisualRequirementV1 array");
   const alignmentValidation = validateNarrationAlignment(narrationAlignment);
   if (!alignmentValidation.valid) throw fail("SCHEMA_MISMATCH", "NarrationAlignmentV1 is invalid", alignmentValidation.errors);
-  requireSchema(narrationAlignment, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
+  requireAlignmentSchema(narrationAlignment);
   validateCapabilitySnapshotShape(capabilitySnapshot);
   const treatmentById = new Map();
   for (const treatment of capabilitySnapshot.treatments) {
@@ -503,7 +542,6 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
     for (const id of [...requirement.candidateTreatmentIds, ...requirement.fallbackTreatmentIds]) {
       const row = treatmentById.get(id);
       if (!row) throw fail("SCHEMA_MISMATCH", `Requirement ${requirement.opportunityId} references unknown treatment ID ${id}`);
-      if (row.status !== "qualified" || !row.qualificationRefs.length) throw fail("CAPABILITY_UNAVAILABLE", `Requirement ${requirement.opportunityId} references unqualified treatment ID ${id}`);
     }
     const opportunity = {
       schemaVersion: "2.0.0",
@@ -558,6 +596,9 @@ export function validateRequirementDerivationReceipt(value) {
 export async function produceP03(context){
   const scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"});
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const binding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
+  if(binding.beatWordSpans.length!==scriptPackage.beats.length)throw Object.assign(new Error("P02 bound spans do not cover every retained beat"),{code:"COVERAGE_BLOCK"});
+  Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
   const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});

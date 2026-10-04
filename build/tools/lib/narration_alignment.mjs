@@ -30,6 +30,21 @@ function fileSha256(file) {
   } finally { fs.closeSync(fd); }
   return hash.digest("hex");
 }
+function mp3SampleRateHz(file) {
+  const bytes = fs.readFileSync(file);
+  const baseRates = [44100, 48000, 32000];
+  for (let index = 0; index + 3 < bytes.length; index++) {
+    if (bytes[index] !== 0xff || (bytes[index + 1] & 0xe0) !== 0xe0) continue;
+    const version = (bytes[index + 1] >> 3) & 0x03;
+    const layer = (bytes[index + 1] >> 1) & 0x03;
+    const bitrateIndex = (bytes[index + 2] >> 4) & 0x0f;
+    const sampleRateIndex = (bytes[index + 2] >> 2) & 0x03;
+    if (version === 0x01 || layer === 0 || bitrateIndex === 0 || bitrateIndex === 0x0f || sampleRateIndex === 0x03) continue;
+    const divisor = version === 0x03 ? 1 : version === 0x02 ? 2 : 4;
+    return baseRates[sampleRateIndex] / divisor;
+  }
+  return null;
+}
 function normalizedEpisode(value) {
   const episode = String(value || "").trim().toUpperCase();
   if (!/^EP\d{3}$/.test(episode)) throw new Error("episodeId must match EP###");
@@ -106,14 +121,21 @@ function normalizeWord(source, index, errors) {
     if (!Number.isFinite(value)) return undefined;
     return name === "end" ? millis(value * 1000) : millis(value);
   }, errors);
-  const confidence = source.confidence;
+  const measured = source.confidence !== undefined && source.confidence !== null;
+  const confidence = measured ? source.confidence : 0;
   if (typeof text !== "string" || !Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs)
-      || typeof confidence !== "number" || !Number.isFinite(confidence)) {
-    errors.push(`words[${index}] requires text, start/end timing, and confidence`);
+      || typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+    errors.push(`words[${index}] requires text, start/end timing, and confidence in the range zero to one`);
     return null;
   }
-  return {wordId: `w-${String(index + 1).padStart(6, "0")}`, text, startMs, endMs, confidence};
+  const word = {wordId: `w-${String(index + 1).padStart(6, "0")}`, text, startMs, endMs, confidence};
+  Object.defineProperty(word, "confidenceSource", {value: measured ? "measured" : "legacy-unmeasured", enumerable: false});
+  return word;
 }
+const fingerprint = ({audio, transcript, chapters, episodeId, engineCommit, words}) => {
+  const sourceWords = Array.isArray(transcript?.words) && transcript.words.length ? transcript.words : segmentedWordRows(transcript) || [];
+  return buildNarrationAlignmentInputFingerprint({audio, transcript:{transcript, confidenceSources:words.map((word,index)=>({wordId:word.wordId,confidence:word.confidence,confidenceSource:sourceWords[index]?.confidence == null ? "legacy-unmeasured" : "measured"}))}, chapters, episodeId, engineCommit});
+};
 function normalizeChapter(source, index, errors) {
   if (!isObject(source)) { errors.push(`chapters[${index}] must be an object`); return null; }
   const chapterId = collectAlias([["chapterId", source.chapterId], ["id", source.id]], `chapters[${index}].chapterId`, value => typeof value === "string" && value.trim() ? value.trim() : undefined, errors);
@@ -170,6 +192,7 @@ export function validateNarrationAlignment(value, context = {}) {
         priorEnd = word.endMs;
       }
       if (typeof word.confidence !== "number" || !Number.isFinite(word.confidence) || word.confidence < 0 || word.confidence > 1) errors.push(`words[${index}].confidence must be between zero and one`);
+      if (word.confidenceSource !== undefined && (!(["measured","legacy-unmeasured"].includes(word.confidenceSource)) || word.confidenceSource === "legacy-unmeasured" && word.confidence !== 0)) errors.push(`words[${index}].confidenceSource is invalid`);
     });
   }
 
@@ -260,11 +283,23 @@ export function adaptRetainedS05({transcript, audio, chapters = [], episodeId, e
   }
   if (!sourceWords.length) errors.push("retained S05 transcript has no word-level timings");
   const words = sourceWords.map((word, index) => normalizeWord(word, index, errors)).filter(Boolean);
+  for (let index = 1; index < words.length; index++) {
+    const previous = words[index - 1], current = words[index];
+    if (current.startMs < previous.endMs) {
+      if (current.startMs < previous.startMs || current.startMs >= previous.endMs) {
+        errors.push(`words[${index}] reverses the prior word timing`);
+      } else {
+        // Retained S05 may contain short overlapping word intervals. Keep every word
+        // and its start, while making adjacent intervals valid for downstream gates.
+        previous.endMs = current.startMs;
+      }
+    }
+  }
   const normalizedChapters = chapters.map((chapter, index) => normalizeChapter(chapter, index, errors)).filter(Boolean);
   if (errors.length) throw fail("NARRATION_ALIGNMENT_SCHEMA", errors.join("; "), errors);
 
   const sourceArtifactPath = `videos/${episode}/build/transcript/audio.json`;
-  const inputFingerprint = buildNarrationAlignmentInputFingerprint({audio: {sha256: audioHash}, transcript, chapters: normalizedChapters, episodeId: episode, engineCommit});
+  const inputFingerprint = fingerprint({audio: {sha256: audioHash}, transcript, chapters: normalizedChapters, episodeId: episode, engineCommit, words});
   const artifact = {
     artifactType: NARRATION_ALIGNMENT_ARTIFACT_TYPE,
     schemaVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION,
@@ -296,6 +331,35 @@ export function readRetainedS05({root = process.cwd(), episode} = {}) {
   try { transcript = JSON.parse(fs.readFileSync(transcriptFile, "utf8")); }
   catch (error) { throw fail("NARRATION_ALIGNMENT_SCHEMA", `retained S05 transcript is unreadable: ${error.message}`); }
   const metadataErrors = [];
+  const intakeBindingFile = path.join(root, "build", "intake", "current_input_binding.json");
+  const episodeIntakeFile = path.join(root, "build", "intake", `${episodeId}.json`);
+  let intakeBinding, episodeIntake;
+  try {
+    intakeBinding = JSON.parse(fs.readFileSync(intakeBindingFile, "utf8"));
+    episodeIntake = JSON.parse(fs.readFileSync(episodeIntakeFile, "utf8"));
+  } catch (error) { throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", `current retained audio intake is unavailable: ${error.message}`); }
+  const bindingAudio = intakeBinding?.audio;
+  const intakeAudio = episodeIntake?.inputs?.audio;
+  const boundPath = intakeAudio?.file;
+  const boundHash = bindingAudio?.sha256;
+  if (intakeBinding.episode !== episodeId || !bindingAudio || !intakeAudio || boundPath !== bindingAudio.path || typeof boundHash !== "string" || !HASH.test(boundHash)) {
+    throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "current retained audio intake binding is malformed or inconsistent");
+  }
+  const declaredTranscriptHash = transcript?.audioSha256 ?? transcript?.audioHash ?? transcript?.audio?.sha256;
+  const declaredTranscriptFile = transcript?.audioFile;
+  if (declaredTranscriptHash != null && String(declaredTranscriptHash).replace(/^sha256:/, "").toLowerCase() !== boundHash.toLowerCase()) {
+    throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained transcript audio hash differs from the current intake binding");
+  }
+  if (declaredTranscriptFile != null && declaredTranscriptFile !== boundPath) {
+    throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained transcript audio file differs from the current intake binding");
+  }
+  if (transcript?.audioDurationMs !== intakeAudio.durationMs) {
+    throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained transcript duration differs from the current intake binding");
+  }
+  const audioFile = ensureInside(root, path.resolve(root, boundPath));
+  if (!fs.existsSync(audioFile) || !fs.statSync(audioFile).isFile() || fileSha256(audioFile) !== boundHash.toLowerCase()) {
+    throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained audio bytes do not match the current intake binding");
+  }
   const audioHash = collectAlias([
     ["transcript.audioSha256", transcript?.audioSha256], ["transcript.audioHash", transcript?.audioHash], ["transcript.audio.sha256", transcript?.audio?.sha256],
   ], "audio hash", hashAlias, metadataErrors);
@@ -307,21 +371,22 @@ export function readRetainedS05({root = process.cwd(), episode} = {}) {
     ["transcript.audio.sampleRateHz", transcript?.audio?.sampleRateHz], ["transcript.audio.sampleRate", transcript?.audio?.sampleRate],
   ], "audio sample rate", positiveInteger, metadataErrors);
   if (metadataErrors.length) throw fail("NARRATION_ALIGNMENT_SCHEMA", metadataErrors.join("; "), metadataErrors);
-  let audioFile = transcript?.audioFile;
-  if (typeof audioFile === "string" && audioFile.trim()) {
-    audioFile = ensureInside(root, path.isAbsolute(audioFile) ? audioFile : path.resolve(root, audioFile));
-  } else audioFile = null;
-  if (!audioFile || !fs.existsSync(audioFile) || !fs.statSync(audioFile).isFile()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 audio bytes are missing or unbound");
-  if (typeof audioHash !== "string" || !HASH.test(audioHash) || fileSha256(audioFile) !== audioHash.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes do not match the transcript audio hash");
+  const effectiveAudioHash = audioHash || boundHash;
+  const effectiveDurationMs = durationMs || intakeAudio.durationMs;
+  if (typeof effectiveAudioHash !== "string" || !HASH.test(effectiveAudioHash) || fileSha256(audioFile) !== effectiveAudioHash.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes do not match the current intake hash");
   if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw fail("NARRATION_ALIGNMENT_SCHEMA", "retained S05 audio duration is missing or invalid");
   if ((!Number.isSafeInteger(sampleRateHz) || sampleRateHz <= 0) && audioFile && fs.existsSync(audioFile)) {
     // Keep the adapter independent from provider calls; metadata is probed only from the retained source bytes.
-    sampleRateHz = mediaDurationAdapter.probeAudioSampleRateHz(audioFile);
+    try { sampleRateHz = mediaDurationAdapter.probeAudioSampleRateHz(audioFile); }
+    catch (error) {
+      sampleRateHz = mp3SampleRateHz(audioFile);
+      if (!Number.isSafeInteger(sampleRateHz) || sampleRateHz <= 0) throw error;
+    }
   }
   if (!Number.isSafeInteger(sampleRateHz) || sampleRateHz <= 0) throw fail("NARRATION_ALIGNMENT_SCHEMA", "retained S05 audio sample rate is missing or invalid");
   return {
     transcript,
-    audio: {sha256: audioHash, durationMs, sampleRateHz},
+    audio: {sha256: effectiveAudioHash, durationMs: effectiveDurationMs, sampleRateHz},
     chapters: Array.isArray(transcript?.chapters) ? transcript.chapters : [],
     episodeId,
     sourceArtifactPath: `videos/${episodeId}/build/transcript/audio.json`,
@@ -341,18 +406,17 @@ export function writeNarrationAlignmentArtifact({root = process.cwd(), episode, 
   if (!fs.existsSync(transcriptFile)) throw fail("NARRATION_ALIGNMENT_MISSING", "retained S05 audio.json must exist before its alignment is written");
   const sourceTranscript = JSON.parse(fs.readFileSync(transcriptFile, "utf8"));
   if (canonicalHash(sourceTranscript) !== artifact.provenance.sourceArtifactHash) throw fail("NARRATION_ALIGNMENT_STALE", "retained S05 audio.json changed before alignment publication");
-  const sourceAudioHash = sourceTranscript?.audioSha256 ?? sourceTranscript?.audioHash ?? sourceTranscript?.audio?.sha256;
-  if (!sourceAudioHash || String(sourceAudioHash).toLowerCase() !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio hash does not match NarrationAlignmentV1");
-  const audioFileValue = sourceTranscript?.audioFile;
-  if (typeof audioFileValue !== "string" || !audioFileValue.trim()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 transcript does not bind an audio file");
-  const audioFile = ensureInside(root, path.isAbsolute(audioFileValue) ? audioFileValue : path.resolve(root, audioFileValue));
+  const retained = readRetainedS05({root, episode: episodeId});
+  if (retained.audio.sha256.toLowerCase() !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio hash does not match NarrationAlignmentV1");
+  const audioFile = retained.audioFile;
   if (!fs.existsSync(audioFile) || fileSha256(audioFile) !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes do not match NarrationAlignmentV1");
-  const expectedFingerprint = buildNarrationAlignmentInputFingerprint({
+  const expectedFingerprint = fingerprint({
     audio: artifact.audio,
     transcript: sourceTranscript,
     chapters: artifact.chapters,
     episodeId,
     engineCommit: artifact.provenance.engineCommit,
+    words: artifact.words,
   });
   if (expectedFingerprint !== artifact.provenance.inputFingerprint) throw fail("NARRATION_ALIGNMENT_STALE", "NarrationAlignmentV1 input fingerprint does not match retained inputs");
   fs.mkdirSync(path.dirname(target), {recursive: true});
@@ -386,19 +450,18 @@ export function assertNarrationTimingSource({root = process.cwd(), episode, expe
   const liveEngineCommit = currentEngineCommit(root);
   if (liveEngineCommit && liveEngineCommit !== artifact.provenance.engineCommit.toLowerCase()) throw fail("NARRATION_ALIGNMENT_STALE", "NarrationAlignmentV1 was produced by a different engine commit");
   if (artifact.provenance.sourceArtifactHash !== canonicalHash(transcript)) throw fail("NARRATION_ALIGNMENT_STALE", "retained S05 audio.json no longer matches the alignment provenance");
-  const transcriptAudioHash = transcript?.audioSha256 ?? transcript?.audioHash ?? transcript?.audio?.sha256;
-  if (transcriptAudioHash && String(transcriptAudioHash).toLowerCase() !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio hash does not match NarrationAlignmentV1");
-  const audioFileValue = transcript?.audioFile;
-  if (typeof audioFileValue !== "string" || !audioFileValue.trim()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 transcript does not bind an audio file");
-  const audioFile = ensureInside(root, path.isAbsolute(audioFileValue) ? audioFileValue : path.resolve(root, audioFileValue));
+  const retained = readRetainedS05({root, episode: episodeId});
+  if (retained.audio.sha256.toLowerCase() !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio hash does not match NarrationAlignmentV1");
+  const audioFile = retained.audioFile;
   if (!fs.existsSync(audioFile) || !fs.statSync(audioFile).isFile()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 audio bytes are missing");
   if (fileSha256(audioFile) !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes no longer match NarrationAlignmentV1");
-  const rebuilt = buildNarrationAlignmentInputFingerprint({
+  const rebuilt = fingerprint({
     audio: artifact.audio,
     transcript,
     chapters: artifact.chapters,
     episodeId,
     engineCommit: artifact.provenance.engineCommit,
+    words: artifact.words,
   });
   if (rebuilt !== artifact.provenance.inputFingerprint) throw fail("NARRATION_ALIGNMENT_STALE", "NarrationAlignmentV1 input fingerprint is stale");
   return artifact;

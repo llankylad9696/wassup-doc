@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {isFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
+import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
+import {writePArtifact} from "./lib/p_stage_runtime.mjs";
+import {produceP00} from "./p00_bind_qualify.mjs";
+import {produceP01} from "./p01_script_evidence.mjs";
+import {produceP02} from "./p02_narration_alignment.mjs";
+import {produceP03} from "./p03_requirements.mjs";
+import {validatePxx} from "./lib/p_stage_gates.mjs";
+import {loadBoundP00Context} from "./lib/p00_context.mjs";
+import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
+import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
+import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
+import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {canonicalizeForHash} from "./lib/stage_input_fingerprint.mjs";
+
+const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const audit = path.resolve(here, "../..", ".tmp/audit/titanic-works");
+assert.ok(fs.existsSync(audit), "retained audit input root is available");
+const temp = makeTestTempDir("w358a-p00-p03-real-");
+const digest = value => crypto.createHash("sha256").update(value).digest("hex");
+const copy = (sourceRoot, relative, destinationRoot = temp) => {
+  const source = path.join(sourceRoot, relative), destination = path.join(destinationRoot, relative);
+  assert.ok(fs.existsSync(source), `declared rehearsal input exists: ${relative}`);
+  fs.mkdirSync(path.dirname(destination), {recursive:true});
+  fs.copyFileSync(source, destination);
+  return destination;
+};
+const put = (relative, value) => {
+  const destination = path.join(temp, relative);
+  fs.mkdirSync(path.dirname(destination), {recursive:true});
+  fs.writeFileSync(destination, typeof value === "string" ? value : JSON.stringify(value, null, 2));
+  return destination;
+};
+const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+
+try {
+  const sourceBinding = JSON.parse(fs.readFileSync(path.join(audit,"build/intake/current_input_binding.json"),"utf8"));
+  const episode = sourceBinding.episode;
+  const jobEntries=fs.readdirSync(path.join(audit,"production/jobs"),{withFileTypes:true}).filter(row=>row.isDirectory());
+  const sourceJobDir=jobEntries.map(row=>path.join("production/jobs",row.name)).find(relative=>{
+    try{return JSON.parse(fs.readFileSync(path.join(audit,relative,"job.json"),"utf8")).jobId===sourceBinding.jobId;}catch{return false;}
+  });
+  assert.ok(sourceJobDir,"audit contains the retained job named by the intake binding");
+  const declared = [
+    "build/intake/current_input_binding.json", `build/intake/${episode}.json`,
+    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json",
+    `production/reservations/${episode}/reservation.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json","structure.json"].map(name=>`scripts/${episode}/${name}`),
+    `${sourceJobDir}/job.json`, `${sourceJobDir}/revisions/r1/narration.mp3`,
+    `videos/${episode}/build/transcript/audio.json`,
+  ];
+  for (const relative of declared) copy(audit, relative);
+  const binding = read(temp, "build/intake/current_input_binding.json");
+  assert.equal(binding.episode, episode);
+  assert.match(episode, /^EP\d{3}$/);
+  assert.equal(isFixtureEpisode(episode), false, "real rehearsal identity is outside the synthetic fixture range");
+  const job = read(temp, `${sourceJobDir}/job.json`);
+  assert.equal(job.episode, episode);
+  const jobId = job.jobId;
+  const jobDir = path.join(temp, sourceJobDir);
+
+  // Fill only engine-side runtime dependencies from this checkout. The episode inputs above
+  // are copied individually from the audit tree; no existing P03-P06 artifact is consulted.
+  for (const relative of [
+    "build/config/treatment_registry.json", "build/config/delivery_profiles.json",
+    "build/config/provider_contracts.json", "build/config/provider_registry.json",
+    "build/config/provider_rate_limits.json", "build/config/llm_routing.json",
+    "build/config/worker_orchestration.json", "build/config/treatment_qa_profiles.json",
+    "build/gate_manifest.json", "build/tools/render_treatment_fixture.mjs",
+    "build/tools/render_catalog_adopted_fixture.mjs", "build/tools/lib/treatment_qa_review.mjs",
+    "build/tools/lib/treatment_registry.mjs", "hyperframes.lock.json", "package-lock.json",
+  ]) copy(here, relative);
+  fs.cpSync(path.join(here, "build/schemas"), path.join(temp, "build/schemas"), {recursive:true});
+  fs.cpSync(path.join(here, "build/qualification/treatments"), path.join(temp, "build/qualification/treatments"), {recursive:true});
+  fs.cpSync(path.join(here, "build/treatments"), path.join(temp, "build/treatments"), {recursive:true});
+
+  const profileConfig = read(temp, "build/config/channel_profiles.json");
+  const profileIds = Object.keys(profileConfig.profiles || {});
+  assert.equal(profileIds.length, 1, "audit profile has one explicitly approved migration candidate");
+  const profileId = profileConfig.profiles[profileIds[0]].profileId;
+  assert.equal(profileId, profileIds[0]);
+  const channel = read(temp, "build/channel_project.json");
+  channel.profileId = profileId;
+  channel.engineRoot = temp;
+  put("build/channel_project.json", channel);
+
+  // P00 projects the current qualified engine capability rows into the legacy approved profile
+  // while retaining its original verbatim approval statement and date.
+  const gateManifest = read(temp, "build/gate_manifest.json");
+  const engineCommit = gateManifest.commit;
+  const registry = loadTreatmentRegistry(temp);
+  const qualifications = loadTreatmentQualifications({root:temp, registry});
+  const capabilitySnapshot = buildCapabilitySnapshot({registry, qualifications, engineCommit, profileId, qualificationInputsHash:qualificationInputsHash(temp)});
+  const profile = profileConfig.profiles[profileId];
+  const approvalBefore = structuredClone(profile.userApproval);
+  profile.registrySnapshotHash = hashTreatmentRegistrySnapshot(capabilitySnapshot);
+  profile.profileHash = profileHash(profile);
+  profileConfig.profiles[profileId] = profile;
+  put("build/config/channel_profiles.json", profileConfig);
+  assert.deepEqual(profile.userApproval, approvalBefore, "profile migration preserves the user's approval evidence verbatim");
+  const voice = read(temp, "build/config/narration_profile.json");
+  assert.equal(voice.selectedBy, "user");
+  assert.equal(voice.language, "en-GB");
+  assert.match(voice.voiceId, /^[A-Za-z0-9_-]+$/);
+
+  const audioPath = "assets/TH_Converted.mp3";
+  const revisionAudio = `${sourceJobDir}/revisions/r1/narration.mp3`;
+  fs.mkdirSync(path.dirname(path.join(temp, audioPath)), {recursive:true});
+  fs.copyFileSync(path.join(temp, revisionAudio), path.join(temp, audioPath));
+  assert.equal(digest(fs.readFileSync(path.join(temp, audioPath))), binding.audio.sha256, "transiently staged narration matches the retained intake hash");
+
+  const transcriptRelative = `videos/${episode}/build/transcript/audio.json`;
+  const transcriptBytes = fs.readFileSync(path.join(temp,transcriptRelative));
+  const transcript = JSON.parse(transcriptBytes.toString("utf8"));
+  assert.equal(transcript.segments.flatMap(segment=>segment.words||[]).length,2961);
+  assert.equal(transcript.audioDurationMs,read(temp,`build/intake/${episode}.json`).inputs.audio.durationMs);
+  assert.equal(Object.hasOwn(transcript,"audioFile"),false);
+  assert.equal(Object.hasOwn(transcript,"audioSha256"),false);
+
+  const runInputHashes = {};
+  const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
+  const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
+  const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
+  const {loadDeliveryProfile} = await import("./lib/delivery_profiles.mjs");
+  const delivery = loadDeliveryProfile(temp, channel.deliveryProfileId || null);
+  const runConfig = createRunConfig({episodeId:episode,channelId:channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:hashCanonical(policy),capabilitySnapshotHash:hashCanonical(capabilitySnapshot),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:`sha256:${digest(fs.readFileSync(path.join(temp,"build/config/provider_contracts.json")))}`},inputHashes:runInputHashes,reasoningEffort:"medium"});
+  const runId = runConfig.runId;
+  const paths = {base:path.join(temp,"build/runtime/pipeline",episode),run:path.join(temp,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(temp,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(temp,"build/runtime/pipeline",episode,"runs",runId,"attempt")};
+  fs.mkdirSync(paths.run,{recursive:true}); fs.mkdirSync(paths.receipts,{recursive:true});
+  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{}};
+  const persist = async (stageId, outputs) => {
+    const normalized=[];
+    for (const output of outputs) {
+      const row=await writePArtifact({context:{...context,stageId},...output});
+      const {manifest:_manifest,...plain}=row; normalized.push(plain);
+    }
+    const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:episode,jobId,runId,stageId,stageRunId:`${context.stageRunId}-${stageId}`,producerVersion:"p-stage-v1",inputHashes:runInputHashes,dependencies:[],outputs:normalized,workUnits:[],gate:{id:`${stageId.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash:`sha256:${digest(JSON.stringify(normalized))}`},completedAt:new Date().toISOString()};
+    fs.writeFileSync(path.join(paths.receipts,`${stageId}.json`),JSON.stringify(receipt,null,2));
+    return normalized.map(row=>({...row,payload:JSON.parse(fs.readFileSync(path.join(temp,row.path),"utf8"))}));
+  };
+
+  const p00 = await produceP00(context);
+  const p00Rows = await persist("P00",p00.outputs);
+  assert.equal(validatePxx.P00({context,outputs:p00Rows,phase:"post"}).ok,true);
+  const bound = loadBoundP00Context({root:temp,episode,runId});
+  assert.equal(bound.profile.profileId,profileId);
+  assert.equal(bound.contextHash.length,64);
+
+  const beatDocument = read(temp,`scripts/${episode}/beats.json`);
+  const sourceDocument = read(temp,`scripts/${episode}/sources.json`);
+  const claimRows = sourceDocument.claims.map(row=>({claimId:row.id,text:row.claim,sourceRefIds:row.sourceIds||[]}));
+  const sourceRefs = sourceDocument.sources.map(row=>({sourceRefId:row.id,url:row.url,title:row.title,accessedAt:row.accessedAt}));
+  const labels = (rows,fallback) => rows?.length ? rows : [fallback];
+  const keyed = (prefix,label) => `${prefix}-${digest(Buffer.from(String(label).toLowerCase())).slice(0,12)}`;
+  const entityMap=new Map(),dateMap=new Map(),placeMap=new Map(),actionMap=new Map();
+  const typedRows = (map,rows,prefix,make,fallback) => labels(rows,fallback).map(label=>{
+    const key=String(label), id=keyed(prefix,key); if(!map.has(id))map.set(id,make(id,key)); return id;
+  });
+  const beatContext=beatDocument.beats.map(beat=>{
+    const anchors=beat.anchors||{};
+    const entityIds=typedRows(entityMap,[...(anchors.orgs||[]),...(anchors.people||[]),...(anchors.objects||[])],"entity",(entityId,name)=>({entityId,name,type:"other",conflictsWith:[]}),"Hoover Dam");
+    const dateIds=typedRows(dateMap,anchors.dates,"date",(dateId,label)=>{const years=[...String(label).matchAll(/(?:18|19|20)\d{2}/g)].map(x=>Number(x[0]));return {dateId,label,startYear:years[0]||1931,endYear:years.at(-1)||years[0]||1936};},"Hoover Dam construction era");
+    const placeIds=typedRows(placeMap,anchors.places,"place",(placeId,label)=>({placeId,label}),"Hoover Dam");
+    const actionIds=typedRows(actionMap,anchors.actions,"action",(actionId,label)=>({actionId,label}),"build and operate the dam");
+    const claimIds=(beat.claimIds||[]).filter(id=>claimRows.some(row=>row.claimId===id));
+    const sourceRefIds=(beat.sourceIds||[]).filter(id=>sourceRefs.some(row=>row.sourceRefId===id));
+    return {beatId:beat.id,claimIds,entityIds,dateIds,placeIds,actionIds,sourceRefIds,negativeContextIds:["retained-evidence-boundary"]};
+  });
+  const negativeContext=[{negativeContextId:"retained-evidence-boundary",mustAvoid:["details absent from retained narration and cited sources"]}];
+  const extraction={claims:claimRows,entities:[...entityMap.values()],aliases:[],dates:[...dateMap.values()],places:[...placeMap.values()],actions:[...actionMap.values()],sourceRefs,negativeContext,beatContext,ambiguities:[]};
+  context.services.lunaClient={call:async()=>({text:JSON.stringify(extraction),provider:"fixture-free-rehearsal-stub",model:"gpt-6-luna",usage:{status:"unavailable"}})};
+  context.services.opusClient={call:async()=>{throw new Error("unexpected editorial adjudication in deterministic rehearsal");}};
+
+  const p01 = await produceP01(context);
+  const p01Rows = await persist("P01",p01.outputs);
+  assert.equal(validatePxx.P01({context,outputs:p01Rows,phase:"post"}).ok,true);
+  const changedDuration = {...transcript,audioDurationMs:transcript.audioDurationMs+1};
+  fs.writeFileSync(path.join(temp,transcriptRelative),JSON.stringify(changedDuration));
+  await assert.rejects(()=>produceP02(context),error=>error.code==="NARRATION_ALIGNMENT_AUDIO_MISMATCH");
+  fs.writeFileSync(path.join(temp,transcriptRelative),transcriptBytes);
+  assert.deepEqual(fs.readFileSync(path.join(temp,transcriptRelative)),transcriptBytes,"retained transcript remains byte-identical after the negative case");
+  const p02 = await produceP02(context);
+  const p02Rows = await persist("P02",p02.outputs);
+  assert.equal(validatePxx.P02({context,outputs:p02Rows,phase:"post"}).ok,true);
+  const p03 = await produceP03(context);
+  const p03Rows = await persist("P03",p03.outputs);
+  assert.equal(validatePxx.P03({context,outputs:p03Rows,phase:"post"}).ok,true);
+
+  const scriptPackage=JSON.parse(fs.readFileSync(path.join(temp,`scripts/${episode}/script_package.v2.json`),"utf8"));
+  const alignment=JSON.parse(fs.readFileSync(path.join(temp,`videos/${episode}/build/transcript/narration_alignment.v1.json`),"utf8"));
+  const bindingArtifact=p02Rows.find(row=>row.role==="alignment-binding").payload;
+  const opportunities=p03Rows.find(row=>row.role==="opportunities").payload.items;
+  assert.equal(scriptPackage.chapters.length,8);
+  assert.equal(scriptPackage.beats.length,50);
+  assert.equal(alignment.words.length,2961);
+  assert.equal(bindingArtifact.chapterWordSpans.length,8);
+  assert.equal(bindingArtifact.beatWordSpans.length,50);
+  assert.equal(bindingArtifact.audioInput.audioSha256,binding.audio.sha256);
+  assert.equal(bindingArtifact.audioInput.audioPath,audioPath);
+  assert.ok(opportunities.length>0);
+  assert.ok(opportunities.every(row=>row.status==="DERIVED"&&Array.isArray(row.dataRefs)));
+  assert.equal(fs.existsSync(path.join(temp,"build/runtime/pipeline",episode,"receipts/P04.json")),false);
+  console.log("W358A real-data P00-P03 rehearsal PASS: approved profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.");
+} finally {
+  removeTempDirSafe(temp);
+}

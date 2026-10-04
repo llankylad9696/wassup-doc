@@ -21,9 +21,9 @@ export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
   if(!fs.existsSync(audioPath)||hash(audioPath).slice(7)!==binding.audio.sha256)throw new Error("retained audio bytes differ from the current intake binding");
   if(!fs.existsSync(scriptPath)||hash(scriptPath).slice(7)!==binding.script.sha256)throw new Error("retained script bytes differ from the current intake binding");
   add("S05","audio",path.join(root,"assets","TH_Converted.mp3"),true,"audio-bytes"); add("S05","audio-metadata",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"AudioMetadataV1"); add("S05","transcript",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"RetainedTranscript"); add("S05","narration-alignment",path.join(root,"videos",episode,"build","transcript","narration_alignment.v1.json"),false,"NarrationAlignmentV1");
-  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile))requireAi33NarrationProfile(JSON.parse(fs.readFileSync(voiceFile,"utf8")));
-  let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={inputs:[]};}
-  for(const rel of paths.inputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
+  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile)){const voice=JSON.parse(fs.readFileSync(voiceFile,"utf8"));if(voice.selectionSource==null&&voice.selectedBy==="user"){voice.selectionSource="user";voice.selectionEvidence=voice.selectionEvidence??{selectedBy:voice.selectedBy,voiceId:voice.voiceId};}requireAi33NarrationProfile(voice);}
+  let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={legacyInputs:[]};}
+  for(const rel of paths.legacyInputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
   for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add("S06",`script-${name}`,path.join(root,"scripts",episode,name),true,"script-authoring");
   add("S06","episode-youtube-metadata",path.join(root,"metadata",episode,"youtube.md"),false,"historical-metadata");
   add("S07","briefing-acknowledgement",path.join(root,"build","briefing_ack.json"),false,"historical-briefing");
@@ -36,6 +36,28 @@ export const adaptS01S04Intake=({context,job,inventory}={})=>adaptS01S08Retained
 export const adaptS07S08Readiness=({context,retained}={})=>({schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"sha256:"+"0".repeat(64),engineGateHash:context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit,profileHash:context.runConfig.profileHash,capabilityHash:context.runConfig.capabilitySnapshotHash,routePolicyHash:context.runConfig.policyHash,status:"PASS"});
 function contentHash(value){return `sha256:${crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;}
 function parseLunaResult(result){if(!result||typeof result.text!=="string")throw new Error("P01 context extraction did not return structured text");let value;try{value=JSON.parse(result.text);}catch{throw new Error("P01 context extraction returned malformed JSON");}return {value,receipt:{provider:result.authoredBy?.provider||result.provider||"agent-space",model:result.authoredBy?.model||result.model||"gpt-6-luna",sessionId:result.authoredBy?.sessionId||result.sessionId||"",requestId:result.requestId||"",usage:result.usage||{status:"unavailable"}}};}
+function applyAmbiguityResolutions(target, response, ambiguities) {
+  const blocked = message => { throw Object.assign(new Error(message), {code:"BLOCKED", status:"BLOCKED"}); };
+  const rows=response?.resolvedAmbiguities;
+  const ids=ambiguities.map(row=>row?.ambiguityId||row?.id);
+  if(!Array.isArray(rows)||!ids.length||ids.some(id=>typeof id!=="string"||!id)||new Set(ids).size!==ids.length||rows.length!==ids.length)blocked("P01 ambiguity adjudication is empty, incomplete, or malformed");
+  const known=new Set(ids),seen=new Set();
+  const collectionKey={claims:"claimId",entities:"entityId",aliases:"aliasId",dates:"dateId",places:"placeId",actions:"actionId",sourceRefs:"sourceRefId",negativeContext:"negativeContextId",beatContext:"beatId"};
+  for(const row of rows){
+    if(!row||typeof row.ambiguityId!=="string"||!known.has(row.ambiguityId)||seen.has(row.ambiguityId)||!Array.isArray(row.changes)||!row.changes.length)blocked("P01 ambiguity adjudication contains an unknown, duplicate, or unresolved ambiguity");
+    seen.add(row.ambiguityId);
+    for(const change of row.changes){
+      if(!change||!Object.hasOwn(collectionKey,change.collection)||!['upsert','remove'].includes(change.operation)||!change.record||typeof change.record!=="object"||Array.isArray(change.record))blocked("P01 ambiguity adjudication contains an untyped change");
+      const list=target[change.collection];if(!Array.isArray(list))blocked(`P01 ambiguity adjudication cannot edit ${change.collection}`);
+      const key=collectionKey[change.collection],id=change.record[key];if(typeof id!=="string"||!id.trim())blocked(`P01 ambiguity change is missing ${key}`);
+      const found=list.findIndex(item=>item?.[key]===id);
+      if(change.operation==="remove") {if(found<0)blocked(`P01 ambiguity change removes unknown ${change.collection} ID ${id}`);list.splice(found,1);}
+      else if(found<0)list.push(change.record);else if(JSON.stringify(list[found])!==JSON.stringify(change.record))list[found]=change.record;
+    }
+  }
+  if(seen.size!==known.size)blocked("P01 ambiguity adjudication left one or more ambiguity IDs unresolved");
+  return [];
+}
 export async function extractRetainedContext({context,script,evidence,lunaClient,opusClient}={}) {
   if(typeof script!=="string"||!script.trim()||!evidence||typeof evidence!=="object")throw new Error("P01 requires retained script and source evidence");
   const clients=lunaClient&&opusClient?{lunaClient,opusClient}:createPRouteClients({context});
@@ -44,8 +66,10 @@ export async function extractRetainedContext({context,script,evidence,lunaClient
   for(const key of required)if(!Array.isArray(value[key]))throw new Error(`P01 extraction is missing ${key}[]`);
   if(Object.hasOwn(value,"phonemes"))throw new Error("P01 word-level context may not contain phonemes");
   let adjudicationReceipt=null;
-  if(value.ambiguities.length){const adjudication=await clients.opusClient.call("p01-context-adjudicate",{systemText:"Resolve only the listed ambiguities against the supplied retained script and source evidence. Return JSON with resolvedAmbiguities; do not invent facts or sources.",userText:JSON.stringify({script,evidence,ambiguities:value.ambiguities}),jsonMode:true,requestedOutputTokens:3000});const parsed=parseLunaResult(adjudication);if(!Array.isArray(parsed.value.resolvedAmbiguities))throw new Error("Opus context adjudication did not return resolvedAmbiguities[]");adjudicationReceipt=parsed.receipt;value.ambiguities=[];}
-  const allowedSourceIds=new Set((evidence.sources||evidence.sourceRefs||[]).map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
+  if(value.ambiguities.length){const adjudication=await clients.opusClient.call("p01-context-adjudicate",{systemText:"Resolve only the listed ambiguities against the supplied retained script and source evidence. Return JSON with resolvedAmbiguities, one row per ambiguity containing ambiguityId and typed changes. Each change has collection, operation (upsert|remove), and record. Do not invent facts or sources.",userText:JSON.stringify({script,evidence,ambiguities:value.ambiguities}),jsonMode:true,requestedOutputTokens:3000});const parsed=parseLunaResult(adjudication);applyAmbiguityResolutions(value,parsed.value,value.ambiguities);adjudicationReceipt=parsed.receipt;value.ambiguities=[];}
+  const sourceRows=Array.isArray(evidence.sources)?evidence.sources:Array.isArray(evidence.sources?.sources)?evidence.sources.sources:null;
+  if(!sourceRows)throw Object.assign(new Error("P01 sources evidence has an unsupported shape"),{code:"SCHEMA_MISMATCH"});
+  const allowedSourceIds=new Set(sourceRows.map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
   const evidenceHashes=Object.fromEntries(Object.entries(evidence).filter(([,v])=>v!==undefined).map(([key,v])=>[key,contentHash(v)]));
   return {schemaVersion:"RetainedScriptContextV1",episodeId:context.episode,scriptHash:`sha256:${crypto.createHash("sha256").update(script).digest("hex")}`,evidenceHashes,claims:value.claims,entities:value.entities,aliases:value.aliases,dates:value.dates,places:value.places,actions:value.actions,sourceRefs:value.sourceRefs,negativeContext:value.negativeContext,beatContext:value.beatContext,extractionReceipt:receipt,adjudicationReceipt};
 }

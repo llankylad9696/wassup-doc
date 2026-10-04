@@ -7,7 +7,7 @@ import {buildChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
 import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
 import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
-import {approveChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, approveChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const engineRoot = path.resolve(here, "../..");
@@ -179,7 +179,7 @@ export function approveChannelProfileFile({root = engineRoot, proposalFile, stat
   if (proposal.channelId !== "titanic-works") throw new Error("This approval command is scoped to the Titanic Works proposal");
   const {snapshot} = capabilitySnapshot(engine, proposal.channelId);
   const userApproval = {statement, approvedAt: now.toISOString().slice(0, 10), contentHash: ""};
-  userApproval.contentHash = sha256(JSON.stringify({approvedAt: userApproval.approvedAt, statement: userApproval.statement}));
+  userApproval.contentHash = approvalContentHash(userApproval.statement, userApproval.approvedAt);
   const profile = approveChannelProfile({proposal, userApproval, registrySnapshot: snapshot});
   const output = writeApprovedChannelProfile({root: engine, profile, proposal, registrySnapshot: snapshot});
   return {output, profile};

@@ -17,7 +17,22 @@ export class ChannelProfileProposalError extends Error {
   constructor(code, message, details = {}) { super(message); this.name = "ChannelProfileProposalError"; this.code = code; this.details = details; }
 }
 
-export function hashTreatmentRegistrySnapshot(registry) { return digest(registry); }
+export function approvedTreatmentProjection(snapshot) {
+  if (!snapshot || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(snapshot.treatments)) {
+    throw new ChannelProfileProposalError("INVALID_REGISTRY", "Invalid CapabilitySnapshotV1");
+  }
+  // engineCommit binds this run's executable engine; approval binds the treatment and
+  // qualification projection. Keeping them separate lets the approved profile remain stable
+  // across engine commits while preserving every enabled/qualified/blocked disposition.
+  return {
+    schemaVersion: snapshot.schemaVersion,
+    registryHash: snapshot.registryHash,
+    profileId: snapshot.profileId,
+    treatments: snapshot.treatments,
+  };
+}
+
+export function hashTreatmentRegistrySnapshot(registry) { return digest(approvedTreatmentProjection(registry)); }
 
 function registryRows(registrySnapshot) {
   const fields = ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"];

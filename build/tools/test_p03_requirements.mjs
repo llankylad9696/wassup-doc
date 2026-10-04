@@ -47,6 +47,7 @@ const words = wordTexts.map((word, index) => ({
   endMs: index * 100 + 80,
   confidence: 0.99,
 }));
+for (const word of words) Object.defineProperty(word, "confidenceSource", {value: "measured", enumerable: false});
 const alignment = {
   artifactType: NARRATION_ALIGNMENT_ARTIFACT_TYPE,
   schemaVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION,
@@ -59,6 +60,7 @@ const alignment = {
     adapterVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION, engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64),
   },
 };
+Object.defineProperty(alignment,"__retainedBeatWordSpans",{enumerable:false,value:new Map([["workers-beat",{beatId:"workers-beat",startWordId:words[0].wordId,endWordId:words.at(-1).wordId,startMs:words[0].startMs,endMs:words.at(-1).endMs}]])});
 assert.equal(validateNarrationAlignment(alignment).valid, true);
 
 const qualification = "e".repeat(64);

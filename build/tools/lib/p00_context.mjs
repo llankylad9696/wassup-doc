@@ -1,0 +1,107 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {profileHash as approvedProfileHash, approvalContentHash} from "./channel_profile_validator.mjs";
+import {validate as validateJsonSchema} from "./schema_check.mjs";
+import {loadDeliveryProfile} from "./delivery_profiles.mjs";
+import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
+import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
+import {validateArtifactManifest} from "./artifact_manifest.mjs";
+
+const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (isObject(value)) return `{${Object.keys(value).sort(lexical).map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  if (typeof value === "number" && !Number.isFinite(value)) throw Object.assign(new Error("non-finite JSON number"), {code:"SCHEMA_MISMATCH"});
+  return JSON.stringify(value);
+}
+function fail(code, message) { throw Object.assign(new Error(message), {code}); }
+function readJson(file, label) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { fail(fs.existsSync(file) ? "SCHEMA_MISMATCH" : "MISSING_FIELD", `${label}: ${error.message}`); }
+}
+function safeFile(root, relative) {
+  const base = path.resolve(root), file = path.resolve(base, ...String(relative).replaceAll("\\", "/").split("/"));
+  if (!file.startsWith(`${base}${path.sep}`)) fail("SCHEMA_MISMATCH", `path escapes run root: ${relative}`);
+  return file;
+}
+function stableHash(value) { return sha256(Buffer.from(canonicalJson(value), "utf8")); }
+
+/** Resolve the approved embedded profile selected explicitly by build/channel_project.json. */
+export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
+  if (typeof profileId !== "string" || !profileId.trim()) fail("MISSING_FIELD", "an explicit profileId is required");
+  const configFile = path.join(root, "build", "config", "channel_profiles.json");
+  const config = readJson(configFile, "channel_profiles.json");
+  const profile = config?.profiles?.[profileId];
+  if (!isObject(profile)) fail("MISSING_FIELD", `approved profile ${profileId} is missing`);
+  const schemaFile = path.join(root, "build", "schemas", "ChannelProfileV2.schema.json");
+  const errors = validateJsonSchema(profile, readJson(schemaFile, "ChannelProfileV2 schema"));
+  if (errors.length) fail("SCHEMA_MISMATCH", `approved profile is malformed: ${errors.join("; ")}`);
+  if (profile.schemaVersion !== "ChannelProfileV2" || profile.status !== "APPROVED" || profile.profileId !== profileId) fail("SCHEMA_MISMATCH", "selected profile is not the matching approved ChannelProfileV2");
+  if (profile.profileHash !== approvedProfileHash(profile)) fail("STALE_CHECKPOINT", "selected profile profileHash is stale");
+  const approval = profile.userApproval;
+  if (!isObject(approval) || typeof approval.statement !== "string" || typeof approval.approvedAt !== "string" ||
+      approval.contentHash !== approvalContentHash(approval.statement, approval.approvedAt)) fail("SCHEMA_MISMATCH", "selected profile approval evidence is invalid");
+  const bytes = Buffer.from(canonicalJson(profile), "utf8");
+  return {profile, profileHash: profile.profileHash, profileBytesSha256: sha256(bytes)};
+}
+
+/** Load and revalidate the complete provider-free P00 binding for any later stage. */
+export function loadBoundP00Context({root = process.cwd(), episode, runId} = {}) {
+  if (typeof episode !== "string" || !/^EP\d{3}$/.test(episode)) fail("SCHEMA_MISMATCH", "episode must match EP###");
+  if (typeof runId !== "string" || !runId.trim()) fail("MISSING_FIELD", "runId is required");
+  const base = `build/runtime/pipeline/${episode}/runs/${runId}`;
+  const load = (name, label) => readJson(safeFile(root, `${base}/${name}`), label);
+  const runConfig = load("run_config.json", "P00 RunConfigV1");
+  const capabilitySnapshot = load("capability_snapshot.json", "P00 CapabilitySnapshotV1");
+  const policy = load("policy.json", "P00 PipelinePolicyV1");
+  const retainedBoundary = load("retained_boundary.json", "P00 RetainedBoundaryV1");
+  const channel = readJson(path.join(root,"build","channel_project.json"),"channel project");
+  if(typeof channel.profileId!=="string"||!channel.profileId.trim())fail("MISSING_FIELD","channel project must explicitly select profileId");
+  const deliveryProfile = loadDeliveryProfile(root, channel.deliveryProfileId || null);
+  const inputSet = load("inputs.json", "P00 PipelineInputSetV1");
+  if (runConfig.runId !== runId || runConfig.episodeId !== episode) fail("STALE_CHECKPOINT", "P00 run identity does not match requested episode and run");
+  const receiptFile=safeFile(root,`build/runtime/pipeline/${episode}/receipts/P00.json`);
+  const receipt=readJson(receiptFile,"P00 receipt");
+  if(receipt.stageId!=="P00"||receipt.episodeId!==episode||receipt.runId!==runId||!Array.isArray(receipt.outputs))fail("STALE_CHECKPOINT","current P00 receipt identity is stale");
+  for(const [role,value] of [["run-config",runConfig],["input-set",inputSet],["capability-snapshot",capabilitySnapshot],["policy",policy],["retained-boundary",retainedBoundary]]){
+    const row=receipt.outputs.find(item=>item.role===role);
+    if(!row||typeof row.path!=="string"||typeof row.manifestPath!=="string"||typeof row.manifestHash!=="string")fail("STALE_CHECKPOINT",`P00 receipt does not bind current ${role}`);
+    const artifactFile=safeFile(root,row.path),manifestFile=safeFile(root,row.manifestPath),manifest=readJson(manifestFile,`P00 ${role} manifest`);
+    if(`sha256:${sha256(fs.readFileSync(artifactFile))}`!==row.sha256||`sha256:${sha256(fs.readFileSync(manifestFile))}`!==row.manifestHash||!validateArtifactManifest(manifest).ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||canonicalJson(readJson(artifactFile,`P00 ${role}`))!==canonicalJson(value))fail("STALE_CHECKPOINT",`P00 receipt does not bind current ${role}`);
+  }
+  const selected = resolveApprovedProfile({root, profileId: channel.profileId});
+  if (selected.profile.profileId !== capabilitySnapshot.profileId || selected.profile.profileId !== inputSet.profileId) fail("STALE_CHECKPOINT", "P00 profile selector differs across bound inputs");
+  if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 approved profile hash changed");
+  if(runConfig.deliveryProfileHash&&runConfig.deliveryProfileHash!==`sha256:${deliveryProfile.sha256}`)fail("STALE_CHECKPOINT","P00 delivery profile changed");
+  const inputHashes = runConfig.inputHashes;
+  if (!isObject(inputHashes)) fail("SCHEMA_MISMATCH", "RunConfigV1 inputHashes is malformed");
+  for (const [relative, expected] of Object.entries(inputHashes)) {
+    if (relative === "job-input-descriptor") {
+      const jobDir=jobDirectoryForEpisode(root,episode,retainedBoundary.sourceJobId,{requireMatch:true});
+      const job=readJson(path.join(jobDir,"job.json"),"P00 job manifest");
+      const projection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};
+      if(`sha256:${sha256(Buffer.from(canonicalizeForHash(projection),"utf8"))}`!==expected)fail("STALE_CHECKPOINT","P00 job input descriptor is stale");
+      continue;
+    }
+    const file = safeFile(root, relative);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || `sha256:${sha256(fs.readFileSync(file))}` !== expected) fail("STALE_CHECKPOINT", `P00 retained input changed: ${relative}`);
+  }
+  const hashCanonical = value => `sha256:${sha256(Buffer.from(canonicalizeForHash(value), "utf8"))}`;
+  if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 run config does not bind the approved profile hash");
+  if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
+  if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
+  if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
+  if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
+  if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
+  if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
+  const context = {runConfig, profile:selected.profile, capabilitySnapshot, policy, deliveryProfile, retainedBoundary, inputHashes, profileHash:selected.profileHash};
+  context.contextHash = stableHash(context);
+  const contextSchema=readJson(path.join(root,"build","schemas","P00RunContextV1.schema.json"),"P00RunContextV1 schema");
+  const contextErrors=validateJsonSchema(context,contextSchema);
+  if(contextErrors.length)fail("SCHEMA_MISMATCH",`P00 bound context is malformed: ${contextErrors.join("; ")}`);
+  return context;
+}

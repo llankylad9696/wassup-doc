@@ -45,6 +45,9 @@ const chapters = [{chapterId: "opening", startMs: 0, endMs: 900, startWordId: "w
 const transcriptPath = path.join(root, "videos", episodeId, "build", "transcript", "audio.json");
 fs.mkdirSync(path.dirname(transcriptPath), {recursive: true});
 fs.writeFileSync(transcriptPath, `${JSON.stringify(transcript, null, 2)}\n`);
+fs.mkdirSync(path.join(root,"build","intake"),{recursive:true});
+fs.writeFileSync(path.join(root,"build","intake","current_input_binding.json"),JSON.stringify({episode:episodeId,jobId:"fixture-job",audio:{path:"assets/voice.mp3",sha256:audioHash}}));
+fs.writeFileSync(path.join(root,"build","intake",`${episodeId}.json`),JSON.stringify({inputs:{audio:{file:"assets/voice.mp3",durationMs:1200}}}));
 
 try {
   const artifact = adaptRetainedS05({transcript, audio, chapters, episodeId, engineCommit});
@@ -58,6 +61,12 @@ try {
     {wordId: "w-000001", text: "First", startMs: 0, endMs: 400},
     {wordId: "w-000002", text: "word.", startMs: 500, endMs: 900},
   ]);
+  assert.deepEqual(artifact.words.map(row=>row.confidenceSource),["measured","measured"]);
+  const legacyTranscript=structuredClone(transcript);delete legacyTranscript.segments[0].words[1].confidence;
+  const legacyAlignment=adaptRetainedS05({transcript:legacyTranscript,audio,chapters,episodeId,engineCommit});
+  assert.equal(legacyAlignment.words[1].confidence,0,"unmeasured legacy confidence is normalized to numeric zero");
+  assert.equal(legacyAlignment.words[1].confidenceSource,"legacy-unmeasured");
+  assert.notEqual(legacyAlignment.provenance.inputFingerprint,artifact.provenance.inputFingerprint,"confidence provenance participates in the input fingerprint");
   assert.deepEqual(validateNarrationAlignment(artifact, {episodeId, expectedAudioHash: audioHash}), {valid: true, errors: []});
   assert.match(writeNarrationAlignmentArtifact({root, episode: episodeId, artifact}), /narration_alignment\.v1\.json$/);
   assert.equal(loadNarrationTimingSource({root, episodeId}).provenance.inputFingerprint, artifact.provenance.inputFingerprint);

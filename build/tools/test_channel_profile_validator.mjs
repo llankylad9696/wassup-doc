@@ -37,6 +37,11 @@ function approved(snapshotValue = snapshot(), overrides = {}) {
 }
 
 const {proposal, profile, snapshot: current} = approved();
+const nextEngineSnapshot = {...current, engineCommit: "d".repeat(40)};
+assert.equal(hashTreatmentRegistrySnapshot(nextEngineSnapshot), hashTreatmentRegistrySnapshot(current), "approved treatment projection is independent of the run-bound engine commit");
+const blockedSnapshot = structuredClone(current);
+blockedSnapshot.treatments[0].status = "blocked";
+assert.notEqual(hashTreatmentRegistrySnapshot(blockedSnapshot), hashTreatmentRegistrySnapshot(current), "blocked treatment dispositions remain approval-bound");
 assert.equal(profile.status, "APPROVED");
 assert.equal(profile.profileHash, profileHash(profile));
 assert.equal(validateChannelProfile(profile, {proposal, registrySnapshot: current}).ok, true);

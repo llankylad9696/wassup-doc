@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P02NarrationAlignmentV1.schema.json",
+  "title": "P02NarrationAlignmentV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "audioInput", "beatWordSpans", "chapterWordSpans"],
+  "properties": {
+    "schemaVersion": {"const": "P02NarrationAlignmentV1"},
+    "audioInput": {"$ref": "#/$defs/RetainedAudioInputV1"},
+    "beatWordSpans": {"type": "array", "items": {"$ref": "#/$defs/wordSpan"}},
+    "chapterWordSpans": {"type": "array", "items": {"$ref": "#/$defs/chapterSpan"}}
+  },
+  "$defs": {
+    "RetainedAudioInputV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["audioPath", "audioSha256", "sampleRateHz", "channels", "durationMs", "bindingHash"],
+      "properties": {
+        "audioPath": {"type": "string", "minLength": 1},
+        "audioSha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "sampleRateHz": {"type": "integer", "minimum": 1},
+        "channels": {"type": "integer", "minimum": 1},
+        "durationMs": {"type": "integer", "minimum": 1},
+        "bindingHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+      }
+    },
+    "wordSpan": {
+      "type": "object", "additionalProperties": false,
+      "required": ["beatId", "startWordId", "endWordId", "startMs", "endMs"],
+      "properties": {"beatId":{"type":"string"},"startWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"endWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"startMs":{"type":"integer","minimum":0},"endMs":{"type":"integer","minimum":1}}
+    },
+    "chapterSpan": {
+      "type": "object", "additionalProperties": false,
+      "required": ["chapterId", "startWordId", "endWordId", "startMs", "endMs"],
+      "properties": {"chapterId":{"type":"string"},"startWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"endWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"startMs":{"type":"integer","minimum":0},"endMs":{"type":"integer","minimum":1}}
+    }
+  }
+}

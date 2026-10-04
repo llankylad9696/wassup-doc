@@ -250,7 +250,9 @@ export function loadTreatmentRegistry(root = process.cwd()) {
   const registry = readJson(file, TREATMENT_REGISTRY_REL);
   const errors = validateTreatmentRegistry(registry);
   if (errors.length) throw new Error(`treatment_registry: invalid registry: ${errors.join("; ")}`);
-  return { ...registry, file, sha256: crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") };
+  const metadata={file,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
+  Object.defineProperties(registry,{file:{value:file,enumerable:false},sha256:{value:metadata.sha256,enumerable:false},metadata:{value:metadata,enumerable:false},registry:{value:registry,enumerable:false}});
+  return registry;
 }
 
 function strategySelection(root, channel) {

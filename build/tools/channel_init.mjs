@@ -114,7 +114,7 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
   };
 }
 
-export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, engineRoot }) {
+export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, profileId = null, engineRoot }) {
   const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId });
   const formatDna = readJson(path.join(engineRoot, "production", "FORMAT_DNA.template.json"), "neutral format DNA template");
   if (!Array.isArray(formatDna.graphics?.itemTakeover?.durationSec) || formatDna.graphics.itemTakeover.durationSec.length !== 2) {
@@ -133,7 +133,7 @@ export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, f
     source: "channel bootstrap", notes: "Select and independently lock the channel voice before production.",
   });
   writeJsonAtomic(path.join(root, "build", "channel_project.json"), {
-    schemaVersion: 1, slug, name, domainStrategy: domainId, formatOverlay: formatOverlayId, engineRoot: path.resolve(engineRoot),
+    schemaVersion: 1, slug, name, ...(typeof profileId === "string" && profileId.trim() ? {profileId: profileId.trim()} : {}), domainStrategy: domainId, formatOverlay: formatOverlayId, engineRoot: path.resolve(engineRoot),
     envFile: path.join(path.resolve(engineRoot), ".env"), envPolicy: "read-through-no-copy",
   });
   writeText(path.join(root, "production", "CHANNEL_PROFILE.md"), `# ${name}\n\n- Name: ${name}\n- Primary audience: to be selected\n- Domain strategy: ${domainId}\n- Bootstrap status: evidence and voice selection required\n`);
@@ -211,7 +211,7 @@ function main() {
   try {
     ensureRuntimeIgnored(target);
     clearCopiedState(target);
-    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, engineRoot });
+    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, profileId: value("--profile-id"), engineRoot });
     const runtimePathsUntracked = untrackRuntimeState(target);
     const record = {
       slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, formatOverlay: format.id, engineRoot: path.resolve(engineRoot), sourceHead,

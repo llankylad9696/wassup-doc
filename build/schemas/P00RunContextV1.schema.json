@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P00RunContextV1.schema.json",
+  "title": "P00RunContextV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runConfig", "profile", "capabilitySnapshot", "policy", "deliveryProfile", "retainedBoundary", "inputHashes", "profileHash", "contextHash"],
+  "properties": {
+    "runConfig": {"type": "object"},
+    "profile": {"type": "object", "required": ["schemaVersion", "status", "profileId", "profileHash"]},
+    "capabilitySnapshot": {"type": "object", "required": ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"]},
+    "policy": {"type": "object"},
+    "deliveryProfile": {"type": "object"},
+    "retainedBoundary": {"type": "object"},
+    "inputHashes": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}},
+    "profileHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "contextHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  }
+}

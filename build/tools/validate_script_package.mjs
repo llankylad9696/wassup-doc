@@ -202,16 +202,34 @@ export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
   if (standardsFile) inputs.push(standardsFile);
   const structureFile = structureDeclarationPath({root, episode: normalizedEpisode, profile});
   if (structureFile) inputs.push(structureFile);
-  return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
+  const legacyInputs = ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${normalizedEpisode}/${name}`);
+  return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), legacyInputs, outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
 }
 
-export function scriptAuthoringIdentityStatus({root = process.cwd(), episode} = {}) {
+export function scriptAuthoringIdentityStatus({root = process.cwd(), episode, legacyOnly = false} = {}) {
   const paths = scriptAuthoringPaths({root, episode}), manifestRelative = `scripts/${paths.episode}/${AUTHORING_MANIFEST}`,
     manifestFile = path.join(root, manifestRelative), errors = [];
   let manifest = null;
   try { manifest = readJson(manifestFile); } catch {}
   if (!manifest) return {current: false, errors: [`missing or unreadable scripts/${paths.episode}/${AUTHORING_MANIFEST}`], paths};
   if (manifest.schemaVersion !== 1 || manifest.episode !== paths.episode) errors.push("authoring manifest schemaVersion or episode mismatch");
+  if (legacyOnly) {
+    const preflightRelative=`scripts/${paths.episode}/standards_preflight.json`,preflightFile=path.join(root,preflightRelative);
+    let preflight=null;try{preflight=readJson(preflightFile);}catch{}
+    if(preflight?.status!=="PASS")errors.push("retained S06 standards preflight is missing or not PASS");
+    for (const relative of paths.legacyInputs.filter(value=>!value.endsWith("/authoring_manifest.json"))) {
+      const file=path.join(root,relative),digest=fs.existsSync(file)&&fs.statSync(file).isFile()?sha256File(file):null;
+      if(!digest){errors.push(`retained S06 input missing: ${relative}`);continue;}
+      const manifestHash=manifest.inputs?.[relative],preflightHash=preflight?.inputHashes?.[relative];
+      // Older retained S06 manifests hash the script prose but not every projection.
+      // P00 binds the complete retained byte set; honor any legacy hash that exists and
+      // the standards preflight hashes for the inputs it actually declared.
+      for(const [source,expected] of [["authoring manifest",manifestHash],["standards preflight",preflightHash]])
+        if(expected&&expected!==digest)errors.push(`retained S06 input hash mismatch (${source}): ${relative}`);
+      if(relative.endsWith("/script.md")&&!manifestHash)errors.push("retained S06 authoring manifest does not bind the script prose");
+    }
+    return {current:errors.length===0,errors,paths,manifest,legacyInputs:paths.legacyInputs};
+  }
   const hashes = relatives => Object.fromEntries(relatives.map(relative => {
     const file = path.join(root, relative);
     return [relative, fs.existsSync(file) && fs.statSync(file).isFile() ? sha256File(file) : null];
