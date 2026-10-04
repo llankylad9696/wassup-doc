@@ -64,8 +64,12 @@ step autopilot-dry-run npm.cmd run autopilot -- --dry-run
 step autopilot-status npm.cmd run autopilot:status
 # Real dispatch of the first P stage only (local work, no provider calls): a dry-run never exercises the stage_runner
 # P dispatch path, which failed on the first real EP001 P00 (job directory != jobId, 2026-10-04).
-step canary-p00 npm.cmd run autopilot -- --canary --stop-before P01
-if [ -f "$scratch/build/runtime/pipeline/$episode/receipts/P00.json" ]; then say "PASS p00-receipt"
-else failures=$((failures+1)); say "FAIL p00-receipt (no build/runtime/pipeline/$episode/receipts/P00.json after the canary)"; fi
+# REHEARSAL_STOP_BEFORE (default P01) runs the real stages up to that one; every earlier stage must leave a receipt.
+stop="${REHEARSAL_STOP_BEFORE:-P01}"
+step canary npm.cmd run autopilot -- --canary --stop-before "$stop"
+for n in $(seq 0 $((10#${stop#P} - 1))); do s="$(printf 'P%02d' "$n")"
+  if [ -f "$scratch/build/runtime/pipeline/$episode/receipts/$s.json" ]; then say "PASS $s-receipt"
+  else failures=$((failures+1)); say "FAIL $s-receipt (no build/runtime/pipeline/$episode/receipts/$s.json after the canary)"; break; fi
+done
 say "REHEARSAL $([ $failures -eq 0 ] && echo PASS || echo "FAIL ($failures steps)") — logs in .tmp/rehearsal/$slug.*.log"
 [ $failures -eq 0 ]
