@@ -179,12 +179,42 @@
       ],
       "paramsSchema": {
         "type": "object",
-        "additionalProperties": true
+        "additionalProperties": false,
+        "required": ["cardHeadline"],
+        "properties": {
+          "cardHeadline": {"type": "string", "minLength": 1, "maxLength": 180},
+          "cardClaim": {"type": "string", "minLength": 1, "maxLength": 320},
+          "visualBaseAsset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file"],
+            "properties": {
+              "file": {"type": "string", "minLength": 1},
+              "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+              "fileSha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+              "kind": {"type": "string", "minLength": 1},
+              "rights": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["basis", "evidence", "provider", "recordUrl", "independentReview", "sourceBeatId", "entity"],
+                "properties": {
+                  "basis": {"type": "string", "minLength": 1},
+                  "evidence": {"type": "string", "minLength": 1},
+                  "provider": {"type": "string", "minLength": 1},
+                  "recordUrl": {"type": "string"},
+                  "independentReview": {"type": "string", "minLength": 1},
+                  "sourceBeatId": {"type": "string"},
+                  "entity": {"type": "string", "minLength": 1}
+                }
+              }
+            }
+          }
+        }
       },
       "rightsPolicy": "project-designed",
       "renderer": {
-        "kind": "inline",
-        "module": "build/gen.mjs"
+        "kind": "subcomposition",
+        "module": "build/treatments/designed-scene.mjs"
       },
       "qaProfile": "designed-scene-v1",
       "costClass": "low",

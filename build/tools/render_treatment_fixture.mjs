@@ -505,6 +505,12 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     ...(variant === "before-after" ? {transitionDurationSec: .5, transitionEasing: "power3.inOut"} : {}),
   });
   for (const [variant, params] of Object.entries(diagramFixtures())) add("diagram", variant, params);
+  add("designed-scene", "authored-copy", {cardHeadline: "An authored fixture headline", cardClaim: "A short authored claim, not narration or metadata."}, null, {fixtureProvenance: {kind: "authored-synthetic-copy", productionApproved: false}});
+  add("designed-scene", "synthetic-photo-base", {
+    cardHeadline: "A designed scene with a reviewed base",
+    cardClaim: "Synthetic local fixture artwork with explicit provenance.",
+    visualBaseAsset: {file: images[2].relative, sha256: images[2].sha256},
+  }, null, {fixtureProvenance: {kind: "synthetic-image", sha256: images[2].sha256, productionApproved: false}});
   const commonMap = { ...maps, attribution: maps.attribution || "© OpenStreetMap contributors, Protomaps" };
   add("brand-components", "channel-tokens", {}, null, {componentFixture:true});
   add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
@@ -580,6 +586,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     "comparison:split", `diagram:${Object.keys(diagramFixtures())[0]}`,
     "map-locator:default", "map-route:default", "map-choropleth:default", "globe-corridor:default",
     "object-3d:reveal", "object-3d:callouts", "camera-rig-depth-stack:default", "parallax-zoom:default", "parallax-unzoom:default", "push-in:default", "pull-back-reveal:default", "rack-focus:default", "camera-dolly-zoom:default", "tracked-annotation:ring", "tracked-annotation:spotlight",
+    "designed-scene:authored-copy", "designed-scene:synthetic-photo-base",
     "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
   ]);
   if (hoover) {

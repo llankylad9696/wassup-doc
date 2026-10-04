@@ -11,6 +11,7 @@ import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_pa
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
 import {validateReviewedStillAsset} from "./tools/lib/reviewed_still_asset.mjs";
+import {normalizeDesignedSceneParams} from "./treatments/designed-scene.mjs";
 import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
 import {
   loadTreatmentRegistry,
@@ -1128,7 +1129,14 @@ export function buildChapter(ch){
     if (media?.qaProfileId && media.qaProfileId !== registered.qaProfile) {
       throw new Error(`gen: treatment ${registered.id} beat ${beat?.id || "unknown"} qaProfileId ${media.qaProfileId} does not match registry ${registered.qaProfile}`);
     }
-    const params = media?.sourceType === "evidence-card" ? media.evidenceCardSpec : (media?.treatmentParams || {});
+    const params = registered.id === "designed-scene"
+      ? normalizeDesignedSceneParams({treatmentParams: media?.treatmentParams, cardHeadline: media?.cardHeadline, cardClaim: media?.cardClaim, visualBaseAsset: media?.visualBaseAsset})
+      : media?.sourceType === "evidence-card" ? media.evidenceCardSpec : (media?.treatmentParams || {});
+    const designedVisualBase = registered.id === "designed-scene" ? params.visualBaseAsset : null;
+    if (designedVisualBase) {
+      const errors = validateReviewedStillAsset({root: ROOT, asset: designedVisualBase});
+      if (errors.length) throw new Error(`gen: designed scene ${beat?.id || id} has an invalid reviewed photo base: ${errors.join("; ")}`);
+    }
     const beatInput = {
       id: String(beat?.id || id),
       startSec: cursor,
@@ -1707,39 +1715,11 @@ export function buildChapter(ch){
   // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
   // real, attested reason, exactly like every other beat's media.rationale.
   function emitDesignedCardSegment({id, beatId, media, cursor, dur, cue, cardHeadline, cardClaim}){
-    const registered = resolveTreatment(ROOT, media?.treatmentId || "designed-scene", { intent: media?.treatmentRationale || cue, productionClass: media?.productionClass || "designed-scene", assetClass: media?.assetClass || "designed-html" });
-    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
-    const stageId = `${id}_stage`;
-    const visualBase = media?.visualBaseAsset || null;
-    if (visualBase) {
-      const errors = validateReviewedStillAsset({root: ROOT, asset: visualBase});
-      if (errors.length) throw new Error(`gen: designed scene ${beatId} has an invalid reviewed photo base: ${errors.join("; ")}`);
+    const authoredMedia = {...media, sourceType: "designed-scene", treatmentId: media?.treatmentId || "designed-scene",
+      cardHeadline, ...(cardClaim ? {cardClaim} : {})};
+    if (!emitRegisteredSubcomposition({id, beat: {id: beatId, cue}, media: authoredMedia, cursor, dur, track: 2})) {
+      throw new Error(`gen: designed scene ${beatId} has no registered subcomposition renderer`);
     }
-    const photoBase = visualBase
-      ? `<img class="designed-scene-photo-base" alt="" src="${esc(String(visualBase.file).replaceAll("\\", "/"))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.46;" /><div style="position:absolute;inset:0;background:linear-gradient(120deg,rgba(7,19,31,.74),rgba(12,25,39,.58));"></div>`
-      : "";
-    // PROSE FAIL FIX (2026-08-04): this card used to render the raw beat `cue` (the spoken
-    // narration line) verbatim as on-screen text -- since that same string is also quoted in
-    // final.json/review.json evidence, audit_text.mjs's meta-vocabulary check correctly flagged
-    // it as leaked production metadata. Every designed-scene beat is authored with a real
-    // cardHeadline/cardClaim pair distinct from its narration line (see
-    // build/storyboard/final.json beat.media.cardHeadline/cardClaim) -- use that intended card
-    // copy when present, falling back to the cue only for the rare beat that predates this field.
-    const bodyHtml = cardHeadline
-      ? `<div style="font-family:var(--font-display);font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:var(--font-display);font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
-      : `<div style="font-family:var(--font-display);font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
-    // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
-    // multi-element designed card, not a plain single image/video beat that happens to share
-    // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
-    // kinds -- see the id-shape regex this replaces in audit_layout.mjs's isDesignedSegment).
-    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" ${treatmentAttrs} data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
-      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:160px;overflow:hidden;">
-        ${photoBase}${bodyHtml}
-      </div>
-    </div>`);
-    tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);
-    tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
-    tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
   }
   // BUG FIX (2026-07-20): a single locked beat can carry a long designed-scene hold (e.g. an
   // item with no sourceable evidence spanning its entire phase-B window) -- rendering it as one
