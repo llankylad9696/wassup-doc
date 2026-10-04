@@ -42,7 +42,10 @@ assert.ok(captionPackage.cues.every(row => row.text.split("\n").length <= 2));
 assert.ok(captionPackage.cues.every(row => row.text.split("\n").every(line => Array.from(line).length <= 42)));
 assert.ok(captionPackage.cues.every(row => row.charactersPerSecond <= 20));
 assert.throws(() => buildCaptionPackage({ alignment: alignmentFor([{word: "fast", start: 0, end: 0.1}]), scriptText: "fast" }), /characters per second/);
-assert.throws(() => alignmentFor([{word: "one", start: 0, end: 1}, {word: "two", start: 0.9, end: 2}]), /overlaps/);
+// Real retained S05 transcripts contain short overlaps (EP001: one of 224 ms); W358A clamps them, reversals still fail.
+const clamped = alignmentFor([{word: "one", start: 0, end: 1}, {word: "two", start: 0.9, end: 2}]);
+assert.deepEqual(clamped.words.map(word => [word.startMs, word.endMs]), [[0, 900], [900, 2000]]);
+assert.throws(() => alignmentFor([{word: "one", start: 1, end: 2}, {word: "two", start: 0.5, end: 3}]), /reverses/);
 assert.throws(() => buildCaptionPackage({ alignment: alignmentFor([{word: "other", start: 0, end: 1}]), scriptText: "expected" }), /accuracy/);
 assert.throws(() => buildCaptionPackage({ segments: [{words: sourceWords}], scriptText: "The river turns here." }), /NarrationAlignmentV1/);
 
