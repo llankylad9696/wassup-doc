@@ -1,0 +1,278 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W368.astra.md b/plan/orders/W270/SCHEMATICS/W368.astra.md
+new file mode 100644
+index 0000000..4a2fe3d
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W368.astra.md
+@@ -0,0 +1,240 @@
++Files:
++build/config/llm_routing.json
++build/tools/lib/codex_text_client.mjs
++build/tools/lib/llm_client.mjs
++build/tools/lib/p_luna_routes.mjs
++build/tools/lib/p_model_json.mjs
++build/tools/lib/p_route_clients.mjs
++build/tools/lib/p_editorial_session.mjs
++build/tools/lib/p_retained_adapters.mjs
++build/tools/lib/p_production_media_services.mjs
++build/tools/lib/p_media_adapters.mjs
++build/tools/lib/p_editorial_adapters.mjs
++build/tools/lib/p_actual_media_review.mjs
++build/tools/lib/p_delivery_adapters.mjs
++build/tools/lib/p_stage_runtime.mjs
++build/tools/lib/p_stage_gates.mjs
++build/tools/p05_checks.mjs
++build/tools/p07_allocate.mjs
++build/tools/p07_base_allocation.mjs
++build/tools/p07_overlay_resolution.mjs
++build/tools/p08_gap_resolution.mjs
++build/tools/p09_audio_plan.mjs
++build/schemas/PLunaRouteEvidenceV1.schema.json
++build/schemas/PLunaReceiptSetV1.schema.json
++build/schemas/PipelinePolicyV1.schema.json
++build/schemas/RetainedScriptContextV1.schema.json
++build/schemas/PIndependentReviewV1.schema.json
++build/schemas/PIndependentReviewSetV1.schema.json
++build/schemas/PipelineArtifactSetV1.schema.json
++build/tools/test_p_luna_routes.mjs
++build/tools/test_p_model_json.mjs
++build/tools/test_codex_text_client.mjs
++build/tools/test_p_editorial_session.mjs
++build/tools/test_p_retained_boundary.mjs
++build/tools/test_production_model_routes.mjs
++build/tools/test_production_routing.mjs
++build/tools/test_architecture_regressions.mjs
++build/tools/test_llm_output_budget.mjs
++build/tools/test_p_editorial_provenance.mjs
++build/tools/test_p07_base_allocation.mjs
++build/tools/test_p07_overlay.mjs
++build/tools/test_p08_gap_resolution.mjs
++build/tools/test_audio_plan.mjs
++build/tools/test_p12_p13_pipeline.mjs
++build/tools/test_w365_candidate_recovery.mjs
++build/tools/test_w365_delivery_runtime.mjs
++build/tools/test_w365_audio_render.mjs
++build/tools/test_w358_p00_p03_real.mjs
++build/tools/test_p_stage_runtime.mjs
++
++Acceptance:
++node --test build/tools/test_p_luna_routes.mjs
++node --test build/tools/test_p_model_json.mjs
++node --test build/tools/test_codex_text_client.mjs
++node --test build/tools/test_p_editorial_session.mjs
++node --test build/tools/test_p_retained_boundary.mjs
++node --test build/tools/test_production_model_routes.mjs
++node --test build/tools/test_production_routing.mjs
++node --test build/tools/test_architecture_regressions.mjs
++node --test build/tools/test_llm_output_budget.mjs
++node --test build/tools/test_p_editorial_options.mjs
++node --test build/tools/test_p_editorial_provenance.mjs
++node --test build/tools/test_p07_base_allocation.mjs
++node --test build/tools/test_p07_overlay.mjs
++node --test build/tools/test_p08_gap_resolution.mjs
++node --test build/tools/test_audio_plan.mjs
++node --test build/tools/test_p12_p13_pipeline.mjs
++node --test build/tools/test_w365_candidate_recovery.mjs
++node --test build/tools/test_w365_delivery_runtime.mjs
++node --test build/tools/test_w365_audio_render.mjs
++node --test build/tools/test_w358_p00_p03_real.mjs
++node --test build/tools/test_w358_lifecycle_real.mjs
++node --test build/tools/test_p_stage_runtime.mjs
++node --test build/tools/test_agent_space_route.mjs
++
++# W368 implementation schematic
++
++Baseline: `4a393776a198eb5c7209a0fdeabe6d6bdb7bb643`. W368 is a design order. The implementation lane may change only the Files block; this order authorizes no provider calls, paid spend, release, resume, commit, gate re-pin, credentials changes, or publication. All implementation acceptance is offline with injected transports and fixture roots. Do not import engine code from plan/. Do not redispatch this work.
++
++Use the user's W368 host rule: the five Luna production tasks use Codex subscription A/B in Claude-host mode and the registered direct session in Codex-host mode. Preserve the exact four W363 editorial options and every Opus author/acceptance route. Engineering/supervisor routing and image routes are outside this change. Agent.Space remains an optional, separately admitted overflow; never top up.
++
++## Observations and evidence boundary
++
++The director supplies EP001's eight chapters, fifty beats, and 2,961 narration words. There is no `.tmp/rehearsal/titanic-works`, episode script, or repo-pinned Codex CLI in this checkout. These counts are supplied evidence, not a measurement made by W368. P05 candidate counts, P07 overlay counts, P09 cue counts, and P12 frame/audio packet counts are not supplied. The estimates below explicitly separate those assumptions from the three known counts.
++
++Do not diagnose truncation as established fact. `parseLunaResult` currently attempts to parse any result.text before checking result.errorClass. A pre-dispatch refusal or a 402 failure envelope can become the same generic JSON error. The checked-in routing file has no `providerOutputLimits` declaration, while ordinary runLlmTask requires provider capacity. Record the original failure first. Increasing a prompt ceiling alone will not fix an unavailable provider, missing capacity evidence, or incompatible parser.
++
++There are two runtime capability prerequisites that must remain fail-closed:
++
++* `admitOutputBudget` requires a demonstrated native output reservation control. W363's callCodexText currently sends outputBudget inside the prompt; it does not demonstrate such a control. Neither the 8 MiB process-output bound nor the `maxOutputTokens * 16` byte heuristic is native token reservation. W368 must not pretend either satisfies the guard. Implement the capability seam below and explicitly reject a transport without evidence. This checkout cannot prove that today's installed subscription transport supports native reservation; production readiness remains blocked until that evidence exists.
++* P12 requires actual current JPEG frames and audited WAV stems. callCodexText is a text transport. Never wire it into reviewMedia and claim media observation from hashes, filenames, or model prose. Keep the independently registered actual-media transport and require its authenticated Codex route/budget evidence. Its absence remains an explicit infrastructure defer.
++
++These are deployment prerequisites, not permission to bypass a gate or widen this design into an API-billed adapter. A green fixture suite must not be reported as a successful EP001 run.
++
++## 1. Exact route and policy changes
++
++In llm_routing.json change only the five task providers, their output ceilings below, independentReviewerRoute.provider, and the new Luna transport policy. All five retain model `gpt-6-luna`, mayAccept:false, and their existing effort: medium for P01/P05, high for P07/P09/P12. Set independentReviewerRoute.provider to `codex-subscription`; preserve its existing gate-role mayAccept:true and exact three-task list. Do not copy that gate-role flag into task or transport receipts. Do not add fallbackModels.
++
++Add this group:
++
++```json
++"productionLunaTransport": {
++  "id": "p-luna-subscription-v1",
++  "tasks": ["p01-context-extract", "p05-relevance", "p07-independent-review", "p09-independent-review", "p12-independent-review"],
++  "transport": "operator-host",
++  "accounts": ["codex-a", "codex-b"],
++  "timeoutMs": 900000,
++  "agentSpaceEnabled": false,
++  "onExhausted": "PAUSE_CHECKPOINT"
++}
++```
++
++Leave boundedWorkerRoute's existing A/B/overflow inventory in place; the new group controls these five production calls, not lane.sh or supervisor workers. No availability follows from an API key, balance claim in a prompt, or mere inventory membership.
++
++New p_luna_routes.mjs exports `P_LUNA_TASKS` (the exact task-to-stage/effort map), `validateProductionLunaPolicy`, `lunaPolicyHash`, `runLunaCompletion`, and `validateLunaReceipt`. Validate task provider/model/effort/mayAccept, unique exact ordered accounts/tasks, positive timeout <=900000, and the exact policy ID. Reject Astra/Sol/Opus as Luna substitutes, unknown host values, arbitrary transport names, and input route overrides before dispatch. Missing/malformed policy fails closed.
++
++P00 in p_stage_runtime.mjs freezes `policy.productionLunaTransport={group,taskSpecs,policyHash}` before computing runConfig.policyHash. Hash canonical JSON of the group plus all five full specs. Add its strict schema to PipelinePolicyV1. Every Luna call compares live config against this frozen policy and verifies episode/run/stage and the existing frozen llm_routing input hash. A changed route or budget invalidates dependent evidence through existing run identity; never mutate an old receipt to adopt it.
++
++In llm_client.mjs recognize codex-subscription only for the exact five configured Luna tasks (W363 remains its existing explicit branch). Dispatch those tasks early into runLunaCompletion, requiring engine-created `input.pLunaContext`; do not send them through the generic Agent.Space branch, fabricate global provider limits, or accept arbitrary task/model combinations. `creativeAuthorTaskRoute` remains non-allowlisted for Luna. Preserve ordinary Gemini/Claude/legacy routing and generic strict structured-output validation.
++
++In p_route_clients.mjs keep public call/complete interfaces. Attach the actual context as pLunaContext for these tasks, including the actual stageId; do not infer it from a task name to bless a wrong-stage call. Both call and complete enforce requestedOutputTokens as a positive integer <= configured task ceiling and use that ceiling when omitted. Reject conflicting maxTokens/maxOutputTokens aliases; normalize legacy callers to requestedOutputTokens. Preserve typed failure objects/throws without converting exhaustion, malformed output, or budget refusal into generic AUTH_UNAVAILABLE. complete must forward accountId, transport, routeEvidence, outputBudget, actual provider/model and identity evidence. It must never fill these from the intended primary route.
++
++## 2. Subscription dispatch, session binding, and optional overflow
++
++Allow exactly gpt-6-luna in addition to existing Astra/Sol inside callCodexText. Retain medium/high only, shell:false, subscription login selection, environment stripping of API-billing overrides, bounded timeout/captured output, successful terminal-event validation, returned-model comparison, and raw output/event consistency checks. Test Luna succeeds through an injected child; replace the existing test that calls Luna unsupported with a truly unapproved fixture model. Do not add a second launcher.
++
++Fix the invocation seam explicitly: runLunaCompletion passes `root:context.root` to callCodexText, not just context. Use selectCodexAccounts once per logical call. In Claude-host mode use its A/B round-robin order; each eligible account is attempted at most once. Retain account versus model cooldown scope and the existing marker protocol. Distinguish absent login (AUTH_UNAVAILABLE) from both authenticated accounts on known cooldown (QUOTA_EXHAUSTED, PAUSE_CHECKPOINT). If necessary extend selectCodexAccounts with an opt-in detailed result while preserving its array interface for W363. Inject account inventory, clock and transport in tests; do not read real login files or write real home directories.
++
++Reuse `P_EDITORIAL_HOST` as the shared existing operator-host selection, to avoid two conflicting host flags. A valid registration selects codex when the flag is absent; otherwise the existing default is claude. Explicit codex mode must never silently launch a child or fall back to Agent.Space when the current session is absent, mismatched or unauthenticated.
++
++Extend p_editorial_session.mjs's registration model allowlist and task-stage map for these five tasks, without adding Luna to W363 editorial model options. Keep old exports and the existing mailbox/CLI interface. Select the policy hash by exact task family: editorialModelOptions for W363, productionLunaTransport for W368. Bind every new request and response to task, stage, run, episode, prompt hash, frozen policy hash, requested budget, model, effort, account, registration and deadline, including the direct-service path. Do not infer model/effort from the host being Codex. An Astra registration cannot answer a Luna task; an exact medium registration cannot answer a high review. A required model/session change needs a genuinely registered matching session, not fabricated metadata. The producer and independent reviewer must still have different session and request identities, including both P07 producers and P12 chapter/final reviewers. The same subscription account may host separate genuine sessions; different account IDs alone do not prove independence.
++
++Implement a bounded run-local `luna-routes.json` attempt journal in runLunaCompletion using existing atomic/checkpoint conventions. Identity includes run, stage, task, policy hash, canonical prompt hash, structured contract and admitted budget. Persist pending before dispatch, then completed/exhausted/failed and sanitized cause. Resume a bound mailbox request by its request ID; a pending child with unknown outcome is a defer for reconciliation, never permission to call B blindly. Reuse only a terminal completion with verified response/receipt/policy hashes. No global task/prompt cache may substitute a foreign account/session/run completion.
++
++Only typed QUOTA_EXHAUSTED/RATE_LIMIT may advance A to B and then admitted Agent.Space. Authentication, transport errors/timeouts, model mismatch, invalid/truncated JSON, semantic rejection and review FAIL do not advance transports. No model escalation. Deadline is shared by all attempts, not restarted per account. Journal known eligibility and preserve the original cause. Exhaustion yields PAUSE_CHECKPOINT without a stage completion receipt; no tight retry loop or automatic balance re-probe.
++
++Agent.Space is considered only after subscription capacity exhaustion and only when group.agentSpaceEnabled is explicitly true and `context.services.agentSpaceAdmission({taskName,model,maxTokens,policyHash})` supplies current hash-bound `{authorized:true,balanceAvailable:true,incrementalCostUsd:0,evidenceHash,expiresAt}`. Reuse W363's same admission shape and existing callAgentSpaceText with maxAttempts:1. Missing/expired evidence or positive/unknown incremental charge skips dispatch. Preserve 402's existing `agent-space-quota-exhausted`, normalizedCode QUOTA_EXHAUSTED, retryable:false. Persist the exhausted admission hash; that same admission can never authorize a later retry. Only new admission evidence can reopen it, with no top-up mechanism. Existing agent_space_client.mjs and its 402 implementation do not require a rewrite.
++
++Use appendSpendLedger for actual attempts, including known failure usage; subscription cost is zero with real usage or `{available:false}`, never invented zero tokens. For admitted Agent.Space use its true provider/billing identity, not billingClass:subscription. Use the frozen paidApiBudgetUsd:0 check, never the broader historical perEpisodeUsd allowance. Honor existing stage attempt/concurrency limits and current unit checkpointing; do not apply W363's twenty creative-call bound to all P05 pairs in an entire episode.
++
++## 3. Output ceilings and arithmetic
++
++Set the following logical maxTokens and update every production call site to request that configured value rather than its old literal. Use a client-exposed, validated task-spec getter for consumers of createPRouteClients; keep a dependency-injected spec for unit clients. No duplicate hardcoded route table of budgets in callers.
++
++| Task | Old | New logical ceiling L | Guard reservation L + ceil(.35L) | Sizing basis |
++| --- | ---: | ---: | ---: | --- |
++| p01-context-extract | 3000 | 16000 | 21600 | 50 beats x 160 tokens context/actions/claim links = 8000; 8 chapters x 300 tokens shared entities/dates/places/source refs = 2400; 50 beats x 64 tokens negative context/aliases/ambiguities = 3200; root/array/ID overhead 400; estimated JSON 14000, plus 2000 logical margin = 16000. |
++| p05-relevance | 1500 | 1500 | 2025 | One candidate/requirement pair, not an episode: 2 hash fields x 90 + score/coverage/warning and keys 120 + 24 matched/query terms x 25 + 200 structural margin = 1100; 400 logical margin = 1500. |
++| p07-independent-review | 3000 | 8000 | 10800 | 50 base findings x 60 + assumed up to 50 overlay findings x 60 + 8 chapter/global checks x 100 + 200 envelope tokens = 7000; 1000 logical margin = 8000. Same ceiling for base, overlay and complete review; do not retain substep literal 2000. |
++| p09-independent-review | 2500 | 8000 | 10800 | Planning assumption of music and SFX per beat: 50 x 2 x 60 finding tokens = 6000; 8 chapter/cross-cue checks x 100 + 200 envelope = 7000; 1000 logical margin = 8000. Remove current requestedOutputTokens:2400. |
++| p12-independent-review | 3000 | 6000 | 8100 | Eight chapter-level findings x 400 = 3200; whole-film/cross-chapter findings 1600 + 400 envelope = 5200; 800 logical margin = 6000, per chapter-set or final review call. Frame/audio hashes are transport-produced, not a model-written echo. |
++
++At the estimation-only ratio 1.5 input tokens/word, narration alone is ceil(2961 x 1.5)=4442 input tokens. P01's minimum estimated narration-plus-reserved-output footprint is 4442+21600=26042, BEFORE instructions, beat/source evidence, keys and serialization. This is not a tokenizer measurement or a provider context limit. The actual serialized request, not narration word count alone, supplies context admission inputTokens. Other tasks' payloads must be measured independently. The maximum sixty/thirty/etc. token row sizes above are planning estimates, not permission to truncate facts or findings.
++
++Keep ceilings.perCallMaxTokens:6000 unchanged: this checkout consumes that field in automatic_repair.mjs, while runLlmTask uses task maxTokens; the existing creative-media-plan-intent-draft already uses 16000. Do not raise the automatic repair budget as a side effect. Test task limits and the guard's actual arithmetic, not an invented universal 6000 cap.
++
++Do not add chapter chunking, omit beats, drop findings, or trigger extra retries to fit these estimates. If actual current inputs exceed verified context/output capacity, fail typed output-budget-rejected with counts and required reservation before dispatch. Larger overlay/cue/item counts need a new bounded sizing decision. For P12 pass the configured budget through the existing actual-media service request as well; task config alone is ineffective when that service bypasses runLlmTask.
++
++### Native reservation prerequisite: explicit contract, no invented CLI flag
++
++New Luna routing uses existing `admitOutputBudget` and `validateLlmCompletion`; llm_limits.mjs is deliberately not in Files and must remain unchanged. A trusted engine service `context.services.codexOutputCapability({model,transport,accountId})` may return `{providerMaxOutputTokens,contextWindow,reservationControl,supportsOutputReservation,evidenceHash,expiresAt,launcherHash}`. Require valid positive integer capacities, exact model/transport/account binding in the service evidence, current expiry, a bound launcher/session identity and sha256 evidence. It cannot come from model text, arbitrary request JSON or task.maxTokens. In a built-in CLI path without evidence, supportsOutputReservation is false and admission rejects before spawning. Do not set it to true by default.
++
++An admitted transport must demonstrably send the guard's reserved providerOutputTokens through the evidenced native control. The evidence must identify an implemented, tested launcher control mapping; an arbitrary string field is insufficient. Do not invent `--max-tokens`, `--max-output-tokens` or a `-c` setting from guesswork. If no mapping can be established from installed/local capability evidence, return output-budget-rejected and leave the production route unavailable. A registered direct service must likewise attest/apply its native reservation and return binding evidence; the prompt/mailbox budget field alone is insufficient. Tests use a fake capability plus an injected transport that captures the actual native request. The no-capability case must prove zero dispatch.
++
++For optional Agent.Space, authoritative provider capacity plus its implemented max_output_tokens control must pass the same guard, in addition to zero-cost admission. Missing providerOutputLimits is not repaired by copying 21600 from the desired task into a supposed model limit. No live capacity lookup or paid probe is authorized here.
++
++Persist logical request, reserved headroom, actual dispatch ceiling, input token measurement/source, provider capacity/source and admission evidence with the receipt. Validate successful termination before any parser; complete usage overage remains telemetry per validateLlmCompletion, not automatic truncation. Do not approximate output tokens by dividing bytes or equate captured-output size to model capacity. Preserve W363's existing selection policy; these new admission requirements apply to the five W368 tasks, without silently claiming the older editorial branch now meets native reservation requirements.
++
++## 4. Shared P model-text parsing and diagnostics
++
++Add p_model_json.mjs exporting `parsePModelJson(result,{root,taskName})` and a helper to project/redact diagnostics. Import `extractJsonPayload` from claude_local_client.mjs; do not clone or modify its established shared behavior. Handle text strings and transport envelopes. Existing caller paths accepting already-parsed fixture objects may retain them, but production receipt authentication still precedes accepting a model decision.
++
++Order of operations:
++
++1. Detect typed provider/pre-dispatch failure (`errorClass`, error, failed transport/completion status) first. Preserve original code, normalizedCode, action, retryable, usage and nextEligibleAt. Do not parse or retry it. No fabricated success text.
++2. Reject explicit length/max_tokens/incomplete/cancelled termination as truncated-completion even if some nested JSON is balanced. Do not require an invented finish reason in fixture objects; actual production transports must already prove a successful terminal envelope.
++3. Require nonempty text; call extractJsonPayload and JSON.parse the returned string. For P payloads require a root object; keep all existing domain/schema/hash/coverage checks after parsing. A fenced object or prose-wrapped complete object is accepted. File JSON, config, ffprobe, durable journal JSON, and CLI JSONL events continue to use strict JSON.parse.
++4. Guard against extractJsonPayload rescuing a nested child from a truncated outer object. Use a small string/escape-aware root-boundary scan before accepting extracted text: the first JSON object/array opener in the unfenced content must have a matching complete root; unclosed or mismatched outer containers fail, even if an inner object or array is complete. Reject multiple competing top-level JSON values or structural JSON fragments after the extracted root. Ordinary prose and surrounding fences remain allowed. Never repair braces, remove required fields, or extract a convenient PASS from a malformed reply. This scanner validates envelope boundaries; extractJsonPayload remains the actual extractor.
++5. Throw `code:SCHEMA_MISMATCH`, `errorClass:invalid-structured-completion` on invalid JSON; use `errorClass:truncated-completion` only for explicit provider termination or demonstrably unfinished root. Include task, `rawLengthChars`, `rawLengthBytes`, available finish status, and bounded redacted head/tail in the error message and structured diagnostic. Do not call an arbitrary parse failure truncation.
++
++Use redactSecretText/redactPersistedSecrets before selecting the first/last 120 characters, then normalize control characters and cap the total message at 600 characters. Redact the whole bounded raw text before slicing, so a boundary cannot reveal part of a known secret. For malformed JSON additionally mask quoted credential-like key/value pairs, URL userinfo/query credentials and bearer tokens; unknown values in those positions must not leak. Never include raw parser exception text, raw stderr, environment or full response. Diagnostics must survive p05 UNKNOWN conversion as a typed cause and sanitized message, not disappear in an empty catch.
++
++Replace model-text parsing at all of these sites:
++
++* p_retained_adapters: parseLunaResult for both extraction and Opus ambiguity adjudication; remove Agent.Space/Luna default provenance (the current function can even mislabel Opus).
++* p_production_media_services: relevance and adjudication; remove swallowed JSON errors and direct unauthenticated value bypasses for real transports. Route relevance via createPRouteClients with pLunaContext instead of its current bare runLlmTask call.
++* p_editorial_adapters and p07_allocate: complete and substep reviews.
++* p07_base_allocation, p07_overlay_resolution, p08_gap_resolution and p09_audio_plan: all model-response parse helpers, including both P09 selection and independent review.
++* p_delivery_adapters: creative acceptance; p_actual_media_review: any text decision supplied by its authenticated media envelope, with observed-media validation unchanged.
++* codex_text_client: normalize answer JSON using the same helper before return. Compare raw output against raw final assistant event BEFORE normalization. Return rawResponseHash and normalizedResponseHash with appropriate labels, without persisting raw invalid text. Preserve error-class diagnostics at this earlier rejection boundary too.
++
++Do not relax llm_limits's global strict JSON tests. At the P transport boundary validate terminal status on raw text, normalize P model text, then pass the normalized JSON through strict completion/schema validation. Generic review gateways remain strict. Agent.Space currently already extracts JSON; preserve its non-complete termination handling before accepting its normalized output. The optional Luna caller must still check the original finish status.
++
++## 5. Authentic receipts and unchanged review gates
++
++New PLunaRouteEvidenceV1 is an engine-authored strict object. Reuse W363's naming and canonical-hash convention without broadening its model allowlist. Required fields: schemaVersion, taskName, stageId, runId, policyHash, logicalUnitId, executionHash, selectedModel, provider, transport, accountId, reasoningEffort, returnedModel, modelEvidence, identitySource, sessionId, requestId, responseId, providerRequestId, providerResponseId, promptHash, responseHash, usage, outputBudget, startedAt, completedAt, attempts. Add `admissionEvidenceHash` (null except an admitted Agent.Space result) and `rawResponseHash` when normalization occurred. Each attempt records account/provider/model/transport, status, typed code, timing, eligibility and usage. Hash execution body excluding executionHash.
++
++validateLunaReceipt enforces the exact task/effort/model, frozen policy/run, hashes, transport binding and the successful final attempt. Codex provider is codex-subscription, transport codex-exec or codex-session, accountId is codex-a or codex-b. Agent.Space uses agent-space-responses, accountId:null (no account identity exposed by this adapter), and valid zero-cost admission evidence. It cannot masquerade as Codex. Pair rules belong in validation, not a loose provider enum alone.
++
++Never infer provider/model from request fallback defaults. With CLI events lacking provider request/response IDs, use engine-generated UUIDs for logical request and response IDs and label identitySource:engine; keep providerRequestId/providerResponseId:null. The session ID must be the actual CLI thread/current-session ID. Do not copy a request ID into sessionId. Model invocation evidence is allowed when returnedModel is unavailable, exactly as W363; a returned contradictory model fails. Account is the actual selected/registered account, never obtained from model-written JSON. Keep explicit unavailable usage.
++
++Expose the same actual tuple consistently in envelope, authoredBy, routeProvenance (actualResolvedProvider/Model and actual route ID) and routeEvidence. Preserve requestedProvider separately for an overflow so requested codex-subscription does not falsely become actual provider. Consumers must reject conflicting tuples rather than pick the most convenient field.
++
++Persist evidence through these paths:
++
++* P01 extractionReceipt retains full routeEvidence plus account/transport/actual model. RetainedScriptContextV1 validates these fields. Opus adjudicationReceipt records actual Claude provenance, with accountId:null; it does not need a Luna receipt.
++* P05 createProductionMediaServices returns relevanceReceipt with the scored result. p_media_adapters returns that receipt alongside its check without mutating CandidateCheckV1 or its checked-pair hash. p05_checks collects one bound receipt per actually dispatched candidate/requirement pair into a new output `luna-call-receipts` using PLunaReceiptSetV1. Rows bind candidateHash, requirementHash and the complete envelope/routeEvidence. Empty is valid only when there were zero relevance calls. Gate P05 compares call rows to the checked pairs; no missing or duplicate receipts for dispatched pairs. Receipt fields cannot be replaced with model-supplied result/value provenance.
++* P07 base/overlay checkpoints and complete review, P09 independent review, and P12 chapter/final reviews retain accountId, transport and routeEvidence. P12 actual-media envelope supplies these from its genuine registered transport; reviewerIdentity must agree. Add these properties to PIndependentReviewV1, its $defs, the embedded copies in PIndependentReviewSetV1 and PipelineArtifactSetV1. Do not remove additionalProperties:false or required identity/hash/verdict fields. Do not add Luna to the W363 editorial receipt schemas in BeatAllocation/Overlay/Gap/AudioSelection.
++* Extend p_stage_runtime deriveModelCalls and validation to W368's P01/P05/P07/P09/P12 artifacts as well as existing editorial P07-P09 evidence. Its existing PipelineStageReceiptV1 row shape already includes actual provider/model/account/transport. Use selectedModel consistently, validate each full evidence object before projection, require the projected rows to exactly match on resume, and deduplicate by logicalUnitId/executionHash. No declared provider substituted into stage summaries.
++
++Replace hardcoded provider===agent-space checks in p_editorial_adapters, p_production_media_services, p09_audio_plan, p_actual_media_review, p_delivery_adapters and p_stage_gates with validateLunaReceipt plus exact actual-route agreement. Do not replace them with just a two-provider membership check. In P07 verify reviewer differs from both allocation and overlay producer sessions/requests; in P09 preserve producer distinction; in P12 preserve complete item findings, exact observed frame/audio/source hashes, chapter/final review distinction and Opus creative acceptance.
++
++P12 still accepts no text-only media review. Require the actual-media service request to carry taskName, frozen route policy, requested budget and authenticated transport context, and its result to carry the full Luna receipt in addition to observed hashes. If no qualified native-budget/media service exists, defer before attempting a review. Keep mayAccept:false on route receipts and keep final acceptance governed by existing gates.
++
++## 6. Tests and exact migration inventory
++
++New test_p_luna_routes.mjs covers the exact five tasks via both hosts, root forwarding, A/B alternating initial order, account versus model cooldown, A quota to B success, both exhausted, absent login versus cooldown, timeout/no fallback, wrong model/effort/task/stage, live/frozen policy mismatch, unknown pending child and resumable mailbox. Test zero provider calls on missing capacity/control/admission. Test actual native reservation capture for all five ceilings, context overflow, unknown capacity, unsupported controls, and caller requests above ceiling. Test Agent.Space disabled/key-only/expired/positive-charge rejection, admitted zero-charge fallback, 402 typed exhaustion with no same-admission retry, 429, and 401 with no advancement. No real transport, auth state or balance probe.
++
++New test_p_model_json.mjs covers plain/fenced/prose-wrapped JSON, escaped braces in strings, truncated outer objects containing complete inner values, truncated fences/arrays, duplicate root values, empty replies, explicit length termination with valid-looking JSON, schema-invalid complete objects, and preserved pre-dispatch errors. Check bounded head/tail and lengths with known secrets, quoted unknown credential fields and secrets crossing excerpt boundaries. Exercise P01 and shared client boundary, not merely the helper's happy path.
++
++Update existing route/receipt assertions at these exact locations, preserving negative tests and distinct fixture session/request identities:
++
++* test_production_model_routes: five Agent.Space-primary expectations become Codex subscription; add medium/high and budget table assertions. Preserve supervisor/automatic repair/image overflow assertions and the four W363 option exemptions.
++* test_production_routing: add frozen Luna policy/config agreement and dispatch/receipt coverage. The existing A/B/Agent.Space bounded-worker inventory assertion remains correct.
++* test_architecture_regressions: KNOWN_PROVIDERS gains codex-subscription only with exact-task/model validation. Its baseline generic loop also treats W363 option-reference tasks as ordinary provider/model tasks; special-case only the four exact references and run validateEditorialModelOptions. Do not skip the whole config loop or relax unrelated route guards.
++* test_codex_text_client: replace the obsolete Luna-rejection expectation; add Luna medium/high, genuine unsupported model, raw-vs-normalized output comparison, truncation and actual account/terminal evidence. Preserve W363 Astra/Sol behavior.
++* test_p_editorial_session: Luna registration/task policy binding and genuine model/effort/session mismatch refusal, plus both direct and mailbox budget/termination paths. W363 tests still pass unchanged in scope.
++* test_p07_base_allocation, test_p_editorial_provenance, test_p12_p13_pipeline, test_w365_candidate_recovery, test_w365_delivery_runtime and test_w365_audio_render: replace primary Luna fixtures hardcoded to agent-space with authentic-shaped injected Codex receipts including account/transport; retain separate optional-overflow tests with admission. Do not globally replace Agent.Space strings: W363 Astra/Sol overflow, legacy workers, paid-history telemetry, and image-route fixtures describe different capabilities.
++* test_p_retained_boundary and test_w358_p00_p03_real: add extraction budget/parser/error tests and update extraction stubs to carry truthful fixture Codex identities and route evidence. The current fixture-free-rehearsal-stub provider cannot satisfy a production receipt gate; label it as an injected fixture through the test service, never special-case that provider in production validation.
++* test_p07_overlay, test_p08_gap_resolution and test_audio_plan: wrapped-response regression coverage for their changed parsers; P09 reviewer Codex identity and per-task budget checks. Preserve valid author option routes and test fixture IDs.
++* test_p_stage_runtime: freeze/hash Luna policy, changed policy invalidation, modelCalls projection and tamper rejection for P01/P05/P07/P09/P12, omitted/duplicate P05 receipt, and actual account B evidence after A exhaustion.
++* test_llm_output_budget: add the five arithmetic cases using injected provider capacities, 21600/10800/8100/2025 boundary success and one-token-too-small refusal, plus absent native control. Retain every existing 35-percent, unsupported-reservation, strict-fenced-JSON rejection and complete-usage-overage assertion.
++
++Acceptance-only existing tests outside Files remain read-only. Agent.Space's 402 code already exists; test_agent_space_route verifies it without requiring mutation. No changes to legacy worker/image tests are indicated. Do not edit tests just to bless output-budget admitted:true without native capability evidence.
++
++## Completion and operator handoff
++
++Report exact changed paths and offline test results. Include the native-output-control and P12-media capability status explicitly. A passing implementation proves routing/parsing/provenance under fixtures; it does not prove available Codex production transport, paid overflow authorization, media observation, or EP001 completion. Production capability qualification and a new supervisor-owned rehearsal belong to the director's subsequent authorized order. No old P00 receipt is hand-edited to adopt these routes.
++
++W368-SCHEMATIC-COMPLETE: yes
+diff --git a/plan/orders/W368/W368.report.md b/plan/orders/W368/W368.report.md
+new file mode 100644
+index 0000000..304e8a3
+--- /dev/null
++++ b/plan/orders/W368/W368.report.md
+@@ -0,0 +1,26 @@
++# W368 design report
++
++Completed the lane_build schematic at `plan/orders/W270/SCHEMATICS/W368.astra.md` against HEAD `4a393776a198eb5c7209a0fdeabe6d6bdb7bb643`.
++
++The design covers all five Luna routes, Claude-host Codex A/B rotation, registered direct Codex sessions, zero-cost admitted Agent.Space overflow with typed 402 exhaustion, task budgets and headroom arithmetic, shared P JSON extraction with redacted diagnostics, actual provider/account/model receipts, and affected route/schema/test assertions. It preserves independent review and actual-media requirements.
++
++Logical task ceilings: P01 16000; P05 1500; P07 8000; P09 8000; P12 6000. Corresponding guard reservations: 21600, 2025, 10800, 10800, 8100. Arithmetic uses the director-supplied eight chapters, fifty beats and 2,961 words, with downstream volume assumptions explicitly identified. The rehearsal inputs are absent from this checkout; no external checkout was inspected.
++
++Two production prerequisites remain explicit. The existing Codex text adapter has no demonstrated native output-reservation control, which the unchanged budget guard requires. The schematic requires evidence or a typed pre-dispatch refusal, rather than asserting prompt-only budgeting satisfies that gate. P12 also still requires an authenticated actual-media transport for current JPEG/WAV packets; a text-route change cannot establish that capability. These are runtime readiness limitations, not unfinished design files.
++
++The generic P01 JSON error is not proof of truncation: its parser can mask typed provider/pre-dispatch failures. The new design preserves those causes before parsing. The checked-in routing config also lacks authoritative providerOutputLimits; the implementation must not manufacture a provider capacity from a requested task ceiling.
++
++Changed paths:
++
++- `plan/orders/W270/SCHEMATICS/W368.astra.md`
++- `plan/orders/W368/W368.report.md`
++
++Validation: static schematic check PASS (48 unique allowed paths, six explicitly new files, 23 syntactically valid `node --test` commands, existing targets verified, reservation arithmetic verified, completion marker present). `git diff --check` PASS. Effective packet read through control_packet.mjs; runtime HEAD and next-action HEAD both match live HEAD. No production/acceptance tests were executed for this design-only order. No provider calls, spend, commits, runtime-state changes, or writes outside this checkout.
++
++Schematic SHA-256: `f050c18342287c80acbde22d46fd86d90ab37ecfb4b3e7e9c32d6453eaf1c391`.
++
++Authority: user-supplied W368 order; director-dispatched design scope. Requested worker: gpt-6-astra. Runtime-returned model/effort, provider request/response identifiers, and exact token usage: unavailable in this execution context. Protocol: local read-only repository inspection plus two Markdown artifacts; report format follows W368's Markdown override.
++
++Next permitted action: director review and bounded implementation through the existing lane workflow. This report does not launch that lane or authorize a production rehearsal/release.
++
++W368-SCHEMATIC-COMPLETE: yes
