@@ -5,7 +5,7 @@
   "endpointLabel": "api.europeana.eu",
   "contractHash": "adc14a16cb1ecce54414fb535fa0ed076ed60c44f5d3f9f351159bbd18884b61",
   "requestHash": "90f3189be9077b60a6871329232f41f4a21d45b4cb1bf6cf942b7c1ef1822153",
-  "responseHash": "41e6e45e6fa871240b1c99ed2e63fc180d1fc5cc5dc51cf0ce0743e2c01ff829",
+  "responseHash": "2955d52b88d06d2e279765ba8bbe111d18431ae22a3470df33da5adf39850d51",
   "observedPaths": [
     "candidates",
     "candidates.0",
@@ -150,5 +150,5 @@
     "code": "TECHNICAL_REJECT",
     "message": "provider record lacks measured technical evidence"
   },
-  "recordedAt": "2026-10-04T15:27:26.933Z"
+  "recordedAt": "2026-10-04T15:28:33.717Z"
 }

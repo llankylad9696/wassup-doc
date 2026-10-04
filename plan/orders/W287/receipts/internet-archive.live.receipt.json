@@ -5,7 +5,7 @@
   "endpointLabel": "archive.org",
   "contractHash": "f09f7c3f6317bf2a1e3aeda9edb07d130a04e71f3d7da52025316062eea1c4cf",
   "requestHash": "2b19fbd801ec88f7612b92ebc5fb7e649dc381f49bccb3896f952184b0f364f8",
-  "responseHash": "a2dbab346de2bdb9055303df93c245abfc3c95a0b72ed5e98631190c39bed1f4",
+  "responseHash": "d7e89516a29900226d541419b5b57eb3ffa408c1b61d11bc3114569429c44c23",
   "observedPaths": [
     "candidates",
     "contractErrors",
@@ -71,5 +71,5 @@
     "code": "NO_COVERAGE",
     "message": "provider returned no normalized records"
   },
-  "recordedAt": "2026-10-04T15:27:30.023Z"
+  "recordedAt": "2026-10-04T15:28:35.935Z"
 }

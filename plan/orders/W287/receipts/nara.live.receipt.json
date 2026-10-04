@@ -5,7 +5,7 @@
   "endpointLabel": "catalog.archives.gov",
   "contractHash": "d0fd285947ea7df227b744e5471cfdb2a46e121c829e9d2f146a3fafeac0e492",
   "requestHash": "53cbfeee82fe8d62cfef7c586c8b1b68e0bdf968d8773fe7dff7d45dac7d9459",
-  "responseHash": "061d33d5f2b8f2f46a2a1232ea003f38f1dbad41c99ef5ec77e1c65b3a12fc40",
+  "responseHash": "af8ed0511466a879cf096ebaea02d751209da93f99c3ece0630c9dc6a42dc096",
   "observedPaths": [
     "candidates",
     "contractErrors",
@@ -150,5 +150,5 @@
     "code": "NO_COVERAGE",
     "message": "provider returned no normalized records"
   },
-  "recordedAt": "2026-10-04T15:27:31.391Z"
+  "recordedAt": "2026-10-04T15:28:37.270Z"
 }

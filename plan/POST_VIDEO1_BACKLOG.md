@@ -86,3 +86,11 @@ Recorded 2026-10-01 by the director. The user's instruction: finish Video 1 firs
 38. **W245 Modal probe harness (held, .tmp/held/W245.patch)**: before using, review its `cloud/modal_render/app.py` change: it replaced `render_chapter.mjs` with bare `hyperframes render ... --gpu`; the Modal function is CPU-only (cpu=2), so `--gpu` may fail there and the wrapper rule is bypassed. S16 command: `node plan/tools/modal_probe.mjs --channel ..\channels\titanic-works --chapter <id>`.
 39. **Adopt leaves new build/gate_evidence/*.json uncommitted in the channel** (2026-10-02, release 207c843); the next ship preflight refused. Adopt must commit the evidence it writes, in the same commit as gate_manifest.json.
 - 2026-10-03: Titanic Works tool_invocation_log reached 527 MB with 385 entries (~1.3 MB each). Find which tool logs huge outputSummary/args and cap entry size (lane).
+
+## W361 provider qualification follow-up (2026-10-04)
+After W360A only seven media providers qualify (commons-agency, nasa, nasa-svs, openverse, unsplash, usgs-3dep, wikimedia).
+Live probe: "contract does not define a safe live probe request" for dpla, freesound, klipy, loc, logo-dev, nasa-3d,
+noaa-photo, pexels, pixabay, smithsonian, usgs, youtube (several PASSED before W360A: pexels, smithsonian, freesound,
+klipy, logo-dev); NO_COVERAGE nara, internet-archive; TECHNICAL_REJECT europeana, polyhaven; brandfetch key not loaded.
+Fix each (never remove), re-run `node build/tools/provider_probe.mjs --live` on main, promote PASS routes, extend
+hardEligible in test_w360_committed_provider_eligibility.mjs. LOC, NARA and Internet Archive matter most for history.

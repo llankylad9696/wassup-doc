@@ -21,7 +21,7 @@
   ],
   "providers": {
     "wikimedia": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://www.mediawiki.org/wiki/API:Search",
         "https://www.mediawiki.org/wiki/API:Imageinfo",
@@ -1154,7 +1154,7 @@
       ]
     },
     "unsplash": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://unsplash.com/documentation",
         "https://unsplash.com/documentation/changelog",

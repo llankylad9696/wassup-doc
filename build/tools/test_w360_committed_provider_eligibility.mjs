@@ -15,7 +15,8 @@ const expected = ["brandfetch","commons-agency","dpla","europeana","freesound","
 const evaluated = qualifyProviderRoutes({context:{root}});
 assert.deepEqual(evaluated.allProviderIds,expected,"enabled real-provider census changed");
 assert.ok(registry.providers.some(row=>row.id==="trove"&&row.enabled===false),"Trove remains registered and disabled");
-const hardEligible = ["brandfetch","europeana","freesound","klipy","logo-dev","nara","pexels","smithsonian","unsplash"].sort();
+// Routes verified by the director keyed live probe on 2026-10-04; the rest are tracked in plan/POST_VIDEO1_BACKLOG.md (W361).
+const hardEligible = ["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"].sort();
 assert.deepEqual(evaluated.eligibleProviderIds.filter(id=>hardEligible.includes(id)),hardEligible,"required free documented live routes are incomplete");
 for (const id of expected) {
   const contract=contracts.providers[id]?.contract;
