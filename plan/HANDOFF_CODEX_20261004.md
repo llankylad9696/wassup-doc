@@ -37,6 +37,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
    RUNNING: W368-AMEND (Astra on Codex rewrites the schematic), then `lane_build W368` again. If it still blocks: fix
    the named tests and schema directly, commit in .worktrees/W368 and cherry-pick to main.
 
+8. UPDATE 00:15 (2026-10-05): W368 MERGED. Production Luna tasks now run through the Codex A/B accounts with corrected
+   output budgets and tolerant JSON parsing. RUNNING: the fast suite, then
+   `REHEARSAL_STOP_BEFORE=P07 ship_release.sh titanic-works EP001 --rehearse`
+   (results: .tmp/ship_w358.log, .tmp/rehearsal/titanic-works.report.txt, .tmp/rehearsal/titanic-works.canary.log).
+   The new release includes every fix to date, including the P00 status-file fix. If the suite fails, the release does
+   not start; see .tmp/full/fails.txt.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
@@ -66,6 +73,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      channel profile projection with `node plan/tools/refresh_profile_projection.mjs ../channels/titanic-works` and commit it in the
      channel.
    - Never publish qualification inside the adopted channel.
+   - build/config/channel_profiles.json is ENGINE-owned: a release sync overwrites the channel copy. Refresh the
+     projection in the engine repo (`node plan/tools/refresh_profile_projection.mjs .`), commit it, then release.
+     Done for the current qualification in 67f43e2 (00:40). The next release carries it.
 
 ## Lane tooling
 - Astra on Codex (Agent.Space is empty):
