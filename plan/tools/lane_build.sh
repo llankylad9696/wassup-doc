@@ -84,7 +84,7 @@ for round in 0 1 2; do
     out="$(cd "$wt" && timeout 900 bash -c "$cmd" 2>&1)"; rc=$?
     [ $rc -ne 0 ] && fail=1
     echo "[$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
-  done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done)
+  done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done; echo "node build/tools/check_undefined_identifiers.mjs")
   git -C "$wt" add -A >/dev/null 2>&1
   # Lane reports/logs live in the main checkout (lane.sh -o); never carry them in the code commit (W272 merge conflict).
   git -C "$wt" reset -q -- 'plan/orders/*/*.report.md' 'plan/orders/*/*.log' >/dev/null 2>&1
