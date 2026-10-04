@@ -13,6 +13,13 @@ d="plan/orders/$id"; wt=".worktrees/$id"; report="$d/$id.report.md"
 schem="plan/orders/W270/SCHEMATICS/$id.astra.md"; index="plan/orders/W270/SCHEMATICS/INDEX.md"
 [ -s "$schem" ] || { echo "no schematic $schem" > "$d/$id.BLOCKED"; exit 2; }
 rm -f "$d/$id.BLOCKED" "$d/$id.MERGED"
+# Scope is enforced, not requested (2026-10-04: W309E/W354/W356 changed routes, fixtures and assertions no order named).
+# Every schematic lists the exact files Luna may change on "Files:" lines (space-separated paths or bash globs).
+allowed="$(grep -E '^Files:' "$schem" | sed -E 's/^Files:[[:space:]]*//' | tr ' ' '\n' | grep -v '^$')"
+[ -n "$allowed" ] || { echo "schematic $schem has no Files: allowlist" > "$d/$id.BLOCKED"; exit 2; }
+# Acceptance = every "node ..." line under the schematic's Acceptance: heading, run verbatim (engine node --test included).
+acceptance="$(awk '/^Acceptance:/{on=1;next} on&&/^node /{print} on&&!/^node /&&NF{on=0}' "$schem")"
+[ -n "$acceptance" ] || { echo "schematic $schem has no Acceptance: commands" > "$d/$id.BLOCKED"; exit 2; }
 guards="build/tools/test_architecture_regressions.mjs build/tools/test_execution_blueprint.mjs build/tools/test_rule_registry.mjs build/tools/test_production_model_routes.mjs"
 
 # 1. Refresh the worktree onto current main, carrying any earlier draft.
@@ -45,7 +52,11 @@ write_order() { # $1 = order path, $2 = extra text file (may be empty)
     printf 'script must be registered in exactly one tier in build/tools/lib/gate_integrity.mjs, and every new config file needs\n'
     printf 'a configCoverage entry plus a config-governance-<name> rule in build/config/rule_registry.json (copy the shape of\n'
     printf 'config-governance-supervisor-side-lane; its validator enforcement must point at the module that reads the file).\n'
-    printf 'Tests must use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs), never a literal EP### id.\n'
+    printf 'NEW tests you write use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs), never a literal EP### id;\n'
+    printf 'never rewrite identities in existing tests.\n'
+    printf 'STRICT SCOPE: change ONLY the files listed on the schematic Files: lines; any other changed file fails verification.\n'
+    printf 'Do not change test expectations, fixtures, pinned hashes, assertions, package scripts, routes or docs unless the\n'
+    printf 'schematic names that exact change. Do not tidy or "improve" anything else. Follow the instructions literally.\n'
     [ -n "${2:-}" ] && [ -s "$2" ] && { printf '\n## Failures from the director run (fix these)\n'; cat "$2"; }
     printf '\n## Original order (context)\n'
     sed -E '/^(Kind|Worker|Design):/d' "$(ls "$d"/"$id"-*.md | grep -vE 'astra|SUPERSEDED|LUNA|FIX|BUILD|SESSION' | head -1)"
@@ -67,16 +78,20 @@ for round in 0 1 2; do
     [ -f "$wt/node_modules/.main-junction" ] || echo "[ENV] node_modules junction to main could not be created" >> "$res"
     : > "$root/node_modules/.main-junction"
   fi
-  cmds="$(grep -oE 'node build/tools/test_[A-Za-z0-9_]+\.mjs' "$schem" | sort -u)"
-  for t in $(printf '%s\n' "$cmds" | awk '{print $2}') $guards; do
-    if [ ! -f "$wt/$t" ]; then echo "[MISSING] $t" >> "$res"; fail=1; continue; fi
-    out="$(cd "$wt" && timeout 900 node "$t" 2>&1)"; rc=$?
+  while IFS= read -r cmd; do
+    [ -n "$cmd" ] || continue
+    out="$(cd "$wt" && timeout 900 bash -c "$cmd" 2>&1)"; rc=$?
     [ $rc -ne 0 ] && fail=1
-    echo "[$rc] $t :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
-  done
+    echo "[$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
+  done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done)
   git -C "$wt" add -A >/dev/null 2>&1
   # Lane reports/logs live in the main checkout (lane.sh -o); never carry them in the code commit (W272 merge conflict).
   git -C "$wt" reset -q -- 'plan/orders/*/*.report.md' 'plan/orders/*/*.log' >/dev/null 2>&1
+  while IFS= read -r changed; do
+    [ -n "$changed" ] || continue; ok=0
+    while IFS= read -r pat; do [[ "$changed" == $pat ]] && { ok=1; break; }; done <<< "$allowed"
+    [ $ok -eq 1 ] || { echo "[SCOPE] $changed is not on the schematic Files: allowlist; revert it" >> "$res"; fail=1; }
+  done < <(git -C "$wt" diff --cached --name-only)
   if [ $fail -eq 0 ] && git -C "$wt" diff --cached --quiet; then fail=1; echo "[NOCHANGE] lane made no changes" >> "$res"; fi
   if [ $fail -eq 0 ]; then
     git -C "$wt" commit -qm "$id: Luna implementation of the W307 schematic (director-verified)

@@ -159,6 +159,9 @@ function withIndexLock(action) {
     } catch (error) {
       if (created) {
         try { fs.rmSync(file, {recursive: true, force: true}); } catch {}
+        // The prior owner's lock directory or owner.json can still be delete-pending on Windows
+        // (EPERM/EACCES/EBUSY/EEXIST, or ENOENT inside a directory being removed): contention, so retry.
+        if (["EPERM", "EACCES", "EBUSY", "EEXIST", "ENOENT"].includes(error?.code)) { sleep(10); continue; }
         throw error;
       }
       if (error?.code === "EEXIST" || error?.code === "ENOTDIR" || ["EPERM", "EACCES", "EBUSY"].includes(error?.code)) {

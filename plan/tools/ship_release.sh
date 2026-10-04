@@ -17,11 +17,12 @@ if [ -z "${SHIP_SNAPSHOT:-}" ]; then
 fi
 trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; only_restart=0
+restart=1; only_restart=0; rehearse=0
 invalidate_s12_reason=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-restart) restart=0; shift ;;
+    --rehearse) rehearse=1; shift ;;
     --reuse-release) shift ;;
     --restart-only) only_restart=1; shift ;;
     --then-invalidate-s12)
@@ -158,6 +159,11 @@ fi
 [ -z "$(git -C "$channel" diff --name-only --diff-filter=U)" ] || { say "merge conflicts in channel"; exit 4; }
 chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$chash" = "$hash" ] || { say "channel engine tree $chash != $hash (reset drifted engine-owned files)"; exit 5; }
+if [ "$rehearse" = 1 ]; then
+  # Adopt/migrate/autopilot run on a scratch clone; the real channel stays synced-but-unadopted and its autopilot stopped.
+  say "rehearsing post-sync steps on a scratch copy"
+  bash "$root/plan/tools/ship_rehearsal.sh" "$channel" "$episode"; exit $?
+fi
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1)"; then
   printf '%s\n' "$adopt_output" | tail -1

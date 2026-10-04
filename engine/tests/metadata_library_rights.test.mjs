@@ -10,7 +10,6 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 import {runOwnedLibrary} from "../stages/S10/owned-library/library_stage.mjs";
 import {runApplySelections} from "../stages/S16/apply-selections/apply_selections_stage.mjs";
 import {FLOW_IDS, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
-import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "../../build/tools/lib/fixture_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -18,11 +17,10 @@ const LIBRARY_MODULE = path.join(ROOT, "build", "tools", "media_library.mjs");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const hash = char => char.repeat(64);
 const head = "a".repeat(40);
-const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 
 function legacyS10Input() {
   return {
-    stageId: "S10", runIdentity: "fixture-run-S10", projectIdentity: "fixture-channel", episodeIdentity: fixtureEpisode,
+    stageId: "S10", runIdentity: "fixture-run-S10", projectIdentity: "fixture-channel", episodeIdentity: "fixture-episode",
     expectedHead: head, actualHead: head,
     plan: {stageId: "S09", status: "succeeded", planHash: hash("1")},
     library: [{candidateId: "fixture-candidate-a", sha256: hash("2"), mediaType: "video", durationMs: 2500,
@@ -32,7 +30,7 @@ function legacyS10Input() {
 
 function legacyS16Input() {
   return {
-    stageId: "S16", runIdentity: "fixture-run-S16", projectIdentity: "fixture-channel", episodeIdentity: fixtureEpisode,
+    stageId: "S16", runIdentity: "fixture-run-S16", projectIdentity: "fixture-channel", episodeIdentity: "fixture-episode",
     expectedHead: head, actualHead: head,
     plan: {stageId: "S09", status: "succeeded", planHash: hash("4")},
     review: {stageId: "S15", status: "succeeded", selectionHash: hash("5"), selections: [{
@@ -67,7 +65,7 @@ function mediaFiles(root) {
 
 async function childRegistration(root, sourceFile, index) {
   const moduleUrl = pathToFileURL(LIBRARY_MODULE).href;
-  const code = `import {registerEntry} from ${JSON.stringify(moduleUrl)}; registerEntry({sourceFile:${JSON.stringify(sourceFile)},provider:"fixture-provider",providerId:"asset-${index}",recordUrl:"https://fixture.invalid/assets/${index}",mediaType:"video",beatId:"test subject",addedFromEpisode:${JSON.stringify(fixtureEpisode)}});`;
+  const code = `import {registerEntry} from ${JSON.stringify(moduleUrl)}; registerEntry({sourceFile:${JSON.stringify(sourceFile)},provider:"fixture-provider",providerId:"asset-${index}",recordUrl:"https://fixture.invalid/assets/${index}",mediaType:"video",beatId:"test subject",addedFromEpisode:"fixture-episode"});`;
   const child = spawn(process.execPath, ["--input-type=module", "-e", code], {cwd: root, stdio: ["ignore", "pipe", "pipe"]});
   let stderr = "";
   child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
@@ -108,7 +106,7 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
       sourceFile: source, provider: "fixture-provider", providerId: "asset-main",
       recordUrl: "https://fixture.invalid/assets/main", sourceUrl: "https://cdn.invalid/video.mp4?sig=private",
       downloadLocation: "https://api.invalid/download?token=private", mediaType: "video", beatId: "history subject",
-      addedFromProject: "fixture-channel", addedFromEpisode: fixtureEpisode, rightsStatus: "active",
+      addedFromProject: "fixture-channel", addedFromEpisode: "fixture-episode", rightsStatus: "active",
       license: "reviewed", rightsEvidence: {basis: "fixture grant", sourceUrl: "https://rights.invalid/item?token=private", token: "private"},
     });
     assert.equal(entry.refetchRecipe.adapterId, "fixture-provider");
@@ -131,7 +129,7 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
     assert.equal(allPersistentMetadata.includes("candidate media fixture"), false, "candidate bytes never enter the persistent library");
     assert.throws(() => library.registerEntry({
       sourceFile: source, provider: "fixture-provider", providerId: "episode-small-asset", recordUrl: "https://fixture.invalid/assets/small",
-      mediaType: "video", assetClass: "small-asset", addedFromEpisode: fixtureEpisode,
+      mediaType: "video", assetClass: "small-asset", addedFromEpisode: "fixture-episode",
     }), /episode candidate bytes cannot use persistent small-asset storage/);
 
     const immutableFile = path.join(temp, "build/media_library/records", `${initialPointer.records[0].recordSha256}.json`);
@@ -200,11 +198,8 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
     process.chdir(temp);
     removeTempDirSafe(isolated);
 
-    // This intentionally amplifies the former Windows delete-pending lock race: more writers
-    // contend on each fresh index, across enough independent indexes to catch intermittent loss.
-    const workers = 12;
-    const rounds = 8;
-    for (let round = 0; round < rounds; round += 1) {
+    const workers = 12; // amplifies the former Windows delete-pending lock race (W356)
+    for (let round = 0; round < 8; round += 1) {
       const concurrent = makeTestTempDir("metadata-library-cas-");
       setupRoot(concurrent);
       const sources = [];
@@ -221,7 +216,7 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
         assert.equal(concurrentIndex.revision, workers, `round ${round + 1}: one revision per writer`);
         assert.equal(concurrentIndex.entries.length, workers, `round ${round + 1}: concurrent updates lose no entry`);
         assert.equal(concurrentIndex.records.length, workers);
-        assert.deepEqual(concurrentIndex.entries.map(entry => entry.providerId).sort(), Array.from({length: workers}, (_, index) => `asset-${index}`));
+        assert.deepEqual(concurrentIndex.entries.map(entry => entry.providerId).sort(), Array.from({length: workers}, (_, index) => `asset-${index}`).sort());
         assert.equal(mediaFiles(concurrent).filter(file => !file.endsWith(".json")).length, 0);
       } finally {
         process.chdir(temp);
