@@ -9,7 +9,7 @@ import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
-import {adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
+import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 
 const TASK = "p08-gap-resolution";
