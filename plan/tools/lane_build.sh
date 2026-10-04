@@ -14,8 +14,9 @@ schem="plan/orders/W270/SCHEMATICS/$id.astra.md"; index="plan/orders/W270/SCHEMA
 [ -s "$schem" ] || { echo "no schematic $schem" > "$d/$id.BLOCKED"; exit 2; }
 rm -f "$d/$id.BLOCKED" "$d/$id.MERGED"
 # Scope is enforced, not requested (2026-10-04: W309E/W354/W356 changed routes, fixtures and assertions no order named).
-# Every schematic lists the exact files Luna may change on "Files:" lines (space-separated paths or bash globs).
-allowed="$(grep -E '^Files:' "$schem" | sed -E 's/^Files:[[:space:]]*//' | tr ' ' '\n' | grep -v '^$')"
+# Every schematic lists the exact files Luna may change under "Files:" (space-separated paths or bash globs, on the
+# same line or one per line until a blank line).
+allowed="$(awk '/^Files:/{on=1;sub(/^Files:[[:space:]]*/,"");if(NF)print;next} on&&NF{print;next} on&&!NF{on=0}' "$schem" | tr ' ' '\n' | grep -v '^$')"
 [ -n "$allowed" ] || { echo "schematic $schem has no Files: allowlist" > "$d/$id.BLOCKED"; exit 2; }
 # Acceptance = every "node ..." line under the schematic's Acceptance: heading, run verbatim (engine node --test included).
 acceptance="$(awk '/^Acceptance:/{on=1;next} on&&/^node /{print} on&&!/^node /&&NF{on=0}' "$schem")"
