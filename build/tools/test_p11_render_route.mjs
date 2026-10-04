@@ -12,7 +12,7 @@ import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
 import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
-import {emitGraphChapters} from "./lib/p_render_adapters.mjs";
+import {emitGraphChapters, validateGraphChapterInput} from "./lib/p_render_adapters.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
@@ -41,6 +41,9 @@ try {
   const narrationPath="assets/TH_Converted.mp3",narrationSha256=crypto.createHash("sha256").update("voice").digest("hex");
   const assetManifest={episodeId:episode,runId:"pipeline-run-fixture",assets:[{assetId:"visual-fixture",path:selectedAsset,sourceHash,rightsReceiptHash:rightsReceipt}]};
   const chapterInput={episodeId:episode,runId:"pipeline-run-fixture",graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:"5".repeat(64),narrationPath,narrationSha256,deliveryProfileHash:"6".repeat(64),chapters:[{chapterId:"chapter-one",startMs:0,endMs:1000}]};
+  assert.equal(validateGraphChapterInput({renderGraph:compiled.renderGraph,chapterInput,assetClosure:compiled.assetClosure,narrationHash:narrationSha256,deliveryProfileHash:chapterInput.deliveryProfileHash}).ok,true,"graph validation hashes the compiler payload without graphHash");
+  const staleGraph=structuredClone(compiled.renderGraph);staleGraph.nodes[0].wordEndMs++;
+  assert.equal(validateGraphChapterInput({renderGraph:staleGraph,chapterInput,assetClosure:compiled.assetClosure,narrationHash:narrationSha256,deliveryProfileHash:chapterInput.deliveryProfileHash}).ok,false,"a changed graph payload is stale");
   const context={root,episode,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture"};
   const emitted=await emitGraphChapters({context,renderGraph:compiled.renderGraph,chapterInput,assetManifest});
   const generatedHtml=fs.readFileSync(path.join(root,"videos",episode,"chapters","chapter-one","index.html"),"utf8");

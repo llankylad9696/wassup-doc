@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { buildRenderInput, validateRenderInput, checkRenderStatTraceability, RenderInputError } from "./render_input.mjs";
+import { buildRenderInput, validateRenderInput, checkRenderStatTraceability, buildPModeRenderInput, RenderInputError } from "./render_input.mjs";
 import { readEpisodeItemStructure } from "./item_structure.mjs";
 import { resolveItemTimestamps } from "./timestamp_resolver.mjs";
 import { analyzeStill, StillFocusError } from "./still_focus.mjs";
@@ -270,7 +270,8 @@ function specialFrom({ slots, globals }) {
  * Produce one typed render input from resolved, authoritative source objects. `sources` is the
  * already-digested REQUIRED_SOURCE_KINDS map supplied by the thin CLI; no runtime metadata enters.
  */
-export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, transcriptWords, corpus = "", root = process.cwd(), precompute = {} }) {
+export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, transcriptWords, corpus = "", root = process.cwd(), precompute = {}, pChapterInput = null }) {
+  if(pChapterInput)return buildPModeRenderInput(pChapterInput,{schemaPath:path.join(root,"build/schemas/PChapterInputV1.schema.json")});
   if (!storyboardFinal || !Number.isFinite(storyboardFinal.durationSec)) fail("DURATION: storyboardFinal.durationSec is missing or non-finite");
   if (!Array.isArray(storyboardCompiled?.mediaRows)) fail("LOCKED_MEDIA_PATHS: storyboardCompiled.mediaRows[] is missing — compiled locked order is authoritative");
   const compiledRows = storyboardCompiled.mediaRows;

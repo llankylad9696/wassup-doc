@@ -24,7 +24,8 @@ import {readJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
-const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
+const P_MODE = process.argv.includes("--p-mode");
+const SLICE_BASENAME = P_MODE ? "p" : sliceBasename(resolveEpisodeMode(ROOT).mode);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { ffprobePath } = resolveHyperframesBinaries();
 const args = process.argv.slice(2);
@@ -40,6 +41,19 @@ if (!target) { console.error("usage: render_chapter.mjs <chapterDir>|<chaptersDi
 if (args.filter(a => !a.startsWith("--")).length > 1) {
   console.error(`usage error: ONE path argument. Got: ${args.filter(a => !a.startsWith("--")).join(" ")}\n  single chapter: render_chapter.mjs videos/EpXXX/chapters/<chId>\n  whole episode:  render_chapter.mjs videos/EpXXX/chapters --all`);
   process.exit(2);
+}
+if (P_MODE) {
+  try {
+    requireHandoffOrDeclare("render_chapter.mjs --all", args);
+    if (!target || !args.includes("--all") || !args.includes("--gpu")) throw new Error("P-mode requires a granted chapter directory, --all and --gpu");
+    const dir=path.resolve(ROOT,target),index=path.join(dir,"index.html"),timelineFile=path.join(dir,"timeline.json");
+    if(!dir.startsWith(ROOT+path.sep)||!fs.existsSync(index)||!fs.existsSync(timelineFile))throw new Error("PChapter composition or deterministic timeline is missing/unsafe");
+    const timeline=readJson(timelineFile);if(timeline.schemaVersion!=="PChapterTimelineV1"||!Array.isArray(timeline.items)||timeline.items.some(row=>!Number.isInteger(row.startMs)||!Number.isInteger(row.durationMs)||row.durationMs<0))throw new Error("PChapter timeline is malformed");
+    const out=path.join(dir,"render.mp4"),isolated=createNetworkIsolatedHyperFramesCli(ROOT);
+    const result=spawnSync(process.execPath,[isolated.cli,"render",dir,"-o",out,"--format","mp4","--quality","delivery","--fps","30","--gpu"],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",stdio:"inherit",env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+    if(result.error||result.status!==0||!fs.existsSync(out))throw new Error(`P-mode HyperFrames render failed${result.error?`: ${result.error.message}`:` with exit ${result.status}`}`);
+    process.exit(0);
+  } catch(error) { console.error(`P-mode render refused: ${error.message}`); process.exit(1); }
 }
 if (!all && !fs.existsSync(path.join(target, "index.html"))) {
   console.error(`usage error: ${target} has no index.html — pass a CHAPTER dir, or a chapters dir with --all`);

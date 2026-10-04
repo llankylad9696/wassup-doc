@@ -41,6 +41,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
 import { hashJson } from "./batch_hash.mjs";
+import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {
   ContractError, loadEditorialContract, makeCardCheckers, hasSubstance,
   corpusDigits, untraceableStatTokens,
@@ -56,6 +57,23 @@ export const RENDER_SHAPES = new Set(["number", "text", "boolean", "path", "list
 // Timing equality tolerance, shared with the editorial placement checks. Chapter boundaries are
 // derived from resolved transcript-bound announce times, so exact float equality is the wrong test.
 export const CONTINUITY_SEC = 0.05;
+
+/** Validate and freeze the P-mode input consumed by graph-native chapter composition. */
+export function buildPModeRenderInput(value,{schemaPath=path.join(process.cwd(),"build/schemas/PChapterInputV1.schema.json")}={}){
+  const errors=[];
+  let schema;try{schema=JSON.parse(fs.readFileSync(schemaPath,"utf8"));}catch(error){throw new RenderInputError(`PChapterInputV1 schema unavailable: ${error.message}`);}
+  errors.push(...validateJsonSchema(value,schema));
+  if(value?.presentationEndMs<=value?.presentationStartMs)errors.push("presentation interval must be positive");
+  if(value?.spokenEndMs<value?.spokenStartMs)errors.push("spoken interval is reversed");
+  for(const asset of value?.assets||[]){
+    const ext=path.extname(asset.path||"").toLowerCase();
+    if(asset.assetKind==="image"&&[".mp4",".mov",".mkv",".webm",".json"].includes(ext))errors.push(`asset ${asset.assetId} cannot be dispatched as image from ${ext}`);
+    if(asset.assetKind==="video"&&! [".mp4",".mov",".mkv",".webm"].includes(ext))errors.push(`video asset ${asset.assetId} has a non-video extension`);
+    if(!["video","image","data","designed","audio"].includes(asset.assetKind))errors.push(`asset ${asset.assetId} has unknown assetKind`);
+  }
+  if(errors.length)throw new RenderInputError(`P-mode render input refused: ${errors.join("; ")}`);
+  return structuredClone(value);
+}
 
 /**
  * The authoritative artifacts a render input is an answer to. Each is a real upstream artifact this
