@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {loadExecutionMap,validateExecutionMap} from "../execution_map.mjs";
 import {resolvePRecovery,pStageInvocation} from "./p_recovery_resolver.mjs";
 
@@ -76,7 +77,9 @@ export function invalidatePDependents({root=process.cwd(),job,stageId,changedInp
 
 export function pipelineStageCommand({root=process.cwd(),stage,job}={}) {
   if(!isPipelineMap(loadExecutionMap(root))) throw new Error("P stage dispatch requires the active P00-P13 execution map");
-  return pStageInvocation({stage,episode:job?.episode,job:`production/jobs/${job?.jobId||""}`});
+  // Legacy jobs keep their original directory (titanic-works-v1 holds jobId titanic-works-v1-hoover-dam); resolve it, never join the jobId.
+  const dir=jobDirectoryForEpisode(root,job?.episode,job?.jobId);
+  return pStageInvocation({stage,episode:job?.episode,job:path.relative(root,dir).replaceAll("\\","/")});
 }
 
 export function invokePipelineStage({root=process.cwd(),stage,job,launcher}={}) {

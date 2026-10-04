@@ -6,6 +6,7 @@ import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mj
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {jobDirectoryForEpisode} from "./lib/job_store.mjs";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
 import {stageIdForRunner} from "./lib/stage_timing.mjs";
@@ -71,7 +72,9 @@ if(isPStage){
   if(jobFlag<0||!jobRelative.startsWith("production/jobs/")||jobRelative.split("/").some(part=>!part||part==="."||part===".."))throw new Error("P stage requires the supervisor-resolved claimed job path");
   pJobId=jobRelative.split("/").at(-1);
   try{pJob=readJson(path.join(process.cwd(),jobRelative,"job.json"));}catch{throw new Error("P stage claimed job manifest is missing or malformed");}
-  if(String(pJob.jobId)!==pJobId||String(pJob.episode||"").toUpperCase()!==String(runnerEpisode||"").toUpperCase()||pJob.pipelineId!=="p00-p13-v1")throw new Error("P stage job identity or pipeline selection is stale");
+  // The directory may differ from the jobId (legacy jobs); it must be the one the job store resolves for that jobId.
+  pJobId=String(pJob.jobId||"");
+  if(!pJobId||path.resolve(jobDirectoryForEpisode(process.cwd(),runnerEpisode,pJobId,{requireMatch:true}))!==path.resolve(process.cwd(),jobRelative)||String(pJob.episode||"").toUpperCase()!==String(runnerEpisode||"").toUpperCase()||pJob.pipelineId!=="p00-p13-v1")throw new Error("P stage job identity or pipeline selection is stale");
   const leaseFile=path.join(process.cwd(),jobRelative,".supervisor-lease","owner.json");
   let lease;try{lease=readJson(leaseFile);}catch{throw new Error("P stage requires a current supervisor lease");}
   const leaseAge=Date.now()-Date.parse(lease.heartbeatAt||"");

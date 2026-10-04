@@ -23,6 +23,26 @@ import {beginStage, readStageJournal, renderStageStatus} from "./lib/stage_journ
 
 const sourceRoot = process.cwd();
 const episode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
+
+// A legacy job directory may differ from its jobId (EP001: titanic-works-v1 holds titanic-works-v1-hoover-dam);
+// P dispatch must pass the resolved directory, never production/jobs/<jobId> (first real P00 dispatch, 2026-10-04).
+{
+  const {pipelineStageCommand} = await import("./lib/p_pipeline_supervisor.mjs");
+  const {makeTestTempDir, removeTempDirSafe} = await import("./lib/test_temp.mjs");
+  const legacyRoot = makeTestTempDir("p-legacy-jobdir-");
+  try {
+    fs.mkdirSync(path.join(legacyRoot, "production", "jobs", "legacy-dir"), {recursive: true});
+    fs.copyFileSync(path.resolve("production/EXECUTION_MAP.json"), path.join(legacyRoot, "production", "EXECUTION_MAP.json"));
+    for (const stage of loadExecutionMap(process.cwd()).stages) {
+      fs.mkdirSync(path.dirname(path.join(legacyRoot, stage.executable)), {recursive: true});
+      fs.copyFileSync(path.resolve(stage.executable), path.join(legacyRoot, stage.executable));
+    }
+    fs.writeFileSync(path.join(legacyRoot, "production", "jobs", "legacy-dir", "job.json"), JSON.stringify({jobId: "fixture-legacy-job", episode, pipelineId: "p00-p13-v1"}));
+    const legacyMap = loadExecutionMap(legacyRoot);
+    const command = pipelineStageCommand({root: legacyRoot, stage: legacyMap.stages[0], job: {jobId: "fixture-legacy-job", episode}});
+    assert.deepEqual(command.args.slice(-2), ["--job", "production/jobs/legacy-dir"]);
+  } finally { removeTempDirSafe(legacyRoot); }
+}
 const otherEpisode = assertFixtureEpisode(`EP${Number(episode.slice(2)) + 1}`);
 const map = loadExecutionMap(sourceRoot); // Same validated map as test_production_routing.
 const write = (root, relative, value) => {

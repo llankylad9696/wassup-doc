@@ -62,5 +62,10 @@ if [ -n "$plan_hash" ]; then step migrate-apply npm.cmd run pipeline:migrate -- 
 else failures=$((failures+1)); say "FAIL migrate-apply (no plan hash from dry-run)"; fi
 step autopilot-dry-run npm.cmd run autopilot -- --dry-run
 step autopilot-status npm.cmd run autopilot:status
+# Real dispatch of the first P stage only (local work, no provider calls): a dry-run never exercises the stage_runner
+# P dispatch path, which failed on the first real EP001 P00 (job directory != jobId, 2026-10-04).
+step canary-p00 npm.cmd run autopilot -- --canary --stop-before P01
+if [ -f "$scratch/build/runtime/pipeline/$episode/receipts/P00.json" ]; then say "PASS p00-receipt"
+else failures=$((failures+1)); say "FAIL p00-receipt (no build/runtime/pipeline/$episode/receipts/P00.json after the canary)"; fi
 say "REHEARSAL $([ $failures -eq 0 ] && echo PASS || echo "FAIL ($failures steps)") — logs in .tmp/rehearsal/$slug.*.log"
 [ $failures -eq 0 ]

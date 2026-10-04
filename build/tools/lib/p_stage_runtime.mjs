@@ -9,6 +9,7 @@ import {openCheckpointStore} from "./checkpoint_store.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {requirePStageContext} from "./stage_context.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {validatePxx} from "./p_stage_gates.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
@@ -41,7 +42,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   requirePStageContext({stageId,episode,jobId:jobRel.split("/").at(-1)});
   if(!/^EP\d{3,}$/.test(episode)||!safeRelative(jobRel)||!jobRel.startsWith("production/jobs/")) throw new Error("invalid stage episode or job path");
   const jobDir=contained(root,jobRel), job=json(path.join(jobDir,"job.json"));
-  if(job.jobId!==path.basename(jobDir)&&job.jobId!==jobRel.split("/").at(-1)) throw new Error("job manifest identity does not match stage argument");
+  if(!job.jobId||path.resolve(jobDirectoryForEpisode(root,episode,job.jobId,{requireMatch:true}))!==path.resolve(jobDir)) throw new Error("job manifest identity does not match stage argument");
   if(String(job.episode||"").toUpperCase()!==episode) throw new Error("stage episode differs from claimed job");
   if(!env.STAGE_RUN_ID||!env.PIPELINE_INTERNAL_TOKEN) throw new Error("stage context token is required");
   const journal=json(path.join(root,"build","stage_journal.json"));
