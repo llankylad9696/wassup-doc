@@ -22,10 +22,11 @@ fi
 say "clone $channel at $(git -C "$channel" rev-parse --short HEAD)"
 git -c core.longpaths=true clone -q --local --no-hardlinks --config core.longpaths=true "$channel" "$scratch" || { say "FAIL clone"; exit 1; }
 # Runtime state is gitignored; copy it without media, the sealed ledger archive, or dependencies.
-cmd.exe //c robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")" /E /SL /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP \
+# MSYS_NO_PATHCONV stops Git Bash rewriting robocopy's /E /XD switches into drive paths.
+MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")" /E /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP \
   /XD .git node_modules .worktrees assets videos episode-media tool_invocation_log.segments \
-  /XF '*.mp4' '*.mov' '*.webm' '*.wav' '*.mp3' '*.m4a' '*.png' '*.jpg' '*.jpeg' '*.webp' > /dev/null
-[ $? -lt 8 ] || { say "FAIL runtime copy"; exit 1; }
+  /XF '*.mp4' '*.mov' '*.webm' '*.wav' '*.mp3' '*.m4a' '*.png' '*.jpg' '*.jpeg' '*.webp' > "$root/.tmp/rehearsal/$slug.robocopy.log" 2>&1
+rc=$?; [ $rc -lt 8 ] || { say "FAIL runtime copy (robocopy $rc; see $slug.robocopy.log)"; exit 1; }
 job="$(cd "$scratch" && node -e 'const fs=require("fs"),p=require("path"),ep=process.argv[1];for(const d of fs.readdirSync("production/jobs")){try{const j=JSON.parse(fs.readFileSync(p.join("production/jobs",d,"job.json"),"utf8"));if(String(j.episode).toUpperCase()===ep){console.log("production/jobs/"+d);break;}}catch{}}' "$episode")"
 [ -n "$job" ] || { say "FAIL no job for $episode"; exit 1; }
 say "job $job"
