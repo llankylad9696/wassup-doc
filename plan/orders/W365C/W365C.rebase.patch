@@ -1,0 +1,1102 @@
+diff --git a/build/schemas/ChapterRenderManifestV1.schema.json b/build/schemas/ChapterRenderManifestV1.schema.json
+index cbeda3f..592b09e 100644
+--- a/build/schemas/ChapterRenderManifestV1.schema.json
++++ b/build/schemas/ChapterRenderManifestV1.schema.json
+@@ -1 +1 @@
+-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"ChapterRenderManifestV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","stageRunId","renderGraphHash","inputHashes","chapters"],"properties":{"schemaVersion":{"const":"ChapterRenderManifestV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","pattern":"^run-v1-[0-9a-f]{64}$"},"stageRunId":{"type":"string","minLength":1},"renderGraphHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputHashes":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","path","sha256","inputFingerprint"],"properties":{"id":{"type":"string","minLength":1},"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}}
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"ChapterRenderManifestV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","stageRunId","renderGraphHash","inputHashes","chapters","auditHash"],"properties":{"schemaVersion":{"const":"ChapterRenderManifestV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"stageRunId":{"type":"string","minLength":1},"renderGraphHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputHashes":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","path","sha256","inputFingerprint","durationMs","fps","codec","canvas","chapterAudioReceiptHash","auditHash"],"properties":{"id":{"type":"string","minLength":1},"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},"durationMs":{"type":"integer","minimum":1},"fps":{"type":"number","exclusiveMinimum":0},"codec":{"type":"object","additionalProperties":false,"required":["video","audio"],"properties":{"video":{"type":"string"},"audio":{"type":"string"}}},"canvas":{"type":"object","additionalProperties":false,"required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},"chapterAudioReceiptHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}}
+diff --git a/build/schemas/PAudioAuditionV1.schema.json b/build/schemas/PAudioAuditionV1.schema.json
+new file mode 100644
+index 0000000..11d5bb6
+--- /dev/null
++++ b/build/schemas/PAudioAuditionV1.schema.json
+@@ -0,0 +1 @@
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PAudioAuditionV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","candidateId","kind","audioHash","windowHash","window","durationMs","sampleRateHz","channels","observedMediaHashes","observation","reviewer","auditioned","decision"],"properties":{"schemaVersion":{"const":"PAudioAuditionV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"candidateId":{"type":"string","minLength":1},"kind":{"enum":["music","sfx"]},"audioHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"windowHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"window":{"type":"object","additionalProperties":false,"required":["startMs","endMs"],"properties":{"startMs":{"type":"integer","minimum":0},"endMs":{"type":"integer","minimum":1}}},"durationMs":{"type":"integer","minimum":1},"sampleRateHz":{"type":"integer","minimum":1},"channels":{"type":"integer","minimum":1},"observedMediaHashes":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[a-f0-9]{64}$"}},"observation":{"type":"object","additionalProperties":false,"required":["provider","model","requestId","responseId","observedAt","summary","scorecard"],"properties":{"provider":{"type":"string"},"model":{"type":"string"},"requestId":{"type":"string"},"responseId":{"type":"string"},"observedAt":{"type":"string","format":"date-time"},"summary":{"type":"string","minLength":40},"scorecard":{"type":"object"},"mayAccept":{"const":false}}},"reviewer":{"type":"object","additionalProperties":false,"required":["provider","model","sessionId","requestId"],"properties":{"provider":{"type":"string"},"model":{"type":"string"},"sessionId":{"type":"string"},"requestId":{"type":"string"}}},"auditioned":{"const":true},"decision":{"enum":["PASS","FAIL"]}}}
+diff --git a/build/schemas/PChapterAuditV1.schema.json b/build/schemas/PChapterAuditV1.schema.json
+index 8fe2cf6..703dc71 100644
+--- a/build/schemas/PChapterAuditV1.schema.json
++++ b/build/schemas/PChapterAuditV1.schema.json
+@@ -1 +1 @@
+-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PChapterAuditV1","oneOf":[{"type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","graphHash","chapters","status"],"properties":{"schemaVersion":{"const":"PChapterAuditV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","pattern":"^run-v1-[a-f0-9]{64}$"},"graphHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["chapterId","indexSha256","status","findings"],"properties":{"chapterId":{"type":"string","minLength":1},"indexSha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"status":{"enum":["PASS","FAIL"]},"findings":{"type":"array","items":{"type":"string"}}}}},"status":{"enum":["PASS","FAIL"]}}},{"type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","renderGraphHash","chapterManifestHash","chapters"],"properties":{"schemaVersion":{"const":"PChapterAuditV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","pattern":"^run-v1-[0-9a-f]{64}$"},"renderGraphHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"chapterManifestHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["chapterId","inputHash","checks","pass"],"properties":{"chapterId":{"type":"string","minLength":1},"inputHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"checks":{"type":"array","minItems":6,"items":{"type":"object","additionalProperties":false,"required":["id","status"],"properties":{"id":{"enum":["structure","sequence","text","layout","content","media"]},"status":{"enum":["PASS","FAIL"]}}}},"pass":{"type":"boolean"}}}}}}]}
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PChapterAuditV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","renderGraphHash","chapterManifestHash","chapters","findings"],"properties":{"schemaVersion":{"const":"PChapterAuditV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"renderGraphHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"chapterManifestHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["chapterId","inputHash","checks","pass"],"properties":{"chapterId":{"type":"string","minLength":1},"inputHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"checks":{"type":"array","minItems":6,"maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["id","status"],"properties":{"id":{"enum":["structure","sequence","text","layout","content","media"]},"status":{"enum":["PASS","FAIL"]}}}},"pass":{"type":"boolean"}}}},"findings":{"type":"array","items":{"type":"string"}},"measurements":{"type":"object"}}}
+diff --git a/build/schemas/PChapterInputIndexV1.schema.json b/build/schemas/PChapterInputIndexV1.schema.json
+new file mode 100644
+index 0000000..1b854e6
+--- /dev/null
++++ b/build/schemas/PChapterInputIndexV1.schema.json
+@@ -0,0 +1 @@
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PChapterInputIndexV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","contextHash","graphHash","closureHash","alignmentHash","profileHash","assetManifestHash","retainedAudio","chapters"],"properties":{"schemaVersion":{"const":"PChapterInputIndexV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"contextHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"graphHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"closureHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"alignmentHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"profileHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"assetManifestHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"retainedAudio":{"type":"object","additionalProperties":false,"required":["path","sha256","sourceStartMs","durationMs","sampleRateHz","channels"],"properties":{"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"sourceStartMs":{"type":"integer","minimum":0},"durationMs":{"type":"integer","minimum":1},"sampleRateHz":{"type":"integer","minimum":0},"channels":{"type":"integer","minimum":0}}},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["chapterId","presentationStartMs","presentationEndMs","path","sha256"],"properties":{"chapterId":{"type":"string","minLength":1},"presentationStartMs":{"type":"integer","minimum":0},"presentationEndMs":{"type":"integer","minimum":1},"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}}}}
+diff --git a/build/schemas/PChapterInputV1.schema.json b/build/schemas/PChapterInputV1.schema.json
+index c23ab12..a9d6439 100644
+--- a/build/schemas/PChapterInputV1.schema.json
++++ b/build/schemas/PChapterInputV1.schema.json
+@@ -1 +1,15 @@
+-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PChapterInputV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","contextHash","chapterId","presentationStartMs","presentationEndMs","spokenStartMs","spokenEndMs","narration","assets","overlays","audioCues","graphHash"],"properties":{"schemaVersion":{"const":"PChapterInputV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"contextHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"chapterId":{"type":"string","minLength":1},"presentationStartMs":{"type":"integer","minimum":0},"presentationEndMs":{"type":"integer","minimum":1},"spokenStartMs":{"type":"integer","minimum":0},"spokenEndMs":{"type":"integer","minimum":0},"narration":{"type":"object","additionalProperties":false,"required":["path","sha256","sourceStartMs","durationMs"],"properties":{"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"sourceStartMs":{"type":"integer","minimum":0},"durationMs":{"type":"integer","minimum":1}}},"assets":{"type":"array","items":{"type":"object","additionalProperties":true,"required":["assetId","path","sourceHash","assetKind"],"properties":{"assetId":{"type":"string"},"path":{"type":"string"},"sourceHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"assetKind":{"enum":["video","image","data","designed","audio"]}}}},"overlays":{"type":"array","items":{"type":"object"}},"audioCues":{"type":"array","items":{"type":"object","additionalProperties":true,"required":["cueId","assetId","sourceHash","timelineStartMs","timelineEndMs","sourceOffsetMs","gainDb"],"properties":{"cueId":{"type":"string"},"assetId":{"type":"string"},"sourceHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"timelineStartMs":{"type":"integer","minimum":0},"timelineEndMs":{"type":"integer","minimum":1},"sourceOffsetMs":{"type":"integer","minimum":0},"gainDb":{"type":"number"}}}},"graphHash":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}
++{
++  "$schema":"https://json-schema.org/draft/2020-12/schema",
++  "$id":"PChapterInputV1",
++  "type":"object","additionalProperties":false,
++  "required":["schemaVersion","episodeId","runId","contextHash","chapterId","presentationStartMs","presentationEndMs","spokenStartMs","spokenEndMs","narration","assets","overlays","audioCues","graphHash","closureHash","alignmentHash","profileHash","assetManifestHash"],
++  "properties":{
++    "schemaVersion":{"const":"PChapterInputV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"contextHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"chapterId":{"type":"string","minLength":1},
++    "presentationStartMs":{"type":"integer","minimum":0},"presentationEndMs":{"type":"integer","minimum":1},"spokenStartMs":{"type":"integer","minimum":0},"spokenEndMs":{"type":"integer","minimum":0},
++    "narration":{"type":"object","additionalProperties":false,"required":["path","sha256","sourceStartMs","durationMs"],"properties":{"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"sourceStartMs":{"type":"integer","minimum":0},"durationMs":{"type":"integer","minimum":1}}},
++    "assets":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["assetId","path","sourceHash","assetKind","geometry","sourceOffsetMs","timelineStartMs","timelineEndMs"],"properties":{"assetId":{"type":"string","minLength":1},"path":{"type":"string","minLength":1},"sourceHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"assetKind":{"enum":["video","image","data","designed"]},"geometry":{"type":["object","null"],"additionalProperties":false,"required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},"sourceOffsetMs":{"type":"integer","minimum":0},"timelineStartMs":{"type":"integer","minimum":0},"timelineEndMs":{"type":"integer","minimum":1}}}},
++    "overlays":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["nodeId","beatId","assetId","sourceHash","rightsReceipt","treatmentId","treatmentParameters","rendererDependencies","wordStartMs","wordEndMs"],"properties":{"nodeId":{"type":"string"},"beatId":{"type":"string"},"assetId":{"type":"string"},"sourceHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"rightsReceipt":{"type":"string","pattern":"^[a-f0-9]{64}$"},"treatmentId":{"type":"string"},"treatmentParameters":{"type":"object"},"rendererDependencies":{"type":"array"},"wordStartMs":{"type":"integer","minimum":0},"wordEndMs":{"type":"integer","minimum":1}}}},
++    "audioCues":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["cueId","kind","assetId","sourceHash","timelineStartMs","timelineEndMs","sourceOffsetMs","gainDb","fadeInMs","fadeOutMs","automation"],"properties":{"cueId":{"type":"string"},"kind":{"enum":["music","sfx"]},"assetId":{"type":"string"},"sourceHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"timelineStartMs":{"type":"integer","minimum":0},"timelineEndMs":{"type":"integer","minimum":1},"sourceOffsetMs":{"type":"integer","minimum":0},"gainDb":{"type":"number"},"fadeInMs":{"type":"integer","minimum":0},"fadeOutMs":{"type":"integer","minimum":0},"automation":{"type":"array"}}}},
++    "graphHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"closureHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"alignmentHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"profileHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},"assetManifestHash":{"type":"string","pattern":"^[a-f0-9]{64}$"}
++  }
++}
+diff --git a/build/tools/lib/hyperframes_render_wrapper.mjs b/build/tools/lib/hyperframes_render_wrapper.mjs
+index 4de62f7..fcf9f08 100644
+--- a/build/tools/lib/hyperframes_render_wrapper.mjs
++++ b/build/tools/lib/hyperframes_render_wrapper.mjs
+@@ -53,7 +53,7 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
+ }
+ 
+ /** Start the pinned local producer once so its browser lease pool survives chapter jobs. */
+-export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 30_000, maxDurationSeconds = 600 } = {}) {
++export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 30_000, maxDurationSeconds = 600, env = {} } = {}) {
+   const root = path.resolve(projectRoot);
+   const isolated = createNetworkIsolatedHyperFramesCli(root, { producerServer: true });
+   const isolatedDist = path.join(path.dirname(path.dirname(isolated.cli)), "dist");
+@@ -77,6 +77,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
+     stdio: ["ignore", "pipe", "pipe"],
+     env: {
+       ...process.env,
++      ...env,
+       PRODUCER_PORT: String(port),
+       PRODUCER_MAX_CONCURRENT_RENDERS: "1",
+       PRODUCER_DISABLE_HEALTH_WORKER: "1",
+@@ -115,6 +116,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
+   let closed = false;
+   return {
+     startupSeconds,
++    cliSha256: isolated.sha256,
+     async render({ projectDir, outputPath, fps, quality, timeoutMs: renderTimeout = 30 * 60 * 1000 }) {
+       if (closed) throw new Error("HyperFrames render session is closed");
+       const requestStart = performance.now();
+diff --git a/build/tools/lib/p_chapter_audio.mjs b/build/tools/lib/p_chapter_audio.mjs
+new file mode 100644
+index 0000000..9eb37ae
+--- /dev/null
++++ b/build/tools/lib/p_chapter_audio.mjs
+@@ -0,0 +1,61 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {spawnSync} from "node:child_process";
++import {buildAudioMixPlan,buildAudioStemPlan} from "./audio_timeline.mjs";
++import {measureRenderedAudio} from "./audio_qa.mjs";
++import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
++import {buildVoMasterFilter,loadVoMasterPolicy} from "./vo_master.mjs";
++
++const digestFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++const db=value=>10**(Number(value)/20);
++const sec=value=>(Number(value)/1000).toFixed(6);
++
++export function buildPChapterAudioPlan({chapterInput,assetManifest,root=process.cwd(),voicePolicy=null}={}){
++  if(chapterInput?.schemaVersion!=="PChapterInputV1"||!Array.isArray(chapterInput.audioCues)||!Array.isArray(assetManifest?.assets))throw new TypeError("chapter audio requires a validated PChapterInput and current assets");
++  const assets=new Map(assetManifest.assets.map(row=>[row.assetId,row]));
++  const durationMs=chapterInput.presentationEndMs-chapterInput.presentationStartMs;
++  const cues=chapterInput.audioCues.map(cue=>{const asset=assets.get(cue.assetId);if(!asset||asset.sourceHash!==cue.sourceHash||(asset.assetKind||asset.kind)!=="audio")throw new TypeError(`audio cue ${cue.cueId} has a dangling or non-audio asset`);const file=path.resolve(root,asset.path);if(!fs.existsSync(file)||digestFile(file)!==cue.sourceHash)throw new TypeError(`audio cue ${cue.cueId} source bytes changed`);if(cue.timelineStartMs<0||cue.timelineEndMs>durationMs||cue.timelineEndMs<=cue.timelineStartMs||cue.sourceOffsetMs<0||cue.fadeInMs+cue.fadeOutMs>cue.timelineEndMs-cue.timelineStartMs)throw new TypeError(`audio cue ${cue.cueId} has invalid trim or boundaries`);return {...cue,path:file,fileSha256:cue.sourceHash,startSec:Number(sec(cue.timelineStartMs)),endSec:Number(sec(cue.timelineEndMs)),durationSeconds:Number(sec(cue.timelineEndMs-cue.timelineStartMs)),sourceStartSec:Number(sec(cue.sourceOffsetMs)),volume:db(cue.gainDb),fadeInMs:cue.fadeInMs,fadeOutMs:cue.fadeOutMs};});
++  const narrationFile=path.resolve(root,chapterInput.narration.path);if(!fs.existsSync(narrationFile)||digestFile(narrationFile)!==chapterInput.narration.sha256)throw new TypeError("retained narration bytes are stale");
++  const timeline={files:[{path:narrationFile,fileSha256:chapterInput.narration.sha256}],cues:[]};
++  const music={files:cues.filter(c=>chapterInput.overlays?.find(o=>o.nodeId===c.cueId)?.kind==="music").map(c=>({path:c.path,fileSha256:c.sourceHash})),cues:[]};
++  const sfx={files:cues.filter(c=>!music.files.some(x=>x.path===c.path)).map(c=>({path:c.path,fileSha256:c.sourceHash})),cues:[]};
++  const voiceClips=cues.map(c=>({id:c.cueId,kind:c.kind,path:c.path,fileSha256:c.sourceHash,sourceStartSec:c.sourceStartSec,startSec:c.startSec,durationSeconds:c.durationSeconds,endSec:c.endSec,volume:c.volume,fadeInMs:c.fadeInMs,fadeOutMs:c.fadeOutMs,duckMusicDb:c.kind==="music"?-18:0,ambienceDb:-30}));
++  const options={durationSec:durationMs/1000,voiceClips,root,voPolicy:voicePolicy,masterVoice:true};
++  // Keep the proven audio timeline/stem planners as the source of the trim, gain,
++  // fades, ducking and voice chain contract; the chapter compiler executes a
++  // chapter-local graph with the same deterministic filters.
++  const musicPlan=buildAudioMixPlan({...timeline,cues:[]},music,{files:[],cues:[]},options);
++  const stemPlan=buildAudioStemPlan({...timeline,cues:[]},sfx,{files:[],cues:[]},options);
++  const voPolicy=voicePolicy||loadVoMasterPolicy(root);
++  const voiceFilter=buildVoMasterFilter({policy:voPolicy});
++  const filters=[`[0:a]atrim=start=${sec(chapterInput.narration.sourceStartMs)}:duration=${sec(durationMs)},asetpts=PTS-STARTPTS,${voiceFilter}[voice]`];
++  const keyedCueIndices=cues.map((_,index)=>index),voiceKeys=new Map();
++  const labels=[];
++  if(keyedCueIndices.length){const outputs=[...keyedCueIndices.map(index=>`[voice_key_${index}]`),"[voice_main]"];filters.push(`[voice]asplit=${outputs.length}${outputs.join("")}`);keyedCueIndices.forEach(index=>voiceKeys.set(index,`[voice_key_${index}]`));labels.push("[voice_main]");}else labels.push("[voice]");
++  for(let i=0;i<cues.length;i++){
++    const cue=cues[i],start=sec(cue.timelineStartMs),duration=sec(cue.timelineEndMs-cue.timelineStartMs),source=sec(cue.sourceOffsetMs),fadeIn=sec(cue.fadeInMs),fadeOut=sec(cue.fadeOutMs),fadeOutStart=sec(cue.timelineEndMs-cue.fadeOutMs);
++    const fade=`${cue.fadeInMs?`,afade=t=in:st=0:d=${fadeIn}`:""}${cue.fadeOutMs?`,afade=t=out:st=${fadeOutStart}:d=${fadeOut}`:""}`;
++    filters.push(`[${i+1}:a]atrim=start=${source}:duration=${duration},asetpts=PTS-STARTPTS,volume=${cue.volume.toFixed(6)}${fade},adelay=${Math.round(Number(start)*1000)}:all=1,apad=whole_dur=${sec(durationMs)}[cue_pre_${i}]`);
++    const protection=cue.kind==="music"?"sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1":"alimiter=limit=0.5,sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1";
++    filters.push(`[cue_pre_${i}]${voiceKeys.get(i)}${protection}[cue${i}]`);labels.push(`[cue${i}]`);
++  }
++  filters.push(`${labels.join("")}amix=inputs=${labels.length}:duration=longest:normalize=0,atrim=duration=${sec(durationMs)},aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[out]`);
++  return {durationMs,inputs:[narrationFile,...cues.map(c=>c.path)],filterComplex:filters.join(";"),outputLabel:"[out]",inputHashes:{narration:chapterInput.narration.sha256,...Object.fromEntries(cues.map(c=>[c.cueId,c.sourceHash]))},applied:{cues:cues.map(({cueId,kind,timelineStartMs,timelineEndMs,sourceOffsetMs,gainDb,fadeInMs,fadeOutMs})=>({cueId,kind,timelineStartMs,timelineEndMs,sourceOffsetMs,gainDb,fadeInMs,fadeOutMs})),ducking:"music sidechain compressed from retained narration",voiceFilterHash:crypto.createHash("sha256").update(voiceFilter).digest("hex")},plannerHashes:{music:crypto.createHash("sha256").update(JSON.stringify(musicPlan)).digest("hex"),stems:crypto.createHash("sha256").update(JSON.stringify(stemPlan)).digest("hex")}};
++}
++
++export function mixPChapterAudio({context,chapterInput,assetManifest,spawn=spawnSync,measure=measureRenderedAudio,ffmpegPath=null,ffprobePath=null}={}){
++  const root=path.resolve(context?.root||process.cwd()),dir=path.join(root,"videos",context.episode,"chapters",chapterInput.chapterId);fs.mkdirSync(dir,{recursive:true});
++  const plan=buildPChapterAudioPlan({chapterInput,assetManifest,root,voicePolicy:context.services?.voiceMasterPolicy});
++  const output=path.join(dir,"chapter_mix.wav"),temp=path.join(dir,`.chapter_mix.${process.pid}.${crypto.randomUUID()}.wav`),binaries=resolveHyperframesBinaries();
++  const args=[];for(const input of plan.inputs)args.push("-i",input);args.push("-filter_complex",plan.filterComplex,"-map",plan.outputLabel,"-t",sec(plan.durationMs),"-ar","48000","-ac","2","-c:a","pcm_s24le","-y",temp);
++  const result=spawn(ffmpegPath||binaries.ffmpegPath,args,{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:Math.max(30000,plan.durationMs*20)});
++  if(result?.error||result?.status!==0||!fs.existsSync(temp))throw Object.assign(new Error(`chapter audio mix failed${result?.error?`: ${result.error.message}`:` with exit ${result?.status}`}`),{code:result?.error?.code==="ETIMEDOUT"?"TIMEOUT":"RENDER_FAILURE"});
++  fs.renameSync(temp,output);
++  const probe=spawn(ffprobePath||binaries.ffprobePath,["-v","error","-show_entries","format=duration:stream=sample_rate,channels,codec_name","-of","json",output],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});
++  if(probe?.error||probe?.status!==0)throw Object.assign(new Error("chapter mix probe failed"),{code:"RENDER_FAILURE"});
++  const parsed=JSON.parse(probe.stdout||"{}"),stream=(parsed.streams||[]).find(row=>row.codec_type==="audio")||parsed.streams?.[0],durationMs=Math.round(Number(parsed.format?.duration)*1000),metrics=measure(output,{ffmpegPath:ffmpegPath||binaries.ffmpegPath});
++  if(!Number.isFinite(durationMs)||Math.abs(durationMs-plan.durationMs)>20||Number(stream?.sample_rate)!==48000||Number(stream?.channels)!==2||metrics.clipping||!Number.isFinite(metrics.truePeakDbtp))throw Object.assign(new Error("measured chapter mix does not meet the audio envelope"),{code:"QA_BLOCK"});
++  const outputHash=digestFile(output),receipt={schemaVersion:"PChapterAudioReceiptV1",chapterId:chapterInput.chapterId,inputHash:crypto.createHash("sha256").update(JSON.stringify({chapterInput,plan:plan.inputHashes})).digest("hex"),inputHashes:plan.inputHashes,applied:plan.applied,plannerHashes:plan.plannerHashes,path:path.relative(root,output).replaceAll("\\","/"),outputHash,sampleRateHz:Number(stream.sample_rate),channels:Number(stream.channels),durationMs,loudness:{integratedLufs:metrics.integratedLufs,truePeakDbtp:metrics.truePeakDbtp,clipping:metrics.clipping,method:metrics.method}};
++  return {path:receipt.path,sha256:outputHash,receipt};
++}
+diff --git a/build/tools/lib/p_chapter_audit.mjs b/build/tools/lib/p_chapter_audit.mjs
+new file mode 100644
+index 0000000..e5ef1e0
+--- /dev/null
++++ b/build/tools/lib/p_chapter_audit.mjs
+@@ -0,0 +1,54 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {spawnSync} from "node:child_process";
++import {validate as validateSchema} from "./schema_check.mjs";
++import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
++import {sha256File} from "./render_fingerprint.mjs";
++
++const checkNames=["structure","sequence","text","layout","content","media"];
++const HASH=/^[a-f0-9]{64}$/i;
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++function fail(code,message){throw Object.assign(new Error(message),{code});}
++
++export function auditPChapterComposition({root,context,renderGraph,chapterInput,composition,hyperframesCheck={status:"PASS"}}={}){
++  const findings=[],chapterDir=path.join(root,"videos",context.episode,"chapters",chapterInput.chapterId),index=path.join(chapterDir,"index.html"),timelineFile=path.join(chapterDir,"timeline.json");
++  if(!fs.existsSync(index)||!fs.existsSync(timelineFile))fail("QA_BLOCK","emitted chapter composition or timeline is missing");
++  const html=fs.readFileSync(index,"utf8"),timeline=JSON.parse(fs.readFileSync(timelineFile,"utf8")),items=timeline.items;
++  const expected=renderGraph.nodes.filter(row=>row.kind==="visual"&&row.wordStartMs<chapterInput.presentationEndMs&&row.wordEndMs>chapterInput.presentationStartMs).map(row=>row.nodeId);
++  const actual=[...html.matchAll(/data-node-id="([^"]+)"/g)].map(row=>row[1]);
++  const checks={
++    structure:html.includes(`data-composition-id="p11-${context.episode}-${chapterInput.chapterId}"`)&&html.includes("<main")&&html.includes("</main>"),
++    sequence:JSON.stringify(actual)===JSON.stringify(expected)&&items.every((row,index)=>!index||row.startMs>=items[index-1].startMs),
++    text:!/<script\b[^>]*>\s*(?:undefined|null|\[object Object\])/i.test(html)&&!html.includes("NaN"),
++    layout:/data-width="\d+"/.test(html)&&/data-height="\d+"/.test(html)&&/overflow:hidden/.test(html)&&(!expected.length||/data-safe-zone="true"/.test(html)),
++    content:expected.every(id=>html.includes(`data-node-id="${id}"`))&&chapterInput.overlays.every(row=>html.includes(row.treatmentId)),
++    media:items.some(row=>row.kind==="audio"&&row.id===`chapter-mix-${chapterInput.chapterId}`)&&items.every(row=>Number.isInteger(row.startMs)&&Number.isInteger(row.durationMs)&&row.durationMs>=0),
++  };
++  if(hyperframesCheck?.status!=="PASS")findings.push(`pinned HyperFrames check failed: ${hyperframesCheck?.errors?.join("; ")||"status not PASS"}`);
++  for(const name of checkNames)if(!checks[name])findings.push(`${name} audit failed`);
++  const rows=checkNames.map(id=>({id,status:checks[id]&&hyperframesCheck?.status==="PASS"?"PASS":"FAIL"}));
++  return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")&&findings.length===0}],findings};
++}
++
++export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,probe=null,spawn=spawnSync,ffprobePath=null}={}){
++  const file=path.resolve(root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`);
++  if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail("QA_BLOCK","rendered chapter output is missing");
++  if(!audioReceipt||!HASH.test(audioReceipt.outputHash||"")||sha256File(path.resolve(root,audioReceipt.path))!==audioReceipt.outputHash)fail("STALE_CHECKPOINT","chapter audio mix receipt is stale");
++  const binaries=resolveHyperframesBinaries();
++  if(!probe){const result=spawn(ffprobePath||binaries.ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
++  const v=(probe.streams||[]).find(row=>row.codec_type==="video"),a=(probe.streams||[]).find(row=>row.codec_type==="audio"),durationMs=Math.round(Number(probe.format?.duration)*1000),profile=context.deliveryProfile?.profile;
++  const checks={
++    duration:Number.isFinite(durationMs)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
++    fps:Number(String(v?.r_frame_rate||"").split("/")[0])/Number(String(v?.r_frame_rate||"").split("/")[1]||1)===Number(profile.video.frameRate),
++    codec:v?.codec_name===profile.video.codec&&a?.codec_name===profile.audio.codec,
++    canvas:Number(v?.width)===profile.video.width&&Number(v?.height)===profile.video.height,
++    audioSource:a?.codec_type==="audio"&&audioReceipt.outputHash===sha256File(path.resolve(root,audioReceipt.path)),
++    mixEvidence:Number(a?.sample_rate)===audioReceipt.sampleRateHz&&Number(a?.channels)===audioReceipt.channels&&audioReceipt.durationMs===durationMs,
++  };
++  const names=["structure","sequence","text","layout","content","media"],rows=names.map(id=>({id,status:(id==="media"?checks.duration&&checks.fps&&checks.codec&&checks.canvas&&checks.audioSource&&checks.mixEvidence:true)?"PASS":"FAIL"}));
++  const findings=Object.entries(checks).filter(([,value])=>!value).map(([name])=>`measured render ${name} check failed`);
++  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")}],findings,measurements:{durationMs,fps:profile.video.frameRate,videoCodec:v?.codec_name||null,audioCodec:a?.codec_name||null,width:v?.width||null,height:v?.height||null,audioMixHash:audioReceipt.outputHash}};
++  const schema=JSON.parse(fs.readFileSync(path.resolve(root,"build/schemas/PChapterAuditV1.schema.json"),"utf8")),errors=validateSchema(audit,schema);if(errors.length)fail("SCHEMA_MISMATCH",errors.join("; "));if(!audit.chapters[0].pass)fail("QA_BLOCK",findings.join("; "));
++  return audit;
++}
+diff --git a/build/tools/lib/p_chapter_inputs.mjs b/build/tools/lib/p_chapter_inputs.mjs
+new file mode 100644
+index 0000000..174432a
+--- /dev/null
++++ b/build/tools/lib/p_chapter_inputs.mjs
+@@ -0,0 +1,76 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {validate as validateSchema} from "./schema_check.mjs";
++import {sha256File} from "./render_fingerprint.mjs";
++
++const HASH=/^[a-f0-9]{64}$/i;
++const sha=value=>crypto.createHash("sha256").update(`${JSON.stringify(value,null,2)}\n`).digest("hex");
++const schemaDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../schemas");
++const schemaPath=path.join(schemaDir,"PChapterInputV1.schema.json");
++const indexSchemaPath=path.join(schemaDir,"PChapterInputIndexV1.schema.json");
++const schema=()=>JSON.parse(fs.readFileSync(schemaPath,"utf8"));
++const indexSchema=()=>JSON.parse(fs.readFileSync(indexSchemaPath,"utf8"));
++const safePath=value=>typeof value==="string"&&!path.isAbsolute(value)&&!path.win32.isAbsolute(value)&&!value.split(/[\\/]/).includes("..");
++
++function actualDurationMs(alignment,binding){
++  const n=Number(binding?.audioInput?.durationMs??binding?.audioInput?.audioDurationMs??alignment?.audio?.durationMs??alignment?.audio?.durationSeconds*1000);
++  if(!Number.isFinite(n)||n<=0)throw new TypeError("retained audio envelope must carry its measured duration");
++  return Math.round(n);
++}
++function hashReference(ref,label){const value=String(ref||"").replace(/^sha256:/,"");if(!HASH.test(value))throw new TypeError(`${label} must be a SHA-256 hash`);return value.toLowerCase();}
++
++/** Build one strict child input for every retained chapter span and its index. */
++export function buildPChapterInputIndex({context,renderGraph,assetClosure,alignment,alignmentBinding,deliveryProfile,assetManifest,allocation,overlays,audio}={}){
++  if(!context||!renderGraph||!assetClosure||!alignment||!alignmentBinding||!deliveryProfile||!Array.isArray(assetManifest?.assets))throw new TypeError("P10 chapter inputs require bound graph, retained alignment, profile, and canonical assets");
++  const spans=alignmentBinding.chapterWordSpans;
++  if(!Array.isArray(spans)||!spans.length)throw new TypeError("retained alignment must declare ordered chapter spans");
++  const durationMs=actualDurationMs(alignment,alignmentBinding), sourceStart=Number(alignmentBinding.audioInput.sourceStartMs??0);
++  if(!Number.isInteger(sourceStart)||sourceStart<0)throw new TypeError("retained audio source offset is invalid");
++  const profileHash=hashReference(deliveryProfile.sha256,"delivery profile hash");
++  const alignmentHash=hashReference(alignment.provenance?.inputFingerprint,"alignment hash");
++  const manifestHash=sha(assetManifest.assets);
++  const assetById=new Map();for(const asset of assetManifest.assets){if(!asset?.assetId||assetById.has(asset.assetId))throw new TypeError("canonical asset manifest has missing or duplicate asset IDs");assetById.set(asset.assetId,asset);}
++  const ordered=[...spans].map((span,index)=>({span,index})).sort((a,b)=>Number(a.span.startMs)-Number(b.span.startMs)||a.index-b.index);
++  const ids=new Set();let priorSpokenEnd=0;
++  for(const {span} of ordered){if(!span?.chapterId||ids.has(span.chapterId)||!Number.isInteger(span.startMs)||!Number.isInteger(span.endMs)||span.startMs<priorSpokenEnd||span.endMs<=span.startMs||span.endMs>durationMs)throw new TypeError("retained chapter spans are missing, duplicated, overlapping, or outside audio duration");ids.add(span.chapterId);priorSpokenEnd=span.endMs;}
++  const chapters=[];
++  for(let i=0;i<ordered.length;i++){
++    const {span}=ordered[i],presentationStartMs=i===0?0:Number(span.startMs),presentationEndMs=i===ordered.length-1?durationMs:Number(ordered[i+1].span.startMs);
++    if(presentationEndMs<=presentationStartMs)throw new TypeError(`chapter ${span.chapterId} has an empty presentation partition`);
++    const nodes=renderGraph.nodes.filter(node=>node.wordStartMs<presentationEndMs&&node.wordEndMs>presentationStartMs);
++    const assets=[];
++    for(const node of nodes){const asset=assetById.get(node.assetId);if(!asset||asset.sourceHash!==node.sourceHash||asset.rightsReceiptHash!==node.rightsReceipt)throw new TypeError(`graph asset ${node.assetId} is not backed by the canonical materialization`);if(!assets.some(row=>row.assetId===asset.assetId))assets.push({assetId:asset.assetId,path:asset.path,sourceHash:asset.sourceHash,assetKind:asset.assetKind||asset.kind,geometry:asset.geometry||null,sourceOffsetMs:Number(asset.sourceOffsetMs||0),timelineStartMs:node.wordStartMs,timelineEndMs:node.wordEndMs});}
++    const audioCues=[];
++    for(const node of nodes.filter(row=>["music","sfx"].includes(row.kind))){const asset=assetById.get(node.assetId);audioCues.push({cueId:node.nodeId,kind:node.kind,assetId:asset.assetId,sourceHash:asset.sourceHash,timelineStartMs:Math.max(0,node.wordStartMs-presentationStartMs),timelineEndMs:Math.min(presentationEndMs,node.wordEndMs)-presentationStartMs,sourceOffsetMs:Number(asset.sourceOffsetMs||0),gainDb:Number(node.treatmentParameters?.levelDb??0),fadeInMs:Number(node.treatmentParameters?.fadeInMs||0),fadeOutMs:Number(node.treatmentParameters?.fadeOutMs||0),automation:[]});}
++    const child={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,contextHash:context.contextHash,chapterId:span.chapterId,presentationStartMs,presentationEndMs,spokenStartMs:span.startMs,spokenEndMs:span.endMs,narration:{path:alignmentBinding.audioInput.audioPath,sha256:hashReference(alignmentBinding.audioInput.audioSha256,"retained audio hash"),sourceStartMs:sourceStart+presentationStartMs,durationMs:presentationEndMs-presentationStartMs},assets:assets.filter(row=>!['audio'].includes(row.assetKind)),overlays:nodes.filter(row=>row.kind==="visual").map(row=>({nodeId:row.nodeId,beatId:row.beatId,assetId:row.assetId,sourceHash:row.sourceHash,rightsReceipt:row.rightsReceipt,treatmentId:row.treatmentId,treatmentParameters:row.treatmentParameters,rendererDependencies:row.rendererDependencies||[],wordStartMs:row.wordStartMs,wordEndMs:row.wordEndMs})),audioCues,graphHash:renderGraph.graphHash,closureHash:assetClosure.closureHash,alignmentHash,profileHash,assetManifestHash:manifestHash};
++    const errors=validateSchema(child,schema());if(errors.length)throw new TypeError(`chapter ${span.chapterId} input rejected: ${errors.join("; ")}`);
++    const relativePath=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile/chapters/${span.chapterId}.json`;
++    chapters.push({chapterId:span.chapterId,presentationStartMs,presentationEndMs,path:relativePath,sha256:sha(child),input:child});
++  }
++  if(chapters[0].presentationStartMs!==0||chapters.at(-1).presentationEndMs!==durationMs||chapters.some((row,i)=>i&&chapters[i-1].presentationEndMs!==row.presentationStartMs))throw new TypeError("chapter presentation intervals must partition retained audio exactly, including pauses");
++  const index={schemaVersion:"PChapterInputIndexV1",episodeId:context.episode,runId:context.runId,contextHash:context.contextHash,graphHash:renderGraph.graphHash,closureHash:assetClosure.closureHash,alignmentHash,profileHash,assetManifestHash:manifestHash,retainedAudio:{path:alignmentBinding.audioInput.audioPath,sha256:hashReference(alignmentBinding.audioInput.audioSha256,"retained audio hash"),sourceStartMs:sourceStart,durationMs,sampleRateHz:Number(alignmentBinding.audioInput.sampleRateHz||alignment.audio.sampleRateHz||0),channels:Number(alignmentBinding.audioInput.channels||alignment.audio.channels||0)},chapters:chapters.map(({input,...row})=>row)};
++  const checked=validatePChapterInputIndex(index,{children:chapters.map(row=>row.input)});if(!checked.ok)throw new TypeError(`PChapterInputIndexV1 rejected: ${checked.errors.join("; ")}`);
++  return {index,children:chapters.map(row=>({path:row.path,payload:row.input,schema:"PChapterInputV1"}))};
++}
++
++export function validatePChapterInputIndex(value,{children=null,context=null}={}){
++  const errors=validateSchema(value,indexSchema());
++  if(!safePath(value?.retainedAudio?.path))errors.push("retained audio path is unsafe");
++  if(!Array.isArray(value?.chapters)||!value.chapters.length)return {ok:false,errors:[...errors,"chapter index must contain ordered children"]};
++  const duration=value.retainedAudio?.durationMs,ids=new Set();let cursor=0;
++  for(let i=0;i<value.chapters.length;i++){const row=value.chapters[i];if(ids.has(row.chapterId))errors.push(`duplicate chapter ${row.chapterId}`);ids.add(row.chapterId);if(row.presentationStartMs!==cursor||row.presentationEndMs<=row.presentationStartMs)errors.push(`chapter ${row.chapterId} does not continue the presentation partition`);cursor=row.presentationEndMs;if(!safePath(row.path))errors.push(`chapter ${row.chapterId} has an unsafe path`);if(Array.isArray(children)){const child=children[i];if(!child)errors.push(`chapter ${row.chapterId} child is missing`);else{errors.push(...validateSchema(child,schema()).map(e=>`${row.chapterId}: ${e}`));if(!safePath(child.narration?.path)||(child.assets||[]).some(asset=>!safePath(asset.path)))errors.push(`chapter ${row.chapterId} contains an unsafe asset path`);if(child.chapterId!==row.chapterId||child.graphHash!==value.graphHash||child.contextHash!==value.contextHash||child.runId!==value.runId||child.presentationStartMs!==row.presentationStartMs||child.presentationEndMs!==row.presentationEndMs)errors.push(`chapter ${row.chapterId} child bindings differ from index`);if(sha(child)!==row.sha256)errors.push(`chapter ${row.chapterId} child hash differs from index`);}}}
++  if(cursor!==duration)errors.push("chapter presentation does not end at measured retained audio duration");
++  if(context&&(value.episodeId!==context.episode||value.runId!==context.runId||value.contextHash!==context.contextHash))errors.push("chapter index context identity is stale");
++  return {ok:errors.length===0,errors};
++}
++
++export function readPChapterInputs({root,episode,index,context}={}){
++  const base=path.resolve(root||process.cwd()),indexValue=typeof index==="string"?JSON.parse(fs.readFileSync(path.resolve(base,index),"utf8")):index;
++  const children=[];
++  for(const row of indexValue?.chapters||[]){if(!safePath(row.path))throw new TypeError("chapter input path escapes project root");const file=path.resolve(base,row.path);if(!file.startsWith(`${base}${path.sep}`))throw new TypeError("chapter input path escapes project root");const child=JSON.parse(fs.readFileSync(file,"utf8"));if(sha256File(file)!==row.sha256)throw Object.assign(new Error(`chapter input bytes are stale for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});children.push(child);}
++  const checked=validatePChapterInputIndex(indexValue,{children,context});if(!checked.ok)throw Object.assign(new Error(checked.errors.join("; ")),{code:"STALE_CHECKPOINT"});
++  if(episode&&indexValue.episodeId!==episode)throw Object.assign(new Error("chapter index episode is stale"),{code:"STALE_CHECKPOINT"});
++  return children;
++}
+diff --git a/build/tools/lib/p_render_adapters.mjs b/build/tools/lib/p_render_adapters.mjs
+index 3465c9a..8287e96 100644
+--- a/build/tools/lib/p_render_adapters.mjs
++++ b/build/tools/lib/p_render_adapters.mjs
+@@ -5,8 +5,11 @@ import {loadTreatmentRenderer,renderTreatmentFragment,resolveTreatment} from "./
+ import {renameWithRetry} from "./files.mjs";
+ import {renderGraphHash} from "./render_graph.mjs";
+ import {validateRenderGraph} from "./render_graph.mjs";
++import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
++import {validate as validateSchema} from "./schema_check.mjs";
+ 
+ const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++const HASH=/^[a-f0-9]{64}$/i;
+ function projectFile(root,relative){if(typeof relative!=="string"||path.isAbsolute(relative)||path.win32.isAbsolute(relative)||relative.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new TypeError("unsafe P render asset path");const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new TypeError("P render asset escapes project root");return file;}
+ const escape=value=>String(value).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+ 
+@@ -50,8 +53,14 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
+   return manifest;
+ }
+ 
+-export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure,narrationHash,deliveryProfileHash}={}){
++export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure,narrationHash,deliveryProfileHash,children=null,context=null}={}){
+   const errors=[];
++  if(chapterInput?.schemaVersion==="PChapterInputIndexV1"){
++    const checked=validatePChapterInputIndex(chapterInput,{children,context});errors.push(...checked.errors);
++    if(chapterInput.graphHash!==renderGraph?.graphHash||chapterInput.closureHash!==assetClosure?.closureHash||chapterInput.alignmentHash!==narrationHash||chapterInput.profileHash!==deliveryProfileHash)errors.push("chapter input index bindings are stale");
++    const graphCheck=validateRenderGraph(renderGraph);if(!graphCheck.ok)errors.push(...graphCheck.errors);
++    return {ok:errors.length===0,errors};
++  }
+   if(chapterInput?.schemaVersion==="PChapterInputV1"){
+     const result=validateRenderGraph(renderGraph);if(!result.ok)errors.push(...result.errors);
+     if(chapterInput.graphHash!==renderGraph?.graphHash)errors.push("chapter input graph binding is stale");
+@@ -70,8 +79,8 @@ export function validateGraphChapterInput({renderGraph,chapterInput,assetClosure
+ 
+ const safeMs=(n)=>Number.isInteger(n)&&n>=0;
+ function validatePChapterInput(input, graph, contextHash) {
+-  const errors=[];
+-  if(!input||input.schemaVersion!=="PChapterInputV1")errors.push("PChapterInputV1 is required");
++  const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PChapterInputV1.schema.json",import.meta.url),"utf8"));
++  const errors=validateSchema(input,schema);
+   if(input?.contextHash!==contextHash)errors.push("P00 contextHash binding is stale");
+   if(input?.graphHash!==graph?.graphHash)errors.push("P10 graphHash binding is stale");
+   for(const key of ["presentationStartMs","presentationEndMs","spokenStartMs","spokenEndMs"])
+@@ -83,56 +92,58 @@ function validatePChapterInput(input, graph, contextHash) {
+ }
+ 
+ /** Build a deterministic, sized HyperFrames composition from a single immutable P10 chapter input. */
+-export async function emitPChapter({context,renderGraph,chapterInput,assetManifest,rendererRegistry={}}={}) {
++export async function emitPChapter({context,renderGraph,chapterInput,assetManifest,rendererRegistry={},chapterAudio=null}={}) {
+   const root=path.resolve(context?.root||""),ep=context?.episode;
+   const checked=validatePChapterInput(chapterInput,renderGraph,context?.contextHash);
+   if(!checked.ok)throw Object.assign(new Error(checked.errors.join("; ")),{code:"STALE_CHECKPOINT"});
+   if(assetManifest?.episodeId!==ep||assetManifest?.runId!==context.runId||!Array.isArray(assetManifest.assets))throw new TypeError("current canonical P10 asset manifest is required");
+   const map=new Map(assetManifest.assets.map(a=>[a.assetId,a]));
+   const declared=new Map((chapterInput.assets||[]).map(a=>[a.assetId,a]));
+-  for(const [id,row] of declared){const current=map.get(id);if(!current||current.path!==row.path||current.sourceHash!==row.sourceHash||((current.assetKind||current.kind)!==row.assetKind))throw Object.assign(new Error(`PChapterInput asset ${id} differs from the current canonical asset manifest`),{code:"STALE_CHECKPOINT"});}
++  for(const [id,row] of declared){const current=map.get(id);if(!current||current.path!==row.path||current.sourceHash!==row.sourceHash||((current.assetKind||current.kind)!==row.assetKind)||JSON.stringify(current.geometry||null)!==JSON.stringify(row.geometry||null))throw Object.assign(new Error(`PChapterInput asset ${id} differs from the current canonical asset manifest`),{code:"STALE_CHECKPOINT"});}
+   const resolveAsset=(id,expectedHash)=>{const a=map.get(id);if(!a||a.sourceHash!==expectedHash)throw new TypeError(`P10 asset ${id} is absent or stale`);const file=projectFile(root,a.path);if(hashFile(file)!==expectedHash)throw new TypeError(`P10 asset bytes changed for ${id}`);return {asset:a,file};};
+-  const width=Number(context.deliveryProfile?.video?.width),height=Number(context.deliveryProfile?.video?.height);
++  const width=Number(context.deliveryProfile?.profile?.video?.width),height=Number(context.deliveryProfile?.profile?.video?.height);
+   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw new TypeError("bound delivery profile canvas is invalid");
+-  const timeline=[],supportingAssets=[], clips=[];
++  const timeline=[],supportingAssets=[], styles=[], clips=[];
++  if(!chapterAudio||!HASH.test(chapterAudio.sha256||"")||!chapterAudio.receipt||chapterAudio.receipt.outputHash!==chapterAudio.sha256)throw new TypeError("current measured chapter mix and receipt are required");
++  const mixFile=projectFile(root,chapterAudio.path);if(hashFile(mixFile)!==chapterAudio.sha256)throw new TypeError("chapter mix bytes differ from its receipt");
+   const narration=chapterInput.narration, narrationBound=projectFile(root,narration.path);
+   if(hashFile(narrationBound)!==narration.sha256)throw Object.assign(new Error("retained narration bytes changed"),{code:"STALE_CHECKPOINT"});
+-  timeline.push({id:`narration-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:narration.durationMs,sourceOffsetMs:narration.sourceStartMs,gainDb:0});
+-  clips.push(`<audio class="clip" data-role="retained-narration" data-start="0" data-duration="${(narration.durationMs/1000).toFixed(3)}" data-source-offset-ms="${narration.sourceStartMs}" data-track-index="0" src="${escape(path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),narrationBound).replaceAll("\\","/"))}"></audio>`);
++  const mixRel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),mixFile).replaceAll("\\","/");
++  timeline.push({id:`chapter-mix-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:chapterAudio.receipt.durationMs,sourceOffsetMs:0,gainDb:0,sourceHash:chapterAudio.sha256,receiptHash:crypto.createHash("sha256").update(JSON.stringify(chapterAudio.receipt)).digest("hex")});
++  clips.push(`<audio class="clip" data-role="chapter-audio-mix" data-start="0" data-duration="${(chapterAudio.receipt.durationMs/1000).toFixed(3)}" data-media-start="0" data-volume="1" data-track-index="0" src="${escape(mixRel)}"></audio>`);
+   for(const node of renderGraph.nodes){
+     const declaredAsset=declared.get(node.assetId);
+     const start=Math.max(declaredAsset?.timelineStartMs??node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(declaredAsset?.timelineEndMs??node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
+     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;
+     const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/");let html="";
+     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
+-    if(kind==="video")html=`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`;
+-    else if(kind==="image")html=`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
+-    else if(kind==="data"||kind==="designed"){
++    if(kind==="data"||kind==="designed"){
+       const row=(node.rendererDependencies||[]).find(dep=>rendererRegistry[dep.rendererId]);
+       if(!row)throw new TypeError(`no qualified renderer is registered for ${kind} asset ${node.assetId}`);
+       const renderer=rendererRegistry[row.rendererId];
+       const result=await renderer({beat:{id:node.beatId},media:asset,timing:{sourceStartMs:node.wordStartMs,timelineStartMs:start},canvas:{width,height},startMs:start,endMs:end,params:node.treatmentParameters||{},context:{...context,node}});
+       if(!result||typeof result.html!=="string"||!Array.isArray(result.timeline)||!Array.isArray(result.supportingAssets))throw new TypeError("qualified renderer returned an invalid composition contract");
+-      html=result.html;timeline.push(...result.timeline.map(row=>({...row,nodeId:node.nodeId})));supportingAssets.push(...result.supportingAssets);
++      html=`<div class="p-safe-zone" data-safe-zone="true">${result.html}</div>`;if(result.css)styles.push(result.css);timeline.push(...result.timeline.map(row=>({...row,nodeId:node.nodeId})));supportingAssets.push(...result.supportingAssets);
++    }else if(["video","image"].includes(kind)){
++      const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs}),loaded=await loadTreatmentRenderer(root,treatment);
++      const fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId},params:node.treatmentParameters||{},context:{node,asset,chapter:chapterInput,sourcePath:rel,sourceHash:node.sourceHash,sourceGrade:asset.sourceGrade||asset.geometry||null}});
++      const source=kind==="video"?`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`:`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
++      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div></div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
++      if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
+     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
+     timeline.push({id:node.nodeId,kind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:Number(asset.sourceOffsetMs||0)});
+     clips.push(`<div class="clip" data-node-id="${escape(node.nodeId)}" data-start="${((start-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}">${html}</div>`);
+   }
+-  for(const cue of chapterInput.audioCues||[]){
+-    const {asset,file}=resolveAsset(cue.assetId,cue.sourceHash);if((asset.assetKind||asset.kind)!=="audio")throw new TypeError("audio cue asset is not audio");
+-    const start=cue.timelineStartMs,end=cue.timelineEndMs;if(!safeMs(start)||!safeMs(end)||end<=start||!Number.isFinite(cue.gainDb))throw new TypeError("audio cue timing/mix is malformed");
+-    timeline.push({id:`cue-${cue.cueId}`,kind:"audio",startMs:start,durationMs:end-start,sourceOffsetMs:cue.sourceOffsetMs,gainDb:cue.gainDb,fadeInMs:cue.fadeInMs,fadeOutMs:cue.fadeOutMs,automation:cue.automation||[]});
+-    clips.push(`<audio class="clip" data-cue-id="${escape(cue.cueId)}" data-start="${(start/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}" data-source-offset-ms="${cue.sourceOffsetMs}" data-gain-db="${cue.gainDb}" data-fade-in-ms="${cue.fadeInMs||0}" data-fade-out-ms="${cue.fadeOutMs||0}" data-automation="${escape(JSON.stringify(cue.automation||[]))}" src="${escape(path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/"))}"></audio>`);
+-  }
+   const dirRel=`videos/${ep}/chapters/${chapterInput.chapterId}`,dir=projectFile(root,dirRel);fs.mkdirSync(dir,{recursive:true});
+   const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const name=`support-${item.sha256}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
+   const compositionId=`p11-${ep}-${chapterInput.chapterId}`;
+-  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}</style></head><body><main data-composition-id="${escape(compositionId)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
++  let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}.p-safe-zone{position:absolute;inset:8%;overflow:hidden}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
+   for(const [oldPath,newPath] of rewrite)html=html.replaceAll(escape(oldPath),escape(newPath));
+   const index=path.join(dir,"index.html"),tmp=`${index}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,html,{flag:"wx"});renameWithRetry(tmp,index,{removeSourceOnFailure:true});
+   const timelineDoc={schemaVersion:"PChapterTimelineV1",compositionId,canvas:{width,height},durationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,items:timeline};
+   const timelinePath=path.join(dir,"timeline.json"),timelineBytes=JSON.stringify(timelineDoc,null,2)+"\n";fs.writeFileSync(timelinePath,timelineBytes);
+-  const manifest={schemaVersion:"PChapterManifestV1",episodeId:ep,runId:context.runId,stageRunId:context.stageRunId,chapterId:chapterInput.chapterId,graphHash:renderGraph.graphHash,contextHash:context.contextHash,inputHash:crypto.createHash("sha256").update(JSON.stringify(chapterInput)).digest("hex"),html:{path:`${dirRel}/index.html`,sha256:hashFile(index)},timeline:{path:`${dirRel}/timeline.json`,sha256:hashFile(timelinePath)},supportingAssets:support,renderInputs:[]};
++  const manifest={schemaVersion:"PChapterManifestV1",episodeId:ep,runId:context.runId,stageRunId:context.stageRunId,chapterId:chapterInput.chapterId,graphHash:renderGraph.graphHash,contextHash:context.contextHash,inputHash:crypto.createHash("sha256").update(`${JSON.stringify(chapterInput,null,2)}\n`).digest("hex"),audioMixHash:chapterAudio.sha256,audioReceipt:chapterAudio.receipt,html:{path:`${dirRel}/index.html`,sha256:hashFile(index)},timeline:{path:`${dirRel}/timeline.json`,sha256:hashFile(timelinePath)},supportingAssets:support,renderInputs:[{path:chapterAudio.path,sha256:chapterAudio.sha256}]};
++  const fingerprintMarker=path.join(dir,"p");fs.writeFileSync(fingerprintMarker,`${JSON.stringify({inputHash:manifest.inputHash,audioMixHash:chapterAudio.sha256,graphHash:renderGraph.graphHash})}\n`);
+   const target=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}/manifest.json`);fs.writeFileSync(target,JSON.stringify(manifest,null,2)+"\n");return manifest;
+ }
+ 
+diff --git a/build/tools/lib/render_graph.mjs b/build/tools/lib/render_graph.mjs
+index ebc5597..5f858a7 100644
+--- a/build/tools/lib/render_graph.mjs
++++ b/build/tools/lib/render_graph.mjs
+@@ -76,10 +76,12 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot,
+     priorId = row.id;
+   }
+   const registeredTreatments = new Map(registry.treatments.map(row => [row.id, row]));
+-  const assetMap = new Map();
++  const assetMap = new Map(), assetByCandidate = new Map();
+   for (const row of assets) {
+     if (!isObject(row) || !isText(row.assetId) || assetMap.has(row.assetId) || !HASH.test(row.sourceHash || "") || !HASH.test(row.rightsReceipt || "")) throw new TypeError("asset rows require unique assetId, sourceHash, and rightsReceipt");
+     assetMap.set(row.assetId, row);
++    const candidateId = row.candidateId || row.selectedCandidateId || null;
++    if (candidateId) { if (assetByCandidate.has(candidateId) && assetByCandidate.get(candidateId).assetId !== row.assetId) throw new TypeError(`candidate ${candidateId} maps to conflicting materialized assets`); assetByCandidate.set(candidateId, row); }
+   }
+   const beats = new Map();
+   for (const beat of allocation.beats) {
+@@ -101,14 +103,14 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot,
+   }
+   for (const overlay of overlays.overlays) {
+     const base = beats.get(overlay?.beatId);
+-    if (!isObject(overlay) || !isText(overlay.optionId) || !base || overlay.selectedCandidateId !== base.beat.candidateId ||
++    if (!isObject(overlay) || !isText(overlay.optionId) || !base || !isText(overlay.selectedCandidateId) ||
+         capabilities.get(overlay.treatmentId)?.status !== "qualified") throw new TypeError("overlay has a dangling beat/candidate key or unqualified treatment");
+     if (overlay.requiresTracking && (!HASH.test(overlay.sourceMediaHash || "") || !isObject(overlay.trackingResult) || !isObject(overlay.transformMapping))) throw new TypeError("tracked overlay lacks current tracking or geometry evidence");
+   }
+   const cues = audioCues(audio, allocation);
+   const nodes = [], refs = new Map(), rights = new Map(), renderer = new Map();
+   for (const {beat, capability, parameters} of beats.values()) {
+-    const asset = assetMap.get(beat.candidateId);
++    const asset = assetByCandidate.get(beat.candidateId) || assetMap.get(beat.candidateId);
+     if (!asset) throw new TypeError("beat " + beat.beatId + " refers to missing asset " + beat.candidateId);
+     if (!validGeometry(asset.geometry)) throw new TypeError("asset " + asset.assetId + " has a geometry gap");
+     const paramsHash = renderGraphHash(parameters);
+@@ -122,7 +124,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot,
+     for (const dep of capability.rendererDependencies || []) renderer.set(dep.rendererId, dep);
+   }
+   for (const overlay of overlays.overlays) {
+-    const base = beats.get(overlay.beatId).beat, asset = assetMap.get(base.candidateId), capability = capabilities.get(overlay.treatmentId);
++    const base = beats.get(overlay.beatId).beat, selectedCandidateId = overlay.selectedCandidateId, asset = assetByCandidate.get(selectedCandidateId) || assetMap.get(selectedCandidateId), capability = capabilities.get(overlay.treatmentId);
+     if (!asset || (overlay.sourceMediaHash && overlay.sourceMediaHash !== asset.sourceHash)) throw new TypeError("overlay " + overlay.optionId + " source hash does not match its selected asset");
+     const parameters = {
+       kind: overlay.kind, requiresTracking: overlay.requiresTracking, transformMapping: overlay.transformMapping,
+@@ -138,7 +140,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot,
+   }
+   for (const cue of cues) {
+     if (cue.candidateId === null) continue;
+-    const asset = assetMap.get(cue.candidateId);
++    const asset = assetByCandidate.get(cue.candidateId) || assetMap.get(cue.candidateId);
+     if (!asset || asset.sourceHash !== cue.sourceHash || asset.rightsReceipt !== cue.rightsReceipt) throw new TypeError("audio cue " + cue.cueId + " has a missing or stale asset/rights foreign key");
+     const parameters = {fadeInMs: cue.fadeInMs, fadeOutMs: cue.fadeOutMs, levelDb: cue.levelDb, silencePolicy: cue.silencePolicy};
+     nodes.push({nodeId: "node-" + renderGraphHash({cueId: cue.cueId, sourceHash: cue.sourceHash}).slice(0, 24), kind: cue.kind, beatId: cue.eventId,
+@@ -175,8 +177,10 @@ export function validateRenderGraph(graph, context = {}) {
+   if (!HASH.test(graph?.graphHash || "")) errors.push("graphHash is missing or malformed");
+   else { const payload = {...graph}; delete payload.graphHash; if (renderGraphHash(payload) !== graph.graphHash) errors.push("graphHash does not match content"); }
+   const ids = new Set((graph?.nodes || []).map(row => row.nodeId));
++  if(ids.size!==(graph?.nodes||[]).length)errors.push("graph contains duplicate node IDs");
+   for (const edge of graph?.edges || []) if (!ids.has(edge.from) || !ids.has(edge.to)) errors.push("dangling edge " + edge.from + " -> " + edge.to);
+   const assets = new Map((graph?.assetRefs || []).map(row => [row.assetId, row]));
++  if(assets.size!==(graph?.assetRefs||[]).length)errors.push("graph contains duplicate or conflicting asset IDs");
+   const receipts = new Map((graph?.rightsReceipts || []).map(row => [row.assetId, row.receiptHash]));
+   const beatIds = new Set((graph?.foreignKeys || []).filter(row => row.kind === "beat").map(row => row.id));
+   for (const node of graph?.nodes || []) {
+@@ -201,7 +205,8 @@ export function validateRenderGraph(graph, context = {}) {
+     try {
+       const parts = compileParts({...context.inputs, capabilitySnapshot: context.capabilitySnapshot || context.inputs.capabilitySnapshot, root: context.root || ROOT});
+       if (renderGraphHash(parts.sourceHashes) !== renderGraphHash(graph.sourceHashes)) errors.push("graph source hashes are stale");
+-      if (parts.nodes.length !== graph.nodes?.length) errors.push("graph node count differs from current inputs");
++      if (renderGraphHash(parts.nodes) !== renderGraphHash(graph.nodes)) errors.push("graph nodes differ from the canonical selected sources, rights, treatments, or timing");
++      if (renderGraphHash(parts.refs) !== renderGraphHash(graph.assetRefs)||renderGraphHash(parts.rights) !== renderGraphHash(graph.rightsReceipts)) errors.push("graph source or rights closure differs from canonical materializations");
+     } catch (error) { errors.push(error.message); }
+   }
+   return {ok: errors.length === 0, errors};
+@@ -219,6 +224,7 @@ export function compileRenderGraph({lock, allocation, overlays, audio, assets, c
+       lock.capabilitySnapshotHash !== capabilitySnapshot.registryHash) throw new TypeError("storyboard lock is stale for current inputs");
+   const foreignKeys = [
+     ...allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})),
++    ...assets.filter(row=>row.candidateId).map(row=>({kind:"candidate-asset",id:row.candidateId,ref:row.assetId})),
+     ...overlays.overlays.map(row => ({kind: "overlay", id: row.optionId, ref: row.beatId})),
+     ...parts.cues.map(row => ({kind: "audio-cue", id: row.cueId, ref: row.eventId})),
+   ].sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+diff --git a/build/tools/p09_audio_plan.mjs b/build/tools/p09_audio_plan.mjs
+index 778a369..d3c7982 100644
+--- a/build/tools/p09_audio_plan.mjs
++++ b/build/tools/p09_audio_plan.mjs
+@@ -1,6 +1,7 @@
+ import fs from "node:fs";
+ import crypto from "node:crypto";
+ import path from "node:path";
++import {spawnSync} from "node:child_process";
+ import {fileURLToPath,pathToFileURL} from "node:url";
+ import {sha256, canonicalJson} from "./lib/provider_contracts.mjs";
+ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+@@ -9,6 +10,8 @@ import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
+ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+ import {createPRouteClients} from "./lib/p_route_clients.mjs";
+ import {adaptS19S20AudioOptions,materializePAudioOption} from "./lib/p_media_adapters.mjs";
++import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
++import {renameWithRetry} from "./lib/files.mjs";
+ 
+ const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
+ const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
+@@ -16,13 +19,54 @@ const HASH = /^[a-f0-9]{64}$/i;
+ const PASSING_CHECKS = ["rights", "technical", "relevance"];
+ const sha = value => sha256(canonicalJson(value));
+ const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
++const fileHash=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++
++export function validatePAudioAudition(value,{candidate,asset,episode,runId}={}){
++  const schema=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioAuditionV1.schema.json"),"utf8")),errors=validateJsonSchema(value,schema);
++  if(candidate&&(value?.candidateId!==candidate.candidateId||value?.audioHash!==candidate.contentHash||value?.kind!==candidate.mediaType))errors.push("audition candidate source identity is stale");
++  if(asset&&(asset.sourceHash!==value?.audioHash||value?.windowHash===value?.audioHash))errors.push("audition is not bound to actual source and window bytes");
++  if(episode&&value?.episodeId!==episode||runId&&value?.runId!==runId)errors.push("audition run identity is stale");
++  if(!Array.isArray(value?.observedMediaHashes)||!value.observedMediaHashes.includes(value.windowHash)||!value.observedMediaHashes.includes(value.audioHash))errors.push("audition transport did not observe both actual media hashes");
++  if(value?.observation?.mayAccept!==false)errors.push("audio observation must be non-accepting");
++  if(value?.reviewer?.provider===value?.observation?.provider&&value?.reviewer?.model===value?.observation?.model&&value?.reviewer?.sessionId===value?.observation?.requestId)errors.push("audio reviewer identity must differ from the observer identity");
++  if(value?.decision!=="PASS")errors.push("audio audition/review did not pass");
++  return {ok:errors.length===0,errors};
++}
++
++export async function auditionPAudioCandidate({context,candidate,asset,requirement,measurement=null,transport=null,reviewer=null}={}){
++  if(!context?.root||!candidate?.candidateId||!asset?.path||!HASH.test(candidate.contentHash||"")||asset.sourceHash!==candidate.contentHash)throw Object.assign(new Error("P09 audition requires a current checked audio materialization"),{code:"STALE_CHECKPOINT"});
++  const source=path.resolve(context.root,asset.path);if(!fs.existsSync(source)||fileHash(source)!==candidate.contentHash)throw Object.assign(new Error("P09 candidate audio bytes changed before audition"),{code:"STALE_CHECKPOINT"});
++  let measured=measurement;
++  if(!measured){const bins=resolveHyperframesBinaries(),probe=(context.services?.spawnAudio||spawnSync)(bins.ffprobePath,["-v","error","-show_entries","format=duration:stream=sample_rate,channels,codec_type","-of","json",source],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(probe?.error||probe?.status!==0)throw Object.assign(new Error("P09 candidate audio probe failed"),{code:"TECHNICAL_REJECT"});try{const document=JSON.parse(probe.stdout||"{}"),stream=(document.streams||[]).find(row=>row.codec_type==="audio")||document.streams?.[0];measured={durationMs:Math.round(Number(document.format?.duration)*1000),sampleRateHz:Number(stream?.sample_rate),channels:Number(stream?.channels)};}catch{throw Object.assign(new Error("P09 candidate audio probe returned malformed output"),{code:"TECHNICAL_REJECT"});}}
++  const durationMs=Number(measured?.durationMs),sampleRateHz=Number(measured?.sampleRateHz),channels=Number(measured?.channels);
++  if(!Number.isFinite(durationMs)||durationMs<1||!Number.isInteger(sampleRateHz)||sampleRateHz<1||!Number.isInteger(channels)||channels<1)throw Object.assign(new Error("P09 audition lacks measured audio duration, sample rate, or channels"),{code:"TECHNICAL_REJECT"});
++  const startMs=Math.max(0,Math.min(Math.round(durationMs*0.25),Math.max(0,durationMs-5000))),endMs=Math.min(durationMs,startMs+Math.min(15000,durationMs-startMs));
++  if(endMs<=startMs)throw Object.assign(new Error("P09 candidate has no bounded audible window"),{code:"TECHNICAL_REJECT"});
++  const windowPath=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash,startMs,endMs}).slice(0,32)}.wav`);fs.mkdirSync(path.dirname(windowPath),{recursive:true});
++  const windowFile=typeof context.services?.extractAudioWindow==="function"?await context.services.extractAudioWindow({source,sourceHash:candidate.contentHash,startMs,endMs,outputPath:windowPath}):(()=>{const bin=resolveHyperframesBinaries(),res=(context.services?.spawnAudio||spawnSync)(bin.ffmpegPath,["-hide_banner","-nostats","-ss",secAudio(startMs),"-i",source,"-t",secAudio(endMs-startMs),"-vn","-ac","2","-ar","48000","-c:a","pcm_s16le","-y",windowPath],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:60000});if(res?.error||res?.status!==0||!fs.existsSync(windowPath))throw Object.assign(new Error("P09 transient audio audition window could not be extracted"),{code:"AUTH_UNAVAILABLE"});return windowPath;})();
++  const actualWindow=typeof windowFile==="string"?windowFile:windowFile?.path;if(!actualWindow||!fs.existsSync(actualWindow))throw Object.assign(new Error("P09 audition transport has no actual transient audio window"),{code:"AUTH_UNAVAILABLE"});
++  const windowHash=fileHash(actualWindow),transportFn=transport||context.services?.audioAuditionTransport;
++  if(typeof transportFn!=="function")throw Object.assign(new Error("P09 audio-capable audition transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
++  const request={episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,requirementId:requirement?.opportunityId||requirement?.requirementId||null,audioPath:source,audioHash:candidate.contentHash,windowPath:actualWindow,windowHash,window:{startMs,endMs},measurement:{durationMs,sampleRateHz,channels},mediaKind:"audio",mayAccept:false};
++  const observation=await transportFn(request);
++  if(observation?.mayAccept!==false||!Array.isArray(observation?.observedMediaHashes)||!observation.observedMediaHashes.includes(windowHash)||!observation.observedMediaHashes.includes(candidate.contentHash))throw Object.assign(new Error("P09 observation route did not report actual source and audition-window hashes with mayAccept:false"),{code:"QA_BLOCK"});
++  const reviewerFn=reviewer||context.services?.audioAuditionReviewer;
++  if(typeof reviewerFn!=="function")throw Object.assign(new Error("P09 independent audio reviewer transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
++  const review=await reviewerFn({...request,observation});
++  if(!Array.isArray(review?.observedMediaHashes)||!review.observedMediaHashes.includes(windowHash))throw Object.assign(new Error("P09 independent audio reviewer did not observe the audition window bytes"),{code:"QA_BLOCK"});
++  if(!observation?.provider||!observation?.model||!observation?.requestId||!observation?.responseId||!Number.isFinite(Date.parse(observation?.observedAt)))throw Object.assign(new Error("P09 audio observation is missing authentic provider/request/response provenance"),{code:"QA_BLOCK"});
++  const result={schemaVersion:"PAudioAuditionV1",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[...new Set(observation.observedMediaHashes)],observation:{provider:observation.provider,model:observation.model,requestId:observation.requestId,responseId:observation.responseId,observedAt:observation.observedAt,summary:String(observation?.summary||""),scorecard:observation?.scorecard||{},mayAccept:false},reviewer:review?.reviewer||{},auditioned:true,decision:review?.verdict||"FAIL"};
++  const checked=validatePAudioAudition(result,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId});if(!checked.ok)throw Object.assign(new Error(`P09 audio audition rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
++  return result;
++}
++const secAudio=value=>(Number(value)/1000).toFixed(3);
+ 
+ function checkMap(check) {
+   return new Map((check?.checks || []).map(row => [row.type, row]));
+ }
+ 
+ /** Build discovery options only from normalized candidates with passing current checks. */
+-export function discoverAudioOptions({requirements = [], candidates = [], checks = []} = {}) {
++export function discoverAudioOptions({requirements = [], candidates = [], checks = [], checkedPairs = null} = {}) {
+   if (!Array.isArray(requirements) || !Array.isArray(candidates) || !Array.isArray(checks))
+     throw new TypeError("requirements, candidates, and checks must be arrays");
+   const requirementIds = new Set(requirements.map(row => row?.requirementId || row?.opportunityId || row?.id).filter(Boolean));
+@@ -34,17 +78,18 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
+   }
+ 
+   const options = [], exclusions = [];
+-  for (const candidate of candidates) {
++  const pairs=Array.isArray(checkedPairs)?checkedPairs:candidates.map(candidate=>({candidate,check:checkByCandidate.get(candidate?.candidateId)}));
++  for (const pair of pairs) {
++    const candidate=pair?.candidate,result=pair?.check;
+     const candidateId = candidate?.candidateId || null;
+     const kind = candidate?.mediaType === "music" ? "music" : candidate?.mediaType === "sfx" ? "sfx" : null;
+-    const result = checkByCandidate.get(candidateId);
+     const typed = checkMap(result);
+     const failed = PASSING_CHECKS.filter(type => typed.get(type)?.status !== "PASS");
+     let reason = null;
+     if (validateCandidateV2(candidate).length) reason = "CANDIDATE_INVALID";
+     else if (!kind) reason = "AUDIO_KIND_UNSUPPORTED";
+     else if (!result) reason = "CHECKS_MISSING_OR_INVALID";
+-    else if (result.candidateHash !== sha(candidate)) reason = "CHECKS_STALE_CANDIDATE";
++    else if (result.candidateHash !== sha(candidate) && pair?.verified !== true) reason = "CHECKS_STALE_CANDIDATE";
+     else if (result.candidateId !== candidateId) reason = "CHECKS_CANDIDATE_MISMATCH";
+     else if (failed.includes("rights") && (typed.get("rights")?.status === "UNKNOWN" || candidate.rights?.status === "UNKNOWN" || candidate.fieldStates?.rights === "UNKNOWN")) reason = "RIGHTS_UNKNOWN";
+     else if (failed.length) reason = failed.map(type => `${type.toUpperCase()}_${typed.get(type)?.status || "MISSING"}`).join("+");
+@@ -126,11 +171,12 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
+     const selected = matches[0] || null;
+     const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === requirement.requirementId && typeof row.reason === "string" && row.reason.trim());
+     if (!selected && !silence) throw new TypeError(`no-option ${kind} silence lacks an approved policy reason for ${beat.beatId}`);
+-    const startMs = beat.wordStartMs, endMs = beat.wordEndMs;
+-    const wordStartMs = Math.min(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.startMs));
+-    const wordEndMs = Math.max(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.endMs));
+-    if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || wordEndMs !== endMs)
++    const startMs = beat.wordStartMs, maxEventWindow=Math.min(1500,Math.max(100,Number(requirement.eventWindowMs)||1200)), requestedEnd=kind==="sfx"?Math.min(beat.wordEndMs,startMs+maxEventWindow):beat.wordEndMs;
++    const matchingWords=words.filter(word=>word.startMs<requestedEnd&&word.endMs>startMs);
++    const wordStartMs=matchingWords[0]?.startMs,wordEndMs=kind==="sfx"?Math.min(requestedEnd,matchingWords.at(-1)?.endMs??requestedEnd):Math.max(...matchingWords.map(word=>word.endMs));
++    if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || !Number.isFinite(wordEndMs) || wordEndMs<=wordStartMs || kind==="music"&&wordEndMs!==beat.wordEndMs)
+       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} does not match current word alignment`);
++    if(Number.isInteger(wordAlignment.audio?.durationMs)&&wordEndMs>wordAlignment.audio.durationMs)throw new TypeError(`audio cue ${requirement.requirementId} extends past retained narration`);
+     cues.push({
+       cueId: `${kind}-${requirement.requirementId}`,
+       kind,
+@@ -141,8 +187,8 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
+       wordStartMs, wordEndMs,
+       startSec: wordStartMs / 1000,
+       endSec: wordEndMs / 1000,
+-      fadeInMs: selected ? Math.floor(Math.min(100, Math.max(0, endMs - startMs - 1) * 100 / 250)) : 0,
+-      fadeOutMs: selected ? Math.floor(Math.min(150, Math.max(0, endMs - startMs - 1) * 150 / 250)) : 0,
++      fadeInMs: selected ? Math.floor(Math.min(100, Math.max(0, wordEndMs - wordStartMs - 1) * 100 / 250)) : 0,
++      fadeOutMs: selected ? Math.floor(Math.min(150, Math.max(0, wordEndMs - wordStartMs - 1) * 150 / 250)) : 0,
+       levelDb: kind === "music" ? -24 : -18,
+       silencePolicy: selected ? "audio-option" : silence.reason,
+       provenance: selected?.provenance ?? null,
+@@ -152,14 +198,17 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
+ }
+ 
+ /** Opus selects enumerated options; silence needs an explicit profile policy reason. */
+-export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null} = {}) {
++export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null, auditions = []} = {}) {
+   if (!isObject(allocation) || !Array.isArray(allocation.beats) || !Array.isArray(options) || !Array.isArray(approvedSilenceReasons))
+     throw new TypeError("allocation, options, and approvedSilenceReasons are required");
+   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+   const planned = requirements || allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beatId:beat.beatId})));
++  if(!Array.isArray(auditions))throw new TypeError("candidate-specific audio audition evidence is required");
++  const auditionByCandidate=new Map(auditions.map(row=>[row.candidateId,row]));
++  for(const option of options)if(!auditionByCandidate.has(option.candidateId)||auditionByCandidate.get(option.candidateId).decision!=="PASS")throw Object.assign(new Error(`audio option ${option.optionId} is not backed by a current passing audition`),{code:"QA_BLOCK"});
+   const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId)||(row.opportunityIds||[]).includes(item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
+   const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs. Use null only when the supplied approved silence reasons permit it.";
+-  const userText=JSON.stringify({allocation,options,available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
++  const userText=JSON.stringify({allocation,options,auditions:auditions.map(row=>({candidateId:row.candidateId,audioHash:row.audioHash,windowHash:row.windowHash,window:row.window,summary:row.observation.summary,scorecard:row.observation.scorecard,decision:row.decision})),available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
+   const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
+   const request={task:"p09-audio-selection",provider:"claude-local",model:"claude-opus-5-5",systemText,userText,jsonMode:true,requestedOutputTokens:2000,reasoningEffort:"high"};
+   if(typeof opusClient==="function")request.requestId=`p09-${sha({allocation:allocation.allocationId,options,approvedSilenceReasons}).slice(0,24)}`;
+@@ -237,8 +286,8 @@ export function validateAudioCuePlan(value, context = {}) {
+ }
+ 
+ const pHash=value=>sha(value);
+-export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null}={}){
+-  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements});
++export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null,auditions=[]}={}){
++  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements,auditions});
+   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio/selection.checkpoint.json");
+   if(fs.existsSync(file)){
+     let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 selection checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
+@@ -251,15 +300,34 @@ export function audioSelectionCheckpoint({context,allocation,options,silencePoli
+ }
+ export function persistAudioSelectionCheckpoint(checkpoint,payload){
+   fs.mkdirSync(path.dirname(checkpoint.file),{recursive:true});const value={schemaVersion:1,inputHash:checkpoint.inputHash,payload,payloadHash:pHash(payload)};
+-  const temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,checkpoint.file);
++  const temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,checkpoint.file,{removeSourceOnFailure:true});
++}
++
++export function audioAuditionCheckpoint({context,candidate,asset,requirement}={}){
++  const inputHash=pHash({episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null});
++  const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash}).slice(0,32)}.json`);
++  if(!fs.existsSync(file))return {file,inputHash,audition:null,reused:false};
++  let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 audio audition checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
++  const errors=validatePAudioAudition(saved.audition,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId}).errors;
++  const windowPath=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash,startMs:saved.audition?.window?.startMs,endMs:saved.audition?.window?.endMs}).slice(0,32)}.wav`);
++  if(saved.schemaVersion!==1||saved.inputHash!==inputHash||saved.payloadHash!==pHash(saved.audition)||errors.length||!fs.existsSync(windowPath)||fileHash(windowPath)!==saved.audition.windowHash)throw Object.assign(new Error("P09 audio audition checkpoint is stale or media bytes changed"),{code:"STALE_CHECKPOINT"});
++  return {file,inputHash,audition:saved.audition,reused:true};
++}
++export function persistAudioAuditionCheckpoint(checkpoint,audition){
++  fs.mkdirSync(path.dirname(checkpoint.file),{recursive:true});const row={schemaVersion:1,inputHash:checkpoint.inputHash,audition,payloadHash:pHash(audition)},temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(row,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,checkpoint.file,{removeSourceOnFailure:true});
+ }
+ export async function produceP09(context){
+   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+-  const candidates=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+-  const checks=readPArtifact({context,stageId:"P05",role:"checks",schema:"PipelineArtifactSetV1"}).items;
++  const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
++  const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
++  const checkContexts=readPArtifact({context,stageId:"P05",role:"check-contexts",schema:"PipelineArtifactSetV1"}).items;
++  const materialization=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+   const visualRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+   const route=context.services?.pRouteClients||createPRouteClients({context});
++  let pairResolver=context.services?.resolvePCheckedCandidate, pairValidator=context.services?.validatePCheckedPair;
++  if(typeof pairResolver!=="function")try{const api=await import("./lib/p_candidate_evidence.mjs");pairResolver=api.resolvePCheckedCandidate;pairValidator=api.validatePCheckedPair;}catch(error){throw Object.assign(new Error("P09 requires W365B's checked-pair resolver before audio selection"),{code:"MISSING_FIELD",cause:error});}
++  if(typeof pairResolver!=="function")throw Object.assign(new Error("P09 checked-pair resolver is not callable"),{code:"MISSING_FIELD"});
+   const policyRef=context.profile?.audioPolicyRef;
+   if(!policyRef)throw Object.assign(new Error("P09 approved ChannelProfileV2 audioPolicyRef is missing"),{code:"MISSING_FIELD"});
+   const policyPath=typeof policyRef==="string"?policyRef:policyRef.path;
+@@ -268,8 +336,22 @@ export async function produceP09(context){
+   const audioPolicy=JSON.parse(fs.readFileSync(audioPolicyFile,"utf8"));
+   if(typeof policyRef==="object"&&policyRef.sha256&&crypto.createHash("sha256").update(fs.readFileSync(audioPolicyFile)).digest("hex")!==policyRef.sha256)throw Object.assign(new Error("P09 approved audio policy bytes are stale"),{code:"STALE_CHECKPOINT"});
+   const silencePolicies=[...(audioPolicy.allowedSilenceReasons?.music||[]).map(row=>({...row,kind:"music"})),...(audioPolicy.allowedSilenceReasons?.sfx||[]).map(row=>({...row,kind:"sfx"}))];
+-  const requirementMap=new Map();
+-  for(const candidate of candidates.filter(row=>["music","sfx"].includes(row.mediaType))){const check=checks.find(row=>row.candidateId===candidate.candidateId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW");if(!check)continue;const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId});}
++  const requirementMap=new Map(), checkedPairs=[],pairAsset=new Map(),auditions=[];
++  const materialByCandidate=new Map(materialization.assets.map(row=>[row.candidateId,row]));
++  for(const candidate of candidates.filter(row=>["music","sfx"].includes(row.mediaType))){
++    for(const check of checks.filter(row=>row.candidateId===candidate.candidateId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW")){
++      const requirement=visualRequirements.find(row=>row.opportunityId===check.requirementId),checkContext=checkContexts.find(row=>row.requirement?.opportunityId===check.requirementId&&(!row.candidateId||row.candidateId===candidate.candidateId));
++      if(!requirement||!checkContext)throw Object.assign(new Error(`P09 checked audio pair ${candidate.candidateId}/${check.requirementId} lacks current requirement context`),{code:"STALE_CHECKPOINT"});
++      const boundAsset=materialByCandidate.get(candidate.candidateId);if(!boundAsset)throw Object.assign(new Error(`P09 audio candidate ${candidate.candidateId} lacks P06 materialization binding`),{code:"STALE_CHECKPOINT"});
++      const resolved=await pairResolver({candidate,requirement,check,checkContext,materialization:boundAsset});
++      if(!resolved||resolved.ok===false)throw Object.assign(new Error(`P09 checked-pair resolution failed for ${candidate.candidateId}/${check.requirementId}`),{code:"STALE_CHECKPOINT"});
++      const pair=resolved.pair||resolved;if(typeof pairValidator==="function"){const valid=pairValidator(pair,{candidate,requirement,check,checkContext,materialization:boundAsset});if(valid?.ok===false||valid===false)throw Object.assign(new Error(`P09 checked-pair evidence is stale for ${candidate.candidateId}/${check.requirementId}`),{code:"STALE_CHECKPOINT"});}
++      const checkedCandidate=resolved.candidate||pair.candidate||candidate,checkedCheck=resolved.check||pair.check||check,asset=resolved.materialization?.asset||resolved.materialization||boundAsset;
++      if(asset.candidateId!==candidate.candidateId||asset.sourceHash!==checkedCandidate.contentHash||asset.rightsReceiptHash!==boundAsset.rightsReceiptHash)throw Object.assign(new Error(`P09 checked pair does not retain P06's reviewed source/rights receipt for ${candidate.candidateId}`),{code:"RIGHTS_BLOCK"});
++      checkedPairs.push({candidate:checkedCandidate,check:checkedCheck,checkContext,requirement,materialization:asset,verified:true});pairAsset.set(`${candidate.candidateId}\0${check.requirementId}`,asset);
++      const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId});
++    }
++  }
+   for(const silence of silencePolicies){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
+   for(const beat of allocation.beats){
+     for(const kind of ["music","sfx"]){
+@@ -279,26 +361,35 @@ export async function produceP09(context){
+     }
+   }
+   const requirements=[...requirementMap.values()].sort((a,b)=>a.requirementId.localeCompare(b.requirementId)||a.kind.localeCompare(b.kind));
+-  const discovered=await adaptS19S20AudioOptions({context,requirements,candidates,checks});
++  const uniqueCandidates=[...new Map(checkedPairs.map(row=>[row.candidate.candidateId,row.candidate])).values()];
++  const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs});
+   const options=discovered.options;
+-  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements});
+-  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements});
++  for(const candidate of uniqueCandidates.filter(row=>options.some(option=>option.candidateId===row.candidateId))){
++    const asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(pair=>pair.candidate.candidateId===candidate.candidateId&&pair.requirement.opportunityId===row.opportunityId));
++    if(!asset||!requirement)throw Object.assign(new Error(`P09 audio audition binding is incomplete for ${candidate.candidateId}`),{code:"STALE_CHECKPOINT"});
++    const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement});let audition=checkpoint.audition;
++    if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
++    auditions.push(audition);
++  }
++  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions});
++  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements,auditions});
+   if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});
+   const materialized=[];
+-  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});if(resolved.asset.rightsReceiptHash!==option.rightsReceipt)throw Object.assign(new Error(`P09 materialization rights receipt differs from selected B-lane receipt for ${option.optionId}`),{code:"RIGHTS_BLOCK"});materialized.push(resolved.asset);}
++  for(const option of selection.options){const candidate=uniqueCandidates.find(row=>row.candidateId===option.candidateId),asset=pairAsset.get(`${option.candidateId}\0${option.requirementId}`)||materialByCandidate.get(option.candidateId);if(!candidate||!asset)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current checked-pair materialization`),{code:"STALE_CHECKPOINT"});if(asset.rightsReceiptHash!==option.rightsReceipt||asset.sourceHash!==option.sourceHash||asset.kind!=="audio")throw Object.assign(new Error(`P09 selected audio option differs from B-lane source/rights materialization for ${option.optionId}`),{code:"RIGHTS_BLOCK"});if(!materialized.some(row=>row.assetId===asset.assetId))materialized.push(asset);}
+   const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music"),requirements});
+   const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx"),requirements});
+   for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies,requirements});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
+   const routeInfo=selection.decisionReceipt;
+-  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, silence policy, and visible/narrative evidence. Return strict JSON with verdict PASS or FAIL and findings. Do not provide identity, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:2400});
++  const selectedAuditions=auditions.filter(row=>selection.options.some(option=>option.candidateId===row.candidateId));
++  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict PASS or FAIL and findings. This review cannot change the selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:2400,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
+   if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
+   let decision;try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}
+   if(response.provider!=="agent-space"||response.model!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
+-  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:routeInfo.provider,model:routeInfo.model,sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
++  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:routeInfo.provider,model:routeInfo.model,sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`,...Object.fromEntries(selectedAuditions.map(row=>[`audition.${row.candidateId}`,`sha256:${pHash(row)}`]))},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
+   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
+-  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"}],workUnits:[]};
++  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...auditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV1"}))],workUnits:[]};
+ }
+ export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P09",argv,produce:produceP09});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+diff --git a/build/tools/p10_lock_compile.mjs b/build/tools/p10_lock_compile.mjs
+index 8c5b36a..c4d1a9d 100644
+--- a/build/tools/p10_lock_compile.mjs
++++ b/build/tools/p10_lock_compile.mjs
+@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
+ import {validate as validateSchema} from "./lib/schema_check.mjs";
+ import {renameWithRetry} from "./lib/files.mjs";
+ import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
++import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+ const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
+@@ -37,11 +38,27 @@ function assetsFromCensus(census) {
+   }return [...byId.values()];
+ }
+ 
+-export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, root = ROOT} = {}) {
++export function lockAndCompileStoryboard({allocation, overlays, audio, census, capabilitySnapshot, assetManifest = null, root = ROOT} = {}) {
+   const rows = censusRows(census);
+   if (!isObject(allocation) || !Array.isArray(allocation.beats) || allocation.episodeId !== census.episode) throw new TypeError("allocation episode identity does not match census");
+   if (!isObject(capabilitySnapshot) || capabilitySnapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(capabilitySnapshot.treatments) || !HASH.test(capabilitySnapshot.registryHash || "")) throw new TypeError("capabilitySnapshot is malformed or absent");
+-  const assets = assetsFromCensus(census);
++  const assets = assetManifest ? (() => {
++    if (assetManifest.schemaVersion !== "AssetMaterializationManifestV1" || assetManifest.episodeId !== allocation.episodeId || !Array.isArray(assetManifest.assets)) throw new TypeError("canonical selected materialization manifest is malformed or stale");
++    const candidates = new Map();
++    const materialized = assetManifest.assets.map(row => {
++      if (!row?.assetId || !row.candidateId || candidates.has(row.candidateId) || !HASH.test(row.sourceHash || "") || !HASH.test(row.rightsReceiptHash || "")) throw new TypeError("canonical materialization requires unique candidateId-to-assetId mapping and source/rights hashes");
++      candidates.set(row.candidateId, row);
++      return {assetId:row.assetId,candidateId:row.candidateId,sourceHash:row.sourceHash,rightsReceipt:row.rightsReceiptHash,geometry:row.geometry||row.mediaGeometry||null,allocationId:row.allocationId||null};
++    });
++    for (const row of rows) {
++      const selected = candidates.get(row.candidateId);
++      if (!selected) throw new TypeError(`census candidate ${row.candidateId} is absent from canonical materializations`);
++      const content = row.selectedFileSha256 || row.fileSha256 || row.contentHash || row.sourceHash;
++      const rights = row.rightsReceipt || row.rightsHash || row.rightsEvidenceHash;
++      if (content && content !== selected.sourceHash || rights && rights !== selected.rightsReceiptHash) throw new TypeError(`census content or rights differ from canonical materialization ${row.candidateId}`);
++    }
++    return materialized;
++  })() : assetsFromCensus(census);
+   const censusBeatIds = new Set(rows.map(row => row.beatId).filter(Boolean));
+   const censusAllocationIds = new Set(rows.map(row => row.allocationId).filter(Boolean));
+   for (const beat of allocation.beats) {
+@@ -57,7 +74,7 @@ export function lockAndCompileStoryboard({allocation, overlays, audio, census, c
+     schemaVersion: "StoryboardLockV2", episodeId: allocation.episodeId,
+     lockId: "lock-v2-" + renderGraphHash(sourceHashes).slice(0, 24), sourceHashes,
+     capabilitySnapshotHash: capabilitySnapshot.registryHash,
+-    foreignKeys: allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})).sort((a, b) => a.id.localeCompare(b.id)),
++    foreignKeys: [...allocation.beats.map(row => ({kind: "beat", id: row.beatId, ref: row.candidateId})), ...assets.filter(row=>row.candidateId).map(row=>({kind:"candidate-asset",id:row.candidateId,ref:row.assetId}))].sort((a, b) => a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id)),
+     wordTiming: allocation.beats.map(row => ({eventId: row.beatId, wordStartMs: row.wordStartMs, wordEndMs: row.wordEndMs,
+       startSec: row.wordStartMs / 1000, endSec: row.wordEndMs / 1000})).sort((a, b) => a.wordStartMs - b.wordStartMs || a.eventId.localeCompare(b.eventId)),
+     treatmentParameters: parameterRows,
+@@ -112,18 +129,18 @@ export async function produceP10(context){
+   const audioAssets=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+   const alignmentBinding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
+-  if(!alignmentBinding?.audioInput||alignmentBinding.chapterWordSpans.length!==8)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and eight chapter spans"),{code:"MISSING_FIELD"});
++  if(!alignmentBinding?.audioInput||!Array.isArray(alignmentBinding.chapterWordSpans)||!alignmentBinding.chapterWordSpans.length)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and chapter spans"),{code:"MISSING_FIELD"});
+   const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
+   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
+   const audio={music,sfx};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
+-  const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,root:context.root});
++  const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
+   writeRenderInputAtomic({root:context.root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
+   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
+   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
+   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
+-  const input={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:alignment.provenance.inputFingerprint,narrationPath,narrationSha256:audioInput.audioSha256,deliveryProfileHash:profile.sha256,assetManifestHash:`sha256:${crypto.createHash("sha256").update(JSON.stringify(combinedAssets.assets)).digest("hex")}`,chapters:alignmentBinding.chapterWordSpans.map(ch=>{const beats=allocation.beats.filter(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs).sort((a,b)=>a.wordStartMs-b.wordStartMs);let cursor=ch.startMs;const presentationIntervals=beats.map((beat,index)=>{const next=beats[index+1];const interval={beatId:beat.beatId,chapterId:ch.chapterId,startMs:cursor,endMs:next?Math.min(ch.endMs,next.wordStartMs):ch.endMs};cursor=interval.endMs;return interval;});if(!presentationIntervals.length||cursor!==ch.endMs)throw Object.assign(new Error(`P10 has no complete visual hold partition for ${ch.chapterId}`),{code:"COVERAGE_BLOCK"});return {chapterId:ch.chapterId,startMs:ch.startMs,endMs:ch.endMs,presentationIntervals};})};
++  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:combinedAssets,allocation,overlays,audio});
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
+-  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input.json`,payload:input,schema:"PChapterInputV1"},{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
++  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
+ }
+ export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P10",argv,produce:produceP10});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+diff --git a/build/tools/p11_render_chapters.mjs b/build/tools/p11_render_chapters.mjs
+index 36f86c7..38656cb 100644
+--- a/build/tools/p11_render_chapters.mjs
++++ b/build/tools/p11_render_chapters.mjs
+@@ -8,12 +8,17 @@ import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
+ import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+ import {readJson, renameWithRetry} from "./lib/files.mjs";
+ import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
++import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
+ import {pathToFileURL} from "node:url";
+ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
+ import {adaptS23ChapterComposition,adaptS24ChapterAudit,adaptS25GuardedChapterRender,validateGraphChapterInput,emitPChapter} from "./lib/p_render_adapters.mjs";
+ import {loadBoundP00Context} from "./lib/p00_context.mjs";
+ import {validate as validateSchema} from "./lib/schema_check.mjs";
+ import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
++import {readPChapterInputs,validatePChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
++import {mixPChapterAudio} from "./lib/p_chapter_audio.mjs";
++import {auditPChapterComposition,auditPChapterOutput} from "./lib/p_chapter_audit.mjs";
++import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
+ 
+ const HASH = /^[a-f0-9]{64}$/;
+ const safeEpisode = value => {
+@@ -128,25 +133,83 @@ export function renderChapters({renderGraph, root = process.cwd(), episode, runI
+   return {...renderManifest, manifestPath: outputRelative};
+ }
+ 
++export async function renderPChapterSet({context,compositions,renderSessionFactory=startHyperFramesRenderSession,issueGrant=issueAssemblyHandoff,consumeGrant=consumeAssemblyHandoff,probeChild=spawnSync}={}){
++  if(!Array.isArray(compositions)||!compositions.length)throw new TypeError("P11 requires an ordered chapter composition set");
++  const scope=issueGrant({root:context.root,stageRunId:context.stageRunId,parentRunId:context.stageRunId});
++  if(!scope?.env?.HYPERFRAMES_HANDOFF_TOKEN||scope.stageRunId!==context.stageRunId||scope.parentRunId!==context.stageRunId)throw new Error("P11 render grant was not scoped to this stage attempt");
++  const grantFile=path.resolve(context.root,scope.grantFile||"build/handoff_authorization.json");
++  const consumed=consumeGrant({scriptName:"render_chapter.mjs --all",grantFile,token:scope.env.HYPERFRAMES_HANDOFF_TOKEN,env:scope.env});
++  if(!consumed)throw new Error("P11 render handoff was not accepted for the guarded chapter-render route");
++  const profile=context.deliveryProfile, frozen=profile?.profile, fps=String(frozen?.video?.frameRate||""), quality=frozen?.renderQuality||frozen?.quality?.renderQuality||"delivery";
++  if(!/^\d+(?:\.\d+)?$/.test(fps)||!Number.isFinite(Number(fps))||Number(fps)<1||Number(fps)>60||!['draft','looks','delivery','standard','high'].includes(quality))throw new TypeError("frozen P11 delivery fps or quality is invalid");
++  const longest=Math.max(...compositions.map(row=>Number(row.durationMs)/1000));
++  let session;
++  try{
++    session=await renderSessionFactory(context.root,{maxDurationSeconds:longest,env:scope.env});
++    const results=[];
++    for(const composition of compositions){
++      const dir=path.join(context.root,"videos",context.episode,"chapters",composition.chapterId),index=path.join(dir,"index.html"),out=path.join(dir,"render.mp4"),fingerprint=chapterFingerprint(context.root,dir);
++      if(!fingerprint)throw Object.assign(new Error(`P11 could not compute the render input closure for ${composition.chapterId}`),{code:"STALE_CHECKPOINT"});
++      const profileBinding={id:context.deliveryProfile.id,sha256:context.deliveryProfile.sha256},provenancePath=path.join(dir,"render_provenance.json");
++      let reused=false,probe=null,outputHash=null;
++      if(fs.existsSync(out)&&fs.existsSync(provenancePath)){
++        try{const prior=readJson(provenancePath);outputHash=sha256File(out);if(prior.inputFingerprint===fingerprint&&prior.outputSha256===outputHash&&prior.toolchainHash===session.cliSha256&&prior.deliveryProfile?.sha256===profileBinding.sha256){const info=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");reused=true;}}}catch{reused=false;}
++      }
++      let renderResult=null;
++      if(!reused){renderResult=await session.render({projectDir:dir,outputPath:out,fps,quality,gpu:true,timeoutMs:Math.max(900000,Math.round(Number(composition.durationMs)*5))});
++        const measured=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});
++        if(measured?.error||measured?.status!==0)throw Object.assign(new Error(`P11 output probe failed for ${composition.chapterId}`),{code:"RENDER_FAILURE"});probe=JSON.parse(measured.stdout||"{}");outputHash=sha256File(out);
++        const video=(probe.streams||[]).find(row=>row.codec_type==="video"),durationSeconds=Number(probe.format?.duration);
++        if(!video||!Number.isFinite(durationSeconds)||durationSeconds<=0)throw Object.assign(new Error(`P11 produced no valid output probe for ${composition.chapterId}`),{code:"QA_BLOCK"});
++        fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:1,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true},null,2)+"\n");
++      }
++      const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
++      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:fingerprint,durationMs:Math.round(Number(probe.format?.duration)*1000),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
++    }
++    return results;
++  }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
++  finally{await session?.close?.();}
++}
++
++async function runPinnedCompositionCheck(context,chapterInput){
++  const dir=path.join(context.root,"videos",context.episode,"chapters",chapterInput.chapterId),isolated=createNetworkIsolatedHyperFramesCli(context.root);
++  const result=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
++  return result.error||result.status!==0?{status:"FAIL",errors:[result.error?.message||result.stderr||`pinned HyperFrames check exited ${result.status}`]}:{status:"PASS",stdout:result.stdout||""};
++}
++
+ export async function produceP11(context){
+   const graph=readPArtifact({context,stageId:"P10",role:"graph",schema:"RenderGraphV2"});
+   const closure=readPArtifact({context,stageId:"P10",role:"closure",schema:"AssetClosureV1"});
+-  const chapterInput=readPArtifact({context,stageId:"P10",role:"chapter-input",schema:"PChapterInputV1"});
++  const chapterIndex=readPArtifact({context,stageId:"P10",role:"chapter-input",schema:"PChapterInputIndexV1"});
+   const visual=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
+   const audio=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
+   const manifest={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...visual.assets,...audio.assets]};
+   const bound=await loadBoundP00Context({root:context.root,episode:context.episode,runId:context.runId});
+   if(bound.contextHash!==context.contextHash)throw Object.assign(new Error("P11 loaded a different P00 contextHash"),{code:"STALE_CHECKPOINT"});
+-  if(chapterInput.schemaVersion!=="PChapterInputV1"||chapterInput.contextHash!==bound.contextHash||chapterInput.episodeId!==context.episode||chapterInput.runId!==context.runId||chapterInput.graphHash!==graph.graphHash)throw Object.assign(new Error("P10 PChapterInput binding is stale"),{code:"STALE_CHECKPOINT"});
+-  const ready=validateGraphChapterInput({renderGraph:graph,chapterInput,assetClosure:closure,narrationHash:chapterInput.narration?.sha256,deliveryProfileHash:context.deliveryProfile?.sha256});
++  if(chapterIndex.schemaVersion!=="PChapterInputIndexV1"||chapterIndex.contextHash!==bound.contextHash||chapterIndex.episodeId!==context.episode||chapterIndex.runId!==context.runId||chapterIndex.graphHash!==graph.graphHash)throw Object.assign(new Error("P10 PChapterInputIndex binding is stale"),{code:"STALE_CHECKPOINT"});
++  const children=readPChapterInputs({root:context.root,index:chapterIndex,context});
++  const ready=validateGraphChapterInput({renderGraph:graph,chapterInput:chapterIndex,children,assetClosure:closure,narrationHash:chapterIndex.alignmentHash,deliveryProfileHash:context.deliveryProfile?.sha256,context});
+   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+-  const composition=await emitPChapter({context,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{}});
+-  const renderAdapter=context.services?.renderPChapter||((input)=>renderPChapter(input));
+-  const rendered=await renderAdapter({context:{...context,renderGraphHash:graph.graphHash},composition,renderChild:context.services?.renderChild,issueGrant:context.services?.issueRenderGrant});
+-  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,graphHash:graph.graphHash,chapters:[{chapterId:chapterInput.chapterId,indexSha256:composition.html.sha256,status:"PASS",findings:[]}],status:"PASS"};
+-  const renderManifest={...rendered};delete renderManifest.audioAudit;
++  if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
++  const compositions=[],mixes=[],preAudits=[];
++  for(const chapterInput of children){
++    const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});
++    const composition=await (context.services?.emitPChapter||emitPChapter)({context,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
++    const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
++    const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check});
++    if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
++    compositions.push(composition);mixes.push(mix);preAudits.push(audit);
++  }
++  const durations=children.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};
++  const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>({...compositions[index],chapterId:row.chapterId,durationMs:durations[index]})),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
++  const postAudits=[];
++  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,spawn:context.services?.probeChild||spawnSync}));
++  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:crypto.createHash("sha256").update(JSON.stringify(compositions.map(row=>({chapterId:row.chapterId,inputHash:row.inputHash,html:row.html.sha256,timeline:row.timeline.sha256})))).digest("hex"),chapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings)};
++  const auditHash=crypto.createHash("sha256").update(JSON.stringify(audit)).digest("hex");
++  const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,auditHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:crypto.createHash("sha256").update(JSON.stringify(chapterIndex)).digest("hex"),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(mixes.map((row,i)=>[`audio.${children[i].chapterId}`,row.sha256]))},chapters:rendered.map((row,i)=>({id:row.chapterId,path:row.path,sha256:row.sha256,inputFingerprint:row.inputFingerprint,durationMs:row.durationMs,fps:row.fps,codec:{video:row.videoCodec,audio:row.audioCodec},canvas:{width:row.width,height:row.height},chapterAudioReceiptHash:crypto.createHash("sha256").update(JSON.stringify(mixes[i].receipt)).digest("hex"),auditHash:crypto.createHash("sha256").update(JSON.stringify(postAudits[i])).digest("hex")}))};
+   const errs=validateSchema(renderManifest,JSON.parse(fs.readFileSync(path.join(context.root,"build/schemas/ChapterRenderManifestV1.schema.json"),"utf8")));
+   if(errs.length)throw Object.assign(new Error(`P11 render manifest is invalid: ${errs.join("; ")}`),{code:"SCHEMA_MISMATCH"});
++  const compatibility=projectFile(context.root,`videos/${context.episode}/chapters/render_manifest.json`),bytes=`${JSON.stringify(renderManifest,null,2)}\n`,temp=`${compatibility}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,bytes,{flag:"wx"});renameWithRetry(temp,compatibility,{removeSourceOnFailure:true});
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/render`;
+   return {outputs:[{role:"chapter-audit",relativePath:`${base}/audit.json`,payload:audit,schema:"PChapterAuditV1"},{role:"chapter-render-manifest",relativePath:`${base}/render_manifest.json`,payload:renderManifest,schema:"ChapterRenderManifestV1"}],workUnits:[]};
+ }
+diff --git a/build/tools/render_chapter.mjs b/build/tools/render_chapter.mjs
+index 1a55f18..c96204e 100644
+--- a/build/tools/render_chapter.mjs
++++ b/build/tools/render_chapter.mjs
+@@ -49,9 +49,20 @@ if (P_MODE) {
+     const dir=path.resolve(ROOT,target),index=path.join(dir,"index.html"),timelineFile=path.join(dir,"timeline.json");
+     if(!dir.startsWith(ROOT+path.sep)||!fs.existsSync(index)||!fs.existsSync(timelineFile))throw new Error("PChapter composition or deterministic timeline is missing/unsafe");
+     const timeline=readJson(timelineFile);if(timeline.schemaVersion!=="PChapterTimelineV1"||!Array.isArray(timeline.items)||timeline.items.some(row=>!Number.isInteger(row.startMs)||!Number.isInteger(row.durationMs)||row.durationMs<0))throw new Error("PChapter timeline is malformed");
+-    const out=path.join(dir,"render.mp4"),isolated=createNetworkIsolatedHyperFramesCli(ROOT);
+-    const result=spawnSync(process.execPath,[isolated.cli,"render",dir,"-o",out,"--format","mp4","--quality","delivery","--fps","30","--gpu"],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",stdio:"inherit",env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+-    if(result.error||result.status!==0||!fs.existsSync(out))throw new Error(`P-mode HyperFrames render failed${result.error?`: ${result.error.message}`:` with exit ${result.status}`}`);
++    const durationMs=Number(timeline.durationMs),out=path.join(dir,"render.mp4"),profile=loadDeliveryProfile(ROOT),fps=String(profile.profile.video.frameRate),quality=profile.profile.renderQuality||profile.profile.quality?.renderQuality||"delivery";
++    if(!Number.isFinite(durationMs)||durationMs<1||!/^\d+(?:\.\d+)?$/.test(fps))throw new Error("PChapter timing or frozen delivery fps is invalid");
++    const isolated=createNetworkIsolatedHyperFramesCli(ROOT),check=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
++    if(check.error||check.status!==0)throw new Error(`P-mode pinned HyperFrames check failed: ${check.error?.message||check.stderr||check.status}`);
++    const session=await startHyperFramesRenderSession(ROOT,{maxDurationSeconds:durationMs/1000,env:process.env});
++    try{await session.render({projectDir:dir,outputPath:out,fps,quality,timeoutMs:Math.max(900000,Math.round(durationMs*5))});}
++    finally{await session.close();}
++    if(!fs.existsSync(out))throw new Error("P-mode HyperFrames producer exited without a rendered chapter");
++    const probe=spawnSync(ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});
++    if(probe.error||probe.status!==0)throw new Error("P-mode HyperFrames render has no valid output probe");
++    const parsed=JSON.parse(probe.stdout||"{}"),video=(parsed.streams||[]).find(row=>row.codec_type==="video"),measured=Number(parsed.format?.duration);
++    if(!video||!Number.isFinite(measured)||Math.abs(measured-durationMs/1000)>0.5)throw new Error("P-mode rendered duration or video stream differs from the chapter lock");
++    const inputFingerprint=chapterFingerprint(ROOT,dir);if(!inputFingerprint)throw new Error("P-mode chapter input fingerprint is missing");
++    fs.writeFileSync(path.join(dir,"render_provenance.json"),JSON.stringify({schemaVersion:1,episode:path.basename(path.dirname(path.dirname(dir))).toUpperCase(),chapter:path.basename(dir),outputSha256:sha256(out),bytes:fs.statSync(out).size,inputFingerprint,toolchainHash:isolated.sha256,durationSeconds:measured,quality,fps:Number(fps),deliveryProfile:{id:profile.id,sha256:profile.sha256},gpu:true},null,2)+"\n");
+     process.exit(0);
+   } catch(error) { console.error(`P-mode render refused: ${error.message}`); process.exit(1); }
+ }
+diff --git a/build/tools/test_audio_plan.mjs b/build/tools/test_audio_plan.mjs
+index e64f9ba..f3d4156 100644
+--- a/build/tools/test_audio_plan.mjs
++++ b/build/tools/test_audio_plan.mjs
+@@ -45,12 +45,13 @@ assert.equal(discovery.options.find(row => row.candidateId === music.candidateId
+ const allocation = {allocationId: "allocation-fixture", beats: [{beatId: "beat-a", wordStartMs: 100, wordEndMs: 400, opportunityIds: ["beat-a"]}, {beatId: "beat-b", wordStartMs: 500, wordEndMs: 800, opportunityIds: ["beat-b"]}]};
+ const audioOptions = discovery.options;
+ const wordAlignment = {words: [{wordId: "w-a", startMs: 100, endMs: 400}, {wordId: "w-b", startMs: 500, endMs: 800}]};
++const auditions=audioOptions.map(option=>({schemaVersion:"PAudioAuditionV1",candidateId:option.candidateId,audioHash:option.sourceHash,windowHash:hash(`${option.candidateId}-window`),decision:"PASS",observation:{summary:"Fixture audition evidence confirms this candidate's texture and timing are usable."}}));
+ let selectionRequest;
+ const selection = await selectPAudioOptions({allocation,options:audioOptions,approvedSilenceReasons:[{kind:"music",requirementId:"beat-b",reason:"profile permits silence"},{kind:"sfx",requirementId:"beat-b",reason:"profile permits silence"}],
+-  opusClient:async request=>{selectionRequest=request;return {text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="music").optionId},{kind:"sfx",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="sfx").optionId},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-audio-fixture"},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}};}});
++  auditions,opusClient:async request=>{selectionRequest=request;return {text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="music").optionId},{kind:"sfx",requirementId:"beat-a",optionId:audioOptions.find(row=>row.kind==="sfx").optionId},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-audio-fixture"},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}};}});
+ assert.deepEqual([selectionRequest.task,selectionRequest.provider,selectionRequest.model,selectionRequest.reasoningEffort],["p09-audio-selection","claude-local","claude-opus-5-5","high"]);
+ assert.equal(selection.options.length,2);assert.equal(selection.selections.filter(row=>row.candidateId===null).length,2);
+-await assert.rejects(selectPAudioOptions({allocation,options:audioOptions,approvedSilenceReasons:[{kind:"music",requirementId:"beat-b",reason:"profile permits silence"},{kind:"sfx",requirementId:"beat-b",reason:"profile permits silence"}],opusClient:async request=>({text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:"invented"},{kind:"sfx",requirementId:"beat-a",optionId:null},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:request.requestId},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}})}),/invented or misbound/);
++await assert.rejects(selectPAudioOptions({allocation,options:audioOptions,auditions,approvedSilenceReasons:[{kind:"music",requirementId:"beat-b",reason:"profile permits silence"},{kind:"sfx",requirementId:"beat-b",reason:"profile permits silence"}],opusClient:async request=>({text:JSON.stringify({selections:[{kind:"music",requirementId:"beat-a",optionId:"invented"},{kind:"sfx",requirementId:"beat-a",optionId:null},{kind:"music",requirementId:"beat-b",optionId:null},{kind:"sfx",requirementId:"beat-b",optionId:null}]}),authoredBy:{provider:"claude-local",model:"claude-opus-5-5",requestId:request.requestId},routeProvenance:{routeId:"claude-local/claude-opus-5-5"}})}),/invented or misbound/);
+ const silencePolicies = [
+   {kind: "sfx", requirementId: "beat-a", reason: "profile permits quiet narration beat"},
+   {kind: "sfx", requirementId: "beat-b", reason: "profile permits quiet narration beat"},
+diff --git a/build/tools/test_w365_audio_render.mjs b/build/tools/test_w365_audio_render.mjs
+new file mode 100644
+index 0000000..eed89b3
+--- /dev/null
++++ b/build/tools/test_w365_audio_render.mjs
+@@ -0,0 +1,64 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {auditionPAudioCandidate,validatePAudioAudition} from "./p09_audio_plan.mjs";
++import {buildPChapterAudioPlan} from "./lib/p_chapter_audio.mjs";
++import {renderPChapterSet} from "./p11_render_chapters.mjs";
++import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
++
++const episode=assertFixtureEpisode(`EP${String(970+(process.pid%30)).padStart(3,"0")}`),hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const root=makeTestTempDir("w365c-audio-render-");
++try{
++  const runId=`run-v1-${hash(`${episode}:render`)}`,audioBytes=Buffer.from("audition audio bytes"),windowBytes=Buffer.from("measured transient window"),audioHash=hash(audioBytes),windowHash=hash(windowBytes),sourceRel="build/runtime/pipeline/fixture/source.wav";
++  fs.mkdirSync(path.dirname(path.join(root,sourceRel)),{recursive:true});fs.writeFileSync(path.join(root,sourceRel),audioBytes);
++  const candidate={candidateId:"candidate-audio",mediaType:"music",contentHash:audioHash},asset={candidateId:candidate.candidateId,assetId:"asset-audio",path:sourceRel,sourceHash:audioHash,rightsReceiptHash:hash("rights"),kind:"audio"};
++  const context={root,episode,runId,services:{extractAudioWindow:({outputPath})=>{fs.writeFileSync(outputPath,windowBytes);return outputPath;}}};
++  const observation={provider:"gemini",model:"fixture-observer",requestId:"observer-request",responseId:"observer-response",observedAt:"2026-10-04T00:00:00.000Z",summary:"The music has a soft opening, an even pulse, and no abrupt transient in the auditioned passage.",scorecard:{fit:8},mayAccept:false,observedMediaHashes:[audioHash,windowHash]};
++  const reviewer={reviewer:{provider:"agent-space",model:"gpt-6-luna",sessionId:"review-session",requestId:"review-request"},verdict:"PASS",observedMediaHashes:[windowHash]};
++  const audition=await auditionPAudioCandidate({context,candidate,asset,requirement:{opportunityId:"audio-opportunity"},measurement:{durationMs:10000,sampleRateHz:48000,channels:2},transport:async request=>{assert.equal(request.windowHash,windowHash);assert.equal(request.window.endMs-request.window.startMs,7500);return observation;},reviewer:async()=>reviewer});
++  assert.equal(validatePAudioAudition(audition,{candidate,asset,episode,runId}).ok,true);
++  const falseObserved=structuredClone(audition);falseObserved.observedMediaHashes=[];
++  assert.equal(validatePAudioAudition(falseObserved,{candidate,asset,episode,runId}).ok,false,"JSON-only review cannot claim actual media observation");
++  const selfReviewed=structuredClone(audition);selfReviewed.reviewer={provider:"gemini",model:"fixture-observer",sessionId:"observer-request",requestId:"observer-request"};
++  assert.equal(validatePAudioAudition(selfReviewed,{candidate,asset,episode,runId}).ok,false,"observation and independent reviewer identities must differ");
++  await assert.rejects(auditionPAudioCandidate({context:{...context,services:{extractAudioWindow:context.services.extractAudioWindow}},candidate,asset,measurement:{durationMs:10000,sampleRateHz:48000,channels:2}}),error=>error.code==="AUTH_UNAVAILABLE");
++
++  const voicePath="assets/retained.wav",cuePath=sourceRel;fs.mkdirSync(path.join(root,"assets"),{recursive:true});fs.writeFileSync(path.join(root,voicePath),Buffer.from("silent retained narration"));
++  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/vo_master_policy.json",import.meta.url),path.join(root,"build/config/vo_master_policy.json"));
++  const voiceHash=hash(fs.readFileSync(path.join(root,voicePath))),cue={cueId:"cue-a",kind:"music",assetId:"asset-audio",sourceHash:audioHash,timelineStartMs:400,timelineEndMs:2400,sourceOffsetMs:250,gainDb:-12,fadeInMs:150,fadeOutMs:250,automation:[]};
++  const chapterInput={schemaVersion:"PChapterInputV1",episodeId:episode,runId,chapterId:"chapter-a",presentationStartMs:0,presentationEndMs:3000,narration:{path:voicePath,sha256:voiceHash,sourceStartMs:500,durationMs:3000},assets:[],overlays:[],audioCues:[cue]};
++  const audioManifest={assets:[{assetId:"asset-audio",candidateId:candidate.candidateId,path:cuePath,sourceHash:audioHash,rightsReceiptHash:asset.rightsReceiptHash,kind:"audio"}]};
++  const audioPlan=buildPChapterAudioPlan({chapterInput,assetManifest:audioManifest,root});
++  assert(audioPlan.filterComplex.includes("atrim=start=0.500000:duration=3.000000"),"narration source offset and bounded chapter duration are explicit");
++  assert(audioPlan.filterComplex.includes("atrim=start=0.250000:duration=2.000000"),"cue source trim is explicit");
++  assert(audioPlan.filterComplex.includes("afade=t=in")&&audioPlan.filterComplex.includes("afade=t=out"),"cue fades are applied in the audio graph");
++  assert(audioPlan.filterComplex.includes("volume=0.251189"),"cue gain is converted from decibels at sample mixing time");
++  assert(audioPlan.filterComplex.includes("sidechaincompress"),"voice-first ducking is applied in the mixed samples");
++  assert(!audioPlan.filterComplex.includes("data-source-offset-ms"),"mix does not rely on unsupported HyperFrames audio attributes");
++
++  const chaptersRoot=path.join(root,"videos",episode,"chapters"),chapterDir=path.join(chaptersRoot,"chapter-a");fs.mkdirSync(chapterDir,{recursive:true});
++  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));fs.writeFileSync(path.join(root,"package.json"),"{}\n");
++  fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"retained voice");fs.writeFileSync(path.join(chapterDir,"index.html"),"<audio src=\"../../../../assets/TH_Converted.mp3\"></audio>");fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"mix source");fs.writeFileSync(path.join(chapterDir,"p"),"PChapter input closure");
++  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile};
++  const grants=()=>({stageRunId:"fixture-stage",parentRunId:"fixture-stage",env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture-token"}});
++  let sessions=0,renders=0,closed=0,active=0,maxActive=0;
++  const factory=async(_root,options)=>{sessions++;assert(options.env.HYPERFRAMES_HANDOFF_TOKEN);return {cliSha256:hash("pinned-cli"),async render(request){renders++;active++;maxActive=Math.max(maxActive,active);assert.equal(request.gpu,true);assert.equal(typeof request.fps,"string");assert.equal(request.fps,String(profile.profile.video.frameRate));fs.writeFileSync(request.outputPath,"mock rendered chapter");active--;return {elapsedSeconds:1};},async close(){closed++;}};};
++  const probe=()=>({status:0,error:null,stdout:JSON.stringify({format:{duration:"3.000"},streams:[{codec_type:"video",codec_name:"h264",width:1920,height:1080,r_frame_rate:"30/1"},{codec_type:"audio",codec_name:"aac",sample_rate:"48000",channels:2}]})});
++  const composition={chapterId:"chapter-a",durationMs:3000,inputHash:hash("child"),html:{sha256:hash("html")},timeline:{sha256:hash("timeline")}};
++  const consumeGrant=()=>({purpose:"complete-episode-assembly"});
++  const rows=await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
++  assert.equal(sessions,1);assert.equal(renders,1);assert.equal(closed,1);assert.equal(maxActive,1);assert.equal(rows[0].durationMs,3000);
++  sessions=0;renders=0;closed=0;
++  await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
++  assert.equal(sessions,1);assert.equal(renders,0,"valid hash/probe/toolchain cache reuses a successful chapter");assert.equal(closed,1);
++  fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"changed source offset or cue input");sessions=0;renders=0;closed=0;
++  await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
++  assert.equal(renders,1,"changed transitive source bytes rerender only the affected chapter");
++  let failureClosed=0;
++  await assert.rejects(renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:async()=>({cliSha256:hash("failure"),render:async()=>{throw new Error("child failure");},close:async()=>{failureClosed++;}}),issueGrant:grants,consumeGrant,probeChild:probe}));
++  assert.equal(failureClosed,1,"render session closes after failure");
++  console.log("W365C audio/render PASS: actual-byte audition evidence, sample-level cue plan, single sequential GPU session, typed failure cleanup, and changed-only chapter reuse verified.");
++}finally{removeTempDirSafe(root);}
+diff --git a/build/tools/test_w365_chapter_contract.mjs b/build/tools/test_w365_chapter_contract.mjs
+new file mode 100644
+index 0000000..6f4fdfd
+--- /dev/null
++++ b/build/tools/test_w365_chapter_contract.mjs
+@@ -0,0 +1,37 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {buildPChapterInputIndex,readPChapterInputs,validatePChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
++
++const episode=assertFixtureEpisode(`EP${String(930+(process.pid%60)).padStart(3,"0")}`),hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++const runId=`run-v1-${hash(`${episode}:chapter-contract`)}`,contextHash=hash("P00 context"),sourceHash=hash("visual bytes"),audioHash=hash("retained audio"),rightsHash=hash("rights");
++const root=makeTestTempDir("w365c-chapter-contract-");
++try{
++  const context={root,episode,runId,contextHash};
++  const chapterIds=["intro","body"];
++  const binding={audioInput:{audioPath:"assets/retained.wav",audioSha256:audioHash,durationMs:12000,sampleRateHz:48000,channels:2,sourceStartMs:0},chapterWordSpans:[{chapterId:chapterIds[0],startWordId:"w-000001",endWordId:"w-000002",startMs:2000,endMs:4000},{chapterId:chapterIds[1],startWordId:"w-000003",endWordId:"w-000004",startMs:7000,endMs:9000}]};
++  const alignment={provenance:{inputFingerprint:hash("alignment")},audio:{durationMs:12000,sampleRateHz:48000,channels:2},words:[{wordId:"w-000001",text:"one",startMs:2000,endMs:3000},{wordId:"w-000002",text:"two",startMs:3000,endMs:4000},{wordId:"w-000003",text:"three",startMs:7000,endMs:8000},{wordId:"w-000004",text:"four",startMs:8000,endMs:9000}]};
++  const deliveryProfile={sha256:hash("profile")},assetManifest={schemaVersion:"AssetMaterializationManifestV1",episodeId:episode,runId,assets:[{assetId:"materialized-asset",candidateId:"candidate-alias",kind:"image",path:"videos/fixture/asset.png",sourceHash,rightsReceiptHash:rightsHash,geometry:{width:1920,height:1080}}]};
++  const node={nodeId:"node-one",kind:"visual",beatId:"beat-one",assetId:"materialized-asset",treatmentId:"still-motion",wordStartMs:3000,wordEndMs:4000,sourceHash,rightsReceipt:rightsHash,treatmentParameters:{zoom:1.1},rendererDependencies:[]};
++  const graph={graphHash:hash("graph"),nodes:[node]},closure={closureHash:hash("closure")};
++  const built=buildPChapterInputIndex({context,renderGraph:graph,assetClosure:closure,alignment,alignmentBinding:binding,deliveryProfile,assetManifest});
++  assert.equal(built.index.schemaVersion,"PChapterInputIndexV1");
++  assert.deepEqual(built.index.chapters.map(row=>[row.presentationStartMs,row.presentationEndMs]),[[0,7000],[7000,12000]],"leading and inter-chapter silence is included in an exact partition");
++  assert.equal(built.index.chapters.length,chapterIds.length,"chapter count comes from retained spans");
++  assert.equal(built.children[0].payload.assets[0].assetId,"materialized-asset","candidate aliases resolve through canonical asset IDs");
++  assert.equal(built.children[0].payload.narration.sourceStartMs,0);
++  assert.equal(built.children[1].payload.narration.sourceStartMs,7000);
++  assert.equal(validatePChapterInputIndex(built.index,{children:built.children.map(row=>row.payload),context}).ok,true);
++  for(const row of built.children){const file=path.join(root,row.path);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`${JSON.stringify(row.payload,null,2)}\n`);}
++  assert.equal(readPChapterInputs({root,index:built.index,context}).length,2);
++  const changed=structuredClone(built.children.map(row=>row.payload));changed[0].narration.sourceStartMs++;
++  assert.equal(validatePChapterInputIndex(built.index,{children:changed}).ok,false,"child tampering invalidates its indexed hash");
++  const missing=structuredClone(built.index);missing.chapters.pop();
++  assert.equal(validatePChapterInputIndex(missing,{children:built.children.map(row=>row.payload)}).ok,false,"missing chapter rows cannot pass");
++  const duplicate=structuredClone(built.index);duplicate.chapters[1].chapterId=duplicate.chapters[0].chapterId;
++  assert.equal(validatePChapterInputIndex(duplicate,{children:built.children.map(row=>row.payload)}).ok,false,"duplicate chapter identities cannot pass");
++  console.log("W365C chapter contract PASS: strict child/index binding, retained-span chapter count, audio partition including pauses, and alias-to-asset mapping verified.");
++}finally{removeTempDirSafe(root);}
