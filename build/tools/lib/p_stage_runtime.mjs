@@ -20,6 +20,8 @@ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {execFileSync} from "node:child_process";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {readEngineGateMode} from "./engine_gate.mjs";
+import {openStageRetryStore,stageInputIdentity,stageRouteHealthHash,computePStageInputIdentity,reuseOrCreateWorkUnit} from "./stage_retry_store.mjs";
+import {writePreRunStageResult} from "./p_pre_run_result.mjs";
 
 const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
 const P_ADAPTER_TOOLS = Object.freeze({
@@ -88,9 +90,24 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   }
   const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
   fs.mkdirSync(runDir,{recursive:true});
-  const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,
+  const inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobRel}),routeHealthHash=stageRouteHealthHash(contextPolicy||{},{root,env}),retryStore=openStageRetryStore({root}),priorRetry=retryStore.readStageAttempt({episodeId:episode,stageId,inputIdentityHash});
+  const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,inputIdentityHash,routeHealthHash,retryStore,attempt:(priorRetry?.attempt||0)+1,
     serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
     paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
+  // These lane-owned modules are installed by W358A/W358B in the combined checkout.
+  // Resolve them lazily so this isolated lane still validates against its declared boundary.
+  const p00ContextModule=path.join(root,"build","tools","lib","p00_context.mjs");
+  if(stageId!=="P00"&&fs.existsSync(p00ContextModule)){
+    const {loadBoundP00Context}=await import("./p00_context.mjs");
+    if(typeof loadBoundP00Context!=="function")throw new Error("P00 bound-context interface is unavailable");
+    const bound=await loadBoundP00Context({root,episode,runId});
+    context.boundP00Context=bound;context.contextHash=bound.contextHash;
+  }
+  if(fs.existsSync(path.join(root,"build","tools","lib","p_production_media_services.mjs"))&&["P05","P06","P09"].includes(stageId)){
+    const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
+    if(typeof createProductionMediaServices!=="function")throw new Error("production media services interface is unavailable");
+    context.services={...context.services,...createProductionMediaServices({context})};
+  }
   context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
   if(stageId==="P12"||stageId==="P13"){
     const adapters=await import("./p_delivery_adapters.mjs");
@@ -125,14 +142,18 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
     atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
   } catch(error) {
-    let attempt=Number(error?.attempt)||1;try{const journalFile=path.join(root,"build","stage_journal.json");if(context?.stageRunId&&fs.existsSync(journalFile))attempt=Number(json(journalFile).active?.[context.stageRunId]?.attempt)||attempt;}catch{/* retain the conservative first-attempt classification */}
+    let attempt=context?.attempt||Number(error?.attempt)||1;
+    if(!context){try{const parsed={};for(let i=0;i<argv.length;i++)if(["--episode","--job"].includes(argv[i])&&argv[i+1])parsed[argv[i]]=argv[++i];const episode=String(parsed["--episode"]||"").toUpperCase(),jobPath=String(parsed["--job"]||"").replaceAll("\\","/"),job=json(contained(root,`${jobPath}/job.json`)),inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobPath}),prior=openStageRetryStore({root}).readStageAttempt({episodeId:episode,stageId,inputIdentityHash});attempt=(prior?.attempt||0)+1;}catch{/* a malformed pre-run invocation has no retry identity */}}
     const classified=classifyPFailure({error,attempt,policy:context?.policy||{},now:Date.now()});
     const code=classified.error.code;
     const err={...classified.error,message:redactSecretText(String(classified.error.message||"stage failed"),{env}).slice(0,500)};
-    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context?.episode||null,jobId:context?.jobId||null,runId:context?.runId||null,stageId,stageRunId:context?.stageRunId||String(env.STAGE_RUN_ID||"unknown"),status:classified.status,receiptPath:null,receiptHash:null,error:err,nextEligibleAt:classified.nextEligibleAt};
+    const invocationArgs={};for(let i=0;i<argv.length;i++)if(["--episode","--job"].includes(argv[i])&&argv[i+1])invocationArgs[argv[i]]=argv[++i];
+    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context?.episode||String(invocationArgs["--episode"]||"").toUpperCase()||null,jobId:context?.jobId||null,runId:context?.runId||null,stageId,stageRunId:context?.stageRunId||String(env.STAGE_RUN_ID||"unknown"),status:classified.status,receiptPath:null,receiptHash:null,error:err,nextEligibleAt:classified.nextEligibleAt,inputIdentityHash:context?.inputIdentityHash||null,routeHealthHash:context?.routeHealthHash||null,invocation:{episodeArg:invocationArgs["--episode"]||null,jobPath:String(invocationArgs["--job"]||"").replaceAll("\\","/")||null}};
     const resultCheck=validatePStageResult(payload);
     if(!resultCheck.ok) throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
-    if(context) atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
+    if(context){context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`);}
+    else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});return written.payload;}
+    return payload;
   }
 }
 export function readPArtifact({context,stageId,role,schema:schemaName}={}) {
@@ -145,8 +166,9 @@ export function readPArtifact({context,stageId,role,schema:schemaName}={}) {
 function awaitlessValidateReceipt(context,stageId,receipt) {const errors=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(receipt.stageId!==stageId||receipt.episodeId!==context.episode||receipt.jobId!==context.jobId||receipt.runId!==context.runId) errors.push("receipt identity mismatch"); for(const o of receipt.outputs||[]) try{if(hashFile(contained(context.root,o.path))!==o.sha256) errors.push(`output hash mismatch: ${o.role}`); if(hashFile(contained(context.root,o.manifestPath))!==o.manifestHash) errors.push(`manifest hash mismatch: ${o.role}`);}catch(e){errors.push(e.message);} return {ok:errors.length===0,errors};}
 export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
   if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
-  const payloadErrors=validateSchema(payload,schema(schemaName));if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
-  const f=contained(context.root,relativePath); const bytes=`${JSON.stringify(payload,null,2)}\n`; const digest=sha256Hex(bytes);
+  const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return hashFile(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateSchema(payload,schema(schemaName));if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
+  const committedPayload=JSON.parse(unit.outputBytes);const payloadErrors=validateSchema(committedPayload,schema(schemaName));if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
+  const f=contained(context.root,relativePath); const bytes=unit.outputBytes; const digest=sha256Hex(bytes);
   if(fs.existsSync(f)&&hashFile(f)!==digest){const error=new Error(`STALE_CHECKPOINT: refusing to replace changed output ${relativePath} under the same run identity`);error.code="STALE_CHECKPOINT";throw error;}
   if(!fs.existsSync(f))atomic(f,bytes);
   const schemaVersion=schemaName.match(/V(\d+)$/)?.[1];if(!schemaVersion)throw new TypeError(`artifact schema name has no version suffix: ${schemaName}`);

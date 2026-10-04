@@ -21,6 +21,9 @@
       "message": {"type": "string", "maxLength": 500},
       "retryable": {"type": "boolean"}
     }},
-    "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}
+    "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"},
+    "inputIdentityHash": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+    "routeHealthHash": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+    "invocation": {"type": "object", "additionalProperties": false, "required": ["episodeArg", "jobPath"], "properties": {"episodeArg": {"type": ["string", "null"]}, "jobPath": {"type": ["string", "null"]}}}
   }
 }

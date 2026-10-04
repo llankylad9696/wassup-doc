@@ -58,6 +58,7 @@ import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSup
 import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineStageResults,runPStageBoundary,completePJob,inspectPBoundary} from "./p_pipeline_supervisor.mjs";
 import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
+import {openStageRetryStore,computePStageInputIdentity,stageRouteHealthHash} from "./stage_retry_store.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -7631,8 +7632,15 @@ export class AutopilotSupervisor {
         const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
         if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
         if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
+        let pRetryRecovered=false;
+        if(selected.boundary){
+          const inputIdentityHash=computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,now:this.now()});
+          if(park.parked){this.releaseLease(dir,"unchanged-P-stage-result-parked");return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:park.record?.nextEligibleAt||null,reason:"unchanged P stage failure remains parked until input, route health, or typed eligibility changes"};}
+          pRetryRecovered=Boolean(park.routeChanged||park.inputChanged||park.timeEligible);
+          if(pRetryRecovered&&job.state?.deferredWorker?.status==="deferred-p-stage"){this.persist(dir,job,{deferredWorker:null,failure:null,status:"claimed"});job=json(path.join(dir,"job.json"));}
+        }
         const deferred=job.state?.deferredWorker;
-        if(selected.boundary&&deferred?.status==="deferred-p-stage"&&deferred.stage===selected.boundary.id){
+        if(!pRetryRecovered&&selected.boundary&&deferred?.status==="deferred-p-stage"&&deferred.stage===selected.boundary.id){
           const eligibleAt=Date.parse(deferred.nextEligibleAt||"");
           if(!Number.isFinite(eligibleAt)||eligibleAt>this.now())return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:deferred.nextEligibleAt||null,reason:deferred.reason||"P stage is waiting for its recorded eligibility"};
           this.persist(dir,job,{deferredWorker:null});job=json(path.join(dir,"job.json"));
