@@ -1,4 +1,4 @@
-Kind: audit
+Kind: diagnosis
 Worker: gpt-6-astra
 Title: One-shot EP001 run-readiness audit of the P00-P13 path against the REAL migrated EP001 state
 
