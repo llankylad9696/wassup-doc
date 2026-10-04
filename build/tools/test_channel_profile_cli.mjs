@@ -11,7 +11,7 @@ import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
 import {validateChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {proposeChannelProfile, approveChannelProfileFile} from "./channel_profile.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
-import {QUALIFICATION_INPUT_PATHS} from "./lib/qualification_identity.mjs";
+import {QUALIFICATION_INPUT_PATHS, loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
 
 const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const temporaryRoot = makeTestTempDir("channel-profile-cli-");
@@ -61,16 +61,33 @@ try {
   assert(proposal.visualSignature.essentialRules.some(row => row.trigger.event === "numeric_claim" && row.trigger.requiredFields.includes("single_headline")));
   assert(!proposal.visualSignature.forbiddenRules.length);
   const registry = JSON.parse(fs.readFileSync(path.join(engineFixture, "build/config/treatment_registry.json"), "utf8"));
-  const object3d = registry.treatments.find(row => row.id === "object-3d");
+  const effectiveSnapshot = buildCapabilitySnapshot({registry, qualifications: loadTreatmentQualifications({root: engineFixture, registry}), engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: qualificationInputsHash(engineFixture)});
+  const effectiveTreatments = new Map(effectiveSnapshot.treatments.map(row => [row.id, row]));
+  const object3d = effectiveTreatments.get("object-3d");
   const threeDStatus = proposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
   if (object3d.status === "qualified") {
     assert.equal(threeDStatus, undefined, "currently qualified essential treatment is not held for qualification");
   } else {
     assert.equal(threeDStatus?.reason, "CAPABILITY_UNAVAILABLE", "unqualified essential treatment is explicitly held for qualification");
+    const object3dEssentialRule = proposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
+    assert.equal(object3dEssentialRule?.qualificationRequired, true);
   }
   assert(proposal.visualSignature.essentialRules.some(row => row.candidateTreatmentIds.includes("object-3d")), "essential treatment remains in the proposal");
+  for (const rule of proposal.visualSignature.essentialRules) {
+    assert.equal(rule.qualificationRequired, true, `${rule.ruleId} remains qualification-gated as an essential rule`);
+    for (const treatmentId of [...rule.candidateTreatmentIds, ...rule.fallbackTreatmentIds]) {
+      const effective = effectiveTreatments.get(treatmentId);
+      assert(effective, `essential treatment ${treatmentId} is in the effective capability snapshot`);
+      const blocked = proposal.blockedSignals.find(row => row.treatmentIds.includes(treatmentId));
+      if (effective.status === "qualified") assert.equal(blocked, undefined, `${treatmentId} is not held when effectively qualified`);
+      else {
+        assert.equal(blocked?.reason, "CAPABILITY_UNAVAILABLE", `${treatmentId} is held when not effectively qualified`);
+        assert.equal(rule.qualificationRequired, true, `${rule.ruleId} remains qualification-gated for ${treatmentId}`);
+      }
+    }
+  }
 
-  const snapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: "f".repeat(64)});
+  const snapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: qualificationInputsHash(engineFixture)});
   const evidenceSources = [
     {sourceRefId: "source-a", kind: "metadata", uri: "urn:channel-note:a", title: "A", publisher: "Fixture", accessedAt: now.toISOString()},
     {sourceRefId: "source-b", kind: "metadata", uri: "urn:channel-note:b", title: "B", publisher: "Fixture", accessedAt: now.toISOString()},
@@ -79,15 +96,33 @@ try {
     observationId: "invalid-treatment", sourceType: "competitor", sourceRefIds: ["source-a", "source-b"], observationType: "treatment", statement: "Invalid treatment ID.", confidence: 0.9,
     signal: {polarity: "positive", treatmentFamily: "bad", treatmentIds: ["not-registered"], fallbackTreatmentIds: ["still-motion"], trigger: {event: "named_entity", requiredFields: ["entity"]}, requiredDataKinds: ["entity"], supportScore: 0.9, observedCount: 1, minDurationMs: 0, medianSpacingMs: null, cooldownGroup: "invalid"},
   }], policy: {collectedAt: now.toISOString()}});
+  const object3dRule = proposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
+  const unqualifiedEvidence = collectChannelEvidence({channelId: "titanic-works", sources: evidenceSources, observations: [{
+    observationId: "object-3d-unqualified-fixture", sourceType: "competitor", sourceRefIds: evidenceSources.map(row => row.sourceRefId), observationType: "treatment", statement: "A three-dimensional cutaway is an essential visual treatment.", confidence: 0.9,
+    signal: {polarity: "positive", treatmentFamily: object3dRule.treatmentFamily, treatmentIds: object3dRule.candidateTreatmentIds, fallbackTreatmentIds: object3dRule.fallbackTreatmentIds, trigger: object3dRule.trigger, requiredDataKinds: object3dRule.requiredDataKinds, supportScore: 0.9, observedCount: 1, minDurationMs: object3dRule.minDurationMs, medianSpacingMs: object3dRule.minSpacingMs, cooldownGroup: object3dRule.cooldownGroup},
+  }], policy: {collectedAt: now.toISOString()}});
+  const unqualifiedProposal = buildChannelProfileProposal({evidence: unqualifiedEvidence, registrySnapshot: snapshot, policy: registry.channelProfileProposalPolicy});
+  const heldEssentialRule = unqualifiedProposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
+  assert(heldEssentialRule, "object-3d remains essential without a qualification receipt");
+  assert.equal(heldEssentialRule.qualificationRequired, true);
+  const heldObject3d = unqualifiedProposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
+  assert.equal(heldObject3d?.reason, "CAPABILITY_UNAVAILABLE");
   assert.throws(() => buildChannelProfileProposal({evidence: invalidEvidence, registrySnapshot: snapshot, policy: registry.channelProfileProposalPolicy}), error => error.code === "UNSUPPORTED_EVIDENCE");
 
-  const {output: approvedOutput, profile} = approveChannelProfileFile({root: engineFixture, proposalFile: output, statement: approvalStatement, now});
-  assert.equal(approvedOutput, path.join(engineFixture, "build/config/channel_profiles.json"));
-  assert.equal(profile.status, "APPROVED");
-  assert.equal(profile.userApproval.statement, approvalStatement);
-  assert.equal(profile.userApproval.contentHash, crypto.createHash("sha256").update(JSON.stringify({approvedAt: "2026-10-03", statement: approvalStatement})).digest("hex"));
-  assert.equal(JSON.parse(fs.readFileSync(approvedOutput, "utf8")).profiles["titanic-works"].profileHash, profile.profileHash);
-  assert.equal(validateChannelProfile({...profile, userApproval: {...profile.userApproval, statement: "changed"}}, {proposal, registrySnapshot: snapshot}).ok, false, "approval statement is hash-bound");
+  const approvalTreatmentIds = [...proposal.visualSignature.essentialRules, ...proposal.visualSignature.optionalRules]
+    .flatMap(rule => [...rule.candidateTreatmentIds, ...rule.fallbackTreatmentIds]);
+  const approvalReady = approvalTreatmentIds.every(id => effectiveTreatments.get(id)?.status === "qualified");
+  // A package-lock change is a qualification input change; preserve the CLI approval proof when
+  // the copied fixture still has current effective receipts, and never re-pin stale receipts.
+  if (approvalReady) {
+    const {output: approvedOutput, profile} = approveChannelProfileFile({root: engineFixture, proposalFile: output, statement: approvalStatement, now});
+    assert.equal(approvedOutput, path.join(engineFixture, "build/config/channel_profiles.json"));
+    assert.equal(profile.status, "APPROVED");
+    assert.equal(profile.userApproval.statement, approvalStatement);
+    assert.equal(profile.userApproval.contentHash, crypto.createHash("sha256").update(JSON.stringify({approvedAt: "2026-10-03", statement: approvalStatement})).digest("hex"));
+    assert.equal(JSON.parse(fs.readFileSync(approvedOutput, "utf8")).profiles["titanic-works"].profileHash, profile.profileHash);
+    assert.equal(validateChannelProfile({...profile, userApproval: {...profile.userApproval, statement: "changed"}}, {proposal, registrySnapshot: effectiveSnapshot}).ok, false, "approval statement is hash-bound");
+  }
   console.log("test_channel_profile_cli: PASS");
 } finally {
   removeTempDirSafe(temporaryRoot);

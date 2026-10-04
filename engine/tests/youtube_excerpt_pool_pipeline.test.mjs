@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import test from "node:test";
 
@@ -22,6 +23,7 @@ import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "../../build/tools/lib/f
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = char => char.repeat(64);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const rootRequire = createRequire(path.join(ROOT, "package.json"));
 const episode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 const head = "a".repeat(40);
 const base = {expectedHead: head, actualHead: head, runIdentity: "youtube-pool-run", projectIdentity: "fixture-channel", episodeIdentity: episode};
@@ -32,6 +34,31 @@ function copySourceTree(source, destination) {
     const from = path.join(source, relative), to = path.join(destination, relative);
     fs.mkdirSync(path.dirname(to), {recursive: true});
     fs.cpSync(from, to, {recursive: true, filter: item => !item.split(path.sep).some(part => excluded.has(part))});
+  }
+}
+
+function copyRuntimePackageClosure(packageJsonPath, destinationRoot, visited = new Set()) {
+  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+  if (visited.has(packageJson.name)) return;
+  visited.add(packageJson.name);
+  const sourceRoot = path.dirname(packageJsonPath);
+  const destination = path.join(destinationRoot, ...packageJson.name.split("/"));
+  fs.mkdirSync(path.dirname(destination), {recursive: true});
+  fs.cpSync(sourceRoot, destination, {recursive: true});
+  const packageRequire = createRequire(packageJsonPath);
+  for (const dependencyName of Object.keys(packageJson.dependencies || {})) {
+    const entry = packageRequire.resolve(dependencyName);
+    let directory = path.dirname(entry), dependencyPackageJson;
+    while (directory !== path.dirname(directory)) {
+      const candidate = path.join(directory, "package.json");
+      if (fs.existsSync(candidate)) {
+        const value = JSON.parse(fs.readFileSync(candidate, "utf8"));
+        if (value.name === dependencyName) { dependencyPackageJson = candidate; break; }
+      }
+      directory = path.dirname(directory);
+    }
+    assert(dependencyPackageJson, `cannot locate runtime dependency package.json for ${dependencyName} resolved from ${packageJson.name}`);
+    copyRuntimePackageClosure(dependencyPackageJson, destinationRoot, visited);
   }
 }
 
@@ -163,6 +190,19 @@ if (process.argv.includes("--w190-w186-fixture-runner")) {
     const sandbox = makeTestTempDir("w190-youtube-excerpt-");
     try {
       copySourceTree(ROOT, sandbox);
+      const rootManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+      const expectedUndiciVersion = "8.10.0";
+      assert.equal(rootManifest.dependencies?.undici, expectedUndiciVersion, "undici is declared as a direct runtime dependency");
+      let undiciPackageJson;
+      try { undiciPackageJson = rootRequire.resolve("undici/package.json"); }
+      catch (error) { throw new Error(`declared runtime dependency undici is unavailable: ${error.message}`); }
+      const undiciManifest = JSON.parse(fs.readFileSync(undiciPackageJson, "utf8"));
+      assert.equal(undiciManifest.version, expectedUndiciVersion, "installed undici matches the exact runtime dependency version");
+      copyRuntimePackageClosure(undiciPackageJson, path.join(sandbox, "node_modules"));
+      const smoke = spawnSync(process.execPath, ["--input-type=module", "-e", "import {Agent,setGlobalDispatcher} from 'undici'; if (typeof Agent !== 'function' || typeof setGlobalDispatcher !== 'function') process.exit(2);"], {
+        cwd: sandbox, encoding: "utf8", shell: false, windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024,
+      });
+      assert.equal(smoke.status, 0, `isolated undici import smoke check failed:\n${smoke.error?.message || ""}\n${smoke.stderr}\n${smoke.stdout}`);
       const gatePath = path.join(sandbox, "build", "config", "media_flow.json");
       const gate = JSON.parse(fs.readFileSync(gatePath, "utf8"));
       const engineTreeSha256 = computeCurrentEngineTreeHash(sandbox).hash;
@@ -177,7 +217,7 @@ if (process.argv.includes("--w190-w186-fixture-runner")) {
         evidenceSha256: hashCanonical({engineTreeSha256, identityProof, metadataRightsOutputSha256: H("c")})};
       fs.writeFileSync(gatePath, `${JSON.stringify(gate, null, 2)}\n`);
       const child = spawnSync(process.execPath, [path.join(sandbox, "engine", "tests", path.basename(fileURLToPath(import.meta.url))), "--w190-w186-fixture-runner"], {
-        cwd: sandbox, encoding: "utf8", windowsHide: true, maxBuffer: 4 * 1024 * 1024,
+        cwd: sandbox, encoding: "utf8", shell: false, windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024,
       });
       assert.equal(child.status, 0, `isolated W186 S13-S18 fixture failed:\n${child.stderr}\n${child.stdout}`);
       const proof = JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));

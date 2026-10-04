@@ -6,8 +6,46 @@ import {searchProvider} from "../../build/tools/lib/provider_clients.mjs";
 import {formatProviderNativeQuery} from "../../build/tools/lib/sourcing_query_planner.mjs";
 import {searchPolyHaven} from "../../build/tools/lib/model3d_adapters.mjs";
 import {sourceQueryDescriptor} from "../../build/tools/lib/source_query_contract.mjs";
+import {makeTestTempDir, removeTempDirSafe} from "../../build/tools/lib/test_temp.mjs";
 
 const fixture = name => JSON.parse(fs.readFileSync(new URL(`./fixtures/provider-responses/${name}`, import.meta.url), "utf8"));
+
+async function withQualifiedFixtureContract(providerId, run, {ineligible = false} = {}) {
+  const root = makeTestTempDir(`w253a-${providerId}-`);
+  const previousCwd = process.cwd();
+  try {
+    fs.cpSync(new URL("../../build/config/", import.meta.url), `${root}/build/config`, {recursive: true});
+    const contractsPath = `${root}/build/config/provider_contracts.json`;
+    const contracts = JSON.parse(fs.readFileSync(contractsPath, "utf8"));
+    const contract = contracts.providers[providerId].contract;
+    if (providerId === "commons-agency") {
+      contract.response.allowedFields = [...new Set([
+        ...contract.response.allowedFields,
+        "commonsFilePageUrl", "fullResolutionRequired", "mediaResolutionSource", "resolutionStatus",
+        "fullResolutionResolved", "fullResolutionUrl", "resolutionWidth", "resolutionHeight", "previewOnly",
+        "reviewable", "finalMediaEligible", "licenseTemplate", "originatingAgency", "sourcePackage",
+        "rightsStatus", "rightsEvidence", "rightsStatement", "relevanceCoverage", "relevanceMatchedTermCount",
+        "relevanceMatchedTerms", "relevanceNormalizedMatches", "relevanceQueryTerms", "relevanceScore",
+        "relevanceTermCount", "relevanceWarning",
+      ])];
+    }
+    contract.routeState = ineligible ? "INELIGIBLE" : "QUALIFIED";
+    contract.ineligibleReasons = ineligible ? ["fixture remains ineligible"] : [];
+    contract.queryLimitApplies = true;
+    contract.documentedMaxQueryChars = ineligible ? null : contract.engineSafetyCap;
+    contract.effectiveMaxQueryChars = ineligible ? null : contract.engineSafetyCap;
+    contract.costPolicy = {billingClass: "free", incrementalCostUsd: 0, currency: "USD", evidenceRef: "https://fixture.invalid/free-api"};
+    contract.queryLimitEvidence = ineligible
+      ? {status: "unreviewed", evidenceRef: null, sourceSha256: null, reviewedAt: null, statement: null, unit: null}
+      : {status: "documented", evidenceRef: "https://fixture.invalid/query-limit", sourceSha256: "f".repeat(64), reviewedAt: "2026-10-01T00:00:00.000Z", statement: "Synthetic test-only documented limit", unit: "characters"};
+    fs.writeFileSync(contractsPath, `${JSON.stringify(contracts, null, 2)}\n`);
+    process.chdir(root);
+    return await run();
+  } finally {
+    process.chdir(previousCwd);
+    removeTempDirSafe(root);
+  }
+}
 
 test("DPLA filters on the exact top-level rights URI and resolves the explicit media master", async () => {
   const calls = [];
@@ -52,12 +90,12 @@ test("DPLA filters on the exact top-level rights URI and resolves the explicit m
   assert.equal(geometryBound.candidates[0].resolutionStatus, "pending");
 });
 
-test("Commons Agency searches the planned subject anchor instead of narrative filler", async () => {
+test("Commons Agency searches the planned subject anchor instead of narrative filler", {concurrency: false}, async () => {
   const calls = [];
   const query = "Ragtown Before Boulder City Rights cleared source identified Ragtown editorial image";
   const item = {mediaType: "image", queryContext: {subject: "Ragtown and Boulder City", namedEntities: ["Ragtown", "Boulder City"]}};
   const nativeQuery = formatProviderNativeQuery("commons-agency", query, item);
-  const result = await searchProvider("commons-agency", query, {
+  const result = await withQualifiedFixtureContract("commons-agency", () => searchProvider("commons-agency", "Ragtown", {
     env: {},
     item,
     nativeQuery,
@@ -66,11 +104,12 @@ test("Commons Agency searches the planned subject anchor instead of narrative fi
     requestJson: async url => {
       const parsed = new URL(url);
       calls.push(parsed);
+      if (parsed.searchParams.get("action") !== "query" || (parsed.searchParams.get("list") !== "search" && parsed.searchParams.get("prop") !== "imageinfo")) assert.fail(`unexpected Commons fixture request: ${parsed}`);
       return parsed.searchParams.get("list") === "search"
         ? fixture("w253a-commons-search.json")
         : fixture("w253a-commons-info.json");
     },
-  });
+  }));
 
   assert.equal(nativeQuery.params.srsearch, "Ragtown filetype:bitmap");
   assert.equal(calls.length, 2);
@@ -81,11 +120,11 @@ test("Commons Agency searches the planned subject anchor instead of narrative fi
   assert.equal(result.candidates[0].rightsStatus, "machine-recognized");
 });
 
-test("NASA parses the current top-level asset URL array without changing rights review", async () => {
+test("NASA parses the current top-level asset URL array without changing rights review", {concurrency: false}, async () => {
   const calls = [];
   const searchResponse = fixture("w253a-nasa-search.json");
   const assetResponse = fixture("w253a-nasa-assets.json");
-  const result = await searchProvider("nasa", "Lake Mead", {
+  const result = await withQualifiedFixtureContract("nasa", () => searchProvider("nasa", "Lake Mead", {
     env: {},
     limit: 2,
     mediaType: "image",
@@ -93,9 +132,10 @@ test("NASA parses the current top-level asset URL array without changing rights 
     requestJson: async url => {
       const parsed = new URL(url);
       calls.push(parsed);
+      if (parsed.pathname !== "/search" && !parsed.pathname.startsWith("/image/")) assert.fail(`unexpected NASA fixture request: ${parsed}`);
       return parsed.pathname === "/search" ? searchResponse : assetResponse;
     },
-  });
+  }));
 
   assert.equal(calls.length, 2);
   assert.equal(calls[0].pathname, "/search");
@@ -107,17 +147,28 @@ test("NASA parses the current top-level asset URL array without changing rights 
   assert.equal(result.candidates[0].rightsStatus, "review-required");
 });
 
-test("NASA does not treat a thumbnail as the original media derivative", async () => {
-  const result = await searchProvider("nasa", "Lake Mead", {
+test("NASA does not treat a thumbnail as the original media derivative", {concurrency: false}, async () => {
+  const result = await withQualifiedFixtureContract("nasa", () => searchProvider("nasa", "Lake Mead", {
     env: {},
     limit: 1,
     mediaType: "image",
     nativeQuery: {params: {q: "Lake Mead Keeps Dropping present day", media_type: "image"}},
-    requestJson: async url => new URL(url).pathname === "/search"
-      ? fixture("w253a-nasa-search.json")
-      : ["https://images-assets.nasa.gov/image/w253a-lake-mead/thumbnail.jpg"],
-  });
+    requestJson: async url => {
+      const parsed = new URL(url);
+      if (parsed.pathname === "/search") return fixture("w253a-nasa-search.json");
+      if (!parsed.pathname.startsWith("/image/")) assert.fail(`unexpected NASA fixture request: ${parsed}`);
+      return ["https://images-assets.nasa.gov/image/w253a-lake-mead/thumbnail.jpg"];
+    },
+  }));
   assert.equal(result.candidates.length, 0);
+});
+
+test("provider adapter rejects an ineligible fixture contract before any request", {concurrency: false}, async () => {
+  let calls = 0;
+  await assert.rejects(withQualifiedFixtureContract("nasa", () => searchProvider("nasa", "Lake Mead", {
+    env: {}, mediaType: "image", requestJson: async () => { calls += 1; return {}; },
+  }), {ineligible: true}), error => error.code === "CAPABILITY_UNAVAILABLE");
+  assert.equal(calls, 0);
 });
 
 test("Poly Haven uses documented semantic search and files endpoints with CC0 metadata", async () => {
