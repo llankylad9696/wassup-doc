@@ -1,0 +1,222 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W366.astra.md b/plan/orders/W270/SCHEMATICS/W366.astra.md
+new file mode 100644
+index 0000000..ef792e6
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W366.astra.md
+@@ -0,0 +1,216 @@
++# W366 — treatment qualification repair schematic
++
++Kind: implementation schematic for the next Luna lane; this diagnosis lane does not implement or render.
++Draft disposition: implement the changes below against the current tree; preserve unrelated changes.
++Diagnosed HEAD: `11a7952d31d5472ac176dc09677cddaba046aebe`.
++
++Files:
++build/treatments/map-common.mjs
++build/treatments/map-route.mjs
++build/treatments/map-choropleth.mjs
++build/treatments/object-3d.mjs
++build/treatments/callout.mjs
++build/treatments/diagram.mjs
++build/tools/render_treatment_fixture.mjs
++build/tools/test_w366_route_geometry.mjs
++build/tools/test_w366_scale_geometry.mjs
++build/tools/test_w366_callout_binding.mjs
++build/tools/test_w366_timeline_motion.mjs
++build/tools/test_w366_choropleth_binding.mjs
++
++Acceptance:
++node --test build/tools/test_w366_route_geometry.mjs
++node --test build/tools/test_w366_scale_geometry.mjs
++node --test build/tools/test_w366_callout_binding.mjs
++node --test build/tools/test_w366_timeline_motion.mjs
++node --test build/tools/test_w366_choropleth_binding.mjs
++
++## Evidence and limits
++
++Read-only evidence was inspected in the main checkout at `.tmp/w364-qualification-1f74a54419304941bf7fd8074337719b/wassupdoc-treatment-fixture-render/`: `summary.json`, generated composition, all five relevant contact sheets, and scale frames `a-0099.png` through `a-0101.png`. The summary binds engine commit `8bfdccac5d76c6647c105c9e107640b71e5b4b69`; the treatment sources and fixture runner have no diff between that commit and this lane HEAD.
++
++SHA-256 evidence:
++
++- summary.json: `644e3084f1d7b1909c8a3293602ed3333c4ec2851666037d6bfba079af6fc1ee`
++- contact-sheets/map-route.png: `478f9a33128f5c6020f3abfaffc6ce5e43dff5500c26dc795b8b77ff65a39490`
++- contact-sheets/object-3d.png: `49efdd781bf0ff766c02a3340e06272d760e8fa246d5067bc022997a11a77e6c`
++
++Do not misreport a review interpretation as a demonstrated renderer defect:
++
++- Route DOM evidence records City Bowl clearance `39.635567639796356` pixels at both 50% and 90%, with a 26-pixel stroke and all pair collisions clear. Check nine says labels are **placed along a normal**; it does not require rotating the glyphs. The current code already injects normal candidates but retains cardinal fallbacks and history-dependent placement. Harden that implementation below; do not invent evidence that the measured clearance was below sixteen.
++- The scale sheet does not show the reported bottom clipping. A read-only scan of orange pixels in the indicator area of the three original 1920x1080 frames yields bounds `[1036,464,1227,835]`, `[1095,494,1287,863]`, `[1114,496,1305,867]`. The last bottom is well above the title-safe bottom of 1026. Existing pure scale tests already assert proportional bars, clearance and safe bounds, but omit browser-to-local coordinate conversion and painted child extents. Fix those concrete gaps below. Do not move the scale to an arbitrary corner or change its physical ratio to satisfy a mistaken description.
++- Every callout alignment sample records `subjectPixels:0`. `makeCases()` supplies cyan `imageMedia(1)` whereas `isSubjectPixel()` accepts pink. The full-width line at the bottom of the arrow row is the source SVG's `M120 930H1800`, not a renderer arrow. The real arrow is the short leader from the label to the target. The underline does have an unnecessary eighteen-source-pixel gap.
++- Timeline `motionMad=0.281738683127572` falls below the unchanged `0.35` threshold. Only small event labels/markers change; the time axis has no progress treatment.
++- The **actual generated** choropleth expression was compiled offline with the installed `@maplibre/maplibre-gl-style-spec` `createExpression(..., latest.paint_fill['fill-color'])`. It returns `error`, `Expected number but found null instead.`, at `[1][1][1][10]`: the numeric `match` has a null fallback. MapLibre's nonthrowing `addLayer` error is currently missed. The low==high branch also returns a string although the runtime demands an array. The camera is a Cape Town street-scale view despite four country-level region parameters. The hardcoded red high stop does not match the resolved legend/fixture high colour contract. World geometry loads in a detached promise whose rejection is swallowed.
++
++Preserve the historical FAIL verdicts. This schematic is not qualification evidence. Passing offline acceptance must be followed by one fresh full GPU qualification and independent S27 review.
++
++## 1. Route placement: one deterministic normal-based geometry function
++
++In `map-common.mjs`, export a self-contained pure function `layoutRouteLabels({line, labels, width, height, reservedRects = [], strokeWidth = 26, clearance = 64})`. Each label input is `{index, anchorIndex, width, height, kind}`; indices are unique, dimensions finite and positive, and anchorIndex selects a real vertex in the projected full route. Return an array of `{index, rect, anchor, normal, leaderEnd, placementKey, clearance}`. Put all distance/intersection helpers inside this function so its exact source can be serialized into the runtime; no second browser copy of the maths.
++
++Implementation requirements:
++
++1. Validate finite positive viewport, finite line coordinates, at least two distinct points, indices and dimensions. Throw a typed-prefix `MAP_ROUTE_LABEL_LAYOUT_UNSAFE` error for invalid or unsatisfiable input; never omit a label.
++2. Use the first/last segment at endpoints and the vector from previous to next distinct vertex at an interior vertex as the local tangent. If the latter cancels at a reversal, use the outgoing nonzero segment. Normalize its perpendicular `n=(-dy,dx)/length`.
++3. Keep label text upright. Candidate **centres** lie exactly at `anchor + sign*n*distance`. Enumerate sign `+1,-1` deterministically at each distance. The starting distance is `abs(nx)*labelWidth/2 + abs(ny)*labelHeight/2 + strokeWidth/2 + clearance`. Increase it by 24 pixels, up to `2*hypot(width,height)`. No cardinal fallback and no reuse of a prior DOM placement key.
++4. Retain the real full-polyline-to-rectangle distance algorithm, including crossings, collinear segments and degenerate segments; require distance minus half stroke >=64 pixels for the default renderer. Keep an additional eight-pixel label-to-label and reserved-rectangle gap. Require each complete rectangle within a 24-pixel viewport inset. Do not reduce the externally enforced sixteen-pixel floor or the 26-pixel stroke.
++5. The leader runs from the route vertex along this same normal to the first intersection with the selected rectangle. Calculate that rectangle intersection, rather than clamping the vertex independently onto x/y edges (which makes a non-normal leader). Return both endpoints. Candidate selection remains deterministic when seeking in arbitrary order.
++
++In `map-route.mjs`:
++
++- Delete `addNormalRouteLabelCandidates()` and the source-string replacement mechanism.
++- Attach `data-route-vertex-index` to each waypoint: zero for start, `row.index` for an intermediate waypoint, `coordinates.length-1` for end. Keep `data-index` as the unique label/leader identity.
++- Call `mapRuntimeTimeline()` directly. Replace waypoint scale entrance with opacity-only entrance; physical measured rectangles must not be scaled independently of leader geometry.
++
++In `mapRuntimeTimeline()` in `map-common.mjs`, install `layoutRouteLabels.toString()` once in the map scope. Replace `__wdPlaceRouteLabels`' duplicate candidate/distance code with a call to it using measured `offsetWidth/offsetHeight`, projected full-route vertices and title/attribution rectangles converted into root-local coordinates. Apply rect positions and returned leader endpoints together on every route seek **after** camera projection. Retain `routeScreenLine`, `routeStrokeWidthPx`, and placement diagnostics. Measure after `document.fonts.ready` when available, without adding a network request. Use opacity only on waypoint labels, not transform scale. Update the local clearance constant/comment to 64; the QA requirement remains 16.
++
++`test_w366_route_geometry.mjs`: import the actual helper, not a copied algorithm. Cover the recorded full route `[[743.6483655222588,602.9458290309634],[927.6715948481618,554.9800645678683],[1176.3516344777413,477.1315944238945]]` with start/City Bowl/end sizes `[346.390625,79.828125]`, `[263.671875,79.828125]`, `[287.75,79.828125]`, plus title and attribution reservations. Independently assert all rects in frame, >=64 full-stroke clearance, no pair/reservation overlap, centre displacement perpendicular to tangent, and leader endpoint on the box edge. Repeat identical geometry after unrelated seek inputs and deep-compare results. Add steep, bent, reversal and off-frame/impossible cases. Verify rendered markup preserves waypoint vertex binding and runtime uses the exported helper; no regex-only substitute for the geometric assertions.
++
++## 2. Object scale: local coordinates and explicit painted bounds
++
++In `object-3d.mjs`, retain camera motion, source rights, ratio semantics and the model-base baseline. Export `projectStageBoundsToRoot({projectedBounds, canvasWidth, canvasHeight, stageRect, rootRect, rootWidth, rootHeight})` as a self-contained pure helper. Input projectedBounds is in canvas pixels. Validate finite positive dimensions. Convert CSS client positions to root layout pixels using `rootWidth/rootRect.width` and `rootHeight/rootRect.height`; map each projected x/y through stageRect before subtracting rootRect origin and applying those factors. This fixes the current mixing of client pixels with layout pixels under a scaled ancestor. Inline this exact helper into `sceneScript()` and use it in `updateScaleIndicator()`.
++
++`computeScaleLayout()` changes:
++
++- Reject inverted/empty projected bounds as well as non-finite inputs.
++- Reserve the two-pixel bar shadow in both axes: layout must fit within the five-percent title-safe inset plus two pixels, and use horizontal clearance `48.02*width/1920 + 2` from the model. Preserve `baselineY=projectedBounds.bottom`; return null when that baseline is unsafe, rather than clamping it away from the model.
++- Effective widget width is `max(measured label width, 88)` (two 32-pixel bars, twelve-pixel inter-bar gap, six-pixel side padding). Retain proportional bar heights and the existing maximum `.28*height` bar height. Return `labelGap`, `barsTop=labelHeight+labelGap` and complete bounds in addition to existing fields. Include the shadow in safety tests.
++
++In `render()` CSS and `updateScaleIndicator()`, replace the zero-height flex bar container with an explicit bar area. Assign bar-area top=`layout.barsTop`, bottom=0; use absolute bottom-aligned children at left=6px and left=50px with the computed heights and width=32px. Keep labels at indicator top. Set the bars' heights explicitly, without flex sizing. Remove the path that sets `indicator.hidden=true` and returns success. An impossible layout must set `MODEL3D_SCALE_LAYOUT_UNSAFE` and throw, rejecting the seek/readiness promise; it cannot yield a successful frame without its scale. A valid layout must clear an earlier error and restore visibility. Avoid measuring a `display:none` label subtree.
++
++`test_w366_scale_geometry.mjs`: use Three.js CPU projection of a rotating object at p=0,.1,.5,.9,1, including a nonzero root offset and ancestor scale factors .25,1,1.5. Feed the real conversion helper and layout function; independently compute union bounds of both labels, bars and two-pixel paint outset. Require all four edges inside the five-percent rectangle, >=48 design pixels horizontal model clearance, exact model baseline, and ratio 2/1.8 within 1e-9. Test long labels, reference taller than object, invalid/inverted bounds and an impossible fit. Test emitted runtime wiring and explicit bar-area sizing. Do not call `test_object_3d.mjs` in lane acceptance: it can launch a browser/contact-sheet render.
++
++## 3. Callouts: source-space binding and an honest fixture
++
++In `callout.mjs`, export `projectCalloutTarget(target, {sourceWidth, sourceHeight, width, height})`. Normalize source coordinates, then apply the same centred `object-fit:cover` transform used by the image: `s=max(width/sourceWidth,height/sourceHeight)`, offsets `(width-sourceWidth*s)/2`, `(height-sourceHeight*s)/2`. Transform both target corners. Fail closed on invalid dimensions or a target wholly/partly outside the visible image; do not silently attach a label to another region. In `render()`, use numeric `media.width/height` when supplied, canvas dimensions otherwise, and feed this mapped target to cameraPose, shapes and annotation labels. Source geometry, overlay and camera must share one coordinate space.
++
++In `shapeMarkup()`, put the underline stroke centre at `target.y+target.h`; the round stroke touches the target boundary instead of being eighteen pixels away. Keep its x endpoints on the target's x bounds. In `defsMarkup()`, use `refX=12` for the `M0,0 L12,6 L0,12 Z` marker so the painted tip coincides with the supplied target endpoint. Keep arrow endpoint on the target boundary. Preserve label translations; make target entrance opacity-only rather than scaling the annotation independently from its subject. Do not recolour actual media, alter the pixel detector, remove source-fit coverage checks or inject diagnostic pixels into real output.
++
++In `render_treatment_fixture.mjs`, make a **separate callout-only synthetic source**, leaving the four shared synthetic images untouched:
++
++- Export pure `calloutFixtureSpec()` returning `{width:1920,height:1080,subject:{cx:680,cy:500,r:170,strokeWidth:24,fill:'#FF3B81'},target:{x:498/1920,y:318/1080,w:364/1920,h:364/1080}}`. The bound includes the actual white circle stroke.
++- Export pure `calloutFixtureSvg()` that uses that spec, the existing grid background and source green edge border, with a source caption outside the subject. Omit the unrelated bottom decorative rule. Generate its PNG in SOURCE_DIR through the existing sharp path and store it as `images.callout`, including real hash and dimensions. `makeCases()` uses only this asset and the spec target for all five callout variants.
++- This is a correction to mismatched synthetic stimulus, not permission to lower the checks. Keep `RGB`, `isSubjectPixel`, `overlayAlignment`, its twelve-overlay-pixel minimum, `sourceBorderMetric`, sample selection and all review checks byte-for-byte unchanged. No unrelated fixture or expectation edits. Source hashes and the manifest naturally change on the next real build.
++
++`test_w366_callout_binding.mjs`: assert the spec's pink fill exactly matches the existing detector's intended subject colour, target bounds exactly enclose the circle plus white stroke, and source SVG has no bottom rule. Inspect all five real renderer fragments with that spec and verify shared camera ancestry and source/overlay bounds. Exercise portrait and landscape cover transforms with independently computed expected corners; require invalid/offscreen targets to throw. Verify underline touches the target bottom and painted arrow tip equals its boundary point. Evaluate representative camera transforms for all variants to prove subject and overlay remain bound during the move. Tests use pure SVG strings/geometry, not screenshot generation.
++
++## 4. Timeline: a visible time progression
++
++In `diagram.mjs` `renderTimeline()`, add a rounded filled progress rail immediately after the static axis and before tick/event markup: id `${id}-timeline-progress`, x=x0, y=`y-8`, height=16, width=0, rx=8, fill=`colors.accent2`. Return `progress:{name:'timeline-progress',attribute:'width',to:x1-x0}` along with the existing scene fields. Reuse `timelineFor()`'s existing seekable `attr.width` progression over `.96*duration`; do not pan the whole timeline, add unrelated motion, change event data, speed up a render, or lower motionMad.
++
++`test_w366_timeline_motion.mjs`: render the existing two-event case and execute the generated timeline through an in-memory recording GSAP-compatible stub. Assert the rail tween targets the emitted rail, starts at width zero and reaches x1-x0 with finite positive duration <= beat duration; mathematically sample its actual specified easing at .1,.5,.9 and assert strictly increasing widths and no excursion beyond the axis. Include single-event and short-duration cases, and check all event year-to-x bindings and labels remain unchanged. This is an offline timeline/geometry test, not a rendered pixel claim.
++
++## 5. Choropleth: valid value colours, complete initialization and suitable framing
++
++In `map-choropleth.mjs`, export `regionColorForValue(value,low,high,theme)` and `regionFillExpression(params,theme,low,high)`; retain the latter's existing arguments to minimize churn.
++
++- Derive three opaque colour stops from resolved theme: `theme.land`, `theme.accent`, `theme.accent2`. Use linear sRGB interpolation with rounded 8-bit channels between low/mid/high; the constant-domain colour is `theme.accent`. Parse the colour tokens with the installed style-spec colour utility (or a local pure parser supporting the same resolved hex/rgb tokens), and fail explicitly for unsupported input rather than manufacturing black. The fixture stops resolve to `#314353`, `#FFC53D`, `#FF9A5C`; other channel palettes remain authoritative.
++- Build a direct typed colour `match`: `['match',['downcase',['to-string',['coalesce',['get',params.regionIdProperty],['id'],'']]], normalizedId, cssColor, ..., 'rgba(0,0,0,0)']`. Precompute row colours with the shared helper. Always return an expression array, including constant-domain cases. No numeric/null output mixing, `to-number(null)` sentinel, or unbound fallback fill. Validate duplicate IDs after trimming AND lowercasing, matching expression semantics.
++- Legend swatches use the identical helper's computed CSS colour, replacing the separate hardcoded colour-mix formula. Finite values and source/id binding remain enforced. Unknown regions stay transparent, exposing the real neutral basemap.
++
++In `map-common.mjs` `mapRuntimeTimeline()`:
++
++- Load/await the optional declared world GeoJSON before declaring map runtime readiness and before adding the thematic layer. Do not catch-and-ignore a declared world's failure. Add its GeoJSON with `buffer:512,tolerance:0`; preserve the intended order: world base below water/roads and choropleth fill, with choropleth above base/water and below roads/symbols. Resolve the actual insertion layer ID from the loaded style; never test for map-land and blindly assume map-water exists.
++- Keep the choropleth buffered unsimplified source and opaque fill/outline. After `addSource`/`addLayer`, require the actual source and layer to exist. Capture initialization errors so MapLibre's nonthrowing rejected-layer event rejects map readiness/seek instead of returning a green frame. Validate that every requested normalized region ID resolves to a Polygon/MultiPolygon feature with nonempty geometry; throw on unmatched rows or malformed geometry. Do not filter missing rows and report success.
++- Await source settling through the existing seek waitUntil path before copying the WebGL canvas. Include awaited world readiness in that path. Do not put unresolved map initialization into the global build-ready mechanism if that would deadlock hidden map scenes; keep map initialization lazy/seek-awaited. Retain real-RAF lease handling, local-only fetch restrictions, and the existing GPU snapshot copy.
++
++In `render_treatment_fixture.mjs` `makeCases()`, correct **only** the country-level choropleth camera: wide `{center:[25,-27],zoom:4.9,bearing:0,pitch:0}`, target `{center:[25,-27],zoom:5.0,bearing:0,pitch:0}`. Keep all four countries/values, original geodata, source attribution, extract bounds and zoom bounds. This shows multiple country fills, neutral neighbouring countries, ocean and the local Cape Town roads; the extract-boundary sample remains in frame. Do not move the locator/route cameras or change seam probes. Export a pure `choroplethFixtureCameras()` and use it in makeCases so the offline geometry test can verify the real parameters. Frame selection is data-appropriate repair, not a changed pass criterion.
++
++`test_w366_choropleth_binding.mjs`:
++
++1. Compile the real returned expression with the installed style-spec `createExpression` and `latest.paint_fill['fill-color']`, require success, and evaluate it on actual fixture features. Assert all four matching IDs produce distinct opaque colours, unknown IDs are transparent, high/low/constant domains match legend swatches, and case-folded duplicates are rejected. No homemade expression evaluator.
++2. Use actual Natural Earth fixture polygons and the actual camera helper to project region extents and the Cape Town extract east-edge sample at latitude -33.78. Assert region visibility, a neutral neighbouring country in the map, and the sample within the frame. Confirm identical ZAF assignment on both sides of the extract at the pixel sample footprint (including the averaging radius), not just at identical longitudes. Preserve the existing geodata files/hashes.
++3. Execute emitted map initialization with a mocked local fetch/MapLibre object and deferred world response. Assert world source/layer exists before thematic readiness, thematic fill is above the base and below roads, and seek copy cannot complete before world/source readiness. Reject a bad world fetch, unmatched region, missing layer after addLayer, and map error. Exercise a style with no map-water layer to verify safe insertion. No network, browser, subprocess, asset download or renderer.
++
++## Scope and verification rules
++
++All five new tests are direct `node:test` files and are not added to package scripts or config; no tier/config edits are needed. Use existing fixture episode helpers if an episode identity is needed. Pure renderer imports and CPU Three.js/style-spec maths are permitted. Do not invoke the legacy object test's browser branch or either render fixture suite in lane acceptance.
++
++`build/gen.mjs`, the treatment dispatch/staging path and related renderer modules were inspected. None needs a change: the fixture builds renderer fragments directly, and the defects described here belong to renderer geometry, map initialization or synthetic input binding. Do not widen into gen, profiles, validators, summaries, verdicts, routing, capability publication, dependency upgrades or protected gate pins. All HyperFrames render invocations remain through the existing wrapper with `--gpu`.
++
++## Director-only one-time qualification sequence (not lane acceptance)
++
++The old `.tmp/w364_qualify.ps1` promoted native stderr into `NativeCommandError` under Windows PowerShell 5.1 `$ErrorActionPreference='Stop'`. Run the following in **Git Bash**, from the integrated engine checkout after the director has reviewed/committed the fixes and frozen concurrent source edits. This diagnosis lane does not execute it. The two main-suite renders are intentional determinism evidence; do not repeat either suite on a failed verdict. Both existing wrappers retain `--gpu`.
++
++```bash
++set -euo pipefail
++cd '/c/Users/munya/Desktop/TQP hyper/Wassup Doc'
++git status --short
++test -z "$(git status --porcelain)" || { echo 'Freeze a clean reviewed engine tree first' >&2; exit 1; }
++qual_head="$(git rev-parse HEAD)"
++node --test build/tools/test_w366_route_geometry.mjs
++node --test build/tools/test_w366_scale_geometry.mjs
++node --test build/tools/test_w366_callout_binding.mjs
++node --test build/tools/test_w366_timeline_motion.mjs
++node --test build/tools/test_w366_choropleth_binding.mjs
++node --test build/tools/test_designed_scene_qualification.mjs
++
++# Preserve the existing free-review and transmission-authority preflight.
++node --input-type=module <<'NODE'
++import fs from 'node:fs';
++import assert from 'node:assert/strict';
++import {standingMediaReviewAuthority} from './build/tools/lib/build_delegation.mjs';
++const routing=JSON.parse(fs.readFileSync('build/config/llm_routing.json'));
++const caps=JSON.parse(fs.readFileSync('build/config/provider_capabilities.json'));
++const spec=routing.tasks['semantic-frame-review'];
++const models=[spec.model,...spec.fallbackModels];
++assert.equal(spec.provider,'gemini'); assert.equal(spec.mayAccept,false);
++assert.equal(spec.maxTokens,4000); assert.equal(spec.allowModelFallback,true);
++assert.deepEqual(models,['gemma-4-26b-a4b-it','gemma-4-31b-it','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
++for(const id of models) {
++  const c=caps.models.gemini[id];
++  assert.equal(c.usable,true); assert.equal(c.pricingKnown,true);
++  for(const key of ['inputCacheMiss','inputCacheHit','output']) assert.equal(c.pricing[key],0);
++}
++assert.ok(standingMediaReviewAuthority(process.cwd(),{provider:'gemini',purpose:'semantic-frame-review'}));
++const registry=JSON.parse(fs.readFileSync('build/config/treatment_registry.json'));
++const designed=registry.treatments.find(t=>t.id==='designed-scene');
++assert.equal(designed.renderer.kind,'subcomposition');
++assert.equal(designed.renderer.module,'build/treatments/designed-scene.mjs');
++NODE
++
++# A subshell restores the caller's TMP/TEMP/TMPDIR even on failure.
++(
++  qual_run="$(mktemp -d "$PWD/.tmp/w366-qualification-XXXXXXXX")"
++  export TMP="$(cygpath -w "$qual_run")" TEMP="$(cygpath -w "$qual_run")"
++  export TMPDIR="$qual_run"
++  printf 'Qualification directory: %s\n' "$qual_run"
++  node build/tools/render_treatment_fixture.mjs --doctor >"$qual_run/doctor.log" 2>&1
++  module_rc=0
++  node build/tools/render_treatment_fixture.mjs >"$qual_run/module.log" 2>&1 || module_rc=$?
++  treatment_summary="$qual_run/wassupdoc-treatment-fixture-render/summary.json"
++  test -s "$treatment_summary" || { echo 'Missing main summary; inspect module.log, do not retry' >&2; exit 1; }
++  node --input-type=module - "$treatment_summary" <<'NODE'
++import fs from 'node:fs'; import assert from 'node:assert/strict';
++const s=JSON.parse(fs.readFileSync(process.argv[2]));
++assert.equal(s.schemaVersion,5); assert.equal(s.pixelOnly,false); assert.equal(s.fast,false);
++assert.ok(Array.isArray(s.results)&&s.results.length===s.beatCount);
++assert.ok(Array.isArray(s.failures));
++console.log(JSON.stringify(s.failures,null,2));
++NODE
++  catalog_rc=0
++  node build/tools/render_catalog_adopted_fixture.mjs >"$qual_run/catalog.log" 2>&1 || catalog_rc=$?
++  shopt -s nullglob
++  catalog_files=("$qual_run"/w69-catalog-fixture-*/catalog-adopted-fixture-summary.json)
++  test "${#catalog_files[@]}" -eq 1 || { echo 'Expected one catalog summary; inspect catalog.log, do not retry' >&2; exit 1; }
++  catalog_summary="${catalog_files[0]}"
++  node --input-type=module - "$catalog_summary" <<'NODE'
++import fs from 'node:fs'; import assert from 'node:assert/strict';
++const s=JSON.parse(fs.readFileSync(process.argv[2]));
++assert.equal(s.pixelsPassed,true); assert.equal(s.itemCount,46);
++assert.equal(s.s27.rows.length,46); assert.ok(['passed','failed'].includes(s.s27.status));
++console.log(JSON.stringify(s.s27.rows.filter(r=>r.verdict!=='PASS'),null,2));
++NODE
++  printf 'Fixture exits: module=%s catalog=%s\n' "$module_rc" "$catalog_rc"
++  test "$(git rev-parse HEAD)" = "$qual_head"
++  test -z "$(git status --porcelain)" || { echo 'Source changed during qualification; stop' >&2; exit 1; }
++  # Existing local qualification publisher validates current identities and records FAIL as BLOCKED.
++  # It does not upload media, publish to a platform, or turn an aggregate exit 1 into PASS.
++  node build/tools/publish_treatment_qualification.mjs --treatment-summary "$treatment_summary" --catalog-summary "$catalog_summary"
++)
++```
++
++The publisher command is the existing director-owned local evidence route from the old script, not permission for Luna to run it. If any required treatment still fails, retain its typed reason and fresh artifacts and stop for diagnosis; never edit a verdict, rerender blindly, or widen review checks. Offline passing geometry cannot guarantee a semantic reviewer will accept the new contact sheet.
++
++W366-SCHEMATIC-COMPLETE: yes
