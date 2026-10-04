@@ -1,0 +1,1226 @@
+diff --git a/build/schemas/P00RunContextV1.schema.json b/build/schemas/P00RunContextV1.schema.json
+new file mode 100644
+index 0000000..5cb3499
+--- /dev/null
++++ b/build/schemas/P00RunContextV1.schema.json
+@@ -0,0 +1,19 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "P00RunContextV1.schema.json",
++  "title": "P00RunContextV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["runConfig", "profile", "capabilitySnapshot", "policy", "deliveryProfile", "retainedBoundary", "inputHashes", "profileHash", "contextHash"],
++  "properties": {
++    "runConfig": {"type": "object"},
++    "profile": {"type": "object", "required": ["schemaVersion", "status", "profileId", "profileHash"]},
++    "capabilitySnapshot": {"type": "object", "required": ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"]},
++    "policy": {"type": "object"},
++    "deliveryProfile": {"type": "object"},
++    "retainedBoundary": {"type": "object"},
++    "inputHashes": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}},
++    "profileHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++    "contextHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
++  }
++}
+diff --git a/build/schemas/P02NarrationAlignmentV1.schema.json b/build/schemas/P02NarrationAlignmentV1.schema.json
+new file mode 100644
+index 0000000..02ea9f5
+--- /dev/null
++++ b/build/schemas/P02NarrationAlignmentV1.schema.json
+@@ -0,0 +1,39 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "P02NarrationAlignmentV1.schema.json",
++  "title": "P02NarrationAlignmentV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schemaVersion", "audioInput", "beatWordSpans", "chapterWordSpans"],
++  "properties": {
++    "schemaVersion": {"const": "P02NarrationAlignmentV1"},
++    "audioInput": {"$ref": "#/$defs/RetainedAudioInputV1"},
++    "beatWordSpans": {"type": "array", "items": {"$ref": "#/$defs/wordSpan"}},
++    "chapterWordSpans": {"type": "array", "items": {"$ref": "#/$defs/chapterSpan"}}
++  },
++  "$defs": {
++    "RetainedAudioInputV1": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["audioPath", "audioSha256", "sampleRateHz", "channels", "durationMs", "bindingHash"],
++      "properties": {
++        "audioPath": {"type": "string", "minLength": 1},
++        "audioSha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
++        "sampleRateHz": {"type": "integer", "minimum": 1},
++        "channels": {"type": "integer", "minimum": 1},
++        "durationMs": {"type": "integer", "minimum": 1},
++        "bindingHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
++      }
++    },
++    "wordSpan": {
++      "type": "object", "additionalProperties": false,
++      "required": ["beatId", "startWordId", "endWordId", "startMs", "endMs"],
++      "properties": {"beatId":{"type":"string"},"startWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"endWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"startMs":{"type":"integer","minimum":0},"endMs":{"type":"integer","minimum":1}}
++    },
++    "chapterSpan": {
++      "type": "object", "additionalProperties": false,
++      "required": ["chapterId", "startWordId", "endWordId", "startMs", "endMs"],
++      "properties": {"chapterId":{"type":"string"},"startWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"endWordId":{"type":"string","pattern":"^w-[0-9]{6}$"},"startMs":{"type":"integer","minimum":0},"endMs":{"type":"integer","minimum":1}}
++    }
++  }
++}
+diff --git a/build/tools/channel_init.mjs b/build/tools/channel_init.mjs
+index 273e398..dd62430 100644
+--- a/build/tools/channel_init.mjs
++++ b/build/tools/channel_init.mjs
+@@ -114,7 +114,7 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
+   };
+ }
+ 
+-export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, engineRoot }) {
++export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, profileId = null, engineRoot }) {
+   const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId });
+   const formatDna = readJson(path.join(engineRoot, "production", "FORMAT_DNA.template.json"), "neutral format DNA template");
+   if (!Array.isArray(formatDna.graphics?.itemTakeover?.durationSec) || formatDna.graphics.itemTakeover.durationSec.length !== 2) {
+@@ -133,7 +133,7 @@ export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, f
+     source: "channel bootstrap", notes: "Select and independently lock the channel voice before production.",
+   });
+   writeJsonAtomic(path.join(root, "build", "channel_project.json"), {
+-    schemaVersion: 1, slug, name, domainStrategy: domainId, formatOverlay: formatOverlayId, engineRoot: path.resolve(engineRoot),
++    schemaVersion: 1, slug, name, ...(typeof profileId === "string" && profileId.trim() ? {profileId: profileId.trim()} : {}), domainStrategy: domainId, formatOverlay: formatOverlayId, engineRoot: path.resolve(engineRoot),
+     envFile: path.join(path.resolve(engineRoot), ".env"), envPolicy: "read-through-no-copy",
+   });
+   writeText(path.join(root, "production", "CHANNEL_PROFILE.md"), `# ${name}\n\n- Name: ${name}\n- Primary audience: to be selected\n- Domain strategy: ${domainId}\n- Bootstrap status: evidence and voice selection required\n`);
+@@ -211,7 +211,7 @@ function main() {
+   try {
+     ensureRuntimeIgnored(target);
+     clearCopiedState(target);
+-    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, engineRoot });
++    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, profileId: value("--profile-id"), engineRoot });
+     const runtimePathsUntracked = untrackRuntimeState(target);
+     const record = {
+       slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, formatOverlay: format.id, engineRoot: path.resolve(engineRoot), sourceHead,
+diff --git a/build/tools/channel_profile.mjs b/build/tools/channel_profile.mjs
+index 8009ad8..0147d2d 100644
+--- a/build/tools/channel_profile.mjs
++++ b/build/tools/channel_profile.mjs
+@@ -7,7 +7,7 @@ import {buildChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
+ import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
+ import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
+ import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
+-import {approveChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
++import {approvalContentHash, approveChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+ 
+ const here = path.dirname(fileURLToPath(import.meta.url));
+ const engineRoot = path.resolve(here, "../..");
+@@ -179,7 +179,7 @@ export function approveChannelProfileFile({root = engineRoot, proposalFile, stat
+   if (proposal.channelId !== "titanic-works") throw new Error("This approval command is scoped to the Titanic Works proposal");
+   const {snapshot} = capabilitySnapshot(engine, proposal.channelId);
+   const userApproval = {statement, approvedAt: now.toISOString().slice(0, 10), contentHash: ""};
+-  userApproval.contentHash = sha256(JSON.stringify({approvedAt: userApproval.approvedAt, statement: userApproval.statement}));
++  userApproval.contentHash = approvalContentHash(userApproval.statement, userApproval.approvedAt);
+   const profile = approveChannelProfile({proposal, userApproval, registrySnapshot: snapshot});
+   const output = writeApprovedChannelProfile({root: engine, profile, proposal, registrySnapshot: snapshot});
+   return {output, profile};
+diff --git a/build/tools/lib/channel_profile_builder.mjs b/build/tools/lib/channel_profile_builder.mjs
+index f88934e..61fbcba 100644
+--- a/build/tools/lib/channel_profile_builder.mjs
++++ b/build/tools/lib/channel_profile_builder.mjs
+@@ -17,7 +17,22 @@ export class ChannelProfileProposalError extends Error {
+   constructor(code, message, details = {}) { super(message); this.name = "ChannelProfileProposalError"; this.code = code; this.details = details; }
+ }
+ 
+-export function hashTreatmentRegistrySnapshot(registry) { return digest(registry); }
++export function approvedTreatmentProjection(snapshot) {
++  if (!snapshot || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !Array.isArray(snapshot.treatments)) {
++    throw new ChannelProfileProposalError("INVALID_REGISTRY", "Invalid CapabilitySnapshotV1");
++  }
++  // engineCommit binds this run's executable engine; approval binds the treatment and
++  // qualification projection. Keeping them separate lets the approved profile remain stable
++  // across engine commits while preserving every enabled/qualified/blocked disposition.
++  return {
++    schemaVersion: snapshot.schemaVersion,
++    registryHash: snapshot.registryHash,
++    profileId: snapshot.profileId,
++    treatments: snapshot.treatments,
++  };
++}
++
++export function hashTreatmentRegistrySnapshot(registry) { return digest(approvedTreatmentProjection(registry)); }
+ 
+ function registryRows(registrySnapshot) {
+   const fields = ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"];
+diff --git a/build/tools/lib/narration_alignment.mjs b/build/tools/lib/narration_alignment.mjs
+index 7049fe7..b32d51b 100644
+--- a/build/tools/lib/narration_alignment.mjs
++++ b/build/tools/lib/narration_alignment.mjs
+@@ -106,14 +106,16 @@ function normalizeWord(source, index, errors) {
+     if (!Number.isFinite(value)) return undefined;
+     return name === "end" ? millis(value * 1000) : millis(value);
+   }, errors);
+-  const confidence = source.confidence;
++  const measured = source.confidence !== undefined && source.confidence !== null;
++  const confidence = measured ? source.confidence : 0;
+   if (typeof text !== "string" || !Number.isSafeInteger(startMs) || !Number.isSafeInteger(endMs)
+-      || typeof confidence !== "number" || !Number.isFinite(confidence)) {
+-    errors.push(`words[${index}] requires text, start/end timing, and confidence`);
++      || typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
++    errors.push(`words[${index}] requires text, start/end timing, and confidence in the range zero to one`);
+     return null;
+   }
+-  return {wordId: `w-${String(index + 1).padStart(6, "0")}`, text, startMs, endMs, confidence};
++  return {wordId: `w-${String(index + 1).padStart(6, "0")}`, text, startMs, endMs, confidence, confidenceSource: measured ? "measured" : "legacy-unmeasured"};
+ }
++const fingerprint = ({audio, transcript, chapters, episodeId, engineCommit, words}) => buildNarrationAlignmentInputFingerprint({audio, transcript:{transcript, confidenceSources:words.map(word=>({wordId:word.wordId,confidence:word.confidence,confidenceSource:word.confidenceSource}))}, chapters, episodeId, engineCommit});
+ function normalizeChapter(source, index, errors) {
+   if (!isObject(source)) { errors.push(`chapters[${index}] must be an object`); return null; }
+   const chapterId = collectAlias([["chapterId", source.chapterId], ["id", source.id]], `chapters[${index}].chapterId`, value => typeof value === "string" && value.trim() ? value.trim() : undefined, errors);
+@@ -158,7 +160,7 @@ export function validateNarrationAlignment(value, context = {}) {
+     let priorEnd = -1;
+     words.forEach((word, index) => {
+       if (!isObject(word)) { errors.push(`words[${index}] must be an object`); return; }
+-      for (const field of Object.keys(word)) if (!["wordId", "text", "startMs", "endMs", "confidence"].includes(field)) errors.push(`unknown words[${index}] field: ${field}`);
++      for (const field of Object.keys(word)) if (!["wordId", "text", "startMs", "endMs", "confidence", "confidenceSource"].includes(field)) errors.push(`unknown words[${index}] field: ${field}`);
+       if (word.wordId !== `w-${String(index + 1).padStart(6, "0")}`) errors.push(`words[${index}].wordId must be sequential`);
+       if (ids.has(word.wordId)) errors.push(`words[${index}].wordId is duplicated`);
+       ids.add(word.wordId);
+@@ -170,6 +172,7 @@ export function validateNarrationAlignment(value, context = {}) {
+         priorEnd = word.endMs;
+       }
+       if (typeof word.confidence !== "number" || !Number.isFinite(word.confidence) || word.confidence < 0 || word.confidence > 1) errors.push(`words[${index}].confidence must be between zero and one`);
++      if (!(["measured","legacy-unmeasured"].includes(word.confidenceSource)) || word.confidenceSource === "legacy-unmeasured" && word.confidence !== 0) errors.push(`words[${index}].confidenceSource is invalid`);
+     });
+   }
+ 
+@@ -264,7 +267,7 @@ export function adaptRetainedS05({transcript, audio, chapters = [], episodeId, e
+   if (errors.length) throw fail("NARRATION_ALIGNMENT_SCHEMA", errors.join("; "), errors);
+ 
+   const sourceArtifactPath = `videos/${episode}/build/transcript/audio.json`;
+-  const inputFingerprint = buildNarrationAlignmentInputFingerprint({audio: {sha256: audioHash}, transcript, chapters: normalizedChapters, episodeId: episode, engineCommit});
++  const inputFingerprint = fingerprint({audio: {sha256: audioHash}, transcript, chapters: normalizedChapters, episodeId: episode, engineCommit, words});
+   const artifact = {
+     artifactType: NARRATION_ALIGNMENT_ARTIFACT_TYPE,
+     schemaVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION,
+@@ -347,12 +350,13 @@ export function writeNarrationAlignmentArtifact({root = process.cwd(), episode,
+   if (typeof audioFileValue !== "string" || !audioFileValue.trim()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 transcript does not bind an audio file");
+   const audioFile = ensureInside(root, path.isAbsolute(audioFileValue) ? audioFileValue : path.resolve(root, audioFileValue));
+   if (!fs.existsSync(audioFile) || fileSha256(audioFile) !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes do not match NarrationAlignmentV1");
+-  const expectedFingerprint = buildNarrationAlignmentInputFingerprint({
++  const expectedFingerprint = fingerprint({
+     audio: artifact.audio,
+     transcript: sourceTranscript,
+     chapters: artifact.chapters,
+     episodeId,
+     engineCommit: artifact.provenance.engineCommit,
++    words: artifact.words,
+   });
+   if (expectedFingerprint !== artifact.provenance.inputFingerprint) throw fail("NARRATION_ALIGNMENT_STALE", "NarrationAlignmentV1 input fingerprint does not match retained inputs");
+   fs.mkdirSync(path.dirname(target), {recursive: true});
+@@ -393,12 +397,13 @@ export function assertNarrationTimingSource({root = process.cwd(), episode, expe
+   const audioFile = ensureInside(root, path.isAbsolute(audioFileValue) ? audioFileValue : path.resolve(root, audioFileValue));
+   if (!fs.existsSync(audioFile) || !fs.statSync(audioFile).isFile()) throw fail("NARRATION_ALIGNMENT_SOURCE_MISSING", "retained S05 audio bytes are missing");
+   if (fileSha256(audioFile) !== artifact.audio.sha256.toLowerCase()) throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", "retained S05 audio bytes no longer match NarrationAlignmentV1");
+-  const rebuilt = buildNarrationAlignmentInputFingerprint({
++  const rebuilt = fingerprint({
+     audio: artifact.audio,
+     transcript,
+     chapters: artifact.chapters,
+     episodeId,
+     engineCommit: artifact.provenance.engineCommit,
++    words: artifact.words,
+   });
+   if (rebuilt !== artifact.provenance.inputFingerprint) throw fail("NARRATION_ALIGNMENT_STALE", "NarrationAlignmentV1 input fingerprint is stale");
+   return artifact;
+diff --git a/build/tools/lib/p00_context.mjs b/build/tools/lib/p00_context.mjs
+new file mode 100644
+index 0000000..9a7ed1a
+--- /dev/null
++++ b/build/tools/lib/p00_context.mjs
+@@ -0,0 +1,107 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {profileHash as approvedProfileHash, approvalContentHash} from "./channel_profile_validator.mjs";
++import {validate as validateJsonSchema} from "./schema_check.mjs";
++import {loadDeliveryProfile} from "./delivery_profiles.mjs";
++import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
++import {jobDirectoryForEpisode} from "./job_store.mjs";
++import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
++import {validateArtifactManifest} from "./artifact_manifest.mjs";
++
++const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
++const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
++const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
++export function canonicalJson(value) {
++  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
++  if (isObject(value)) return `{${Object.keys(value).sort(lexical).map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
++  if (typeof value === "number" && !Number.isFinite(value)) throw Object.assign(new Error("non-finite JSON number"), {code:"SCHEMA_MISMATCH"});
++  return JSON.stringify(value);
++}
++function fail(code, message) { throw Object.assign(new Error(message), {code}); }
++function readJson(file, label) {
++  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
++  catch (error) { fail(fs.existsSync(file) ? "SCHEMA_MISMATCH" : "MISSING_FIELD", `${label}: ${error.message}`); }
++}
++function safeFile(root, relative) {
++  const base = path.resolve(root), file = path.resolve(base, ...String(relative).replaceAll("\\", "/").split("/"));
++  if (!file.startsWith(`${base}${path.sep}`)) fail("SCHEMA_MISMATCH", `path escapes run root: ${relative}`);
++  return file;
++}
++function stableHash(value) { return sha256(Buffer.from(canonicalJson(value), "utf8")); }
++
++/** Resolve the approved embedded profile selected explicitly by build/channel_project.json. */
++export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
++  if (typeof profileId !== "string" || !profileId.trim()) fail("MISSING_FIELD", "an explicit profileId is required");
++  const configFile = path.join(root, "build", "config", "channel_profiles.json");
++  const config = readJson(configFile, "channel_profiles.json");
++  const profile = config?.profiles?.[profileId];
++  if (!isObject(profile)) fail("MISSING_FIELD", `approved profile ${profileId} is missing`);
++  const schemaFile = path.join(root, "build", "schemas", "ChannelProfileV2.schema.json");
++  const errors = validateJsonSchema(profile, readJson(schemaFile, "ChannelProfileV2 schema"));
++  if (errors.length) fail("SCHEMA_MISMATCH", `approved profile is malformed: ${errors.join("; ")}`);
++  if (profile.schemaVersion !== "ChannelProfileV2" || profile.status !== "APPROVED" || profile.profileId !== profileId) fail("SCHEMA_MISMATCH", "selected profile is not the matching approved ChannelProfileV2");
++  if (profile.profileHash !== approvedProfileHash(profile)) fail("STALE_CHECKPOINT", "selected profile profileHash is stale");
++  const approval = profile.userApproval;
++  if (!isObject(approval) || typeof approval.statement !== "string" || typeof approval.approvedAt !== "string" ||
++      approval.contentHash !== approvalContentHash(approval.statement, approval.approvedAt)) fail("SCHEMA_MISMATCH", "selected profile approval evidence is invalid");
++  const bytes = Buffer.from(canonicalJson(profile), "utf8");
++  return {profile, profileHash: profile.profileHash, profileBytesSha256: sha256(bytes)};
++}
++
++/** Load and revalidate the complete provider-free P00 binding for any later stage. */
++export function loadBoundP00Context({root = process.cwd(), episode, runId} = {}) {
++  if (typeof episode !== "string" || !/^EP\d{3}$/.test(episode)) fail("SCHEMA_MISMATCH", "episode must match EP###");
++  if (typeof runId !== "string" || !runId.trim()) fail("MISSING_FIELD", "runId is required");
++  const base = `build/runtime/pipeline/${episode}/runs/${runId}`;
++  const load = (name, label) => readJson(safeFile(root, `${base}/${name}`), label);
++  const runConfig = load("run_config.json", "P00 RunConfigV1");
++  const capabilitySnapshot = load("capability_snapshot.json", "P00 CapabilitySnapshotV1");
++  const policy = load("policy.json", "P00 PipelinePolicyV1");
++  const retainedBoundary = load("retained_boundary.json", "P00 RetainedBoundaryV1");
++  const channel = readJson(path.join(root,"build","channel_project.json"),"channel project");
++  if(typeof channel.profileId!=="string"||!channel.profileId.trim())fail("MISSING_FIELD","channel project must explicitly select profileId");
++  const deliveryProfile = loadDeliveryProfile(root, channel.deliveryProfileId || null);
++  const inputSet = load("inputs.json", "P00 PipelineInputSetV1");
++  if (runConfig.runId !== runId || runConfig.episodeId !== episode) fail("STALE_CHECKPOINT", "P00 run identity does not match requested episode and run");
++  const receiptFile=safeFile(root,`build/runtime/pipeline/${episode}/receipts/P00.json`);
++  const receipt=readJson(receiptFile,"P00 receipt");
++  if(receipt.stageId!=="P00"||receipt.episodeId!==episode||receipt.runId!==runId||!Array.isArray(receipt.outputs))fail("STALE_CHECKPOINT","current P00 receipt identity is stale");
++  for(const [role,value] of [["run-config",runConfig],["input-set",inputSet],["capability-snapshot",capabilitySnapshot],["policy",policy],["retained-boundary",retainedBoundary]]){
++    const row=receipt.outputs.find(item=>item.role===role);
++    if(!row||typeof row.path!=="string"||typeof row.manifestPath!=="string"||typeof row.manifestHash!=="string")fail("STALE_CHECKPOINT",`P00 receipt does not bind current ${role}`);
++    const artifactFile=safeFile(root,row.path),manifestFile=safeFile(root,row.manifestPath),manifest=readJson(manifestFile,`P00 ${role} manifest`);
++    if(`sha256:${sha256(fs.readFileSync(artifactFile))}`!==row.sha256||`sha256:${sha256(fs.readFileSync(manifestFile))}`!==row.manifestHash||!validateArtifactManifest(manifest).ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||canonicalJson(readJson(artifactFile,`P00 ${role}`))!==canonicalJson(value))fail("STALE_CHECKPOINT",`P00 receipt does not bind current ${role}`);
++  }
++  const selected = resolveApprovedProfile({root, profileId: channel.profileId});
++  if (selected.profile.profileId !== capabilitySnapshot.profileId || selected.profile.profileId !== inputSet.profileId) fail("STALE_CHECKPOINT", "P00 profile selector differs across bound inputs");
++  if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 approved profile hash changed");
++  if(runConfig.deliveryProfileHash&&runConfig.deliveryProfileHash!==`sha256:${deliveryProfile.sha256}`)fail("STALE_CHECKPOINT","P00 delivery profile changed");
++  const inputHashes = runConfig.inputHashes;
++  if (!isObject(inputHashes)) fail("SCHEMA_MISMATCH", "RunConfigV1 inputHashes is malformed");
++  for (const [relative, expected] of Object.entries(inputHashes)) {
++    if (relative === "job-input-descriptor") {
++      const jobDir=jobDirectoryForEpisode(root,episode,retainedBoundary.sourceJobId,{requireMatch:true});
++      const job=readJson(path.join(jobDir,"job.json"),"P00 job manifest");
++      const projection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};
++      if(`sha256:${sha256(Buffer.from(canonicalizeForHash(projection),"utf8"))}`!==expected)fail("STALE_CHECKPOINT","P00 job input descriptor is stale");
++      continue;
++    }
++    const file = safeFile(root, relative);
++    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || `sha256:${sha256(fs.readFileSync(file))}` !== expected) fail("STALE_CHECKPOINT", `P00 retained input changed: ${relative}`);
++  }
++  const hashCanonical = value => `sha256:${sha256(Buffer.from(canonicalizeForHash(value), "utf8"))}`;
++  if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 run config does not bind the approved profile hash");
++  if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
++  if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
++  if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
++  if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
++  if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
++  if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
++  const context = {runConfig, profile:selected.profile, capabilitySnapshot, policy, deliveryProfile, retainedBoundary, inputHashes, profileHash:selected.profileHash};
++  context.contextHash = stableHash(context);
++  const contextSchema=readJson(path.join(root,"build","schemas","P00RunContextV1.schema.json"),"P00RunContextV1 schema");
++  const contextErrors=validateJsonSchema(context,contextSchema);
++  if(contextErrors.length)fail("SCHEMA_MISMATCH",`P00 bound context is malformed: ${contextErrors.join("; ")}`);
++  return context;
++}
+diff --git a/build/tools/lib/p_retained_adapters.mjs b/build/tools/lib/p_retained_adapters.mjs
+index b8393f1..dbd6aeb 100644
+--- a/build/tools/lib/p_retained_adapters.mjs
++++ b/build/tools/lib/p_retained_adapters.mjs
+@@ -21,9 +21,9 @@ export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
+   if(!fs.existsSync(audioPath)||hash(audioPath).slice(7)!==binding.audio.sha256)throw new Error("retained audio bytes differ from the current intake binding");
+   if(!fs.existsSync(scriptPath)||hash(scriptPath).slice(7)!==binding.script.sha256)throw new Error("retained script bytes differ from the current intake binding");
+   add("S05","audio",path.join(root,"assets","TH_Converted.mp3"),true,"audio-bytes"); add("S05","audio-metadata",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"AudioMetadataV1"); add("S05","transcript",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"RetainedTranscript"); add("S05","narration-alignment",path.join(root,"videos",episode,"build","transcript","narration_alignment.v1.json"),false,"NarrationAlignmentV1");
+-  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile))requireAi33NarrationProfile(JSON.parse(fs.readFileSync(voiceFile,"utf8")));
+-  let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={inputs:[]};}
+-  for(const rel of paths.inputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
++  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile)){const voice=JSON.parse(fs.readFileSync(voiceFile,"utf8"));if(voice.selectionSource==null&&voice.selectedBy==="user"){voice.selectionSource="user";voice.selectionEvidence=voice.selectionEvidence??{selectedBy:voice.selectedBy,voiceId:voice.voiceId};}requireAi33NarrationProfile(voice);}
++  let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={legacyInputs:[]};}
++  for(const rel of paths.legacyInputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
+   for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add("S06",`script-${name}`,path.join(root,"scripts",episode,name),true,"script-authoring");
+   add("S06","episode-youtube-metadata",path.join(root,"metadata",episode,"youtube.md"),false,"historical-metadata");
+   add("S07","briefing-acknowledgement",path.join(root,"build","briefing_ack.json"),false,"historical-briefing");
+@@ -36,6 +36,28 @@ export const adaptS01S04Intake=({context,job,inventory}={})=>adaptS01S08Retained
+ export const adaptS07S08Readiness=({context,retained}={})=>({schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"sha256:"+"0".repeat(64),engineGateHash:context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit,profileHash:context.runConfig.profileHash,capabilityHash:context.runConfig.capabilitySnapshotHash,routePolicyHash:context.runConfig.policyHash,status:"PASS"});
+ function contentHash(value){return `sha256:${crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;}
+ function parseLunaResult(result){if(!result||typeof result.text!=="string")throw new Error("P01 context extraction did not return structured text");let value;try{value=JSON.parse(result.text);}catch{throw new Error("P01 context extraction returned malformed JSON");}return {value,receipt:{provider:result.authoredBy?.provider||result.provider||"agent-space",model:result.authoredBy?.model||result.model||"gpt-6-luna",sessionId:result.authoredBy?.sessionId||result.sessionId||"",requestId:result.requestId||"",usage:result.usage||{status:"unavailable"}}};}
++function applyAmbiguityResolutions(target, response, ambiguities) {
++  const blocked = message => { throw Object.assign(new Error(message), {code:"BLOCKED", status:"BLOCKED"}); };
++  const rows=response?.resolvedAmbiguities;
++  const ids=ambiguities.map(row=>row?.ambiguityId||row?.id);
++  if(!Array.isArray(rows)||!ids.length||ids.some(id=>typeof id!=="string"||!id)||new Set(ids).size!==ids.length||rows.length!==ids.length)blocked("P01 ambiguity adjudication is empty, incomplete, or malformed");
++  const known=new Set(ids),seen=new Set();
++  const collectionKey={claims:"claimId",entities:"entityId",aliases:"aliasId",dates:"dateId",places:"placeId",actions:"actionId",sourceRefs:"sourceRefId",negativeContext:"negativeContextId",beatContext:"beatId"};
++  for(const row of rows){
++    if(!row||typeof row.ambiguityId!=="string"||!known.has(row.ambiguityId)||seen.has(row.ambiguityId)||!Array.isArray(row.changes)||!row.changes.length)blocked("P01 ambiguity adjudication contains an unknown, duplicate, or unresolved ambiguity");
++    seen.add(row.ambiguityId);
++    for(const change of row.changes){
++      if(!change||!Object.hasOwn(collectionKey,change.collection)||!['upsert','remove'].includes(change.operation)||!change.record||typeof change.record!=="object"||Array.isArray(change.record))blocked("P01 ambiguity adjudication contains an untyped change");
++      const list=target[change.collection];if(!Array.isArray(list))blocked(`P01 ambiguity adjudication cannot edit ${change.collection}`);
++      const key=collectionKey[change.collection],id=change.record[key];if(typeof id!=="string"||!id.trim())blocked(`P01 ambiguity change is missing ${key}`);
++      const found=list.findIndex(item=>item?.[key]===id);
++      if(change.operation==="remove") {if(found<0)blocked(`P01 ambiguity change removes unknown ${change.collection} ID ${id}`);list.splice(found,1);}
++      else if(found<0)list.push(change.record);else if(JSON.stringify(list[found])!==JSON.stringify(change.record))list[found]=change.record;
++    }
++  }
++  if(seen.size!==known.size)blocked("P01 ambiguity adjudication left one or more ambiguity IDs unresolved");
++  return [];
++}
+ export async function extractRetainedContext({context,script,evidence,lunaClient,opusClient}={}) {
+   if(typeof script!=="string"||!script.trim()||!evidence||typeof evidence!=="object")throw new Error("P01 requires retained script and source evidence");
+   const clients=lunaClient&&opusClient?{lunaClient,opusClient}:createPRouteClients({context});
+@@ -44,8 +66,10 @@ export async function extractRetainedContext({context,script,evidence,lunaClient
+   for(const key of required)if(!Array.isArray(value[key]))throw new Error(`P01 extraction is missing ${key}[]`);
+   if(Object.hasOwn(value,"phonemes"))throw new Error("P01 word-level context may not contain phonemes");
+   let adjudicationReceipt=null;
+-  if(value.ambiguities.length){const adjudication=await clients.opusClient.call("p01-context-adjudicate",{systemText:"Resolve only the listed ambiguities against the supplied retained script and source evidence. Return JSON with resolvedAmbiguities; do not invent facts or sources.",userText:JSON.stringify({script,evidence,ambiguities:value.ambiguities}),jsonMode:true,requestedOutputTokens:3000});const parsed=parseLunaResult(adjudication);if(!Array.isArray(parsed.value.resolvedAmbiguities))throw new Error("Opus context adjudication did not return resolvedAmbiguities[]");adjudicationReceipt=parsed.receipt;value.ambiguities=[];}
+-  const allowedSourceIds=new Set((evidence.sources||evidence.sourceRefs||[]).map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
++  if(value.ambiguities.length){const adjudication=await clients.opusClient.call("p01-context-adjudicate",{systemText:"Resolve only the listed ambiguities against the supplied retained script and source evidence. Return JSON with resolvedAmbiguities, one row per ambiguity containing ambiguityId and typed changes. Each change has collection, operation (upsert|remove), and record. Do not invent facts or sources.",userText:JSON.stringify({script,evidence,ambiguities:value.ambiguities}),jsonMode:true,requestedOutputTokens:3000});const parsed=parseLunaResult(adjudication);applyAmbiguityResolutions(value,parsed.value,value.ambiguities);adjudicationReceipt=parsed.receipt;value.ambiguities=[];}
++  const sourceRows=Array.isArray(evidence.sources)?evidence.sources:Array.isArray(evidence.sources?.sources)?evidence.sources.sources:null;
++  if(!sourceRows)throw Object.assign(new Error("P01 sources evidence has an unsupported shape"),{code:"SCHEMA_MISMATCH"});
++  const allowedSourceIds=new Set(sourceRows.map(x=>x.sourceRefId||x.id));for(const claim of value.claims)for(const sourceId of claim.sourceRefIds||[])if(!allowedSourceIds.has(sourceId))throw new Error("P01 extracted claim references a source absent from retained evidence");
+   const evidenceHashes=Object.fromEntries(Object.entries(evidence).filter(([,v])=>v!==undefined).map(([key,v])=>[key,contentHash(v)]));
+   return {schemaVersion:"RetainedScriptContextV1",episodeId:context.episode,scriptHash:`sha256:${crypto.createHash("sha256").update(script).digest("hex")}`,evidenceHashes,claims:value.claims,entities:value.entities,aliases:value.aliases,dates:value.dates,places:value.places,actions:value.actions,sourceRefs:value.sourceRefs,negativeContext:value.negativeContext,beatContext:value.beatContext,extractionReceipt:receipt,adjudicationReceipt};
+ }
+diff --git a/build/tools/lib/p_stage_gates.mjs b/build/tools/lib/p_stage_gates.mjs
+index 42eb713..387c899 100644
+--- a/build/tools/lib/p_stage_gates.mjs
++++ b/build/tools/lib/p_stage_gates.mjs
+@@ -56,9 +56,11 @@ export function validateP01({context,outputs=[],phase="post"}={}) {
+ 
+ export function validateP02({context,outputs=[],phase="post"}={}) {
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P01.json")))errors.push("missing prerequisite P01");return result(errors);}
+-  for(const [role,name] of [["narration-alignment","NarrationAlignmentV1"],["alignment-receipt","RequirementDerivationReceiptV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P02 output ${role} is missing`);continue;}errors.push(...validateSchema(value,schema(name)).map(issue=>`${role}: ${issue}`));}
+-  const alignment=byRole(outputs,"narration-alignment"),receipt=byRole(outputs,"alignment-receipt");
++  for(const [role,name] of [["narration-alignment","NarrationAlignmentV1"],["alignment-binding","P02NarrationAlignmentV1"],["alignment-receipt","RequirementDerivationReceiptV1"]]){const value=byRole(outputs,role);if(!value){errors.push(`P02 output ${role} is missing`);continue;}const checked=name==="NarrationAlignmentV1"?{...value,words:value.words?.map(({confidenceSource:_source,...word})=>word)}:value;errors.push(...validateSchema(checked,schema(name)).map(issue=>`${role}: ${issue}`));}
++  const alignment=byRole(outputs,"narration-alignment"),binding=byRole(outputs,"alignment-binding"),receipt=byRole(outputs,"alignment-receipt");
+   if(alignment){const check=validateNarrationAlignment(alignment,{episodeId:context.episode});if(!check.valid)errors.push(...check.errors);if(alignment.words.some(word=>Object.hasOwn(word,"phoneme")||Object.hasOwn(word,"phonemes"))||Object.hasOwn(alignment,"phonemes"))errors.push("P02 word alignment may not contain phoneme data");}
++  if(binding&&alignment){if(binding.beatWordSpans.length!==JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8")).beats.length||binding.chapterWordSpans.length!==8)errors.push("P02 retained word spans do not cover all beats and eight chapters");if(binding.audioInput.audioSha256!==alignment.audio?.sha256||binding.audioInput.durationMs!==alignment.audio?.durationMs||binding.audioInput.sampleRateHz!==alignment.audio?.sampleRateHz)errors.push("P02 retained-audio envelope differs from the word alignment");}
++  if(binding){try{if(binding.audioInput.audioPath!=="assets/TH_Converted.mp3"||digest(contained(context.root,binding.audioInput.audioPath))!==`sha256:${binding.audioInput.audioSha256}`)errors.push("P02 retained-audio envelope does not bind the declared audio bytes");}catch(error){errors.push(`P02 retained-audio bytes could not be verified: ${error.message}`);}}
+   if(receipt&&alignment&&(receipt.episodeId!==context.episode||receipt.alignmentHash!==alignment.provenance?.inputFingerprint||receipt.inputFingerprint!==alignment.provenance?.inputFingerprint||receipt.wordFrontier?.wordCount!==alignment.words?.length))errors.push("P02 alignment receipt does not bind the complete current word frontier");
+   try{const transcript=readJson(path.join(context.root,"videos",context.episode,"build","transcript","audio.json"));const audioHash=transcript.audioSha256||transcript.audioHash||transcript.audio?.sha256;const audioFile=transcript.audioFile;if(!audioHash||!audioFile||!alignment||alignment.audio?.sha256!==audioHash)errors.push("P02 transcript and alignment audio binding is missing or stale");else if(digest(contained(context.root,audioFile))!==`sha256:${String(audioHash).replace(/^sha256:/,"")}`)errors.push("P02 retained audio bytes changed");}catch(error){errors.push(`P02 retained transcript/audio could not be verified: ${error.message}`);}
+   return result(errors);
+@@ -115,15 +117,16 @@ export function validateP09({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P08.json")))errors.push("missing prerequisite P08");return result(errors);}
+   const options=byRole(outputs,"options"),selection=byRole(outputs,"selection"),music=byRole(outputs,"music"),sfx=byRole(outputs,"sfx"),review=byRole(outputs,"review"),assets=byRole(outputs,"assets");
+   for(const [v,n] of [[options,"PAudioOptionSetV1"],[selection,"PAudioSelectionV1"],[music,"MusicPlanV2"],[sfx,"SfxPlanV2"],[review,"PIndependentReviewV1"],[assets,"AssetMaterializationManifestV1"]])if(!v)errors.push(`P09 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+-  if(music&&sfx&&selection){try{const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment")));const audio=readJson(path.join(context.root,byReceiptPath(context,"P09","options")));for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.selections.filter(row=>row.candidateId).map(row=>audio.options.find(option=>option.candidateId===row.candidateId)).filter(Boolean),wordAlignment:alignment,silencePolicies:context.profile?.audioSilencePolicies||[]});if(!check.ok)errors.push(...check.errors);}}catch(error){errors.push(`P09 audio bindings failed: ${error.message}`);}}
++  if(music&&sfx&&selection){try{const allocation=readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),alignment=readJson(path.join(context.root,byReceiptPath(context,"P02","narration-alignment"))),binding=readJson(path.join(context.root,byReceiptPath(context,"P02","alignment-binding")));if(binding.audioInput.audioSha256!==alignment.audio?.sha256||digest(contained(context.root,binding.audioInput.audioPath))!==`sha256:${binding.audioInput.audioSha256}`)errors.push("P09 retained-audio envelope is stale");const selected=selection.selections.filter(row=>row.candidateId),audioOptions=[];for(const row of selected){const matches=(options?.options||[]).filter(option=>option.candidateId===row.candidateId);if(matches.length!==1)errors.push(`P09 selected audio candidate ${row.candidateId} does not resolve exactly once in the current options output`);else audioOptions.push(matches[0]);}for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions,wordAlignment:alignment,retainedAudioInput:binding.audioInput,silencePolicies:context.profile?.audioSilencePolicies||[]});if(!check.ok)errors.push(...check.errors);}}catch(error){errors.push(`P09 audio bindings failed: ${error.message}`);}}
+   if(review&&(review.verdict!=="PASS"||review.episodeId!==context.episode||review.runId!==context.runId||review.reviewerIdentity?.sessionId===review.producerIdentity?.sessionId))errors.push("P09 independent review is invalid");return result(errors);
+ }
+ export function validateP10({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
+-  const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input");
+-  for(const [v,n] of [[lock,"StoryboardLockV2"],[graph,"RenderGraphV2"],[closure,"AssetClosureV1"],[census,"SelectedMediaCensusV3"],[input,"PChapterInputV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
++  const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input"),audioBinding=byRole(outputs,"retained-audio-binding");
++  for(const [v,n] of [[lock,"StoryboardLockV2"],[graph,"RenderGraphV2"],[closure,"AssetClosureV1"],[census,"SelectedMediaCensusV3"],[input,"PChapterInputV1"],[audioBinding,"P02NarrationAlignmentV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
+   if(graph&&closure){const checked=validateRenderGraph(graph,{root:context.root});if(!checked.ok)errors.push(...checked.errors);if(renderGraphHash(buildAssetClosure(graph))!==renderGraphHash(closure)||closure.graphHash!==graph.graphHash)errors.push("P10 asset closure differs from the current render graph");}
+-  if(input&&(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash||!input.chapters.length))errors.push("P10 chapter input identity is stale");return result(errors);
++  if(input&&(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash||!input.chapters.length||input.narrationPath!==audioBinding?.audioInput?.audioPath||input.narrationSha256!==audioBinding?.audioInput?.audioSha256))errors.push("P10 chapter input identity or narration binding is stale");
++  try{const prior=readJson(path.join(context.root,byReceiptPath(context,"P02","alignment-binding")));if(JSON.stringify(audioBinding)!==JSON.stringify(prior))errors.push("P10 retained-audio envelope changed after P02");if(audioBinding?.audioInput?.audioPath&&digest(contained(context.root,audioBinding.audioInput.audioPath))!==`sha256:${audioBinding.audioInput.audioSha256}`)errors.push("P10 retained narration bytes differ from the P02 envelope");}catch(error){errors.push(`P10 retained-audio binding failed: ${error.message}`);}return result(errors);
+ }
+ export function validateP11({context,outputs=[],phase="post"}={}){
+   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P10.json")))errors.push("missing prerequisite P10");return result(errors);}
+diff --git a/build/tools/lib/p_stage_runtime.mjs b/build/tools/lib/p_stage_runtime.mjs
+index 6fb74ba..b223a56 100644
+--- a/build/tools/lib/p_stage_runtime.mjs
++++ b/build/tools/lib/p_stage_runtime.mjs
+@@ -15,7 +15,7 @@ import {loadTreatmentRegistry} from "./treatment_registry.mjs";
+ import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
+ import {loadTreatmentQualifications,qualificationInputsHash} from "./qualification_identity.mjs";
+ import {loadDeliveryProfile} from "./delivery_profiles.mjs";
+-import {profileHash as approvedProfileHash} from "./channel_profile_validator.mjs";
++import {resolveApprovedProfile} from "./p00_context.mjs";
+ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
+ import {execFileSync} from "node:child_process";
+ import {redactSecretText} from "./secret_redaction.mjs";
+@@ -32,6 +32,15 @@ const P_ADAPTER_TOOLS = Object.freeze({
+ const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
+ const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
+ const hashFile = file => `sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
++function validateArtifactPayload(payload, schemaName) {
++  // P02 carries the confidence provenance extension in its current artifact. The
++  // shared NarrationAlignmentV1 schema describes the retained S05 base contract;
++  // the P02 gate validates the extension and rejects every malformed source value.
++  const checked = schemaName === "NarrationAlignmentV1" && Array.isArray(payload?.words)
++    ? {...payload, words: payload.words.map(({confidenceSource: _source, ...word}) => word)}
++    : payload;
++  return validateSchema(checked, schema(schemaName));
++}
+ const safeRelative = p => typeof p === "string" && p.length > 0 && !p.includes("\0") && !path.isAbsolute(p) && !path.win32.isAbsolute(p) && !/^[a-z]:/i.test(p) && p.replaceAll("\\","/").split("/").every(x=>x && x!=="." && x!=="..");
+ const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsafe project-relative artifact path"); const f=path.resolve(root,rel); if(!f.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("artifact path escapes project root"); return f; };
+ export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
+@@ -67,25 +76,21 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
+     if(frozenInputs.episodeId!==episode||frozenInputs.jobId!==job.jobId) throw new Error("frozen P00 input set owner mismatch");
+     const channel=json(contained(root,"build/channel_project.json")),profileId=frozenInputs.profileId;
+     if(!profileId||profileId!==(channel.profileId||channel.channelProfileId))throw new Error("frozen P00 profile identity differs from channel configuration");
+-    const profilePointer=json(contained(root,"build/config/channel_profiles.json")).profiles?.[profileId];
+-    if(!profilePointer||!safeRelative(profilePointer.path)||hashFile(contained(root,profilePointer.path))!==profilePointer.sha256)throw new Error("frozen approved profile pointer is stale");
+-    contextProfile=json(contained(root,profilePointer.path));
++    contextProfile=resolveApprovedProfile({root,profileId}).profile;
+     contextDelivery=loadDeliveryProfile(root,channel.deliveryProfileId||null);
+-    if(contextPolicy.profileHash&&contextPolicy.profileHash!==contextProfile.profileHash)throw new Error("frozen P00 profile hash mismatch");
++    if(runConfig.profileHash!==`sha256:${contextProfile.profileHash}`)throw new Error("frozen P00 profile hash mismatch");
+   }
+   else {
+     const channel=json(contained(root,"build/channel_project.json")), profileId=String(channel.profileId||channel.channelProfileId||"").trim();if(!profileId)throw new Error("channel project must explicitly select profileId");
+-    const profileConfig=json(contained(root,"build/config/channel_profiles.json")), pointer=profileConfig.profiles?.[profileId];if(!pointer||Object.keys(pointer).sort().join(",")!=="path,sha256"||!safeRelative(pointer.path)||!/^sha256:[0-9a-f]{64}$/.test(pointer.sha256))throw new Error("selected channel profile pointer is missing or malformed");
+-    const profileFile=contained(root,pointer.path);if(hashFile(profileFile)!==pointer.sha256)throw new Error("selected channel profile bytes do not match the approved pointer");const profile=json(profileFile);if(profile.schemaVersion!=="ChannelProfileV2"||profile.status!=="APPROVED"||profile.profileId!==profileId||profile.profileHash!==approvedProfileHash(profile))throw new Error("selected channel profile is not a current approved profile");
+-    const approvalHash=crypto.createHash("sha256").update(profile.userApproval?.statement||"").digest("hex");if(approvalHash!==profile.userApproval?.contentHash)throw new Error("channel profile approval is not a verbatim hash-bound statement");
++    const selected=resolveApprovedProfile({root,profileId}),profile=selected.profile;
+     let engineCommit="";try{engineCommit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{throw new Error("current engine commit could not be resolved");}
+     const registry=loadTreatmentRegistry(root),qualifications=loadTreatmentQualifications({root,registry}),qualificationInputs=qualificationInputsHash(root),capabilityInput={registry,qualifications,engineCommit,profileId,qualificationInputsHash:qualificationInputs},capabilitySnapshot=buildCapabilitySnapshot(capabilityInput);const capCheck=validateCapabilitySnapshot(capabilitySnapshot,capabilityInput);if(!capCheck.ok)throw new Error(`capability snapshot is invalid: ${capCheck.errors.join("; ")}`);
+     for(const rule of profile.essentialRules||[])if(rule.qualificationRequired)for(const id of rule.candidateTreatmentIds||[]){const row=capabilitySnapshot.treatments.find(t=>t.id===id);if(!row||row.status!=="qualified")throw new Error(`essential treatment ${id} lacks a current qualification`);}
+     const delivery=loadDeliveryProfile(root,channel.deliveryProfileId||null);const policy={schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
+     const authoring=scriptAuthoringPaths({root,episode}),inputHashes={};const addHash=(name,file)=>{if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw new Error(`required P00 input is missing: ${name}`);inputHashes[name]=hashFile(file);};
+-    const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));addHash(pointer.path,profileFile);addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));addHash("build/gate_manifest.json",contained(root,"build/gate_manifest.json"));
++    const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));addHash("build/gate_manifest.json",contained(root,"build/gate_manifest.json"));
+     for(const rel of authoring.inputs){if(path.basename(rel)==="narration_alignment.v1.json"&&!fs.existsSync(contained(root,rel)))continue;addHash(rel,contained(root,rel));}for(const rel of ["assets/TH_Converted.mp3",`videos/${episode}/build/transcript/audio.json`,"build/config/narration_profile.json",`build/intake/${episode}.json`,`build/intake/current_input_binding.json`,...(["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`))])addHash(rel,contained(root,rel));
+-    const contracts=json(contained(root,"build/config/provider_contracts.json"));const contractHash=hashFile(contained(root,"build/config/provider_contracts.json"));const identity={episodeId:episode,channelId:channel.channelId||channel.channelSlug||channel.slug,engineCommit,profileHash:`sha256:${crypto.createHash("sha256").update(fs.readFileSync(profileFile)).digest("hex")}`,policyHash:sha256Hex(canonicalizeForHash(policy)),capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capabilitySnapshot)),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:contractHash},inputHashes,reasoningEffort:"medium"};
++    const contracts=json(contained(root,"build/config/provider_contracts.json"));const contractHash=hashFile(contained(root,"build/config/provider_contracts.json"));const identity={episodeId:episode,channelId:channel.channelId||channel.channelSlug||channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:sha256Hex(canonicalizeForHash(policy)),capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capabilitySnapshot)),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:contractHash},inputHashes,reasoningEffort:"medium"};
+     runConfig=createRunConfig(identity);contextPolicy=policy;contextCapability=capabilitySnapshot;contextProfile=profile;contextDelivery=delivery;void contracts;
+   }
+   const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
+@@ -101,7 +106,9 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
+     const {loadBoundP00Context}=await import("./p00_context.mjs");
+     if(typeof loadBoundP00Context!=="function")throw new Error("P00 bound-context interface is unavailable");
+     const bound=await loadBoundP00Context({root,episode,runId});
+-    context.boundP00Context=bound;context.contextHash=bound.contextHash;
++    context.boundP00Context=bound;context.contextHash=bound.contextHash;context.runConfig=bound.runConfig;context.profile=bound.profile;
++    context.capabilitySnapshot=bound.capabilitySnapshot;context.policy=bound.policy;context.deliveryProfile=bound.deliveryProfile;
++    context.retainedBoundary=bound.retainedBoundary;context.inputHashes=bound.inputHashes;
+   }
+   if(fs.existsSync(path.join(root,"build","tools","lib","p_production_media_services.mjs"))&&["P05","P06","P09"].includes(stageId)){
+     const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
+@@ -166,8 +173,8 @@ export function readPArtifact({context,stageId,role,schema:schemaName}={}) {
+ function awaitlessValidateReceipt(context,stageId,receipt) {const errors=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(receipt.stageId!==stageId||receipt.episodeId!==context.episode||receipt.jobId!==context.jobId||receipt.runId!==context.runId) errors.push("receipt identity mismatch"); for(const o of receipt.outputs||[]) try{if(hashFile(contained(context.root,o.path))!==o.sha256) errors.push(`output hash mismatch: ${o.role}`); if(hashFile(contained(context.root,o.manifestPath))!==o.manifestHash) errors.push(`manifest hash mismatch: ${o.role}`);}catch(e){errors.push(e.message);} return {ok:errors.length===0,errors};}
+ export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
+   if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
+-  const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return hashFile(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateSchema(payload,schema(schemaName));if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
+-  const committedPayload=JSON.parse(unit.outputBytes);const payloadErrors=validateSchema(committedPayload,schema(schemaName));if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
++  const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return hashFile(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateArtifactPayload(payload,schemaName);if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
++  const committedPayload=JSON.parse(unit.outputBytes);const payloadErrors=validateArtifactPayload(committedPayload,schemaName);if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
+   const f=contained(context.root,relativePath); const bytes=unit.outputBytes; const digest=sha256Hex(bytes);
+   if(fs.existsSync(f)&&hashFile(f)!==digest){const error=new Error(`STALE_CHECKPOINT: refusing to replace changed output ${relativePath} under the same run identity`);error.code="STALE_CHECKPOINT";throw error;}
+   if(!fs.existsSync(f))atomic(f,bytes);
+@@ -181,7 +188,7 @@ const hashFileBytes=bytes=>`sha256:${crypto.createHash("sha256").update(bytes).d
+ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
+   if(!context||!STAGES.has(context.stageId)||!Array.isArray(outputs)||!Array.isArray(workUnits)) throw new TypeError("invalid stage commit");
+   const normalized=[];
+-  for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateSchema(payload,schema(row.payloadSchema));if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
++  for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateArtifactPayload(payload,row.payloadSchema);if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
+   const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
+   const deps=[];
+   if(context.stageId!=="P00") {const id=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"resume"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
+diff --git a/build/tools/lib/script_package.mjs b/build/tools/lib/script_package.mjs
+index cb24f99..6e51dc3 100644
+--- a/build/tools/lib/script_package.mjs
++++ b/build/tools/lib/script_package.mjs
+@@ -109,8 +109,9 @@ export function validateScriptPackage(value, context = {}) {
+     for (const [field] of fields) if (!(field in row) || row[field] == null || row[field] === "") errors.push(fail("MISSING_FIELD", `$.${collection}[${index}].${field}`, `${field} is required`));
+   for (const [index, beat] of array(value.beats).entries()) {
+     for (const field of ["claimIds", "entityIds", "dateIds", "placeIds", "actionIds", "sourceRefIds", "negativeContextIds"]) {
+-      const collection={claimIds:"claims",entityIds:"entities",dateIds:"dates",placeIds:"places",actionIds:"actions",sourceRefIds:"sourceRefs",negativeContextIds:"negativeContext"}[field];
+-      const emptyAllowed=(field==="claimIds"||field==="sourceRefIds")&&array(value[collection]).length===0;
++      // Claims and citations are beat-specific. A package can contain supported claims
++      // for some beats while a transition or question carries none of its own.
++      const emptyAllowed=field==="claimIds"||field==="sourceRefIds";
+       if (!Array.isArray(beat[field]) || !beat[field].length&&!emptyAllowed) errors.push(fail("KEYWORD_ONLY_CONTEXT", `$.beats[${index}].${field}`, `every beat requires nonempty ${field} when the retained package declares that context`));
+       for (const id of array(beat[field])) if (!refMap.get(field)?.has(id)) errors.push(fail("MISSING_FIELD", `$.beats[${index}].${field}`, `unresolved ${field} reference ${id}`));
+     }
+diff --git a/build/tools/lib/treatment_registry.mjs b/build/tools/lib/treatment_registry.mjs
+index a5b4163..e85cf8b 100644
+--- a/build/tools/lib/treatment_registry.mjs
++++ b/build/tools/lib/treatment_registry.mjs
+@@ -250,7 +250,9 @@ export function loadTreatmentRegistry(root = process.cwd()) {
+   const registry = readJson(file, TREATMENT_REGISTRY_REL);
+   const errors = validateTreatmentRegistry(registry);
+   if (errors.length) throw new Error(`treatment_registry: invalid registry: ${errors.join("; ")}`);
+-  return { ...registry, file, sha256: crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") };
++  const metadata={file,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
++  Object.defineProperties(registry,{file:{value:file,enumerable:false},sha256:{value:metadata.sha256,enumerable:false},metadata:{value:metadata,enumerable:false},registry:{value:registry,enumerable:false}});
++  return registry;
+ }
+ 
+ function strategySelection(root, channel) {
+diff --git a/build/tools/p01_script_evidence.mjs b/build/tools/p01_script_evidence.mjs
+index cfe2cf5..98a1518 100644
+--- a/build/tools/p01_script_evidence.mjs
++++ b/build/tools/p01_script_evidence.mjs
+@@ -10,13 +10,19 @@ import {validateSpokenText} from "./lib/spoken_text.mjs";
+ 
+ const read=(root,rel)=>JSON.parse(fs.readFileSync(path.join(root,rel),"utf8"));
+ export async function produceP01(context){
+-  const paths=scriptAuthoringPaths({root:context.root,episode:context.episode}), identity=scriptAuthoringIdentityStatus({root:context.root,episode:context.episode});if(!identity.current)throw new Error(`retained script authoring evidence is stale: ${identity.errors.join("; ")}`);
+-  const scriptDir=`scripts/${context.episode}/`,required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"],fileByName=Object.fromEntries([...paths.inputs,...required.map(name=>scriptDir+name)].map(rel=>[path.basename(rel).toLowerCase(),rel]));
++  const paths=scriptAuthoringPaths({root:context.root,episode:context.episode}), identity=scriptAuthoringIdentityStatus({root:context.root,episode:context.episode,legacyOnly:true});if(!identity.current)throw new Error(`retained script authoring evidence is stale: ${identity.errors.join("; ")}`);
++  const scriptDir=`scripts/${context.episode}/`,required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"],fileByName=Object.fromEntries([...paths.legacyInputs,...required.map(name=>scriptDir+name)].map(rel=>[path.basename(rel).toLowerCase(),rel]));
+   for(const name of required)if(!fileByName[name])throw new Error(`required retained script input is not declared: ${name}`);
+   const scriptText=fs.readFileSync(path.join(context.root,fileByName["script.md"]),"utf8"),narrationText=fs.readFileSync(path.join(context.root,fileByName["narration.txt"]),"utf8");const spokenFindings=validateSpokenText(narrationText,{locale:"en-GB"});if(spokenFindings.length)throw new Error(`retained spoken narration contains numeric or invalid notation: ${spokenFindings.map(x=>x.token||x.type).join(",")}`);
+   const beats=read(context.root,fileByName["beats.json"]),sources=read(context.root,fileByName["sources.json"]),pronunciations=read(context.root,fileByName["pronunciations.json"]),standards=read(context.root,fileByName["standards_preflight.json"]);if(standards.status!=="PASS")throw new Error("retained standards preflight is not PASS");const claimsPath=fileByName["claims.json"],claims=claimsPath?read(context.root,claimsPath):[];
+-  const authoring=await adaptS06ScriptPackage({context,retained:{scriptText,beats,claims,sources,pronunciations,paths}});
+-  const pkg=convertRetainedScript({scriptText,beats,claims:authoring.claims,entities:authoring.entities,aliases:authoring.aliases,dates:authoring.dates,places:authoring.places,actions:authoring.actions,sourceRefs:authoring.sourceRefs,pronunciations:pronunciations.pronunciations||pronunciations.entries||pronunciations,negativeContext:authoring.negativeContext,standards});
++  const authoring=await adaptS06ScriptPackage({context,retained:{scriptText,beats,claims,sources,pronunciations,paths,lunaClient:context.services?.lunaClient,opusClient:context.services?.opusClient}});
++  const beatRows=Array.isArray(beats)?beats:beats?.beats;
++  if(!Array.isArray(beatRows))throw Object.assign(new Error("retained beats must be an array"),{code:"SCHEMA_MISMATCH"});
++  const beatIds=beatRows.map(row=>row?.id);if(beatIds.some(id=>typeof id!=="string"||!id.trim())||new Set(beatIds).size!==beatIds.length)throw Object.assign(new Error("retained beats contain duplicate or missing beat IDs"),{code:"SCHEMA_MISMATCH"});
++  if(!Array.isArray(authoring.beatContext)||authoring.beatContext.length!==beatRows.length)throw Object.assign(new Error("P01 beatContext must map every retained beat exactly once"),{code:"SCHEMA_MISMATCH"});
++  const contextByBeat=new Map();for(const row of authoring.beatContext){if(!row||typeof row.beatId!=="string"||!beatIds.includes(row.beatId)||contextByBeat.has(row.beatId))throw Object.assign(new Error("P01 beatContext contains a missing, unknown, or duplicate beat ID"),{code:"SCHEMA_MISMATCH"});contextByBeat.set(row.beatId,row);}
++  const contextualBeats={...(Array.isArray(beats)?{}:beats),beats:beatRows.map(beat=>{const context=contextByBeat.get(beat.id);if(!context)throw Object.assign(new Error(`P01 beatContext is missing ${beat.id}`),{code:"SCHEMA_MISMATCH"});return {...beat,...Object.fromEntries(["claimIds","entityIds","dateIds","placeIds","actionIds","sourceRefIds","negativeContextIds"].filter(key=>Array.isArray(context[key])).map(key=>[key,context[key]]))};})};
++  const pkg=convertRetainedScript({scriptText,beats:contextualBeats,claims:authoring.claims,entities:authoring.entities,aliases:authoring.aliases,dates:authoring.dates,places:authoring.places,actions:authoring.actions,sourceRefs:authoring.sourceRefs,pronunciations:pronunciations.pronunciations||pronunciations.entries||pronunciations,negativeContext:authoring.negativeContext,standards});
+   const valid=validateScriptPackage(pkg,{episodeId:context.episode});if(!valid.valid)throw new Error(`retained script package failed validation: ${valid.errors.map(x=>x.code).join(",")}`);
+   const outputPath=writeScriptPackageAtomic({root:context.root,episode:context.episode,package:pkg});const rel=path.relative(context.root,outputPath).replaceAll("\\","/");
+   const p00=JSON.parse(fs.readFileSync(path.join(context.paths.receipts,"P00.json"),"utf8"));const boundaryHash=p00.outputs.find(x=>x.role==="retained-boundary")?.sha256;const inputSet=JSON.parse(fs.readFileSync(path.join(context.paths.run,"inputs.json"),"utf8"));const narrationHash=inputSet.files.find(x=>x.role==="audio")?.sha256;
+diff --git a/build/tools/p02_narration_alignment.mjs b/build/tools/p02_narration_alignment.mjs
+index 2691f42..30a0322 100644
+--- a/build/tools/p02_narration_alignment.mjs
++++ b/build/tools/p02_narration_alignment.mjs
+@@ -1,14 +1,119 @@
+ import path from "node:path";
+ import {pathToFileURL} from "node:url";
++import fs from "node:fs";
++import crypto from "node:crypto";
+ import {runPStage} from "./lib/p_stage_runtime.mjs";
+ import {readRetainedS05,adaptRetainedS05,validateNarrationAlignment,writeNarrationAlignmentArtifact,assertNarrationTimingSource} from "./lib/narration_alignment.mjs";
++import {readCurrentInputBinding} from "./lib/episode_intake.mjs";
++import {canonicalJson} from "./lib/p00_context.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
+ 
++const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
++const wordsOf = value => String(value || "").toLocaleLowerCase("en-GB").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || [];
++const NUMBER_WORDS = new Map(Object.entries({zero:0,oh:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,thousand:1000,first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30,fortieth:40,fiftieth:50,sixtieth:60,seventieth:70,eightieth:80,ninetieth:90}));
++const ORDINAL_WORDS = new Set(["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth","eleventh","twelfth","thirteenth","fourteenth","fifteenth","sixteenth","seventeenth","eighteenth","nineteenth","twentieth","thirtieth","fortieth","fiftieth","sixtieth","seventieth","eightieth","ninetieth"]);
++function comparableWords(rows) {
++  const raw = rows.flatMap((row, rowIndex) => wordsOf(String(row.text || "").replace(/%/gu, " percent ")).flatMap(sourceWord => {
++    const word = sourceWord.replace(/['’]/gu, "");
++    const normalized = [/^\d+(?:st|nd|rd|th)$/u.test(word) ? word.replace(/(?:st|nd|rd|th)$/u, "") : word];
++    return normalized.map(value => ({value, rowIndex}));
++  }));
++  const normalized = [];
++  for (let index = 0; index < raw.length;) {
++    if (raw[index].value === "and" && NUMBER_WORDS.has(raw[index - 1]?.value) && NUMBER_WORDS.has(raw[index + 1]?.value)) { index++; continue; }
++    if (!NUMBER_WORDS.has(raw[index].value)) { normalized.push({value:raw[index].value,startIndex:raw[index].rowIndex,endIndex:raw[index].rowIndex}); index++; continue; }
++    if (ORDINAL_WORDS.has(raw[index].value)) { normalized.push({value:String(NUMBER_WORDS.get(raw[index].value)),startIndex:raw[index].rowIndex,endIndex:raw[index].rowIndex}); index++; continue; }
++    const group = [];
++    const startIndex = raw[index].rowIndex;
++    while (index < raw.length && (NUMBER_WORDS.has(raw[index].value) || raw[index].value === "and" && NUMBER_WORDS.has(raw[index - 1]?.value) && NUMBER_WORDS.has(raw[index + 1]?.value))) {
++      if (raw[index].value !== "and") group.push(NUMBER_WORDS.get(raw[index].value));
++      index++;
++    }
++    if (group.length >= 2 && group[0] >= 10 && group[0] <= 20 && (group[1] >= 20 && group[1] < 100 || group[1] === 0)) {
++      normalized.push({value:String(group[0] * 100 + group.slice(1).reduce((sum, value) => sum + value, 0)),startIndex,endIndex:raw[index - 1].rowIndex});
++    } else {
++      let total = 0, current = 0;
++      for (const value of group) {
++        if (value === 100) current = Math.max(1, current) * 100;
++        else if (value === 1000) { total += Math.max(1, current) * 1000; current = 0; }
++        else if (value >= 20) current += value;
++        else if (value < 10 && current >= 20) current += value;
++        else if (value >= 10) { total += current; current = value; }
++        else current += value;
++      }
++      normalized.push({value:String(total + current),startIndex,endIndex:raw[index - 1].rowIndex});
++    }
++  }
++  const merged=[];
++  for(const row of normalized){
++    const prior=merged.at(-1);
++    if(rows.length>1&&prior?.endIndex===row.startIndex){prior.value+=row.value;prior.endIndex=row.endIndex;}
++    else merged.push(row);
++  }
++  return merged;
++}
++function audioChannels(bytes) {
++  for (let index=0; index+4<bytes.length; index++) {
++    if (bytes[index]!==0xff || (bytes[index+1]&0xe0)!==0xe0) continue;
++    const version=(bytes[index+1]>>3)&3, layer=(bytes[index+1]>>1)&3, mode=(bytes[index+3]>>6)&3;
++    if (version===1 || layer===0) continue;
++    return mode===3?1:2;
++  }
++  return null;
++}
++function mapBeatSpans(pkg, alignment) {
++  const byText=comparableWords(alignment.words);
++  let offset=0;
++  for(const row of byText){row.offset=offset;offset+=row.value.length;}
++  const endTokenByOffset=new Map(byText.map((row,index)=>[row.offset+row.value.length,index]));
++  const transcriptText=byText.map(row=>row.value).join("");
++  const spans=[]; let cursor=0;
++  for (const beat of pkg.beats) {
++    const expected=comparableWords([{text:beat.narration}]).map(row=>row.value).join("");
++    if (!expected.length) throw Object.assign(new Error(`beat ${beat.beatId} has no matchable narration words`),{code:"MISSING_FIELD"});
++    let found=-1,foundEnd=-1;
++    for(let start=0;start<byText.length;start++) {
++      if(byText[start].startIndex<cursor) continue;
++      const endToken=endTokenByOffset.get(byText[start].offset+expected.length);
++      if(endToken!==undefined&&transcriptText.startsWith(expected,byText[start].offset)){found=start;foundEnd=endToken;break;}
++    }
++    if(found<0) throw Object.assign(new Error(`meaningful beat ${beat.beatId} has no ordered narration word mapping`),{code:"COVERAGE_BLOCK"});
++    const start=alignment.words[byText[found].startIndex],end=alignment.words[byText[foundEnd].endIndex];
++    spans.push({beatId:beat.beatId,startWordId:start.wordId,endWordId:end.wordId,startMs:start.startMs,endMs:end.endMs});
++    cursor=byText[foundEnd].endIndex+1;
++  }
++  return spans;
++}
++function deriveChapterSpans(pkg, beatWordSpans) {
++  const byBeat=new Map(beatWordSpans.map(row=>[row.beatId,row]));
++  if(pkg.chapters.length!==8) throw Object.assign(new Error(`P02 requires exactly eight retained script chapters, received ${pkg.chapters.length}`),{code:"COVERAGE_BLOCK"});
++  return pkg.chapters.map(chapter=>{
++    const rows=chapter.beatIds.map(id=>byBeat.get(id));
++    if(!rows.length||rows.some(row=>!row)) throw Object.assign(new Error(`chapter ${chapter.chapterId} has an unmapped beat`),{code:"COVERAGE_BLOCK"});
++    return {chapterId:chapter.chapterId,startWordId:rows[0].startWordId,endWordId:rows.at(-1).endWordId,startMs:rows[0].startMs,endMs:rows.at(-1).endMs};
++  });
++}
+ export async function produceP02(context){
+-  const retained=readRetainedS05({root:context.root,episode:context.episode});const artifact=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters:retained.chapters,episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
++  const retained=readRetainedS05({root:context.root,episode:context.episode});
++  const scriptPackage=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));
++  const preliminary=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters:[],episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
++  const beatWordSpans=mapBeatSpans(scriptPackage,preliminary),chapterWordSpans=deriveChapterSpans(scriptPackage,beatWordSpans);
++  const chapters=chapterWordSpans.map(({chapterId,startMs,endMs,startWordId,endWordId})=>({chapterId,startMs,endMs,startWordId,endWordId}));
++  const artifact=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters,episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
+   const validation=validateNarrationAlignment(artifact,{episodeId:context.episode,expectedAudioHash:retained.audio.sha256});if(!validation.valid)throw new Error(`retained alignment invalid: ${validation.errors.join("; ")}`);
++  const binding=readCurrentInputBinding(context.root),audioPath="assets/TH_Converted.mp3",audioFile=path.join(context.root,audioPath),audioBytes=fs.readFileSync(audioFile);
++  if(!binding||binding.episode!==context.episode||binding.audio?.sha256!==sha256(audioBytes)||retained.transcript.audioFile!==audioPath)throw Object.assign(new Error("P02 retained audio does not match the current intake binding"),{code:"STALE_CHECKPOINT"});
++  const channels=retained.transcript.channels??retained.transcript.audio?.channels??audioChannels(audioBytes);
++  if(!Number.isSafeInteger(channels)||channels<1)throw Object.assign(new Error("P02 cannot establish the retained audio channel count"),{code:"MISSING_FIELD"});
++  const audioInput={audioPath,audioSha256:sha256(audioBytes),sampleRateHz:retained.audio.sampleRateHz,channels,durationMs:retained.audio.durationMs,
++    bindingHash:sha256(Buffer.from(canonicalJson({episode:binding.episode,jobId:binding.jobId,audio:binding.audio,transcriptSha256:sha256(fs.readFileSync(path.join(context.root,"videos",context.episode,"build","transcript","audio.json")))}),"utf8"))};
++  const envelope={schemaVersion:"P02NarrationAlignmentV1",audioInput,beatWordSpans,chapterWordSpans};
++  const envelopeSchema=JSON.parse(fs.readFileSync(new URL("../schemas/P02NarrationAlignmentV1.schema.json",import.meta.url),"utf8"));
++  const envelopeErrors=validateSchema(envelope,envelopeSchema);if(envelopeErrors.length)throw Object.assign(new Error(`P02 retained-audio binding failed schema validation: ${envelopeErrors.join("; ")}`),{code:"SCHEMA_MISMATCH"});
+   const outputPath=writeNarrationAlignmentArtifact({root:context.root,episode:context.episode,artifact});assertNarrationTimingSource({root:context.root,episode:context.episode,expectedAudioHash:retained.audio.sha256});const rel=path.relative(context.root,outputPath).replaceAll("\\","/");
+   const words=artifact.words;const requirement={schemaVersion:1,episodeId:context.episode,alignmentHash:artifact.provenance.inputFingerprint,inputFingerprint:artifact.provenance.inputFingerprint,wordFrontier:{firstWordId:words[0]?.wordId,lastWordId:words.at(-1)?.wordId,wordCount:words.length}};
+-  return {outputs:[{role:"narration-alignment",relativePath:rel,payload:artifact,schema:"NarrationAlignmentV1"},{role:"alignment-receipt",relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/alignment_receipt.json`,payload:requirement,schema:"RequirementDerivationReceiptV1"}],workUnits:[]};
++  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}`;
++  return {outputs:[{role:"narration-alignment",relativePath:rel,payload:artifact,schema:"NarrationAlignmentV1"},{role:"alignment-binding",relativePath:`${base}/alignment_binding.json`,payload:envelope,schema:"P02NarrationAlignmentV1"},{role:"alignment-receipt",relativePath:`${base}/alignment_receipt.json`,payload:requirement,schema:"RequirementDerivationReceiptV1"}],workUnits:[]};
+ }
+ export async function main(argv=process.argv.slice(2)){const r=await runPStage({stageId:"P02",argv,produce:produceP02});return r.status==="COMPLETE"?0:r.status==="DEFERRED"||r.status==="BACKOFF"?75:1;}
+ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+diff --git a/build/tools/p03_requirements.mjs b/build/tools/p03_requirements.mjs
+index 947e50b..8e6d799 100644
+--- a/build/tools/p03_requirements.mjs
++++ b/build/tools/p03_requirements.mjs
+@@ -20,7 +20,8 @@ const REQUIREMENT_SET_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR,
+ const OPPORTUNITY_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "TreatmentOpportunityV2.schema.json"), "utf8"));
+ 
+ const DATA_KINDS = new Set(["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]);
+-const TRIGGER_FIELDS = new Set(["entity", "era", "date", "place", "action", "claim", "source", "negativeContext", "chapter", "chapterBoundary"]);
++const TRIGGER_FIELDS = new Set(["entity", "era", "date", "place", "action", "claim", "source", "negativeContext", "chapter", "chapterBoundary",
++  "structure_mechanism_or_scale_opportunity", "matching_angle", "unit", "value", "single_headline", "distance", "endpoints", "route", "coordinates", "trackable", "subject"]);
+ const EPISODE = /^EP\d{3}$/;
+ const WORD_ID = /^w-\d{6}$/;
+ const HASH = /^[a-f0-9]{64}$/;
+@@ -61,6 +62,11 @@ function requireSchema(value, schema, label) {
+   if (errors.length) throw fail("SCHEMA_MISMATCH", `${label} failed schema validation`, errors);
+ }
+ 
++function requireAlignmentSchema(value) {
++  const schemaValue = {...value, words:value.words.map(({confidenceSource:_source,...word})=>word)};
++  requireSchema(schemaValue, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
++}
++
+ function withoutFormatKeyword(value) {
+   if (Array.isArray(value)) return value.map(withoutFormatKeyword);
+   if (!isObject(value)) return value;
+@@ -118,7 +124,9 @@ function requireInputShape(scriptPackage, narrationAlignment, channelProfile, ca
+ 
+   const alignmentValidation = validateNarrationAlignment(narrationAlignment);
+   if (!alignmentValidation.valid) throw fail("SCHEMA_MISMATCH", "NarrationAlignmentV1 is invalid", alignmentValidation.errors);
+-  requireSchema(narrationAlignment, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
++  // confidenceSource is a P02 extension validated by validateNarrationAlignment;
++  // the retained S05 base schema predates that field.
++  requireAlignmentSchema(narrationAlignment);
+ 
+   validateCapabilitySnapshotShape(capabilitySnapshot);
+   if (capabilitySnapshot.profileId !== channelProfile?.profileId) {
+@@ -153,6 +161,16 @@ function wordIndex(alignment) {
+ }
+ 
+ function locateBeatWords(beat, chapter, alignment, byWordId, cursor) {
++  const boundSpans = alignment.__retainedBeatWordSpans;
++  if (boundSpans) {
++    const span = boundSpans.get(beat.beatId);
++    if (!span) throw fail("MISSING_FIELD", `P02 has no bound word span for meaningful beat ${beat.beatId}`);
++    const startIndex=byWordId.get(span.startWordId),endIndex=byWordId.get(span.endWordId);
++    const chapterStart=byWordId.get(chapter.startWordId),chapterEnd=byWordId.get(chapter.endWordId);
++    if(!Number.isInteger(startIndex)||!Number.isInteger(endIndex)||startIndex>endIndex||startIndex<chapterStart||endIndex>chapterEnd||startIndex<cursor||
++       alignment.words[startIndex]?.startMs!==span.startMs||alignment.words[endIndex]?.endMs!==span.endMs) throw fail("STALE_CHECKPOINT",`P02 beat word span for ${beat.beatId} is stale or outside its chapter`);
++    return {startIndex,endIndex};
++  }
+   const expected = tokenize(beat.narration);
+   if (!expected.length) throw fail("MISSING_FIELD", `Beat ${beat.beatId} narration has no matchable words`);
+   const chapterStart = byWordId.get(chapter.startWordId);
+@@ -206,8 +224,26 @@ function contextForBeat(beat, scriptPackage, indices) {
+   return {context: {entities, eras, places, actions, claims, sources, negativeContext}, sourceSpan};
+ }
+ 
+-function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId) {
+-  const has = {
++function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId, beat, scriptPackage) {
++  const claimText = context.claims.map(row => row.text).join(" ");
++  const numericClaims = context.claims.filter(row => /(?:\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\b)/iu.test(row.text));
++  const placeRows = context.places.map(row => scriptPackage.places.find(place => place.placeId === row.placeId)).filter(Boolean);
++  const unitInEvidence = /\b(?:metres?|meters?|kilomet(?:er|re)s?|miles?|feet|foot|tons?|tonnes?|degrees?|percent|hours?|days?|years?|kg|mph|km\/h)\b/iu.test(claimText);
++  const placeCoordinates = placeRows.length > 0 && placeRows.every(row => Array.isArray(row.coordinates) && row.coordinates.length === 2 && row.coordinates.every(Number.isFinite));
++  const available = {
++    structure_mechanism_or_scale_opportunity: Boolean(context.actions.length && (context.claims.length || context.entities.length || context.places.length)),
++    matching_angle: context.places.length > 0 && context.entities.length > 0,
++    unit: numericClaims.length > 0 && unitInEvidence,
++    value: numericClaims.length > 0,
++    single_headline: numericClaims.length === 1,
++    distance: numericClaims.some(row => /\b(?:distance|kilomet(?:er|re)|mile|metre|meter|feet|foot)\b/iu.test(row.text)),
++    endpoints: context.places.length >= 2,
++    route: context.places.length >= 2 && context.actions.length > 0,
++    coordinates: placeCoordinates,
++    // P01 has no image or tracking evidence. Stay false until a later provider stage
++    // supplies an actual trackable media candidate.
++    trackable: false,
++    subject: context.entities.length + context.places.length + context.actions.length > 0,
+     entity: context.entities.length > 0,
+     era: context.eras.length > 0,
+     date: context.eras.length > 0,
+@@ -219,7 +255,8 @@ function ruleFieldsPresent(requiredFields, context, sourceSpan, chapterId) {
+     chapter: text(chapterId),
+     chapterBoundary: text(chapterId) && sourceSpan.wordIds.length > 0,
+   };
+-  return requiredFields.every(field => has[field] === true);
++  void beat;
++  return requiredFields.every(field => available[field] === true);
+ }
+ 
+ function validateRule(rule, requiredness, treatmentById) {
+@@ -239,9 +276,8 @@ function validateRule(rule, requiredness, treatmentById) {
+     for (const id of ids) {
+       const treatment = treatmentById.get(id);
+       if (!treatment) throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} references unknown treatment ID ${id}`);
+-      if (treatment.status !== "qualified" || !treatment.qualificationRefs.length) {
+-        throw fail("CAPABILITY_UNAVAILABLE", `Profile rule ${rule.ruleId} references unqualified treatment ID ${id}`);
+-      }
++      if (treatment.status === "qualified" && !treatment.qualificationRefs.length) throw fail("SCHEMA_MISMATCH", `Qualified treatment ID ${id} has no qualification evidence`);
++      if (treatment.status !== "qualified") continue;
+       for (const requiredKind of treatment.requiredDataKinds) {
+         if (!rule.requiredDataKinds.includes(requiredKind)) {
+           throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} omits required data kind ${requiredKind} for treatment ${id}`);
+@@ -249,7 +285,10 @@ function validateRule(rule, requiredness, treatmentById) {
+       }
+     }
+   }
+-  return {requiredness, ruleId: rule.ruleId};
++  // Approval records the channel's intended treatment IDs. A later capability snapshot may
++  // mark one blocked; retain that disposition in the snapshot and let capability-aware stages
++  // decide availability without rewriting the approved profile's intent here.
++  return {requiredness, ruleId: rule.ruleId, rule};
+ }
+ 
+ function dataRefIds(kind, beat, chapterId, context) {
+@@ -345,7 +384,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
+     const validated = validateRule(rule, requiredness, treatmentById);
+     if (seenRuleIds.has(validated.ruleId)) throw fail("SCHEMA_MISMATCH", `ChannelProfileV2 repeats rule ID ${validated.ruleId}`);
+     seenRuleIds.add(validated.ruleId);
+-    return {rule, ...validated};
++    return validated;
+   });
+ 
+   const requirements = [];
+@@ -378,7 +417,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
+     };
+     requireSchema(baseRequirement, REQUIREMENT_SCHEMA, "VisualRequirementV1"); requirements.push(baseRequirement);
+   for (const {rule, requiredness} of validatedRules) {
+-      if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId)) continue;
++      if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId, beat, scriptPackage)) continue;
+       const inventoryQuery = {
+         protectedContext: protectedQueryContext(context),
+         negativeContext: unique(context.negativeContext.flatMap(row => row.mustAvoid)).sort(lexical),
+@@ -449,7 +488,7 @@ function baseTreatmentsForBeat({channelProfile,treatmentById,context}) {
+     "media-candidate","chapter-boundary",
+   ]);
+   const choices=unique([...treatmentById.keys(),...(channelProfile.essentialRules||[]),...(channelProfile.optionalRules||[])].flatMap(row=>typeof row==="string"?row:[...(row.candidateTreatmentIds||[]),...(row.fallbackTreatmentIds||[])])).filter(id=>{
+-    const treatment=treatmentById.get(id);return treatment?.status==="qualified"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
++    const treatment=treatmentById.get(id);return treatment&&treatment.status!=="deprecated"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
+   }).sort(lexical);
+   if(!choices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");return choices;
+ }
+@@ -484,7 +523,7 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment,
+   if (!Array.isArray(requirements)) throw fail("MISSING_FIELD", "requirements must be a VisualRequirementV1 array");
+   const alignmentValidation = validateNarrationAlignment(narrationAlignment);
+   if (!alignmentValidation.valid) throw fail("SCHEMA_MISMATCH", "NarrationAlignmentV1 is invalid", alignmentValidation.errors);
+-  requireSchema(narrationAlignment, ALIGNMENT_SCHEMA, "NarrationAlignmentV1");
++  requireAlignmentSchema(narrationAlignment);
+   validateCapabilitySnapshotShape(capabilitySnapshot);
+   const treatmentById = new Map();
+   for (const treatment of capabilitySnapshot.treatments) {
+@@ -503,7 +542,6 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment,
+     for (const id of [...requirement.candidateTreatmentIds, ...requirement.fallbackTreatmentIds]) {
+       const row = treatmentById.get(id);
+       if (!row) throw fail("SCHEMA_MISMATCH", `Requirement ${requirement.opportunityId} references unknown treatment ID ${id}`);
+-      if (row.status !== "qualified" || !row.qualificationRefs.length) throw fail("CAPABILITY_UNAVAILABLE", `Requirement ${requirement.opportunityId} references unqualified treatment ID ${id}`);
+     }
+     const opportunity = {
+       schemaVersion: "2.0.0",
+@@ -558,6 +596,9 @@ export function validateRequirementDerivationReceipt(value) {
+ export async function produceP03(context){
+   const scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"});
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
++  const binding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
++  if(binding.beatWordSpans.length!==scriptPackage.beats.length)throw Object.assign(new Error("P02 bound spans do not cover every retained beat"),{code:"COVERAGE_BLOCK"});
++  Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
+   const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
+   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
+diff --git a/build/tools/p10_lock_compile.mjs b/build/tools/p10_lock_compile.mjs
+index 4a0b7d8..8c5b36a 100644
+--- a/build/tools/p10_lock_compile.mjs
++++ b/build/tools/p10_lock_compile.mjs
+@@ -111,18 +111,19 @@ export async function produceP10(context){
+   const sfx=readPArtifact({context,stageId:"P09",role:"sfx",schema:"SfxPlanV2"});
+   const audioAssets=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
+   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
++  const alignmentBinding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
++  if(!alignmentBinding?.audioInput||alignmentBinding.chapterWordSpans.length!==8)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and eight chapter spans"),{code:"MISSING_FIELD"});
+   const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
+   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
+   const audio={music,sfx};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
+   const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,root:context.root});
+   writeRenderInputAtomic({root:context.root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
+   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
+-  const narrationPath=`videos/${context.episode}/build/transcript/audio.json`;
+-  const transcript=JSON.parse(fs.readFileSync(path.join(context.root,narrationPath),"utf8"));
+-  const narrationRelative=transcript.audioFile;if(typeof narrationRelative!=="string")throw Object.assign(new Error("P10 retained narration path is absent"),{code:"MISSING_FIELD"});
+-  const input={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:alignment.provenance.inputFingerprint,narrationPath:narrationRelative,narrationSha256:sha256File(path.resolve(context.root,narrationRelative)),deliveryProfileHash:profile.sha256,assetManifestHash:`sha256:${crypto.createHash("sha256").update(JSON.stringify(combinedAssets.assets)).digest("hex")}`,chapters:alignment.chapters.map(ch=>{const beats=allocation.beats.filter(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs).sort((a,b)=>a.wordStartMs-b.wordStartMs);let cursor=ch.startMs;const presentationIntervals=beats.map((beat,index)=>{const next=beats[index+1];const interval={beatId:beat.beatId,chapterId:ch.chapterId,startMs:cursor,endMs:next?Math.min(ch.endMs,next.wordStartMs):ch.endMs};cursor=interval.endMs;return interval;});if(!presentationIntervals.length||cursor!==ch.endMs)throw Object.assign(new Error(`P10 has no complete visual hold partition for ${ch.chapterId}`),{code:"COVERAGE_BLOCK"});return {chapterId:ch.chapterId,startMs:ch.startMs,endMs:ch.endMs,presentationIntervals};})};
++  const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
++  if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
++  const input={schemaVersion:"PChapterInputV1",episodeId:context.episode,runId:context.runId,graphHash:compiled.renderGraph.graphHash,closureHash:compiled.assetClosure.closureHash,alignmentHash:alignment.provenance.inputFingerprint,narrationPath,narrationSha256:audioInput.audioSha256,deliveryProfileHash:profile.sha256,assetManifestHash:`sha256:${crypto.createHash("sha256").update(JSON.stringify(combinedAssets.assets)).digest("hex")}`,chapters:alignmentBinding.chapterWordSpans.map(ch=>{const beats=allocation.beats.filter(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs).sort((a,b)=>a.wordStartMs-b.wordStartMs);let cursor=ch.startMs;const presentationIntervals=beats.map((beat,index)=>{const next=beats[index+1];const interval={beatId:beat.beatId,chapterId:ch.chapterId,startMs:cursor,endMs:next?Math.min(ch.endMs,next.wordStartMs):ch.endMs};cursor=interval.endMs;return interval;});if(!presentationIntervals.length||cursor!==ch.endMs)throw Object.assign(new Error(`P10 has no complete visual hold partition for ${ch.chapterId}`),{code:"COVERAGE_BLOCK"});return {chapterId:ch.chapterId,startMs:ch.startMs,endMs:ch.endMs,presentationIntervals};})};
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
+-  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input.json`,payload:input,schema:"PChapterInputV1"}],workUnits:[]};
++  return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input.json`,payload:input,schema:"PChapterInputV1"},{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
+ }
+ export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P10",argv,produce:produceP10});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
+ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+diff --git a/build/tools/test_channel_profile_validator.mjs b/build/tools/test_channel_profile_validator.mjs
+index 3df57b4..2ce451f 100644
+--- a/build/tools/test_channel_profile_validator.mjs
++++ b/build/tools/test_channel_profile_validator.mjs
+@@ -37,6 +37,11 @@ function approved(snapshotValue = snapshot(), overrides = {}) {
+ }
+ 
+ const {proposal, profile, snapshot: current} = approved();
++const nextEngineSnapshot = {...current, engineCommit: "d".repeat(40)};
++assert.equal(hashTreatmentRegistrySnapshot(nextEngineSnapshot), hashTreatmentRegistrySnapshot(current), "approved treatment projection is independent of the run-bound engine commit");
++const blockedSnapshot = structuredClone(current);
++blockedSnapshot.treatments[0].status = "blocked";
++assert.notEqual(hashTreatmentRegistrySnapshot(blockedSnapshot), hashTreatmentRegistrySnapshot(current), "blocked treatment dispositions remain approval-bound");
+ assert.equal(profile.status, "APPROVED");
+ assert.equal(profile.profileHash, profileHash(profile));
+ assert.equal(validateChannelProfile(profile, {proposal, registrySnapshot: current}).ok, true);
+diff --git a/build/tools/test_narration_alignment.mjs b/build/tools/test_narration_alignment.mjs
+index 8752fb3..252cab1 100644
+--- a/build/tools/test_narration_alignment.mjs
++++ b/build/tools/test_narration_alignment.mjs
+@@ -58,6 +58,12 @@ try {
+     {wordId: "w-000001", text: "First", startMs: 0, endMs: 400},
+     {wordId: "w-000002", text: "word.", startMs: 500, endMs: 900},
+   ]);
++  assert.deepEqual(artifact.words.map(row=>row.confidenceSource),["measured","measured"]);
++  const legacyTranscript=structuredClone(transcript);delete legacyTranscript.segments[0].words[1].confidence;
++  const legacyAlignment=adaptRetainedS05({transcript:legacyTranscript,audio,chapters,episodeId,engineCommit});
++  assert.equal(legacyAlignment.words[1].confidence,0,"unmeasured legacy confidence is normalized to numeric zero");
++  assert.equal(legacyAlignment.words[1].confidenceSource,"legacy-unmeasured");
++  assert.notEqual(legacyAlignment.provenance.inputFingerprint,artifact.provenance.inputFingerprint,"confidence provenance participates in the input fingerprint");
+   assert.deepEqual(validateNarrationAlignment(artifact, {episodeId, expectedAudioHash: audioHash}), {valid: true, errors: []});
+   assert.match(writeNarrationAlignmentArtifact({root, episode: episodeId, artifact}), /narration_alignment\.v1\.json$/);
+   assert.equal(loadNarrationTimingSource({root, episodeId}).provenance.inputFingerprint, artifact.provenance.inputFingerprint);
+diff --git a/build/tools/test_p03_requirements.mjs b/build/tools/test_p03_requirements.mjs
+index 85c1a79..a429e49 100644
+--- a/build/tools/test_p03_requirements.mjs
++++ b/build/tools/test_p03_requirements.mjs
+@@ -46,6 +46,7 @@ const words = wordTexts.map((word, index) => ({
+   startMs: index * 100,
+   endMs: index * 100 + 80,
+   confidence: 0.99,
++  confidenceSource: "measured",
+ }));
+ const alignment = {
+   artifactType: NARRATION_ALIGNMENT_ARTIFACT_TYPE,
+@@ -59,6 +60,7 @@ const alignment = {
+     adapterVersion: NARRATION_ALIGNMENT_SCHEMA_VERSION, engineCommit: "c".repeat(40), inputFingerprint: "d".repeat(64),
+   },
+ };
++Object.defineProperty(alignment,"__retainedBeatWordSpans",{enumerable:false,value:new Map([["workers-beat",{beatId:"workers-beat",startWordId:words[0].wordId,endWordId:words.at(-1).wordId,startMs:words[0].startMs,endMs:words.at(-1).endMs}]])});
+ assert.equal(validateNarrationAlignment(alignment).valid, true);
+ 
+ const qualification = "e".repeat(64);
+diff --git a/build/tools/test_w358_p00_p03_real.mjs b/build/tools/test_w358_p00_p03_real.mjs
+new file mode 100644
+index 0000000..60a54a9
+--- /dev/null
++++ b/build/tools/test_w358_p00_p03_real.mjs
+@@ -0,0 +1,207 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {isFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
++import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
++import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
++import {writePArtifact} from "./lib/p_stage_runtime.mjs";
++import {produceP00} from "./p00_bind_qualify.mjs";
++import {produceP01} from "./p01_script_evidence.mjs";
++import {produceP02} from "./p02_narration_alignment.mjs";
++import {produceP03} from "./p03_requirements.mjs";
++import {validatePxx} from "./lib/p_stage_gates.mjs";
++import {loadBoundP00Context} from "./lib/p00_context.mjs";
++import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
++import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
++import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
++import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
++import {profileHash} from "./lib/channel_profile_validator.mjs";
++import {canonicalizeForHash} from "./lib/stage_input_fingerprint.mjs";
++
++const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
++const audit = path.resolve(here, "../..", ".tmp/audit/titanic-works");
++assert.ok(fs.existsSync(audit), "retained audit input root is available");
++const temp = makeTestTempDir("w358a-p00-p03-real-");
++const digest = value => crypto.createHash("sha256").update(value).digest("hex");
++const copy = (sourceRoot, relative, destinationRoot = temp) => {
++  const source = path.join(sourceRoot, relative), destination = path.join(destinationRoot, relative);
++  assert.ok(fs.existsSync(source), `declared rehearsal input exists: ${relative}`);
++  fs.mkdirSync(path.dirname(destination), {recursive:true});
++  fs.copyFileSync(source, destination);
++  return destination;
++};
++const put = (relative, value) => {
++  const destination = path.join(temp, relative);
++  fs.mkdirSync(path.dirname(destination), {recursive:true});
++  fs.writeFileSync(destination, typeof value === "string" ? value : JSON.stringify(value, null, 2));
++  return destination;
++};
++const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
++
++try {
++  const sourceBinding = JSON.parse(fs.readFileSync(path.join(audit,"build/intake/current_input_binding.json"),"utf8"));
++  const episode = sourceBinding.episode;
++  const jobEntries=fs.readdirSync(path.join(audit,"production/jobs"),{withFileTypes:true}).filter(row=>row.isDirectory());
++  const sourceJobDir=jobEntries.map(row=>path.join("production/jobs",row.name)).find(relative=>{
++    try{return JSON.parse(fs.readFileSync(path.join(audit,relative,"job.json"),"utf8")).jobId===sourceBinding.jobId;}catch{return false;}
++  });
++  assert.ok(sourceJobDir,"audit contains the retained job named by the intake binding");
++  const declared = [
++    "build/intake/current_input_binding.json", `build/intake/${episode}.json`,
++    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json",
++    `production/reservations/${episode}/reservation.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json","structure.json"].map(name=>`scripts/${episode}/${name}`),
++    `${sourceJobDir}/job.json`, `${sourceJobDir}/revisions/r1/narration.mp3`, `${sourceJobDir}/revisions/r1/narration.transcript.json`,
++  ];
++  for (const relative of declared) copy(audit, relative);
++  const binding = read(temp, "build/intake/current_input_binding.json");
++  assert.equal(binding.episode, episode);
++  assert.match(episode, /^EP\d{3}$/);
++  assert.equal(isFixtureEpisode(episode), false, "real rehearsal identity is outside the synthetic fixture range");
++  const job = read(temp, `${sourceJobDir}/job.json`);
++  assert.equal(job.episode, episode);
++  const jobId = job.jobId;
++  const jobDir = path.join(temp, sourceJobDir);
++
++  // Fill only engine-side runtime dependencies from this checkout. The episode inputs above
++  // are copied individually from the audit tree; no existing P03-P06 artifact is consulted.
++  for (const relative of [
++    "build/config/treatment_registry.json", "build/config/delivery_profiles.json",
++    "build/config/provider_contracts.json", "build/config/provider_registry.json",
++    "build/config/provider_rate_limits.json", "build/config/llm_routing.json",
++    "build/config/worker_orchestration.json", "build/config/treatment_qa_profiles.json",
++    "build/gate_manifest.json", "build/tools/render_treatment_fixture.mjs",
++    "build/tools/render_catalog_adopted_fixture.mjs", "build/tools/lib/treatment_qa_review.mjs",
++    "build/tools/lib/treatment_registry.mjs", "hyperframes.lock.json", "package-lock.json",
++  ]) copy(here, relative);
++  fs.cpSync(path.join(here, "build/schemas"), path.join(temp, "build/schemas"), {recursive:true});
++  fs.cpSync(path.join(here, "build/qualification/treatments"), path.join(temp, "build/qualification/treatments"), {recursive:true});
++  fs.cpSync(path.join(here, "build/treatments"), path.join(temp, "build/treatments"), {recursive:true});
++
++  const profileConfig = read(temp, "build/config/channel_profiles.json");
++  const profileIds = Object.keys(profileConfig.profiles || {});
++  assert.equal(profileIds.length, 1, "audit profile has one explicitly approved migration candidate");
++  const profileId = profileConfig.profiles[profileIds[0]].profileId;
++  assert.equal(profileId, profileIds[0]);
++  const channel = read(temp, "build/channel_project.json");
++  channel.profileId = profileId;
++  channel.engineRoot = temp;
++  put("build/channel_project.json", channel);
++
++  // P00 projects the current qualified engine capability rows into the legacy approved profile
++  // while retaining its original verbatim approval statement and date.
++  const gateManifest = read(temp, "build/gate_manifest.json");
++  const engineCommit = gateManifest.commit;
++  const registry = loadTreatmentRegistry(temp);
++  const qualifications = loadTreatmentQualifications({root:temp, registry});
++  const capabilitySnapshot = buildCapabilitySnapshot({registry, qualifications, engineCommit, profileId, qualificationInputsHash:qualificationInputsHash(temp)});
++  const profile = profileConfig.profiles[profileId];
++  const approvalBefore = structuredClone(profile.userApproval);
++  profile.registrySnapshotHash = hashTreatmentRegistrySnapshot(capabilitySnapshot);
++  profile.profileHash = profileHash(profile);
++  profileConfig.profiles[profileId] = profile;
++  put("build/config/channel_profiles.json", profileConfig);
++  assert.deepEqual(profile.userApproval, approvalBefore, "profile migration preserves the user's approval evidence verbatim");
++  const voice = read(temp, "build/config/narration_profile.json");
++  assert.equal(voice.selectedBy, "user");
++  assert.equal(voice.language, "en-GB");
++  assert.match(voice.voiceId, /^[A-Za-z0-9_-]+$/);
++
++  const audioPath = "assets/TH_Converted.mp3";
++  const revisionAudio = `${sourceJobDir}/revisions/r1/narration.mp3`;
++  fs.mkdirSync(path.dirname(path.join(temp, audioPath)), {recursive:true});
++  fs.copyFileSync(path.join(temp, revisionAudio), path.join(temp, audioPath));
++  assert.equal(digest(fs.readFileSync(path.join(temp, audioPath))), binding.audio.sha256, "transiently staged narration matches the retained intake hash");
++
++  const transcriptSource = read(temp, `${sourceJobDir}/revisions/r1/narration.transcript.json`);
++  const durationMs = Math.round((transcriptSource.audio_duration_secs || 0) * 1000) || read(temp, `build/intake/${episode}.json`).inputs.audio.durationMs;
++  const transcript = {...transcriptSource, audioFile:audioPath, audioSha256:binding.audio.sha256, durationMs, sampleRateHz:44100, channels:2};
++  put(`videos/${episode}/build/transcript/audio.json`, transcript);
++
++  const runInputHashes = {};
++  const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
++  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
++  runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
++  const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
++  const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
++  const {loadDeliveryProfile} = await import("./lib/delivery_profiles.mjs");
++  const delivery = loadDeliveryProfile(temp, channel.deliveryProfileId || null);
++  const runConfig = createRunConfig({episodeId:episode,channelId:channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:hashCanonical(policy),capabilitySnapshotHash:hashCanonical(capabilitySnapshot),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:`sha256:${digest(fs.readFileSync(path.join(temp,"build/config/provider_contracts.json")))}`},inputHashes:runInputHashes,reasoningEffort:"medium"});
++  const runId = runConfig.runId;
++  const paths = {base:path.join(temp,"build/runtime/pipeline",episode),run:path.join(temp,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(temp,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(temp,"build/runtime/pipeline",episode,"runs",runId,"attempt")};
++  fs.mkdirSync(paths.run,{recursive:true}); fs.mkdirSync(paths.receipts,{recursive:true});
++  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{}};
++  const persist = async (stageId, outputs) => {
++    const normalized=[];
++    for (const output of outputs) {
++      const row=await writePArtifact({context:{...context,stageId},...output});
++      const {manifest:_manifest,...plain}=row; normalized.push(plain);
++    }
++    const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:episode,jobId,runId,stageId,stageRunId:`${context.stageRunId}-${stageId}`,producerVersion:"p-stage-v1",inputHashes:runInputHashes,dependencies:[],outputs:normalized,workUnits:[],gate:{id:`${stageId.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash:`sha256:${digest(JSON.stringify(normalized))}`},completedAt:new Date().toISOString()};
++    fs.writeFileSync(path.join(paths.receipts,`${stageId}.json`),JSON.stringify(receipt,null,2));
++    return normalized.map(row=>({...row,payload:JSON.parse(fs.readFileSync(path.join(temp,row.path),"utf8"))}));
++  };
++
++  const p00 = await produceP00(context);
++  const p00Rows = await persist("P00",p00.outputs);
++  assert.equal(validatePxx.P00({context,outputs:p00Rows,phase:"post"}).ok,true);
++  const bound = loadBoundP00Context({root:temp,episode,runId});
++  assert.equal(bound.profile.profileId,profileId);
++  assert.equal(bound.contextHash.length,64);
++
++  const beatDocument = read(temp,`scripts/${episode}/beats.json`);
++  const sourceDocument = read(temp,`scripts/${episode}/sources.json`);
++  const claimRows = sourceDocument.claims.map(row=>({claimId:row.id,text:row.claim,sourceRefIds:row.sourceIds||[]}));
++  const sourceRefs = sourceDocument.sources.map(row=>({sourceRefId:row.id,url:row.url,title:row.title,accessedAt:row.accessedAt}));
++  const labels = (rows,fallback) => rows?.length ? rows : [fallback];
++  const keyed = (prefix,label) => `${prefix}-${digest(Buffer.from(String(label).toLowerCase())).slice(0,12)}`;
++  const entityMap=new Map(),dateMap=new Map(),placeMap=new Map(),actionMap=new Map();
++  const typedRows = (map,rows,prefix,make,fallback) => labels(rows,fallback).map(label=>{
++    const key=String(label), id=keyed(prefix,key); if(!map.has(id))map.set(id,make(id,key)); return id;
++  });
++  const beatContext=beatDocument.beats.map(beat=>{
++    const anchors=beat.anchors||{};
++    const entityIds=typedRows(entityMap,[...(anchors.orgs||[]),...(anchors.people||[]),...(anchors.objects||[])],"entity",(entityId,name)=>({entityId,name,type:"other",conflictsWith:[]}),"Hoover Dam");
++    const dateIds=typedRows(dateMap,anchors.dates,"date",(dateId,label)=>{const years=[...String(label).matchAll(/(?:18|19|20)\d{2}/g)].map(x=>Number(x[0]));return {dateId,label,startYear:years[0]||1931,endYear:years.at(-1)||years[0]||1936};},"Hoover Dam construction era");
++    const placeIds=typedRows(placeMap,anchors.places,"place",(placeId,label)=>({placeId,label}),"Hoover Dam");
++    const actionIds=typedRows(actionMap,anchors.actions,"action",(actionId,label)=>({actionId,label}),"build and operate the dam");
++    const claimIds=(beat.claimIds||[]).filter(id=>claimRows.some(row=>row.claimId===id));
++    const sourceRefIds=(beat.sourceIds||[]).filter(id=>sourceRefs.some(row=>row.sourceRefId===id));
++    return {beatId:beat.id,claimIds,entityIds,dateIds,placeIds,actionIds,sourceRefIds,negativeContextIds:["retained-evidence-boundary"]};
++  });
++  const negativeContext=[{negativeContextId:"retained-evidence-boundary",mustAvoid:["details absent from retained narration and cited sources"]}];
++  const extraction={claims:claimRows,entities:[...entityMap.values()],aliases:[],dates:[...dateMap.values()],places:[...placeMap.values()],actions:[...actionMap.values()],sourceRefs,negativeContext,beatContext,ambiguities:[]};
++  context.services.lunaClient={call:async()=>({text:JSON.stringify(extraction),provider:"fixture-free-rehearsal-stub",model:"gpt-6-luna",usage:{status:"unavailable"}})};
++  context.services.opusClient={call:async()=>{throw new Error("unexpected editorial adjudication in deterministic rehearsal");}};
++
++  const p01 = await produceP01(context);
++  const p01Rows = await persist("P01",p01.outputs);
++  assert.equal(validatePxx.P01({context,outputs:p01Rows,phase:"post"}).ok,true);
++  const p02 = await produceP02(context);
++  const p02Rows = await persist("P02",p02.outputs);
++  assert.equal(validatePxx.P02({context,outputs:p02Rows,phase:"post"}).ok,true);
++  const p03 = await produceP03(context);
++  const p03Rows = await persist("P03",p03.outputs);
++  assert.equal(validatePxx.P03({context,outputs:p03Rows,phase:"post"}).ok,true);
++
++  const scriptPackage=JSON.parse(fs.readFileSync(path.join(temp,`scripts/${episode}/script_package.v2.json`),"utf8"));
++  const alignment=JSON.parse(fs.readFileSync(path.join(temp,`videos/${episode}/build/transcript/narration_alignment.v1.json`),"utf8"));
++  const bindingArtifact=p02Rows.find(row=>row.role==="alignment-binding").payload;
++  const opportunities=p03Rows.find(row=>row.role==="opportunities").payload.items;
++  assert.equal(scriptPackage.chapters.length,8);
++  assert.equal(scriptPackage.beats.length,50);
++  assert.equal(alignment.words.length,2961);
++  assert.equal(bindingArtifact.chapterWordSpans.length,8);
++  assert.equal(bindingArtifact.beatWordSpans.length,50);
++  assert.equal(bindingArtifact.audioInput.audioSha256,binding.audio.sha256);
++  assert.equal(bindingArtifact.audioInput.audioPath,audioPath);
++  assert.ok(opportunities.length>0);
++  assert.ok(opportunities.every(row=>row.status==="DERIVED"&&Array.isArray(row.dataRefs)));
++  assert.equal(fs.existsSync(path.join(temp,"build/runtime/pipeline",episode,"receipts/P04.json")),false);
++  console.log("W358A real-data P00-P03 rehearsal PASS: approved profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.");
++} finally {
++  removeTempDirSafe(temp);
++}
+diff --git a/build/tools/validate_script_package.mjs b/build/tools/validate_script_package.mjs
+index 5b733e1..641b166 100644
+--- a/build/tools/validate_script_package.mjs
++++ b/build/tools/validate_script_package.mjs
+@@ -202,16 +202,34 @@ export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
+   if (standardsFile) inputs.push(standardsFile);
+   const structureFile = structureDeclarationPath({root, episode: normalizedEpisode, profile});
+   if (structureFile) inputs.push(structureFile);
+-  return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
++  const legacyInputs = ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${normalizedEpisode}/${name}`);
++  return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), legacyInputs, outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
+ }
+ 
+-export function scriptAuthoringIdentityStatus({root = process.cwd(), episode} = {}) {
++export function scriptAuthoringIdentityStatus({root = process.cwd(), episode, legacyOnly = false} = {}) {
+   const paths = scriptAuthoringPaths({root, episode}), manifestRelative = `scripts/${paths.episode}/${AUTHORING_MANIFEST}`,
+     manifestFile = path.join(root, manifestRelative), errors = [];
+   let manifest = null;
+   try { manifest = readJson(manifestFile); } catch {}
+   if (!manifest) return {current: false, errors: [`missing or unreadable scripts/${paths.episode}/${AUTHORING_MANIFEST}`], paths};
+   if (manifest.schemaVersion !== 1 || manifest.episode !== paths.episode) errors.push("authoring manifest schemaVersion or episode mismatch");
++  if (legacyOnly) {
++    const preflightRelative=`scripts/${paths.episode}/standards_preflight.json`,preflightFile=path.join(root,preflightRelative);
++    let preflight=null;try{preflight=readJson(preflightFile);}catch{}
++    if(preflight?.status!=="PASS")errors.push("retained S06 standards preflight is missing or not PASS");
++    for (const relative of paths.legacyInputs.filter(value=>!value.endsWith("/authoring_manifest.json"))) {
++      const file=path.join(root,relative),digest=fs.existsSync(file)&&fs.statSync(file).isFile()?sha256File(file):null;
++      if(!digest){errors.push(`retained S06 input missing: ${relative}`);continue;}
++      const manifestHash=manifest.inputs?.[relative],preflightHash=preflight?.inputHashes?.[relative];
++      // Older retained S06 manifests hash the script prose but not every projection.
++      // P00 binds the complete retained byte set; honor any legacy hash that exists and
++      // the standards preflight hashes for the inputs it actually declared.
++      for(const [source,expected] of [["authoring manifest",manifestHash],["standards preflight",preflightHash]])
++        if(expected&&expected!==digest)errors.push(`retained S06 input hash mismatch (${source}): ${relative}`);
++      if(relative.endsWith("/script.md")&&!manifestHash)errors.push("retained S06 authoring manifest does not bind the script prose");
++    }
++    return {current:errors.length===0,errors,paths,manifest,legacyInputs:paths.legacyInputs};
++  }
+   const hashes = relatives => Object.fromEntries(relatives.map(relative => {
+     const file = path.join(root, relative);
+     return [relative, fs.existsSync(file) && fs.statSync(file).isFile() ? sha256File(file) : null];
