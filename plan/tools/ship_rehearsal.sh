@@ -30,7 +30,7 @@ git -c core.longpaths=true -c core.autocrlf=false clone -q --local --no-hardlink
 # the active invocation ledger links to it).
 # MSYS_NO_PATHCONV stops Git Bash rewriting robocopy's /E /XD switches into drive paths.
 MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")" /E /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP \
-  /XD .git node_modules .worktrees assets videos episode-media \
+  /XD .git node_modules .worktrees episode-media \
   /XF '*.mp4' '*.mov' '*.webm' '*.png' '*.jpg' '*.jpeg' '*.webp' > "$root/.tmp/rehearsal/$slug.robocopy.log" 2>&1
 rc=$?; [ $rc -lt 8 ] || { say "FAIL runtime copy (robocopy $rc; see $slug.robocopy.log)"; exit 1; }
 # Adoption replays the critical suite in an isolated checkout that links <root>/node_modules; copy the channel's
