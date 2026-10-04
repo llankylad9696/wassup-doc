@@ -1,11 +1,22 @@
 auto_tier_targets: added 0
-[0] node --test build/tools/test_p07_base_allocation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 331.9804 
-[0] node --test build/tools/test_p07_overlay.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 108.1431 
-[0] node --test build/tools/test_audio_plan.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 339.1513 
-[0] node --test build/tools/test_p08_gap_resolution.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 318.7624 
-[0] node --test build/tools/test_llm_output_budget.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 279.8459 
-[1] node --test build/tools/test_w358_p07_p10_real.mjs :: Could not find 'build/tools/test_w358_p07_p10_real.mjs' 
+[1] node --test build/tools/test_p07_base_allocation.mjs ::  ✖ failing tests:  test at build\tools\test_p07_base_allocation.mjs:1:1 ✖ build\tools\test_p07_base_allocation.mjs (77.9763ms)   'test failed' 
+[0] node --test build/tools/test_p07_overlay.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 91.1827 
+[1] node --test build/tools/test_audio_plan.mjs ::  ✖ failing tests:  test at build\tools\test_audio_plan.mjs:1:1 ✖ build\tools\test_audio_plan.mjs (76.2734ms)   'test failed' 
+[1] node --test build/tools/test_p08_gap_resolution.mjs ::  ✖ failing tests:  test at build\tools\test_p08_gap_resolution.mjs:1:1 ✖ build\tools\test_p08_gap_resolution.mjs (80.4816ms)   'test failed' 
+[0] node --test build/tools/test_llm_output_budget.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 245.6679 
+[1] node --test build/tools/test_w358_p07_p10_real.mjs ::  ✖ failing tests:  test at build\tools\test_w358_p07_p10_real.mjs:1:1 ✖ build\tools\test_w358_p07_p10_real.mjs (75.4747ms)   'test failed' 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
-[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[1] node build/tools/test_execution_blueprint.mjs :: <<<<<<< ours ^^  SyntaxError: Unexpected token '<<'  Node.js v24.16.0 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
 [0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
+[SCOPE] build/tools/lib/p_editorial_adapters.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/lib/p_route_clients.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/lib/p_stage_gates.mjs is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/lib/p_stage_gates.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p07_allocate.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p07_base_allocation.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p07_overlay_resolution.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p08_gap_resolution.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p09_audio_plan.mjs.rej is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p10_lock_compile.mjs is not on the schematic Files: allowlist; revert it
+[SCOPE] build/tools/p10_lock_compile.mjs.rej is not on the schematic Files: allowlist; revert it
