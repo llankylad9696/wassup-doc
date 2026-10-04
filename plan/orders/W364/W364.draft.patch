@@ -1,0 +1,286 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W364.astra.md b/plan/orders/W270/SCHEMATICS/W364.astra.md
+new file mode 100644
+index 0000000..20a9175
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W364.astra.md
+@@ -0,0 +1,54 @@
++# W364 — make designed-scene genuinely qualifiable
++
++Kind: lane_build
++Base inspected: 21a9c070d8a3ecc00bc4eb2d8ca42c8bcf8dd4f1
++
++Files:
++build/treatments/designed-scene.mjs
++build/config/treatment_registry.json
++build/gen.mjs
++build/tools/render_treatment_fixture.mjs
++build/tools/test_designed_scene_qualification.mjs
++
++## Diagnosis and scope
++
++P00's current loop in build/tools/lib/p_stage_runtime.mjs:80 requires **every** candidateTreatmentIds entry of every qualificationRequired essential rule to be qualified. There are eleven distinct required IDs for titanic-works, not seven interchangeable groups. Preserve that loop, the profile, and qualificationRequired.
++
++The stale qualification index is an operational prerequisite to repair, not justification to rehash old receipts. In this checkout computeRegistryHash(registry) is 2949a98f936a488890f12dd9684e09e902127d46292b0f00526890de03a6c013, which already equals the index. The raw JSON file SHA is 2266ad47..., a different kind of hash. Current qualificationInputsHash is 05afff1651dcb4861998db6781bd1cc2cf9fa416e2ea0ec171e71f3bed39a3b8; the index has b792cac6..., so loadTreatmentQualifications correctly returns zero. Its 53 historical PASS rows are not current evidence.
++
++The definite code defect is missing designed-scene qualification coverage. It is an inline build/gen.mjs renderer, omitted from render_treatment_fixture.makeCases and from the forty-six catalog-adopted IDs. loadTreatmentRenderer accepts only subcomposition renderers; merely adding add("designed-scene", ...) currently throws. The publisher therefore always gives this treatment PIXEL_CHECKS_FAILED_OR_MISSING+S27_SEMANTIC_REVIEW_FAILED_OR_MISSING. A successful object-3d receipt does not satisfy the separate designed-scene entry.
++
++Do not implement the diagnosis by copying the old generic card into a fixture-only renderer. Extract a shared production renderer and test that renderer. No changes to gates, hash comparisons, QA thresholds, approved profiles, authority records, route configuration, published receipts, or the index. This lane runs offline acceptance only; GPU rendering, Gemini review, qualification publication, commits, release, and channel operation belong to subsequent director work.
++
++## Implementation
++
++1. Add build/treatments/designed-scene.mjs with the normal TREATMENT_ID, PARAMS_SCHEMA, validateParams and render exports. Extract the existing designed-card visual from build/gen.mjs emitDesignedCardSegment into this side-effect-free module: authored headline/claim, palette and typography tokens, safe margins, optional reviewed photo base, and deterministic entrance/hold/exit. Use the established {html, css, timeline, assets, qa} fragment contract and tl/t0 seek-safe timing. Never import gen.mjs from a fixture: it performs episode production at module scope.
++
++   Define a concrete parameter envelope with cardHeadline required (nonempty bounded string) and optional bounded cardClaim. The renderer must not fabricate copy from a narration cue, filename, query or metadata. Preserve HTML escaping, distinct beat-scoped selectors, visible authored copy at the final-state sample, declared expected text/elements, and full-frame coverage. Test missing/malformed parameters and unsafe text. Clamp entrance/exit durations to the actual beat interval; a two-second fixture must have fully readable text at ninety percent. Do not exempt this treatment from motion, DOM, pixel, determinism, or S27 checks.
++
++   Preserve the optional photo-base contract: a declared base is an explicit asset with a content hash, appears in fragment.assets, and goes through existing path/hash/rights validation and staging. Do not add downloads, generated images, embedded external URLs or a durable asset cache. The initial qualification fixture can use the existing locally generated synthetic image for its photo-base case, with explicitly synthetic provenance; the plain authored-card case needs no external media.
++
++2. Change only the designed-scene definition in treatment_registry.json to kind=subcomposition, module=build/treatments/designed-scene.mjs, and the matching parameter schema. Keep its ID, serves, QA profile, policy and declared dependency metadata. Leave it blocked with no qualificationRefs until actual publication. Do not promote it or change other treatments' lifecycle fields. build/treatments/** is already in qualificationInputsHash, so renderer edits will invalidate the receipt as required.
++
++3. Wire gen.mjs to the same module through its existing registered-subcomposition path. Normalize existing authored media.cardHeadline/cardClaim fields into the new parameter envelope where the existing beat representation keeps them outside treatmentParams; explicitly supplied parameters must not be silently overwritten. Preserve validateReviewedStillAsset for visualBaseAsset before rendering and existing verifyTreatmentAssets/stageTreatmentFragmentAssets behavior. Remove or delegate the duplicate emitDesignedCardSegment body so the fixture and retained production path cannot diverge. Keep the existing card-host audit attributes and metadata protections. Do not silently enable blocked treatments or relax resolveTreatment.
++
++4. Add designed-scene cases to the main treatment fixture (not the catalog fixture). Cover an authored headline plus claim and an authored card with the synthetic photo base. Both full qualification and fast smoke case selection must include designed-scene. Existing manifest, renderer loading, contact sheet, DOM checks, pixelTreatmentPassed, treatmentPassed, S27 rows and summary generation must all see this treatment naturally. Use the same exported renderer and parameter mapping as production. No special-case passed=true; no componentFixture marker (that would exclude it from qualification). Keep --gpu on both deterministic renders. The catalog remains forty-six treatments.
++
++5. Add test_designed_scene_qualification.mjs. Test the real registry/module contract, escaping, distinct beat selectors, parameter failures, asset declaration and authored-copy mapping without invoking episode gen.mjs. Build the existing fixture with buildOnly:true in an isolated temporary root and assert designed-scene's cases, complete expected text/elements and manifest entries are present. Exercise the real publisher with isolated synthetic summary inputs and a probe test double: designed-scene without a result or S27 row remains BLOCKED; valid bound pixel/DOM/S27 evidence produces a PASS receipt; loadTreatmentQualifications and buildCapabilitySnapshot accept it only with current hashes. A renderer-byte mutation must invalidate the receipt. Test data belongs only in a temporary fixture checkout; never rewrite real qualification artifacts. Do not launch a provider, ffmpeg or GPU render from node --test.
++
++   Export a small pure parameter-normalization helper from the new module if necessary to test gen/fixture parity. For fixture-composition tests isolate os.tmpdir before importing render_treatment_fixture, since its root is captured at import time and the builder removes that fixed child directory. Restore environment and clean only the exact owned test directory with the repository's safe cleanup convention.
++
++## Subsequent operator work
++
++Follow plan/orders/W364/W364.report.md. Render both full suites once, automatically review their actual contact sheets via the existing free Gemini route, publish current evidence, and verify all eleven essential IDs. Retained W313 summaries support expecting PASS for the other ten; designed-scene has no prior PASS evidence. Do not promise a current PASS before the new run.
++
++Qualification publication changes engine-owned registry/index/receipt files. Produce it on the integrated engine, include it in the tested release, then synchronize to the channel. Direct channel publication after adoption creates engine drift. Do not widen engine_tree_policy to avoid that boundary.
++
++Acceptance:
++node --test build/tools/test_designed_scene_qualification.mjs
++node --test build/tools/test_treatment_dispatch.mjs
++node --test build/tools/test_qualification_identity.mjs
++node --test build/tools/test_capability_registry.mjs
++node --test build/tools/legacy/test_treatment_qualification.mjs
++
++W364-DIAGNOSIS-COMPLETE: yes
+diff --git a/plan/orders/W364/W364.report.md b/plan/orders/W364/W364.report.md
+new file mode 100644
+index 0000000..cae6e78
+--- /dev/null
++++ b/plan/orders/W364/W364.report.md
+@@ -0,0 +1,220 @@
++# W364 diagnosis report
++
++Diagnosis complete; implementation and live qualification have not been run. Work stayed in W364. Only this report and plan/orders/W270/SCHEMATICS/W364.astra.md were written. No commit, release, provider request, render, production resume, or authority mutation occurred.
++
++## Findings
++
++1. Current qualificationInputsHash differs from the index, so zero receipts load and all sixty-two capabilities are effectively blocked. **The supplied registry-hash explanation needs correction:** raw treatment_registry.json SHA256 is 2266ad47..., whereas computeRegistryHash's canonical definition hash is 2949a98f..., equal to the index in this checkout. They are not comparable hashes. The current input hash is 05afff16..., versus b792cac6... in the index. Do not change the index hashes by hand.
++2. The index contains 53 historical PASS and 9 BLOCKED dispositions; it is not an all-BLOCKED historical index. All 53 PASS receipts are presently unusable because the enclosing input identity is stale.
++3. designed-scene cannot qualify with the current tools. It has no fixture row in either suite, and its inline build/gen.mjs renderer cannot be loaded by the subcomposition dispatcher. The attached schematic adds a shared production module and real fixture coverage. Rerendering the unmodified checkout cannot clear P00.
++4. P00 requires every candidate in every qualificationRequired essential rule. Eleven distinct IDs must qualify. Do not change that to any-of, remove candidates, remove rules, or clear qualificationRequired.
++5. The catalog summary comes from build/tools/render_catalog_adopted_fixture.mjs. Its output is `<os.tmpdir()>/w69-catalog-fixture-<random>/catalog-adopted-fixture-summary.json`. The module suite writes `<os.tmpdir()>/wassupdoc-treatment-fixture-render/summary.json`. Neither current default is the order's old `.tmp/treatment_fixture_render/summary.json` path. The commands below isolate os.tmpdir so neither stale discovery nor another run's fixed directory can be mistaken for this run.
++6. Both renderers run S27 automatically via reviewTreatmentContactSheet, using actual contact-sheet JPEGs/PNGs at 10%, 50%, 90%. No standalone production S27 command is required. `--pixel-only` is explicitly rejected by the publisher; `--build-only` and `--fast` are not the full qualification run recommended here.
++7. Publication requires both current summaries, all 46 catalog pixel rows, matching registry/producer/QA-profile/commit-or-equivalent-input identity, complete catalog review rows, and the actual hash-matching catalog MP4 for ffprobe. It can publish eligible treatments when unrelated semantic rows FAIL/BLOCKED. A zero publisher exit alone does not mean essentials passed: verify the effective snapshot afterward.
++8. Registry/index/receipts are engine-owned under engine_tree_policy.json. Publication in an already-adopted channel creates drift; channel_sync refuses dirty non-runtime files. The supported sequence is **qualify the integrated engine, release the evidence, then verify current receipts in the channel**. Changing ownership policy or bypassing release checks is unnecessary. A scratch rehearsal is a consumer, not the qualification source of truth.
++
++## Expected essential results
++
++These are expectations, not current qualifications. W313 retained evidence dated 2026-10-03 has pixel and semantic PASS for each of the ten existing fixtures below, despite the aggregate suites reporting failed for other treatments. Its old commit/input identity prevents reuse as current proof.
++
++| Treatment | Producer | Expected outcome after repair and a fresh run |
++| --- | --- | --- |
++| designed-scene | Main fixture, added by W364 build | Unproven; must obtain a new pixel/DOM/S27 PASS |
++| object-3d | Main fixture, all four variants | PASS expected from historical evidence |
++| chart | Main fixture, all four variants | PASS expected |
++| stat-callout | Main fixture, all six variants | PASS expected |
++| globe-corridor | Main fixture | PASS expected |
++| map-locator | Main fixture | PASS expected |
++| map-route | Main fixture | PASS expected |
++| tracked-annotation | Main fixture, all four styles | PASS expected |
++| before-after-wipe | Catalog fixture | PASS expected |
++| animated-bar-chart | Catalog fixture | PASS expected |
++| count-up | Catalog fixture | PASS expected |
++
++The two map rules reference the same three treatments; qualification is per treatment, not a duplicate render for each rule. Every listed treatment currently has declared requiredDataKinds and rendererDependencies. No metadata-null repair is needed for these eleven.
++
++## Free semantic review and inputs
++
++The configured semantic-frame-review route is Gemini: gemma-4-26b-a4b-it -> gemma-4-31b-it -> gemini-3.5-flash-lite -> gemini-3.1-flash-lite. The review-task branch in llm_client does not append the global model chain. All four have known zero rates in provider_capabilities.json. There is no Opus, Agent.Space, image generation, TTS, or paid fallback in this fixture path. Keep the configuration unchanged. Existing keys load through env.mjs; do not echo or copy them or edit `.env`.
++
++Prerequisite: the configured Gemini projects must actually be the existing free-tier projects. Local zero pricing metadata is not proof of the account's billing state, and setting perEpisodeUsd to zero does not enforce a zero ceiling (the existing ceiling branch only runs for a positive value). If free-tier credential provisioning is unknown or quota is exhausted, stop/defer; do not top up or switch to a billed project. This diagnosis made no account/network check and incurred zero provider spend.
++
++Standing transmission authorization already exists in build/config/standing_user_authorizations.json, with a hash-bound verbatim user statement. standingMediaReviewAuthority resolves it for Gemini/semantic-frame-review, including the reserved fixture episode derived by FIXTURE_RANGE_LABEL. No new approval record is needed. A missing/invalid record is a preflight failure, not an excuse to restore a fixture bypass.
++
++Each contact sheet gets three separately cached votes; a strict majority of at least two valid votes is required. The existing helper has bounded transport/backoff, replacement-vote and truncated-output handling. mayAccept remains false: observations feed the publisher's combined pixel/probe/semantic gate; do not change them into direct acceptance authority. Four simultaneous review requests per process are admitted through the shared Gemini scheduler. Do not run the two suites concurrently.
++
++Prerequisites are the integrated repaired source, its installed/pinned dependencies (catalog wrapper requires HyperFrames 0.8.67), GPU-capable chrome-headless-shell, FFmpeg/FFprobe, assets/vendor/gsap.min.js, treatment vendor dependencies, QA profiles/catalog config, build/fixtures/maps (including Cape Town manifest/assets and Natural Earth files), and the existing parallax-depth fixture photo plus rights.json. The renderers generate synthetic media locally; no episode sourcing, narration or local media library is involved. No dependency installation or provider probe is hidden in the commands below.
++
++## Exact operator sequence
++
++These are **subsequent director/operator commands**, not commands executed by W364. First integrate the schematic through the normal lane build and verify its Acceptance lines. The director must have a committed, tested repair before rendering. W364 itself has no commit or release permission. The operator's later integration/release authority covers the explicit evidence commit and canonical ship below; do not run those steps as this diagnosis lane.
++
++In the director's Git Bash terminal, after handing off the W364 artifacts through the normal director workflow:
++
++```bash
++cd '/c/Users/munya/Desktop/TQP hyper/Wassup Doc'
++bash plan/tools/lane_build.sh W364 codex
++```
++
++Stop if the build/acceptance/integration fails. Continue in one PowerShell operator session. The selected root is the canonical **engine**, not W364, ENG-rel, or the rehearsal. The resulting release installs the receipts into the selected channel.
++
++```powershell
++$ErrorActionPreference = 'Stop'
++$w364Engine = 'C:\Users\munya\Desktop\TQP hyper\Wassup Doc'
++$w364Channel = 'C:\Users\munya\Desktop\TQP hyper\channels\titanic-works'
++Set-Location -LiteralPath $w364Engine
++git status --short
++# Resolve/review any concurrent edits before proceeding; freeze qualification inputs for this run.
++node --test build/tools/test_designed_scene_qualification.mjs
++if ($LASTEXITCODE -ne 0) { throw 'W364 acceptance failed' }
++
++@'
++import fs from 'node:fs';
++import assert from 'node:assert/strict';
++import {standingMediaReviewAuthority} from './build/tools/lib/build_delegation.mjs';
++const routing=JSON.parse(fs.readFileSync('build/config/llm_routing.json'));
++const caps=JSON.parse(fs.readFileSync('build/config/provider_capabilities.json'));
++const spec=routing.tasks['semantic-frame-review'];
++const models=[spec.model,...spec.fallbackModels];
++assert.equal(spec.provider,'gemini');
++assert.equal(spec.mayAccept,false);
++assert.equal(spec.maxTokens,4000);
++assert.equal(spec.allowModelFallback,true);
++assert.deepEqual(models,['gemma-4-26b-a4b-it','gemma-4-31b-it','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
++for(const id of models) {
++  const c=caps.models.gemini[id];
++  assert.equal(c.usable,true); assert.equal(c.pricingKnown,true);
++  for(const key of ['inputCacheMiss','inputCacheHit','output']) assert.equal(c.pricing[key],0);
++}
++assert.ok(standingMediaReviewAuthority(process.cwd(),{provider:'gemini',purpose:'semantic-frame-review'}));
++const registry=JSON.parse(fs.readFileSync('build/config/treatment_registry.json'));
++const designed=registry.treatments.find(t=>t.id==='designed-scene');
++assert.equal(designed.renderer.kind,'subcomposition');
++assert.equal(designed.renderer.module,'build/treatments/designed-scene.mjs');
++console.log('Configured free review chain, standing transmission grant, and W364 renderer: PASS');
++'@ | node --input-type=module
++if ($LASTEXITCODE -ne 0) { throw 'Qualification preflight failed' }
++
++$w364OldTmp = $env:TMP
++$w364OldTemp = $env:TEMP
++$w364Run = Join-Path $w364Engine ('.tmp\w364-qualification-' + [guid]::NewGuid().ToString('N'))
++New-Item -ItemType Directory -Path $w364Run | Out-Null
++$env:TMP = $w364Run
++$env:TEMP = $w364Run
++node build/tools/render_treatment_fixture.mjs --doctor
++if ($LASTEXITCODE -ne 0) { throw 'Fix dependency/GPU infrastructure before rendering' }
++
++# Full suite: two --gpu renders are intentional determinism evidence, not retries.
++node build/tools/render_treatment_fixture.mjs
++$w364ModuleExit = $LASTEXITCODE
++$w364TreatmentSummary = Join-Path $w364Run 'wassupdoc-treatment-fixture-render\summary.json'
++if (-not (Test-Path -LiteralPath $w364TreatmentSummary)) { throw 'No complete main summary; diagnose, do not rerender blindly' }
++$w364Main = Get-Content -Raw -LiteralPath $w364TreatmentSummary | ConvertFrom-Json
++if ($w364Main.schemaVersion -ne 5 -or $w364Main.pixelOnly -ne $false -or $w364Main.fast -ne $false) { throw 'Not a full qualification summary' }
++$w364Main.failures | Select-Object treatmentId, variant, kind, verdict, errorClass
++
++# Independent catalog suite: its wrapper invokes HyperFrames render with --gpu.
++node build/tools/render_catalog_adopted_fixture.mjs
++$w364CatalogExit = $LASTEXITCODE
++$w364CatalogFiles = @(Get-ChildItem -LiteralPath $w364Run -Directory -Filter 'w69-catalog-fixture-*' | ForEach-Object {
++    $candidate = Join-Path $_.FullName 'catalog-adopted-fixture-summary.json'
++    if (Test-Path -LiteralPath $candidate) { $candidate }
++})
++if ($w364CatalogFiles.Count -ne 1) { throw 'Expected exactly one complete catalog summary for this isolated run' }
++$w364CatalogSummary = $w364CatalogFiles[0]
++$w364Catalog = Get-Content -Raw -LiteralPath $w364CatalogSummary | ConvertFrom-Json
++if ($w364Catalog.pixelsPassed -ne $true -or $w364Catalog.itemCount -ne 46 -or @($w364Catalog.s27.rows).Count -ne 46) { throw 'Catalog evidence incomplete; diagnose without a blind rerender' }
++if ($w364Catalog.s27.status -notin @('passed','failed')) { throw 'Catalog review authorization or completeness is blocked' }
++$w364Catalog.s27.rows | Where-Object verdict -ne 'PASS' | Select-Object treatmentId, verdict, errorClass
++Write-Output "Fixture exit codes: module=$w364ModuleExit catalog=$w364CatalogExit"
++
++# An aggregate exit 1 with a complete summary may reflect unrelated per-treatment failures.
++# The publisher validates all identities and records those treatments as BLOCKED; nothing is forced to PASS.
++node build/tools/publish_treatment_qualification.mjs --treatment-summary $w364TreatmentSummary --catalog-summary $w364CatalogSummary
++if ($LASTEXITCODE -ne 0) { throw 'Publication refused current evidence; keep its reason and stop' }
++$env:TMP = $w364OldTmp
++$env:TEMP = $w364OldTemp
++```
++
++On any early stop, restore TMP/TEMP to the saved values in this operator session. Preserve the run directory while diagnosing. A transport/review failure is not a pixel defect; do not loop render commands to seek a favorable vote. Repair a demonstrated failing renderer before a new render, or schedule a separately authorized review-only recovery bound to unchanged contact-sheet hashes. There is no current review-only CLI documented by these tools; do not hand-edit summary verdicts. The publisher deliberately rejects a catalog-wide pixel failure, even if an individual essential catalog row passed.
++
++Define and run this **read-only** effective-snapshot verifier in the same session. It verifies the approved profile's actual required set rather than a hardcoded shortened list:
++
++```powershell
++function Test-W364Qualifications {
++@'
++import fs from 'node:fs';
++import assert from 'node:assert/strict';
++import {execFileSync} from 'node:child_process';
++import {loadTreatmentRegistry} from './build/tools/lib/treatment_registry.mjs';
++import {qualificationInputsHash,loadTreatmentQualifications} from './build/tools/lib/qualification_identity.mjs';
++import {buildCapabilitySnapshot,computeRegistryHash} from './build/tools/lib/capability_registry.mjs';
++import {resolveApprovedProfile} from './build/tools/lib/p00_context.mjs';
++const root=process.cwd();
++const channel=fs.existsSync('build/channel_project.json')?JSON.parse(fs.readFileSync('build/channel_project.json')):null;
++const profileId=channel?(channel.profileId||channel.channelProfileId):'titanic-works';
++const {profile}=resolveApprovedProfile({root,profileId});
++const registry=loadTreatmentRegistry(root);
++const inputsHash=qualificationInputsHash(root);
++const index=JSON.parse(fs.readFileSync('build/qualification/treatments/index.json'));
++assert.equal(index.registryHash,computeRegistryHash(registry));
++assert.equal(index.qualificationInputsHash,inputsHash);
++const qualifications=loadTreatmentQualifications({root,registry});
++const engineCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true}).trim();
++const snapshot=buildCapabilitySnapshot({registry,qualifications,engineCommit,profileId,qualificationInputsHash:inputsHash});
++const required=[...new Set(profile.essentialRules.filter(r=>r.qualificationRequired).flatMap(r=>r.candidateTreatmentIds))];
++assert.ok(required.length>0);
++const rows=required.map(id=>({id,status:snapshot.treatments.find(t=>t.id===id)?.status||'missing'}));
++console.table(rows);
++assert.ok(rows.every(r=>r.status==='qualified'),'Essential treatment qualification remains blocked');
++console.log(JSON.stringify({profileId,required:required.length,loadedReceipts:qualifications.length,registryHash:index.registryHash,qualificationInputsHash:inputsHash}));
++'@ | node --input-type=module
++if ($LASTEXITCODE -ne 0) { throw 'Essential qualification verification failed' }
++}
++Test-W364Qualifications
++```
++
++If this fails, stop before shipping. If it passes, the director records the new small qualification evidence in the integrated engine and releases it. This is a future director action under release/integration authority, **not a W364 lane commit**. Do not include fixture binaries, raw provider payloads, unrelated staged work, or episode state:
++
++```powershell
++Set-Location -LiteralPath $w364Engine
++git diff --check
++if ($LASTEXITCODE -ne 0) { throw 'Diff check failed' }
++git diff --stat -- build/config/treatment_registry.json build/qualification/treatments
++git add -- build/config/treatment_registry.json build/qualification/treatments/index.json build/qualification/treatments/receipts
++git commit --only -m 'engine: publish current treatment qualifications after W364' -- build/config/treatment_registry.json build/qualification/treatments/index.json build/qualification/treatments/receipts
++if ($LASTEXITCODE -ne 0) { throw 'Director evidence integration failed' }
++Test-W364Qualifications
++
++# Resolve active episode from channel state, without hardcoding an episode number.
++$w364Mode = Get-Content -Raw -LiteralPath (Join-Path $w364Channel 'build/production_mode.json') | ConvertFrom-Json
++$w364Episode = [string]$w364Mode.episode
++if ($w364Episode -notmatch '^EP\d{3}$') { throw 'Channel mode has no valid active episode; reconcile job identity first' }
++bash plan/tools/ship_release.sh titanic-works $w364Episode --no-restart
++if ($LASTEXITCODE -ne 0) { throw 'Canonical release/sync/adoption failed' }
++Set-Location -LiteralPath $w364Channel
++Test-W364Qualifications
++npm.cmd run autopilot:status
++if ($LASTEXITCODE -ne 0) { throw 'Supervisor reports another blocker; inspect its typed state' }
++```
++
++This places CURRENT `build/qualification/treatments/index.json`, `receipts/*.json`, and their matching registry references in **../channels/titanic-works** through tested release synchronization. Publication changes lifecycle status/refs, but computeRegistryHash excludes those fields; qualificationInputsHash does not include receipts. The subsequent evidence/release commits therefore do not require another render if the actual qualification inputs are unchanged. Re-run the verifier after every sync rather than assuming the receipt survived unchanged.
++
++End the qualification procedure here with the watcher stopped. A remaining repair-required job/lease/revision is supervisor recovery work, not authorization to edit job JSON or reset P00. A subsequent P00-only canary can be run through the supervisor when current job recovery permits it; P01-P13 work and paid-spend restrictions must not be inferred from this diagnosis. Do not use a standalone P00 command to bypass ownership.
++
++Retain small JSON summaries/hashes and the canonical receipts; keep fixture MP4s/contact sheets under the isolated transient run directory only until evidence publication/diagnosis is complete. Before cleanup, the operator must verify the absolute resolved directory is the exact recorded `.tmp/w364-qualification-<uuid>` under the engine, has no reparse points, and has no active owner; use native PowerShell cleanup in that same shell. Do not copy fixture or episode bytes into a durable media library. No cleanup or deletion was performed by W364.
++
++## Evidence and validation
++
++- Inspected HEAD: 21a9c070d8a3ecc00bc4eb2d8ca42c8bcf8dd4f1. Effective readControlPacket runtime HEAD matched. The active order supersedes the old packet governance entry; no packet was edited.
++- Current registry definition hash: 2949a98f936a488890f12dd9684e09e902127d46292b0f00526890de03a6c013.
++- Raw registry-file SHA256: 2266ad4782816844233b083bf1f7b39c4fb600a3bade455b576fba6e87713fbf.
++- Current qualificationInputsHash: 05afff1651dcb4861998db6781bd1cc2cf9fa416e2ea0ec171e71f3bed39a3b8.
++- Index qualificationInputsHash: b792cac60cba98f0154d7ff587502b46ae7a317a608a7470b7388d528e25ba42.
++- W313 module_summary.json SHA256: 167f889888cf3f3b74dc2d2e157fc16bb8046f8fe27484437552f82dbe9bdae3.
++- W313 catalog_summary.json SHA256: d8fd5e1f496e3d9cbb699f034f0de569c10bcdd5c3185ab27372e8e6d896225f.
++- Schematic SHA256: cf77fc78fc4f1ffbd5d2227745ad8ed5af7e420cb338afe4383abdcc72257b7f. All three PowerShell command blocks passed PowerShell parser validation; both embedded Node snippets passed node --check. The lane_build Files/Acceptance blocks were inspected, git diff --check passed, and git status showed only the two authorized new Markdown files. These are syntax/scope checks, not execution proof for the future operator run.
++- Read-only Node inspection confirmed these hashes, zero loaded receipts, index counts and all eleven profile requirements. An initial Node child-process git probe received spawnSync git EPERM; direct git rev-parse worked, and the subsequent filesystem-only Node inspection succeeded. No test suite or live fixture was run in this diagnosis. Acceptance commands are for the implementation lane/operator.
++- Requested worker: gpt-6-astra. Runtime-returned model/effort, request/response IDs and exact token usage: unavailable through this execution interface. Protocol: Codex worktree tools; authority mode: W364 director-dispatched diagnosis; completion: diagnosis only. Provider spend by this lane: zero. Blocker to production qualification: implement/test the schematic, run current GPU/semantic evidence, then release it. Next permitted action for this lane: report/handoff only.
++
++W364-DIAGNOSIS-COMPLETE: yes
