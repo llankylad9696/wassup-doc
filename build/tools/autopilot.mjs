@@ -402,7 +402,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
   const sideLaneConfig=readSupervisorSideLaneConfig(root),activeMap=loadExecutionMap(root);
   if(!isPipelineMap(activeMap))throw new Error("legacy execution maps require explicit P pipeline migration");
-  assertSideLaneEvidenceDisjoint(activeMap,sideLaneConfig.stages);
+  // The side lane is S-map machinery; it is checked only when enabled (disabled on the P00-P13 map).
+  if(sideLaneConfig.enabled===true)assertSideLaneEvidenceDisjoint(activeMap,sideLaneConfig.stages);
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {

@@ -20,13 +20,22 @@ if [ -e "$scratch" ]; then
   rm -rf "$scratch"
 fi
 say "clone $channel at $(git -C "$channel" rev-parse --short HEAD)"
-git -c core.longpaths=true clone -q --local --no-hardlinks --config core.longpaths=true "$channel" "$scratch" || { say "FAIL clone"; exit 1; }
-# Runtime state is gitignored; copy it without media, the sealed ledger archive, or dependencies.
+# The channel is a worktree of the engine repo: carry its repo-level git config (autocrlf=false) and excludes,
+# or the clone rewrites line endings (gate evidence hash mismatch) and shows ignored runtime as untracked.
+common="$(git -C "$channel" rev-parse --path-format=absolute --git-common-dir)"
+git -c core.longpaths=true -c core.autocrlf=false clone -q --local --no-hardlinks --config core.longpaths=true \
+  --config core.autocrlf=false --config core.filemode=false "$channel" "$scratch" || { say "FAIL clone"; exit 1; }
+[ -f "$common/info/exclude" ] && cp "$common/info/exclude" "$scratch/.git/info/exclude"
+# Runtime state is gitignored; copy it without media or dependencies (the sealed ledger archive is required:
+# the active invocation ledger links to it).
 # MSYS_NO_PATHCONV stops Git Bash rewriting robocopy's /E /XD switches into drive paths.
 MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$channel")" "$(cygpath -w "$scratch")" /E /XJ /R:0 /W:0 /NFL /NDL /NJH /NJS /NP \
-  /XD .git node_modules .worktrees assets videos episode-media tool_invocation_log.segments \
+  /XD .git node_modules .worktrees assets videos episode-media \
   /XF '*.mp4' '*.mov' '*.webm' '*.wav' '*.mp3' '*.m4a' '*.png' '*.jpg' '*.jpeg' '*.webp' > "$root/.tmp/rehearsal/$slug.robocopy.log" 2>&1
 rc=$?; [ $rc -lt 8 ] || { say "FAIL runtime copy (robocopy $rc; see $slug.robocopy.log)"; exit 1; }
+# robocopy rewrote tracked files with the channel's checkout line endings; restore them so the copy is as clean as the channel.
+git -C "$scratch" -c core.longpaths=true checkout -q -- . || { say "FAIL restoring tracked files"; exit 1; }
+[ -z "$(git -C "$scratch" status --porcelain)" ] || say "note: scratch differs from HEAD: $(git -C "$scratch" status --porcelain | head -5 | tr '\n' ' ')"
 job="$(cd "$scratch" && node -e 'const fs=require("fs"),p=require("path"),ep=process.argv[1];for(const d of fs.readdirSync("production/jobs")){try{const j=JSON.parse(fs.readFileSync(p.join("production/jobs",d,"job.json"),"utf8"));if(String(j.episode).toUpperCase()===ep){console.log("production/jobs/"+d);break;}}catch{}}' "$episode")"
 [ -n "$job" ] || { say "FAIL no job for $episode"; exit 1; }
 say "job $job"

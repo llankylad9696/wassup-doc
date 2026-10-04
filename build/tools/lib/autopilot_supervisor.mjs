@@ -7467,7 +7467,7 @@ export class AutopilotSupervisor {
   }
   inspectSideLaneBoundary({dir, job, map, before}) {
     const config = readSupervisorSideLaneConfig(this.root);
-    assertSideLaneEvidenceDisjoint(map, config.stages);
+    if (config.enabled === true) assertSideLaneEvidenceDisjoint(map, config.stages);
     const journal = readStageJournal(this.root), recovery = resolveRecovery({root: this.root, episode: job.episode, map, journal, gateState: {ok: true}});
     const slots = [];
     let occupied = false;
