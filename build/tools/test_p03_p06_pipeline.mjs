@@ -50,7 +50,9 @@ try{
   fs.mkdirSync(path.join(root,"videos",episode,"build/transcript"),{recursive:true});fs.writeFileSync(path.join(root,"videos",episode,"build/transcript/narration_alignment.v1.json"),JSON.stringify(alignment));
   await writeStage("P00",[]);
   await writeStage("P01",[{role:"script-package",relativePath:`build/runtime/pipeline/${episode}/inputs/script_package.json`,payload:scriptPackage,schema:"ScriptPackageV2"}]);
-  await writeStage("P02",[{role:"narration-alignment",relativePath:`build/runtime/pipeline/${episode}/inputs/alignment.json`,payload:alignment,schema:"NarrationAlignmentV1"}]);
+  const span={startWordId:words[0].wordId,endWordId:words.at(-1).wordId,startMs:words[0].startMs,endMs:words.at(-1).endMs};
+  const alignmentBinding={schemaVersion:"P02NarrationAlignmentV1",audioInput:{audioPath:"assets/TH_Converted.mp3",audioSha256:hash("audio"),sampleRateHz:48000,channels:2,durationMs:1000,bindingHash:hash("binding")},beatWordSpans:scriptPackage.beats.map(beat=>({beatId:beat.beatId,...span})),chapterWordSpans:[{chapterId:"opening",...span}]};
+  await writeStage("P02",[{role:"narration-alignment",relativePath:`build/runtime/pipeline/${episode}/inputs/alignment.json`,payload:alignment,schema:"NarrationAlignmentV1"},{role:"alignment-binding",relativePath:`build/runtime/pipeline/${episode}/inputs/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}]);
 
   const trace=[];
   trace.push("P03");

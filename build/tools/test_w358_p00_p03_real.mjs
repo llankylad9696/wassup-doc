@@ -23,7 +23,8 @@ import {profileHash} from "./lib/channel_profile_validator.mjs";
 import {canonicalizeForHash} from "./lib/stage_input_fingerprint.mjs";
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const audit = path.resolve(here, "../..", ".tmp/audit/titanic-works");
+// The audit copy lives in the main checkout; this test also runs from lane/release worktrees under .worktrees/<id>.
+const audit = [path.resolve(here, ".tmp/audit/titanic-works"), path.resolve(here, "../..", ".tmp/audit/titanic-works")].find(dir => fs.existsSync(dir)) || path.resolve(here, ".tmp/audit/titanic-works");
 assert.ok(fs.existsSync(audit), "retained audit input root is available");
 const temp = makeTestTempDir("w358a-p00-p03-real-");
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");

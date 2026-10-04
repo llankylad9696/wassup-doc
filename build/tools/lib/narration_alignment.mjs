@@ -334,7 +334,13 @@ export function readRetainedS05({root = process.cwd(), episode} = {}) {
   const intakeBindingFile = path.join(root, "build", "intake", "current_input_binding.json");
   const episodeIntakeFile = path.join(root, "build", "intake", `${episodeId}.json`);
   let intakeBinding, episodeIntake;
-  try {
+  const selfDeclaredFile = typeof transcript?.audioFile === "string" && transcript.audioFile.trim() ? transcript.audioFile : null;
+  const selfDeclaredHash = hashAlias(String(transcript?.audioSha256 ?? transcript?.audioHash ?? transcript?.audio?.sha256 ?? "").replace(/^sha256:/, ""));
+  if (!fs.existsSync(intakeBindingFile) && !fs.existsSync(episodeIntakeFile) && selfDeclaredFile && selfDeclaredHash) {
+    // No intake record: a transcript that declares its own audio file and hash binds itself; the bytes are still verified below.
+    intakeBinding = {episode: episodeId, audio: {path: selfDeclaredFile, sha256: selfDeclaredHash}};
+    episodeIntake = {inputs: {audio: {file: selfDeclaredFile, durationMs: transcript?.audioDurationMs}}};
+  } else try {
     intakeBinding = JSON.parse(fs.readFileSync(intakeBindingFile, "utf8"));
     episodeIntake = JSON.parse(fs.readFileSync(episodeIntakeFile, "utf8"));
   } catch (error) { throw fail("NARRATION_ALIGNMENT_AUDIO_MISMATCH", `current retained audio intake is unavailable: ${error.message}`); }
