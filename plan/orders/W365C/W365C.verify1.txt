@@ -9,3 +9,4 @@ auto_tier_targets: added 0
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
 [0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
 [0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1031 engine source files checked undefined-identifier scan: PASS 
+[CONFLICT] merging onto main conflicted with lanes merged meanwhile. This worktree now holds your change rebased onto current main; files with <<<<<<< / >>>>>>> markers must be resolved by keeping BOTH sides' behaviour (main's merged work and yours). Then rerun the acceptance tests.
