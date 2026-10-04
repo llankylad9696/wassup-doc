@@ -115,7 +115,7 @@ export function validateStoryboardAllocation(value, context) {
 
 function reservation(budget, estimatedUsd) {
   if (!isObject(budget)) throw new TypeError("opusBudget is required");
-  if (!Number.isFinite(estimatedUsd) || estimatedUsd <= 0) throw new TypeError("opusBudget.estimatedUsd must be positive and finite");
+  if (!Number.isFinite(estimatedUsd) || estimatedUsd < 0) throw new TypeError("opusBudget.estimatedUsd must be non-negative and finite");
   if (typeof budget.reserve === "function") {
     const result = budget.reserve({task: TASK, provider: PROVIDER, model: MODEL, estimatedUsd});
     if (!result || result.ok !== true || !text(result.reservationId)) throw Object.assign(new Error("Opus allocation budget is exhausted"), {code: "QUOTA_EXHAUSTED"});
@@ -166,24 +166,27 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
   const budgetReceipt = reservation(opusBudget, estimatedUsd);
   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
-  const prompt = [
+  const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
-    JSON.stringify(compactOptions),
   ].join("\n");
+  const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:wordAlignment,options:compactOptions});
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 4000, reasoningEffort: "high"});
+    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:4000,reasoningEffort:"high",budgetReservation:{...budgetReceipt,estimatedUsd}};
+    if(typeof opusClient==="function")request.requestId=requestId;
+    response = await call(request);
   } catch (error) {
     throw Object.assign(new Error(`Opus allocation unavailable; P07a paused: ${error.message}`), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
   }
-  if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation unavailable; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
-  const provider = response?.authoredBy?.provider || response?.provider;
-  const model = response?.authoredBy?.model || response?.model;
-  const routeId = response?.routeProvenance?.routeId;
-  if (provider !== PROVIDER || model !== MODEL || routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("allocation response did not come from the configured production Opus route");
+  if ((response?.transportStatus && response.transportStatus !== "complete") || response?.errorClass || response?.error) throw Object.assign(new Error("Opus allocation transport failed; P07a paused"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
+  const provider = response?.provider || response?.authoredBy?.provider;
+  const model = response?.model || response?.authoredBy?.model;
+  if (provider !== PROVIDER || model !== MODEL) throw new TypeError("allocation response did not come from the configured production Opus route");
+  const responseRequestId=response.requestId||response.authoredBy?.requestId;
+  if(!text(responseRequestId))throw new TypeError("allocation response is missing its authentic request identity");
   let decision;
   try { decision = parseJson(response); } catch { throw new TypeError("Opus allocation response is not valid JSON"); }
   if (!Array.isArray(decision?.beats)) throw new TypeError("Opus allocation response has no beats array");
@@ -197,14 +200,14 @@ export async function allocateBaseAndSignature({inventory, opportunities, wordAl
       parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => option?.name !== "target"));
       parameterOptions.push({name: "target", value: selectedOption.subjectBbox});
     }
-    const beatReceipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId,
+    const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
       treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
-    opusDecisionReceipt: {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId,
+    opusDecisionReceipt: {provider, model, requestId: responseRequestId,
       budgetReservationId: budgetReceipt.reservationId, decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot});
   if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);

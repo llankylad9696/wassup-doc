@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {sha256, canonicalJson} from "./lib/provider_contracts.mjs";
@@ -60,14 +61,15 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
       continue;
     }
     const rightsCheck = typed.get("rights");
-    const rightsReceipt = sha(rightsCheck);
+    const rightsReceiptHash = candidate.rightsReceiptHash || result.rightsReceiptHash || rightsCheck.rightsReceiptHash || crypto.createHash("sha256").update(JSON.stringify({rights:candidate.rights,provenance:candidate.provenance})).digest("hex");
+    if(!HASH.test(rightsReceiptHash||"")){exclusions.push({candidateId,reason:"B_LANE_RIGHTS_RECEIPT_MISSING"});continue;}
     options.push({
       optionId: `audio-${sha({candidateId, requirementId: result.requirementId}).slice(0, 24)}`,
       kind,
       candidateId,
       requirementId: result.requirementId,
       sourceHash: candidate.contentHash.toLowerCase(),
-      rightsReceipt,
+      rightsReceipt:rightsReceiptHash,
       provenance: {
         providerId: candidate.providerId,
         providerRecordId: candidate.providerItemId,
@@ -109,17 +111,20 @@ function optionRows(audioOptions) {
   throw new TypeError("audioOptions or audioOptions.options must be an array");
 }
 
-function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
+function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies = [], requirements = null} = {}) {
   const beats = allocations(allocation), words = alignedWords(wordAlignment);
   const options = optionRows(audioOptions).filter(row => row?.kind === kind);
+  const planned=requirements||beats.flatMap(beat=>["music","sfx"].map(audioKind=>({kind:audioKind,requirementId:beat.beatId,beatId:beat.beatId})));
   const cues = [];
-  for (const beat of beats) {
+  for (const requirement of planned.filter(row=>row.kind===kind)) {
+    const beat=beats.find(row=>row.beatId===requirement.beatId)||beats.find(row=>row.beatId===requirement.requirementId||(row.opportunityIds||[]).includes(requirement.requirementId));
+    if(!beat)throw new TypeError(`audio requirement ${requirement.requirementId} has no allocation beat`);
     if (!Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs)
       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} has invalid word timing`);
-    const matches = options.filter(option => option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
+    const matches = options.filter(option => option.requirementId === requirement.requirementId || option.requirementId === beat.beatId || (beat.opportunityIds || []).includes(option.requirementId));
     if (matches.length > 1) throw new TypeError(`allocation beat ${beat.beatId} has ambiguous ${kind} options; final planning requires one selected option per requirement`);
     const selected = matches[0] || null;
-    const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === beat.beatId && typeof row.reason === "string" && row.reason.trim());
+    const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === requirement.requirementId && typeof row.reason === "string" && row.reason.trim());
     if (!selected && !silence) throw new TypeError(`no-option ${kind} silence lacks an approved policy reason for ${beat.beatId}`);
     const startMs = beat.wordStartMs, endMs = beat.wordEndMs;
     const wordStartMs = Math.min(...words.filter(word => word.startMs < endMs && word.endMs > startMs).map(word => word.startMs));
@@ -127,7 +132,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
     if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || wordEndMs !== endMs)
       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} does not match current word alignment`);
     cues.push({
-      cueId: `${kind}-${beat.beatId}`,
+      cueId: `${kind}-${requirement.requirementId}`,
       kind,
       eventId: beat.beatId,
       candidateId: selected?.candidateId ?? null,
@@ -147,20 +152,23 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
 }
 
 /** Opus selects enumerated options; silence needs an explicit profile policy reason. */
-export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = []} = {}) {
+export async function selectPAudioOptions({allocation, options, opusClient, approvedSilenceReasons = [], requirements = null} = {}) {
   if (!isObject(allocation) || !Array.isArray(allocation.beats) || !Array.isArray(options) || !Array.isArray(approvedSilenceReasons))
     throw new TypeError("allocation, options, and approvedSilenceReasons are required");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
-  const requirements = allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beat})));
-  const available = requirements.map(item => ({...item, options: options.filter(option => option.kind === item.kind && (option.requirementId === item.requirementId || item.beat.opportunityIds?.includes(option.requirementId)))}));
-  const requestId = `p09-${sha({allocation: allocation.allocationId, options, approvedSilenceReasons}).slice(0, 24)}`;
-  const prompt = ["Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs.", JSON.stringify(available.map(row => ({kind: row.kind, requirementId: row.requirementId, options: row.options.map(option => option.optionId)})))].join("\n");
+  const planned = requirements || allocation.beats.flatMap(beat => ["music", "sfx"].map(kind => ({kind, requirementId: beat.beatId, beatId:beat.beatId})));
+  const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId)||(row.opportunityIds||[]).includes(item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
+  const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs. Use null only when the supplied approved silence reasons permit it.";
+  const userText=JSON.stringify({allocation,options,available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
   const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-  const response = await call({task: "p09-audio-selection", provider: "claude-local", model: "claude-opus-5-5", requestId, prompt, reasoningEffort: "high", maxOutputTokens: 2000});
-  const provider = response?.authoredBy?.provider || response?.provider, model = response?.authoredBy?.model || response?.model;
-  if (provider !== "claude-local" || model !== "claude-opus-5-5" || response?.routeProvenance?.routeId !== "claude-local/claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
+  const request={task:"p09-audio-selection",provider:"claude-local",model:"claude-opus-5-5",systemText,userText,jsonMode:true,requestedOutputTokens:2000,reasoningEffort:"high"};
+  if(typeof opusClient==="function")request.requestId=`p09-${sha({allocation:allocation.allocationId,options,approvedSilenceReasons}).slice(0,24)}`;
+  const response = await call(request);
+  if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("audio selection transport failed"),{code:response?.errorClass||"AUTH_UNAVAILABLE"});
+  const provider = response?.provider||response?.authoredBy?.provider, model = response?.model||response?.authoredBy?.model;
+  if (provider !== "claude-local" || model !== "claude-opus-5-5") throw new TypeError("audio selection did not come from the configured production Opus route");
   let decision; try { decision = typeof response?.text === "string" ? JSON.parse(response.text) : typeof response === "string" ? JSON.parse(response) : response; } catch { throw new TypeError("audio selection response is not valid JSON"); }
-  if (!Array.isArray(decision?.selections) || decision.selections.length !== requirements.length) throw new TypeError("audio selection must cover every kind and requirement");
+  if (!Array.isArray(decision?.selections) || decision.selections.length !== available.length) throw new TypeError("audio selection must cover every kind and requirement");
   const selections = [], selectedOptions = [];
   for (const row of available) {
     const picks = decision.selections.filter(item => item?.kind === row.kind && item?.requirementId === row.requirementId);
@@ -177,12 +185,14 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
       selections.push({kind: row.kind, requirementId: row.requirementId, candidateId: selected.candidateId, silenceReason: null});
     }
   }
-  const requestReceipt = {provider, model, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, decisionHash: sha(decision)};
+  const authoredRequestId=response?.requestId||response?.authoredBy?.requestId;
+  if(typeof authoredRequestId!=="string"||!authoredRequestId.trim())throw new TypeError("audio selection response is missing its authentic request identity");
+  const requestReceipt = {provider, model, requestId:authoredRequestId, decisionHash: sha(decision)};
   return {options: selectedOptions, selections, decisionReceipt: requestReceipt};
 }
 
-function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment, silencePolicies = []} = {}) {
-  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies});
+function makePlan(schemaVersion, kind, {allocation, audioOptions, wordAlignment, silencePolicies = [],requirements=null} = {}) {
+  const cues = chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolicies,requirements});
   return {
     schemaVersion,
     planId: `${kind}-plan-${sha({allocation: allocation.allocationId, cues}).slice(0, 24)}`,
@@ -211,7 +221,7 @@ export function validateAudioCuePlan(value, context = {}) {
   if (value?.audioOptionsHash !== sha(context.audioOptions)) errors.push("audio options hash is stale");
   if (value?.alignmentHash !== sha(context.wordAlignment)) errors.push("word alignment hash is stale");
   try {
-    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment, silencePolicies: context.silencePolicies || []}) : [];
+    const expected = kind ? chooseCues(kind, {allocation: context.allocation, audioOptions: context.audioOptions, wordAlignment: context.wordAlignment, silencePolicies: context.silencePolicies || [],requirements:context.requirements||null}) : [];
     let priorEnd = -1;
     for (const cue of value?.cues || []) {
       if (cue.endSec <= cue.startSec) errors.push(`${cue.cueId} has an invalid duration`);
@@ -227,28 +237,64 @@ export function validateAudioCuePlan(value, context = {}) {
 }
 
 const pHash=value=>sha(value);
+export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null}={}){
+  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements});
+  const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio/selection.checkpoint.json");
+  if(fs.existsSync(file)){
+    let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 selection checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
+    if(saved.schemaVersion!==1||saved.inputHash!==inputHash||saved.payloadHash!==pHash(saved.payload))throw Object.assign(new Error("P09 selection checkpoint identity or bytes changed"),{code:"STALE_CHECKPOINT"});
+    const current=new Map(options.map(row=>[row.optionId,row]));
+    if(saved.payload.options.some(row=>!current.has(row.optionId)||pHash(row)!==pHash(current.get(row.optionId)))||saved.payload.selections.some(row=>row.candidateId&&!options.some(option=>option.candidateId===row.candidateId&&option.kind===row.kind&&option.requirementId===row.requirementId)))throw Object.assign(new Error("P09 selection checkpoint names stale audio options"),{code:"STALE_CHECKPOINT"});
+    return {file,inputHash,selection:saved.payload,reused:true};
+  }
+  return {file,inputHash,selection:null,reused:false};
+}
+export function persistAudioSelectionCheckpoint(checkpoint,payload){
+  fs.mkdirSync(path.dirname(checkpoint.file),{recursive:true});const value={schemaVersion:1,inputHash:checkpoint.inputHash,payload,payloadHash:pHash(payload)};
+  const temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,checkpoint.file);
+}
 export async function produceP09(context){
   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const candidates=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
   const checks=readPArtifact({context,stageId:"P05",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const visualRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
-  const requirements=allocation.beats.flatMap(beat=>beat.opportunityIds.flatMap(requirementId=>["music","sfx"].map(kind=>({requirementId,kind,beatId:beat.beatId}))));
+  const route=context.services?.pRouteClients||createPRouteClients({context});
+  const policyRef=context.profile?.audioPolicyRef;
+  if(!policyRef)throw Object.assign(new Error("P09 approved ChannelProfileV2 audioPolicyRef is missing"),{code:"MISSING_FIELD"});
+  const policyPath=typeof policyRef==="string"?policyRef:policyRef.path;
+  const audioPolicyFile=path.resolve(context.root,policyPath||"");
+  if(!policyPath||!audioPolicyFile.startsWith(path.resolve(context.root)+path.sep)||!fs.existsSync(audioPolicyFile))throw Object.assign(new Error("P09 approved audio policy reference is invalid or unavailable"),{code:"MISSING_FIELD"});
+  const audioPolicy=JSON.parse(fs.readFileSync(audioPolicyFile,"utf8"));
+  if(typeof policyRef==="object"&&policyRef.sha256&&crypto.createHash("sha256").update(fs.readFileSync(audioPolicyFile)).digest("hex")!==policyRef.sha256)throw Object.assign(new Error("P09 approved audio policy bytes are stale"),{code:"STALE_CHECKPOINT"});
+  const silencePolicies=[...(audioPolicy.allowedSilenceReasons?.music||[]).map(row=>({...row,kind:"music"})),...(audioPolicy.allowedSilenceReasons?.sfx||[]).map(row=>({...row,kind:"sfx"}))];
+  const requirementMap=new Map();
+  for(const candidate of candidates.filter(row=>["music","sfx"].includes(row.mediaType))){const check=checks.find(row=>row.candidateId===candidate.candidateId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW");if(!check)continue;const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId});}
+  for(const silence of silencePolicies){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
+  for(const beat of allocation.beats){
+    for(const kind of ["music","sfx"]){
+      if([...requirementMap.values()].some(row=>row.kind===kind&&row.beatId===beat.beatId))continue;
+      const id=`${kind}\0${beat.beatId}`;
+      requirementMap.set(id,{kind,requirementId:beat.beatId,beatId:beat.beatId});
+    }
+  }
+  const requirements=[...requirementMap.values()].sort((a,b)=>a.requirementId.localeCompare(b.requirementId)||a.kind.localeCompare(b.kind));
   const discovered=await adaptS19S20AudioOptions({context,requirements,candidates,checks});
   const options=discovered.options;
-  const route=context.services?.pRouteClients||createPRouteClients({context});
-  const silencePolicies=context.profile?.audioSilencePolicies||[];
-  const selection=await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies});
+  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements});
+  const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements});
+  if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});
   const materialized=[];
-  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});materialized.push(resolved.asset);}
-  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music")});
-  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx")});
-  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
+  for(const option of selection.options){const candidate=candidates.find(row=>row.candidateId===option.candidateId),requirement=visualRequirements.find(row=>row.opportunityId===option.requirementId);if(!candidate||!requirement)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current candidate/requirement lineage`),{code:"STALE_CHECKPOINT"});const resolved=await materializePAudioOption({context,candidate,requirement});if(resolved.status!=="MATERIALIZED"||!resolved.asset||resolved.probe?.status!=="PASS")throw Object.assign(new Error(`P09 selected audio option ${option.optionId} could not be materialized and technically verified`),{code:"COVERAGE_BLOCK"});if(resolved.asset.rightsReceiptHash!==option.rightsReceipt)throw Object.assign(new Error(`P09 materialization rights receipt differs from selected B-lane receipt for ${option.optionId}`),{code:"RIGHTS_BLOCK"});materialized.push(resolved.asset);}
+  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music"),requirements});
+  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx"),requirements});
+  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies,requirements});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
   const routeInfo=selection.decisionReceipt;
-  const reviewRequest={task:"p09-independent-review",episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selection:selection.selections,music,sfx,reviewScope:"audio-cue-plans",reviewerInstructions:"Independently verify rights, provenance, word timing, intentional silence, and that no cue implies an unsupported event. Return strict JSON with verdict PASS or FAIL and findings."};
-  const response=await route.lunaClient.call("p09-independent-review",reviewRequest);let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
-  const reviewer=decision.authoredBy||decision.reviewerIdentity||{};if((reviewer.provider||decision.provider)!=="agent-space"||(reviewer.model||decision.model)!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!reviewer.sessionId||reviewer.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
-  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:"agent-space",model:"gpt-6-luna",sessionId:reviewer.sessionId,requestId:reviewer.requestId||decision.requestId},route:{provider:"agent-space",model:"gpt-6-luna",reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:reviewer.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
+  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, silence policy, and visible/narrative evidence. Return strict JSON with verdict PASS or FAIL and findings. Do not provide identity, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:2400});
+  if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
+  let decision;try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P09 independent review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}
+  if(response.provider!=="agent-space"||response.model!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
+  const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:{provider:routeInfo.provider,model:routeInfo.model,sessionId:routeInfo.requestId,requestId:routeInfo.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`},observedMediaHashes:selection.options.map(row=>row.sourceHash).filter(Boolean).map(value=>`sha256:${value}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;

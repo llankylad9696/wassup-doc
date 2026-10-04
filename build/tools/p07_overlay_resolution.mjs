@@ -200,29 +200,32 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
   const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
-  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionIds: compactOptions.map(row => row.optionId)};
+  const optionSetHash = hashValue(options);
+  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash};
   const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
-  const prompt = [
+  const systemText = [
     "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
-    JSON.stringify(compactOptions),
   ].join("\n");
+  const userText=JSON.stringify({episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions});
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-    response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: compactOptions, maxOutputTokens: 1200, reasoningEffort: "high"});
+    const request={task:TASK,provider:PROVIDER,model:MODEL,systemText,userText,jsonMode:true,requestedOutputTokens:1200,reasoningEffort:"high"};
+    if(typeof opusClient==="function")request.requestId=requestId;
+    response = await call(request);
   } catch {
     throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
   }
   if (response?.errorClass || response?.error) throw Object.assign(new Error("Opus overlay selection is unavailable; P07b must pause"), {code: response.errorClass || "AUTH_UNAVAILABLE", action: "PAUSE_CHECKPOINT"});
-  if (response?.authoredBy?.provider !== PROVIDER || response?.authoredBy?.model !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("overlay decision did not come from the configured production Opus route");
+  if ((response?.provider||response?.authoredBy?.provider) !== PROVIDER || (response?.model||response?.authoredBy?.model) !== MODEL) throw new TypeError("overlay decision did not come from the configured production Opus route");
   const decision = parseResponse(response);
   const selectedIds = validateDecision(decision, context.rows);
   const byId = new Map(prepared.map(row => [row.option.optionId, row]));
   const selected = selectedIds.map(id => byId.get(id));
   const selectedRows = selected.map(({option}) => ({wordStartMs: option.wordStartMs, wordEndMs: option.wordEndMs}));
-  const authoredRequestId = response.authoredBy.requestId || response.requestId || requestId;
+  const authoredRequestId = response.requestId || response.authoredBy?.requestId;
   if (!text(authoredRequestId)) throw new TypeError("Opus overlay decision is missing its request receipt");
   const overlays = selected.map(({option, trackingResult}) => buildOverlay(option, trackingResult, selectedRows));
   const value = {

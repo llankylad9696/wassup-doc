@@ -51,6 +51,31 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const requiresOverlay=op=>op?.overlay===true||["overlay","numeric","map","tracked","tracked-annotation"].some(value=>String(op?.kind||"").toLowerCase().includes(value))||(op?.dataRefs||[]).some(ref=>["coordinates","numeric","numeric-claim","numeric-series","entity"].includes(String(ref.kind||"").toLowerCase()))||(op?.candidateTreatmentIds||[]).some(id=>/(numeric|map|tracked)/i.test(id));
+function buildOverlayOptions({options,requirements,allocation,alignment,inventory}={}){
+  const words=new Map((alignment.words||[]).map(row=>[row.wordId,row]));
+  const rows=[];
+  for(const op of requirements){
+    const treatmentIds=new Set(op.candidateTreatmentIds||[]);
+    const dedicated=requiresOverlay(op);
+    if(!op.beatId)continue;
+    const optionRows=(options||[]).filter(row=>row.opportunityId===op.opportunityId||row.requirementId===op.opportunityId);
+    for(const row of optionRows){
+      const candidateId=row.candidateId||row.selectedCandidateId;
+      const treatmentId=row.treatmentId;
+      if(!candidateId||!treatmentId||!treatmentIds.has(treatmentId))continue;
+      const opportunityOptions=inventory.usable.find(item=>item.opportunityId===op.opportunityId&&item.candidateId===candidateId)?.treatmentOptions||[];
+      if(!opportunityOptions.includes(treatmentId))continue;
+      const wordIds=op.sourceSpan?.wordIds||op.wordIds||[];if(!wordIds.length||wordIds.some(id=>!words.has(id)))continue;
+      const interval=[...wordIds].map(id=>words.get(id)).sort((a,b)=>a.startMs-b.startMs);
+      const tracked=row.requiresTracking===true||treatmentId==="tracked-annotation"||String(op.kind||"").includes("tracked");
+      const option={optionId:`${op.opportunityId}:${candidateId}:${treatmentId}`,beatId:op.beatId,selectedCandidateId:candidateId,treatmentId,kind:row.kind||op.kind||"overlay",requiresTracking:tracked,startWordId:interval[0].wordId,endWordId:interval.at(-1).wordId,cooldownGroup:row.cooldownGroup||op.cooldownGroup||op.ruleId||op.opportunityId,...(row.entityId||op.entityId?{entityId:row.entityId||op.entityId}:{})};
+      if(tracked){if(!row.media||!row.transform||!row.anchor)continue;option.media=row.media;option.transform=row.transform;option.anchor=row.anchor;if(row.trackingResult)option.trackingResult=row.trackingResult;}
+      if(dedicated||op.kind==="overlay")rows.push(option);
+    }
+  }
+  return rows.sort((a,b)=>a.optionId.localeCompare(b.optionId));
+}
 export async function produceP07(context){
   const inv=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
   const options=readPArtifact({context,stageId:"P06",role:"motion-options",schema:"PipelineArtifactSetV1"}).items;
@@ -58,19 +83,19 @@ export async function produceP07(context){
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const inventory={...inv,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot};
   const route=context.services?.pRouteClients||createPRouteClients({context});
-  const overlayOptions=[];
+  const overlayOptions=buildOverlayOptions({options,requirements,alignment,inventory:inv});
   const checkpointReview=async({scope,payload,inputHash})=>{
-    const response=await route.lunaClient.call("p07-independent-review",{episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot,reviewInstructions:"Independently inspect only the supplied current P07 substep. Return strict JSON verdict PASS/FAIL and distinct Luna reviewer identity."});
+    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 substep. Return strict JSON verdict PASS or FAIL and findings. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,payload,requirements,alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,requestedOutputTokens:2000});
+    if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P07 independent substep review transport failed"),{code:"AUTH_UNAVAILABLE"});
     let decision=response;if(typeof response?.text==="string"){try{decision=JSON.parse(response.text);}catch{throw Object.assign(new Error("P07 independent substep review returned malformed JSON"),{code:"SCHEMA_MISMATCH"});}}
-    const author=decision.authoredBy||decision.reviewerIdentity||{};
-    return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:payload.opusDecisionReceipt.requestId,requestId:payload.opusDecisionReceipt.requestId},reviewerIdentity:{provider:author.provider||decision.provider,model:author.model||decision.model,sessionId:author.sessionId||decision.sessionId,requestId:author.requestId||decision.requestId},route:{provider:author.provider||decision.provider,model:author.model||decision.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:author.requestId||decision.requestId,responseId:decision.responseId||null,usage:decision.usage||{},reviewedAt:decision.reviewedAt||new Date().toISOString()};
+    return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:{provider:"claude-local",model:"claude-opus-5-5",sessionId:payload.opusDecisionReceipt.requestId,requestId:payload.opusDecisionReceipt.requestId},reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   };
   const stepped=await allocateWithSeparateCheckpoints({root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash})});
   const allocation=stepped.allocation,overlays=stepped.overlays;
   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
   const review=await adaptS21AllocationReview({context,allocation,overlays,lunaClient:route.lunaClient});
-  const covered=row=>allocation.beats.some(beat=>beat.beatId===row.beatId&&beat.opportunityIds.includes(row.opportunityId)&&row.candidateTreatmentIds.includes(beat.treatmentId))||overlays.overlays.some(item=>item.optionId===row.opportunityId&&item.treatmentId&&row.candidateTreatmentIds.includes(item.treatmentId));
-  const essentialMisses=requirements.filter(row=>row.requiredness==="essential"&&!covered(row));
+  const covered=row=>{const dedicated=requiresOverlay(row);const base=!dedicated&&allocation.beats.some(beat=>beat.beatId===row.beatId&&beat.opportunityIds.includes(row.opportunityId)&&row.candidateTreatmentIds.includes(beat.treatmentId));const overlay=overlays.overlays.some(item=>overlayOptions.some(option=>option.optionId===item.optionId&&option.beatId===row.beatId&&option.treatmentId===item.treatmentId&&row.candidateTreatmentIds.includes(item.treatmentId)));return base||overlay;};
+  const essentialMisses=requirements.filter(row=>(row.requiredness==="essential"||String(row.requiredness||"").toUpperCase()==="MANDATORY"||row.evidenceRequired||row.namedEntityRequired||row.actionRequired)&&!covered(row));
   if(essentialMisses.length)throw Object.assign(new Error(`P07 essential opportunities are not covered by selected base or overlays: ${essentialMisses.map(row=>row.opportunityId).join(", ")}`),{code:"COVERAGE_BLOCK"});
   const optional=requirements.filter(row=>row.requiredness==="optional"&&!covered(row)).map(row=>({opportunityId:row.opportunityId,eligibility:"OPTIONAL_OMISSION",reason:"no selected qualified option"}));
   const tracking=overlays.overlays.filter(row=>row.trackingResult).map(row=>row.trackingResult);

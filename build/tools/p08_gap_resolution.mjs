@@ -10,6 +10,7 @@ import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
+import {createPRouteClients} from "./lib/p_route_clients.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -33,7 +34,7 @@ function gapShapeErrors(gap) {
   const errors = [];
   if (Object.keys(gap).some(key => !keys.includes(key)) || keys.some(key => !Object.hasOwn(gap, key))) errors.push("gap has missing or additional fields");
   if (!text(gap.gapId)) errors.push("gapId must be a nonempty string");
-  if (!isObject(gap.originalRequirement) || !text(gap.originalRequirement.requirementId ?? gap.originalRequirement.id)) errors.push("originalRequirement must be a current typed requirement");
+  if (!isObject(gap.originalRequirement) || !text(gap.originalRequirement.requirementId ?? gap.originalRequirement.opportunityId ?? gap.originalRequirement.id)) errors.push("originalRequirement must be a current typed requirement");
   if (!Array.isArray(gap.completedVariants) || gap.completedVariants.some(row => !validateQueryVariant(row).ok)) errors.push("completedVariants must contain valid QueryVariantV1 rows");
   if (!Array.isArray(gap.providersTried) || gap.providersTried.some(id => !text(id)) || new Set(gap.providersTried).size !== gap.providersTried.length) errors.push("providersTried must be unique provider IDs");
   if (!Array.isArray(gap.rejectionReasons) || gap.rejectionReasons.some(row => !isObject(row) || !text(row.code) || !text(row.reason))) errors.push("rejectionReasons must contain typed codes and reasons");
@@ -45,7 +46,7 @@ function gapShapeErrors(gap) {
 function assertCurrentGap(gap, frontier) {
   const errors = gapShapeErrors(gap);
   if (errors.length) throw new TypeError(`invalid P08 gap: ${errors.join("; ")}`);
-  const requirementId = gap.originalRequirement.requirementId ?? gap.originalRequirement.id;
+  const requirementId = gap.originalRequirement.requirementId ?? gap.originalRequirement.opportunityId ?? gap.originalRequirement.id;
   const current = frontier?.requirements instanceof Map ? frontier.requirements.get(requirementId) : frontier?.requirements?.[requirementId];
   if (!current || stable(current) !== stable(gap.originalRequirement)) throw Object.assign(new Error(`gap ${gap.gapId} has stale or missing requirement lineage`), {code: "STALE_CHECKPOINT"});
   for (const variant of gap.completedVariants) {
@@ -185,29 +186,31 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
       continue;
     }
     const requestId = `p08-${hash({gapId: gap.gapId, variants: completed.map(row => row.canonicalKey), options: discovered}).slice(0, 24)}`;
-    const prompt = [
+    const systemText = [
       "Resolve this current visual gap using only the compact enumerated options below.",
       "Return strict JSON: {candidateId?,fallbackId?,generatedResidualId?,terminalCode}. Never invent evidence, action, entity, candidate, fallback, or residual IDs.",
       "Choose a candidateId only from provider options; fallbackId only from qualifiedFallbackIds; generatedResidualId only from generatedResidualIds. Use terminalCode NO_COVERAGE when unresolved. Evidence, action, and named-entity requirements cannot use generated residuals.",
-      JSON.stringify({gapId: gap.gapId, requirement: gap.originalRequirement, options: discovered, qualifiedFallbackIds: policy.qualifiedFallbackIds || [], generatedResidualIds: policy.generatedResidualIds || [], rejectionReasons}),
     ].join("\n");
+    const userText=JSON.stringify({gapId:gap.gapId,requirement:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:policy.generatedResidualIds||[],rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed});
     let response;
     try {
       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-      response = await call({task: TASK, provider: PROVIDER, model: MODEL, requestId, prompt, options: discovered, maxOutputTokens: Number(policy.maxOutputTokens || 3000), reasoningEffort: "high"});
+      response = await call({task:TASK,provider:PROVIDER,model:MODEL,options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}});
     } catch (error) {
       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
       continue;
     }
-    if (response?.errorClass || response?.error) {
+    if (response?.errorClass || response?.error || response?.transportStatus&&response.transportStatus!=="complete") {
       const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();
       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: code === "QUOTA_EXHAUSTED" ? "QUOTA_EXHAUSTED" : "PAUSED_OPUS_UNAVAILABLE", selected: null, decision: null, requestId, budgetReservationId}));
       continue;
     }
-    if ((response?.authoredBy?.provider || response?.provider) !== PROVIDER || (response?.authoredBy?.model || response?.model) !== MODEL || response?.routeProvenance?.routeId !== `${PROVIDER}/${MODEL}`) throw new TypeError("P08 decision did not come from the configured production Opus route");
+    if ((response?.provider || response?.authoredBy?.provider) !== PROVIDER || (response?.model || response?.authoredBy?.model) !== MODEL) throw new TypeError("P08 decision did not come from the configured production Opus route");
+    const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
+    if(!text(responseRequestId))throw new TypeError("P08 decision is missing its authentic request identity");
     const decision = parseJson(response);
     const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, policy);
-    const receipt = {provider: PROVIDER, model: MODEL, requestId: response?.authoredBy?.requestId || response?.requestId || requestId, budgetReservationId, decisionHash: hash(decision)};
+    const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId, decisionHash: hash(decision)};
     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
@@ -219,15 +222,34 @@ export async function produceP08(context){
   const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
   const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
   const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
-  if(optional.items.length){for(const gap of optional.items){const eligibility=adaptS17ResidualEligibility({context,gap,policy:context.policy});if(!eligibility.eligible)throw Object.assign(new Error(`P08 optional gap lacks an approved terminal decision: ${eligibility.reason}`),{code:"COVERAGE_BLOCK"});}throw Object.assign(new Error("P08 generation-eligible optional gaps still require an enumerated producer and independent review"),{code:"COVERAGE_BLOCK"});}
+  let resolutions=[];
+  if(optional.items.length){
+    const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
+    const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
+    const route=context.services?.pRouteClients||createPRouteClients({context});
+    const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunitySet.items});
+    const frontier=acquisition.frontier;
+    const gaps=optional.items.map(item=>{
+      const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
+      if(!originalRequirement)throw Object.assign(new Error(`P08 optional gap ${item.opportunityId} is absent from current P03 requirements`),{code:"STALE_CHECKPOINT"});
+      const completedIds=new Set(queryLedger.filter(row=>row.requirementId===item.opportunityId&&["completed","complete"].includes(String(row.status||"").toLowerCase())).map(row=>row.queryVariantId));
+      const completedVariants=frontier.queries.filter(row=>row.requirementId===item.opportunityId&&completedIds.has(row.variantId));
+      return {gapId:`gap-${item.opportunityId}`,originalRequirement,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code:"P07_OPTIONAL_OMISSION",reason:item.reason}],protectedContext:originalRequirement.inventoryQuery?.protectedContext,allowableWidening:originalRequirement.allowableWidening||[]};
+    });
+    const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false};
+    const resolved=await resolveGaps({gaps,frontier,opusClient:route.opusClient,policy});
+    if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
+    resolutions=resolved.resolutions;
+    for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
+  }
   const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
   const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});
   const cryptoMod=await import("node:crypto");
-  const terminal=buildTerminalGapLedger([]);
+  const terminal=buildTerminalGapLedger(resolutions.filter(row=>row.terminalCode!=="RESOLVED"));
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
   const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
-  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:[]},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P08",argv,produce:produceP08});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
