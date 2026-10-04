@@ -33,7 +33,7 @@ for(const stage of map.stages){
   assert(pkg.scripts[stage.script].includes(stage.executable),`${stage.id} route does not invoke its fixed executable`);
   assert.equal(fs.existsSync(path.join(root,stage.executable)),true,`${stage.id} executable is missing`);
 }
-const activePackages=new Set([...map.stages.map(stage=>stage.script),"autopilot","mode","resume","cursor:refresh","state","verify:pipeline","autopilot:status","stage:timing"]);
+const activePackages=new Set([...map.stages.map(stage=>stage.script),"autopilot","mode","pipeline:migrate","resume","cursor:refresh","state","verify:pipeline","autopilot:status","stage:timing"]);
 const boundedOperatorPackages=new Set(["channel:propose","channel:approve","treatments:declare-capabilities"]);
 for(const [name,command] of Object.entries(pkg.scripts))if(command.includes("build/tools/stage_runner.mjs")){
   assert(activePackages.has(name)||boundedOperatorPackages.has(name),`legacy stage package remains selectable: ${name}`);
@@ -45,7 +45,8 @@ for(const [name,command] of Object.entries(pkg.scripts))if(command.includes("bui
     }
   }
 }
-assert.equal(pkg.scripts["pipeline:migrate"].includes("stage_runner.mjs"),false,"guarded legacy migration is not a stage dispatch route");
+// W309A: migration is journaled through stage_runner; --apply's gate check needs the wrapper capability.
+assert.match(pkg.scripts["pipeline:migrate"],/^node build\/tools\/stage_runner\.mjs pipeline-migration --next ".+" -- node build\/tools\/migrate_p_pipeline\.mjs$/u,"guarded migration is a bounded, journaled operator route");
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,"build/audit/production_readiness_registry.json"),"utf8")).pipeline.expectedStageIds,map.stages.map(stage=>stage.id),"readiness inventory must bind the current P graph");
 const altered=structuredClone(map);altered.stages[4].requires=["S12"];
 assert.equal(validateExecutionMap(altered).valid,false,"legacy stage dependency must be rejected");
