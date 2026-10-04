@@ -140,7 +140,7 @@ function validateInputs({requirements, providerFrontier, channelProfile, capabil
     const query = queries.get(key);
     if (!query || query.cursor !== row.cursor || query.status !== row.status) throw fail("STALE_CHECKPOINT", "candidate page does not match its query frontier entry");
     for (const candidateId of row.candidateIds) {
-      const identity = `${row.requirementId}\0${row.providerId}\0${candidateId}`;
+      const identity = row.edgeKey || `${row.requirementId}\0${row.queryVariantId}\0${row.providerId}\0${row.pageKey}\0${row.cursor}\0${candidateId}`;
       if (candidateKeys.has(identity)) throw fail("SCHEMA_MISMATCH", `duplicate candidate identity ${candidateId}`);
       candidateKeys.add(identity);
       if(row.status==="completed"&&!fullRecords.has(`${row.providerId}\0${candidateId}`))throw fail("STALE_CHECKPOINT",`candidate ${candidateId} has no durable CandidateV2 record`);

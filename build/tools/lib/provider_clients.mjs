@@ -1050,6 +1050,12 @@ function resolveYtDlp({qualificationOnly = false} = {}) {
   return resolvedYtDlp;
 }
 
+/** Resolve the retained YouTube adapter's executable and argument prefix for transfer callers. */
+export function resolveProjectYoutubeExecutable({qualificationOnly = false} = {}) {
+  const resolved = resolveYtDlp({qualificationOnly});
+  return {command: resolved.cmd, argsPrefix: [...resolved.pre]};
+}
+
 function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificationOnly = false} = {}) {
   const {cmd, pre} = resolveYtDlp({qualificationOnly});
   return new Promise((resolve, reject) => {

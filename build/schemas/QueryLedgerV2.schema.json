@@ -17,6 +17,11 @@
     "attempt": {"type": "integer", "minimum": 1},
     "nextCursor": {"type": ["string", "integer", "null"]},
     "candidateIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "requestKey": {"type": "string", "pattern": "^request-v1-[a-f0-9]{64}$"},
+    "plannedAt": {"type": "string", "format": "date-time"},
+    "dispatchedAt": {"type": "string", "format": "date-time"},
+    "completedAt": {"type": "string", "format": "date-time"},
+    "elapsedMs": {"type": "number", "minimum": 0},
     "errors": {
       "type": "array",
       "items": {

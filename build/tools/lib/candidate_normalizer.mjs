@@ -3,6 +3,8 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {ContractError, FIELD_STATES, contractHash, sha256, validateProviderContract} from "./provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
+import {providerAdapterFingerprint} from "./provider_clients.mjs";
+import {redactSensitiveText} from "./http.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CANDIDATE_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateV2.schema.json"), "utf8"));
@@ -97,7 +99,13 @@ function normalizeUrlField(entry, providerId) {
   return normalizeTextField(entry, value => {
     if (typeof value !== "string") return null;
     const normalized = value.trim();
-    return validateUrl(normalized, providerId) ? normalized : null;
+    if (!validateUrl(normalized, providerId)) return null;
+    if (providerId === "fixture-local") return normalized;
+    try {
+      const parsed = new URL(normalized);
+      for (const key of [...parsed.searchParams.keys()]) if (/(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|authorization|signature|credential)/i.test(key)) parsed.searchParams.delete(key);
+      return parsed.toString();
+    } catch { return null; }
   });
 }
 
@@ -141,11 +149,12 @@ function rightsData(raw, contract, providerId) {
   const licenseEntry = firstUsablePath(raw, contract.response.licensePaths);
   const evidenceValue = evidenceEntry.value;
   const evidenceText = typeof evidenceValue === "string"
-    ? evidenceValue.trim() || null
+    ? redactSensitiveText(evidenceValue.trim()) || null
     : evidenceValue && typeof evidenceValue === "object"
-      ? asString(evidenceValue.statement ?? evidenceValue.rawRights ?? evidenceValue.usageTerms ?? evidenceValue.text)
+      ? (() => { const value = asString(evidenceValue.statement ?? evidenceValue.rawRights ?? evidenceValue.usageTerms ?? evidenceValue.text); return value ? redactSensitiveText(value) : null; })()
       : null;
-  const licenseRaw = asString(licenseEntry.value);
+  const licenseValue = asString(licenseEntry.value);
+  const licenseRaw = licenseValue ? redactSensitiveText(licenseValue) : null;
   const license = licenseRaw?.toLowerCase() || null;
   const rightsUriEntry = firstUsablePath(raw, ["rightsUri", "rights.uri", "rights.url", "rightsUrl"]);
   const evidenceUri = normalizeUrlField(rightsUriEntry, providerId);
@@ -210,7 +219,21 @@ function identityFromRaw({providerId, raw, contract}) {
 }
 
 export function validateCandidateV2(candidate) {
-  return validateJsonSchema(candidate, CANDIDATE_SCHEMA);
+  const errors = validateJsonSchema(candidate, CANDIDATE_SCHEMA);
+  if (errors.length || !candidate || typeof candidate !== "object") return errors;
+  const recipe = candidate.transferRecipe;
+  if (recipe && (recipe.providerId !== candidate.providerId || recipe.providerItemId !== candidate.providerItemId || recipe.contractHash !== candidate.provenance?.contractHash)) errors.push("transferRecipe must bind the CandidateV2 provider, item, and contract identity");
+  if (recipe?.recordUri) {
+    try { const parsed = new URL(recipe.recordUri); if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some(key => /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|authorization|signature|credential)/i.test(key))) errors.push("transferRecipe.recordUri must not contain credentials"); }
+    catch { errors.push("transferRecipe.recordUri must be a safe absolute URI"); }
+  }
+  const credentialQuery = /(?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|password|authorization|signature|credential)/i;
+  for (const [label, value] of [["sourceUrl", candidate.sourceUrl], ["directUrl", candidate.directUrl], ["thumbnailUrl", candidate.thumbnailUrl], ["rights.evidenceUri", candidate.rights?.evidenceUri], ["transferRecipe.recordUri", recipe?.recordUri], ["transferRecipe.providerMetadata.downloadLocation", recipe?.providerMetadata?.downloadLocation], ["transferRecipe.providerMetadata.rightsMetadata.evidenceUri", recipe?.providerMetadata?.rightsMetadata?.evidenceUri]]) {
+    if (value == null || candidate.providerId === "fixture-local") continue;
+    try { const parsed = new URL(value); if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some(key => credentialQuery.test(key))) errors.push(`${label} must not contain credentials`); }
+    catch { errors.push(`${label} must be an absolute URL`); }
+  }
+  return errors;
 }
 
 /** Normalize one provider record without promoting undeclared fields or inferred metadata. */
@@ -251,6 +274,34 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
     ? String(requestContext.requestHash).toLowerCase()
     : sha256({providerId, query: requestContext.query || "", queryVariantId, contractHash: contractDigest});
   const retrievedAt = requestContext.retrievedAt || raw.fetchedAt || new Date().toISOString();
+  const recordUri = [sourceUrl.value, raw.recordUrl, raw.sourcePageUrl, raw.url].map(value => {
+    if (typeof value !== "string") return null;
+    try { const parsed = new URL(value); if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return null; parsed.search = ""; parsed.hash = ""; return parsed.toString(); } catch { return null; }
+  }).find(Boolean) || null;
+  const sourceKind = ({video: "video", "open-video": "video", image: "image", still: "image", "open-photo": "image", audio: "audio", music: "audio", sfx: "audio", model3d: "model3d", terrain: "terrain", document: "document", map: "map", data: "data"})[mediaType.value] || "other";
+  const safeHttp = value => { try { const parsed = new URL(value); if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return null; for (const key of [...parsed.searchParams.keys()]) if (/(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|authorization|signature|credential)/i.test(key)) parsed.searchParams.delete(key); return parsed.toString(); } catch { return null; } };
+  const providerMetadata = {};
+  const downloadLocation = safeHttp(raw.downloadLocation || raw.links?.download_location);
+  if (providerId === "unsplash" && downloadLocation) providerMetadata.downloadLocation = downloadLocation;
+  if (providerId === "pixabay") providerMetadata.pixabayItemId = String(raw.id ?? providerItemId);
+  if (providerId === "youtube") providerMetadata.youtubeVideoId = String(raw.id ?? providerItemId);
+  if (raw.assetId) providerMetadata.assetId = String(raw.assetId);
+  const selectedRenditionValue = raw.selectedRendition || raw.rendition || raw.mediaResolutionSource;
+  const selectedRendition = typeof selectedRenditionValue === "string" && selectedRenditionValue.trim() ? selectedRenditionValue.trim() : null;
+  if (selectedRendition) providerMetadata.selectedRendition = selectedRendition;
+  if (raw.providerFileId) providerMetadata.providerFileId = String(raw.providerFileId);
+  if (Array.isArray(raw.dependencyRefs)) providerMetadata.dependencyRefs = raw.dependencyRefs.filter(value => typeof value === "string");
+  if (rights.value.status !== "UNKNOWN" && rights.value.status !== "INVALID") providerMetadata.rightsMetadata = {status: rights.value.status, license: rights.value.license, statement: rights.value.statement, evidenceUri: safeHttp(rights.value.evidenceUri) || null};
+  let adapterHash = requestContext.adapterHash;
+  if (!adapterHash) { try { adapterHash = providerAdapterFingerprint(providerId); } catch { adapterHash = sha256({providerId, adapter: "unregistered-fixture-adapter"}); } }
+  const transferRecipe = {
+    providerId, providerItemId, recordUri,
+    adapterHash,
+    contractHash: contractDigest,
+    sourceKind,
+    renditionPolicy: raw.renditionPolicy === "highest-eligible" ? "highest-eligible" : raw.renditionPolicy === "provider-default" ? "provider-default" : raw.renditionPolicy === "exact-item-rendition" ? "exact-item-rendition" : "selected",
+    providerMetadata,
+  };
   const candidate = {
     schemaVersion: "2.0.0",
     candidateId: `${providerId}:${providerItemId}`,
@@ -293,6 +344,7 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
       contentHash: contentHash.state,
     },
     provenance: {contractHash: contractDigest, requestHash, rawRecordHash: sha256(raw), queryVariantId, retrievedAt},
+    transferRecipe,
   };
   const errors = validateCandidateV2(candidate);
   if (errors.length) throw new CandidateNormalizationError(providerId, "normalized CandidateV2 failed its schema", {errors});

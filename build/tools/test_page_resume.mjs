@@ -27,6 +27,7 @@ const candidate = id => {
     contentHash: null, requestHash: h,
     fieldStates: {mediaType: "VALUE", sourceUrl: "VALUE", directUrl: "VALUE", thumbnailUrl: "ABSENT", rights: "UNKNOWN", mimeType: "VALUE", codec: "NOT_APPLICABLE", bytes: "UNKNOWN", width: "UNKNOWN", height: "UNKNOWN", durationMs: "NOT_APPLICABLE", frameRate: "NOT_APPLICABLE", colorSpace: "NOT_APPLICABLE", audioChannels: "NOT_APPLICABLE", contentHash: "ABSENT"},
     provenance: {contractHash: hash(JSON.stringify(contract)), requestHash: h, rawRecordHash: h, queryVariantId: queryVariant.variantId, retrievedAt: "2026-10-03T00:00:00.000Z"},
+    transferRecipe: {providerId:"fixture-local",providerItemId:id,recordUri:`https://example.test/${id}`,adapterHash:adapterFingerprint,contractHash:hash(JSON.stringify(contract)),sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}},
   }};
 };
 const responseHash = hash("provider page raw response");

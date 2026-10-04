@@ -28,6 +28,7 @@ function candidate(id, queryVariantId = "fixture-query") {
     contentHash: null, requestHash: h,
     fieldStates: {mediaType: "VALUE", sourceUrl: "VALUE", directUrl: "VALUE", thumbnailUrl: "ABSENT", rights: "UNKNOWN", mimeType: "VALUE", codec: "NOT_APPLICABLE", bytes: "UNKNOWN", width: "UNKNOWN", height: "UNKNOWN", durationMs: "NOT_APPLICABLE", frameRate: "NOT_APPLICABLE", colorSpace: "NOT_APPLICABLE", audioChannels: "NOT_APPLICABLE", contentHash: "ABSENT"},
     provenance: {contractHash: contractHash, requestHash: h, rawRecordHash: h, queryVariantId, retrievedAt: "2026-10-03T00:00:00.000Z"},
+    transferRecipe: {providerId:"fixture-local",providerItemId:id,recordUri:`https://example.test/${id}`,adapterHash:adapterFingerprint,contractHash,sourceKind:"image",renditionPolicy:"selected",providerMetadata:{}},
   }};
 }
 const contractHash = hash(JSON.stringify(contract));
@@ -63,13 +64,13 @@ try {
   });
   assert.equal(result.status, "completed");
   assert.equal(result.queryLedger.length, 2, "each cursor page is represented independently");
-  assert.equal(result.candidateLedger.length, 2, "duplicate candidate IDs are suppressed");
+  assert.equal(result.candidateLedger.length, 3, "the repeated source on a later page preserves a distinct occurrence edge");
   assert.deepEqual(result.queryLedger.map(row => row.cursor), [null, "page-two"]);
   assert.notEqual(result.queryLedger[0].queryVariantId, result.queryLedger[1].queryVariantId, "query variant identity includes the cursor sent to the provider");
   assert.deepEqual(result.queryLedger.map(row => row.nextCursor), ["page-two", null]);
   assert.deepEqual(result.queryLedger[1].candidateIds, ["candidate-a", "candidate-b"], "page ledger preserves its full candidate ID set even when a candidate was seen earlier");
   assert.deepEqual(result.queryLedger.map(row => row.rawResponseHash), [hash("raw-page-one"), hash("raw-page-two")]);
-  assert.deepEqual(result.candidateLedger.map(row => row.candidateIds[0]), ["candidate-a", "candidate-b"]);
+  assert.deepEqual(result.candidateLedger.map(row => row.candidateIds[0]), ["candidate-a", "candidate-a", "candidate-b"]);
   assert.ok(result.queryLedger.every(row => validateSchema(row, JSON.parse(fs.readFileSync(path.join(ROOT, "build", "schemas", "QueryLedgerV2.schema.json"), "utf8"))).length === 0));
   assert.ok(result.candidateLedger.every(row => validateSchema(row, JSON.parse(fs.readFileSync(path.join(ROOT, "build", "schemas", "CandidateLedgerV2.schema.json"), "utf8"))).length === 0));
   assert.ok([...result.queryLedger, ...result.candidateLedger].every(row => !("accepted" in row) && !("allocation" in row) && !("selectedCandidateId" in row)), "frontier evidence has no acceptance/allocation side effects");
@@ -85,7 +86,7 @@ try {
   });
   assert.equal(repeatedCalls, 0, "completed W255-compatible page and candidate checkpoints are reused");
   assert.equal(resumed.queryLedger.length, 2);
-  assert.equal(resumed.candidateLedger.length, 2);
+  assert.equal(resumed.candidateLedger.length, 3);
 
   let independentCalls = 0;
   const rateLimit = {
@@ -113,11 +114,12 @@ try {
     now: () => deferAt,
   };
   const deferred = await runDiscoveryFrontier(deferredArgs);
-  assert.equal(independentCalls, 1, "a rate-limited requirement does not block unrelated ready work");
+  assert.equal(independentCalls, 0, "a provider-wide rate limit defers remaining requests on that provider");
   assert.equal(deferred.status, "deferred");
   assert.equal(deferred.queryLedger.find(row => row.requirementId === "rate-limited").status, "deferred");
   assert.equal(deferred.queryLedger.find(row => row.requirementId === "rate-limited").errors[0].code, "RATE_LIMIT");
   assert.equal(deferred.queryLedger.find(row => row.requirementId === "rate-limited").rawResponseHash, null);
+  assert.equal(deferred.queryLedger.find(row => row.requirementId === "independent").status, "deferred", "sibling request keeps its own deferred lineage");
 
   let retryCalls = 0;
   let retriedIndependentCalls = 0;
@@ -125,15 +127,15 @@ try {
     adapterFingerprint,
     corpusFingerprint,
     searchPage: async (_providerId, _text, options) => {
-      if (options.requirementId === "independent") { retriedIndependentCalls++; throw new Error("completed independent frontier must not be replayed"); }
+      if (options.requirementId === "independent") retriedIndependentCalls++;
       retryCalls++;
       return {rawResponseHash: hash("after-cooldown"), page: {cursor: null, nextCursor: null, rawResponseHash: hash("after-cooldown")}, candidates: [candidate("candidate-rate-limited-recovered")]};
     },
   };
   const afterCooldown = await runDiscoveryFrontier({...deferredArgs, providers: {"fixture-local": retryProvider}, now: () => deferAt + 61_000});
   const recoveredRateLimit = afterCooldown.queryLedger.find(row => row.requirementId === "rate-limited");
-  assert.equal(retryCalls, 1, "the deferred page resumes only after its stored eligibility time");
-  assert.equal(retriedIndependentCalls, 0, "completed independent pages remain reused during provider recovery");
+  assert.equal(retryCalls, 2, "deferred provider pages resume only after their stored eligibility time");
+  assert.equal(retriedIndependentCalls, 1, "provider-circuit recovery reopens the sibling page at its own lineage");
   assert.equal(recoveredRateLimit.status, "completed");
   assert.equal(recoveredRateLimit.errors[0].code, "RATE_LIMIT", "the successful retry retains typed cooldown evidence");
   console.log("P04 FRONTIER PASS: page identity, cursor progression, raw hashes, candidate deduplication, W255-bound reuse, typed rate-limit defer, and no acceptance/allocation side effects");

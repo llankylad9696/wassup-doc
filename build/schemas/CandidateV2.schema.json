@@ -14,7 +14,7 @@
   "additionalProperties": false,
   "required": [
     "schemaVersion", "candidateId", "providerId", "providerItemId", "mediaType", "sourceUrl", "directUrl", "thumbnailUrl",
-    "rights", "technical", "relevance", "contentHash", "requestHash", "fieldStates", "provenance"
+    "rights", "technical", "relevance", "contentHash", "requestHash", "fieldStates", "provenance", "transferRecipe"
   ],
   "properties": {
     "schemaVersion": {"const": "2.0.0"},
@@ -98,6 +98,40 @@
         "rawRecordHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
         "queryVariantId": {"type": "string", "minLength": 1},
         "retrievedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "transferRecipe": {
+      "type": "object", "additionalProperties": false,
+      "required": ["providerId", "providerItemId", "recordUri", "adapterHash", "contractHash", "sourceKind", "renditionPolicy", "providerMetadata"],
+      "properties": {
+        "providerId": {"type": "string", "minLength": 1},
+        "providerItemId": {"type": "string", "minLength": 1},
+        "recordUri": {"type": ["string", "null"], "pattern": "^(https://[^\\s]+)?$"},
+        "adapterHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "contractHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "sourceKind": {"enum": ["image", "video", "audio", "model3d", "terrain", "document", "data", "map", "clip", "other"]},
+        "renditionPolicy": {"enum": ["selected", "highest-eligible", "provider-default", "exact-item-rendition"]},
+        "providerMetadata": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "downloadLocation": {"type": "string", "pattern": "^https://[^\\s]+$"},
+            "pixabayItemId": {"type": "string", "minLength": 1},
+            "selectedRendition": {"type": "string", "minLength": 1},
+            "youtubeVideoId": {"type": "string", "minLength": 1},
+            "assetId": {"type": "string", "minLength": 1},
+            "providerFileId": {"type": "string", "minLength": 1},
+            "dependencyRefs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+            "rightsMetadata": {
+              "type": "object", "additionalProperties": false,
+              "required": ["status", "license", "statement", "evidenceUri"],
+              "properties": {
+                "status": {"enum": ["KNOWN", "UNKNOWN", "INVALID", "NOT_APPLICABLE", "SYNTHETIC"]},
+                "license": {"type": ["string", "null"]}, "statement": {"type": ["string", "null"]},
+                "evidenceUri": {"type": ["string", "null"]}
+              }
+            }
+          }
+        }
       }
     }
   }

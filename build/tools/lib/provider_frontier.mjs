@@ -7,7 +7,7 @@ import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {openCheckpointStore, CHECKPOINT_MAX_ATTEMPTS} from "./checkpoint_store.mjs";
 import {computeS12ReuseIdentity} from "./s12_reuse_identity.mjs";
 import {providerAdapterFingerprint, providerCorpusFingerprint, searchProviderPage, CORPUS_STATE_UNKNOWN} from "./provider_clients.mjs";
-import {buildQueryVariant, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
+import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -146,6 +146,11 @@ function providerAdapter(providerId, providers) {
   return {configured, fn, adapterFingerprint: assertHash(adapterFingerprint, `${providerId} adapterFingerprint`), corpusFingerprint};
 }
 
+function loadFrontierContract(frontier, providerId) {
+  const root = fs.existsSync(path.join(frontier.root, "build", "config", "provider_contracts.json")) ? frontier.root : undefined;
+  return loadProviderContract(root, providerId);
+}
+
 function pageIdentity(frontier, query, cursor, adapter) {
   const requirement = frontier.requirements.get(query.requirementId);
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
@@ -157,6 +162,8 @@ function pageIdentity(frontier, query, cursor, adapter) {
     providerAdapter: `sha256:${adapter.adapterFingerprint}`,
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
+    ...(query.resolvedRequest?.requestKey ? {transportRequest: `sha256:${sha256(query.resolvedRequest.requestKey)}`} : {}),
+    providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
   };
   const pageKey = `${PAGE_PREFIX}${sha256({
     runId: frontier.runId,
@@ -177,6 +184,14 @@ function pageIdentity(frontier, query, cursor, adapter) {
   return {pageKey, workUnitId, inputHashes};
 }
 
+function circuitWorkUnit(frontier, providerId) {
+  const identityHash = sha256({runId: frontier.runId, providerId});
+  return computeWorkUnitKey({runId: frontier.runId, stageId: "P04", unitType: "provider-circuit", unitId: providerId, producerVersion: PRODUCER_VERSION, inputHashes: {provider: `sha256:${identityHash}`}});
+}
+function readProviderCircuit(frontier, providerId) {
+  return frontier.checkpointStore.readCheckpoint(circuitWorkUnit(frontier, providerId));
+}
+
 function candidateIdentity(frontier, query, candidateId, adapter) {
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
     ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
@@ -194,6 +209,7 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     providerAdapter: `sha256:${adapter.adapterFingerprint}`,
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
+    providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
   };
   const workUnitId = computeWorkUnitKey({
     runId: frontier.runId,
@@ -278,7 +294,7 @@ function makeFailure(error, nowMs) {
   };
 }
 
-function recordEntry(runId, query, queryVariantId, pageKey, cursor, {rawResponseHash = null, status, attempt, nextCursor = null, candidateIds = [], errors = []}) {
+function recordEntry(runId, query, queryVariantId, pageKey, cursor, {rawResponseHash = null, status, attempt, nextCursor = null, candidateIds = [], errors = [], plannedAt, dispatchedAt, completedAt, elapsedMs}) {
   return assertRecord(QUERY_SCHEMA, {
     runId,
     requirementId: query.requirementId,
@@ -292,6 +308,9 @@ function recordEntry(runId, query, queryVariantId, pageKey, cursor, {rawResponse
     nextCursor,
     candidateIds: [...new Set(candidateIds)],
     errors,
+    ...(query.resolvedRequest?.requestKey ? {requestKey: query.resolvedRequest.requestKey} : {}),
+    ...(plannedAt ? {plannedAt} : {}), ...(dispatchedAt ? {dispatchedAt} : {}), ...(completedAt ? {completedAt} : {}),
+    ...(Number.isFinite(elapsedMs) ? {elapsedMs} : {}),
   }, "QueryLedgerV2 entry");
 }
 
@@ -318,7 +337,7 @@ function uniqueQueries(queries, requirements) {
     const key = `${query.requirementId}\0${query.providerId}\0${query.canonicalKey}`;
     if (seen.has(key)) throw new TypeError("duplicate query variant identity");
     seen.add(key);
-    return {...query};
+    return {...query, ...(value?.resolvedRequest ? {resolvedRequest: structuredClone(value.resolvedRequest)} : {})};
   });
 }
 
@@ -362,6 +381,9 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),re
   if (!frontier || !Array.isArray(frontier.queries)) throw new TypeError("provider frontier is required");
   for (const query of frontier.queries) {
     if(requirementId&&query.requirementId!==requirementId||queryVariantId&&(query.variantId!==queryVariantId&&query.queryVariantId!==queryVariantId))continue;
+    const circuit = readProviderCircuit(frontier, query.providerId);
+    const circuitEligibility = Date.parse(circuit?.nextEligibleAt || "");
+    if (circuit?.externalHold || Number.isFinite(circuitEligibility) && circuitEligibility > Number(now)) continue;
     const adapter = providerAdapter(query.providerId, frontier.providers);
     let cursor = query.cursor ?? null;
     const visited = new Set();
@@ -488,6 +510,10 @@ export function recordPage(frontier, work, response) {
     nextCursor,
     candidateIds: expectedCandidates.map(candidate => candidate.candidateId),
     errors,
+    plannedAt: work.plannedAt,
+    dispatchedAt: work.dispatchedAt,
+    completedAt: new Date(Number(frontier.now())).toISOString(),
+    elapsedMs: work.dispatchedAtMs == null ? undefined : Math.max(0, Number(frontier.now()) - work.dispatchedAtMs),
   });
   const record = pageCheckpointRecord(frontier, work.workUnitId, work.inputHashes, status, work.attempt || 1, empty ? "terminal" : "transport", {
     pageKey: work.pageKey,
@@ -502,10 +528,13 @@ export function recordPage(frontier, work, response) {
     ...(empty ? {outputManifestHash: `sha256:${sha256({pageEntry: entry, candidateRows: [], candidateRecords: []})}`} : {}),
   });
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
+  const circuitId = circuitWorkUnit(frontier, work.query.providerId);
+  frontier.checkpointStore.writeCheckpoint(circuitId, {runId: frontier.runId, workUnitId: circuitId, inputHashes: {provider: `sha256:${sha256({runId: frontier.runId, providerId: work.query.providerId})}`}, status: "pending", attempt: 1, retryClass: "none", schemaVersion: 1, providerId: work.query.providerId, attempts: 0, failureCode: null, nextEligibleAt: null, externalHold: false, observations: [], reservations: [], identity: {projectHash: sha256(frontier.root), providerHash: sha256(work.query.providerId), modelHash: sha256(work.query.resolvedRequest?.model || work.query.providerId), endpointHash: sha256(work.query.resolvedRequest?.endpoint || work.query.providerId)}});
   return frontier.checkpointStore.readCheckpoint(work.workUnitId);
 }
 
 function candidateLedgerEntry(query, work, candidateId, rawResponseHash) {
+  const edgeKey = `edge-v1-${sha256({requirementId: query.requirementId, queryVariantId: work.checkpoint.pageEntry.queryVariantId, providerId: query.providerId, pageKey: work.pageKey, cursor: work.cursor, candidateId})}`;
   return assertRecord(CANDIDATE_SCHEMA, {
     runId: work.frontierRunId,
     requirementId: query.requirementId,
@@ -519,6 +548,8 @@ function candidateLedgerEntry(query, work, candidateId, rawResponseHash) {
     nextCursor: work.checkpoint.pageEntry.nextCursor,
     candidateIds: [candidateId],
     errors: work.checkpoint.pageEntry.errors || [],
+    edgeKey,
+    ...(query.resolvedRequest?.requestKey ? {requestKey: query.resolvedRequest.requestKey} : {}),
   }, "CandidateLedgerV2 entry");
 }
 
@@ -539,10 +570,15 @@ export function recordCandidate(frontier, work, candidateValue) {
     if (stable(candidateCheckpoint.inputHashes) !== stable(candidateWork.inputHashes) || candidateCheckpoint.candidateKey !== candidateWork.candidateKey || candidateCheckpoint.candidateId !== candidateId)
       throw errorWithCode("STALE_CHECKPOINT", "candidate checkpoint identity differs from the normalized candidate");
     if (candidateCheckpoint.candidateEntry) assertRecord(CANDIDATE_SCHEMA, candidateCheckpoint.candidateEntry, "CandidateLedgerV2 checkpoint entry");
+    if (candidate && candidateCheckpoint.candidateRecordHash && candidateCheckpoint.candidateRecordHash !== sha256({rights: candidate.rights, contentHash: candidate.contentHash, transferRecipe: candidate.transferRecipe}))
+      throw errorWithCode("PROVIDER_SHAPE_ERROR", "duplicate provider source identity has conflicting rights or content; candidate quarantined");
     if (candidateCheckpoint.status === "completed" && candidateCheckpoint.outputManifestHash !== `sha256:${sha256(candidateCheckpoint.candidateEntry)}`)
       throw errorWithCode("STALE_CHECKPOINT", "completed candidate output hash does not match its ledger entry");
   }
   let row = candidateCheckpoint?.candidateEntry || null;
+  if (row && (row.requirementId !== work.query.requirementId || row.pageKey !== work.pageKey || row.queryVariantId !== checkpoint.pageEntry.queryVariantId || cursorKey(row.cursor) !== cursorKey(work.cursor))) {
+    row = candidateLedgerEntry(work.query, {...work, checkpoint, frontierRunId: frontier.runId}, candidateId, checkpoint.pageEntry.rawResponseHash);
+  }
   if (!candidateCheckpoint) {
     const entry = candidateLedgerEntry(work.query, {...work, checkpoint, frontierRunId: frontier.runId}, candidateId, checkpoint.pageEntry.rawResponseHash);
     const outputManifestHash = `sha256:${sha256(entry)}`;
@@ -556,6 +592,7 @@ export function recordCandidate(frontier, work, candidateValue) {
       candidateKey: candidateWork.candidateKey,
       candidateId,
       candidateEntry: entry,
+      ...(candidate ? {candidateRecordHash: sha256({rights: candidate.rights, contentHash: candidate.contentHash, transferRecipe: candidate.transferRecipe})} : {}),
     });
     candidateCheckpoint = frontier.checkpointStore.completeCheckpoint(candidateWork.workUnitId, outputManifestHash);
     row = entry;
@@ -591,12 +628,24 @@ export function recordCandidate(frontier, work, candidateValue) {
 }
 
 /** Record a typed page failure without losing unrelated provider/query work. */
-export function deferFrontier(frontier, work, error) {
+export function deferFrontier(frontier, work, error, providerCascade = true) {
   if (!work?.query || !work.workUnitId) throw new TypeError("page work is invalid");
   const nowValue = frontier.now();
   const nowMs = nowValue instanceof Date ? nowValue.getTime() : Number(nowValue);
   if (!Number.isFinite(nowMs)) throw new TypeError("frontier clock must return a date or finite timestamp");
   const failure = makeFailure(error, nowMs);
+  if (["RATE_LIMIT", "TRANSPORT_FAILURE", "QUOTA_EXHAUSTED", "AUTH_UNAVAILABLE"].includes(failure.code)) {
+    const previous = readProviderCircuit(frontier, work.query.providerId);
+    const attempts = Number(previous?.attempts || 0) + 1;
+    const policy = (() => { try { return JSON.parse(fs.readFileSync(path.join(frontier.root, "build/config/provider_rate_limits.json"), "utf8")); } catch { return {}; } })();
+    const configured = policy.providers?.[work.query.providerId] || policy[work.query.providerId] || {};
+    const fallbackMs = Math.min(Number(configured.maxCooldownMs || 300000), Math.max(Number(configured.minCooldownMs || 5000), Number(configured.cooldownMs || 5000) * Math.min(16, 2 ** Math.max(0, attempts - 1))));
+    const nextEligibleAt = failure.code === "AUTH_UNAVAILABLE" ? null : failure.nextEligibleAt || new Date(nowMs + fallbackMs).toISOString();
+    if (failure.retryAfterMs == null && failure.code !== "AUTH_UNAVAILABLE") failure.retryAfterMs = Math.max(0, Date.parse(nextEligibleAt) - nowMs);
+    const circuitId = circuitWorkUnit(frontier, work.query.providerId);
+    frontier.checkpointStore.writeCheckpoint(circuitId, {runId: frontier.runId, workUnitId: circuitId, inputHashes: {provider: `sha256:${sha256({runId: frontier.runId, providerId: work.query.providerId})}`}, status: "pending", attempt: 1, retryClass: "none", schemaVersion: 1, providerId: work.query.providerId, attempts, failureCode: failure.code, nextEligibleAt, externalHold: failure.code === "AUTH_UNAVAILABLE", observations: [...(previous?.observations || []), {code: failure.code, observedAt: new Date(nowMs).toISOString(), eligibleAt: nextEligibleAt}], reservations: previous?.reservations || [], identity: {projectHash: sha256(frontier.root), providerHash: sha256(work.query.providerId), modelHash: sha256(work.query.resolvedRequest?.model || work.query.providerId), endpointHash: sha256(work.query.resolvedRequest?.endpoint || work.query.providerId)}});
+    failure.nextEligibleAt = nextEligibleAt;
+  }
   const prior = frontier.checkpointStore.readCheckpoint(work.workUnitId);
   if (prior?.pageResponse) throw errorWithCode("STALE_CHECKPOINT", "a checkpointed provider page cannot be replaced by a failure record");
   const failureRecord = {code: failure.code, action: failure.action, message: failure.message, retryAfterMs: failure.retryAfterMs, nextEligibleAt: failure.nextEligibleAt};
@@ -609,6 +658,10 @@ export function deferFrontier(frontier, work, error) {
     nextCursor: null,
     candidateIds: [],
     errors: failureHistory,
+    plannedAt: work.plannedAt,
+    dispatchedAt: work.dispatchedAt,
+    completedAt: new Date(nowMs).toISOString(),
+    elapsedMs: work.dispatchedAtMs == null ? undefined : Math.max(0, nowMs - work.dispatchedAtMs),
   });
   const record = pageCheckpointRecord(frontier, work.workUnitId, work.inputHashes, failure.status, work.attempt || 1, failure.retryClass, {
     pageKey: work.pageKey,
@@ -620,6 +673,29 @@ export function deferFrontier(frontier, work, error) {
     nextEligibleAt: failure.nextEligibleAt,
   });
   frontier.checkpointStore.writeCheckpoint(work.workUnitId, record);
+  if (providerCascade && failure.status === "deferred") {
+    for (const query of frontier.queries) {
+      if (query.providerId !== work.query.providerId) continue;
+      const adapter = providerAdapter(query.providerId, frontier.providers);
+      let cursor = query.cursor ?? null;
+      const visited = new Set();
+      for (;;) {
+        const cursorIdentity = cursorKey(cursor);
+        if (visited.has(cursorIdentity)) break;
+        visited.add(cursorIdentity);
+        const pending = getPageCheckpoint(frontier, query, cursor, adapter);
+        if (query === work.query && cursorIdentity === cursorKey(work.cursor)) break;
+        if (pending.checkpoint?.status === "completed" && pending.checkpoint.pageEntry?.nextCursor !== null) { cursor = pending.checkpoint.pageEntry.nextCursor; continue; }
+        if (pending.checkpoint?.status === "completed" || pending.checkpoint?.status === "terminal") break;
+        if (pending.checkpoint?.pageResponse) break;
+        if (pending.checkpoint?.status !== "deferred") {
+          const sibling = {query, cursor, adapter, ...pending, attempt: pending.checkpoint?.attempt || 1};
+          deferFrontier(frontier, sibling, Object.assign(new Error("provider-wide cooldown after transport failure"), {code: failure.code, retryAfterMs: failure.retryAfterMs, retryAfterAt: failure.nextEligibleAt}), false);
+        }
+        break;
+      }
+    }
+  }
   return entry;
 }
 
@@ -658,6 +734,7 @@ export function resumeFrontier(frontier, {now = frontier?.now?.() ?? Date.now()}
 }
 
 function providerOptions(query, cursor) {
+  const resolved = query.resolvedRequest || {};
   const filters = Object.fromEntries((query.filters || []).map(row => [row.name, row.value]));
   return {
     queryKind: query.queryKind,
@@ -668,13 +745,23 @@ function providerOptions(query, cursor) {
     negativeContext: query.negativeContext,
     cursor,
     queryVariant: query,
-    item: {id: query.requirementId, mediaType: filters.mediaType || undefined},
+    nativeQuery: resolved.nativeQuery || undefined,
+    limit: Number(resolved.limit || query.limit || query.pageSize || 0) || undefined,
+    mediaType: filters.mediaType || resolved.mediaType || query.mediaType || undefined,
+    env: resolved.env || undefined,
+    requestJson: resolved.requestJson || query.requestJson || undefined,
+    requestDeadlineMs: Number(resolved.requestDeadlineMs || query.requestDeadlineMs || 0) || undefined,
+    operation: resolved.operation || query.operation || undefined,
+    endpoint: resolved.endpoint || query.endpoint || undefined,
+    item: {id: query.requirementId, mediaType: filters.mediaType || resolved.mediaType || query.mediaType || undefined, orientation: filters.orientation || undefined, domain: query.queryKind === "domain" ? resolved.nativeQuery?.params?.domain || query.query : undefined},
   };
 }
 
 async function requestPage(frontier, work) {
   const options = providerOptions(work.query, work.cursor);
   const configured = work.adapter.configured;
+  if (typeof configured?.requestJson === "function") options.requestJson = configured.requestJson;
+  if (configured?.env && typeof configured.env === "object") options.env = configured.env;
   if (work.adapter.fn) {
     if (configured && typeof configured === "object" && work.adapter.fn.length <= 1) {
       return work.adapter.fn({providerId: work.query.providerId, query: work.query.query, queryVariant: work.query, cursor: work.cursor, options});
@@ -683,6 +770,18 @@ async function requestPage(frontier, work) {
     return work.adapter.fn(work.query.providerId, work.query.query, options);
   }
   return searchProviderPage(work.query.providerId, work.query.query, options);
+}
+
+function sameTransportFrontier(frontier, work) {
+  const key = work.query.resolvedRequest?.requestKey;
+  if (!key) return [work];
+  const matches = [];
+  for (const query of frontier.queries) {
+    if (query.resolvedRequest?.requestKey !== key || cursorKey(query.cursor ?? null) !== cursorKey(work.cursor)) continue;
+    const candidate = pageWorkFromCheckpoint(frontier, query, work.cursor, providerAdapter(query.providerId, frontier.providers));
+    if (!candidate.checkpoint || candidate.checkpoint.status === "running" && !candidate.checkpoint.pageResponse || candidate.checkpoint.status === "deferred" && Date.parse(candidate.checkpoint.nextEligibleAt || "") <= Number(frontier.now())) matches.push(candidate);
+  }
+  return matches.length ? matches : [work];
 }
 
 function isWorkReady(work) {
@@ -711,7 +810,6 @@ function pageRows(frontier) {
 
 function candidateRows(frontier) {
   const rows = [];
-  const seen = new Set();
   for (const query of frontier.queries) {
     const adapter = providerAdapter(query.providerId, frontier.providers);
     let cursor = query.cursor ?? null;
@@ -722,8 +820,7 @@ function candidateRows(frontier) {
       visited.add(key);
       const page = getPageCheckpoint(frontier, query, cursor, adapter);
       for (const row of page.checkpoint?.candidateRows || []) {
-        const id = row.candidateIds?.[0];
-        if (id && !seen.has(`${row.providerId}\0${id}`)) { seen.add(`${row.providerId}\0${id}`); rows.push(row); }
+        rows.push(row);
       }
       if (!page.checkpoint?.pageEntry || ["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break;
       cursor = page.checkpoint.pageEntry.nextCursor;
@@ -749,21 +846,29 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       for (const candidate of response.candidates) recordCandidate(frontier, work, candidate);
       continue;
     }
+    const fanout = sameTransportFrontier(frontier, work);
+    const dispatchTime = Number(frontier.now());
+    work.plannedAt ||= new Date(dispatchTime).toISOString();
+    work.dispatchedAt = new Date(dispatchTime).toISOString(); work.dispatchedAtMs = dispatchTime;
     let response;
     try { response = await requestPage(frontier, work); }
     catch (error) {
-      deferFrontier(frontier, work, error);
+      for (const target of fanout) {
+        const checkpoint = frontier.checkpointStore.readCheckpoint(target.workUnitId);
+        if (checkpoint?.status === "deferred") continue;
+        deferFrontier(frontier, {...target, plannedAt: work.plannedAt, dispatchedAt: work.dispatchedAt, dispatchedAtMs: work.dispatchedAtMs}, error);
+      }
       continue;
     }
-    let checkpoint;
-    try { checkpoint = recordPage(frontier, work, response); }
+    let checkpoints;
+    try { checkpoints = fanout.map((target, index) => recordPage(frontier, {...target, plannedAt: work.plannedAt, dispatchedAt: work.dispatchedAt, dispatchedAtMs: work.dispatchedAtMs}, index === 0 ? response : {...response, queryVariant: undefined})); }
     catch (error) {
-      deferFrontier(frontier, work, error);
+      for (const target of fanout) if (!frontier.checkpointStore.readCheckpoint(target.workUnitId)?.pageResponse) deferFrontier(frontier, target, error);
       continue;
     }
-    if (checkpoint.status === "running") {
-      const savedWork = pageWorkFromCheckpoint(frontier, work.query, work.cursor, work.adapter);
-      for (const candidate of checkpoint.pageResponse.candidates) recordCandidate(frontier, savedWork, candidate);
+    for (let index = 0; index < checkpoints.length; index++) if (checkpoints[index].status === "running") {
+      const target = fanout[index]; const savedWork = pageWorkFromCheckpoint(frontier, target.query, target.cursor, target.adapter);
+      for (const candidate of checkpoints[index].pageResponse.candidates) recordCandidate(frontier, savedWork, candidate);
     }
   }
   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
@@ -786,6 +891,7 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       : queriesOut.some(row => row.status === "running") ? "running"
         : queriesOut.some(row => row.status === "terminal") ? "terminal" : "completed",
     frontier,
+    counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
   };
 }
 
