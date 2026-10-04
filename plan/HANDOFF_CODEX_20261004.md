@@ -32,6 +32,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
    - The copy step (`git diff HEAD~3`) is approximate. If the canary fails oddly, re-clone with
      `bash plan/tools/ship_rehearsal.sh ../channels/titanic-works EP001` after a release instead.
 
+7. UPDATE 23:45: the first W368 Luna run was BLOCKED. Its schematic omitted PIndependentReviewSetV1.schema.json and
+   several fixture tests. Luna's report is in plan/orders/W368/W368.luna-blocked.md; failures in plan/orders/W368/failures.txt.
+   RUNNING: W368-AMEND (Astra on Codex rewrites the schematic), then `lane_build W368` again. If it still blocks: fix
+   the named tests and schema directly, commit in .worktrees/W368 and cherry-pick to main.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
