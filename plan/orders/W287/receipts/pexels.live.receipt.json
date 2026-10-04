@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "pexels",
+  "probeType": "live",
+  "endpointLabel": "api.pexels.com",
+  "contractHash": "b7636b3029b331ff9d9b56783d0825aedc6e8b2cd019d190ed76ede77d5e83b7",
+  "requestHash": "e333cefe28bd3eabe455bf439d84852960a67129569e19f166c62d64fd891126",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 80,
+    "maxPageSize": 80
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:42.000Z"
+}

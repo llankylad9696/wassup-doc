@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "brandfetch",
+  "probeType": "live",
+  "endpointLabel": "api.brandfetch.io",
+  "contractHash": "6c5aa8527865bc4b76ae0ce57cc64f4b238df1989743ba8c797c9866a766f334",
+  "requestHash": "a7cbf39e2ff0a32f3d3d6bfe25d7d8f3f77d6b6377e4ee518cfaf0af995f8f27",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 253,
+    "engineSafetyCap": 253,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "DEFERRED",
+  "error": {
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
+  },
+  "recordedAt": "2026-10-04T15:27:23.524Z"
+}

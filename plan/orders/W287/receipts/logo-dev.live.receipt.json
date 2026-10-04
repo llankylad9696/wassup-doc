@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "logo-dev",
+  "probeType": "live",
+  "endpointLabel": "api.logo.dev",
+  "contractHash": "3b2a20966f35ecc105733e06c081891e26c4f803450c1dc86145ec70a484bab1",
+  "requestHash": "8818a63ef9e47a8e44518c7b74b6b27093aa2f8af8812658275610f036f78be3",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 253,
+    "engineSafetyCap": 253,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:30.039Z"
+}

@@ -1,0 +1,13 @@
+auto_tier_targets: added 0
+[0] node --test build/tools/test_provider_contract_schema.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 253.5883 
+[0] node --test build/tools/test_provider_probe_receipt.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 251.7828 
+[0] node --test build/tools/test_w360_provider_qualification.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 79.0938 
+[0] node --test build/tools/test_w360_provider_probe_adapters.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 266.2524 
+[0] node --test build/tools/test_p04_discovery_routing.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 364.5716 
+[0] node --test build/tools/test_p04_frontier.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 537.6383 
+[0] node --test build/tools/test_candidate_checks.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 86.9357 
+[1] node build/tools/test_architecture_regressions.mjs :: ContractError: query exceeds the effective character limit   code: 'CAPABILITY_UNAVAILABLE',   details: { length: 112, limit: 100 } }  Node.js v24.16.0 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1025 engine source files checked undefined-identifier scan: PASS 

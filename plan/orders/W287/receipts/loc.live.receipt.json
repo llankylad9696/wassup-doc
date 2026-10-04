@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "loc",
+  "probeType": "live",
+  "endpointLabel": "www.loc.gov",
+  "contractHash": "a6f4b2f81e3040338ea3ec933a3d730cd833a6e27c21b3e5473fb396c36c0335",
+  "requestHash": "0874a1d5570b9a4d9c48ef12c09157fd731cb61d97ac35dcc5421cd0287312ab",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 100,
+    "maxPageSize": 100
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:30.036Z"
+}

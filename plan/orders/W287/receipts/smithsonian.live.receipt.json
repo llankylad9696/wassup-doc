@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "smithsonian",
+  "probeType": "live",
+  "endpointLabel": "api.si.edu",
+  "contractHash": "201a024b0c87a43971d6519728ff96826bf0dcf275c539084e3881c0fa1e7bd0",
+  "requestHash": "9b12eb025e1e961f4ac7310a9143a41c1111eb7aaa9c0b3c860479d23138e436",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:42.278Z"
+}

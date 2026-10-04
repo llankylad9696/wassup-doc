@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "pixabay",
+  "probeType": "live",
+  "endpointLabel": "pixabay.com",
+  "contractHash": "29a0f8f81c19fe161fc55a13c2feac82a5319a267a300f3ebf1d96b639d88c07",
+  "requestHash": "13e8dc66290936cd613a288c26fc108691c6976dd39c89f8cec425e81cdad658",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": 100,
+    "effectiveMaxQueryChars": 80,
+    "engineSafetyCap": 80,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:42.004Z"
+}

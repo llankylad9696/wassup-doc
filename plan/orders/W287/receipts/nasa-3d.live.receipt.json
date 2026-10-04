@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "nasa-3d",
+  "probeType": "live",
+  "endpointLabel": "api.github.com",
+  "contractHash": "6d404a0e36b74743e8586f0d689d7b56befeae0343fd207a7dd62dac8758a43b",
+  "requestHash": "32fe05f5b07b57d5225354b12b203c9fcfec28ea56711999cf8118dbf04ecad4",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": 64,
+    "engineSafetyCap": 64,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:36.467Z"
+}

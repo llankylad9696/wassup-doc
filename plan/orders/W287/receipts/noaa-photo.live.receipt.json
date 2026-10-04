@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "noaa-photo",
+  "probeType": "live",
+  "endpointLabel": "www.noaa.gov",
+  "contractHash": "ac466bd050ec2171241a36784d913ba0715a5079bf05bfcbe85ed9bbd3195dc3",
+  "requestHash": "e513a4372c4ed5f8aa67f8aa4426d9bd611837cd766bd733b3d9913ea2eb7117",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:41.839Z"
+}

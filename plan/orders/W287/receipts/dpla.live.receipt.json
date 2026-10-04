@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "dpla",
+  "probeType": "live",
+  "endpointLabel": "api.dp.la",
+  "contractHash": "004723deb32a8dd262442cc731cf296490b290ac5777e1d041aa877d169e0c83",
+  "requestHash": "eada9f7875c1cb54ea97a472d674332ae0e5dcf780a35fe64dc84886dad669d7",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:25.811Z"
+}

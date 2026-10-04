@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "usgs",
+  "probeType": "live",
+  "endpointLabel": "www.sciencebase.gov",
+  "contractHash": "6002b13ebe8bea86bce3896a56213ca1ebca99fd6d37dcbdba5bbafbcf536fa8",
+  "requestHash": "8e38d9b2ddf7de91136ef1ca6c2c52d98922a2e903dcf3f5d53187fb26ce85c4",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "contract does not define a safe live probe request"
+  },
+  "recordedAt": "2026-10-04T15:27:43.218Z"
+}
