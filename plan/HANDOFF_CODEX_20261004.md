@@ -1,49 +1,83 @@
-# Handoff: Opus director to Codex/Astra (2026-10-04)
+# Handoff: Opus director to Codex/Astra (updated 2026-10-04 ~18:45 SAST)
 
-Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1.
+Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Read this file, then AGENTS.md and
+CONTINUE_HERE.md. Check `git log --oneline -40` on branch `codex/astra` (main checkout `Wassup Doc`).
 
-## State at handoff
-- Engine on branch `codex/astra` (main checkout `Wassup Doc`). The W358A-F lanes (53 audit fixes), W360A/B (provider
-  qualification) and W362 (suite alignment) are merged. Cross-lane fixes are committed (`git log --oneline -30`).
-- A background chain ran the full local suite and then
-  `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
-  Check `.tmp/ship_w358.log`, `.tmp/preship.log`, `.tmp/rehearsal/titanic-works.report.txt`.
-- Real channel `../channels/titanic-works`: autopilot stopped; EP001 job migrated but `repair-required` at P00.
-- Qualified media providers: commons-agency, nasa, nasa-svs, openverse, unsplash, usgs-3dep, wikimedia.
-  The other 17 are listed under W361 in plan/POST_VIDEO1_BACKLOG.md (fix, never remove).
+## Where we are
+- Merged and committed:
+  - W358A-F: the 53 W357 audit fixes for P00-P13.
+  - W360A/B: provider qualification.
+  - W362: suite alignment with the W360 provider rule.
+  - Cross-lane fixes, including commit 09665a7: P-stage runtime capability-check crash.
+- Last release: engine-release-00a5eebc (source 60f8f88), synced to `../channels/titanic-works` (channel commit
+  f74f545, plus cfb6d1f adding `profileId: "titanic-works"` to build/channel_project.json).
+  09665a7 is NOT in a release yet; the next release must include it.
+- Real channel: autopilot stopped; EP001 job migrated, `repair-required` at P00. The real channel was NOT adopted on
+  the new release yet. Only the scratch copy `.tmp/rehearsal/titanic-works` was.
+- Scratch rehearsal (`.tmp/rehearsal/titanic-works.report.txt`) passed adopt, migrate dry-run, migrate apply, autopilot
+  dry-run and status. The P00 canary fails. The scratch copy also has the 09665a7 patch applied by hand.
+- **Current P00 blocker (W364, Astra on Codex, running):** no treatment is qualified.
+  - "essential treatment designed-scene lacks a current qualification".
+  - All 62 treatments are `blocked`, because build/qualification/treatments/index.json hashes predate W358A's
+    registry-hash change.
+  - Even the old receipts were BLOCKED: pixel checks and S27 semantic review missing.
+  - W364's report (plan/orders/W364/W364.report.md) will hold the exact qualification commands and a fix schematic
+    (plan/orders/W270/SCHEMATICS/W364.astra.md). Tools: build/tools/render_treatment_fixture.mjs (GPU) and
+    build/tools/publish_treatment_qualification.mjs.
+- **W363 (running: Astra designed on Codex, Luna building, `bash plan/tools/lane_build.sh W363 codex`):**
+  - P07-P09 may run on claude-opus-5-5, gpt-6-astra or gpt-6-sol as EQUAL configurable options (user decision).
+  - The committed order is astra, sol, opus.
+  - Transport is the Codex accounts A/B when the operator is in Claude, or directly in Codex when in Codex.
+  - Agent.Space is out of balance (402); never top it up.
+  - Check plan/orders/W363/ for MERGED or BLOCKED.
+- Qualified media providers: commons-agency, nasa, nasa-svs, openverse, unsplash, usgs-3dep, wikimedia. The other 17
+  are listed under W361 in plan/POST_VIDEO1_BACKLOG.md (fix, never remove; LOC, NARA and Internet Archive matter most).
 
-## Next steps, in order
-1. If the release or rehearsal failed: fix ALL listed failures in one batch, rerun the fast local suite (below), then
-   rerun the release with `--rehearse`. Never fix failures one at a time with a release between each.
-2. When the rehearsal passes through P06: `bash plan/tools/ship_release.sh titanic-works EP001` (real adopt, commit
-   pin, restart). Then reset the P00 `repair-required` state if the supervisor does not clear it on adopt.
-3. Optionally rehearse deeper first: `REHEARSAL_STOP_BEFORE=P11 ... --rehearse`.
-4. Monitor with `plan/tools/watch_job.sh`. On a stage failure: an Astra diagnosis lane writes a schematic, then
-   Luna builds it with `plan/tools/lane_build.sh <ID> codex`. Then one release.
+## What is left, in order
+1. Finish W363 (if BLOCKED: read plan/orders/W363/W363.verify2.txt and the report, fix exactly, merge).
+2. Finish W364: run its qualification commands in the channel checkout. If it wrote a schematic,
+   build it with `bash plan/tools/lane_build.sh W364 codex`. Confirm in the scratch copy that buildCapabilitySnapshot
+   shows the essential treatments `qualified`.
+3. Run the fast local suite (below). It must be fully clean.
+4. Release and rehearse: `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
+   - The rehearsal runs the real P00-P06 on a scratch copy.
+   - Fix ALL failures in one batch. If a failure is in the engine, patch the scratch copy too and rerun the canary
+     there before releasing again: `cd .tmp/rehearsal/titanic-works; rm -f build/runtime/pipeline/stage_retries.json;
+     rm -rf build/runtime/pipeline/EP001/runs/pre-run; PRODUCTION_AGENT=agent npm.cmd run autopilot -- --canary
+     --stop-before P07`.
+   - A failed stage stays "parked" until its inputs change, so remove stage_retries.json in the scratch copy only.
+   - For a hidden stack trace, temporarily log `error.stack` in the scratch copy's build/tools/lib/p_pre_run_result.mjs
+     (writePreRunStageResult), then `git checkout --` it.
+5. When the rehearsal passes through P06, optionally rehearse deeper (`REHEARSAL_STOP_BEFORE=P11`).
+6. Real run: `bash plan/tools/ship_release.sh titanic-works EP001` (adopt, pin, restart).
+   - The real channel job is `repair-required` at P00; it should clear when P00 succeeds. If it stays parked, remove
+     only the channel's build/runtime/pipeline/stage_retries.json entry for EP001/P00.
+   - Monitor with `plan/tools/watch_job.sh`.
+7. On stage failures: diagnose (Astra on Codex: `LANE_ASTRA_ON_CODEX=1 LANE_ROUTE=codex-subscription bash
+   plan/tools/lane.sh <order> <report> <log> gpt-6-astra 0`; the order needs `Kind:`), then build with Luna
+   (`bash plan/tools/lane_build.sh <ID> codex`). Batch fixes, then one release.
 
-## Fast local suite (about 4 min; run it before every release)
+## Fast local suite (about 4 min; run before every release)
 ```
 rm -rf .tmp/full; mkdir -p .tmp/full; { ls build/tools/test_*.mjs; find engine/tests -name '*.mjs' -not -path '*/legacy/*' \( -name 'test_*' -o -name '*.test.mjs' \); } > .tmp/full/list.txt
 xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; timeout 300 node --test "$f" > "$o" 2>&1 || echo "FAIL $f" >> .tmp/full/fails.txt' < .tmp/full/list.txt; cat .tmp/full/fails.txt
 ```
 
-## Lane tooling
-- Astra design or diagnosis: `LANE_ROUTE=agent-space bash plan/tools/lane.sh <order.md> <report.md> <log> gpt-6-astra <net 0|1>`.
-  The order needs `Kind:` (design|diagnosis|...). Schematics go in plan/orders/W270/SCHEMATICS/<ID>.astra.md and use a
-  `Files:` block (one path per line) and an `Acceptance:` block (`node --test ...` lines only).
-- Luna build: `bash plan/tools/lane_build.sh <ID> codex`. Scope is enforced, the acceptance lines and guard tests run,
-  and it merges on pass. Luna's sandbox has no provider keys and no `node --test` (spawn EPERM). Run the live provider
-  probe (`node build/tools/provider_probe.mjs --live`) on the main checkout.
+## Lane tooling notes
+- Schematics: plan/orders/W270/SCHEMATICS/<ID>.astra.md with a `Files:` block (one path per line, ends at a blank
+  line) and an `Acceptance:` block (`node --test` lines). lane_build enforces scope, runs the acceptance lines, the
+  guard tests and the undefined-identifier scan, and merges on pass. It gives up after 2 fix rounds. If it blocks on a
+  test that encodes a superseded rule, fix that test directly, run acceptance in the worktree, commit there and
+  cherry-pick to main.
+- Luna's sandbox has no provider keys and `node --test` hits spawn EPERM there. Live provider probes
+  (`node build/tools/provider_probe.mjs --live`) must run on the main checkout. To qualify a provider that passes the
+  probe: routeState QUALIFIED, ineligibleReasons [], effectiveMaxQueryChars = engineSafetyCap, docs audit status
+  healthy. It needs free costPolicy evidence and reviewed queryLimitEvidence.
+- Release output: `.tmp/ship_w358.log`, `.tmp/preship.log` (the FAIL lines with full output are there).
 
 ## Hard rules (unchanged)
-- Zero paid spend; never top up. Never edit `.env` without asking. Never print secrets.
+- Zero paid spend; never top up Agent.Space. Never edit `.env` without asking. Never print secrets.
 - Never weaken gates. Never remove providers. Numbers as words in narration.
 - Every HyperFrames render uses `--gpu`. No blind render retries.
 - No local media library. No junctions or symlinks in deletable dirs. Never `git checkout` in the main checkout.
-- Production routes are Opus 5.5 + Luna only.
-
-## Opus dependency in production
-P07 (allocation and overlays), P08 (gap resolution) and P09 (audio plan) call Opus 5.5 through the user's Claude plan.
-If the weekly Claude quota is exhausted (reset Wed 2026-10-07 17:59 UTC), those stages pause at a PAUSE_CHECKPOINT with
-no substitute model. This is by design (test-enforced). They resume after the reset. Running them on another model needs
-an explicit user decision to change the production route rule.
+- Production routes: Opus 5.5 + Luna, except P07-P09, which may use Opus, Astra or Sol (W363).
