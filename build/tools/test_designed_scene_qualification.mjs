@@ -33,8 +33,10 @@ try {
   const {CATALOG_TREATMENT_IDS} = await import("../treatments/catalog_adopted.mjs");
   const registry = loadTreatmentRegistry(root);
   const treatment = registry.treatments.find(row => row.id === "designed-scene");
-  assert.equal(treatment.status, "blocked");
-  assert.deepEqual(treatment.qualificationRefs, []);
+  const lifecycleSnapshot = buildCapabilitySnapshot({registry, qualifications: [], engineCommit: "a".repeat(40), profileId: "fixture-profile", qualificationInputsHash: (await import("./lib/qualification_identity.mjs")).qualificationInputsHash(root)});
+  const designedSnapshotRow = lifecycleSnapshot.treatments.find(row => row.id === "designed-scene");
+  assert.equal(designedSnapshotRow.status, "blocked");
+  assert.deepEqual(designedSnapshotRow.qualificationRefs, [...treatment.qualificationRefs].sort());
   assert.equal(treatment.renderer.kind, "subcomposition");
   assert.equal(treatment.renderer.module, "build/treatments/designed-scene.mjs");
   assert.deepEqual(validateTreatmentRegistry(registry), []);

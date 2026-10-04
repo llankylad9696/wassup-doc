@@ -378,7 +378,7 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
     if (!pass) throw Object.assign(new Error(`P12 chapter QA failed for ${row.id}: ${errors.join("; ") || "chapter graph coverage is incomplete"}`), {code: "QA_BLOCK"});
     return {chapterId: row.id, inputHash: row.sha256, checks, pass};
   });
-  return {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graph.graphHash, chapterManifestHash: manifestHash, chapters};
+  return {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graph.graphHash, chapterManifestHash: manifestHash, chapters, findings: []};
 }
 
 function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {

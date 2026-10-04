@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
 import {classifyLlmError,geminiReviewRetryMaxTokens,geminiReviewRetryPolicy} from "./lib/llm_client.mjs";
+import {validateEditorialModelOptions,P_EDITORIAL_TASKS} from "./lib/p_editorial_options.mjs";
 const config={geminiObserverRoutes:{stills:{models:["gemma-4-26b-a4b-it","gemma-4-31b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
 const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
 const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
@@ -31,5 +32,10 @@ assert.deepEqual(geminiReviewRetryPolicy("semantic-frame-review"),{attemptCap:2,
 assert.equal(classifyLlmError({status:500}),"provider-error","all 5xx responses use the retryable provider-error path");
 // The authority exclusivity declaration is governance metadata, not a production model route.
 const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
-assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes))); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)));
+assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes)));
+const optionValidation=validateEditorialModelOptions(routing); assert.equal(optionValidation.ok,true,JSON.stringify(optionValidation.errors));
+assert.deepEqual(routing.editorialModelOptions.models,["gpt-6-astra","gpt-6-sol","claude-opus-5-5"]); assert.deepEqual([...routing.editorialModelOptions.tasks].sort(),Object.keys(P_EDITORIAL_TASKS).sort());
+for(const [taskName,spec] of Object.entries(routing.tasks)){if(Object.hasOwn(P_EDITORIAL_TASKS,taskName)){assert.equal(spec.editorialOptionsRef,routing.editorialModelOptions.id);assert.equal(spec.mayAccept,false);for(const field of ["provider","model","reasoningEffort","fallbackModels"])assert.equal(Object.hasOwn(spec,field),false);}else assert.equal(Object.hasOwn(spec,"editorialOptionsRef"),false);}
+const ordinaryRouting=structuredClone(routing);delete ordinaryRouting.editorialModelOptions;assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(ordinaryRouting)));
+for(const mutate of [copy=>{copy.tasks["semantic-frame-review"].model="gpt-6-astra";},copy=>{copy.tasks["p05-adjudicate"].fallbackModels=["gpt-6-sol"];}]){const copy=structuredClone(routing);mutate(copy);assert.equal(validateEditorialModelOptions(copy).ok,false);}
 console.log("test_gemini_routing: PASS");

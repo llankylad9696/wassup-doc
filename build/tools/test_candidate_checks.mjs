@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {runCandidateChecks, buildRejectionLedger, buildUncertaintyLedger, validateCandidateCheck} from "./lib/candidate_checks.mjs";
+import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {probeMediaTechnical} from "./lib/media_probe.mjs";
 import {sha256} from "./lib/provider_contracts.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -19,7 +20,9 @@ const candidate = {
   contentHash: hash("content"), requestHash: hash("request"),
   fieldStates: Object.fromEntries(["mediaType", "sourceUrl", "directUrl", "thumbnailUrl", "rights", "mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels", "contentHash"].map(key => [key, "VALUE"])),
   provenance: {contractHash: hash("contract"), requestHash: hash("request"), rawRecordHash: hash("raw"), queryVariantId: "query-1", retrievedAt: "2026-10-03T10:00:00.000Z"},
+  transferRecipe: {providerId: "fixture", providerItemId: "one", recordUri: "https://media.example.test/one", adapterHash: hash("fixture-transfer-adapter-v1"), contractHash: hash("contract"), sourceKind: "video", renditionPolicy: "provider-default", providerMetadata: {}},
 };
+assert.deepEqual(validateCandidateV2(candidate), []);
 const requirement = {opportunityId: "requirement-1", relevanceRubric: {minimumScore: 50, minimumCoverage: 0.5, observationRequired: true}, candidateTreatmentIds: ["documentary-cut"], dataRefs: []};
 const capabilitySnapshot = {schemaVersion: "CapabilitySnapshotV1", registryHash: hash("registry"), engineCommit: "a".repeat(40), profileId: "test", treatments: [{id: "documentary-cut", status: "qualified", qualificationRefs: [], requiredDataKinds: [], rendererDependencies: [], fallbackTreatmentIds: []}]};
 const mediaProbe = {status: "PASS", measured: {durationMs: 5000, width: 1920, height: 1080, fileSha256: hash("media")}, evidenceRef: {kind: "media-probe", sha256: hash("media"), source: "local-file"}};
@@ -32,6 +35,9 @@ assert.equal(valid.checks.every(row => row.evidenceRef?.sha256.length === 64), t
 assert.equal(valid.geminiStatus, "OBSERVED");
 assert.equal(valid.geminiObservationRef.sha256, sha256(observation));
 assert.equal(valid.checks.find(row => row.type === "gemini").status, "PASS");
+const missingRecipe = structuredClone(candidate); delete missingRecipe.transferRecipe;
+assert(validateCandidateV2(missingRecipe).some(error => /transferRecipe/.test(error)));
+assert.equal(runCandidateChecks({candidate: missingRecipe, requirement, capabilitySnapshot, mediaProbe, observation}).decision, "REJECT");
 
 const unknownRights = runCandidateChecks({candidate: {...candidate, rights: {...candidate.rights, status: "UNKNOWN"}, fieldStates: {...candidate.fieldStates, rights: "UNKNOWN"}}, requirement, capabilitySnapshot, mediaProbe, observation});
 assert.equal(unknownRights.decision, "REJECT", "unknown rights block editorial review");

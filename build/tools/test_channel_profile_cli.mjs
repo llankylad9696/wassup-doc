@@ -63,13 +63,15 @@ try {
   const registry = JSON.parse(fs.readFileSync(path.join(engineFixture, "build/config/treatment_registry.json"), "utf8"));
   const effectiveSnapshot = buildCapabilitySnapshot({registry, qualifications: loadTreatmentQualifications({root: engineFixture, registry}), engineCommit: "a".repeat(40), profileId: "titanic-works", qualificationInputsHash: qualificationInputsHash(engineFixture)});
   const effectiveTreatments = new Map(effectiveSnapshot.treatments.map(row => [row.id, row]));
+  const blocksForRule = (candidateProposal, rule) => candidateProposal.blockedSignals.filter(block => block.evidenceRefs.some(ref => rule.evidenceRefs.includes(ref)));
   const object3d = effectiveTreatments.get("object-3d");
-  const threeDStatus = proposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
+  const object3dEssentialRule = proposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
+  assert(object3dEssentialRule);
+  const threeDStatus = blocksForRule(proposal, object3dEssentialRule).find(row => row.treatmentIds.includes("object-3d"));
   if (object3d.status === "qualified") {
     assert.equal(threeDStatus, undefined, "currently qualified essential treatment is not held for qualification");
   } else {
     assert.equal(threeDStatus?.reason, "CAPABILITY_UNAVAILABLE", "unqualified essential treatment is explicitly held for qualification");
-    const object3dEssentialRule = proposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
     assert.equal(object3dEssentialRule?.qualificationRequired, true);
   }
   assert(proposal.visualSignature.essentialRules.some(row => row.candidateTreatmentIds.includes("object-3d")), "essential treatment remains in the proposal");
@@ -78,7 +80,7 @@ try {
     for (const treatmentId of [...rule.candidateTreatmentIds, ...rule.fallbackTreatmentIds]) {
       const effective = effectiveTreatments.get(treatmentId);
       assert(effective, `essential treatment ${treatmentId} is in the effective capability snapshot`);
-      const blocked = proposal.blockedSignals.find(row => row.treatmentIds.includes(treatmentId));
+      const blocked = blocksForRule(proposal, rule).find(row => row.treatmentIds.includes(treatmentId));
       if (effective.status === "qualified") assert.equal(blocked, undefined, `${treatmentId} is not held when effectively qualified`);
       else {
         assert.equal(blocked?.reason, "CAPABILITY_UNAVAILABLE", `${treatmentId} is held when not effectively qualified`);
@@ -105,8 +107,22 @@ try {
   const heldEssentialRule = unqualifiedProposal.visualSignature.essentialRules.find(row => row.candidateTreatmentIds.includes("object-3d"));
   assert(heldEssentialRule, "object-3d remains essential without a qualification receipt");
   assert.equal(heldEssentialRule.qualificationRequired, true);
-  const heldObject3d = unqualifiedProposal.blockedSignals.find(row => row.treatmentIds.includes("object-3d"));
+  const heldObject3d = blocksForRule(unqualifiedProposal, heldEssentialRule).find(row => row.treatmentIds.includes("object-3d"));
   assert.equal(heldObject3d?.reason, "CAPABILITY_UNAVAILABLE");
+  const mixedSnapshot = structuredClone(effectiveSnapshot);
+  for (const id of ["diagram", "still-motion"]) { const row = mixedSnapshot.treatments.find(item => item.id === id); row.status = "qualified"; row.qualificationRefs = [crypto.createHash("sha256").update(`synthetic:${id}`).digest("hex")]; }
+  const scroll = mixedSnapshot.treatments.find(item => item.id === "scroll-camera-story"); scroll.status = "blocked"; scroll.qualificationRefs = [];
+  const mixedEvidence = collectChannelEvidence({channelId:"titanic-works",sources:evidenceSources,observations:[
+    ...["source-a","source-b"].map((sourceRefId,index)=>({observationId:`mixed-diagram-${index}`,sourceType:"competitor",sourceRefIds:[sourceRefId],observationType:"treatment",statement:"Essential diagram treatment",confidence:.9,signal:{polarity:"positive",treatmentFamily:"diagram",treatmentIds:["diagram"],fallbackTreatmentIds:["still-motion"],trigger:{event:"mechanism_explanation",requiredFields:["claim"]},requiredDataKinds:["source-claim"],supportScore:.9,observedCount:1,minDurationMs:900,medianSpacingMs:18000,cooldownGroup:"diagram-essential"}})),
+    {observationId:"mixed-optional-timeline",sourceType:"competitor",sourceRefIds:["source-a"],observationType:"treatment",statement:"Optional timeline treatment",confidence:.65,signal:{polarity:"positive",treatmentFamily:"timeline",treatmentIds:["scroll-camera-story"],fallbackTreatmentIds:["diagram"],trigger:{event:"phase_change",requiredFields:["claim"]},requiredDataKinds:["source-claim"],supportScore:.8,observedCount:1,minDurationMs:900,medianSpacingMs:18000,cooldownGroup:"timeline-optional"}},
+  ],policy:{collectedAt:now.toISOString()}});
+  const mixedProposal=buildChannelProfileProposal({evidence:mixedEvidence,registrySnapshot:mixedSnapshot,policy:registry.channelProfileProposalPolicy});
+  const mixedDiagram=mixedProposal.visualSignature.essentialRules.find(rule=>rule.treatmentFamily==="diagram");
+  assert(mixedDiagram?.qualificationRequired); assert.equal(blocksForRule(mixedProposal,mixedDiagram).length,0);
+  assert.equal(mixedProposal.visualSignature.optionalRules.some(rule=>rule.treatmentFamily==="timeline"),false);
+  const mixedTimelineBlock=mixedProposal.blockedSignals.find(block=>block.signalKey.startsWith("timeline|phase_change|"));
+  assert.equal(mixedTimelineBlock?.reason,"CAPABILITY_UNAVAILABLE");
+  assert.deepEqual(new Set(mixedTimelineBlock?.treatmentIds),new Set(["scroll-camera-story","diagram"]));
   assert.throws(() => buildChannelProfileProposal({evidence: invalidEvidence, registrySnapshot: snapshot, policy: registry.channelProfileProposalPolicy}), error => error.code === "UNSUPPORTED_EVIDENCE");
 
   const approvalTreatmentIds = [...proposal.visualSignature.essentialRules, ...proposal.visualSignature.optionalRules]

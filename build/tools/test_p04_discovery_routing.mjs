@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {discoverMotionOptions, validateMotionOptionLedger} from "./p04_discovery.mjs";
+import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const runId = `run-v1-${hash("w297-hoover-fixture")}`;
@@ -32,11 +33,13 @@ const queryLedger = [];
 const candidateLedger = [];
 const candidateRecords=[];
 function fullCandidate(providerId,candidateId,contentHash=hash(`${providerId}:${candidateId}:payload`)){
-  const h=hash(`${providerId}:${candidateId}`);return {schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType:"image",sourceUrl:`https://media.example.test/${candidateId}`,directUrl:`https://media.example.test/${candidateId}.jpg`,thumbnailUrl:null,
+  const h=hash(`${providerId}:${candidateId}`);const row={schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType:"image",sourceUrl:`https://media.example.test/${candidateId}`,directUrl:`https://media.example.test/${candidateId}.jpg`,thumbnailUrl:null,
     rights:{status:"KNOWN",license:"cc-by",statement:"fixture rights",evidenceUri:"https://media.example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:100,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},
     relevance:{queryTerms:["dam"],matchedTerms:["dam"],coverage:1,score:90,warning:false},contentHash,requestHash:h,
     fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},
     provenance:{contractHash:hash("contract"),requestHash:h,rawRecordHash:h,queryVariantId:`${providerId}-variant`,retrievedAt:"2026-10-03T00:00:00.000Z"}};
+  row.transferRecipe={providerId:row.providerId,providerItemId:row.providerItemId,recordUri:row.sourceUrl,adapterHash:hash("fixture-transfer-adapter-v1"),contractHash:row.provenance.contractHash,sourceKind:row.mediaType,renditionPolicy:"provider-default",providerMetadata:{}};
+  assert.deepEqual(validateCandidateV2(row),[]); return row;
 }
 function page(requirementId, providerId, candidateId, status = "completed", errors = []) {
   const queryVariantId = `${requirementId}-${providerId}-query`;

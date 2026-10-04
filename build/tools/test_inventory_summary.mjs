@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {buildCoverageMatrix, buildInventorySummary, validateInventoryGate} from "./lib/inventory_summary.mjs";
 import {validateCandidateCheck,buildCandidateCheckContext} from "./lib/candidate_checks.mjs";
+import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 
 const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build inventory test fixtures");
 const sha = value => crypto.createHash("sha256").update(canonical(value)).digest("hex");
@@ -16,7 +17,7 @@ const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const fieldNames = ["mediaType", "sourceUrl", "directUrl", "thumbnailUrl", "rights", "mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels", "contentHash"];
 function candidate(candidateId, changes = {}) {
   const requestHash = hash("request:" + candidateId);
-  return {
+  const row = {
     schemaVersion: "2.0.0", candidateId, providerId: "fixture-provider", providerItemId: candidateId,
     mediaType: "video", sourceUrl: "https://media.example.test/source", directUrl: "https://media.example.test/video.mp4",
     thumbnailUrl: "https://media.example.test/thumb.jpg",
@@ -28,6 +29,9 @@ function candidate(candidateId, changes = {}) {
     provenance: {contractHash: hash("contract"), requestHash, rawRecordHash: hash("raw:" + candidateId), queryVariantId: "fixture-query", retrievedAt: "2026-10-03T10:00:00.000Z"},
     ...changes,
   };
+  row.transferRecipe = {providerId: row.providerId, providerItemId: row.providerItemId, recordUri: row.sourceUrl, adapterHash: hash("fixture-transfer-adapter-v1"), contractHash: row.provenance.contractHash, sourceKind: row.mediaType, renditionPolicy: "provider-default", providerMetadata: {}};
+  assert.deepEqual(validateCandidateV2(row), []);
+  return row;
 }
 const opportunities = [
   {opportunityId: "base-" + fixtureEpisode, kind: "base", requiredness: "MANDATORY", candidateTreatmentIds: [], dataRefs: []},

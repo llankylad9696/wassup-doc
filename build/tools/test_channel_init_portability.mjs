@@ -16,19 +16,6 @@ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = makeTestTempDir("channel-init-portability-");
-const excludedPrefixes = [
-  ".git", ".codex", ".worktrees", ".tmp", "node_modules", "assets", "videos", "plan", ".agents",
-  "build/runtime", "build/analysis", "build/semantic_qa", "build/intake", "build/drafts", "build/analytics",
-  "build/task_cache", "build/_archive", "production/jobs", "production/completed", "production/reservations",
-  "production/inbox",
-];
-const shouldCopy = source => {
-  if (source === ROOT) return true;
-  if (fs.lstatSync(source).isSymbolicLink()) return false;
-  const relative = path.relative(ROOT, source).replaceAll("\\", "/");
-  if (relative.split("/").some(segment => /^EP\d{3}$/i.test(segment))) return false;
-  return !excludedPrefixes.some(prefix => relative === prefix || relative.startsWith(`${prefix}/`));
-};
 const readJson = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const digest = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const preserved = [
@@ -41,14 +28,29 @@ const preserved = [
   "build/tools/lib/work_orders.mjs",
   "production/FORMAT_DNA.template.json",
 ];
+const fixtureFiles = [...preserved,
+  "build/config/documentary_sourcing_policy.json", "build/config/disk_budget.json", "build/gen.mjs",
+  "build/tools/reset_episode.mjs", "build/tools/author_media_plan_generic_impl.mjs", "build/tools/research_evidence_generic.mjs",
+];
+assert.equal(new Set(fixtureFiles).size, fixtureFiles.length, "fixture file list is unique");
+const copyFixtureFiles = () => { for (const relative of fixtureFiles) {
+  const source=path.join(ROOT,relative), destination=path.join(tempRoot,relative), sourceStat=fs.lstatSync(source);
+  assert(sourceStat.isFile()&&!sourceStat.isSymbolicLink(),`fixture source must be a regular non-symlink file: ${relative}`);
+  const resolved=path.resolve(destination); assert(resolved.startsWith(`${path.resolve(tempRoot)}${path.sep}`),`fixture destination escapes root: ${relative}`);
+  fs.mkdirSync(path.dirname(destination),{recursive:true}); fs.copyFileSync(source,destination);
+} };
 
 try {
-  fs.cpSync(ROOT, tempRoot, {recursive: true, filter: shouldCopy});
+  console.log("channel-init portability: copying bounded fixture");
+  copyFixtureFiles();
   const before = new Map(preserved.map(relative => [relative, digest(path.join(tempRoot, relative))]));
+  for(const relative of ["build/runtime/fixture-stale.json","build/media_plan.json","production/jobs/fixture-stale.json","production/reservations/fixture-stale.json","production/completed/fixture-stale.json","production/inbox/fixture-stale.json"]){const target=path.join(tempRoot,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,JSON.stringify({fixture:true}));}
   clearCopiedState(tempRoot);
+  for(const relative of ["build/runtime/fixture-stale.json","build/media_plan.json","production/jobs/fixture-stale.json","production/reservations/fixture-stale.json","production/completed/fixture-stale.json","production/inbox/fixture-stale.json"])assert.equal(fs.existsSync(path.join(tempRoot,relative)),false,`stale fixture state cleared: ${relative}`);
   const domainId = "engineering-megaprojects";
   const domain = readJson(tempRoot, "build/config/domain_strategies.json").strategies[domainId];
   assert.ok(domain, `registered channel strategy ${domainId} must survive bootstrap`);
+  console.log("channel-init portability: bootstrapping channel files");
   writeChannelOwnedFiles(tempRoot, {
     slug: "portable-test",
     name: "Portable Test Channel",
@@ -83,20 +85,24 @@ try {
   env.MEDIA_TRANSMISSION_AUTHORITY = "";
   env.PROVIDER_TRANSMISSION_AUTHORITY = "";
   for (const key of Object.keys(env)) if (/(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTHORIZATION|PASSWORD|SECRET|COOKIE)/i.test(key)) delete env[key];
+  console.log("channel-init portability: running SFX child");
   const sfxTest = spawnSync(process.execPath, [path.join(ROOT, "build/tools/test_sfx_library.mjs")], {
       cwd: ROOT,
       encoding: "utf8",
       env: {...env, WASSUP_TEST_PROJECT_ROOT: tempRoot},
       timeout: 120_000,
+      maxBuffer: 1024 * 1024,
       windowsHide: true,
       shell: false,
     });
   assert.equal(sfxTest.status, 0, `SFX library contract on initialized channel: ${sfxTest.error?.message || sfxTest.stderr || sfxTest.stdout}`);
+  console.log("channel-init portability: running domain child");
   const domainTest = spawnSync(process.execPath, [path.join(ROOT, "build/tools/test_domain_portability.mjs")], {
     cwd: tempRoot,
     encoding: "utf8",
     env,
     timeout: 120_000,
+    maxBuffer: 1024 * 1024,
     windowsHide: true,
     shell: false,
   });

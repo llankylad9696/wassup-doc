@@ -52,7 +52,7 @@ function setupP12({failedAudit = false} = {}) {
   const graph = {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash};
   const chapterManifest = JSON.parse(fs.readFileSync(path.join(root, chapterManifestRelative), "utf8"));
   const chapterAudit = {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graphHash, chapterManifestHash: manifestHash,
-    chapters: [{chapterId: "chapter-one", inputHash: chapterHash, checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}]};
+    chapters: [{chapterId: "chapter-one", inputHash: chapterHash, checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
   const producer = {model: "p-stage-runtime", provider: "engine", sessionId: "p11-producer", requestId: "p11-request"};
   let reviewIndex = 0;
   const services = {
@@ -138,6 +138,7 @@ try {
   const p12Result = await produceP12(p12Context, p12AdapterServices);
   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
   assert.equal(p12Result.outputs.find(row => row.role === "verification").payload.status, "delivery-verified");
+  assert.deepEqual(p12Result.outputs.find(row => row.role === "chapter-audit").payload.findings, []);
   const p12Gate = await validateP12({context: {...p12Context, paths: {receipts: path.join(root, "build/runtime/pipeline", episode, "receipts")}},
     outputs: p12Result.outputs.map(row => ({role: row.role, payload: row.payload})), phase: "post"});
   assert.deepEqual(p12Gate, {ok: true, errors: []}, "P12 passes only with complete current chapter QA, independent review, assembly and delivery evidence");
@@ -151,6 +152,13 @@ try {
   blocked.services.concat = async () => { concatCalls += 1; throw new Error("failed QA must not reach concat"); };
   await assert.rejects(() => produceP12(blocked.context, blocked.services), /chapter semantic\/visual QA failed/);
   assert.equal(concatCalls, 0, "failed chapter QA blocks P12 concat");
+
+  const malformed = setupP12();
+  const audit = malformed.services.auditChapters;
+  malformed.services.auditChapters = async (...args) => { const row = structuredClone(await audit(...args)); delete row.findings; return row; };
+  let malformedConcatCalls=0; malformed.services.concat=async()=>{malformedConcatCalls++;throw new Error("malformed audit must not reach concat");};
+  await assert.rejects(()=>produceP12(malformed.context,malformed.services),/PChapterAuditV1 rejected.*findings/);
+  assert.equal(malformedConcatCalls,0);
 
   const p13Context = {...p12Context, stageId: "P13", stageRunId: "stage-p13-fixture", policy: {retainFinalVideo: true},
     serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P13", episodeId: episode, runId, stageRunId: "stage-p13-fixture"}};

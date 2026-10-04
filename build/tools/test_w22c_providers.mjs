@@ -8,7 +8,7 @@ import {callClaudeLocal, classifyClaudeCliError, extractJsonPayload, parseClaude
 import {agentSpaceTextTimeoutMs, callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
-import {runLlmTask} from "./lib/llm_client.mjs";
+import {runLlmTask, creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("w22c-");
@@ -86,7 +86,18 @@ assert.equal(revisionCalls, 1);
 assert(loop.rounds[0].revisionOutputSha256, "revision output hash must be recorded");
 
 const retiredProvider = ["deep", "seek"].join("");
-fs.writeFileSync(path.join(root, "build", "config", "llm_routing.json"), JSON.stringify({tasks: {deprecated: {provider: retiredProvider, model: "retired-v4-pro", maxTokens: 10}}, deprecatedProviders: {[retiredProvider]: "provider-deprecated"}, ceilings: {perEpisodeUsd: 0}}));
-const deprecated = await runLlmTask(root, "deprecated", {providerMaxOutputTokens: 20});
-assert.equal(deprecated.errorClass, "provider-deprecated");
+const legacyRouting={tasks:{deprecated:{provider:retiredProvider,model:"retired-v4-pro",maxTokens:10}},deprecatedProviders:{[retiredProvider]:"provider-deprecated"},ceilings:{perEpisodeUsd:0}};
+const writeRouting=value=>fs.writeFileSync(path.join(root,"build","config","llm_routing.json"),JSON.stringify(value));
+writeRouting(legacyRouting);
+const legacyResult=await runLlmTask(root,"deprecated",{providerMaxOutputTokens:20});assert.equal(legacyResult.errorClass,"provider-deprecated");assert.equal(legacyResult.completionStatus,"rejected-before-dispatch");
+for(const extra of [null,{id:""}]){const copy=structuredClone(legacyRouting);copy.editorialModelOptions=extra;writeRouting(copy);const result=await runLlmTask(root,"deprecated",{providerMaxOutputTokens:20});assert.equal(result.errorClass,"provider-deprecated");assert.equal(result.completionStatus,"rejected-before-dispatch");}
+const ordinary={tasks:{ordinary:{provider:"agent-space"}},ceilings:{perEpisodeUsd:0}};writeRouting(ordinary);assert.throws(()=>creativeAuthorTaskRoute(root,"ordinary"),/no model configured/);
+const unknown={tasks:{ordinary:{provider:"mystery",model:"x"}},ceilings:{perEpisodeUsd:0}};writeRouting(unknown);assert.throws(()=>creativeAuthorTaskRoute(root,"ordinary"),/unknown provider/);
+const realRouting=JSON.parse(fs.readFileSync(new URL("../config/llm_routing.json",import.meta.url),"utf8"));
+writeRouting(realRouting);
+const editorialTasks=["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"];
+for(const task of editorialTasks){const route=creativeAuthorTaskRoute(root,task);assert.equal(route.editorialOptionsRef,realRouting.editorialModelOptions.id);assert.equal(route.allowlisted,false);let dispatches=0;const result=await runLlmTask(root,task,{transport:()=>dispatches++});assert.equal(result.errorClass,"AUTH_UNAVAILABLE");assert.equal(result.completionStatus,"rejected-before-dispatch");assert.equal(dispatches,0);}
+const originalRouting=JSON.stringify(realRouting);
+for(const mutate of [copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef=null;},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="";},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="foreign";},copy=>{delete copy.editorialModelOptions;},copy=>{copy.editorialModelOptions.id="foreign";},copy=>{copy.tasks["foreign-task"]={editorialOptionsRef:realRouting.editorialModelOptions.id,provider:"agent-space",model:"fixture"};}]){const copy=structuredClone(realRouting);mutate(copy);writeRouting(copy);assert.throws(()=>creativeAuthorTaskRoute(root,copy.tasks["foreign-task"]?"foreign-task":editorialTasks[0]),error=>error.code==="SCHEMA_MISMATCH");}
+writeRouting(JSON.parse(originalRouting));
 console.log("test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)");

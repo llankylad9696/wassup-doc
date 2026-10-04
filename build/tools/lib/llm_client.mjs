@@ -32,6 +32,7 @@ export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid,
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const P_EDITORIAL_ROUTE_TASKS = new Set(["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"]);
 let cacheWriteCount = 0;
 
 function readRoutingConfig(root) {
@@ -47,7 +48,13 @@ function resolveTask(root, taskName) {
   const routing = readRoutingConfig(root);
   const spec = routing.tasks[taskName];
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
-  if (spec.editorialOptionsRef === routing.editorialModelOptions?.id) return {routing, spec, editorialOptions:true};
+  if (Object.hasOwn(spec, "editorialOptionsRef")) {
+    const reference = spec.editorialOptionsRef;
+    if (typeof reference !== "string" || !reference || reference !== "p07-p09-editorial-v1" || routing.editorialModelOptions?.id !== reference || !P_EDITORIAL_ROUTE_TASKS.has(taskName)) {
+      throw Object.assign(new Error(`llm_client: task "${taskName}" has a malformed or unauthorized editorial option reference`), {code: "SCHEMA_MISMATCH"});
+    }
+    return {routing, spec, editorialOptions: true};
+  }
   const provider = String(spec.provider || "").trim().toLowerCase();
   const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider);
   const retiredProvider = routing.deprecatedProviders?.[provider] === "provider-deprecated";
@@ -1455,8 +1462,8 @@ export function mediaTransmissionDecision({
  */
 export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
-  const { routing, spec } = resolveTask(root, taskName);
-  if(spec.editorialOptionsRef===routing.editorialModelOptions?.id){
+  const { routing, spec, editorialOptions = false } = resolveTask(root, taskName);
+  if(editorialOptions){
     if(!input.pEditorialContext)return typedFailure({errorClass:"AUTH_UNAVAILABLE",reason:"editorial route requires engine-created P-stage context",completionStatus:"rejected-before-dispatch",provider:null,model:null});
     const {runEditorialCompletion}=await import("./p_editorial_options.mjs");
     return runEditorialCompletion({context:input.pEditorialContext,taskName,input,transports:input.pEditorialContext.services?.editorialTransports});

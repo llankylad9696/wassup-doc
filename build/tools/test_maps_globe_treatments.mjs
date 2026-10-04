@@ -17,6 +17,7 @@ import * as locator from "../treatments/map-locator.mjs";
 import * as route from "../treatments/map-route.mjs";
 import * as choropleth from "../treatments/map-choropleth.mjs";
 import * as globe from "../treatments/globe-corridor.mjs";
+import {layoutRouteLabels} from "../treatments/map-common.mjs";
 import {validateBrandComponentMarkup} from "../treatments/brand_components.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
@@ -165,9 +166,15 @@ for (const fragment of [locatorFragment, routeFragment, choroplethFragment]) {
   assert.doesNotMatch(fragment.timeline, /queueMicrotask/);
 }
 assert.match(routeFragment.timeline, /setData/);
-assert.match(routeFragment.timeline, /nx=-dy\/length,ny=dx\/length/, "route label candidates follow both normals of the local route segment");
-assert.match(routeFragment.timeline, /normalGap<=202/);
-assert.match(routeFragment.timeline, /routeClearance>=clearance/);
+assert.ok(routeFragment.timeline.includes(layoutRouteLabels.toString()));
+for (const index of [0,1,2]) assert.match(routeFragment.html,new RegExp(`data-route-vertex-index="${index}"`));
+const labels=[0,1,2].map(index=>({index,anchorIndex:index,width:180,height:60}));
+const line=[[400,500],[900,500],[1400,500]];
+const assertPlacements=(rows,below)=>{assert.equal(rows.length,3);for(let i=0;i<rows.length;i++){const {rect,anchor}=rows[i];assert.equal((rect.left+rect.right)/2,line[i][0]);if(below){assert((rect.top+rect.bottom)/2>500);assert(rect.top-500-13>=64-1e-6);}else{assert((rect.top+rect.bottom)/2<500);assert(500-rect.bottom-13>=64-1e-6);}assert(rect.left>=24&&rect.top>=24&&rect.right<=1896&&rect.bottom<=1056);}for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++)assert(rows[i].rect.right+8<=rows[j].rect.left||rows[j].rect.right+8<=rows[i].rect.left||rows[i].rect.bottom+8<=rows[j].rect.top||rows[j].rect.bottom+8<=rows[i].rect.top);};
+const below=layoutRouteLabels({line,labels,width:1920,height:1080,strokeWidth:26,clearance:64,reservedRects:[{left:24,top:24,right:1896,bottom:380}]});assertPlacements(below,true);
+const above=layoutRouteLabels({line,labels,width:1920,height:1080,strokeWidth:26,clearance:64,reservedRects:[{left:24,top:620,right:1896,bottom:1056}]});assertPlacements(above,false);
+assert.deepEqual(layoutRouteLabels({line,labels,width:1920,height:1080,strokeWidth:26,clearance:64,reservedRects:[{left:24,top:24,right:1896,bottom:380}]}),below);
+assert.throws(()=>layoutRouteLabels({line:[[50,50],[90,50]],labels:[{index:0,anchorIndex:0,width:500,height:100}],width:100,height:100}),/MAP_ROUTE_LABEL_LAYOUT_UNSAFE/);
 assert.match(globeFragment.timeline, /setDrawRange/);
 assert.match(globeFragment.timeline, /renderer\.render/);
 assert.match(globeFragment.timeline, /__hf\.buildReady/);
