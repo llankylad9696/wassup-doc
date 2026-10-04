@@ -113,7 +113,8 @@ case "${LANE_CODEX_MODEL:-$model}" in *luna*) default_tier=priority ;; *) defaul
 tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
-  case "${LANE_CODEX_MODEL:-$model}" in *luna*) ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
+  # User 2026-10-04: Astra may run on Codex ONLY when Agent.Space is out of balance (set LANE_ASTRA_ON_CODEX=1).
+  case "${LANE_CODEX_MODEL:-$model}" in *luna*) ;; *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1 (Agent.Space exhausted)" >> "$log"; return 64; } ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
   "$codex_bin" exec -C "$wt" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$dispatch" >> "$log" 2>&1
 }
