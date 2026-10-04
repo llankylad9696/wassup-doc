@@ -17,6 +17,7 @@ import {renameWithRetry} from "./files.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
 import {inspectProfileProbe} from "./delivery_profiles.mjs";
 import {finalWatchthroughSheetPath} from "./final_watchthrough.mjs";
+import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -70,27 +71,32 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
 }
 
 /** Bind the guarded concat result and route it as the P12 assembly. */
-export function adaptS26RunRoute({context, assembly, root = context?.root} = {}) {
+export function adaptS26RunRoute({context, assembly, root = context?.root, publish = true} = {}) {
   if (!context || context.stageId !== "P12" || !assembly || assembly.episodeId !== context.episode || assembly.runId !== context.runId || assembly.stageRunId !== context.stageRunId || !hashPattern.test(assembly.graphHash || "") || !hashPattern.test(assembly.chapterManifestHash || "") || !hashPattern.test(assembly.finalHash || "")) throw new TypeError("P12 assembly identity is incomplete or stale");
   const summaryPath = DELIVERY_FILES.summary;
   const summary = `# Run Summary â€” ${context.episode}\n\n## SLICE â€” PASS\n## AUDIT â€” PASS\n## RENDER â€” PASS\n## VISUALQA â€” PASS\n## CONCAT â€” PASS\n## YTMETA â€” PASS\n\nP12 assembly ${assembly.assemblyRunId} completed for graph ${assembly.graphHash}.\n`;
   const summaryFile = safeFile(root, summaryPath);
   fs.mkdirSync(path.dirname(summaryFile), {recursive: true});
   if (fs.existsSync(summaryFile) && fs.readFileSync(summaryFile, "utf8") !== summary) throw Object.assign(new Error("P12 RUN_SUMMARY already contains different bytes for this run"), {code: "STALE_CHECKPOINT"});
-  if (!fs.existsSync(summaryFile)) fs.writeFileSync(summaryFile, summary, {flag: "wx"});
+  const summaryHash = fs.existsSync(summaryFile) ? fileHash(summaryFile) : hash(summary);
+  if (publish && !fs.existsSync(summaryFile)) fs.writeFileSync(summaryFile, summary, {flag: "wx"});
   const identity = {
     schemaVersion: "PAssemblyIdentityV1", episodeId: context.episode, stage: "P12", runId: context.runId, stageRunId: context.stageRunId,
     assemblyRunId: assembly.assemblyRunId, graphHash: assembly.graphHash, chapterManifestHash: assembly.chapterManifestHash,
-    summaryHash: fileHash(summaryFile), classification: "fresh-final-pass", finalHash: assembly.finalHash,
+    summaryHash, classification: "fresh-final-pass", finalHash: assembly.finalHash,
   };
   assertSchema(identity, "PAssemblyIdentityV1");
   const identityPath = DELIVERY_FILES.identity;
-  writeJson(root, identityPath, identity);
-  writeJson(root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`, identity);
   const route = {episode: context.episode, assemblyRunId: assembly.assemblyRunId, runSummary: {path: summaryPath, sha256: identity.summaryHash},
-    runSummaryIdentity: binding(root, identityPath), classification: "fresh-final-pass", next: "P13"};
-  writeJson(root, DELIVERY_FILES.route, route);
-  return {identity, route, summary: binding(root, summaryPath)};
+    runSummaryIdentity: {path: identityPath, sha256: hash(JSON.stringify(identity, null, 2) + "\n")}, classification: "fresh-final-pass", next: "P13"};
+  if (publish) {
+    if (!fs.existsSync(summaryFile)) fs.writeFileSync(summaryFile, summary, {flag: "wx"});
+    writeJson(root, identityPath, identity);
+    writeJson(root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`, identity);
+    route.runSummaryIdentity = binding(root, identityPath);
+    writeJson(root, DELIVERY_FILES.route, route);
+  }
+  return {identity, route, summary: {path: summaryPath, sha256: summaryHash}};
 }
 
 export function adaptS25GuardedConcat({context, chapters, qa, concat} = {}) {
@@ -123,19 +129,25 @@ export async function produceP12(context, services = context?.services?.p12) {
   const chapterItems = await reviewMedia({context, scope: "P12_CHAPTERS", chapterManifest, graph});
   const chapterReview = await adaptS27IndependentQa({context, scope: "P12_CHAPTERS", mediaManifest: {items: chapterItems}, reviewer: requireService(context, "review", services), producerIdentity});
   const concatResult = await adaptS25GuardedConcat({context, chapters: chapterManifest.chapters, qa: chapterReview, concat: requireService(context, "concat", services)});
-  const assembly = {
-    schemaVersion: "PAssemblyIdentityV1", episodeId: episode, stage: "P12", runId: context.runId, stageRunId: context.stageRunId,
+  const assemblyCheckpoint = {schemaVersion: "P12AssemblyCheckpointV1", episodeId: episode, stageRunId: context.stageRunId, runId: context.runId,
     assemblyRunId: concatResult.assemblyRunId, graphHash: graph.graphHash, chapterManifestHash: fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)),
-    summaryHash: "0".repeat(64), classification: "fresh-final-pass", finalHash: concatResult.finalHash,
-  };
-  const routed = adaptS26RunRoute({context, assembly, root});
+    finalPath: concatResult.finalPath, finalHash: concatResult.finalHash, status: "ASSEMBLED_PENDING_PACKAGE"};
+  const assemblyCheckpointPath = `build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/assembly_checkpoint.json`;
+  const assemblyCheckpointFile = safeFile(root, assemblyCheckpointPath);
+  fs.mkdirSync(path.dirname(assemblyCheckpointFile), {recursive: true});
+  const checkpointBytes = `${JSON.stringify(assemblyCheckpoint, null, 2)}\n`;
+  if (fs.existsSync(assemblyCheckpointFile) && fs.readFileSync(assemblyCheckpointFile, "utf8") !== checkpointBytes) throw Object.assign(new Error("P12 assembly checkpoint changed for the same run identity"), {code: "STALE_CHECKPOINT"});
+  if (!fs.existsSync(assemblyCheckpointFile)) fs.writeFileSync(assemblyCheckpointFile, checkpointBytes, {flag: "wx"});
   const finalItems = await reviewMedia({context, scope: "P12_FINAL", chapterManifest, graph, finalPath: concatResult.finalPath});
   const finalReview = await adaptS27IndependentQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
-  const creative = await requireService(context, "creativeAcceptance", services)({context, assembly: routed.identity, independentReview: finalReview});
+  const audioEvidence = await requireService(context, "auditFinalMedia", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview});
+  await requireService(context, "packageDelivery", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview, chapterReview, chapterAudit, audioEvidence});
+  const routeInput = {...assemblyCheckpoint, schemaVersion: "PAssemblyIdentityV1", stage: "P12", summaryHash: "0".repeat(64), classification: "fresh-final-pass"};
+  const preparedRoute = adaptS26RunRoute({context, assembly: routeInput, root, publish: false});
+  const creative = await requireService(context, "creativeAcceptance", services)({context, assembly: preparedRoute.identity, independentReview: finalReview});
   assertSchema(creative, "PIndependentReviewV1");
   if (creative.scope !== "P12_CREATIVE" || creative.verdict !== "PASS" || creative.reviewerIdentity?.model !== "claude-opus-5-5" || creative.producerIdentity?.sessionId === creative.reviewerIdentity?.sessionId || creative.producerIdentity?.requestId === creative.reviewerIdentity?.requestId) throw Object.assign(new Error("P12 Opus creative acceptance is missing, stale, or not independent"), {code: "QA_BLOCK"});
-  await requireService(context, "auditFinalMedia", services)({context, assembly, independentReview: finalReview, creative});
-  await requireService(context, "packageDelivery", services)({context, assembly, independentReview: finalReview, chapterReview, chapterAudit, creative});
+  const routed = adaptS26RunRoute({context, assembly: preparedRoute.identity, root, publish: true});
   const verification = await adaptS28DeliveryVerification({context, verify: requireService(context, "verifyDelivery", services)});
   const immutableVerificationPath = `build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/verification.json`;
   writeJson(root, immutableVerificationPath, verification);
@@ -439,13 +451,15 @@ function guardedP12Concat({context, args, scope} = {}) {
       chapterAudio, p09CueMixing: "applied-once-in-P11", narrationContinuity: "byte-identical-concat"}};
   writeJson(root, "build/final_media_pass.json", basePass);
   fs.rmSync(safeFile(root, concatTemp), {force: true}); fs.rmSync(safeFile(root, listRelative), {force: true});
-  return {status: "PASS", adapterId: "p12-guarded-concat", stageRunId: context.stageRunId, assemblyRunId: crypto.randomUUID(), finalPath, finalHash, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: context.stageRunId, requestId: context.stageRunId}};
+  const assemblyRunId = hash(`${context.runId}:${projectSha(root, `videos/${episode}/chapters/render_manifest.json`)}:${finalHash}`);
+  return {status: "PASS", adapterId: "p12-guarded-concat", stageRunId: context.stageRunId, assemblyRunId, finalPath, finalHash, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: context.stageRunId, requestId: context.stageRunId}};
 }
 
 export function createP12ProductionServices({context} = {}) {
   if (!context?.serviceCapability || context.stageId !== "P12") throw new TypeError("P12 production adapters require the current P12 service capability");
   const root = context.root, episode = context.episode;
   const routes = createPRouteClients({context});
+  let finalMediaAuditEvidence = null;
   context.services.adapterTools.set("p12-guarded-concat", async request => guardedP12Concat(request));
   context.services.adapterTools.set("p12-final-media-audit", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-final-media-audit", stageRunId: active.stageRunId,
     value: auditFinalMedia({root: active.root, episode: active.episode})}));
@@ -525,9 +539,14 @@ export function createP12ProductionServices({context} = {}) {
     },
     auditFinalMedia: async ({context: active}) => {
       const result = await active.services.runPAdapterTool({adapterId: "p12-final-media-audit", tool: "final-media-audit", scope: "FINAL_MEDIA_AUDIT", args: {}});
+      finalMediaAuditEvidence = result.value;
       return result.value;
     },
-    packageDelivery: async ({context: active, independentReview, chapterReview, chapterAudit} = {}) => {
+    packageDelivery: async ({context: active, assembly, independentReview, chapterReview, chapterAudit, audioEvidence: measuredAudioEvidence} = {}) => {
+      if (typeof active.services.p12?.collectDeliveryPackageInputs === "function" && typeof active.services.p12?.writeDeliveryPackageArtifacts === "function") {
+        await producePDeliveryPackage({context: active, assembly, chapterAudit, chapterReview, independentReview,
+          audioEvidence: measuredAudioEvidence || finalMediaAuditEvidence, services: active.services.p12});
+      }
       const metadataRelative = DELIVERY_FILES.metadata, metadataFile = safeFile(root, metadataRelative);
       if (!fs.existsSync(metadataFile)) throw Object.assign(new Error("current P12 metadata, chapters, thumbnail, standards, QA and rights/credits producers are unavailable"), {code: "MISSING_FIELD"});
       const metadata = readJson(root, metadataRelative), finalSha256 = projectSha(root, `videos/${episode}/${episode}_FINAL.mp4`);

@@ -110,7 +110,12 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   context.services.runPAdapterTool=request=>runPAdapterTool({context,...request});
   if(stageId==="P12"||stageId==="P13"){
     const adapters=await import("./p_delivery_adapters.mjs");
-    if(stageId==="P12")context.services.p12={...adapters.createP12ProductionServices({context}),...(serviceOverrides?.p12||{})};
+    if(stageId==="P12"){
+      const [{createPActualMediaReviewTransport},{createPRouteClients}]=await Promise.all([import("./p_actual_media_review.mjs"),import("./p_route_clients.mjs")]);
+      const routeClients=createPRouteClients({context});
+      context.services.p12ActualMediaReviewTransport=createPActualMediaReviewTransport({context,routeClients,services:{...context.services,...(serviceOverrides?.p12||{})}});
+      context.services.p12={...adapters.createP12ProductionServices({context}),...(serviceOverrides?.p12||{})};
+    }
     if(stageId==="P13")context.services.p13={...adapters.createP13ProductionServices({context}),...(serviceOverrides?.p13||{})};
   }
   return context;
