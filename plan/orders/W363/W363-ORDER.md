@@ -23,5 +23,11 @@ them can handle those sections"):
 3. Update the enforced rule (rule registry, model-route tests, the routing test's substituteModel expectation) so it
    permits exactly this and still forbids Astra/Sol everywhere else. Zero paid spend: no top-ups; if Agent.Space is also
    exhausted, pause at the checkpoint as today.
-4. Find the existing Agent.Space client code used by plan/tools/ask_astra.mjs / lane.sh and reuse it; no new provider.
+4. TRANSPORT (user, 2026-10-04): Agent.Space is out of balance and must never be topped up. Astra and Sol for P07-P09
+   run through the Codex subscription accounts (A and B, round-robin like plan/tools/lane.sh: `codex exec -m
+   gpt-6-astra|gpt-6-sol`, accounts under ~/.codex and ~/.codex-b, `.tmp/codex_rr`) when the operator is in Claude, and
+   directly in the current Codex session when the operator runs the pipeline from Codex. Agent.Space stays an
+   optional transport only if it has balance (a 402 is typed exhaustion; never retried as success). Reuse the existing
+   codex-exec code paths in plan/tools/lane.sh / build/tools/lib (find them); no new paid provider. Calls must be
+   non-interactive, bounded by timeout, capture the model's text output, and record account and model in the receipt.
 End with `W363-SCHEMATICS-COMPLETE: yes`.
