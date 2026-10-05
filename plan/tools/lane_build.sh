@@ -71,13 +71,11 @@ for round in 0 1 2; do
   # 2. Director-side verification outside the sandbox.
   res="$d/$id.verify$round.txt"; : > "$res"; fail=0
   (cd "$wt" && node "$root/plan/tools/auto_tier_targets.mjs" "$PWD") >> "$res" 2>&1
-  # Verify against main's complete dependencies: lane installs skip package install scripts, so ffmpeg-static,
-  # maplibre and similar were missing and failed renders/tests for environmental reasons (W318, 2026-10-03).
-  if [ ! -f "$wt/node_modules/.main-junction" ] && [ -d "$root/node_modules" ]; then
-    rm -rf "$wt/node_modules" 2>/dev/null
-    powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '$(cygpath -w "$wt/node_modules")' -Target '$(cygpath -w "$root/node_modules")' | Out-Null" >/dev/null 2>&1
-    [ -f "$wt/node_modules/.main-junction" ] || echo "[ENV] node_modules junction to main could not be created" >> "$res"
-    : > "$root/node_modules/.main-junction"
+  # Copy complete dependencies into a real worktree directory; never link or delete them.
+  if ! node "$root/plan/tools/prepare_lane_dependencies.mjs" "$root" "$root/$wt" >> "$res" 2>&1; then
+    echo "[ENV] real lane dependencies could not be prepared; operator action required" >> "$res"
+    cp "$res" "$d/$id.BLOCKED"
+    exit 2
   fi
   while IFS= read -r cmd; do
     [ -n "$cmd" ] || continue
