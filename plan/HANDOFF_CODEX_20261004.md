@@ -331,13 +331,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Sources: https://doc.bluesminds.com/docs/models,
     https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard,
     https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/.
+32. UPDATE (2026-10-05, director): W380 merged as engine commit 2a5ba9e
+    (merge marker f0bfb4a), adding the exact PCM/image observation-packet
+    builder and its synthetic coverage tests. The packet test, W379 observer and
+    qualification tests, architecture regression, execution blueprint, rule
+    registry, model-route guard and undefined-identifier scan passed; no provider
+    calls were made. W378's Files: block now includes the already Sol-approved
+    `test_job_revision.mjs` path (schematic commit 0764fa1), and Luna's exact
+    re-run is active. P12 remains unqualified and no episode run has started.
 
 ## What is left, in order
-1. Resolve W378's schematic allowlist mismatch using the already recorded Sol decision, then rerun the exact Luna lane.
-   Merge only after its acceptance and global guards pass. W380 is independently active; merge it only on its exact
-   acceptance. Once W380's packet interface is fixed, finalize the already designed W381 P12 policy/schema/factory/gate
-   lane through Luna. Keep P12 fail-closed until qualification evidence and packet binding validate. Only add W382 P05
-   changes if the frozen observation rubric requires them.
+1. Finish W378's exact Luna re-run after schematic commit 0764fa1; merge only after acceptance and global guards pass.
+   W380 is merged. Check the prepared W381 P12 policy/schema/factory/gate schematic against the committed W380 packet
+   interface; if its exact contract remains valid, commit and dispatch it through Luna. Keep P12 fail-closed until
+   qualification evidence and packet binding validate. Only add W382 P05 changes if the frozen observation rubric
+   requires them.
 2. Qualify the actual combined image-and-audio review path using a source-adjudicated benchmark and the user's existing
    free-tier Gemini key pool. Keep missing/invalid qualification fail-closed. Use BluesMinds only if its live model and
    review route pass the existing gateway qualification; spend only from its already funded balance. Never top up
