@@ -405,11 +405,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
 39. UPDATE (2026-10-05, director): Luna traced the W383 release/adoption owners and found that the initial six-file schematic was incomplete. The projection must be bound by the canonical engine release evidence writer and verifier, the production adoption record, the engine-tree release-artifact allowlist, and both required config-governance registries. Luna also identified existing integration tests and the missing projection-specific proof; W384 asks Astra to return the complete exact file list and named tests. No code, provider, gate, channel, canary, adoption, or release state changed.
 
+
+40. UPDATE (2026-10-05, director): Astra returned W384's complete thirteen-file W383 implementation boundary and five named acceptance commands, including canonical release evidence, adoption, artifact allowlisting, governance, and the projection-specific integration test. Astra requires three interface facts before Luna starts: the canonical adoption-record API, exclusion of generated release artifacts from engine-tree identity, and the authority source for qualification generation/revocation. Luna is tracing only those existing interfaces. No code, provider, gate, channel, canary, adoption, or release state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Finalize W383's complete file list in W384, then issue the exact W383 Luna build and repair every
+   existing rehearsal state. Resolve W384's three interface stop conditions, then issue the exact W383 Luna build and repair every
    classified full-suite failure at its root without removing coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
