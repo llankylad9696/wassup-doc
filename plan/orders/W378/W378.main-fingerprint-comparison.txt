@@ -1,0 +1,31 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: engineCommit is fingerprinted
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/test_stage_input_fingerprint.mjs:37:12
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'cc53f986b5f3c8de7015d3da1f5eaead58bf2f7d2737a948c9c6d1fa541a9c60',
+  expected: 'cc53f986b5f3c8de7015d3da1f5eaead58bf2f7d2737a948c9c6d1fa541a9c60',
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.16.0
+✖ build\tools\test_stage_input_fingerprint.mjs (2787.0994ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2797.3506
+
+✖ failing tests:
+
+test at build\tools\test_stage_input_fingerprint.mjs:1:1
+✖ build\tools\test_stage_input_fingerprint.mjs (2787.0994ms)
+  'test failed'

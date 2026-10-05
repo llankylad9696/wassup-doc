@@ -281,6 +281,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     W378 original session handle is absent; preserved draft's director-run readiness
     and supervisor acceptance passed eighteen tests, zero failures. Remaining named
     acceptance and integration are still required; no episode readiness claim.
+28. UPDATE (2026-10-05): W378 remaining director acceptance and five global
+    guards completed; only test_stage_input_fingerprint.mjs failed at line 37
+    (engineCommit must affect fingerprint). The same failure is reproduced on
+    unchanged main; evidence W378.main-fingerprint-comparison.txt and
+    W378.director-remaining-tests.txt. Do not weaken the assertion. Astra must
+    decide the exact repair after comparing fixture root/environment resolution.
+    W379 first dispatch lacked uncommitted schematic documents; fixed by commit
+    172d029 and supplied to the worker checkout. The subsequent bounded lane ended
+    without implementation because both configured Codex subscription accounts
+    reported exhaustion until 13:22. Astra also hit the usage limit. No unfunded
+    fallback was used. Preserve W378 draft and W379 design; resume only after
+    capacity returns, with effective control-packet HEAD validation. W379 is not
+    merged, W380 is not designed, and no new canary/release/real episode ran.
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
