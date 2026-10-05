@@ -51,20 +51,52 @@ export function resolvePinnedCodexLauncher({ root, platform = process.platform, 
   if (typeof rel !== "string" || path.isAbsolute(rel)) fail("CLI_IDENTITY_CHANGED");
   let wrapper;
   try { wrapper = realFile(base, path.resolve(path.dirname(pkgFile), rel)); } catch (error) { if (error?.admissionReason) throw error; fail("CLI_IDENTITY_CHANGED"); }
-  const knownPlatforms = new Set(["win32-x64", "win32-arm64", "linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]);
-  const triplet = `${platform}-${arch}`;
-  if (!knownPlatforms.has(triplet)) fail("CLI_IDENTITY_CHANGED");
-  const nativeDir = path.join(base, "node_modules/@openai/codex/vendor", triplet);
-  let native;
-  try {
-    const entries = fs.readdirSync(nativeDir).map(name => path.join(nativeDir, name)).filter(file => {
-      try { return fs.lstatSync(file).isFile(); } catch { return false; }
-    });
-    if (entries.length !== 1) fail("CLI_IDENTITY_CHANGED");
-    native = realFile(base, entries[0]);
-  } catch (error) { if (error?.admissionReason) throw error; fail("CLI_INSTALLATION_MISSING"); }
+  const targets = {
+    "win32-x64": ["codex-win32-x64", "x86_64-pc-windows-msvc", "codex.exe"],
+    "win32-arm64": ["codex-win32-arm64", "aarch64-pc-windows-msvc", "codex.exe"],
+    "linux-x64": ["codex-linux-x64", "x86_64-unknown-linux-musl", "codex"],
+    "linux-arm64": ["codex-linux-arm64", "aarch64-unknown-linux-musl", "codex"],
+    "darwin-x64": ["codex-darwin-x64", "x86_64-apple-darwin", "codex"],
+    "darwin-arm64": ["codex-darwin-arm64", "aarch64-apple-darwin", "codex"],
+  };
+  const key = `${platform}-${arch}`, target = targets[key];
+  if (!target) fail("CLI_IDENTITY_CHANGED");
+  const [optionalName, triple, executable] = target;
+  const packageRoot = path.dirname(pkgFile);
+  const candidates = [
+    { kind: "legacy", nativeDir: path.join(packageRoot, "vendor", key) },
+    { kind: "npm", packageDir: path.join(packageRoot, "node_modules/@openai", optionalName) },
+    { kind: "npm", packageDir: path.join(base, "node_modules/@openai", optionalName) },
+  ];
+  const valid = [];
+  for (const candidate of candidates) {
+    try {
+      if (candidate.kind === "legacy") {
+        const entries = fs.readdirSync(candidate.nativeDir).map(name => path.join(candidate.nativeDir, name)).filter(file => {
+          try { return fs.lstatSync(file).isFile(); } catch { return false; }
+        });
+        if (entries.length !== 1) continue;
+        valid.push({ kind: "legacy", native: realFile(base, entries[0]), manifestFiles: [] });
+        continue;
+      }
+      const optionalDependencies = pkg.optionalDependencies, dependencyName = `@openai/${optionalName}`;
+      if (pkg.name !== "@openai/codex" || !optionalDependencies || typeof optionalDependencies[dependencyName] !== "string") continue;
+      const platformPackageFile = realFile(base, path.join(candidate.packageDir, "package.json"));
+      const platformPackage = JSON.parse(fs.readFileSync(platformPackageFile, "utf8"));
+      const declared = optionalDependencies[dependencyName];
+      if (platformPackage.name !== `@openai/${optionalName}` || platformPackage.version !== declared || platformPackage.version !== pkg.version) fail("CLI_IDENTITY_CHANGED");
+      const native = realFile(base, path.join(candidate.packageDir, "vendor", triple, "bin", executable));
+      valid.push({ kind: "npm", packageDir: candidate.packageDir, native, manifestFiles: [platformPackageFile] });
+    } catch (error) { if (error?.admissionReason) throw error; }
+  }
+  // A present but invalid supported npm layout is a changed identity, never a reason to fall
+  // back to another executable or to the legacy fixture layout.
+  const npmLocations = candidates.slice(1).filter(candidate => fs.existsSync(candidate.packageDir));
+  const validNpmLocations = valid.filter(candidate => candidate.kind === "npm").length;
+  if (valid.length !== 1 || (npmLocations.length > 0 && (valid[0]?.kind !== "npm" || validNpmLocations !== npmLocations.length))) fail(valid.length ? "CLI_IDENTITY_CHANGED" : "CLI_INSTALLATION_MISSING");
+  const selected = valid[0], native = selected.native;
   const node = realFile(path.dirname(process.execPath), process.execPath);
-  const files = [pkgFile, wrapper, native, node].sort();
+  const files = [pkgFile, wrapper, native, node, ...selected.manifestFiles].sort();
   const manifest = Object.freeze({ schemaVersion: 1, platform, arch, version: pkg.version, files: files.map(file => Object.freeze({ path: path.relative(base, file).replaceAll("\\", "/"), hash: fileDigest(file) })) });
   return Object.freeze({ base, packagePath: pkgFile, wrapper, native, version: pkg.version, platform, arch, manifest, launcherHash: sha256(manifest), command: process.execPath, args: Object.freeze([wrapper]), files: Object.freeze(files) });
 }

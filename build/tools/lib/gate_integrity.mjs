@@ -45,6 +45,10 @@ import {storeGateEvidence,verifyManifestGateEvidence} from "./gate_evidence.mjs"
 // this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
+  // Codex subscription admission evidence remains fail-closed; the inspector is diagnostic only.
+  "build/tools/lib/codex_cli_qualification.mjs",
+  "build/tools/test_codex_cli_qualification.mjs",
+  "plan/tools/qualify_codex_cli.mjs",
   // Attribute rules control checkout byte normalization used by engine identity checks.
   ".gitattributes",
   // Daily maintenance diagnoses routes and records runtime recommendations; the approved routing
