@@ -377,13 +377,23 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     actual verifier output. Reapproval clears only gate drift and does not
     satisfy any missing readiness qualification.
 
+36. UPDATE (2026-10-05, director): The exact scratch candidate was committed
+    as `59d0050` with the fifty synced engine files and preserved gate state;
+    the runtime control-packet identity now matches that HEAD. The protected
+    critical suite passed forty of forty executions. The full suite failed
+    twelve of three hundred twenty-six executions; the complete log is
+    `.tmp/rehearsal/titanic-works/.tmp/ep001-validation/all.log`, and Luna is
+    classifying each failure before any repair. No suite evidence was assembled,
+    no stress run or gate reapproval occurred, and no release started.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
    existing rehearsal state. Commit the exact candidate and retained evidence, run the protected critical and all
-   suites (plus five stress rounds if required by release policy), and create authentic hash-bound evidence through
-   the exported protected-validation helper. Apply only the documented EP001 delegated `--reapprove-gates` command;
+   suites; fix every failure at its root and rerun until clean. Then run the five policy-required stress rounds and
+   create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
+   EP001 delegated `--reapprove-gates` command;
    never edit the manifest directly or call this release adoption. Then rerun the canary through P07 and fix every
    P01-P06 blocker at its root without clearing retry state or bypassing a gate. Complete source-adjudicated Gemini
    qualification before any P12 canary that requires it, then continue through P11 and P13. Use only repository-contained
