@@ -104,6 +104,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
     context.capabilitySnapshot=bound.capabilitySnapshot;context.policy=bound.policy;context.deliveryProfile=bound.deliveryProfile;
     context.retainedBoundary=bound.retainedBoundary;context.inputHashes=bound.inputHashes;
   }
+  await installPStageCodexServices(context,{env,dependencies:serviceOverrides?.codexAdmissionDependencies});
   if(fs.existsSync(path.join(root,"build","tools","lib","p_production_media_services.mjs"))&&["P05","P06","P09"].includes(stageId)){
     const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
     if(typeof createProductionMediaServices!=="function")throw new Error("production media services interface is unavailable");
@@ -121,6 +122,15 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
     if(stageId==="P13")context.services.p13={...adapters.createP13ProductionServices({context}),...(serviceOverrides?.p13||{})};
   }
   return context;
+}
+
+export function installPStageCodexServices(context,{env=process.env,clock=Date.now,dependencies={}}={}){
+  const existing=context.services||{};
+  // Lazy local inspection keeps P00 service construction side-effect-free.
+  return import("./p_codex_admission_services.mjs").then(({createProductionCodexAdmissionServices})=>{
+    context.services={...createProductionCodexAdmissionServices({context,env,clock,dependencies}),...existing,adapterTools:existing.adapterTools instanceof Map?existing.adapterTools:new Map()};
+    return context.services;
+  });
 }
 
 /** Execute only a registered in-process P adapter with the live parent P capability. */
@@ -230,8 +240,8 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
 }
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
   const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT"]);
-  const code=allowed.has(error?.code)?error.code:(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"MISSING_FIELD");
-  const message=String(error?.message||code).replace(/[\r\n]+/g," ").slice(0,500);
+  const code=error?.code==="output-budget-rejected"?"CAPABILITY_BLOCK":allowed.has(error?.code)?error.code:(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"MISSING_FIELD");
+  const message=String(error?.code==="output-budget-rejected"?`${error.code}:${error.admissionReason||"unqualified"}`:error?.message||code).replace(/[\r\n]+/g," ").slice(0,500);
   if(["AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(code)) {const parsed=error?.nextEligibleAt?new Date(error.nextEligibleAt):null;const nextEligibleAt=parsed&&Number.isFinite(parsed.getTime())?parsed.toISOString():null;return {error:{schemaVersion:"CommonErrorV1",code,action:"DEFER",message,retryable:true},nextEligibleAt,status:"DEFERRED"};}
   if(["TRANSPORT_FAILURE","RATE_LIMIT","RENDER_FAILURE"].includes(code)&&attempt<(code==="RENDER_FAILURE"?2:(policy.maxTransportAttempts||3))) {
     const delay=code==="RENDER_FAILURE"?60_000:attempt===1?60_000:300_000;

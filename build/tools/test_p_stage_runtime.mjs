@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_EPISODE_RE} from "./lib/fixture_episode.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
-import {classifyPFailure,commitPStage,validatePStageResult,writePArtifact} from "./lib/p_stage_runtime.mjs";
+import {classifyPFailure,commitPStage,validatePStageResult,writePArtifact,installPStageCodexServices} from "./lib/p_stage_runtime.mjs";
 import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
@@ -18,6 +18,8 @@ assert.equal(classifyPFailure({error:{code:"TRANSPORT_FAILURE",message:"offline"
 assert.equal(classifyPFailure({error:{code:"RENDER_FAILURE",message:"renderer failed"},attempt:1}).status,"BACKOFF");assert.equal(classifyPFailure({error:{code:"RENDER_FAILURE",message:"renderer failed"},attempt:2}).status,"BLOCKED");
 assert.equal(classifyPFailure({error:{code:"AUTH_UNAVAILABLE",message:"auth unavailable",nextEligibleAt:"2030-01-01T00:00:00.000Z"},attempt:1}).nextEligibleAt,"2030-01-01T00:00:00.000Z");
 assert.equal(classifyPFailure({error:{code:"STALE_CHECKPOINT",message:"changed"},attempt:1}).error.action,"REOPEN_CHECKPOINT");
+const admissionFailure=classifyPFailure({error:{code:"output-budget-rejected",admissionReason:"NATIVE_RESERVATION_UNQUALIFIED",message:"sanitized"}});assert.equal(admissionFailure.error.code,"CAPABILITY_BLOCK");assert.equal(admissionFailure.error.action,"BLOCK_RUN");assert.equal(admissionFailure.error.retryable,false);assert.match(admissionFailure.error.message,/output-budget-rejected:NATIVE_RESERVATION_UNQUALIFIED/);
+const explicitMeasure=async()=>({inputTokens:0,source:"fixture",evidenceHash:h}),serviceContext={root:process.cwd(),services:{measureCodexInput:explicitMeasure}};await installPStageCodexServices(serviceContext);assert.equal(serviceContext.services.measureCodexInput,explicitMeasure);assert.equal(typeof serviceContext.services.codexOutputCapability,"function");
 const resultSchema=JSON.parse(fs.readFileSync(new URL("../schemas/PipelineStageResultV1.schema.json",import.meta.url),"utf8"));
 const failure={schemaVersion:"PipelineStageResultV1",episodeId:episode,jobId:"fixture-job",runId:createRunConfig(input).runId,stageId:"P00",stageRunId:"attempt-1",status:"BLOCKED",receiptPath:"build/receipt.json",receiptHash:h,error:null,nextEligibleAt:null};
 assert.deepEqual(validateSchema(failure,resultSchema),[]);assert.equal(validatePStageResult(failure).ok,false,"failure results cannot carry a receipt");
@@ -37,4 +39,5 @@ try {
   assert.equal(fs.existsSync(path.join(invalidContext.paths.receipts,"P00.json")),false,"failed output validation must not publish a receipt");
 } finally {removeTempDirSafe(root);}
 for(const relative of ["p00_bind_qualify.mjs","p01_script_evidence.mjs","p02_narration_alignment.mjs","lib/p_retained_adapters.mjs"]){const source=fs.readFileSync(new URL(`./${relative}`,import.meta.url),"utf8");assert(!/(?:spawn|spawnSync)\s*\(|(?:https?|ftp):\/\//i.test(source),`${relative} must not introduce ASR/TTS/network child dispatch`);}
+const runtimeSource=fs.readFileSync(new URL("./lib/p_stage_runtime.mjs",import.meta.url),"utf8");assert(runtimeSource.indexOf("await installPStageCodexServices(context")<runtimeSource.indexOf("createProductionMediaServices({context})"),"Codex service defaults install before media adapters");assert(runtimeSource.indexOf("await installPStageCodexServices(context")<runtimeSource.indexOf("createP12ProductionServices({context})"),"Codex service defaults install before delivery adapters");
 console.log("P stage runtime tests passed");
