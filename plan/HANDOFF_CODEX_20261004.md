@@ -402,12 +402,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
 38. UPDATE (2026-10-05, director): Astra completed W383. Its design makes the existing full W287 validator the sole authority for provider qualification and exports only a minimal, hash-bound attestation through the release/adoption path; raw receipts and evidence stay director-side. P must validate that attestation independently from S08's channel-local live availability record, preserving both fail-closed checks. Qualification age is bounded to four hours from original observation, export cannot renew it, and revocation/generation rollback fail closed. The exact files, acceptance criteria, and stop condition are recorded in `plan/orders/W383/W383.astra-report.md`. No implementation, provider, gate, canary, or release state changed.
 
+
+39. UPDATE (2026-10-05, director): Luna traced the W383 release/adoption owners and found that the initial six-file schematic was incomplete. The projection must be bound by the canonical engine release evidence writer and verifier, the production adoption record, the engine-tree release-artifact allowlist, and both required config-governance registries. Luna also identified existing integration tests and the missing projection-specific proof; W384 asks Astra to return the complete exact file list and named tests. No code, provider, gate, channel, canary, adoption, or release state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Implement W383's attestation boundary from its exact Luna order, then repair every classified
-   full-suite failure at its root without removing coverage. Rerun the protected critical and all suites until clean; then
+   existing rehearsal state. Finalize W383's complete file list in W384, then issue the exact W383 Luna build and repair every
+   classified full-suite failure at its root without removing coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
