@@ -1,0 +1,10 @@
+W358A real-data P00-P03 rehearsal PASS: approved profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.
+✔ build\tools\test_w358_p00_p03_real.mjs (5571.9496ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5578.5528

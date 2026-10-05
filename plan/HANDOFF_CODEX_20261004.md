@@ -227,6 +227,23 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Current Luna-only P12 config is not treated as immutable against this new
     user instruction; independence and full actual-media gates remain required.
 
+24. UPDATE (2026-10-05): W374 merged 76c1ceb; all nineteen named assertions and
+    five global guards passed. Additional retained real-data P00-P03 test passed
+    with eight chapters, fifty beats and 2961 words, no skips; evidence
+    W374.integrated-real-test.txt. W376 merged db63c5b; all six acceptance commands
+    and five global guards passed (nineteen assertions, one existing native CLI
+    environment skip). No production media capability is inferred from fixtures.
+    W377 exact watcher design is recorded and ready for Luna. W375E Gemini facts
+    are still running; W378 aggregate readiness design is in progress.
+    FUNDING CLARIFICATION (supersedes blanket zero-spend interpretation): user
+    explicitly permits using existing prepaid credits and states BluesMinds has
+    USD100. Verbatim quote/hash: W375/funding-clarification.json. No topups or
+    unfunded route spend; Agent.Space remains unfunded. Token usage API reports
+    unlimited token quota, not the account wallet; do not mistake its negative
+    available-token counter for absent wallet credit. No inference charged yet.
+    BluesMinds can be qualified within existing ceilings, then used only where
+    modality, identity, quality and rate-limit evidence satisfy current gates.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.

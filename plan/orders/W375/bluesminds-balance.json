@@ -1,0 +1,31 @@
+{
+  "observedAt": "2026-10-05T09:28:47.169Z",
+  "results": [
+    {
+      "path": "/api/usage/token/",
+      "status": 200,
+      "success": true,
+      "data": {
+        "expires_at": 0,
+        "model_limits_enabled": false,
+        "object": "token_usage",
+        "total_available": -5561817,
+        "total_granted": 0,
+        "total_used": 5561817,
+        "unlimited_quota": true
+      }
+    },
+    {
+      "path": "/api/status",
+      "status": 200,
+      "success": true,
+      "data": {
+        "display_in_currency": true,
+        "price": 1,
+        "quota_display_type": "USD",
+        "quota_per_unit": 1000000,
+        "usd_exchange_rate": 7.3
+      }
+    }
+  ]
+}

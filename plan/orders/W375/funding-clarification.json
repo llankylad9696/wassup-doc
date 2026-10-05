@@ -1,0 +1,7 @@
+{
+  "userStatement": "I have $100 on that key so you can use it and zero spend just applied to keys I have no credits for, if i have credits then of course you can spend",
+  "userStatementSha256": "3604854f10e9134fc55fe6f004ef660a90b2e2fe163545bc509a6a8572893cbc",
+  "recordedAt": "2026-10-05T09:30:54.2824374Z",
+  "source": "current direct user message",
+  "interpretation": "Existing funded credits are authorized; do not top up or charge unfunded routes. BluesMinds has a user-stated USD100 balance; existing episode ceilings and qualification still apply. Token quota endpoint is unlimited and does not establish wallet balance."
+}
