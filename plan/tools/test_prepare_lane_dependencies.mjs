@@ -147,3 +147,43 @@ test("lane build uses real-copy helper without destructive dependency setup", ()
   assert.equal(source.includes('rm -rf "$wt/node_modules"'), false);
   assert.equal(source.includes(': > "$root/node_modules/.main-junction"'), false);
 });
+
+test("ESM-only import export resolves and copies without executing package code", t => {
+  const f = withFixture(t);
+  const source = path.join(f.engine, "node_modules", "maplibre-gl");
+  const manifest = {name:"maplibre-gl", type:"module", exports:{".":{types:"./dist/index.d.ts", import:"./dist/index.mjs"}, "./dist/*":"./dist/*", "./package.json":"./package.json"}};
+  fs.writeFileSync(path.join(source, "package.json"), JSON.stringify(manifest));
+  fs.mkdirSync(path.join(source, "dist"));
+  const moduleBytes = 'throw new Error("must not execute during resolution"); export {};\n';
+  fs.writeFileSync(path.join(source, "dist", "index.mjs"), moduleBytes);
+  fs.writeFileSync(path.join(source, "dist", "index.d.ts"), "export {};\n");
+  assert.throws(() => createRequire(path.join(f.engine, "package.json")).resolve("maplibre-gl"), {code:"ERR_PACKAGE_PATH_NOT_EXPORTED"});
+  const result = prepareLaneDependencies({root:f.engine, worktree:f.worktree});
+  const destination = path.join(f.worktree, "node_modules", "maplibre-gl");
+  assert.equal(result.mode, "real-copy");
+  assert.equal(fs.lstatSync(destination).isDirectory(), true);
+  assert.deepEqual(fs.readFileSync(path.join(destination, "dist", "index.mjs")), Buffer.from(moduleBytes));
+  assert.ok(result.requiredModules.includes("maplibre-gl"));
+});
+
+test("conditional package uses import entry consistently in source and target", t => {
+  const f = withFixture(t);
+  const source = path.join(f.engine, "node_modules", "maplibre-gl");
+  fs.writeFileSync(path.join(source, "package.json"), JSON.stringify({name:"maplibre-gl", exports:{".":{import:"./import.mjs", require:"./require.cjs"}}}));
+  const importBytes = "export const entry = 'import';\n";
+  fs.writeFileSync(path.join(source, "import.mjs"), importBytes);
+  const result = prepareLaneDependencies({root:f.engine, worktree:f.worktree});
+  assert.equal(result.mode, "real-copy");
+  assert.deepEqual(fs.readFileSync(path.join(f.worktree, "node_modules", "maplibre-gl", "import.mjs")), Buffer.from(importBytes));
+});
+
+test("missing ESM import target fails before dependency copy", t => {
+  const f = withFixture(t);
+  const source = path.join(f.engine, "node_modules", "maplibre-gl");
+  const manifest = {name:"maplibre-gl", type:"module", exports:{".":{types:"./dist/index.d.ts", import:"./dist/index.mjs"}, "./dist/*":"./dist/*", "./package.json":"./package.json"}};
+  fs.writeFileSync(path.join(source, "package.json"), JSON.stringify(manifest));
+  fs.mkdirSync(path.join(source, "dist"));
+  fs.writeFileSync(path.join(source, "dist", "index.d.ts"), "export {};\n");
+  assert.throws(() => prepareLaneDependencies({root:f.engine, worktree:f.worktree}));
+  assert.equal(fs.existsSync(path.join(f.worktree, "node_modules")), false);
+});

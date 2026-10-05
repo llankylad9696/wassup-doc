@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {createRequire} from "node:module";
+import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 export const REQUIRED_MODULES = Object.freeze(["acorn", "ffmpeg-static", "ffprobe-static", "maplibre-gl", "sharp", "puppeteer-core", "smol-toml"]);
@@ -38,6 +38,24 @@ function copyTree(source, destination) {
     }
   }
 }
+function resolveDependencyEntries(base) {
+  const script = 'process.stdout.write(JSON.stringify(process.argv.slice(1).map(name => ({name, url:import.meta.resolve(name)}))))';
+  const child = spawnSync(process.execPath, ["--input-type=module", "--eval", script, ...REQUIRED_MODULES], {
+    cwd:base, shell:false, windowsHide:true, encoding:"utf8", timeout:30000, maxBuffer:65536,
+    env:{...process.env, NODE_OPTIONS:"", NODE_PATH:""}
+  });
+  if (child.error || child.status !== 0 || child.signal) refuse("native import resolution failed for required dependencies");
+  let rows;
+  try { rows = JSON.parse(child.stdout); } catch { refuse("native import resolver returned malformed evidence"); }
+  if (!Array.isArray(rows) || rows.length !== REQUIRED_MODULES.length) refuse("native import resolver returned incomplete evidence");
+  return rows.map((row, index) => {
+    if (row?.name !== REQUIRED_MODULES[index] || typeof row.url !== "string") refuse("native import resolver identity mismatch");
+    let url;
+    try { url = new URL(row.url); } catch { refuse("native import resolver returned an invalid URL"); }
+    if (url.protocol !== "file:") refuse("required dependency is not a local file");
+    return {name:row.name, resolved:fileURLToPath(url)};
+  });
+}
 export function prepareLaneDependencies({root, worktree}) {
   if (!root || !worktree) refuse("root and worktree are required");
   const engine = fs.realpathSync(root), requested = path.resolve(worktree);
@@ -51,17 +69,16 @@ export function prepareLaneDependencies({root, worktree}) {
   scan(source);
   const destinationStat = inspectEntry(destination, true);
   if (destinationStat) scan(destination);
-  const sourceRequire = createRequire(path.join(engine, "package.json"));
-  const expected = REQUIRED_MODULES.map(name => {
-    const resolved = sourceRequire.resolve(name);
+  const expected = resolveDependencyEntries(engine).map(({name, resolved}) => {
     if (!contained(source, fs.realpathSync(resolved))) refuse("required source module resolves outside engine dependencies");
     return {name, relative:path.relative(source, resolved)};
   });
   copyTree(source, destination);
-  const targetRequire = createRequire(path.join(actual, "package.json"));
-  for (const {name, relative} of expected) {
-    const resolved = targetRequire.resolve(name);
-    if (!contained(destination, fs.realpathSync(resolved)) || path.relative(destination, resolved) !== relative) refuse("copied module does not resolve from the worktree");
+  const targets = resolveDependencyEntries(actual);
+  for (let index = 0; index < expected.length; index++) {
+    const {name, relative} = expected[index];
+    const target = targets[index];
+    if (target.name !== name || !contained(destination, fs.realpathSync(target.resolved)) || path.relative(destination, target.resolved) !== relative) refuse("copied module does not resolve from the worktree");
   }
   return {ok:true, mode:"real-copy", requiredModules:[...REQUIRED_MODULES]};
 }
