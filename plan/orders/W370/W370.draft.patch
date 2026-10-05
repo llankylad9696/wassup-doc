@@ -1,0 +1,225 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W370.astra.md b/plan/orders/W270/SCHEMATICS/W370.astra.md
+new file mode 100644
+index 0000000..57eeeff
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W370.astra.md
+@@ -0,0 +1,146 @@
++Files:
++plan/tools/qualify_codex_cli.mjs
++build/tools/lib/codex_cli_qualification.mjs
++build/tools/lib/codex_native_request.mjs
++build/tools/lib/gate_integrity.mjs
++build/tools/test_codex_cli_qualification.mjs
++build/tools/test_codex_native_request.mjs
++build/tools/test_p_codex_admission_services.mjs
++
++Acceptance:
++node --test build/tools/test_codex_cli_qualification.mjs
++node --test build/tools/test_codex_native_request.mjs
++node --test build/tools/test_codex_admission_catalogue.mjs
++node --test build/tools/test_p_codex_admission_services.mjs
++node --test build/tools/test_llm_output_budget.mjs
++
++# W370: installed CLI qualification decision
++
++Baseline: ae53019ea4743140725bc6efd07c3427d29c51ca, inspected 2026-10-05. Effective control-packet HEAD matches that baseline. W370 is the authority for this design; no production execution or positive qualification was performed. Draft disposition: no implementation draft existed; implement the bounded diagnostic and resolver changes below. Operator commands belong exclusively in the accompanying W370 report.
++
++## Decision
++
++**Do not add a positive profile for Codex CLI 0.147.0.** There is no evidenced native output-limit control or complete-request offline measurement operation for this installation. Keep `QUALIFIED_CODEX_CLI_PROFILES` empty. Implement an automated, repeatable qualification inspection that emits an explicit unsupported result, plus the real npm-layout resolver repair needed to inspect a pinned copy. Neither change makes P01 runnable.
++
++The order's suggested bounded-response/post-validation alternative cannot meet the *current* contract on its own. `llm_limits.mjs:admitOutputBudget` expressly requires a native reservation; `p_luna_routes.mjs:admitLunaOutputBudget` additionally requires qualified complete-request measurement and a native mapping. A prompt, schema, byte limit, or check after generation establishes neither precondition. The fail-closed outcome under this order is refusal before inference. Do not relabel a soft control as `max_output_tokens`, set `supportsOutputReservation:true`, or introduce an exception for subscription calls.
++
++This is a complete implementation specification for the evidence-supported outcome, not a request for Luna to invent a cap. Successful P01 activation needs a separately reviewed CLI/adapter providing the two missing capabilities. A positive profile and a successful live cap probe cannot truthfully be supplied now.
++
++## Observed evidence
++
++The pinned directory `build/runtime/tools/codex-cli` is absent in W370. The following global installation was inspected read-only solely to establish installed CLI facts; it is not an authorized production fallback:
++
++- npm package: `C:/Users/munya/AppData/Roaming/npm/node_modules/@openai/codex`, version `0.147.0`.
++- Wrapper: `bin/codex.js`, SHA-256 `134063e133f0b4244fa3b251acf973d4fe4b4aeeacbdc135211bf480f59f1477`.
++- Package manifest SHA-256: `bbaf3b9597b54bc1d4cf4aea93870e9035629d79bdaba58234011c31f0cfcf3d`.
++- Native executable: `node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe` beneath that package, SHA-256 `935a1911ed2556e4ffcec995f4886ac2ac425863ba26fed264df62e30272ad9d`.
++- Direct native version output: `codex-cli 0.147.0`. Direct native `exec --help` succeeded and lists `--strict-config`, `--ignore-user-config`, `--ephemeral`, `--json`, `--output-schema`, `--output-last-message`, and generic `-c key=value`. It lists no output-token-limit flag and no offline request-counting operation. Help/version emitted denied startup attempts under the inherited Codex home's arg0 directory; those warnings are not qualification evidence. Do not repeat inspection with the real account home in automated tests.
++
++Official pages actually opened on 2026-10-05:
++
++- [CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli): output schema describes response shape; JSON mode emits events. No native output-token cap is documented there.
++- [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference): `model_context_window` describes context capacity, `tool_output_token_limit` bounds stored tool results, and `model_verbosity` controls verbosity. None is an output reservation.
++- [Official configuration schema](https://learn.chatgpt.com/docs/config-schema.json): searches found no `max_output_tokens`, `max_tokens`, or `model_max_output_tokens`. This rolling schema is supporting evidence, not a version-pinned description of every installed binary.
++
++Conclusion is **unqualified**, not a claim that no private or future implementation could ever support a cap. No config key's runtime cap enforcement was tested. Generic `-c` syntax, a successful help invocation with a key, and a short model answer cannot establish that a key is honored. `--strict-config` is documented by installed help as a config-file check; do not assume it validates all CLI overrides or proves request serialization.
++
++Additional source findings that the implementation must respect:
++
++1. `resolveCodexLauncher` in `autopilot_supervisor.mjs` finds a shell-safe global/configured executable. P admission instead uses `resolvePinnedCodexLauncher`; the two are not interchangeable. Do not modify the supervisor resolver or widen P admission to PATH.
++2. The pinned resolver currently expects a single file under `@openai/codex/vendor/win32-x64`. The installed wrapper selects an optional platform package and a Rust target triple, ending in `bin/codex.exe`. Copying a normal npm installation into the pinned root would not satisfy the current resolver.
++3. A profile alone cannot enable measurement: `inspectCodexProfile` requires `dependencies.inspectProfile`, and `measurePreparedRequest` requires `dependencies.measure`. Production currently has neither a qualified default implementation nor evidence for one. Do not fake those callbacks.
++4. `plan/orders/W369/W369.design.md` is a brief completion report. The actual preceding design is `plan/orders/W270/SCHEMATICS/W369.astra.md`; its native-control and measurement requirements remain intact.
++
++## Exact profile disposition and future positive-entry requirements
++
++For the observed installation, the only permitted qualification result has these meanings:
++
++| Field | W370 decision |
++| --- | --- |
++| model / transport | `gpt-6-luna` / `codex-exec` |
++| installed version / platform / arch | `0.147.0` / `win32` / `x64` for the inspected global copy |
++| production launcherHash | unavailable: no pinned installation exists in W370 |
++| native executable hash | observed hash above; not a substitute for launcherHash |
++| supportsOutputReservation | `false` |
++| reservationControl / reservationControlMapping | `null` / `null` |
++| measurement | `null`; no qualified complete-model-request measurement |
++| providerMaxOutputTokens / contextWindow | `null` as qualified CLI limits; do not copy model-catalogue maxima into a CLI attestation |
++| validUntil | `null` for an unsupported result; it conveys no reusable positive capability |
++| qualificationHash | `null`; an observation's evidenceHash is separate |
++| positive registry entry | none |
++
++A later **positive** entry must be generated by a reviewed qualification tool, never pasted into the array. It must bind model, transport, platform, arch, package version, the complete pinned launcher manifest/hash, configuration identity, source evidence, probe evidence, and both implementation hashes. Its native mapping must use the existing adapter `codex-text-native-v1`, an actually serialized provider field from `max_tokens|max_output_tokens|maxOutputTokens`, and an exact verified CLI `{kind:flag|config,name}`. The name remains unselected because no such control was established. Never use a placeholder flag or a guessed `-c max_output_tokens`.
++
++The measurement entry must identify `kind:offline-cli`, `source:codex-cli-offline-v1`, `coverage:complete-model-request`, its reviewed executable operation, tokenizer/config/instruction/tool/schema/history coverage, and implementationHash. Measurement of just the JSON envelope or final stdin is insufficient. The measured representation must be the representation actually dispatched; CLI-added state and automatic compaction cannot disappear from the accounting.
++
++Positive limits must be positive safe integers supported by CLI/model evidence, capped by the current model catalogue, with supported minimum/maximum native reservation values recorded in the qualification evidence. Preserve `R = L + ceil(0.35 * L)` and `inputTokens + R <= contextWindow`. Preserve the five configured task ceilings; do not increase context capacity to fit a request. Model maximum capacity alone proves neither applied reservation nor available account quota.
++
++Positive validity, if a later adapter is established: `observedAt` comes from successful completed qualification; `validUntil = min(observedAt + seven days, catalogue.validUntil, every source/probe expiry)`. Refuse missing expiry, future timestamps, equality at expiry, clock rollback, changed bytes, changed effective config, or changed measurement/mapping implementation. Runtime capability TTL remains at most fifteen minutes and prepared-request TTL at most sixty seconds; neither extends qualification lifetime.
++
++Avoid a recursive hash definition: `qualificationHash = hashCodexValue(qualificationEvidenceBody)` where the body contains the launcher/config/source identities, mapping **without** qualificationHash, measurement implementation, verified limits, completed probes and dates. Copy that result into the profile and mapping. `profileHash = sha256(profile)` separately covers the finalized profile, matching `inspectCodexProfile`. A hash proves integrity only; it does not turn caller-authored JSON or a synthetic test into trusted qualification. A future positive generator must require an independently reviewed, code-registered adapter and actual recorded observations. W370 registers no positive adapter and does not add a production artifact loader.
++
++## Implementation: one inspector, no admission bypass
++
++Add `build/tools/lib/codex_cli_qualification.mjs` with these exports:
++
++- `inspectInstalledCodexCli({root, model = 'gpt-6-luna', clock = Date.now, inspectProcess})`: resolves the pinned installation through `resolvePinnedCodexLauncher`, runs only native version/help inspection, and returns the result defined below. `inspectProcess` is an injected test dependency; the real implementation uses direct executable spawn with `shell:false`, `windowsHide:true`, a ten-second timeout per operation and a one-MiB combined output ceiling. No model, login, server, MCP, or inference subprocess is allowed.
++- `validateCodexQualificationObservation(value)`: validates the exact schema, hashes, data types, and cross-field invariants; returns `{ok,errors}`. It validates observation integrity, never grants admission.
++- `writeCodexQualificationObservation({root, output, observation})`: redacts before hashing/writing, validates, then atomically writes a UTF-8 JSON observation. Output must resolve beneath `<root>/.tmp/codex-qualification/`; reject symlinks/junctions, traversal, arbitrary absolute destinations, or an existing non-regular target. Safely create a contained temporary sibling then rename. Do not write catalogues, gates, accounts, job state, or stage evidence.
++
++The exact observation schema, with no additional fields:
++
++`schemaVersion:1, model, transport:'codex-exec', status, observedAt, validUntil:null, launcher, inspection, supportsOutputReservation:false, reservationControl:null, reservationControlMapping:null, measurement:null, providerMaxOutputTokens:null, contextWindow:null, qualificationHash:null, blockers, evidenceHash`.
++
++`status` is `unsupported|inspection-error`. `launcher` is null when unavailable, otherwise `{version,platform,arch,launcherHash,manifest}` from the pinned resolver. `inspection` is `{versionText,versionOutputHash,execHelpHash,configEvidence,liveProbe}`; unavailable text/hashes are null, configEvidence is `not-version-qualified`, liveProbe is `not-run`. Store only normalized `codex-cli <version>` as versionText; hash sanitized help without retaining arbitrary stderr. Hash is `hashCodexValue(bodyWithoutEvidenceHash)`, using existing canonicalization. blockers is a unique ordered array of the existing reasons `CLI_INSTALLATION_MISSING`, `CLI_IDENTITY_CHANGED`, `NATIVE_RESERVATION_UNQUALIFIED`, `INPUT_MEASUREMENT_UNQUALIFIED`, `ADMISSION_EVIDENCE_INVALID`; preserve both capability blockers after a successful inspection. Missing installation or subprocess failures are inspection-error, not a demonstrated unsupported CLI. This distinction must survive the report and exit status.
++
++Before inspection, make a unique scratch home beneath the output directory and pass it as the child's `CODEX_HOME` through the spawn environment, without changing the parent environment or loading credentials. Also contain child temp/cache/data destinations beneath that scratch directory. Remove API-key/provider/base-URL/auth environment overrides using existing redaction/environment conventions; do not dump the environment. Never run the wrapper for inspection because it can spawn additional tools; inspect the pinned native executable directly. Inspect only `--version` and `exec --help`; neither config loading nor inference is needed. Clean only that verified scratch subtree, leaving the observation. Operational errors return sanitized fixed categories, not raw provider/CLI output.
++
++Add director wrapper `plan/tools/qualify_codex_cli.mjs`, importing the engine library in that direction only. Supported modes:
++
++- `inspect --root <root> --model gpt-6-luna --output <contained-file>`: write inspection observation; exit `2` for unsupported, `1` for inspection-error, `64` for malformed arguments. A success in collecting evidence must not exit zero as if qualification passed.
++- `verify --root <root> --observation <contained-file>`: validate its shape/hash and rehash the current pinned launcher; report a sanitized summary. Exit `2` for a valid current unsupported observation, `1` for missing/malformed/changed evidence. This does not extend observedAt or qualify anything.
++- `probe --root <root> --model gpt-6-luna --account codex-a|codex-b --observation <contained-file> --max-incremental-cost-usd 0 --director-live-probe`: perform offline eligibility checks. W370 has **no registered eligible adapter**, so it must exit `2` with `NATIVE_RESERVATION_UNQUALIFIED`, zero inference and no account access. Unknown/missing flags exit `64`. Do not implement a generic guessed-control or arbitrary-command probe runner.
++
++The probe interface makes the future director handoff explicit, but W370 implements only its fail-closed precheck. Enabling actual probe dispatch requires the later adapter evidence and separate implementation order described below. There is no `--force`, `--accept-soft-cap`, `--publish`, `--install`, or `--refresh-positive` mode. Refresh means rerun inspection and replace the observation through the writer; changed versions remain unqualified until a reviewed adapter exists. The result must never be imported into `QUALIFIED_CODEX_CLI_PROFILES`.
++
++## Repair pinned launcher discovery without expanding its trust boundary
++
++Modify only `resolvePinnedCodexLauncher` in `codex_native_request.mjs` and directly associated helpers. Keep its public signature/result fields and current manifest hashing algorithm. Preserve existing supported legacy fixture layout as one explicitly recognized layout. Add the observed npm layout:
++
++- Map win32-x64/win32-arm64, linux-x64/linux-arm64, darwin-x64/darwin-arm64 to the wrapper's six target triples and optional package names. Resolve the package only in the pinned package's nested `node_modules/@openai` or the pinned root's hoisted `node_modules/@openai`. Every resolved path must remain inside `build/runtime/tools/codex-cli`; no global resolution or PATH fallback.
++- Require the base package to declare the expected platform optional dependency, with a consistent package/version suffix for its layout. Read the selected platform package.json and validate package identity/version against that declaration. Do not execute package code to discover paths.
++- The native path for this observed layout is `<platform-package>/vendor/<target-triple>/bin/codex[.exe]`; require a regular contained file. Include selected platform package.json, base package.json, wrapper, native, and Node executable in the manifest. Retain path/hash sorting and existing symlink/junction/traversal rejection. Rehash before reuse and after inspection.
++- Choose one unambiguous valid layout. Multiple conflicting candidates, package/version mismatch, a changed wrapper/native/package, or an outside-root resolution fail closed. Do not search for an arbitrary exe. A new launcherHash resulting from including the platform manifest correctly invalidates old evidence.
++
++Do not install or copy the global binary as part of the implementation lane. The director may inspect an already installed pinned copy later; absence is a supported diagnostic outcome. A matching global version or native hash is not proof of the channel's pinned installation identity.
++
++Register the new qualification library and test exactly once in `GATE_FILES_HARDCODED` in `gate_integrity.mjs`, as evidence-policy code and its regression proof. Add the director wrapper to the same tier with the repository's existing engine-only handling for plan targets. No package script or new build/config file is needed: this is a director utility, not a P-stage command. Do not re-pin gates or edit an existing tier/policy value. No engine code imports from plan.
++
++## Native enforcement probe: requirements for a later director-only implementation
++
++No live probe ran in W370. Do not run one merely to see whether a guessed key works. Before any probe dispatch, a reviewed version-bound adapter must identify the cap's real serialization path, total generated-token semantics including reasoning, model/effort support, and the offline full-request measurement operation. It must also prove the selected account uses subscription authentication with zero incremental charge and no API-key/custom-provider fallback. A zero-cost CLI argument is a ceiling, not proof of billing. Subscription quota use is still real.
++
++For that later adapter, a valid probe suite must use synthetic public data, no episode input, tools or media. Bind exact launcher/config/model/account/effort/request identities and compare at least two documented valid reservation values using a challenge that requires more output than the lower value, plus a small complete JSON response control. At each cap, require trustworthy provider usage including reasoning, the actual serialized cap, and an explicit terminal/incomplete reason. A naturally short answer is inconclusive. At least one challenge must demonstrate cap exhaustion; that result is qualification evidence only and must be rejected by normal completion validation. A complete control must survive all normal schema/completion gates. A larger-cap request must show the control is not a fixed unrelated truncator.
++
++Do not infer a numeric control from process timeout, killed child, stdout limit, clipped output file, or final JSON length. If the CLI lacks observable exhaustion/usage or all challenge answers end naturally below the cap, the verdict is inconclusive/unqualified. Probe bounds include exact attempt count, time/output ceilings, no automatic retry or account/model fallback, and recorded zero-charge evidence; the later adapter order must choose exact values from documented supported ranges. W370 cannot responsibly pick executable cap values for an unidentified control.
++
++Even a successful cap probe would qualify only reservation. A separate current measurement qualification is mandatory. Unknown returned model or unavailable usage must remain explicitly unknown; never manufacture request IDs, response IDs, counters, or a complete finish reason from process exit zero.
++
++## Bounded-response alternative: what it can and cannot establish
++
++A finite response contract can supplement a future native adapter: require exact expected IDs/counts, `additionalProperties:false`, bounded strings/arrays, full coverage, and complete terminal output; run `validateLlmCompletion` and the existing P schema/semantic gates before exposing any result. Reject incomplete/length/error endings, missing usage when needed for budget verification, malformed JSON, omitted items, excess bytes/tokens, and a final output file inconsistent with the event stream. Never trim an over-limit response and accept the prefix. Completion markers alone do not prove absence of truncation or complete semantic coverage. Byte/character counts are not provider token counts.
++
++Those checks protect accepted artifacts after generation. They cannot cap hidden reasoning, earlier turns, tools or server-side generated tokens, and cannot prove pre-dispatch context fit. Therefore they do not satisfy this repository's native reservation contract. Do not implement a parallel soft-cap production route in W370. The only contract-preserving alternative currently available is the existing typed, nonretryable capability block before dispatch, with no P01 receipt. Obtaining a verified native-cap/full-measurement subscription launcher is the next enabling action. Replacing the contract or changing provider would be a separate policy decision, not a qualification refresh.
++
++## Offline verification and completion boundary
++
++All implementation tests use fake clocks, fake process execution, synthetic pinned installations and contained temporary directories. Deny fetch/network and unexpected subprocess creation; never read machine auth, model caches, global installations or episode data. Use fixture-episode helpers where an episode identity is required. Positive synthetic profiles remain test-only. Preserve existing assertions unless the exact layout extension below requires an additional fixture.
++
++- New `test_codex_cli_qualification.mjs`: valid unsupported observation/hash; null versus absent fields; unknown fields; no positive row publication; future/malformed dates; null launcher on missing installation; subprocess timeout, nonzero exit, oversize and sanitized stderr; version disagreement or file mutation during inspection; isolated child environment; only the two inspection commands; atomic contained writer; symlink/traversal refusal; refresh changes evidence without creating validity; verify never extends dates; probe precheck starts zero inference, reads no credentials and cannot be bypassed with flags. Exercise wrapper argument/exit behavior through an exported `main(argv,deps)` and injected IO, avoiding real child CLI.
++- Existing `test_codex_native_request.mjs`: preserve legacy-layout fixture and add nested/hoisted optional-platform fixtures, version mismatch, both conflicting layouts, native/package mutation with unchanged wrapper, target-triple mismatch, and outside-root/junction escape. No real binary is required to test discovery and hashing. Unsupported assembly/measurement tests stay strict.
++- Existing `test_p_codex_admission_services.mjs`: add a successfully inspected but unsupported installation case. Passing its observation as a purported capability/profile must not qualify native reservation or measurement. Both an installed CLI with empty profiles and a bounded JSON response contract produce zero model starts. Assert the existing native and measurement failure reasons independently using synthetic fixtures. Keep current positive injected tests; do not copy their profiles into production.
++- Existing catalogue and output-budget tests run unchanged: the production registry remains empty, no supported native control still rejects, and the thirty-five-percent reservation arithmetic remains unchanged.
++
++The implementation report must distinguish offline inspector/resolver completion, absent pinned installation, unsupported native control, unqualified measurement, probe not run, and P01 not run. Green synthetic tests prove local behavior only. Stop on a real scope conflict instead of adding an unlisted launcher, route, dependency, policy or gate edit.
++
++W370-SCHEMATIC-COMPLETE: yes
+diff --git a/plan/orders/W370/W370.astra-report.md b/plan/orders/W370/W370.astra-report.md
+new file mode 100644
+index 0000000..ee69911
+--- /dev/null
++++ b/plan/orders/W370/W370.astra-report.md
+@@ -0,0 +1,67 @@
++# W370 design report
++
++Completed the schematic at `plan/orders/W270/SCHEMATICS/W370.astra.md`. No positive Codex CLI profile is justified by the observed evidence. Codex CLI 0.147.0 exposes no evidenced native output-cap mapping or complete-request offline measurement operation. P01 remains blocked; the design does not weaken admission to make it pass.
++
++Requested worker: gpt-6-astra. Returned model/effort, provider request/response identifiers and exact token usage: unavailable to this session. Protocol: Codex execution-host design lane; authority: supplied W370 director order. No subagents, live inference, paid provider calls, production commands, commits, release, publication or pushes were performed.
++
++Only intended changes:
++
++- `plan/orders/W270/SCHEMATICS/W370.astra.md`
++- `plan/orders/W370/W370.astra-report.md`
++
++Inspection baseline: `ae53019ea4743140725bc6efd07c3427d29c51ca`; effective packet HEAD matched. Initial worktree was clean; no required-now context paths or active stage were present. W369's `.design.md` is a completion summary, so the actual W369 schematic and current implementation were also read.
++
++The pinned CLI directory is missing in this checkout. Read-only inspection of the global installation found version `0.147.0`; direct native `--version` and `exec --help` returned successfully. They attempted startup arg0 maintenance under the inherited account home, which the sandbox denied; no account/config values were inspected or persisted. The proposed inspector isolates that startup behavior in its own contained scratch home. A Node child-process attempt to read git HEAD encountered `EPERM`; direct git inspection and the canonical packet reader supplied the comparison instead.
++
++Native executable SHA-256: `935a1911ed2556e4ffcec995f4886ac2ac425863ba26fed264df62e30272ad9d`. Wrapper SHA-256: `134063e133f0b4244fa3b251acf973d4fe4b4aeeacbdc135211bf480f59f1477`. Package manifest SHA-256: `bbaf3b9597b54bc1d4cf4aea93870e9035629d79bdaba58234011c31f0cfcf3d`. These are observations of the global copy, not a production launcherHash.
++
++The official [CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli), [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference), and [configuration schema](https://learn.chatgpt.com/docs/config-schema.json) were opened. They did not establish a native cap or offline complete-request measurement. Unknown `-c` keys and naturally short outputs are insufficient evidence. The schema/reference are rolling documentation, so the design deliberately reports unqualified rather than claiming universal impossibility.
++
++Source evidence hashes:
++
++| File | SHA-256 |
++| --- | --- |
++| `build/tools/lib/codex_admission_catalogue.mjs` | `017a8fb7b145bf21fdd3b3473ea97852b36b9247e0f425516193ca469dcf692b` |
++| `build/tools/lib/codex_native_request.mjs` | `c4e37d695dfc7b5c73321dcf4a867ff546f4b8f4a8d212ca34beecdfe1dec44a` |
++| `build/tools/lib/p_codex_admission_services.mjs` | `a6aef79d646b16fcaf8e378c8980f5b0427272434ea853b5aee5e03e91404e48` |
++| `build/tools/lib/llm_limits.mjs` | `9844b1cc42876dd3ece7715acb87ea09de210398a7ba9c17f1198671a38b5972` |
++
++The design adds an offline unsupported-result qualification tool, correct pinned npm-platform discovery, evidence validation and tests. It also specifies the exact requirements for a future positive generated profile and director probe. It leaves the positive registry empty. A bounded response contract and post-validation cannot satisfy the existing pre-dispatch native limit requirement, so no such bypass is proposed.
++
++## Director/operator actions, in order
++
++These are handoff commands, not commands executed by W370. The new utility below does not exist until the schematic is implemented. Run operator steps from an authorized engine checkout; keep each observation under that checkout's `.tmp/codex-qualification/`. No command here authorizes copying credentials, paid inference, production resume or release.
++
++1. Review/integrate the two design artifacts, then dispatch implementation through the normal director lane builder:
++
++   `bash plan/tools/lane_build.sh W370 codex`
++
++2. Run the schematic's offline Acceptance commands and the lane builder's normal guards. A sandbox child-process `EPERM` requires the director's normal verification environment; it does not justify bypassing a test. Inspect the implementation report before attempting qualification.
++
++3. Inspect the exact already-pinned installation in the intended checkout:
++
++   `node plan/tools/qualify_codex_cli.mjs inspect --root . --model gpt-6-luna --output .tmp/codex-qualification/luna.json`
++
++   Expected: exit 1 if installation is absent or inspection fails; exit 2 with an unsupported observation if installation can be inspected. Neither permits P01. Any installation/replacement step needs its own bounded operator action; no copy/install command is supplied by this design.
++
++4. Verify the collected observation without refreshing its identity:
++
++   `node plan/tools/qualify_codex_cli.mjs verify --root . --observation .tmp/codex-qualification/luna.json`
++
++   Expected: exit 2 for valid current unsupported evidence; exit 1 if malformed, missing or changed. To refresh observations, rerun step 3. Never hand-edit a profile, qualification hash or validUntil.
++
++5. Director-only probe entrypoint, conditional on a later order supplying a reviewed native-cap and measurement adapter plus zero-incremental-charge subscription evidence:
++
++   `node plan/tools/qualify_codex_cli.mjs probe --root . --model gpt-6-luna --account codex-b --observation .tmp/codex-qualification/luna.json --max-incremental-cost-usd 0 --director-live-probe`
++
++   **With W370 alone this exits 2 before inference.** It is not an executable cap test for 0.147.0. Do not bypass that result, substitute guessed config names, or run a bare `codex exec` test. A future adapter order must implement the challenge/control probe specified in the schematic and record trustworthy cap exhaustion, usage, model/config/launcher identity, and complete-response control results. No live success is claimed here.
++
++6. Only after separately completed native and measurement qualification may a later reviewed tool generate a positive profile. Release/adoption and a real supervisor rehearsal remain separate actions. Do not reset a job, hand-run P01, fabricate a receipt, or infer production readiness from these offline tests.
++
++Next permitted action: director implementation dispatch for the bounded schematic. Immediate successful P01 activation is blocked on a verified native output control, full-request measurement, and the target checkout's pinned installation identity.
++
++Validation: in-memory Node assertions passed for the seven-file allowlist, five Acceptance commands (all `node --test`), unique file entries, required ending markers and operator-command placement. `git diff --check` passed; `git status --short` showed only the two authorized new markdown files. Implementation Acceptance tests are specified for the future implementation and were not run in this design-only order.
++
++Schematic SHA-256: `442f922d696d123b2507b9c8e00ddba25199fc99bfe88da19b74ecdb2f8ce976`.
++
++W370-SCHEMATIC-COMPLETE: yes
