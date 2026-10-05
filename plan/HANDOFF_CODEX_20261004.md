@@ -270,6 +270,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     genuine JPEG+WAV Gemini transport/qualification, followed by exact P wiring;
     unsupported media routes stay fail-closed until that evidence exists.
 
+27. UPDATE (2026-10-05): User reaffirmed reuse of approved S-path behavior and
+    attested the existing nineteen Gemini keys are free tier. Canonical local
+    loaders verified nineteen distinct keys and nineteen configured quota buckets
+    in both engine and channel, without exposing credentials or changing .env.
+    Configured buckets do not independently establish provider project membership.
+    Verbatim statements, hashes and counts: W375/gemini-pool-confirmation.json.
+    W379 architecture explicitly reuses S transport, admission, rotation, cooldowns
+    and approvals; new qualification is confined to combined JPEG+WAV/provenance.
+    W378 original session handle is absent; preserved draft's director-run readiness
+    and supervisor acceptance passed eighteen tests, zero failures. Remaining named
+    acceptance and integration are still required; no episode readiness claim.
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.

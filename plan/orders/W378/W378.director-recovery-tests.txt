@@ -1,0 +1,79 @@
+✔ multiple independent failures are all reported (765.584ms)
+✔ policy builder is shared with P00 and validates closed schema (3.7587ms)
+✔ unqualified optional providers do not block qualified discovery (255.369ms)
+✔ missing future outputs do not block (239.749ms)
+✔ unsupported mandatory media blocks before first model (0.3241ms)
+✔ conditional P05 observation is applicable only when required (222.9305ms)
+✔ stale retained bytes and qualifications fail (707.4648ms)
+✔ candidate overlay verifies its manifest without channel equality (252.7759ms)
+✔ disk planning never evicts (158.0147ms)
+✔ foreign owner and future eligibility defer without writes (223.7307ms)
+✔ diagnostics redact secret-shaped errors (151.7385ms)
+✔ CLI returns complete JSON and typed exit (229.8592ms)
+✔ P13 finalization ignores consumed media and render prerequisites (156.7246ms)
+✔ stale P12 reactivates media prerequisites (664.5936ms)
+✔ P00 inspects every future local prerequisite (633.0238ms)
+✔ unreadable frontier cannot skip prerequisites (601.6859ms)
+✔ P13 zero-projection disk inspection permits cleanup below render reserve (148.109ms)
+PASS G01 admission and pure dry-run
+PASS G02 lease acquisition, renewal, expiry, release and duplicate exclusion
+PASS G03 reservation collisions and failed admission do not consume capacity
+PASS G04 drain blocks claims and preserves pending work
+PASS G05 engine-not-ready handoff releases only the acquired owner
+PASS G06 scope and migration isolation
+PASS G07 permitted routes and unsupported-route refusal
+PASS G08 launcher literal argv and explicit shell false
+PASS G09 secret redaction in returned and persisted failures
+PASS G10 claim and lease precede P00; no exit-only completion
+PASS G11 quota marker creation, persistence, fallback and expiry
+PASS G12 recovery frontier, deferral and restart idempotency
+PASS G06b disk-observed artifact scope and sidecar provenance
+PASS G07b Opus route stays configured and independent of Codex quota
+PASS G11b quota fallback stays local, scoped and credential gated
+PASS G02b lost ownership prevents launch and state mutation
+PASS G04b drain arriving at the launch boundary stops admission
+PASS G08b undeclared script refuses before launch
+PASS G10b forged COMPLETE result cannot replace receipt and gate
+PASS base P supervisor refuses dispatch when independent prerequisites fail
+PASS G06c heartbeat provenance
+PASS G08c Windows launcher resolution
+PASS G06d spend-ledger scope
+PASS G02c repeated lease handoff
+PASS G02d forged lease release
+PASS G02e unknown owner liveness
+PASS G06e disk scope enforcement
+PASS G06f bounded author instruction
+PASS G06g input envelope identity
+PASS G06h telemetry hash binding
+PASS G03b peer capacity isolation
+PASS G02f heartbeat history integrity
+PASS G06i workflow heartbeat races
+PASS G10c intake publication, lexical claims and incomplete siblings
+PASS G10d hidden and incomplete intake are read-only until publication
+PASS G10e BOM input and canonical P startup transport
+PASS G10f malformed manifests retain evidence and cannot launch
+PASS G10g missing and semantically invalid manifests fail closed
+PASS G12b bounded validator repair
+PASS G12c producer repair ordering
+PASS G03c rejected validator releases creative capacity
+PASS G12d completed author repair
+PASS G12e stale producer resume
+PASS G10h empty producer cannot complete
+PASS G10i BOM output normalization
+PASS G12f workflow restart checkpoint
+PASS G03d atomic competing reservation claims
+PASS G12g eligibility expiration and unknown reset never broaden recovery
+PASS G12h persistent watcher delays
+PASS G10j typed package failures
+PASS G08d launch error identity
+PASS G11c quota interruption and transport classification
+test_p_supervisor: PASS (12 safety groups)
+✔ build\tools\test_p_supervisor.mjs (19968.6485ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19993.7347
