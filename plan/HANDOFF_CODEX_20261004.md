@@ -360,13 +360,34 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     `titanic-works` profile does not require P05 observation, so no W382 change
     is currently needed. EP001 has not entered a canary or release.
 
+35. UPDATE (2026-10-05, director): The preserved `.tmp/rehearsal/titanic-works`
+    copy now matches all fifty engine paths changed since e9dcbf1; source and
+    scratch SHA-256 values match for every path. Its fresh canary stopped before
+    P00 and produced no EP001 stage receipts. Readiness reports gate-baseline
+    drift (thirteen HARDCODED and five AUTO paths), an unqualified source
+    provider, missing Gemini actual-media qualification for independent P12
+    review, and UNKNOWN treatment checks. P01 was not reached. No manifest was
+    edited or re-pinned, no release started, and no provider call was made.
+    Astra ruled that a pre-release scratch canary may proceed after the
+    documented delegated reapproval path, provided the exact candidate is
+    committed and authentic critical/all-suite evidence (plus policy-required
+    stress evidence) is bound to that HEAD and its protected-file hashes. This
+    is a scratch stabilization reapproval, not release adoption. The repo has
+    no standalone evidence CLI; use the exported evidence helper only with
+    actual verifier output. Reapproval clears only gate drift and does not
+    satisfy any missing readiness qualification.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
-2. Patch `.tmp/rehearsal/titanic-works` with only the engine files changed since e9dcbf1, verify source hashes, and
-   preserve its existing rehearsal state. Run the canary through P07 and fix every P01-P06 blocker at its root without
-   clearing retry state or bypassing a gate. Then complete source-adjudicated Gemini qualification before any P12
-   canary that requires it, and continue the deeper run through P11 and P13. Use only repository-contained temporary paths.
+2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
+   existing rehearsal state. Commit the exact candidate and retained evidence, run the protected critical and all
+   suites (plus five stress rounds if required by release policy), and create authentic hash-bound evidence through
+   the exported protected-validation helper. Apply only the documented EP001 delegated `--reapprove-gates` command;
+   never edit the manifest directly or call this release adoption. Then rerun the canary through P07 and fix every
+   P01-P06 blocker at its root without clearing retry state or bypassing a gate. Complete source-adjudicated Gemini
+   qualification before any P12 canary that requires it, then continue through P11 and P13. Use only repository-contained
+   temporary paths.
 3. Run the fast local suite until clean. Then run exactly one rehearsal:
    `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
 4. Run the real release:
