@@ -1,0 +1,26 @@
+# W383 — channel-consumable provider qualification boundary
+Kind: architecture
+Worker: gpt-6-astra
+max_output_tokens: 3000
+final_response_reserve_tokens: 1100
+
+Decision only. Do not edit engine code, run tests/providers, read receipt contents, copy W287 receipts, or change a gate. Use the bounded factual packet below; no large-file traversal. Return strict compact JSON and an exact Luna implementation schematic with its own `Files:` and named `Acceptance:` blocks. If the constraints conflict, state the conflict and stop rather than weakening qualification.
+
+## Decision required
+
+Specify the smallest canonical boundary that lets P00/P04/P05 consume current provider qualification in the Titanic Works channel while preserving every W287 evidence check and the existing S-system live-preflight behavior. The channel must not depend on `plan/orders/W287/receipts`, and raw director receipts must not be copied into the channel. Preserve the fail-closed result when evidence is unavailable or stale. Do not remove providers, treat a test fixture as proof, or make `S08`'s weaker availability proof stand in for W287.
+
+## Bounded evidence packet from Luna's read-only audit
+
+- At baseline `e9dcbf185a7c642b06f644f3ece8eed27287d424`, S08's canonical runtime is `build/tools/preflight_media_sources.mjs`. Its `probeOne` path performs bounded per-provider auth/response-shape probes and capability-lease classification (`:230-256`, `:295-323`). It writes `build/media_preflight_pass.json` only on PASS, bound to episode, four-hour expiry, provider registry/contracts/docs hashes, essential IDs, live-probe rows, and dynamic coverage (`:324-366`). `build/tools/lib/media_preflight_freshness.mjs:8-54` validates that projection's freshness, hashes, coverage, and row shape. This is channel-local live availability/coverage evidence; it does not itself establish W287 qualification.
+- Current P calls `qualifyProviderRoutes` from `adaptS08ProviderPreflight` (`build/tools/lib/p_media_adapters.mjs:32-43`). It reads registry/contracts/docs plus `context.root/plan/orders/W287/receipts` (`:46-63`), requires a qualified zero-cost contract, current docs/query-limit source hashes, and a contract-bound live PASS receipt. `adaptS12ProviderFrontier` uses that result and marks absent/stale evidence `qualification-evidence-stale` (`:73-94`).
+- `build/tools/lib/provider_qualification_evidence.mjs:116-147` validates the W287 receipt's schema, provider/contract binding, transaction hashes, declared evidence paths, rights/technical proof, timestamp, and live PASS for non-fixture routes. W287's probe writer stores per-provider receipts under `plan/orders/W287/receipts` (`build/tools/provider_probe.mjs:387-398`). No receipt contents were inspected.
+- Scratch candidate `59d0050b4204eedd07b7975ff324ec44d5225103` is clean; the hardening `--critical` suite passed 40/40, but `--all` remains 314/326 with twelve named failures. The P00 canary has not passed. No validation evidence or gate reapproval exists.
+- The active EP001 user delegation grants protected engineering repair, protected validation, and protected gate-repin in its stated scope. Do not infer production readiness from that authority.
+
+## Required response
+
+Decide ownership, transport, storage, freshness/revocation, and hash-binding for the channel-consumable evidence. Reuse the S08 probe/cooldown/defer behavior where compatible, but retain all W287 qualification criteria. State how the design avoids director-only path reads and how the engine release/channel sync carries or derives only the minimum needed facts without publishing raw qualification receipts inside the adopted channel. Specify exact implementation files and acceptance tests. No implementation is authorized by this design order.
+
+No `.env` edits, secret output, provider/API/network calls, episode-state mutation, gate re-pin, release/adoption, media transmission, or inference spend.
+

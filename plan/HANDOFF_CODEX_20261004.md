@@ -386,12 +386,26 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     classifying each failure before any repair. No suite evidence was assembled,
     no stress run or gate reapproval occurred, and no release started.
 
+37. UPDATE (2026-10-05, director): The full-suite failure inventory is now
+    classified. Sol separates three safe fixture/input repairs, one local OpenCV
+    setup issue, portable-test-harness dependencies on director-only W280/W282/
+    audit/stale-state files, and SFX/W27 expectations affected by adaptive
+    channel contracts; every test remains in release coverage. W287 is the
+    production architecture blocker: Luna confirms S08 already emits a
+    channel-local live availability/coverage projection, but it is weaker than
+    W287 and cannot replace its contract-bound qualification. P currently reads
+    director-only W287 receipts directly, and no portable projection was found.
+    W383 requests Astra's bounded decision for the smallest channel-consumable
+    evidence boundary while preserving all W287 checks. No code, provider, gate,
+    qualification, canary, release, or episode state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Commit the exact candidate and retained evidence, run the protected critical and all
-   suites; fix every failure at its root and rerun until clean. Then run the five policy-required stress rounds and
+   existing rehearsal state. Resolve W383's W287 evidence boundary, repair every classified full-suite failure at its
+   root without removing coverage, then rerun the protected critical and all suites until clean. Then run the five
+   policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
    never edit the manifest directly or call this release adoption. Then rerun the canary through P07 and fix every
