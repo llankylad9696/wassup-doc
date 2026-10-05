@@ -339,11 +339,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     calls were made. W378's Files: block now includes the already Sol-approved
     `test_job_revision.mjs` path (schematic commit 0764fa1), and Luna's exact
     re-run is active. P12 remains unqualified and no episode run has started.
+33. UPDATE (2026-10-05, director): W378 merged as engine commit 5809aa2
+    (merge marker c8386a1) after its exact thirteen named tests and all global
+    guards passed. The repair remains fail-closed: P00 reports independent
+    prerequisites together, P13 treats consumed media prerequisites as not
+    applicable without inspecting them, and retry limits reset only with
+    confirmed changed engine identity. W378/W379/W380 are now integrated; the
+    prepared W381 P12 integration is under a narrow interface audit. EP001 has
+    not entered a canary or release, and P12 has no live qualification PASS.
 
 ## What is left, in order
-1. Finish W378's exact Luna re-run after schematic commit 0764fa1; merge only after acceptance and global guards pass.
-   W380 is merged. Check the prepared W381 P12 policy/schema/factory/gate schematic against the committed W380 packet
-   interface; if its exact contract remains valid, commit and dispatch it through Luna. Keep P12 fail-closed until
+1. W378, W379 and W380 are merged. Finish the narrow contract audit of the prepared W381 P12 policy/schema/factory/gate
+   schematic against those committed interfaces; if its exact contract remains valid, commit and dispatch it through Luna.
+   Keep P12 fail-closed until
    qualification evidence and packet binding validate. Only add W382 P05 changes if the frozen observation rubric
    requires them.
 2. Qualify the actual combined image-and-audio review path using a source-adjudicated benchmark and the user's existing
