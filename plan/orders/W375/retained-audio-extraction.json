@@ -1,0 +1,30 @@
+{
+  "source": ".tmp\\audit\\titanic-works\\production\\jobs\\titanic-works-v1\\revisions\\r1\\narration.mp3",
+  "sourceSha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+  "sampleRate": 44100,
+  "channels": 1,
+  "startSample": 10980,
+  "endSampleExclusive": 196510,
+  "output": ".tmp/gemini-actual-media-benchmark/retained-sentence.wav",
+  "outputSha256": "61f091957f41cf5301aad6659653568a642021e12a79c6ca3e94b38de23dd12d",
+  "command": {
+    "executable": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\node_modules\\ffmpeg-static\\ffmpeg.exe",
+    "args": [
+      "-nostdin",
+      "-n",
+      "-i",
+      ".tmp\\audit\\titanic-works\\production\\jobs\\titanic-works-v1\\revisions\\r1\\narration.mp3",
+      "-map",
+      "0:a:0",
+      "-af",
+      "atrim=start_sample=10980:end_sample=196510,asetpts=PTS-STARTPTS",
+      "-c:a",
+      "pcm_s16le",
+      ".tmp/gemini-actual-media-benchmark/retained-sentence.wav"
+    ]
+  },
+  "expectedSpokenText": "Today, a pale bathtub ring climbs the rock behind it.",
+  "transcriptRef": ".tmp\\audit\\titanic-works\\videos\\EP001\\build\\transcript\\audio.json",
+  "transcriptSha256": "71b28bb7574ac3eb56998c4a128fe52327d6aa668c61fad21ffbec76ce9c9853",
+  "note": "Lossless PCM encoding of decoded source interval; no resampling, synthesized speech or provider call."
+}
