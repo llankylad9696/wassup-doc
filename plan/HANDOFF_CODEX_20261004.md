@@ -399,13 +399,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     evidence boundary while preserving all W287 checks. No code, provider, gate,
     qualification, canary, release, or episode state changed.
 
+
+38. UPDATE (2026-10-05, director): Astra completed W383. Its design makes the existing full W287 validator the sole authority for provider qualification and exports only a minimal, hash-bound attestation through the release/adoption path; raw receipts and evidence stay director-side. P must validate that attestation independently from S08's channel-local live availability record, preserving both fail-closed checks. Qualification age is bounded to four hours from original observation, export cannot renew it, and revocation/generation rollback fail closed. The exact files, acceptance criteria, and stop condition are recorded in `plan/orders/W383/W383.astra-report.md`. No implementation, provider, gate, canary, or release state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Resolve W383's W287 evidence boundary, repair every classified full-suite failure at its
-   root without removing coverage, then rerun the protected critical and all suites until clean. Then run the five
-   policy-required stress rounds and
+   existing rehearsal state. Implement W383's attestation boundary from its exact Luna order, then repair every classified
+   full-suite failure at its root without removing coverage. Rerun the protected critical and all suites until clean; then
+   run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
    never edit the manifest directly or call this release adoption. Then rerun the canary through P07 and fix every
