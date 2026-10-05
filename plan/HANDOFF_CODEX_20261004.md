@@ -64,6 +64,24 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Its report may contain a director probe command; run it on the main checkout. Then patch the scratch copy the
     same way and rerun the canary.
 
+11. UPDATE (2026-10-05, Opus paused at 99% quota). W370 Astra design was STILL RUNNING when Opus stopped
+    (background chain from the Claude session; log plan/orders/W370/W370.log, worktree .worktrees/W370).
+    The chain, if it survives, copies the schematic to plan/orders/W270/SCHEMATICS/W370.astra.md, saves
+    W370.design.md, commits, then runs `lane_build W370 codex`. Codex: FIRST check state:
+    - `ls plan/orders/W370/` and `git log --oneline -5`.
+    - If W370.design.md and a MERGED marker exist: go to step A.
+    - If the design exists but lane_build did not run or BLOCKED: run `bash plan/tools/lane_build.sh W370 codex`
+      (copy W370.report.md to W370.design.md first if not done). Fix superseded-rule tests directly if it blocks.
+    - If no design exists (chain died): re-run the Astra step yourself (you are Codex; Astra/Sol in-session is fine):
+      read plan/orders/W370/W370-ORDER.md and do the design, write the exact schematic to
+      plan/orders/W270/SCHEMATICS/W370.astra.md, commit, then `lane_build W370 codex`.
+    Step A: run any director probe/qualify command named in W370.design.md on the MAIN checkout (keys live there;
+    zero-cost only). Commit its evidence. Then patch the scratch copy:
+    `for f in $(git diff --name-only e9dcbf1 HEAD -- build engine package.json production); do cp --parents "$f" .tmp/rehearsal/titanic-works/; done`
+    and rerun the scratch canary (What is left, step 2). Iterate until P01-P06 pass, then P11, then P13.
+    Then steps 3-5 (suite, release with --rehearse, real run). Do not weaken the output-budget admission gate:
+    an unqualified CLI must stay refused; the fix is evidence, not a bypass.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
