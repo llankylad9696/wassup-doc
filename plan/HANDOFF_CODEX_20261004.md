@@ -318,6 +318,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     rerun the lane; do not bypass scope enforcement. W380's exact Luna build
     lane is active from order commit 75ad10c. No live media qualification,
     scratch canary, release or EP001 production run has occurred.
+31. UPDATE (2026-10-05, director): A secret-safe BluesMinds catalog check
+    returned HTTP 200 and thirteen available model IDs. Relevant candidates are
+    `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` and
+    `meta/llama-3.2-11b-vision-instruct`. The documented `/v1beta/models` response
+    exposed IDs but no modality, context or pricing fields. NVIDIA documents the
+    Nemotron model for image, audio, video and text; Meta documents Llama 3.2
+    11B for image reasoning. Thus these are potential multimodal and frame-review
+    candidates, not qualified routes. The existing review gateway requires its
+    twenty-case adjudicated benchmark and route checks; no inference or credit
+    spend was made, and BluesMinds remains UNQUALIFIED.
+    Sources: https://doc.bluesminds.com/docs/models,
+    https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning/modelcard,
+    https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/.
 
 ## What is left, in order
 1. Resolve W378's schematic allowlist mismatch using the already recorded Sol decision, then rerun the exact Luna lane.
