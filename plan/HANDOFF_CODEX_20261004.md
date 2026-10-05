@@ -128,6 +128,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     environment. Next: fresh W371 worktree dependency preparation, then
     lane_build W371 codex. Admission code and episode state remain unchanged.
 
+16. UPDATE (2026-10-05): Real W371 dependency preparation stopped before copying:
+    ERR_PACKAGE_PATH_NOT_EXPORTED for installed maplibre-gl 6.11.1, whose runtime
+    export is import-only. W372's CommonJS-only resolver was too narrow. Astra
+    specified W373: use Node's native import resolver on source and target,
+    retaining all seven modules, containment and link refusals, with three ESM
+    regression cases. Dispatch W373 through lane.sh, verify/integrate, then one
+    evidence-driven real dependency check before W371 lane_build. Fresh W371
+    worktree is at f370c59 and contains no admission edits. P01 remains blocked.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
