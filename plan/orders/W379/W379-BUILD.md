@@ -47,3 +47,8 @@ Acceptance (TEMP/TMP/TMPDIR all absolute repo `.tmp/test-runtime`):
 `node --test build/tools/test_gemini_actual_media_observer.mjs build/tools/test_gemini_actual_media_qualification.mjs build/tools/test_gemini_admission.mjs build/tools/test_gemini_routing.mjs build/tools/test_gemini_flash_temporal.mjs build/tools/test_gemini_qualification.mjs`
 
 All named behaviors in schematic required. Run applicable engine guards under repository instructions. Do not run `--live`; director owns a later bounded qualification after approved inputs. No .env/credential edits, new providers, release adoption, protected repins or receipts claiming real observation. Final compact JSON: changed paths, exact tests, unresolved qualification inputs, model/effort/usage actual or unavailable.
+
+## Sol 6.1 exact correction, 2026-10-05
+In `build/tools/lib/gemini_actual_media_observer.mjs` line 98, replace the undefined `GEMINI_ACTUAL_MEDIA_ADAPTER` reference with the already exported `GEMINI_ACTUAL_MEDIA_ADAPTER_ID`. No other edits are authorized by this correction. Rationale: line 10 exports the `_ID` identifier; neighboring uses and the routing value use that same identifier. Keep exact task-config equality.
+
+Acceptance for this correction: rerun the original complete W379 `node --test build/tools/test_gemini_actual_media_observer.mjs build/tools/test_gemini_actual_media_qualification.mjs build/tools/test_gemini_admission.mjs build/tools/test_gemini_routing.mjs build/tools/test_gemini_flash_temporal.mjs build/tools/test_gemini_qualification.mjs`, then `node build/tools/test_architecture_regressions.mjs` and `node build/tools/check_undefined_identifiers.mjs`.
