@@ -35,7 +35,8 @@
             "accounts": {"const": ["codex-a", "codex-b"]},
             "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 900000},
             "agentSpaceEnabled": {"type": "boolean"},
-            "onExhausted": {"const": "PAUSE_CHECKPOINT"}
+            "onExhausted": {"const": "PAUSE_CHECKPOINT"},
+            "outputAdmissionClass": {"enum": ["native-reservation-v1", "bounded-response-v1"]}
           }
         },
         "taskSpecs": {"type": "object", "additionalProperties": {"type": "object"}},
