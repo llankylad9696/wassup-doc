@@ -244,6 +244,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     BluesMinds can be qualified within existing ceilings, then used only where
     modality, identity, quality and rate-limit evidence satisfy current gates.
 
+25. UPDATE (2026-10-05): W375E completed its ten-boundary Gemini inventory.
+    Existing S15 image/temporal adapters are present, but P05/P12 do not call
+    them; no qualified raw-audio observation or full-duration final-watch-through
+    adapter was established. Prior saved Live frame qualification is specific
+    to its older model/contract and cannot qualify JPEG+WAV P12. The inventory's
+    zero-paid/BluesMinds statements predate and are superseded by update 24.
+    Fresh read-only official Gemini catalog succeeded and is saved as
+    W375/gemini-models.json; it lists existing generateContent/countTokens routes
+    and their limits, but is not successful media-call or billing proof.
+    W377 watcher build is running. W378 aggregate-readiness design is being
+    tightened for remaining-stage applicability and fixture compatibility.
+    Astra is also specifying a bounded BluesMinds qualification operation using
+    the newly authorized prepaid balance; no inference charges have occurred.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
