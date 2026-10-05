@@ -1,21 +1,20 @@
 auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
-[0] node --test build/tools/test_p_readiness.mjs :: ℹ pass 17 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 11736.8032 
-[0] node --test build/tools/test_p_supervisor.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 42269.2725 
-[0] node --test build/tools/test_p_policy_admission_class.mjs :: ℹ pass 4 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 751.5565 
-[0] node --test build/tools/test_p00_capability_snapshot.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 109.2508 
-[0] node --test build/tools/test_p_luna_routes.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 751.8241 
-[0] node --test build/tools/test_autopilot_drain.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1159.7411 
-[0] node --test build/tools/test_explicit_episode_reservation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1098.2456 
-[0] node --test build/tools/test_lease_pid_reuse.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1096.3061 
-[0] node --test build/tools/test_job_revision.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 28837.9996 
-[0] node --test build/tools/test_resume_anytime.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5452.3594 
-[0] node --test build/tools/test_stage_input_fingerprint.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 25860.2393 
-[0] node --test build/tools/test_supervisor_state_reference.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1043.8984 
-[0] node --test engine/tests/test_s15_rate_limit_resume.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3117.8658 
+[0] node --test build/tools/test_p_readiness.mjs :: ℹ pass 17 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 10122.6685 
+[0] node --test build/tools/test_p_supervisor.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 25451.335 
+[0] node --test build/tools/test_p_policy_admission_class.mjs :: ℹ pass 4 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 385.4716 
+[0] node --test build/tools/test_p00_capability_snapshot.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 90.9452 
+[0] node --test build/tools/test_p_luna_routes.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 491.1617 
+[0] node --test build/tools/test_autopilot_drain.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 665.702 
+[0] node --test build/tools/test_explicit_episode_reservation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 527.2537 
+[0] node --test build/tools/test_lease_pid_reuse.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 437.9863 
+[0] node --test build/tools/test_job_revision.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 22110.1846 
+[0] node --test build/tools/test_resume_anytime.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3664.2214 
+[0] node --test build/tools/test_stage_input_fingerprint.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 16092.3106 
+[0] node --test build/tools/test_supervisor_state_reference.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 438.0918 
+[0] node --test engine/tests/test_s15_rate_limit_resume.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 927.3256 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (129 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
 [0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
-[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1075 engine source files checked undefined-identifier scan: PASS 
-[SCOPE] build/tools/test_job_revision.mjs is not on the schematic Files: allowlist; revert it
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1080 engine source files checked undefined-identifier scan: PASS 
