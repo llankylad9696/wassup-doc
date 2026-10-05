@@ -144,6 +144,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     lane_build W371 codex, using the exact Astra option-A schematic already
     committed. No production admission code or episode state changed yet.
 
+18. UPDATE (2026-10-05): W371 MERGED as 2cd79c8 (marker commit 36d3f43).
+    User-approved option A is implemented under the exact Astra schematic.
+    All twelve acceptance commands and five global checks passed in
+    plan/orders/W371/W371.verify1.txt: fifty tests passed, two existing
+    environment-dependent native/qualification skips, no failures. The native
+    reservation catalogue remains empty and its gate remains unchanged; the
+    separate bounded-response class validates schema, byte ceilings, completion
+    signals, single-use preparation, admission evidence and receipt/journal
+    bindings. The shared client's missing-timeout case was fixed at its source.
+    An initial worker misread lane routing; the director/receiving-worker roles
+    were clarified without changing the design, and partial code was preserved.
+    NEXT: copy changed engine files since e9dcbf1 into the existing scratch copy,
+    reconcile its live ownership/identity, then canary to P07. No scratch rerun,
+    release or real episode dispatch has occurred in this takeover yet.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
