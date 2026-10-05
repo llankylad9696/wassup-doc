@@ -56,6 +56,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      the scratch copy, and rerun the canary (step 2 below) until P01-P06 pass. Then the suite, one release, then the
      real run.
 
+10. UPDATE 09:00 (2026-10-05): W369 MERGED (Codex Luna admission services). The scratch copy was patched with the 14
+    files changed since release 28e1a2b3 (`git diff --name-only <release commit> HEAD -- build engine package.json production`).
+    P00 passes. P01 now fails "output-budget-rejected:unqualified", because
+    codex_admission_catalogue.mjs has QUALIFIED_CODEX_CLI_PROFILES = []. RUNNING: W370 (Astra on Codex). It designs the
+    qualification of the installed Codex CLI output reservation (or a fail-closed alternative); then lane_build W370.
+    Its report may contain a director probe command; run it on the main checkout. Then patch the scratch copy the
+    same way and rerun the canary.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
