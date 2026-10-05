@@ -305,38 +305,41 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     These are reusable inputs, not a new combined-media qualification PASS.
     W380/W381 are being scoped for complete media packet and atomic P12 wiring;
     optional P05 adaptation remains conditional on the frozen observation rubric.
+30. UPDATE (2026-10-05, director): W379 merged as engine commit e4c220d
+    (merge marker cc362cd). The six named Gemini observer/qualification,
+    admission, routing, temporal and regression suites pass, as do the engine
+    architecture regression and undefined-identifier scan. Runtime credentials
+    are now read from the normal process environment over file-backed values;
+    no .env file was changed and no live qualification call was made. W378's
+    thirteen exact acceptance commands pass in the director environment, but
+    lane verification correctly refuses merge because its schematic Files:
+    block omits test_job_revision.mjs even though the later Sol-approved exact
+    repair names that test. Align the allowlist with that existing decision and
+    rerun the lane; do not bypass scope enforcement. W380's exact Luna build
+    lane is active from order commit 75ad10c. No live media qualification,
+    scratch canary, release or EP001 production run has occurred.
+
 ## What is left, in order
-1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
-   directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
-2. Iterate P01-P06 on the scratch copy (fast loop, no release needed), patching main and the scratch copy together:
-   `cd .tmp/rehearsal/titanic-works; rm -f build/runtime/pipeline/stage_retries.json; rm -rf build/runtime/pipeline/EP001;
-   PRODUCTION_AGENT=agent npm.cmd run autopilot -- --canary --stop-before P07 > ../../canaryN.txt 2>&1`
-   - Read the reason with `grep -oE '"reason":"[^"]{0,400}' ../../canaryN.txt`.
-   - Hidden stack: temporarily log `error.stack` at the top of writePreRunStageResult in the scratch copy's
-     build/tools/lib/p_pre_run_result.mjs (write with node, not sed), then `git checkout --` it.
-   - `COMPLETED_STALE` details: call resolvePipelineBoundary (lib/p_pipeline_supervisor.mjs) and print
-     recovery.states.
-   - Then go deeper: `--stop-before P11`, then P13. P07-P09 use Astra/Sol via Codex (W363); P04-P06 use the 7
-     qualified providers.
-3. Fast local suite (about 4 min; must be clean before any release):
-   ```
-   rm -rf .tmp/full; mkdir -p .tmp/full; { ls build/tools/test_*.mjs; find engine/tests -name '*.mjs' -not -path '*/legacy/*' \( -name 'test_*' -o -name '*.test.mjs' \); } > .tmp/full/list.txt
-   xargs -P 10 -I{} bash -c 'f="{}"; o=".tmp/full/$(echo "$f" | tr "/" "_").txt"; timeout 300 node --test "$f" > "$o" 2>&1 || echo "FAIL $f" >> .tmp/full/fails.txt' < .tmp/full/list.txt; cat .tmp/full/fails.txt
-   ```
-4. One release: `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`
-   (about 45 min; logs .tmp/ship_w358.log, .tmp/preship.log, .tmp/rehearsal/titanic-works.report.txt).
-5. Real run: `bash plan/tools/ship_release.sh titanic-works EP001` (adopt, pin, restart the autopilot). P00 should clear
-   `repair-required`. If it stays parked, remove only the EP001/P00 entry in the channel's
-   build/runtime/pipeline/stage_retries.json. Monitor with `plan/tools/watch_job.sh`.
-6. Watch-outs:
-   - If any treatment renderer or qualification input changes, qualification goes stale. Rerun `plan/tools/qualify_treatments.sh`
-     on a clean tree, then commit build/qualification AND build/config/treatment_registry.json. Then refresh the
-     channel profile projection with `node plan/tools/refresh_profile_projection.mjs ../channels/titanic-works` and commit it in the
-     channel.
-   - Never publish qualification inside the adopted channel.
-   - build/config/channel_profiles.json is ENGINE-owned: a release sync overwrites the channel copy. Refresh the
-     projection in the engine repo (`node plan/tools/refresh_profile_projection.mjs .`), commit it, then release.
-     Done for the current qualification in 67f43e2 (00:40). The next release carries it.
+1. Resolve W378's schematic allowlist mismatch using the already recorded Sol decision, then rerun the exact Luna lane.
+   Merge only after its acceptance and global guards pass. W380 is independently active; merge it only on its exact
+   acceptance. Once W380's packet interface is fixed, finalize the already designed W381 P12 policy/schema/factory/gate
+   lane through Luna. Keep P12 fail-closed until qualification evidence and packet binding validate. Only add W382 P05
+   changes if the frozen observation rubric requires them.
+2. Qualify the actual combined image-and-audio review path using a source-adjudicated benchmark and the user's existing
+   free-tier Gemini key pool. Keep missing/invalid qualification fail-closed. Use BluesMinds only if its live model and
+   review route pass the existing gateway qualification; spend only from its already funded balance. Never top up
+   Agent.Space or spend on routes without credit.
+3. Patch `.tmp/rehearsal/titanic-works` with the engine files changed since e9dcbf1 and verify source hashes. Run the
+   canary through P07, fix each P01-P06 blocker at its root without clearing retry state or bypassing a gate, then run
+   deeper through P11 and P13. Preserve the existing scratch evidence and use only repository-contained temporary paths.
+4. Run the fast local suite until clean. Then run exactly one rehearsal:
+   `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
+5. Run the real release:
+   `bash plan/tools/ship_release.sh titanic-works EP001`, and monitor it with `plan/tools/watch_job.sh` until Video 1 is
+   finished. Do not treat a parked/retry state as permission to edit retry markers or skip a readiness gate.
+6. If treatment qualification inputs change, rerun `plan/tools/qualify_treatments.sh`; then refresh the engine-owned
+   profile projection with `node plan/tools/refresh_profile_projection.mjs .`. Commit the qualification and projection
+   in their owning locations before the release. Never publish qualification inside the adopted channel.
 
 ## Lane tooling
 - Astra on Codex (Agent.Space is empty):
@@ -348,17 +351,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
   lane_build enforces scope, the guards and the undefined-identifier scan. It gives up after 2 fix rounds, and it
   overwrites plan/orders/<ID>/<ID>.report.md (copy Astra's report first).
-- Luna's sandbox: no provider keys, and `node --test` hits spawn EPERM. Run live probes and renders on the main checkout.
+- Luna's sandbox has no provider keys, and child-process tests may hit spawn EPERM; director-run the exact acceptance in
+  the managed worktree. Run live probes and renders only from the authorized main checkout.
 - Luna gets EXACT instructions only (user rule): every file listed, the exact change, tests named. Luna never decides
   design and never rewrites test identities.
 
 ## Hard rules
-- Zero paid spend; never top up Agent.Space. Never edit `.env` without asking. Never print secrets.
-- Never weaken gates. Never remove providers (17 unqualified providers: backlog W361). Numbers as words in narration.
+- Never spend on keys without credit; use only the user's already-funded BluesMinds balance when its route is qualified.
+  Never top up Agent.Space. Never edit `.env` without asking and never print secrets.
+- Never weaken a gate or remove providers. Spell numbers as words in narration.
 - Every HyperFrames render uses `--gpu`. No blind render retries.
-- No local media library. Never `git checkout` in the main checkout. No junctions in deletable dirs.
-- Production models: Opus 5.5 + Luna. P07-P09 may use Opus, Astra or Sol. Transport for Luna, Astra and Sol is the
-  Codex A/B accounts (from Claude) or the Codex session itself (from Codex).
+- Never run `git checkout` in the main checkout. Never delete outside the repository without first showing the user the
+  exact path list. Keep temporary files inside the repository.
+- Luna implements only exact schematics/orders. Sol handles moderate bounded decisions. Astra is reserved for difficult
+  architecture decisions. P07-P09 may use Opus, Astra or Sol as equal options.
 
 ## Hardening after EP001 (user request)
 - A readiness gate that lists all prerequisite failures at once.
