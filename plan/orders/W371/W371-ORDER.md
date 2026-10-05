@@ -26,8 +26,14 @@ Preserve the native-reservation path and all unrelated gates. Fail closed on
 missing, invalid, stale, unsupported or mismatched evidence. Port proven existing
 S-system behavior where it applies. No fabricated measurement or qualification.
 
-Luna implements only through bash plan/tools/lane_build.sh W371 codex after the
-schematic is complete and committed. The director performs acceptance and live
+The DIRECTOR invokes bash plan/tools/lane_build.sh W371 codex after the
+schematic is complete and committed. The receiving Luna worker is ALREADY inside
+that authorized lane. It implements the schematic directly in its assigned
+worktree. NEVER run lane_build, lane.sh, lane_retry, or another agent from inside
+the worker. This clarifies the schematic's routing paragraph; it does not change
+any implementation decision. Read the effective packet identity through its
+reader and print only the identity comparison, not archived packet history.
+The director performs acceptance and live
 zero-cost checks. No production or provider calls from the design/implementation
 worker. Only the director may patch and execute the existing EP001 scratch canary
 after integration. Production progression and release follow the user's ordered
