@@ -3,54 +3,291 @@
   "$id": "PipelinePolicyV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "pipelineId", "gateMode", "reasoningEffort", "paidApiBudgetUsd", "allowedDecisionModels", "maxStageConcurrency", "maxProviderConcurrency", "maxTransportAttempts", "maxWideningRounds", "maxEditorialRepairs", "maxRenderAttempts", "wordAlignmentOnly", "retainFinalVideo"],
+  "required": [
+    "schemaVersion",
+    "pipelineId",
+    "gateMode",
+    "reasoningEffort",
+    "paidApiBudgetUsd",
+    "allowedDecisionModels",
+    "maxStageConcurrency",
+    "maxProviderConcurrency",
+    "maxTransportAttempts",
+    "maxWideningRounds",
+    "maxEditorialRepairs",
+    "maxRenderAttempts",
+    "wordAlignmentOnly",
+    "retainFinalVideo"
+  ],
   "properties": {
-    "schemaVersion": {"const": "PipelinePolicyV1"},
-    "pipelineId": {"const": "p00-p13-v1"},
-    "gateMode": {"const": "enforce"},
-    "reasoningEffort": {"enum": ["medium", "high"]},
-    "paidApiBudgetUsd": {"const": 0},
-    "allowedDecisionModels": {"const": ["claude-opus-5-5", "gpt-6-luna"]},
-    "maxStageConcurrency": {"const": 1},
-    "maxProviderConcurrency": {"const": 1},
-    "maxTransportAttempts": {"const": 3},
-    "maxWideningRounds": {"const": 2},
-    "maxEditorialRepairs": {"const": 2},
-    "maxRenderAttempts": {"const": 2},
-    "wordAlignmentOnly": {"const": true},
-    "retainFinalVideo": {"const": true},
+    "schemaVersion": {
+      "const": "PipelinePolicyV1"
+    },
+    "pipelineId": {
+      "const": "p00-p13-v1"
+    },
+    "gateMode": {
+      "const": "enforce"
+    },
+    "reasoningEffort": {
+      "enum": [
+        "medium",
+        "high"
+      ]
+    },
+    "paidApiBudgetUsd": {
+      "const": 0
+    },
+    "allowedDecisionModels": {
+      "const": [
+        "claude-opus-5-5",
+        "gpt-6-luna"
+      ]
+    },
+    "maxStageConcurrency": {
+      "const": 1
+    },
+    "maxProviderConcurrency": {
+      "const": 1
+    },
+    "maxTransportAttempts": {
+      "const": 3
+    },
+    "maxWideningRounds": {
+      "const": 2
+    },
+    "maxEditorialRepairs": {
+      "const": 2
+    },
+    "maxRenderAttempts": {
+      "const": 2
+    },
+    "wordAlignmentOnly": {
+      "const": true
+    },
+    "retainFinalVideo": {
+      "const": true
+    },
     "productionLunaTransport": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["group", "taskSpecs", "policyHash"],
+      "required": [
+        "group",
+        "taskSpecs",
+        "policyHash"
+      ],
       "properties": {
         "group": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "tasks", "transport", "accounts", "timeoutMs", "agentSpaceEnabled", "onExhausted"],
+          "required": [
+            "id",
+            "tasks",
+            "transport",
+            "accounts",
+            "timeoutMs",
+            "agentSpaceEnabled",
+            "onExhausted"
+          ],
           "properties": {
-            "id": {"const": "p-luna-subscription-v1"},
-            "tasks": {"const": ["p01-context-extract", "p05-relevance", "p07-independent-review", "p09-independent-review", "p12-independent-review"]},
-            "transport": {"const": "operator-host"},
-            "accounts": {"const": ["codex-a", "codex-b"]},
-            "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 900000},
-            "agentSpaceEnabled": {"type": "boolean"},
-            "onExhausted": {"const": "PAUSE_CHECKPOINT"},
-            "outputAdmissionClass": {"enum": ["native-reservation-v1", "bounded-response-v1"]}
+            "id": {
+              "const": "p-luna-subscription-v1"
+            },
+            "tasks": {
+              "const": [
+                "p01-context-extract",
+                "p05-relevance",
+                "p07-independent-review",
+                "p09-independent-review",
+                "p12-independent-review"
+              ]
+            },
+            "transport": {
+              "const": "operator-host"
+            },
+            "accounts": {
+              "const": [
+                "codex-a",
+                "codex-b"
+              ]
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 900000
+            },
+            "agentSpaceEnabled": {
+              "type": "boolean"
+            },
+            "onExhausted": {
+              "const": "PAUSE_CHECKPOINT"
+            },
+            "outputAdmissionClass": {
+              "enum": [
+                "native-reservation-v1",
+                "bounded-response-v1"
+              ]
+            }
           }
         },
-        "taskSpecs": {"type": "object", "additionalProperties": {"type": "object"}},
-        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+        "taskSpecs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "policyHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
       }
     },
     "editorialModelOptions": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["group", "taskSpecs", "policyHash"],
+      "required": [
+        "group",
+        "taskSpecs",
+        "policyHash"
+      ],
       "properties": {
-        "group": {"type": "object", "required": ["id", "tasks", "models", "reasoningEffort", "transport", "timeoutMs", "agentSpaceEnabled", "onExhausted"]},
-        "taskSpecs": {"type": "object", "additionalProperties": {"type": "object"}},
-        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+        "group": {
+          "type": "object",
+          "required": [
+            "id",
+            "tasks",
+            "models",
+            "reasoningEffort",
+            "transport",
+            "timeoutMs",
+            "agentSpaceEnabled",
+            "onExhausted"
+          ]
+        },
+        "taskSpecs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "policyHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "actualMediaReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "taskSpec",
+        "policyHash"
+      ],
+      "properties": {
+        "group": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schemaVersion",
+            "id",
+            "task",
+            "provider",
+            "model",
+            "transport",
+            "adapterId",
+            "mayAccept",
+            "scopes",
+            "qualificationPath",
+            "spendAuthorityPath"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            },
+            "id": {
+              "const": "p12-gemini-actual-media-v1"
+            },
+            "task": {
+              "const": "gemini-actual-media-observer"
+            },
+            "provider": {
+              "const": "gemini"
+            },
+            "model": {
+              "const": "gemini-3-flash-preview"
+            },
+            "transport": {
+              "const": "generateContent"
+            },
+            "adapterId": {
+              "const": "gemini-generate-content-image-audio-v1"
+            },
+            "mayAccept": {
+              "const": false
+            },
+            "scopes": {
+              "const": [
+                "P12_CHAPTERS",
+                "P12_FINAL"
+              ]
+            },
+            "qualificationPath": {
+              "const": "build/qualification/gemini_actual_media_v1.json"
+            },
+            "spendAuthorityPath": {
+              "const": "build/config/standing_user_authorizations.json"
+            }
+          }
+        },
+        "taskSpec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "model",
+            "requiresVision",
+            "requiresAudio",
+            "maxTokens",
+            "mayAccept",
+            "allowModelFallback",
+            "fallbackModels",
+            "adapterContractVersion"
+          ],
+          "properties": {
+            "provider": {
+              "const": "gemini"
+            },
+            "model": {
+              "const": "gemini-3-flash-preview"
+            },
+            "requiresVision": {
+              "const": true
+            },
+            "requiresAudio": {
+              "const": true
+            },
+            "maxTokens": {
+              "const": 8192
+            },
+            "mayAccept": {
+              "const": false
+            },
+            "allowModelFallback": {
+              "const": false
+            },
+            "fallbackModels": {
+              "const": []
+            },
+            "adapterContractVersion": {
+              "const": "gemini-generate-content-image-audio-v1"
+            }
+          }
+        },
+        "policyHash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
       }
     }
   }

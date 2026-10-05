@@ -170,65 +170,126 @@
     "modelCalls": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "taskName",
-          "logicalUnitId",
-          "executionHash",
-          "provider",
-          "model",
-          "transport",
-          "accountId",
-          "sessionId",
-          "requestId",
-          "responseId",
-          "policyHash"
-        ],
-        "properties": {
-          "taskName": {
-            "type": "string"
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taskName",
+              "logicalUnitId",
+              "executionHash",
+              "provider",
+              "model",
+              "transport",
+              "accountId",
+              "sessionId",
+              "requestId",
+              "responseId",
+              "policyHash"
+            ],
+            "properties": {
+              "taskName": {
+                "type": "string"
+              },
+              "logicalUnitId": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "executionHash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "transport": {
+                "type": "string"
+              },
+              "accountId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "responseId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "policyHash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            }
           },
-          "logicalUnitId": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
-          },
-          "executionHash": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "transport": {
-            "type": "string"
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "requestId": {
-            "type": "string"
-          },
-          "responseId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "policyHash": {
-            "type": "string",
-            "pattern": "^sha256:[0-9a-f]{64}$"
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taskName",
+              "logicalUnitId",
+              "executionHash",
+              "provider",
+              "model",
+              "transport",
+              "accountId",
+              "sessionId",
+              "requestId",
+              "responseId",
+              "policyHash"
+            ],
+            "properties": {
+              "taskName": {
+                "const": "gemini-actual-media-observer"
+              },
+              "logicalUnitId": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "executionHash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "provider": {
+                "const": "gemini"
+              },
+              "model": {
+                "const": "gemini-3-flash-preview"
+              },
+              "transport": {
+                "const": "generateContent"
+              },
+              "accountId": {
+                "type": "null"
+              },
+              "sessionId": {
+                "type": "null"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "responseId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "policyHash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            }
           }
-        }
+        ]
       }
     }
   }

@@ -20,6 +20,7 @@ import {finalWatchthroughSheetPath} from "./final_watchthrough.mjs";
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
+import {validatePActualMediaReviewRecord} from "./p_actual_media_review.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -63,12 +64,14 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
   const actualIds = review.findings.map(row => row.itemId);
   const observedHashes = mediaManifest.items.map(item => item.sha256.startsWith("sha256:") ? item.sha256 : `sha256:${item.sha256}`);
   if (review.episodeId !== context.episode || review.runId !== context.runId || review.scope !== scope || review.verdict !== "PASS" ||
-      review.producerIdentity?.sessionId === review.reviewerIdentity?.sessionId || review.producerIdentity?.requestId === review.reviewerIdentity?.requestId ||
+      (review.producerIdentity?.sessionId!=null&&review.reviewerIdentity?.sessionId!=null&&review.producerIdentity?.sessionId===review.reviewerIdentity?.sessionId) || review.producerIdentity?.requestId === review.reviewerIdentity?.requestId ||
       (producerIdentity && (review.producerIdentity?.sessionId !== producerIdentity.sessionId || review.producerIdentity?.requestId !== producerIdentity.requestId)) ||
       JSON.stringify([...new Set(actualIds)].sort()) !== JSON.stringify([...expectedIds].sort()) || actualIds.length !== expectedIds.length ||
       JSON.stringify([...review.observedMediaHashes].sort()) !== JSON.stringify(observedHashes.sort())) {
     throw Object.assign(new Error(`P12 ${scope} independent QA did not pass complete current coverage`), {code: "QA_BLOCK"});
   }
+  const branchCheck=validatePActualMediaReviewRecord({context,review,scope,items:mediaManifest.items,producerIdentity:producerIdentity||review.producerIdentity});
+  if(!branchCheck.ok)throw Object.assign(new Error(`P12 ${scope} review evidence is invalid: ${branchCheck.errors.join("; ")}`),{code:"QA_BLOCK"});
   return review;
 }
 
@@ -473,6 +476,11 @@ export function createP12ProductionServices({context} = {}) {
     auditChapters: auditP12Chapters,
     reviewMedia: p12ReviewItems,
     review: async ({scope, mediaManifest, episodeId, runId, producerIdentity} = {}) => {
+      if(context.policy?.actualMediaReview){
+        const transport=context.services?.p12ActualMediaReviewTransport;if(typeof transport!=="function")throw Object.assign(new Error("P12 Gemini actual-media observer is unavailable; no native fallback is permitted"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED"});
+        const packets=mediaManifest?.items;if(!Array.isArray(packets)||!packets.length)throw Object.assign(new Error("P12 Gemini review requires current media packets"),{code:"MISSING_FIELD"});
+        return transport({episodeId,runId,scope,packets,producerIdentity,root});
+      }
       const transport = context.services?.p12ActualMediaReviewTransport;
       if (typeof transport !== "function") {
         const error = new Error("P12 independent Luna actual-media transport is unavailable; media review is deferred without spend");
@@ -533,11 +541,12 @@ export function createP12ProductionServices({context} = {}) {
       if (response.error) throw Object.assign(new Error(response.reason || "P12 Opus acceptance route failed"), {code: "QA_BLOCK"});
       const parsed=parsePModelJson(response,{root:active.root,taskName:"p12-creative-acceptance"}).value;
       const requestId = response.requestId || response.authoredBy?.requestId || "";
-      const identity = {model: response.authoredBy?.model || "claude-opus-5-5", provider: response.authoredBy?.provider || "claude-local", sessionId: response.authoredBy?.sessionId || requestId, requestId};
+      const identity = {model: response.authoredBy?.model || "claude-opus-5-5", provider: response.authoredBy?.provider || "claude-local", sessionId: response.authoredBy?.sessionId || null, requestId};
+      if(independentReview.mediaObservation&&(!identity.requestId||!identity.sessionId||identity.model!=="claude-opus-5-5"||identity.provider!=="claude-local"))throw Object.assign(new Error("P12 Gemini-backed creative acceptance requires the actual non-null Opus session and request identity"),{code:"QA_BLOCK"});
       return {episodeId: active.episode, runId: active.runId, reviewId: `p12-creative-${requestId || active.stageRunId}`, scope: "P12_CREATIVE",
         producerIdentity: independentReview.reviewerIdentity, reviewerIdentity: identity, route: {provider: "claude-local", model: "claude-opus-5-5", reasoningEffort: "high"},
         inputHashes: {assembly: `sha256:${hash(JSON.stringify(assembly))}`}, observedMediaHashes: independentReview.observedMediaHashes,
-        findings: Array.isArray(parsed.findings) ? parsed.findings : [], verdict: parsed.verdict, requestId,
+        ...(independentReview.mediaObservation?{mediaObservation:independentReview.mediaObservation}:{}),findings: Array.isArray(parsed.findings) ? parsed.findings : [], verdict: parsed.verdict, requestId,
         responseId: response.responseId || null, usage: response.usage || {available: false}, reviewedAt: new Date().toISOString()};
     },
     auditFinalMedia: async ({context: active}) => {

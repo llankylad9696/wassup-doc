@@ -25,376 +25,1307 @@
       "type": "array",
       "minItems": 2,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "episodeId",
-          "runId",
-          "reviewId",
-          "scope",
-          "producerIdentity",
-          "reviewerIdentity",
-          "route",
-          "inputHashes",
-          "observedMediaHashes",
-          "findings",
-          "verdict",
-          "requestId",
-          "responseId",
-          "usage",
-          "reviewedAt"
-        ],
-        "properties": {
-          "episodeId": {
-            "type": "string"
-          },
-          "runId": {
-            "type": "string",
-            "pattern": "^run-v1-[0-9a-f]{64}$"
-          },
-          "reviewId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "scope": {
-            "type": "string",
-            "minLength": 1
-          },
-          "producerIdentity": {
+        "oneOf": [
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PIndependentReviewV1",
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "model",
-              "provider",
-              "sessionId",
-              "requestId"
+              "episodeId",
+              "runId",
+              "reviewId",
+              "scope",
+              "producerIdentity",
+              "reviewerIdentity",
+              "route",
+              "inputHashes",
+              "observedMediaHashes",
+              "findings",
+              "verdict",
+              "requestId",
+              "responseId",
+              "usage",
+              "reviewedAt"
             ],
             "properties": {
-              "model": {
+              "episodeId": {
                 "type": "string"
               },
-              "provider": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
-              },
-              "accountId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "executionHash": {
+              "runId": {
                 "type": "string",
-                "pattern": "^sha256:[0-9a-f]{64}$"
-              }
-            }
-          },
-          "reviewerIdentity": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "model",
-              "provider",
-              "sessionId",
-              "requestId"
-            ],
-            "properties": {
-              "model": {
-                "enum": [
-                  "gpt-6-luna",
-                  "claude-opus-5-5"
-                ]
+                "pattern": "^run-v1-[0-9a-f]{64}$"
               },
-              "provider": {
-                "enum": [
-                  "agent-space",
-                  "claude-local",
-                  "codex-subscription"
-                ]
+              "reviewId": {
+                "type": "string",
+                "minLength": 1
               },
-              "sessionId": {
-                "type": "string"
+              "scope": {
+                "type": "string",
+                "minLength": 1
               },
-              "requestId": {
-                "type": "string"
-              },
-              "accountId": {
-                "type": [
-                  "string",
-                  "null"
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
                 ],
-                "enum": [
-                  "codex-a",
-                  "codex-b",
-                  null
-                ]
-              },
-              "transport": {
-                "type": "string",
-                "enum": [
-                  "codex-exec",
-                  "codex-session",
-                  "agent-space-responses",
-                  "claude-code-cli"
-                ]
-              }
-            }
-          },
-          "route": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "provider",
-              "model",
-              "reasoningEffort"
-            ],
-            "properties": {
-              "provider": {
-                "enum": [
-                  "agent-space",
-                  "claude-local",
-                  "codex-subscription"
-                ]
-              },
-              "model": {
-                "enum": [
-                  "gpt-6-luna",
-                  "claude-opus-5-5"
-                ]
-              },
-              "reasoningEffort": {
-                "enum": [
-                  "medium",
-                  "high"
-                ]
-              },
-              "accountId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "enum": [
-                  "codex-a",
-                  "codex-b",
-                  null
-                ]
-              },
-              "transport": {
-                "type": "string",
-                "enum": [
-                  "codex-exec",
-                  "codex-session",
-                  "agent-space-responses",
-                  "claude-code-cli"
-                ]
-              }
-            }
-          },
-          "inputHashes": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
-            }
-          },
-          "observedMediaHashes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
-            }
-          },
-          "findings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "itemId",
-                "code",
-                "severity",
-                "evidenceRefs"
-              ],
-              "properties": {
-                "itemId": {
-                  "type": "string"
-                },
-                "code": {
-                  "type": "string"
-                },
-                "severity": {
-                  "type": "string"
-                },
-                "evidenceRefs": {
-                  "type": "array",
-                  "items": {
+                "properties": {
+                  "model": {
                     "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local",
+                      "codex-subscription"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "codex-a",
+                      "codex-b",
+                      null
+                    ]
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses",
+                      "claude-code-cli"
+                    ]
+                  }
+                }
+              },
+              "route": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "reasoningEffort"
+                ],
+                "properties": {
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local",
+                      "codex-subscription"
+                    ]
+                  },
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "reasoningEffort": {
+                    "enum": [
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "codex-a",
+                      "codex-b",
+                      null
+                    ]
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses",
+                      "claude-code-cli"
+                    ]
+                  }
+                }
+              },
+              "inputHashes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "observedMediaHashes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "itemId",
+                    "code",
+                    "severity",
+                    "evidenceRefs"
+                  ],
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "evidenceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "verdict": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "responseId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "usage": {
+                "type": "object"
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "producerIdentities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "provider",
+                    "model",
+                    "sessionId",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "allocation",
+                        "overlays"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "executionHash": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "accountId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "codex-a",
+                  "codex-b",
+                  null
+                ]
+              },
+              "transport": {
+                "type": "string",
+                "enum": [
+                  "codex-exec",
+                  "codex-session",
+                  "agent-space-responses",
+                  "claude-code-cli"
+                ]
+              },
+              "routeEvidence": {
+                "type": "object"
+              }
+            },
+            "$defs": {
+              "identity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
+                  }
+                }
+              },
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local",
+                      "codex-subscription"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
                   }
                 }
               }
             }
           },
-          "verdict": {
-            "enum": [
-              "PASS",
-              "FAIL"
-            ]
-          },
-          "requestId": {
-            "type": "string"
-          },
-          "responseId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "usage": {
-            "type": "object"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "producerIdentities": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "role",
-                "provider",
-                "model",
-                "sessionId",
-                "requestId"
-              ],
-              "properties": {
-                "role": {
-                  "enum": [
-                    "allocation",
-                    "overlays"
-                  ]
-                },
-                "provider": {
-                  "type": "string"
-                },
-                "model": {
-                  "type": "string"
-                },
-                "sessionId": {
-                  "type": "string"
-                },
-                "requestId": {
-                  "type": "string"
-                },
-                "accountId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "executionHash": {
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PIndependentReviewV1",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "episodeId",
+              "runId",
+              "reviewId",
+              "scope",
+              "producerIdentity",
+              "reviewerIdentity",
+              "route",
+              "inputHashes",
+              "observedMediaHashes",
+              "findings",
+              "verdict",
+              "requestId",
+              "responseId",
+              "usage",
+              "reviewedAt",
+              "mediaObservation"
+            ],
+            "properties": {
+              "episodeId": {
+                "type": "string"
+              },
+              "runId": {
+                "type": "string",
+                "pattern": "^run-v1-[0-9a-f]{64}$"
+              },
+              "reviewId": {
+                "type": "string",
+                "pattern": "^p12-(P12_CHAPTERS|P12_FINAL)-[a-f0-9]{64}$"
+              },
+              "scope": {
+                "enum": [
+                  "P12_CHAPTERS",
+                  "P12_FINAL"
+                ]
+              },
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "gemini"
+                  },
+                  "model": {
+                    "const": "gemini-3-flash-preview"
+                  },
+                  "sessionId": {
+                    "type": "null"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "transport",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "gemini"
+                  },
+                  "model": {
+                    "const": "gemini-3-flash-preview"
+                  },
+                  "transport": {
+                    "const": "generateContent"
+                  },
+                  "sessionId": {
+                    "type": "null"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "route": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "transport",
+                  "mayAccept"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "gemini"
+                  },
+                  "model": {
+                    "const": "gemini-3-flash-preview"
+                  },
+                  "transport": {
+                    "const": "generateContent"
+                  },
+                  "mayAccept": {
+                    "const": false
+                  }
+                }
+              },
+              "inputHashes": {
+                "type": "object",
+                "additionalProperties": {
                   "type": "string",
                   "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "observedMediaHashes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "itemId",
+                    "code",
+                    "severity",
+                    "evidenceRefs"
+                  ],
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "ACTUAL_MEDIA_PACKET_REVIEW"
+                    },
+                    "severity": {
+                      "enum": [
+                        "info",
+                        "error"
+                      ]
+                    },
+                    "evidenceRefs": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              },
+              "verdict": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "responseId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "usage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "available"
+                ],
+                "properties": {
+                  "available": {
+                    "const": false
+                  }
+                }
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "producerIdentities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "provider",
+                    "model",
+                    "sessionId",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "allocation",
+                        "overlays"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "executionHash": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "mediaObservation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "policyHash",
+                  "manifest",
+                  "result"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "gemini-actual-media-v1"
+                  },
+                  "policyHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "manifest": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "result": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "$defs": {
+              "identity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
+                  }
+                }
+              },
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local",
+                      "codex-subscription"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
+                  }
                 }
               }
             }
           },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "codex-a",
-              "codex-b",
-              null
-            ]
-          },
-          "transport": {
-            "type": "string",
-            "enum": [
-              "codex-exec",
-              "codex-session",
-              "agent-space-responses",
-              "claude-code-cli"
-            ]
-          },
-          "routeEvidence": {
-            "type": "object"
-          }
-        },
-        "$defs": {
-          "producerIdentity": {
+          {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PIndependentReviewV1",
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "model",
-              "provider",
-              "sessionId",
-              "requestId"
+              "episodeId",
+              "runId",
+              "reviewId",
+              "scope",
+              "producerIdentity",
+              "reviewerIdentity",
+              "route",
+              "inputHashes",
+              "observedMediaHashes",
+              "findings",
+              "verdict",
+              "requestId",
+              "responseId",
+              "usage",
+              "reviewedAt",
+              "mediaObservation"
             ],
             "properties": {
-              "model": {
+              "episodeId": {
                 "type": "string"
               },
-              "provider": {
-                "type": "string"
+              "runId": {
+                "type": "string",
+                "pattern": "^run-v1-[0-9a-f]{64}$"
               },
-              "sessionId": {
-                "type": "string"
+              "reviewId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "scope": {
+                "const": "P12_CREATIVE"
+              },
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "gemini"
+                  },
+                  "model": {
+                    "const": "gemini-3-flash-preview"
+                  },
+                  "sessionId": {
+                    "type": "null"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "transport": {
+                    "const": "generateContent"
+                  }
+                }
+              },
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "const": "claude-opus-5-5"
+                  },
+                  "provider": {
+                    "const": "claude-local"
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "codex-a",
+                      "codex-b",
+                      null
+                    ]
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses",
+                      "claude-code-cli"
+                    ]
+                  }
+                }
+              },
+              "route": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "model",
+                  "reasoningEffort"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "claude-local"
+                  },
+                  "model": {
+                    "const": "claude-opus-5-5"
+                  },
+                  "reasoningEffort": {
+                    "const": "high"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "codex-a",
+                      "codex-b",
+                      null
+                    ]
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses",
+                      "claude-code-cli"
+                    ]
+                  }
+                }
+              },
+              "inputHashes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "observedMediaHashes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "itemId",
+                    "code",
+                    "severity",
+                    "evidenceRefs"
+                  ],
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "evidenceRefs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "verdict": {
+                "enum": [
+                  "PASS",
+                  "FAIL"
+                ]
               },
               "requestId": {
                 "type": "string"
               },
-              "accountId": {
+              "responseId": {
                 "type": [
                   "string",
                   "null"
                 ]
               },
-              "executionHash": {
+              "usage": {
+                "type": "object"
+              },
+              "reviewedAt": {
                 "type": "string",
-                "pattern": "^sha256:[0-9a-f]{64}$"
+                "format": "date-time"
+              },
+              "producerIdentities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "provider",
+                    "model",
+                    "sessionId",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "role": {
+                      "enum": [
+                        "allocation",
+                        "overlays"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accountId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "executionHash": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "accountId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "codex-a",
+                  "codex-b",
+                  null
+                ]
+              },
+              "transport": {
+                "type": "string",
+                "enum": [
+                  "codex-exec",
+                  "codex-session",
+                  "agent-space-responses",
+                  "claude-code-cli"
+                ]
+              },
+              "routeEvidence": {
+                "type": "object"
+              },
+              "mediaObservation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "policyHash",
+                  "manifest",
+                  "result"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "gemini-actual-media-v1"
+                  },
+                  "policyHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "manifest": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "result": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
               }
-            }
-          },
-          "reviewerIdentity": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "model",
-              "provider",
-              "sessionId",
-              "requestId"
-            ],
-            "properties": {
-              "model": {
-                "enum": [
-                  "gpt-6-luna",
-                  "claude-opus-5-5"
-                ]
+            },
+            "$defs": {
+              "identity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
+                  }
+                }
               },
-              "provider": {
-                "enum": [
-                  "agent-space",
-                  "claude-local"
-                ]
+              "producerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "executionHash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                }
               },
-              "sessionId": {
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
+              "reviewerIdentity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "model",
+                  "provider",
+                  "sessionId",
+                  "requestId"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "gpt-6-luna",
+                      "claude-opus-5-5"
+                    ]
+                  },
+                  "provider": {
+                    "enum": [
+                      "agent-space",
+                      "claude-local",
+                      "codex-subscription"
+                    ]
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transport": {
+                    "enum": [
+                      "codex-exec",
+                      "codex-session",
+                      "agent-space-responses"
+                    ]
+                  }
+                }
               }
             }
           }
-        }
+        ]
       }
     }
   },

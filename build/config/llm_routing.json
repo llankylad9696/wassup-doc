@@ -354,7 +354,10 @@
       "p12-independent-review"
     ],
     "transport": "operator-host",
-    "accounts": ["codex-a", "codex-b"],
+    "accounts": [
+      "codex-a",
+      "codex-b"
+    ],
     "timeoutMs": 900000,
     "agentSpaceEnabled": false,
     "onExhausted": "PAUSE_CHECKPOINT"
@@ -766,5 +769,21 @@
     "timeoutMs": 900000,
     "agentSpaceEnabled": false,
     "onExhausted": "PAUSE_CHECKPOINT"
+  },
+  "pActualMediaReview": {
+    "schemaVersion": 1,
+    "id": "p12-gemini-actual-media-v1",
+    "task": "gemini-actual-media-observer",
+    "provider": "gemini",
+    "model": "gemini-3-flash-preview",
+    "transport": "generateContent",
+    "adapterId": "gemini-generate-content-image-audio-v1",
+    "mayAccept": false,
+    "scopes": [
+      "P12_CHAPTERS",
+      "P12_FINAL"
+    ],
+    "qualificationPath": "build/qualification/gemini_actual_media_v1.json",
+    "spendAuthorityPath": "build/config/standing_user_authorizations.json"
   }
 }
