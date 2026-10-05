@@ -197,6 +197,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     They are repair-bundle inputs, not waived failures. No further canary,
     release or real run has occurred. Final clean suite is still required.
 
+22. UPDATE (2026-10-05): W375A/B factual audits completed and copied into their
+    main order directories. All fourteen P stages are covered; reports preserve
+    source citations and distinguish static evidence from missing runtime proof.
+    Astra's W375.media-decision.astra.md confirms a deeper P12 capability gap:
+    no production reviewMedia/identity service was established for required
+    independent Luna JPEG+WAV review, bounded admission permits text only, and
+    the caller still requires unavailable native reservation evidence. No gate
+    or modality requirement is weakened. W375D is the exact bounded read-only
+    Luna inspection of installed protocol types/help and saved media evidence.
+    W375C cross-stage audit is completing validation. Release and real run remain
+    held until confirmed defects and required transport capability are resolved.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.

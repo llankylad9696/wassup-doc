@@ -1,0 +1,1462 @@
+{
+  "schemaVersion": 1,
+  "orderId": "W375A",
+  "auditedIdentity": {
+    "root": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W375A",
+    "head": "9d03826678e30932a99bbfd98170280d201e9e49",
+    "branch": "detached",
+    "packetHead": "e01031c6040ed1cb9969de94a8e634c1bd6443a3",
+    "packetNextHead": "e01031c6040ed1cb9969de94a8e634c1bd6443a3",
+    "requestedBase": "8d6ac33db5b4ea47a9fc62675cbccae10047a838",
+    "baseDifference": "actual worktree HEAD differs from requested base",
+    "dirtyPaths": [],
+    "observedAt": "2026-10-05T08:58:36Z",
+    "runtimeCurrentRevision": "9d03826678e30932a99bbfd98170280d201e9e49",
+    "effectiveOrder": "W375A explicit work order; no tracked packet entry required"
+  },
+  "assignedBoundaries": [
+    "P00",
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05",
+    "P06"
+  ],
+  "boundaries": [
+    {
+      "id": "P00",
+      "status": "discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP00",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p00_bind_qualify.mjs",
+            "lineStart": 8,
+            "lineEnd": 23,
+            "symbol": "produceP00",
+            "sha256": "4AE8595C36795702BA7518BE20C5930D285BB194D676216B84BAF68681F68921"
+          }
+        },
+        {
+          "symbol": "resolvePStageContext",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_runtime.mjs",
+            "lineStart": 42,
+            "lineEnd": 86,
+            "symbol": "resolvePStageContext / validateProductionLunaPolicy",
+            "sha256": "E07FA0372EF59D68D0B689D97E85A13B146D8791253E468DFD9735EC6147E823"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP00",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 30,
+            "lineEnd": 46,
+            "symbol": "validateP00",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "P00 policy schema gate",
+          "source": {
+            "root": "engine",
+            "path": "build/schemas/PipelinePolicyV1.schema.json",
+            "lineStart": 22,
+            "lineEnd": 43,
+            "symbol": "productionLunaTransport closed group schema",
+            "sha256": "C101FBB84D8B227BC67B2E99B58F6E6C70DB53AEF7146E55D4AC11E7667BFCEF"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "run config, retained-input binding, policy, capability snapshot and readiness",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/*.json; receipt build/runtime/pipeline/EP###/receipts/P00.json",
+          "fields": "PipelinePolicyV1 required schemaVersion, pipelineId=p00-p13-v1, gateMode=enforce, paidApiBudgetUsd=0, configured model/concurrency/retry ceilings; optional productionLunaTransport group/taskSpecs/policyHash; episode/job/profile/capability and retained artifact path/hash/bytes",
+          "schema": "PipelinePolicyV1, P00RunContextV1, PipelineInputSetV1, RetainedBoundaryV1, CapabilitySnapshotV1, PReadinessV1",
+          "validator": "validateP00 validates each output and retained input identity/hash",
+          "manifestReceipt": "stage receipt binds P00 input hashes, outputs, P00 gate validation hash and run identity",
+          "shapeMismatch": "llm_routing.json group includes outputAdmissionClass=bounded-response-v1; closed PipelinePolicyV1 group does not declare this field",
+          "schemaPath": "build/schemas/PipelinePolicyV1.schema.json; build/schemas/P00RunContextV1.schema.json; build/schemas/PipelineInputSetV1.schema.json; build/schemas/RetainedBoundaryV1.schema.json; build/schemas/CapabilitySnapshotV1.schema.json; build/schemas/PReadinessV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP00"
+        }
+      ],
+      "requests": [
+        {
+          "task": "P00 binding/preflight",
+          "provider": "none; local config and readiness inspection",
+          "transport": "local stage runtime",
+          "modality": "text/config",
+          "admission": "no model call; route policy snapshot does not prove account capability",
+          "budgetTimeout": "frozen policy and provider limits; no P00 model budget",
+          "callerPrerequisites": "claimed job, retained inputs, approved profile, treatment qualification snapshot, route config"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P00 resolver, approved profile and capability snapshot",
+          "binding": "live inputs frozen into run-config/policy/capability hashes",
+          "evidenceAvailability": "static sources and old channel metadata exist; no current P00 receipt",
+          "currentlyChecked": "validateP00 and P00 preflight at stage execution"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "SCHEMA_MISMATCH / output artifact policy failed",
+          "behavior": "nonretryable P00 failure, no completion receipt; downstream remains blocked",
+          "persisted": "retained canary log only; no current receipt",
+          "reuseInvalidation": "resume only with matching current stage/input hashes and passing gate; changed policy/schema identity invalidates P00"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p00_capability_snapshot.mjs",
+          "case": "capability snapshot/profile binding assertions",
+          "coverage": "P00",
+          "classification": "fixture",
+          "recordedResult": "no saved exact-head result established",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 75-87: current snapshot accepted; stale profile/definition and missing qualification rejected"
+        },
+        {
+          "path": "build/tools/test_w358_p00_p03_real.mjs",
+          "case": "retained P00-P03 shape assertions",
+          "coverage": "P00 retained-shape compatibility",
+          "classification": "fixture/retained-shape",
+          "recordedResult": "no saved exact-head result established",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 158, 190, 198, 201: P00/P01/P02/P03 gate fixture outputs pass; lines 193-195 retain transcript bytes on negative mismatch"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R05/R07/R08/R82; HANDOFF update 19; W374 design",
+          "currentInvariant": "P00 is the first binding gate; retain user-selected narration/profile/capability inputs; P00/P01 do not restart S author/TTS loops. Current strict schema and gate verified; no W374 implementation present."
+        }
+      ],
+      "findingIds": [
+        "F-P00-POLICY-SCHEMA"
+      ],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-ROUTE-PREREQUISITES"
+      ]
+    },
+    {
+      "id": "P01",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP01",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p01_script_evidence.mjs",
+            "lineStart": 12,
+            "lineEnd": 24,
+            "symbol": "produceP01",
+            "sha256": "9E0D20F23A82893F2743536A11CC80A4CF1C5E657856B8D8E7A39EBCD9911596"
+          }
+        },
+        {
+          "symbol": "extractRetainedContext / adaptS06ScriptPackage",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_retained_adapters.mjs",
+            "lineStart": 62,
+            "lineEnd": 79,
+            "symbol": "extractRetainedContext",
+            "sha256": "01646628583546F60411B1D4E176A2E0ECC44B66DAF1E9D3772BB34BC8384B40"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP01",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 49,
+            "lineEnd": 58,
+            "symbol": "validateP01",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "P03 reads script package",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p03_requirements.mjs",
+            "lineStart": 597,
+            "lineEnd": 599,
+            "symbol": "produceP03 inputs",
+            "sha256": "32BCE6FDB87250F4B730FA3A7552B609BFF1E813C7B4F9688077D0D763050E31"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "retained script package, typed context, validation",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/script/*.json",
+          "fields": "package episode/scriptHash/scriptText/beats; context scriptHash plus claims/entities/aliases/dates/places/actions/sourceRefs/negativeContext/beatContext/ambiguities and extraction receipt; validation PASS/proseHash",
+          "schema": "ScriptPackageV2, RetainedScriptContextV1, PScriptValidationV1",
+          "validator": "validateP01 validates schemas, beat coverage, prose hash, numeric notation, retained byte hashes and Luna receipt identity",
+          "manifestReceipt": "P01 receipt binds P00 dependency and artifact hashes",
+          "shapeMismatch": "none observed statically after bounded-response route implementation; execution is blocked by P00",
+          "schemaPath": "build/schemas/ScriptPackageV2.schema.json; build/schemas/RetainedScriptContextV1.schema.json; build/schemas/PScriptValidationV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP01"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p01-context-extract",
+          "providerModelTransport": "codex-subscription / gpt-6-luna / codex-exec or separately registered codex-session",
+          "modality": "text",
+          "admission": "bounded-response-v1, output schema plus post-validation; native reservation unsupported",
+          "budgetTimeout": "16,000 requested output tokens; 900,000 ms policy timeout",
+          "callerPrerequisites": "frozen P00 route policy, live account capability/admission services, prepared request schema, Codex executable or registered session bridge; ambiguity adjudication is a distinct Opus route"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P00 retained boundary and routing snapshot",
+          "binding": "current P00 run/input/policy hashes",
+          "evidenceAvailability": "P00 receipt absent; retained artifacts exist in other roots",
+          "currentlyChecked": "P01 pre-gate requires P00 receipt; not reached in retained current canary"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "AUTH_UNAVAILABLE, SCHEMA_MISMATCH, output-budget-rejected, malformed extraction",
+          "behavior": "typed defer or terminal failure; no P01 receipt or P02 execution",
+          "persisted": "stage result/checkpoint and route receipt only if route dispatch is reached",
+          "reuseInvalidation": "same script/context hash may reuse; changed retained prose invalidates context"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p_codex_admission_services.mjs",
+          "case": "bounded-response prepare/consume assertions",
+          "coverage": "P01 text admission service",
+          "classification": "fixture/mock",
+          "recordedResult": "historical W371 acceptance log is not current exact-head result",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "named cases at lines 19, 26, 39, 51-67: unsupported session/modality refusal; bounded preparation/capability; native catalogue remains empty; single-use and tamper rejection"
+        },
+        {
+          "path": "build/tools/test_p_luna_routes.mjs",
+          "case": "receipt validation and media/bounded rejection assertions",
+          "coverage": "P01 routing",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "named cases at lines 16, 21, 32, 39: bounded policy class; missing capability refusal; identity mismatch; bounded completion validation"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R01-R06 and X01; HANDOFF updates 12,18-19",
+          "currentInvariant": "narration is retained and validated, never rewritten; source/claim identities preserved; old S author/TTS/transcription loops replaced by P00-P02"
+        }
+      ],
+      "findingIds": [
+        "F-P00-POLICY-SCHEMA"
+      ],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-ROUTE-PREREQUISITES"
+      ]
+    },
+    {
+      "id": "P02",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP02",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p02_narration_alignment.mjs",
+            "lineStart": 1,
+            "lineEnd": 16,
+            "symbol": "produceP02",
+            "sha256": "0E9436C3C9594868B32140D75163D3A8063F634B8BB4B5D4AA5927B858685D75"
+          }
+        },
+        {
+          "symbol": "validateNarrationAlignment / adaptRetainedS05",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/narration_alignment.mjs",
+            "lineStart": 157,
+            "lineEnd": 180,
+            "symbol": "validateNarrationAlignment",
+            "sha256": "02342A250CBA607535E852A467B09EFDCFC2BA73A315366416EF28A231C53AFE"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP02",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 60,
+            "lineEnd": 69,
+            "symbol": "validateP02",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "P03 alignment input",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p03_requirements.mjs",
+            "lineStart": 597,
+            "lineEnd": 599,
+            "symbol": "produceP03 inputs",
+            "sha256": "32BCE6FDB87250F4B730FA3A7552B609BFF1E813C7B4F9688077D0D763050E31"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "word alignment, audio binding and alignment receipt",
+          "pathPattern": "videos/EP###/build/transcript/narration_alignment.v1.json; run alignment_binding.json and alignment_receipt.json",
+          "fields": "episodeId; audio hash/path/duration/sample rate; word token/time frontier; beat and chapter spans; full wordCount/inputFingerprint; phoneme fields forbidden",
+          "schema": "NarrationAlignmentV1, P02NarrationAlignmentV1, RequirementDerivationReceiptV1",
+          "validator": "validateP02 compares transcript/intake/current_input_binding and actual audio bytes, all spans, and full word frontier",
+          "manifestReceipt": "P02 receipt binds P01 and exact audio/alignment input hashes",
+          "shapeMismatch": "none observed statically; no current P02 receipt",
+          "schemaPath": "build/schemas/NarrationAlignmentV1.schema.json; build/schemas/P02NarrationAlignmentV1.schema.json; build/schemas/RequirementDerivationReceiptV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP02"
+        }
+      ],
+      "requests": [
+        {
+          "task": "retained alignment",
+          "provider": "none",
+          "transport": "local retained transcript adaptation plus local audio duration/sample-rate probe",
+          "modality": "text transcript and local audio file inspection",
+          "admission": "no model request",
+          "budgetTimeout": "local bounded media probe; runtime evidence unavailable",
+          "callerPrerequisites": "retained transcript/audio and intake/current binding with same episode, path, hash and duration"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P01 package and retained-input binding",
+          "binding": "episode and P00/P01 hashes",
+          "evidenceAvailability": "older intake/transcript data exists; no current P01/P02 receipts",
+          "currentlyChecked": "P02 post-gate verifies exact current audio bytes"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "SCHEMA_MISMATCH, STALE_CHECKPOINT, incomplete word frontier, transcript/audio binding failure",
+          "behavior": "fail closed and withhold P03 receipt",
+          "persisted": "alignment frontier checkpoint and receipt when available",
+          "reuseInvalidation": "changed script, audio or intake identity reopens alignment and downstream requirements"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_w358_p00_p03_real.mjs",
+          "case": "retained P00-P03 shape assertions",
+          "coverage": "P02 retained alignment inputs",
+          "classification": "retained-shape fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 158, 190, 198, 201: P00/P01/P02/P03 gate fixture outputs pass; lines 193-195 retain transcript bytes on negative mismatch"
+        },
+        {
+          "path": "build/tools/test_p03_p06_pipeline.mjs",
+          "case": "P02 to P03 pipeline fixture",
+          "coverage": "alignment handoff",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 60-91: P03-P06 gate sequence, bounded recovery, PASS coverage and deferred recovery"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R02/R04 and X01",
+          "currentInvariant": "audio/transcript timing is authoritative, narration is not regenerated, P02 is word-only; retained S05 adaptation is a P primitive, not S-stage execution"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-RETAINED-CURRENT-IDENTITY"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      }
+    },
+    {
+      "id": "P03",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP03 / requirement derivation",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p03_requirements.mjs",
+            "lineStart": 13,
+            "lineEnd": 24,
+            "symbol": "P03 schema declarations",
+            "sha256": "32BCE6FDB87250F4B730FA3A7552B609BFF1E813C7B4F9688077D0D763050E31"
+          }
+        },
+        {
+          "symbol": "adaptS09RequirementCoverage",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_planning_adapters.mjs",
+            "lineStart": 4,
+            "lineEnd": 24,
+            "symbol": "adaptS09RequirementCoverage",
+            "sha256": "9AFD5E23B659A11A3212483DF977607E14D3BB2ECB9ECA42BF6C7A9122550954"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP03",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 72,
+            "lineEnd": 80,
+            "symbol": "validateP03",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "produceP04 inputs",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p04_discovery.mjs",
+            "lineStart": 271,
+            "lineEnd": 273,
+            "symbol": "produceP04",
+            "sha256": "796A0376B8AE7D3972572CAF6E168DFE6CA13F680C8B3553AFC854C69D5FDB11"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "requirements, treatment opportunities and derivation receipt",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/requirements/*.json",
+          "fields": "base requirement per retained beat; episode/run identity; requiredness, narrative context, visual intent and capability-eligible treatments; receipt inputFingerprint; opportunity kind=opportunities",
+          "schema": "VisualRequirementSetV1, VisualRequirementV1, TreatmentOpportunityV2, PipelineArtifactSetV1, RequirementDerivationReceiptV1",
+          "validator": "validateP03 re-derives opportunities from immutable requirements/alignment and checks every script beat",
+          "manifestReceipt": "P03 hashes requirement/opportunity/receipt outputs and P02 dependency",
+          "shapeMismatch": "none observed statically; runtime unavailable",
+          "schemaPath": "build/schemas/VisualRequirementSetV1.schema.json; build/schemas/VisualRequirementV1.schema.json; build/schemas/TreatmentOpportunityV2.schema.json; build/schemas/PipelineArtifactSetV1.schema.json; build/schemas/RequirementDerivationReceiptV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP03"
+        }
+      ],
+      "requests": [
+        {
+          "task": "requirements derivation",
+          "provider": "none",
+          "transport": "local deterministic",
+          "modality": "text/config",
+          "admission": "no model",
+          "budgetTimeout": "no provider budget",
+          "callerPrerequisites": "P01 script, P02 alignment, approved profile and capability snapshot"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P01/P02 receipts",
+          "binding": "episode/run and hashes",
+          "evidenceAvailability": "no current receipts",
+          "currentlyChecked": "P03 pre-gate requires P00/P01/P02 receipts"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "SCHEMA_MISMATCH, STALE_CHECKPOINT, missing beat/capability",
+          "behavior": "fail closed before P04",
+          "persisted": "P03 artifacts/receipt only after passing gate",
+          "reuseInvalidation": "changed script/alignment/profile/capability changes requirement identity"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p03_requirements.mjs",
+          "case": "requirement derivation and receipt assertions",
+          "coverage": "P03",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 97-112: one base per beat, requiredness, protected context and source/word identity"
+        },
+        {
+          "path": "build/tools/test_w358_p00_p03_real.mjs",
+          "case": "retained shape assertions",
+          "coverage": "P03 retained compatibility",
+          "classification": "retained-shape fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 158, 190, 198, 201: P00/P01/P02/P03 gate fixture outputs pass; lines 193-195 retain transcript bytes on negative mismatch"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R02/R09 and X02",
+          "currentInvariant": "requirements follow script beat structure; itemless documentary rows valid; legacy S09 dual sourcing selector replaced by P requirement/frontier"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      }
+    },
+    {
+      "id": "P04",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP04",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p04_discovery.mjs",
+            "lineStart": 271,
+            "lineEnd": 294,
+            "symbol": "produceP04",
+            "sha256": "796A0376B8AE7D3972572CAF6E168DFE6CA13F680C8B3553AFC854C69D5FDB11"
+          }
+        },
+        {
+          "symbol": "runDiscoveryFrontier",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/provider_frontier.mjs",
+            "lineStart": 1,
+            "lineEnd": 22,
+            "symbol": "runDiscoveryFrontier",
+            "sha256": "B0682F2A4CD62D7EA687C5B46A917959AF5EB69D797B45F23D9AA1BEF66F356B"
+          }
+        },
+        {
+          "symbol": "resolvePProviderRequest",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_provider_requests.mjs",
+            "lineStart": 18,
+            "lineEnd": 89,
+            "symbol": "resolvePProviderRequest",
+            "sha256": "3A8608AE6AC8895D7FC605BEB556DA07E13F41C6204D31EA8AB72BEF356CEC7B"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP04",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 81,
+            "lineEnd": 87,
+            "symbol": "validateP04",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "produceP05 reads candidates/options/materializations",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p05_checks.mjs",
+            "lineStart": 12,
+            "lineEnd": 23,
+            "symbol": "produceP05 inputs",
+            "sha256": "0D2F254F1943F3F66E8D919ED5DC81E0318DB13FE20030CE6B065A8FA9E14595"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "provider preflight, query and candidate ledgers, normalized candidates, motion options, owned inventory, materializations",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/discovery/*.json",
+          "fields": "collection kind enums queryLedger/candidateLedger/candidates/motionOptions; provider/query/page/mediaType/limit/cursor/filters and implementation/contract/corpus hashes; CandidateV2 rights/provenance/contentHash/fieldStates; completed ledger IDs resolve to full records",
+          "schema": "ProviderPreflightV1, QueryLedgerV2, CandidateLedgerV2, CandidateV2, MotionOptionLedgerV1, OwnedInventoryV1, AssetMaterializationManifestV1",
+          "validator": "validateP04 rejects running/deferred as exhausted, invalid CandidateV2 and missing ledger candidate records",
+          "manifestReceipt": "P04 receipt binds each output hash and P03; page checkpoint binds work-unit/reuse identity",
+          "shapeMismatch": "current p_provider_requests resolver supplies mediaType, bounded limit, native query, filters, transient credentials and request deadline; W365 R10/R11 are historical claims and were not confirmed as current discrepancies",
+          "schemaPath": "build/schemas/ProviderPreflightV1.schema.json; build/schemas/QueryLedgerV2.schema.json; build/schemas/CandidateLedgerV2.schema.json; build/schemas/CandidateV2.schema.json; build/schemas/MotionOptionLedgerV1.schema.json; build/schemas/OwnedInventoryV1.schema.json; build/schemas/AssetMaterializationManifestV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP04"
+        }
+      ],
+      "requests": [
+        {
+          "task": "P04 provider search",
+          "provider": "enabled provider_registry entries with provider_contract, current qualification and capability-compatible media type",
+          "transport": "provider-specific HTTP adapters via provider frontier",
+          "modality": "image/video/audio/data metadata search per provider contract",
+          "admission": "qualified and preflight eligible; required-route failure blocks; optional failures remain typed and cannot masquerade as exhausted success",
+          "budgetTimeout": "provider_rate_limits config and profile requestDeadlineMs, bounded by resolver to 120,000 ms; retry/cooldown from frontier policy",
+          "callerPrerequisites": "network and transient credentials, profile query passes, valid provider contract, qualification receipt and durable page checkpoint"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P03 opportunities, provider registry/contracts/qualification, profile",
+          "binding": "P03 and P00 frozen hashes plus live route health/quota",
+          "evidenceAvailability": "static configs inspected; no P04 preflight/live probe receipt",
+          "currentlyChecked": "producer runs preflight; no provider calls in this audit"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "CAPABILITY_UNAVAILABLE, NO_COVERAGE, PROVIDER_SHAPE_ERROR, AUTH_UNAVAILABLE, RATE_LIMIT, TRANSPORT_FAILURE, QUOTA_EXHAUSTED",
+          "behavior": "schema/capability/no-coverage are terminal; transport/auth/quota defer; deferred page is not exhaustion and gate refuses it",
+          "persisted": "page checkpoints, query/candidate ledgers, typed eligibility and receipt after full gate",
+          "reuseInvalidation": "reuse requires matching provider/adapter/normalizer/contract/corpus/request identity; changed identity invalidates affected page"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p04_discovery_routing.mjs",
+          "case": "qualified media/content provider routing",
+          "coverage": "P04 route selection",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 62-75: map/3D/audio routing, evidence/action generation disallow, deferred RATE_LIMIT preservation, duplicate-option rejection"
+        },
+        {
+          "path": "build/tools/test_p04_frontier.mjs",
+          "case": "page checkpoint/defer/reuse assertions",
+          "coverage": "P04 frontier",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 65-89 and 117: cursor-page edge preservation, checkpoint reuse and provider-wide cooldown"
+        },
+        {
+          "path": "build/tools/test_w365_provider_requests.mjs",
+          "case": "request descriptor and edge preservation assertions",
+          "coverage": "P04 request interface",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 28-46, 68-79 and 147-159: alias fan-out, no credential persistence, compatible route selection, native query/deadline and defer state"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R10-R29/R79-R80; W358/W360A-B",
+          "currentInvariant": "native query semantics, capability matching, request/requirement edge preservation, per-page checkpointing, typed cooldown and no binary durable media; S12-S15 concurrent journals replaced by sequential P04 page units",
+          "currentEvidence": "current resolver/frontier contracts inspected; no real route qualification inferred"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-PROVIDER-LIVE-QUALIFICATION"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      },
+      "sourceCitations": [
+        {
+          "root": "engine",
+          "path": "build/config/provider_registry.json",
+          "lineStart": 1,
+          "lineEnd": 45,
+          "symbol": "provider registry policy and providers; JSON pointer /providers",
+          "jsonPointer": "/providers",
+          "sha256": "EE33F273496BF36B960E192B1FE73E8D49E0CBB5314CE3D8327F3D4752C16CA9"
+        },
+        {
+          "root": "engine",
+          "path": "build/config/provider_contracts.json",
+          "lineStart": 1,
+          "lineEnd": 5,
+          "symbol": "provider contracts; JSON pointer /providers",
+          "jsonPointer": "/providers",
+          "sha256": "639B4A2A68F284D98FF286E1149A77DBAB797D0EB843A07B666BA7946E8F39C1"
+        },
+        {
+          "root": "engine",
+          "path": "build/config/provider_rate_limits.json",
+          "lineStart": 1,
+          "lineEnd": 15,
+          "symbol": "provider rate limits; JSON pointer /providerRequestLimits and configured budgets",
+          "jsonPointer": "/providerRequestLimits",
+          "sha256": "FEB3562407EEE12D82EEE73131AFED17970A507C61B52D67630CF7679DC53517"
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP05",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p05_checks.mjs",
+            "lineStart": 12,
+            "lineEnd": 24,
+            "symbol": "produceP05",
+            "sha256": "0D2F254F1943F3F66E8D919ED5DC81E0318DB13FE20030CE6B065A8FA9E14595"
+          }
+        },
+        {
+          "symbol": "adaptS13S15CandidateChecks",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_media_adapters.mjs",
+            "lineStart": 6,
+            "lineEnd": 13,
+            "symbol": "candidate check adapters",
+            "sha256": "32EF2CEDD9DA6BFDB3C55EA269A44C3803373A75D0F6AC0299A54279AA1EE35F"
+          }
+        },
+        {
+          "symbol": "materialize",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_production_media_services.mjs",
+            "lineStart": 19,
+            "lineEnd": 24,
+            "symbol": "materialize",
+            "sha256": "D40BC03F527C71B8422C7EE108754005AB941DB167980176E0583FDE82EC89A6"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP05",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 89,
+            "lineEnd": 96,
+            "symbol": "validateP05",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "produceP06 consumes checks/candidates/options/materializations",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p06_inventory_gate.mjs",
+            "lineStart": 13,
+            "lineEnd": 22,
+            "symbol": "produceP06 inputs",
+            "sha256": "A395D8E758E7BD401C197B8560AA930E65E5B37011421356AA81DD0FAD1A9183"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "rights/technical/relevance checks, measured candidate pairs, observation and source-materialization receipts",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/checks/*.json",
+          "fields": "candidateId/requirementId exact pair, candidate/requirement/context hashes; technical PASS/REJECT/UNKNOWN tied to bytes; rights KNOWN and supported before transfer; P05 call set episode/run and Luna receipt bound to checked pair",
+          "schema": "CandidateV2, CandidateCheckV1, CandidateCheckContextV1, PipelineArtifactSetV1, AssetMaterializationManifestV1, PLunaReceiptSetV1",
+          "validator": "validateP05 checks every P04 pair, membership, no duplicate pairs, route receipt identity and exact pair linkage",
+          "manifestReceipt": "P05 receipt binds P04 hashes and measured/check/materialization output hashes",
+          "shapeMismatch": "none asserted statically; audit made no candidate byte review",
+          "schemaPath": "build/schemas/CandidateV2.schema.json; build/schemas/CandidateCheckV1.schema.json; build/schemas/CandidateCheckContextV1.schema.json; build/schemas/PipelineArtifactSetV1.schema.json; build/schemas/AssetMaterializationManifestV1.schema.json; build/schemas/PLunaReceiptSetV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP05"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p05-relevance",
+          "providerModelTransport": "codex-subscription / gpt-6-luna / codex-exec or registered codex-session",
+          "modality": "text metadata/context only; mayAccept=false",
+          "admission": "bounded-response-v1 for text; p_luna_routes rejects non-text/media requests",
+          "budgetTimeout": "1,500 output tokens; 900,000 ms timeout",
+          "callerPrerequisites": "P00 frozen route policy, account capability, prepared schema, current candidate rights/source metadata"
+        },
+        {
+          "task": "rights and technical checks",
+          "provider": "none for rights and local technical probe; sensor is not accepting reviewer",
+          "transport": "transient media fetch/local probe",
+          "modality": "actual image/video/audio bytes locally",
+          "admission": "rights evidence and candidate hash required before transfer; measured result bound to bytes",
+          "budgetTimeout": "provider/profile bounded deadline; current live service unavailable"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P04 candidate/options/materialization plus P03 opportunity",
+          "binding": "current P04/P03 receipts; per-candidate content and rights identity",
+          "evidenceAvailability": "code inspected; current candidate/check/receipt set unavailable",
+          "currentlyChecked": "P05 validates pair census and route receipts"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "UNKNOWN_RIGHTS, TECHNICAL_REJECT, AUTH_UNAVAILABLE, RATE_LIMIT, output-budget-rejected, STALE_CHECKPOINT",
+          "behavior": "rights reject before transfer; route failure remains defer, not semantic rejection; missing pair blocks P05",
+          "persisted": "pair checks, route receipts, uncertainty/rejection ledgers and materialization manifest",
+          "reuseInvalidation": "content, rights, requirement-context, rubric and route hashes bind reuse"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_candidate_checks.mjs",
+          "case": "rights/technical/relevance status validation",
+          "coverage": "P05",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 39-47: missing transfer recipe and UNKNOWN rights/thumbnail rejection"
+        },
+        {
+          "path": "build/tools/test_candidate_normalizer.mjs",
+          "case": "CandidateV2 normalization/provenance",
+          "coverage": "P04-P05 identity",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 46-57: CandidateV2 media type, rights, source fields and fixture non-publishability"
+        },
+        {
+          "path": "build/tools/test_w358_p04_p06_real.mjs",
+          "case": "recorded retained P04-P06 shapes",
+          "coverage": "shape compatibility only",
+          "classification": "retained-shape fixture",
+          "recordedResult": "not proof of current real review",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "named cases at lines 13 and 19: matching live probe/free-cost qualification; unknown incremental cost rejected"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R20-R21/R30-R42/R89; W358C-F",
+          "currentInvariant": "item-specific rights; exact media bytes/hash and use identity; route transport failure remains defer; old S13-S15 checks are adapted under P05 gates without restoring S dispatch",
+          "currentEvidence": "current candidate/check binding inspected; no real review result asserted"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-ROUTE-PREREQUISITES",
+        "U-ACTUAL-MEDIA-REVIEW"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      }
+    },
+    {
+      "id": "P06",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP06",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p06_inventory_gate.mjs",
+            "lineStart": 13,
+            "lineEnd": 47,
+            "symbol": "produceP06",
+            "sha256": "A395D8E758E7BD401C197B8560AA930E65E5B37011421356AA81DD0FAD1A9183"
+          }
+        },
+        {
+          "symbol": "recoverPInventory",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_gap_recovery.mjs",
+            "lineStart": 8,
+            "lineEnd": 26,
+            "symbol": "recoverPInventory",
+            "sha256": "C8E6A20180EC6B9BD157EFB6EA19B235D0A3D5F69B212F717BB999048F749C01"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP06",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 98,
+            "lineEnd": 102,
+            "symbol": "validateP06",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        },
+        {
+          "symbol": "validateP07 P06 consumer",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 104,
+            "lineEnd": 110,
+            "symbol": "validateP07",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "inventory summary, coverage matrix, gate, recovery ledger and reconciled P06 candidate/check/options/materialization sets",
+          "pathPattern": "build/runtime/pipeline/EP###/runs/<runId>/inventory/*.json",
+          "fields": "InventorySummary maps essential opportunities to supported candidates/treatments; matrix must recompute exactly; gate PASS required; recovery entries bind requirement/protected-context hash/round/manifests/disposition and typed error; maximum two semantic rounds",
+          "schema": "InventorySummaryV1, CoverageMatrixV1, InventoryGateV1, PRecoveryLedgerV1, PipelineArtifactSetV1, AssetMaterializationManifestV1",
+          "validator": "validateP06 recomputes matrix and validates essential coverage; validateP07 requires P06 receipt and selected candidate membership",
+          "manifestReceipt": "P06 hashes current reconciled candidate/check/options/materialization sets and depends on P05 receipt",
+          "shapeMismatch": "none asserted statically",
+          "schemaPath": "build/schemas/InventorySummaryV1.schema.json; build/schemas/CoverageMatrixV1.schema.json; build/schemas/InventoryGateV1.schema.json; build/schemas/PRecoveryLedgerV1.schema.json; build/schemas/PipelineArtifactSetV1.schema.json; build/schemas/AssetMaterializationManifestV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP06"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p06-gap-recovery",
+          "providerModelTransport": "configured P04 provider and P05 bounded text route if required; unavailable recovery may return DEFERRED",
+          "modality": "search text plus candidate media according to provider contract",
+          "admission": "same provider qualification and P05 text/native-media class; transport failure does not consume semantic round",
+          "budgetTimeout": "maxWideningRounds=2 with per-gap checkpoint and underlying provider deadlines",
+          "callerPrerequisites": "current essential gap, protected P03 context, P04/P05 services, route/credential eligibility and checkpoint store"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P05 checks/candidates/options/materialization plus P03 opportunities",
+          "binding": "same run; P04 frontier hash and per-gap protected-context hash",
+          "evidenceAvailability": "static code inspected; current P05/P06 receipts and checkpoints unavailable",
+          "currentlyChecked": "P06 pre-gate requires P05 receipt and post-gate requires essential coverage PASS"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "AUTH_UNAVAILABLE, COVERAGE_BLOCK, SCHEMA_MISMATCH, STALE_CHECKPOINT",
+          "behavior": "defer preserves transport cause without semantic widening; coverage after bounded recovery blocks; stale frontier rejected",
+          "persisted": "P06 per-gap checkpoint/recovery ledger and receipt on PASS",
+          "reuseInvalidation": "matching gap/context/frontier identity resumes; changed source or frontier invalidates only dependent recovery"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p03_p06_pipeline.mjs",
+          "case": "inventory coverage/gate/recovery assertions",
+          "coverage": "P06",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 60-91: P03-P06 gate sequence, bounded recovery, PASS coverage and deferred recovery"
+        },
+        {
+          "path": "build/tools/test_w365_candidate_recovery.mjs",
+          "case": "per-gap recovery checkpoint/reuse",
+          "coverage": "P06 recovery",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 26-29: installed raw transport wiring, rights-before-transfer and unavailable recovery defer"
+        },
+        {
+          "path": "build/tools/test_w365_candidate_evidence.mjs",
+          "case": "checked-pair/materialization identity",
+          "coverage": "P05-P06 evidence",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 16-19: pair hashes, tamper rejection, preview/source hash separation"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R25/R28/R34/R36/R39/R42-R45 and X03-X05",
+          "currentInvariant": "preserve requirement edges and measured evidence; bounded typed P06 recovery; transport does not spend semantic rounds; current essential coverage before P07; legacy S recovery/assignment state machines replaced"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS",
+        "U-RETAINED-CURRENT-IDENTITY"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      }
+    },
+    {
+      "id": "P04-REQUEST-ADMISSION",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "resolvePProviderRequest",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_provider_requests.mjs",
+            "lineStart": 18,
+            "lineEnd": 89,
+            "symbol": "resolvePProviderRequest",
+            "sha256": "3A8608AE6AC8895D7FC605BEB556DA07E13F41C6204D31EA8AB72BEF356CEC7B"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "provider frontier dispatch",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/provider_frontier.mjs",
+            "lineStart": 1,
+            "lineEnd": 22,
+            "symbol": "runDiscoveryFrontier",
+            "sha256": "B0682F2A4CD62D7EA687C5B46A917959AF5EB69D797B45F23D9AA1BEF66F356B"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "provider request descriptor",
+          "pathPattern": "transient P04 page descriptor and durable credential-free query ledger",
+          "fields": "provider, request/query/page identity, contract-checked mediaType, bounded limit, cursor, native query, filters, protected context, deadline, implementation/contract/corpus hashes",
+          "schema": "QueryLedgerV2 plus provider contract",
+          "validator": "resolvePProviderRequest validates mediaType against acceptedMediaKinds; P04 gate rejects unfinished/deferred pages",
+          "manifestReceipt": "request/page work unit bound to checkpoint and output manifest",
+          "schemaPath": "build/schemas/QueryLedgerV2 plus provider contract.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP04"
+        }
+      ],
+      "requests": [
+        {
+          "task": "P04 provider search",
+          "provider": "each enabled compatible, qualified provider",
+          "transport": "provider-specific HTTP adapter",
+          "modality": "image/video/audio/data metadata search per contract",
+          "admission": "qualification plus current preflight; credentials transient",
+          "budgetTimeout": "provider rate-limit and bounded request deadline",
+          "callerPrerequisites": "network/credential and qualification availability"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "provider registry/contracts/qualification/rate limits",
+          "binding": "static policy plus live credentials/rate health",
+          "evidenceAvailability": "static read only; no route probe",
+          "currentlyChecked": "P04 preflight"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "CAPABILITY_UNAVAILABLE, AUTH_UNAVAILABLE, RATE_LIMIT, TRANSPORT_FAILURE, PROVIDER_SHAPE_ERROR",
+          "behavior": "typed reject or defer, never partial success",
+          "persisted": "page checkpoint and eligibility",
+          "reuseInvalidation": "request key includes provider/type/query/page and source fingerprints"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_w365_provider_requests.mjs",
+          "case": "request descriptor and edge identity assertions",
+          "coverage": "P04 request interface",
+          "classification": "fixture",
+          "recordedResult": "not verified in this audit",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 28-46, 68-79 and 147-159: alias fan-out, no credential persistence, compatible route selection, native query/deadline and defer state"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R10-R29",
+          "currentInvariant": "query request identity and requirement edge identity remain distinct; current resolver explicitly carries request fields; no network run"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-PROVIDER-LIVE-QUALIFICATION"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      },
+      "sourceCitations": [
+        {
+          "root": "engine",
+          "path": "build/config/provider_registry.json",
+          "lineStart": 1,
+          "lineEnd": 45,
+          "symbol": "provider registry policy and providers; JSON pointer /providers",
+          "jsonPointer": "/providers",
+          "sha256": "EE33F273496BF36B960E192B1FE73E8D49E0CBB5314CE3D8327F3D4752C16CA9"
+        },
+        {
+          "root": "engine",
+          "path": "build/config/provider_contracts.json",
+          "lineStart": 1,
+          "lineEnd": 5,
+          "symbol": "provider contracts; JSON pointer /providers",
+          "jsonPointer": "/providers",
+          "sha256": "639B4A2A68F284D98FF286E1149A77DBAB797D0EB843A07B666BA7946E8F39C1"
+        },
+        {
+          "root": "engine",
+          "path": "build/config/provider_rate_limits.json",
+          "lineStart": 1,
+          "lineEnd": 15,
+          "symbol": "provider rate limits; JSON pointer /providerRequestLimits and configured budgets",
+          "jsonPointer": "/providerRequestLimits",
+          "sha256": "FEB3562407EEE12D82EEE73131AFED17970A507C61B52D67630CF7679DC53517"
+        }
+      ]
+    },
+    {
+      "id": "P05-ACTUAL-MEDIA-ADMISSION",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "createPActualMediaReviewTransport",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_actual_media_review.mjs",
+            "lineStart": 1,
+            "lineEnd": 66,
+            "symbol": "createPActualMediaReviewTransport",
+            "sha256": "276A38B919188DAE13C93E933AC97752FD3A504580B3B2FB8AF4883988A7CF31"
+          }
+        },
+        {
+          "symbol": "validateLunaReceipt/admit",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_luna_routes.mjs",
+            "lineStart": 23,
+            "lineEnd": 72,
+            "symbol": "bounded route admission",
+            "sha256": "52B138E4A6C6E8F1895803EFD297A4E526CD0DD15BD44EC896E54AD5AB605FC6"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "P-stage actual-media route installation",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_runtime.mjs",
+            "lineStart": 108,
+            "lineEnd": 119,
+            "symbol": "resolvePStageContext",
+            "sha256": "E07FA0372EF59D68D0B689D97E85A13B146D8791253E468DFD9735EC6147E823"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "actual-media review packet and route evidence",
+          "pathPattern": "transient media packet; P-stage hash-bound review receipt",
+          "fields": "media/candidate hashes, modality, packet identity and route evidence; bounded response is text-only and rejects modality/media/files/attachments; sensor mayAccept=false",
+          "schema": "actual media request validator plus PLunaReceiptSetV1/route evidence",
+          "validator": "pre-dispatch route admission and stage-specific review gate",
+          "manifestReceipt": "review receipt binds request identity and media content hash",
+          "schemaPath": "build/schemas/actual media request validator plus PLunaReceiptSetV1/route evidence.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:p_luna_routes modality admission and stage-specific review gate"
+        }
+      ],
+      "requests": [
+        {
+          "task": "actual media observation/review",
+          "provider": "native-reservation multimodal route or separately admitted session bridge; live route unknown",
+          "transport": "native or registered session, not bounded Codex text",
+          "modality": "image/jpeg, audio/wav, and applicable video media",
+          "admission": "bounded-response rejects non-text; native/session requires modality capability evidence",
+          "budgetTimeout": "route-specific configured limits; current readiness unknown",
+          "callerPrerequisites": "actual media bytes/proxies, hashes, supported modality, native reservation or registered bridge and service capability"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "frozen P00 policy plus current modality capability",
+          "binding": "policy and media hash",
+          "evidenceAvailability": "static rejection behavior inspected; no media call or live capability receipt",
+          "currentlyChecked": "pre-dispatch admission when invoked"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "output-budget-rejected / MODALITY_MEASUREMENT_UNQUALIFIED, AUTH_UNAVAILABLE",
+          "behavior": "pre-dispatch refusal or typed defer; cannot become semantic PASS",
+          "persisted": "valid hash-bound receipt only on qualified completion",
+          "reuseInvalidation": "changed bytes/modality/route invalidates review"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p_luna_routes.mjs",
+          "case": "bounded non-text/media rejection",
+          "coverage": "P05/P-stage modality boundary",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "named cases at lines 16, 21, 32, 39: bounded policy class; missing capability refusal; identity mismatch; bounded completion validation"
+        },
+        {
+          "path": "build/tools/test_p_codex_admission_services.mjs",
+          "case": "native versus bounded admission assertions",
+          "coverage": "route distinction",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "named cases at lines 19, 26, 39, 51-67: unsupported session/modality refusal; bounded preparation/capability; native catalogue remains empty; single-use and tamper rejection"
+        }
+      ],
+      "history": [
+        {
+          "reference": "W365 R40/X07; W371 option-A contract; HANDOFF update 14",
+          "currentInvariant": "metadata/sensor is not independent review; bounded text class does not qualify actual media or session transport; no S27 acceptance route restored"
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-ACTUAL-MEDIA-REVIEW",
+        "U-ROUTE-PREREQUISITES"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No items of this category were identified for this boundary in the current inspected code/evidence."
+      }
+    },
+    {
+      "id": "P06-P07-HANDOFF",
+      "status": "uncertain",
+      "producers": [
+        {
+          "symbol": "produceP06 outputs",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/p06_inventory_gate.mjs",
+            "lineStart": 33,
+            "lineEnd": 47,
+            "symbol": "produceP06",
+            "sha256": "A395D8E758E7BD401C197B8560AA930E65E5B37011421356AA81DD0FAD1A9183"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP07",
+          "source": {
+            "root": "engine",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 104,
+            "lineEnd": 110,
+            "symbol": "validateP07",
+            "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "essential coverage handoff",
+          "pathPattern": "P06 receipt inventory/{summary,coverage,gate,candidates}.json; P07 resolves outputs through P06 receipt",
+          "fields": "inventory gate PASS; matrix recomputes; P07 candidate IDs subset current P06 candidates; episode/run/current P02/P03 bindings",
+          "schema": "InventoryGateV1, InventorySummaryV1, PipelineArtifactSetV1, StoryboardAllocationV1",
+          "validator": "validateP06 and validateP07 pre/post gates; P07 pre requires P06 receipt",
+          "manifestReceipt": "P06 receipt output hashes and P07 dependency hash bind exact handoff",
+          "schemaPath": "build/schemas/InventoryGateV1.schema.json; build/schemas/InventorySummaryV1.schema.json; build/schemas/PipelineArtifactSetV1.schema.json; build/schemas/StoryboardAllocationV1.schema.json",
+          "gateSymbol": "build/tools/lib/p_stage_gates.mjs:validateP06 and validateP07"
+        }
+      ],
+      "requests": [
+        {
+          "task": "P07 entry check",
+          "provider": "none",
+          "transport": "local artifact validation",
+          "modality": "JSON/artifact identity",
+          "admission": "P07 cannot start without current P06 receipt and PASS essential coverage",
+          "budgetTimeout": "not applicable",
+          "callerPrerequisites": "current P06 completion evidence"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P06 receipt",
+          "binding": "same run/episode and output hashes",
+          "evidenceAvailability": "no current P06 receipt",
+          "currentlyChecked": "P07 pre-gate requires receipts/P06.json"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "code": "missing prerequisite P06, COVERAGE_BLOCK, STALE_CHECKPOINT",
+          "behavior": "P07 remains blocked; P06 owns bounded recovery",
+          "persisted": "P06 checkpoint/receipt only when current gate permits",
+          "reuseInvalidation": "changed candidates/coverage reopen P07 identity"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p03_p06_pipeline.mjs",
+          "case": "P06 coverage and P07 prerequisite assertions",
+          "coverage": "P06-P07 handoff",
+          "classification": "fixture",
+          "recordedResult": "saved exact-head result unavailable",
+          "executionStatus": "not-run-in-this-audit",
+          "assertionLocation": "assertions at lines 60-91: P03-P06 gate sequence, bounded recovery, PASS coverage and deferred recovery"
+        }
+      ],
+      "history": [
+        {
+          "reference": "EXECUTION_MAP P06/P07; W365 R45 and X03-X05",
+          "currentInvariant": "P06 essential coverage before P07; old S assignment/recovery machinery is replaced by current receipt gates"
+        }
+      ],
+      "findingIds": [
+        "F-P00-POLICY-SCHEMA"
+      ],
+      "unknownIds": [
+        "U-RUNTIME-RECEIPTS"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-P00-POLICY-SCHEMA",
+      "type": "code inconsistency",
+      "title": "P00 policy schema rejects the current bounded-response admission field",
+      "trigger": "P00 serializes the current llm_routing productionLunaTransport group containing outputAdmissionClass=bounded-response-v1.",
+      "observed": "PipelinePolicyV1 group is additionalProperties=false and omits this property; validateP00 validates the produced policy. Retained scratch canary line 9 reports unexpected property outputAdmissionClass, nonretryable P00 failure and stagesProgressed empty, so no P01/model dispatch occurred.",
+      "expected": "The current route policy and strict persisted policy schema must agree on the frozen admission class so downstream route consumers can validate the same policy hash.",
+      "affectedBoundaryIds": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P06-P07-HANDOFF"
+      ],
+      "certainty": "confirmed",
+      "citations": [
+        {
+          "root": "engine",
+          "path": "build/tools/lib/p_stage_runtime.mjs",
+          "lineStart": 86,
+          "lineEnd": 86,
+          "symbol": "P00 route policy freeze",
+          "sha256": "E07FA0372EF59D68D0B689D97E85A13B146D8791253E468DFD9735EC6147E823"
+        },
+        {
+          "root": "engine",
+          "path": "build/schemas/PipelinePolicyV1.schema.json",
+          "lineStart": 22,
+          "lineEnd": 43,
+          "symbol": "closed productionLunaTransport.group schema",
+          "sha256": "C101FBB84D8B227BC67B2E99B58F6E6C70DB53AEF7146E55D4AC11E7667BFCEF"
+        },
+        {
+          "root": "engine",
+          "path": "build/tools/lib/p_stage_gates.mjs",
+          "lineStart": 33,
+          "lineEnd": 45,
+          "symbol": "validateP00 artifact schema gate",
+          "sha256": "D77C3C8A7354427502502C9D6965AED8DB011F102B15F3BB6531C84CE82A020B"
+        },
+        {
+          "root": "engine",
+          "path": "build/config/llm_routing.json",
+          "lineStart": 348,
+          "lineEnd": 348,
+          "symbol": "productionLunaTransport.group.outputAdmissionClass",
+          "sha256": "29CBC53A2F42F23B0E06B65482C9AD0A7D97659F927E0DF55E45B55123496B1C"
+        },
+        {
+          "root": "engine-tmp-main",
+          "path": ".tmp/canary-w371-p07.log",
+          "lineStart": 9,
+          "lineEnd": 9,
+          "symbol": "retained W371 scratch canary result",
+          "sha256": "E6F071B7DD144EE0098DEA1F6D2762951F9F726E8A6E4524C70DF253A97C4B22"
+        }
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "id": "U-RUNTIME-RECEIPTS",
+      "type": "unavailable runtime evidence",
+      "affectedBoundaryIds": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P06-P07-HANDOFF"
+      ],
+      "missingEvidence": "No current hash-bound P00-P06 receipts and independent gate results in channel/audit roots. Scratch STAGE_STATUS.md reports an earlier P00 completion but is a projection; its current receipt directory is absent and retained W371 canary fails P00. No real P-stage success inferred."
+    },
+    {
+      "id": "U-ROUTE-PREREQUISITES",
+      "type": "missing prerequisite evidence",
+      "affectedBoundaryIds": [
+        "P00",
+        "P01",
+        "P05",
+        "P05-ACTUAL-MEDIA-ADMISSION"
+      ],
+      "missingEvidence": "No live Codex account capability, registered session bridge, or native actual-media reservation evidence. Static task specs are not proof of current service availability. No route calls were made."
+    },
+    {
+      "id": "U-PROVIDER-LIVE-QUALIFICATION",
+      "type": "unavailable runtime evidence",
+      "affectedBoundaryIds": [
+        "P04",
+        "P04-REQUEST-ADMISSION"
+      ],
+      "missingEvidence": "No current P04 provider-preflight receipt or live qualification/probe result in audited roots; no network, provider, credential or qualification probe performed."
+    },
+    {
+      "id": "U-RETAINED-CURRENT-IDENTITY",
+      "type": "unavailable runtime evidence",
+      "affectedBoundaryIds": [
+        "P02",
+        "P06"
+      ],
+      "missingEvidence": "Old transcript/intake metadata exists, but no current P00 input set/P02 receipt proves the present episode bytes match those retained artifacts."
+    },
+    {
+      "id": "U-ACTUAL-MEDIA-REVIEW",
+      "type": "absent regression/runtime coverage",
+      "affectedBoundaryIds": [
+        "P05",
+        "P05-ACTUAL-MEDIA-ADMISSION"
+      ],
+      "missingEvidence": "No current P05 actual-media receipt or saved exact-head result proves media bytes through modality admission, observation, and gate consumption."
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "missingBoundaryIds": [],
+    "primaryBoundaryIds": [
+      "P00",
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P05",
+      "P06"
+    ],
+    "note": "All assigned IDs occur exactly once as primary rows; supplemental request/media/handoff interfaces are distinct. Audit coverage is not runtime readiness.",
+    "missingBoundaryIdsReason": "All assigned primary boundary IDs are present exactly once."
+  },
+  "report": {
+    "model": "unavailable",
+    "effort": "unavailable",
+    "usage": "unavailable",
+    "protocol": "direct dispatched work-order audit; no model/provider/network calls",
+    "requestId": "unavailable",
+    "responseId": "unavailable"
+  }
+}

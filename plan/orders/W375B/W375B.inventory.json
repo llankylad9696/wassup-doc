@@ -1,0 +1,1149 @@
+{
+  "schemaVersion": 1,
+  "orderId": "W375B",
+  "auditedIdentity": {
+    "root": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W375B",
+    "head": "9d03826678e30932a99bbfd98170280d201e9e49",
+    "branch": "HEAD (detached)",
+    "packetHead": "9d03826678e30932a99bbfd98170280d201e9e49",
+    "packetNextHead": "9d03826678e30932a99bbfd98170280d201e9e49",
+    "dirtyPaths": [],
+    "observedAt": "2026-10-05T08:57:27Z"
+  },
+  "assignedBoundaries": [
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+    "P11",
+    "P12",
+    "P13"
+  ],
+  "boundaries": [
+    {
+      "id": "P07",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP07BaseAllocation; produceP07OverlayResolution",
+          "citation": {
+            "root": ".",
+            "path": "production/EXECUTION_MAP.json",
+            "lineStart": 310,
+            "lineEnd": 341,
+            "symbol": "P07 stage",
+            "sha256": "f7adb5e15ee680027d8368b28a4d7c7d090cdcc11fe84e1c61e7ca67913981d0"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "produceP08 reads allocation, overlays and review",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p08_gap_resolution.mjs",
+            "lineStart": 217,
+            "lineEnd": 250,
+            "symbol": "produceP08 output closure",
+            "sha256": "unavailable: not computed"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "allocation/overlays/review",
+          "path": ".../P07/{allocation,overlays,review}.json",
+          "fields": "episodeId/runId, word bounds, selected candidate/treatment IDs, exact route/request receipt; overlay IDs restricted to enumerated options",
+          "schemasAndGate": "StoryboardAllocationV1, OverlayResolutionV1, PIndependentReviewV1; validateP07",
+          "manifest": "P07 stage receipt binds output hashes; P08 consumes by receipt",
+          "schemaPaths": [
+            "build/schemas/StoryboardAllocationV1.schema.json",
+            "build/schemas/OverlayResolutionV1.schema.json",
+            "build/schemas/PIndependentReviewV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "p07-base-allocation and p07-overlay-resolution",
+          "route": "frozen editorialModelOptions; text",
+          "admission": "configured model route evidence; bounded exact outputs",
+          "budget": "task specs in llm_routing.json; stage policy timeout",
+          "prerequisites": "P06 inventory and word alignment"
+        },
+        {
+          "task": "p07-independent-review",
+          "route": "codex-subscription/gpt-6-luna",
+          "modality": "text",
+          "admission": "bounded-response-v1; mayAccept=false",
+          "budget": "8000 tokens; 900000 ms group timeout"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P06 receipt and P02 alignment",
+          "binding": "current run and hashes",
+          "evidence": "no current rehearsal P receipts",
+          "checked": "validateP07 pre/post"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "typed DEFERRED/BACKOFF/BLOCKED; invalid schema/route rejects",
+          "behavior": "no completion receipt on failure; reuse only matching stage input identity"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p07_base_allocation.mjs; build/tools/test_p07_overlay.mjs",
+          "case": "allocation and enumerated overlay assertions; source only",
+          "boundary": "P07",
+          "classification": "fixture",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 X05",
+          "invariant": "accepted P07 allocation precedes P08; old S16/S17 mechanisms replaced",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 133,
+            "lineEnd": 133,
+            "symbol": "X05",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P07 path."
+      }
+    },
+    {
+      "id": "P08",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP08",
+          "citation": {
+            "root": ".",
+            "path": "production/EXECUTION_MAP.json",
+            "lineStart": 343,
+            "lineEnd": 374,
+            "symbol": "P08 stage",
+            "sha256": "f7adb5e15ee680027d8368b28a4d7c7d090cdcc11fe84e1c61e7ca67913981d0"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "produceP09 reads selected assets and allocation",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p09_audio_plan.mjs",
+            "lineStart": 321,
+            "lineEnd": 354,
+            "symbol": "produceP09",
+            "sha256": "b1933f9cc61b3c2a7ba6608440cb4fe087ca56282f4b54bbabcc84025a4ad877"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "gap resolutions, terminal gaps, assets, census and closure",
+          "path": ".../P08/*.json",
+          "fields": "episodeId/runId, allocationHash, overlayHash, reviewHash, assetsHash, censusHash, closed",
+          "schemasAndGate": "PGapResolutionSetV1, TerminalGapLedgerV1, AssetMaterializationManifestV1, PSelectionClosureV1; validateP08",
+          "manifest": "P08 receipt binds outputs and source/rights evidence; P09 consumes selected audio lineage",
+          "schemaPaths": [
+            "build/schemas/PGapResolutionSetV1.schema.json",
+            "build/schemas/TerminalGapLedgerV1.schema.json",
+            "build/schemas/AssetMaterializationManifestV1.schema.json",
+            "build/schemas/PSelectionClosureV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "p08-gap-resolution",
+          "route": "frozen editorialModelOptions; text",
+          "admission": "only enumerated candidates/fallbacks/eligible residuals",
+          "budget": "frozen task spec",
+          "prerequisites": "current gap frontier, P05 checks, registered provider result"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P07 accepted allocation and current P06 evidence",
+          "binding": "predecessor receipts/hashes",
+          "evidence": "no rehearsal receipt",
+          "checked": "validateP08"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "NO_COVERAGE, typed provider defer, invalid choice/schema",
+          "behavior": "terminal ledger or stage failure; no invented candidate accepted; hash-matched checkpoint reuse"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p08_gap_resolution.mjs",
+          "case": "bounded-choice and gap assertions; source only",
+          "boundary": "P08",
+          "classification": "fixture",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 X05",
+          "invariant": "P08 consumes accepted P07 allocation; no S16 provisional assignment or S17 runner",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 133,
+            "lineEnd": 133,
+            "symbol": "X05",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P08 path."
+      }
+    },
+    {
+      "id": "P09",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP09; auditionPAudioCandidate",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p09_audio_plan.mjs",
+            "lineStart": 38,
+            "lineEnd": 60,
+            "symbol": "auditionPAudioCandidate",
+            "sha256": "b1933f9cc61b3c2a7ba6608440cb4fe087ca56282f4b54bbabcc84025a4ad877"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "produceP10 reads P09 plans",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p10_lock_compile.mjs",
+            "lineStart": 122,
+            "lineEnd": 143,
+            "symbol": "produceP10",
+            "sha256": "f621d07e16534d99b9e0f866f616d8aea083f207719553b910765ee4964659ec"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "audio options, selection, music, SFX, review, assets and auditions",
+          "path": ".../P09/*.json",
+          "fields": "episodeId/runId; candidate/source/rights receipt; measured duration; word timing; cue gain/fades; independent reviewer identity",
+          "schemasAndGate": "PAudioOptionSetV1, PAudioSelectionV1, MusicPlanV2, SfxPlanV2, PIndependentReviewV1; validateP09",
+          "manifest": "P09 receipt binds outputs, audition windows and review hashes",
+          "schemaPaths": [
+            "build/schemas/PAudioOptionSetV1.schema.json",
+            "build/schemas/PAudioSelectionV1.schema.json",
+            "build/schemas/MusicPlanV2.schema.json",
+            "build/schemas/SfxPlanV2.schema.json",
+            "build/schemas/PIndependentReviewV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "p09-audio-selection",
+          "route": "frozen editorialModelOptions; text",
+          "admission": "route evidence and strict P model JSON",
+          "budget": "2000 requested; task max 3000"
+        },
+        {
+          "task": "p09-independent-review",
+          "route": "codex-subscription/gpt-6-luna",
+          "modality": "text; audio audition refs",
+          "admission": "bounded-response text review; cannot select/change IDs",
+          "budget": "8000 tokens; group timeout 900000 ms"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P08 assets plus P02 retained audio alignment",
+          "binding": "receipt, rights and audio-byte hashes",
+          "evidence": "no rehearsal receipt",
+          "checked": "validateP09"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "AUTH_UNAVAILABLE, QA_BLOCK, RIGHTS_BLOCK, TECHNICAL_REJECT, stale checkpoint",
+          "behavior": "typed defer/block; P09 gate requires PASS and distinct reviewer; current-input hash controls reuse"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p07_p11_pipeline.mjs",
+          "case": "P07-P11 producer and missing-predecessor assertions at lines 25-30",
+          "boundary": "P09",
+          "classification": "fixture",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 R90 / X09",
+          "invariant": "selected audio retains checked source/rights lineage; generated audio purchase replaced by reviewed zero-spend selection/silence",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 121,
+            "lineEnd": 121,
+            "symbol": "R90",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P09 path."
+      }
+    },
+    {
+      "id": "P10",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP10",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p10_lock_compile.mjs",
+            "lineStart": 122,
+            "lineEnd": 143,
+            "symbol": "produceP10",
+            "sha256": "f621d07e16534d99b9e0f866f616d8aea083f207719553b910765ee4964659ec"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "produceP11 consumes current graph and chapter input index",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p11_render_chapters.mjs",
+            "lineStart": 180,
+            "lineEnd": 214,
+            "symbol": "produceP11",
+            "sha256": "7a02e6f329ae45e4d16fcc641d04f6de765f375179e599eecde0ea7074530930"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "lock, graph, closure, census, chapter inputs",
+          "path": ".../P10/*.json",
+          "fields": "episode/run, graph/closure/asset/alignment/profile hashes, chapter timing, candidate-to-asset references",
+          "schemasAndGate": "StoryboardLockV2, RenderGraphV2, AssetClosureV1, SelectedMediaCensusV3, PChapterInputIndexV1; validateP10",
+          "manifest": "receipt binds output hashes; P11 checks current graph and input index",
+          "schemaPaths": [
+            "build/schemas/RenderGraphV2.schema.json",
+            "build/schemas/AssetClosureV1.schema.json",
+            "build/schemas/SelectedMediaCensusV3.schema.json",
+            "build/schemas/PChapterInputIndexV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "none",
+          "provider": "none",
+          "transport": "none",
+          "modality": "none",
+          "admission": "no model call",
+          "budget": "none"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P09 receipt, materialized assets, P02 audio binding",
+          "binding": "current run/hash",
+          "evidence": "no rehearsal receipt",
+          "checked": "validateP10 checks graph, closure, narration"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "schema/hash mismatch, stale checkpoint, missing chapter/audio binding",
+          "behavior": "gate rejects; reuse only matching compiled input fingerprints"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p11_render_route.mjs",
+          "case": "graph stale-input and emitted chapter assertions at lines 44-52",
+          "boundary": "P10",
+          "classification": "fixture",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 R91/R92; current source lines 83-84 and 127",
+          "invariant": "current graph preserves candidate-to-materialized-asset mapping and resolves selected overlay candidate",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/render_graph.mjs",
+            "lineStart": 83,
+            "lineEnd": 84,
+            "symbol": "assetByCandidate",
+            "sha256": "e52185f5d277436d2101f7db3a6c590f9870bf58c27da0caa2cbda0fc47ca89a"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P10 path."
+      }
+    },
+    {
+      "id": "P11",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP11/renderChapterSet",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/p11_render_chapters.mjs",
+            "lineStart": 137,
+            "lineEnd": 170,
+            "symbol": "renderChapterSet",
+            "sha256": "7a02e6f329ae45e4d16fcc641d04f6de765f375179e599eecde0ea7074530930"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP11 and P12 consume render manifest",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 140,
+            "lineEnd": 146,
+            "symbol": "validateP11",
+            "sha256": "d77c3c8a7354427502502c9d6965aed8db011f102b15f3bb6531c84ce82a020b"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "chapter render set",
+          "path": "videos/EP###/chapters/render_manifest.json and per-chapter render.mp4/provenance",
+          "fields": "episode/run/stageRun/graph, chapter IDs, output SHA, input fingerprint, profile, measured duration/fps, gpu=true",
+          "schemasAndGate": "ChapterRenderManifestV1, PChapterAuditV1; validateP11 requires every locked chapter",
+          "manifest": "per-chapter output and fingerprint bound into stage manifest/receipt",
+          "schemaPaths": [
+            "build/schemas/ChapterRenderManifestV1.schema.json",
+            "build/schemas/PChapterAuditV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "local HyperFrames renderer",
+          "provider": "HyperFrames",
+          "transport": "guarded local render session",
+          "modality": "video/audio",
+          "admission": "single-use guarded handoff; --gpu",
+          "budget": "max(900000ms, 5x chapter duration)",
+          "prerequisites": "pinned renderer, ffprobe, current P10 composition"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P10 chapter input and render graph",
+          "binding": "graph/profile/asset/audio hashes",
+          "evidence": "no current P10 evidence",
+          "checked": "pre-render validation and output audit"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "STALE_CHECKPOINT, RENDER_FAILURE, QA_BLOCK",
+          "behavior": "typed failure; exact input fingerprint/hash required for reuse; whole locked chapter set required"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p11_render_route.mjs",
+          "case": "GPU assertion at line 67; guarded renderer and reuse at lines 61-70",
+          "boundary": "P11",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 X10",
+          "invariant": "GPU graph-native renderer is current; cloud render experiments are not qualified fallback",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 138,
+            "lineEnd": 138,
+            "symbol": "X10",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P11 path."
+      }
+    },
+    {
+      "id": "P12",
+      "status": "discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP12 chapter/final review and creative acceptance",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_delivery_adapters.mjs",
+            "lineStart": 119,
+            "lineEnd": 152,
+            "symbol": "produceP12",
+            "sha256": "44ff353a8033d6cdd8e2c99b01beb172c846e5b918062ac1c887996b9f22f4d7"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "createPActualMediaReviewTransport",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_actual_media_review.mjs",
+            "lineStart": 26,
+            "lineEnd": 70,
+            "symbol": "actual media caller",
+            "sha256": "276a38b919188dae13c93e933ac97752fd3a504580b3b2fb8af4883988a7cf31"
+          }
+        },
+        {
+          "symbol": "validateP12 requires passing chapter/final/creative reviews",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 177,
+            "lineEnd": 192,
+            "symbol": "validateP12 review gate",
+            "sha256": "d77c3c8a7354427502502c9d6965aed8db011f102b15f3bb6531c84ce82a020b"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "actual media review packet and review set",
+          "path": "P12 media packets; .../P12/actual_media_reviews.json",
+          "fields": "episode/run/scope; JPEG frames and P11-audited WAV stems; packet-set hash; mayAccept=false; reviewer/request/response/route receipt",
+          "schemasAndGate": "PIndependentReviewV1, PIndependentReviewSetV1, PLunaRouteEvidenceV1; validateP12",
+          "manifest": "packet bytes and hashes rechecked; receipt binds actual reviews, assembly and verification",
+          "shapeMismatch": "caller requests codex-session plus image/audio modalities; frozen class is bounded-response-v1 (text codex-exec only)",
+          "schemaPaths": [
+            "build/schemas/PIndependentReviewV1.schema.json",
+            "build/schemas/PIndependentReviewSetV1.schema.json",
+            "build/schemas/PLunaRouteEvidenceV1.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "p12-independent-review / P12_CHAPTERS",
+          "provider": "codex-subscription/gpt-6-luna",
+          "transport": "codex-session",
+          "modality": "image/jpeg + audio/wav + JSON text",
+          "admission": "bounded-response-v1 rejects session and non-text; caller additionally expects native reservation evidence",
+          "budget": "6000 tokens; 900000 ms group timeout",
+          "prerequisites": "actualMediaReviewTransport or p12ActualMediaReviewTransport or lunaClient.reviewMedia; identity account codex-a/b; actual-media/session capability"
+        },
+        {
+          "task": "p12-independent-review / P12_FINAL",
+          "provider": "codex-subscription/gpt-6-luna",
+          "transport": "codex-session",
+          "modality": "image/jpeg + audio/wav + JSON text",
+          "admission": "same frozen bounded-response class; pre-dispatch rejection",
+          "budget": "6000 tokens; 900000 ms group timeout",
+          "prerequisites": "same service/capability requirements"
+        },
+        {
+          "task": "p12-creative-acceptance",
+          "provider": "claude-local/claude-opus-5-5",
+          "transport": "Claude local client",
+          "modality": "text",
+          "admission": "separate configured editorial route; strict P model JSON and distinct identity",
+          "budget": "3000 tokens",
+          "prerequisites": "passing final actual-media review"
+        },
+        {
+          "task": "p12-final-media-audit",
+          "provider": "none",
+          "transport": "local adapter",
+          "modality": "local video/audio inspection",
+          "admission": "no model; FINAL_MEDIA_AUDIT tool scope",
+          "budget": "none"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P11 manifest, graph, final assembly and frame/audio files",
+          "binding": "episode/run/graph/content hashes",
+          "evidence": "not present in rehearsal receipts",
+          "checked": "P12 packet and output gates; runtime not reached"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "output-budget-rejected: SESSION_ADMISSION_UNQUALIFIED or MODALITY_MEASUREMENT_UNQUALIFIED; AUTH_UNAVAILABLE; QA_BLOCK",
+          "behavior": "bounded class rejects before provider dispatch; no review or P12 receipt; only current hash-matched completed units reusable",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_luna_routes.mjs",
+            "lineStart": 40,
+            "lineEnd": 53,
+            "symbol": "admitLunaOutputBudget",
+            "sha256": "52b138e4a6c6e8f1895803efd297a4e526cd0dd15bd44ec896e54ad5ab605fc6"
+          }
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p12_p13_pipeline.mjs",
+          "case": "review-set, current media coverage and identity assertions; fixture/mock source",
+          "boundary": "P12",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 R70; W371 report; W374 design; current code",
+          "invariant": "actual-media transport remains distinct from text bounded-response; runtime adapter now installs but admission does not qualify its request",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 101,
+            "lineEnd": 101,
+            "symbol": "R70",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [
+        "F-P12-ADMISSION",
+        "F-P00-CANARY-BLOCK"
+      ],
+      "unknownIds": [
+        "U-RUN",
+        "U-TRANSPORT"
+      ]
+    },
+    {
+      "id": "P12-CHAPTERS",
+      "status": "discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP12 P12_CHAPTERS",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_delivery_adapters.mjs",
+            "lineStart": 131,
+            "lineEnd": 133,
+            "symbol": "chapter review",
+            "sha256": "44ff353a8033d6cdd8e2c99b01beb172c846e5b918062ac1c887996b9f22f4d7"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "bounded admission",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_luna_routes.mjs",
+            "lineStart": 40,
+            "lineEnd": 53,
+            "symbol": "admitLunaOutputBudget",
+            "sha256": "52b138e4a6c6e8f1895803efd297a4e526cd0dd15bd44ec896e54ad5ab605fc6"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "chapter actual-media review",
+          "path": "chapter packets",
+          "fields": "JPEG frames, WAV stems, codex-session",
+          "schema": "P12 review runtime contract"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p12-independent-review/P12_CHAPTERS",
+          "provider": "gpt-6-luna",
+          "transport": "codex-session",
+          "modality": "image/audio",
+          "admission": "bounded-response-v1 rejects"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "frozen Luna group",
+          "binding": "P00 policy",
+          "evidence": "bounded class configured",
+          "checked": "pre-dispatch"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "output-budget-rejected",
+          "behavior": "pre-dispatch; no receipt"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p12_p13_pipeline.mjs",
+          "case": "chapter coverage assertion; fixture source",
+          "boundary": "P12-CHAPTERS",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [],
+      "findingIds": [
+        "F-P12-ADMISSION"
+      ],
+      "unknownIds": [
+        "U-TRANSPORT"
+      ],
+      "emptyArrayReasons": {
+        "history": "Primary P12 row carries the applicable W365/W371/W374 history."
+      }
+    },
+    {
+      "id": "P12-FINAL",
+      "status": "discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP12 P12_FINAL",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_delivery_adapters.mjs",
+            "lineStart": 143,
+            "lineEnd": 145,
+            "symbol": "final review",
+            "sha256": "44ff353a8033d6cdd8e2c99b01beb172c846e5b918062ac1c887996b9f22f4d7"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "bounded admission",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_luna_routes.mjs",
+            "lineStart": 40,
+            "lineEnd": 53,
+            "symbol": "admitLunaOutputBudget",
+            "sha256": "52b138e4a6c6e8f1895803efd297a4e526cd0dd15bd44ec896e54ad5ab605fc6"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "final actual-media review",
+          "path": "assembled final packets",
+          "fields": "JPEG frames, WAV stems, codex-session, final hash",
+          "schema": "P12 review runtime contract"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p12-independent-review/P12_FINAL",
+          "provider": "gpt-6-luna",
+          "transport": "codex-session",
+          "modality": "image/audio",
+          "admission": "bounded-response-v1 rejects"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P12 assembly and frozen Luna group",
+          "binding": "run/final/policy hashes",
+          "evidence": "not present",
+          "checked": "pre-dispatch"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "output-budget-rejected",
+          "behavior": "pre-dispatch; no receipt"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p12_p13_pipeline.mjs",
+          "case": "final coverage assertion; fixture source",
+          "boundary": "P12-FINAL",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [],
+      "findingIds": [
+        "F-P12-ADMISSION"
+      ],
+      "unknownIds": [
+        "U-TRANSPORT"
+      ],
+      "emptyArrayReasons": {
+        "history": "Primary P12 row carries the applicable W365/W371/W374 history."
+      }
+    },
+    {
+      "id": "P12-CREATIVE",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "createP12ProductionServices.creativeAcceptance",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_delivery_adapters.mjs",
+            "lineStart": 530,
+            "lineEnd": 542,
+            "symbol": "creativeAcceptance",
+            "sha256": "44ff353a8033d6cdd8e2c99b01beb172c846e5b918062ac1c887996b9f22f4d7"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP12 creative identity gate",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 177,
+            "lineEnd": 192,
+            "symbol": "validateP12",
+            "sha256": "d77c3c8a7354427502502c9d6965aed8db011f102b15f3bb6531c84ce82a020b"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "creative review",
+          "path": "P12 review set",
+          "fields": "assembly hash, PASS/FAIL, Opus route and distinct reviewer",
+          "schema": "PIndependentReviewV1"
+        }
+      ],
+      "requests": [
+        {
+          "task": "p12-creative-acceptance",
+          "provider": "claude-local/claude-opus-5-5",
+          "transport": "Claude local",
+          "modality": "text",
+          "admission": "configured editorial route",
+          "budget": "3000 tokens"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P12 final actual review",
+          "binding": "review and assembly hash",
+          "evidence": "not present",
+          "checked": "before call and post-gate"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "QA_BLOCK or route error",
+          "behavior": "P12 cannot complete without passing independent review"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p12_p13_pipeline.mjs",
+          "case": "creative identity assertion; fixture source",
+          "boundary": "P12-CREATIVE",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "history": "No distinct earlier route discrepancy was identified; current separate Opus text route is cited on this row."
+      }
+    },
+    {
+      "id": "P13",
+      "status": "inspected-no-discrepancy",
+      "producers": [
+        {
+          "symbol": "produceP13/adaptS29S30FinalizeClose",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_delivery_adapters.mjs",
+            "lineStart": 176,
+            "lineEnd": 220,
+            "symbol": "P13 finalize/close",
+            "sha256": "44ff353a8033d6cdd8e2c99b01beb172c846e5b918062ac1c887996b9f22f4d7"
+          }
+        }
+      ],
+      "consumers": [
+        {
+          "symbol": "validateP13 terminal gate",
+          "citation": {
+            "root": ".",
+            "path": "build/tools/lib/p_stage_gates.mjs",
+            "lineStart": 197,
+            "lineEnd": 220,
+            "symbol": "validateP13",
+            "sha256": "d77c3c8a7354427502502c9d6965aed8db011f102b15f3bb6531c84ce82a020b"
+          }
+        }
+      ],
+      "contracts": [
+        {
+          "role": "completion/purge/retention/close",
+          "path": ".../P13/finalization/{completion,purge}.json and build/project_close.json",
+          "fields": "episode/run, completion/verification hashes, retained final hash, removed paths/hash, PURGED and complete",
+          "schemasAndGate": "DeliveryCompleteV3, P13MediaPurgeReceiptV1, PRetentionReceiptV1, PProjectCloseV3; validateP13",
+          "manifest": "purge tombstone hash-bound; final retained and removed files checked absent",
+          "schemaPaths": [
+            "build/schemas/DeliveryCompleteV3.schema.json",
+            "build/schemas/P13MediaPurgeReceiptV1.schema.json",
+            "build/schemas/PRetentionReceiptV1.schema.json",
+            "build/schemas/PProjectCloseV3.schema.json"
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "task": "none",
+          "provider": "none",
+          "transport": "local filesystem",
+          "modality": "filesystem",
+          "admission": "requires P12 delivery-verified receipt",
+          "budget": "none"
+        }
+      ],
+      "prerequisites": [
+        {
+          "source": "P12 verification and assembly",
+          "binding": "episode/run and verification hash",
+          "evidence": "none in rehearsal",
+          "checked": "produceP13 verifies P12 receipt and immutable verification"
+        }
+      ],
+      "failuresAndRecovery": [
+        {
+          "codes": "STALE_CHECKPOINT, missing purge receipt, unsafe path, schema/hash failure",
+          "behavior": "close fails; actual purge evidence required; final video retained"
+        }
+      ],
+      "tests": [
+        {
+          "path": "build/tools/test_p12_p13_pipeline.mjs",
+          "case": "purge/final retention/close assertions; fixture source",
+          "boundary": "P13",
+          "classification": "fixture/mock",
+          "commandResultEvidence": "no saved result found; not run",
+          "executionStatus": "not-run-in-this-audit"
+        }
+      ],
+      "history": [
+        {
+          "source": "W365 X12",
+          "invariant": "non-destructive P13 close and metadata-only library replace S30 reset",
+          "citation": {
+            "root": ".",
+            "path": "plan/orders/W365/W365.inventory.md",
+            "lineStart": 140,
+            "lineEnd": 140,
+            "symbol": "X12",
+            "sha256": "6352e8e29b52ae66bf29ee6cf7627bfdf99071ee106401f9a1a1de2a50e3d794"
+          }
+        }
+      ],
+      "findingIds": [],
+      "unknownIds": [
+        "U-RUN"
+      ],
+      "emptyArrayReasons": {
+        "findingIds": "No discrepancy identified in inspected P13 path."
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-P12-ADMISSION",
+      "certainty": "confirmed",
+      "type": "code-inconsistency",
+      "affectedBoundaryIds": [
+        "P12",
+        "P12-CHAPTERS",
+        "P12-FINAL"
+      ],
+      "trigger": "P12 review supplies codex-session plus JPEG/WAV media packets to p12-independent-review.",
+      "observedBehavior": "The configured bounded-response-v1 class rejects codex-session (SESSION_ADMISSION_UNQUALIFIED) and media (MODALITY_MEASUREMENT_UNQUALIFIED) before dispatch. Caller also requires native reservation evidence unavailable from bounded text admission. P12 requires both review receipts to pass its gate.",
+      "expectedContract": "W371 bounded response qualifies codex-exec text only; it does not qualify codex-session or actual media.",
+      "citations": [
+        {
+          "root": ".",
+          "path": "build/tools/lib/p_actual_media_review.mjs",
+          "lineStart": 43,
+          "lineEnd": 70,
+          "symbol": "actual-media caller, admission and response checks",
+          "sha256": "276a38b919188dae13c93e933ac97752fd3a504580b3b2fb8af4883988a7cf31"
+        },
+        {
+          "root": ".",
+          "path": "build/tools/lib/p_luna_routes.mjs",
+          "lineStart": 40,
+          "lineEnd": 53,
+          "symbol": "bounded admission restrictions",
+          "sha256": "52b138e4a6c6e8f1895803efd297a4e526cd0dd15bd44ec896e54ad5ab605fc6"
+        },
+        {
+          "root": ".",
+          "path": "build/tools/lib/p_stage_gates.mjs",
+          "lineStart": 177,
+          "lineEnd": 192,
+          "symbol": "required P12 review coverage",
+          "sha256": "d77c3c8a7354427502502c9d6965aed8db011f102b15f3bb6531c84ce82a020b"
+        }
+      ],
+      "recovery": "typed pre-dispatch reject; no P12 completion receipt; bounded stage recovery only reuses hash-current completed work",
+      "history": "W365 R70; W371 report scope; W374 design-only. Current adapter is installed, admission remains incompatible.",
+      "status": "static code discrepancy; no real media request made"
+    },
+    {
+      "id": "F-P00-CANARY-BLOCK",
+      "certainty": "confirmed",
+      "type": "missing-prerequisite",
+      "affectedBoundaryIds": [
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "trigger": "Retained W371 canary initialized current policy at P00.",
+      "observedBehavior": "Saved canary reports PipelinePolicyV1 rejects /productionLunaTransport/group/outputAdmissionClass as unexpected; no stage advanced. Rehearsal receipt directory is absent.",
+      "expectedContract": "Routing config has outputAdmissionClass but closed PipelinePolicyV1 group schema lacks this property; W374 record is design-only.",
+      "citations": [
+        {
+          "root": ".",
+          "path": "build/schemas/PipelinePolicyV1.schema.json",
+          "lineStart": 19,
+          "lineEnd": 38,
+          "symbol": "closed policy schema",
+          "sha256": "c101fbb84d8b227bc67b2e99b58f6e6c70db53aef7146e55d4ac11e7667bfcef"
+        },
+        {
+          "root": ".",
+          "path": "build/config/llm_routing.json",
+          "lineStart": 344,
+          "lineEnd": 359,
+          "symbol": "bounded class configured",
+          "sha256": "29cbc53a2f42f23b0e06b65482c9ad0a7d97659f927e0df55e45b55123496b1c"
+        },
+        {
+          "root": "rehearsal",
+          "path": ".tmp/canary-w371-p07.log",
+          "lineStart": 1,
+          "lineEnd": 20,
+          "symbol": "saved P00 rejection",
+          "sha256": "e6f071b7dd144ee0098dea1f6d2762951f9f726e8a6e4524c70df253a97c4b22"
+        }
+      ],
+      "recovery": "no retry in facts audit; retained run stopped at P00",
+      "history": "Handoff update 19 and W374 design/report state P00 policy failure and design-only schema work",
+      "status": "upstream runtime blocker"
+    }
+  ],
+  "unknowns": [
+    {
+      "id": "U-RUN",
+      "affectedBoundaryIds": [
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "missingEvidence": "No current P07-P13 stage receipts or retained delivery evidence in the authorized rehearsal root; receipt directory absent and retained canary stopped at P00.",
+      "impact": "Static checks and fixture tests do not establish real-stage or end-to-end success."
+    },
+    {
+      "id": "U-TRANSPORT",
+      "affectedBoundaryIds": [
+        "P12-CHAPTERS",
+        "P12-FINAL"
+      ],
+      "missingEvidence": "No admitted actual-media/session capability, native reservation qualification or authentic review receipt; current bounded class rejects before dispatch.",
+      "impact": "W371 text qualification cannot be treated as actual-media transport qualification."
+    }
+  ],
+  "coverage": {
+    "complete": true,
+    "missingBoundaryIds": []
+  },
+  "report": {
+    "model": "gpt-6-luna",
+    "effort": "unavailable",
+    "usage": "unavailable",
+    "protocol": "W375B facts order; local read-only inspection; no provider calls",
+    "requestId": "unavailable",
+    "responseId": "unavailable"
+  }
+}
