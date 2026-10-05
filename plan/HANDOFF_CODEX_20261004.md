@@ -209,6 +209,24 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     W375C cross-stage audit is completing validation. Release and real run remain
     held until confirmed defects and required transport capability are resolved.
 
+23. UPDATE (2026-10-05): W375A/B/C audits are complete; Astra integrated every
+    finding/unknown in W375.integration.astra.md and specified W376's four exact
+    fixture repairs. W374 schema and W376 are implementation-ready, with no
+    canary until the full bundle passes. W377 watcher/W378 aggregate readiness
+    designs follow. W375D's pinned-launcher inspection was incomplete: director
+    verified the actual main pinned Codex is 0.156.1 via offline help; global
+    0.147/worktree absence does not establish production capability.
+    User explicitly steered QC toward already-wired Gemini and asked whether
+    BluesMinds could help/fallback. Authenticated read-only catalog returned
+    thirteen models; Llama 3.2 Vision and Nemotron 3 Nano Omni are candidates.
+    Saved catalog/pricing: plan/orders/W375/bluesminds-{models,pricing}.json.
+    Nonzero usage ratios and no proven free account route mean BluesMinds stays
+    inactive under zero paid spend. No inference, media transmission, .env edit
+    or credential output occurred. W375E inventories proven Gemini adapters,
+    actual modalities, qualification and P05/P12 wiring for Astra's exact port.
+    Current Luna-only P12 config is not treated as immutable against this new
+    user instruction; independence and full actual-media gates remain required.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.

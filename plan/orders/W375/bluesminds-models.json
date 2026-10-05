@@ -1,0 +1,140 @@
+{
+  "observedAt": "2026-10-05T09:18:30.234Z",
+  "endpoint": "https://api.bluesminds.com/v1/models",
+  "ok": true,
+  "state": "UNQUALIFIED",
+  "credentialPresent": true,
+  "modelCatalog": [
+    {
+      "id": "google/diffusiongemma-26b-a4b-it",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "meta/llama-3.2-11b-vision-instruct",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "meta/muse-glimmer-30b",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "moonshotai/kimi-k3",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/ising-calibration-1.5-31b",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/nemotron-3.5-content-safety",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/riva-translate-4b-instruct-v1.1",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "nvidia/riva-translate-4b-instruct-v2",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    },
+    {
+      "id": "openai/gpt-oss-20b",
+      "ownedBy": "openai",
+      "contextLength": null,
+      "maxInputTokens": null,
+      "maxOutputTokens": null,
+      "capabilities": {},
+      "pricing": null,
+      "apiStyle": null
+    }
+  ],
+  "note": "Read-only catalog. No model inference. Repository opening-credit value is historical, not current balance or free-tier proof."
+}

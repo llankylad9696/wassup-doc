@@ -1,0 +1,171 @@
+{
+  "endpoint": "https://api.bluesminds.com/api/pricing",
+  "status": 200,
+  "success": true,
+  "rootKeys": [
+    "auto_groups",
+    "data",
+    "group_ratio",
+    "pricing_version",
+    "success",
+    "supported_endpoint",
+    "usable_group",
+    "vendors"
+  ],
+  "rowKeys": [
+    "model_name",
+    "vendor_id",
+    "quota_type",
+    "model_ratio",
+    "model_price",
+    "owner_by",
+    "completion_ratio",
+    "enable_groups",
+    "supported_endpoint_types"
+  ],
+  "rows": [
+    {
+      "model_name": "moonshotai/kimi-k3",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "vip",
+        "default"
+      ]
+    },
+    {
+      "model_name": "nvidia/ising-calibration-1.5-31b",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "vip",
+        "default"
+      ]
+    },
+    {
+      "model_name": "nvidia/riva-translate-4b-instruct-v1.1",
+      "quota_type": 0,
+      "model_ratio": 0.08,
+      "model_price": 0,
+      "completion_ratio": 0.16,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "openai/gpt-oss-20b",
+      "quota_type": 0,
+      "model_ratio": 0.03,
+      "model_price": 0,
+      "completion_ratio": 0.12,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "meta/muse-glimmer-30b",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "nvidia/riva-translate-4b-instruct-v2",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "vip",
+        "default"
+      ]
+    },
+    {
+      "model_name": "nvidia/nemotron-3-ultra-550b-a55b",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "quota_type": 0,
+      "model_ratio": 0.2,
+      "model_price": 0,
+      "completion_ratio": 0.4,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "google/diffusiongemma-26b-a4b-it",
+      "quota_type": 0,
+      "model_ratio": 1,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "meta/llama-3.2-11b-vision-instruct",
+      "quota_type": 0,
+      "model_ratio": 0.12,
+      "model_price": 0,
+      "completion_ratio": 0.24,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    },
+    {
+      "model_name": "nvidia/nemotron-3.5-content-safety",
+      "quota_type": 0,
+      "model_ratio": 0.5,
+      "model_price": 0,
+      "completion_ratio": 1,
+      "enable_groups": [
+        "default",
+        "vip"
+      ]
+    }
+  ]
+}
