@@ -98,6 +98,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
       contract change, since there is still no native cap).
     Ask the user; do not pick silently. After the change: patch the scratch copy, rerun the canary (update 11 Step A).
 
+13. UPDATE (2026-10-05, Codex takeover): Read the continuation, complete handoff and
+    repository startup contract. Clean engine branch codex/astra was at be9add8;
+    the effective control packet runtime identity matched that HEAD. W370 MERGED
+    is present. User explicitly chose option A: "As for point 1 lets go with option A".
+    Approval and its SHA-256 are recorded in plan/orders/W371/W371-ORDER.md.
+    Astra is designing the exact bounded-response schematic; Luna will implement
+    through lane_build. No engine code or episode state has changed yet. P01
+    remains blocked until the approved contract and rejection checks are built.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
