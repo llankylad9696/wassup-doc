@@ -345,6 +345,7 @@
   },
   "productionLunaTransport": {
     "id": "p-luna-subscription-v1",
+    "outputAdmissionClass": "bounded-response-v1",
     "tasks": [
       "p01-context-extract",
       "p05-relevance",

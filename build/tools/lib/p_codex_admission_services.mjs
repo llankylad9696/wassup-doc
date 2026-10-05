@@ -2,10 +2,12 @@ import crypto from "node:crypto";
 import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, hashCodexValue } from "./codex_admission_catalogue.mjs";
 import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256 } from "./codex_native_request.mjs";
 import { callCodexText } from "./codex_text_client.mjs";
+import { createBoundedRequest, verifyBoundedRequest } from "./codex_bounded_response.mjs";
 
 const capabilityCache = new Map(), unsupportedCache = new Map(), prepared = new Map(), inflight = new Map();
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const refuse = reason => { throw Object.assign(new Error("Codex subscription admission is not qualified"), { code: "output-budget-rejected", errorClass: "output-budget-rejected", preDispatch: true, completionStatus: "rejected-before-dispatch", admissionReason: reason }); };
+const deepFreeze = value => { if (value && typeof value === "object" && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 const identityKey = (root, model, accountId, transport, launcher, catalogue, profile, configurationIdentity) => [root, model, accountId, transport, launcher.launcherHash, configurationIdentity, catalogue.catalogueHash, sha256(profile)].join("|");
 function cachePut(key, value, expiresAt, max = 32) { capabilityCache.delete(key); capabilityCache.set(key, { value, expiresAt }); while (capabilityCache.size > max) capabilityCache.delete(capabilityCache.keys().next().value); }
 function validateCapability(capability, { model, accountId, transport, launcher, catalogue, profile, now }) {
@@ -88,7 +90,36 @@ export function createProductionCodexAdmissionServices({ context, env = process.
     prepared.delete(id); prepared.set(id, record); while (prepared.size > 32) prepared.delete(prepared.keys().next().value);
     return Object.freeze({ ...measurement, preparedRequestId: id });
   }
+  async function prepareBoundedCodexRequest({ request, taskName, model, accountId, transport, requestedOutputTokens, reasoningEffort, policyHash }) {
+    const frozen = context.policy?.productionLunaTransport, spec = frozen?.taskSpecs?.[taskName];
+    if (frozen?.group?.outputAdmissionClass !== "bounded-response-v1" || !spec || spec.provider !== "codex-subscription" || spec.model !== model || spec.reasoningEffort !== reasoningEffort || policyHash !== frozen.policyHash || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || requestedOutputTokens > spec.maxTokens) refuse("BOUNDED_RESPONSE_NOT_FROZEN");
+    if (transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
+    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"]);
+    if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !allowedKeys.has(key))) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+    const launcher = await installed(), preparedRequestId = crypto.randomUUID(), observedAt = now();
+    const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, clock: () => observedAt });
+    const expiresAt = built.boundedResponse.expiresAt;
+    const record = deepFreeze({ kind: "bounded-response-v1", id: preparedRequestId, launcher, request: built.boundedResponse.request, taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, policyHash, budget: built.budget, boundedResponse: built.boundedResponse, stdinPayload: built.stdinPayload, wireSchema: built.wireSchema, expiresAt });
+    prepared.set(preparedRequestId, record);
+    while (prepared.size > 32) prepared.delete(prepared.keys().next().value);
+    return Object.freeze({ budget: built.budget, boundedResponse: built.boundedResponse });
+  }
   async function codexTextTransport(request) {
+    if (request?.boundedResponse !== undefined) {
+      const evidence = request.boundedResponse, id = evidence?.preparedRequestId, record = prepared.get(id);
+      if (!record || record.kind !== "bounded-response-v1") refuse("ADMISSION_EVIDENCE_INVALID");
+      if (record.expiresAt <= now()) { prepared.delete(id); refuse("ADMISSION_EVIDENCE_EXPIRED"); }
+      const currentInputManifestHash = context.runConfig?.inputHashes ? hashCodexValue(context.runConfig.inputHashes) : null;
+      if (context.policy?.productionLunaTransport?.group?.outputAdmissionClass !== "bounded-response-v1" || context.policy?.productionLunaTransport?.policyHash !== record.policyHash || (context.contextHash || null) !== record.request.configurationManifestHash || currentInputManifestHash !== record.request.inputManifestHash) refuse("CONFIGURATION_BINDING_CHANGED");
+      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash };
+      if (record.taskName !== request.taskName || record.model !== request.model || record.accountId !== request.account?.id || record.transport !== "codex-exec" || record.reasoningEffort !== request.reasoningEffort || record.requestedOutputTokens !== request.requestedOutputTokens) refuse("REQUEST_IDENTITY_CHANGED");
+      try { verifyBoundedRequest({ boundedResponse: evidence, budget: request.outputBudget, request: boundedRequest, taskName: record.taskName, model: record.model, accountId: record.accountId, transport: record.transport, reasoningEffort: record.reasoningEffort, requestedOutputTokens: record.requestedOutputTokens, policyHash: record.policyHash, launcher: record.launcher, clock: now }); }
+      catch { refuse("ADMISSION_EVIDENCE_INVALID"); }
+      if (evidence.evidenceHash !== record.boundedResponse.evidenceHash || request.outputBudget?.admissionEvidenceHash !== evidence.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
+      const current = await installed(); verifyLauncherUnchanged(record.launcher, current);
+      prepared.delete(id);
+      return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
+    }
     if (request?.nativeReservation?.transport && request.nativeReservation.transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
     const id = request?.nativeReservation?.preparedRequestId, record = prepared.get(id);
     if (!record) refuse("ADMISSION_EVIDENCE_INVALID");
@@ -102,5 +133,5 @@ export function createProductionCodexAdmissionServices({ context, env = process.
     prepared.delete(id);
     return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
   }
-  return { measureCodexInput, codexOutputCapability, codexTextTransport };
+  return { measureCodexInput, prepareBoundedCodexRequest, codexOutputCapability, codexTextTransport };
 }
