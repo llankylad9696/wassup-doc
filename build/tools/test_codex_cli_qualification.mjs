@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { FIXTURE_RANGE_LABEL, assertFixtureEpisode } from "./lib/fixture_episode.mjs";
 import { hashCodexValue, QUALIFIED_CODEX_CLI_PROFILES } from "./lib/codex_admission_catalogue.mjs";
 import { inspectInstalledCodexCli, validateCodexQualificationObservation, writeCodexQualificationObservation } from "./lib/codex_cli_qualification.mjs";
-import { main } from "../../plan/tools/qualify_codex_cli.mjs";
+import { runEngineOnly } from "./lib/director_tooling.mjs";
 
 assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
+const checkoutRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const NOW = Date.parse("2026-10-05T00:00:00.000Z"), h = c => `sha256:${c.repeat(64)}`;
 function tempRoot() { const tmp = path.join(process.cwd(), ".tmp"); fs.mkdirSync(tmp, { recursive: true }); return fs.mkdtempSync(path.join(tmp, "codex-qualification-test-")); }
 function cleanup(root) { const real = fs.realpathSync(root), tmp = fs.realpathSync(path.join(process.cwd(), ".tmp")); const rel = path.relative(tmp, real); if (path.isAbsolute(rel) || rel.startsWith(`..${path.sep}`) || fs.lstatSync(root).isSymbolicLink()) throw new Error("unsafe test cleanup"); fs.rmSync(real, { recursive: true, force: true }); }
@@ -106,7 +108,8 @@ test("refresh changes observation evidence only, with no positive validity", asy
   } finally { cleanup(root); }
 });
 
-test("verify does not extend dates and probe precheck performs no inference or account access", async () => {
+runEngineOnly(checkoutRoot, "Codex qualification director CLI", () => test("verify does not extend dates and probe precheck performs no inference or account access", async () => {
+  const { main } = await import("../../plan/tools/qualify_codex_cli.mjs");
   const root = tempRoot();
   try {
     const observation = await createObservation(root); const file = path.join(root, ".tmp/codex-qualification/observation.json"); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(observation));
@@ -119,4 +122,4 @@ test("verify does not extend dates and probe precheck performs no inference or a
     assert.equal(await main(["probe", "--root", root, "--model", "gpt-6-luna", "--account", "codex-b", "--observation", ".tmp/codex-qualification/observation.json", "--max-incremental-cost-usd", "0", "--director-live-probe", "--force"], { io }), 64);
     assert.equal(await main(["verify", "--root", root, "--observation", "../outside.json"], { io }), 1);
   } finally { cleanup(root); }
-});
+}));

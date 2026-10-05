@@ -12,6 +12,7 @@ import { assertApprovedImageRoute, defaultImageRouteAvailability, recordApproved
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("w23-i-");
+const bothRoutesAvailable={"agent-space-api":true,"codex-in-house":true};
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 try {
@@ -32,7 +33,7 @@ try {
   write("build/generated_residual_plan.json", { schemaVersion: 1, episode: fixtureEpisode, residuals: [residual] });
   write("assets/history/_review/terminal_miss_attestation.json", { schemaVersion: 1, episode: fixtureEpisode, terminalMisses: [{ allocationId: residual.allocationId }] });
   write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"contextual-media",visualRole:"narrative-broll",evidenceBearing:false,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true,generationDisclosure:"Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic."}]});
-  const packets = materializeResidualPackets({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json") });
+  const packets = materializeResidualPackets({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json"), availability: bothRoutesAvailable });
   assert.equal(packets[0].packet.generationRoute, "agent-space-api");
   assert.equal(packets[0].packet.visualRole,"narrative-broll");
   assert.equal(packets[0].packet.illustrativeOnly,true);
@@ -40,7 +41,7 @@ try {
   assert.match(packets[0].packet.prompt,/clearly illustrative, non-photorealistic/);
   assert.match(packets[0].packet.prompt,/Do not depict or imitate a specific real person, document, named place, or historical event as authentic/);
   write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"source-document",visualRole:"evidence",evidenceBearing:true,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true}]});
-  assert.throws(()=>materializeResidualPackets({root,episode:fixtureEpisode,planFile:path.join(root,"build/generated_residual_plan.json"),attestationFile:path.join(root,"assets/history/_review/terminal_miss_attestation.json")}),error=>error.code==="generated_residual_role_forbidden","evidence-role generation is rejected before a provider adapter can run");
+  assert.throws(()=>materializeResidualPackets({root,episode:fixtureEpisode,planFile:path.join(root,"build/generated_residual_plan.json"),attestationFile:path.join(root,"assets/history/_review/terminal_miss_attestation.json"),availability:bothRoutesAvailable}),error=>error.code==="generated_residual_role_forbidden","evidence-role generation is rejected before a provider adapter can run");
   write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"contextual-media",visualRole:"narrative-broll",evidenceBearing:false,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true,generationDisclosure:"Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic."}]});
   assert.deepEqual(buildResidualCommands({ root, packets }).map(row => row.tool), ["image:generate:agentspace", "image:register"]);
   const packetFile = packets[0].packetFile;
@@ -50,7 +51,7 @@ try {
 
   const packetHashBeforeFallback = sha(packetFile);
   const calls = [];
-  runResiduals({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json"), availability: { "agent-space-api": true, "codex-in-house": true }, execute: command => { calls.push(command); return calls.length === 1 ? { status: 1, stderr: "Agent.Space timeout" } : { status: 0 }; } });
+  runResiduals({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json"), availability: bothRoutesAvailable, execute: command => { calls.push(command); return calls.length === 1 ? { status: 1, stderr: "Agent.Space timeout" } : { status: 0 }; } });
   assert.equal(calls.map(row => row.tool).join(","), "image:generate:agentspace,image:generate:codex,image:register");
   assert.equal(JSON.parse(fs.readFileSync(packetFile, "utf8")).generationRoute, "codex-in-house");
   assert.notEqual(sha(packetFile), packetHashBeforeFallback, "fallback must re-materialize a route-bound packet with a new hash");
