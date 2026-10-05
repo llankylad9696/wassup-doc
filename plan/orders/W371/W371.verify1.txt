@@ -1,0 +1,19 @@
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --test build/tools/test_codex_bounded_response.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 99.9995 
+[0] node --test build/tools/test_p_codex_admission_services.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3730.8742 
+[0] node --test build/tools/test_codex_text_client.mjs :: ℹ pass 9 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 460.8088 
+[0] node --test build/tools/test_p_luna_routes.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 436.9785 
+[0] node --test build/tools/test_llm_output_budget.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 271.0595 
+[0] node --test build/tools/test_codex_admission_catalogue.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 83.4935 
+[0] node --test build/tools/test_codex_native_request.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 1 ℹ todo 0 ℹ duration_ms 704.5772 
+[0] node --test build/tools/test_codex_cli_qualification.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 1 ℹ todo 0 ℹ duration_ms 1946.9618 
+[0] node --test build/tools/test_p_editorial_session.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 496.6274 
+[0] node --test build/tools/test_p_editorial_provenance.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 265.7851 
+[0] node --test build/tools/test_p_stage_runtime.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 518.8532 
+[0] node --test build/tools/test_p_retained_boundary.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 301.7166 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (129 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1070 engine source files checked undefined-identifier scan: PASS 

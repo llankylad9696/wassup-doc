@@ -1,0 +1,208 @@
+diff --git a/build/config/llm_routing.json b/build/config/llm_routing.json
+index e682502..aef5883 100644
+--- a/build/config/llm_routing.json
++++ b/build/config/llm_routing.json
+@@ -345,6 +345,7 @@
+   },
+   "productionLunaTransport": {
+     "id": "p-luna-subscription-v1",
++    "outputAdmissionClass": "bounded-response-v1",
+     "tasks": [
+       "p01-context-extract",
+       "p05-relevance",
+diff --git a/build/tools/lib/codex_bounded_response.mjs b/build/tools/lib/codex_bounded_response.mjs
+new file mode 100644
+index 0000000..e9c20db
+--- /dev/null
++++ b/build/tools/lib/codex_bounded_response.mjs
+@@ -0,0 +1,100 @@
++import crypto from "node:crypto";
++import { hashCodexValue } from "./codex_admission_catalogue.mjs";
++import { validateStructuredSchema, validateStructuredValue } from "./llm_limits.mjs";
++
++const HASH = /^sha256:[0-9a-f]{64}$/;
++const error = (code, message = "bounded Codex completion is invalid") => {
++  throw Object.assign(new Error(message), { code, errorClass: code, preDispatch: code === "output-budget-rejected" });
++};
++const sha = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
++const byteLength = value => Buffer.byteLength(value, "utf8");
++const schemaOf = contract => contract && typeof contract === "object" && !Array.isArray(contract) && contract.schema ? contract.schema : contract;
++function validateContract(contract) {
++  if (contract === null || contract === undefined) return null;
++  const schema = schemaOf(contract), checked = validateStructuredSchema(schema);
++  if (!checked?.ok) error("output-budget-rejected", "caller response schema is invalid");
++  return schema;
++}
++function validatePayload(text, maxResponseBytes, responseContract, code = "invalid-structured-completion") {
++  if (typeof text !== "string" || byteLength(text) > maxResponseBytes) error("oversized-completion", "decoded bounded payload exceeds its UTF-8 byte ceiling");
++  let value;
++  try { value = JSON.parse(text); } catch { error(code, "bounded payload is not one complete JSON value"); }
++  if (!value || typeof value !== "object" || Array.isArray(value)) error(code, "bounded payload must be a non-null JSON object");
++  const schema = validateContract(responseContract);
++  if (schema) {
++    const checked = validateStructuredValue(value, schema);
++    if (!checked?.ok) error("invalid-structured-completion", "bounded payload does not match its response schema");
++  }
++  return value;
++}
++function requestBody({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, clock }) {
++  const fail = () => error("output-budget-rejected", "bounded response admission evidence is invalid");
++  if (!taskName || model !== "gpt-6-luna" || !["codex-a", "codex-b"].includes(accountId) || transport !== "codex-exec" || !["medium", "high"].includes(reasoningEffort) || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !HASH.test(policyHash || "") || !launcher?.launcherHash || !HASH.test(launcher.launcherHash) || !Number.isFinite(clock)) fail();
++  const maxResponseBytes = requestedOutputTokens * 4, maxWireBytes = maxResponseBytes * 6 + 256;
++  if (!Number.isSafeInteger(maxResponseBytes) || !Number.isSafeInteger(maxWireBytes)) fail();
++  if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"].includes(key))) fail();
++  const normalizedRequest = {
++    systemText: request.systemText === undefined ? "" : request.systemText,
++    userText: request.userText === undefined ? "" : request.userText,
++    responseContract: request.responseContract === undefined ? null : request.responseContract,
++    configurationManifestHash: request.configurationManifestHash === undefined ? null : request.configurationManifestHash,
++    inputManifestHash: request.inputManifestHash === undefined ? null : request.inputManifestHash,
++  };
++  if (typeof normalizedRequest.systemText !== "string" || typeof normalizedRequest.userText !== "string" || (normalizedRequest.configurationManifestHash !== null && !HASH.test(normalizedRequest.configurationManifestHash)) || (normalizedRequest.inputManifestHash !== null && !HASH.test(normalizedRequest.inputManifestHash))) fail();
++  validateContract(normalizedRequest.responseContract);
++  const wireSchema = { type: "object", additionalProperties: false, required: ["payload"], properties: { payload: { type: "string", maxLength: maxResponseBytes } } };
++  const boundedInstruction = `Return exactly one JSON object matching the supplied wire schema. Its payload must be a string containing one complete JSON object matching responseContract when supplied. Do not include fences or commentary. Do not execute tools. Keep the payload at or below ${requestedOutputTokens} logical output tokens and ${maxResponseBytes} UTF-8 bytes. These are response instructions; no native token reservation is claimed.`;
++  const stdinPayload = JSON.stringify({ systemText: normalizedRequest.systemText, boundedInstruction, responseContract: normalizedRequest.responseContract, userText: normalizedRequest.userText });
++  const body = {
++    schemaVersion: 1, admissionClass: "bounded-response-v1", provider: "codex-subscription", transport, model, accountId, taskName, reasoningEffort, requestedOutputTokens,
++    maxResponseBytes, maxWireBytes, request: normalizedRequest, configurationManifestHash: normalizedRequest.configurationManifestHash, inputManifestHash: normalizedRequest.inputManifestHash,
++    policyHash, launcherHash: launcher.launcherHash, launcherVersion: launcher.version, wireSchemaHash: hashCodexValue(wireSchema), stdinHash: sha(stdinPayload), preparedRequestId,
++    observedAt: clock, expiresAt: clock + 60_000,
++  };
++  if (typeof preparedRequestId !== "string" || !preparedRequestId || !Number.isSafeInteger(body.expiresAt)) fail();
++  const requestHash = hashCodexValue({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request: normalizedRequest, policyHash, launcherHash: body.launcherHash, wireSchemaHash: body.wireSchemaHash, stdinHash: body.stdinHash });
++  const boundedResponse = { ...body, requestHash };
++  boundedResponse.evidenceHash = hashCodexValue(boundedResponse);
++  const budget = {
++    admissionClass: "bounded-response-v1", admitted: true, requestedOutputTokens, maxResponseBytes, maxWireBytes, reservationSupported: false,
++    reservationControl: null, reservedOutputTokens: null, providerOutputTokens: null, inputTokens: null, measurementStatus: "unavailable",
++    requestHash, admissionEvidenceHash: boundedResponse.evidenceHash,
++  };
++  return { budget, boundedResponse, stdinPayload, wireSchema };
++}
++
++export function createBoundedRequest(input = {}) {
++  const launcher = input.launcher;
++  return requestBody({ ...input, clock: input.clock?.() ?? Date.now() });
++}
++
++export function verifyBoundedRequest({ boundedResponse, budget, request, taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, policyHash, launcher, clock = Date.now } = {}) {
++  const now = clock();
++  if (!boundedResponse || !Number.isSafeInteger(now) || !Number.isSafeInteger(boundedResponse.observedAt) || boundedResponse.observedAt > now || boundedResponse.expiresAt !== boundedResponse.observedAt + 60_000 || boundedResponse.expiresAt <= now) error("output-budget-rejected", "bounded admission is expired or future dated");
++  const regenerated = requestBody({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId: boundedResponse.preparedRequestId, clock: () => boundedResponse.observedAt });
++  if (JSON.stringify(regenerated.boundedResponse) !== JSON.stringify(boundedResponse) || JSON.stringify(regenerated.budget) !== JSON.stringify(budget)) error("output-budget-rejected", "bounded admission evidence does not match its request");
++  return { stdinPayload: regenerated.stdinPayload, wireSchema: regenerated.wireSchema };
++}
++
++export function validateBoundedWireResponse({ rawText, boundedResponse, finishReason, terminalEventType, responseContract } = {}) {
++  if (!boundedResponse || finishReason !== "completed" || !["turn.completed", "turn.finished", "response.completed"].includes(terminalEventType)) error("truncated-completion", "bounded output lacks an accepted successful terminal event");
++  if (typeof rawText !== "string" || byteLength(rawText) > boundedResponse.maxWireBytes) error("oversized-completion", "bounded wire response exceeds its byte ceiling");
++  let wrapper;
++  try { wrapper = JSON.parse(rawText); } catch { error("PROVIDER_SHAPE_ERROR", "bounded wire response is not strict JSON"); }
++  if (!wrapper || typeof wrapper !== "object" || Array.isArray(wrapper) || Object.keys(wrapper).length !== 1 || typeof wrapper.payload !== "string" || wrapper.payload.length > boundedResponse.maxResponseBytes) error("PROVIDER_SHAPE_ERROR", "bounded wire wrapper does not match its schema");
++  const value = validatePayload(wrapper.payload, boundedResponse.maxResponseBytes, responseContract);
++  const body = {
++    schemaVersion: 1, admissionClass: "bounded-response-v1", requestHash: boundedResponse.requestHash, admissionEvidenceHash: boundedResponse.evidenceHash,
++    launcherHash: boundedResponse.launcherHash, wireSchemaHash: boundedResponse.wireSchemaHash, rawResponseHash: sha(rawText), responseHash: sha(wrapper.payload),
++    responseBytes: byteLength(wrapper.payload), wireBytes: byteLength(rawText), finishReason, terminalEventType,
++  };
++  return { text: wrapper.payload, value, validation: { ...body, validationHash: hashCodexValue(body) } };
++}
++
++export function validateBoundedCompletion({ text, boundedResponse, validation, responseContract } = {}) {
++  if (!boundedResponse || !validation || typeof text !== "string") error("invalid-structured-completion", "bounded completion validation is missing");
++  const value = validatePayload(text, boundedResponse.maxResponseBytes, responseContract);
++  const { validationHash, ...body } = validation;
++  if (hashCodexValue(body) !== validationHash || body.schemaVersion !== 1 || body.admissionClass !== "bounded-response-v1" || body.requestHash !== boundedResponse.requestHash || body.admissionEvidenceHash !== boundedResponse.evidenceHash || body.launcherHash !== boundedResponse.launcherHash || body.wireSchemaHash !== boundedResponse.wireSchemaHash || body.responseHash !== sha(text) || body.responseBytes !== byteLength(text) || !Number.isSafeInteger(body.wireBytes) || body.wireBytes < 1 || body.wireBytes > boundedResponse.maxWireBytes || !HASH.test(body.rawResponseHash || "") || body.finishReason !== "completed" || !["turn.completed", "turn.finished", "response.completed"].includes(body.terminalEventType)) error("invalid-structured-completion", "bounded completion evidence is changed or inconsistent");
++  return { value };
++}
+diff --git a/build/tools/lib/codex_text_client.mjs b/build/tools/lib/codex_text_client.mjs
+index 5726a55..e9eab12 100644
+--- a/build/tools/lib/codex_text_client.mjs
++++ b/build/tools/lib/codex_text_client.mjs
+@@ -3,6 +3,7 @@ import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
+ import {assembleCodexArgv,verifyLauncherUnchanged,canonicalJson,verifyMeasurementEvidence} from "./codex_native_request.mjs";
+ import {hashCodexValue} from "./codex_admission_catalogue.mjs";
++import {verifyBoundedRequest, validateBoundedWireResponse} from "./codex_bounded_response.mjs";
+ const allowed=new Set(["gpt-6-astra","gpt-6-sol","gpt-6-luna"]), ids=["codex-a","codex-b"];
+ function validHome(root,id){const home=path.resolve(os.homedir(),id==="codex-a"?".codex":".codex-b");return fs.existsSync(path.join(home,"auth.json"))||fs.existsSync(path.join(home,"sessions"));}
+ export async function selectCodexAccounts({root,env=process.env,clock=Date.now,detailed=false,accountInventory=null}={}){
+@@ -12,8 +13,17 @@ export async function selectCodexAccounts({root,env=process.env,clock=Date.now,d
+ function cooldownUntil(root,id){const base=path.join(root,".tmp","codex_quota_exhausted_until"),file=id==="codex-a"?base:`${base}.${path.resolve(os.homedir(),".codex-b").replace(/[^a-z0-9]/gi,"_")}`;try{const text=fs.readFileSync(file,"utf8").trim(),date=Date.parse(text);return Number.isFinite(date)?{nextEligibleAt:new Date(date).toISOString()}:null;}catch{return null;}}
+ function eligible(root,id,now){const base=path.join(root,".tmp","codex_quota_exhausted_until"),file=id==="codex-a"?base:`${base}.${path.resolve(os.homedir(),".codex-b").replace(/[^a-z0-9]/gi,"_")}`;try{const raw=fs.readFileSync(file,"utf8").trim(),time=Date.parse(raw);if(!Number.isFinite(time))throw Object.assign(new Error("malformed Codex quota marker"),{code:"TRANSPORT_FAILURE"});return time<=now;}catch(e){if(e.code==="ENOENT")return true;throw e;}}
+ function launcherInfo(root,env,resolveLauncher){const repo=path.join(root,"build","runtime","tools","codex-cli","node_modules");try{const pkg=JSON.parse(fs.readFileSync(path.join(repo,"@openai","codex","package.json"),"utf8")),bin=pkg.bin,rel=typeof bin==="string"?bin:bin?.codex;if(rel){const script=path.join(repo,"@openai","codex",rel);if(fs.existsSync(script))return {command:process.execPath,args:[script]};}}catch{}const resolved=resolveLauncher({configuredPath:env.CODEX_CLI_PATH,platform:process.platform});if(typeof resolved==="string")return {command:resolved,args:[]};if(resolved?.found&&resolved.runnable)return {command:resolved.executable,args:resolved.prefixArgs||[]};if(resolved?.command)return resolved;throw Object.assign(new Error("Codex CLI launcher is unavailable"),{code:"AUTH_UNAVAILABLE"});}
+-export async function callCodexText({root,model,reasoningEffort,systemText,userText,responseContract,requestedOutputTokens,maxOutputTokens,providerOutputTokens=maxOutputTokens,timeoutMs,account,nativeReservation,preparedLaunch,env=process.env,spawnImpl=nodeSpawn,resolveLauncher=resolveCodexLauncher,verifyPreparedLauncher,clock=Date.now}={}){if(!allowed.has(model)||!["medium","high"].includes(reasoningEffort))throw Object.assign(new Error("unsupported Codex subscription route"),{code:"AUTH_UNAVAILABLE"});let cli,argv,stdinPayload;
+- if(model==="gpt-6-luna"){
++export async function callCodexText({root,model,reasoningEffort,systemText,userText,responseContract,requestedOutputTokens,maxOutputTokens,providerOutputTokens=maxOutputTokens,timeoutMs,account,nativeReservation,preparedLaunch,boundedResponse,outputBudget,env=process.env,spawnImpl=nodeSpawn,resolveLauncher=resolveCodexLauncher,verifyPreparedLauncher,clock=Date.now}={}){if(!allowed.has(model)||!["medium","high"].includes(reasoningEffort))throw Object.assign(new Error("unsupported Codex subscription route"),{code:"AUTH_UNAVAILABLE"});let cli,argv,stdinPayload,boundedSchema=null,boundedMode=false;
++ if(model==="gpt-6-luna"&&boundedResponse){
++  const reject=()=>{throw Object.assign(new Error("prepared bounded Luna admission is missing or changed"),{code:"output-budget-rejected",errorClass:"output-budget-rejected",preDispatch:true,admissionReason:"ADMISSION_EVIDENCE_INVALID"});};
++  if(!preparedLaunch||preparedLaunch.kind!=="bounded-response-v1"||preparedLaunch.id!==boundedResponse.preparedRequestId||preparedLaunch.accountId!==account?.id||preparedLaunch.model!==model||preparedLaunch.transport!=="codex-exec"||preparedLaunch.reasoningEffort!==reasoningEffort||preparedLaunch.requestedOutputTokens!==requestedOutputTokens||preparedLaunch.expiresAt<=clock()||requestedOutputTokens!==outputBudget?.requestedOutputTokens)reject();
++  const preparedRequest={systemText,userText,responseContract:responseContract===undefined?null:responseContract,configurationManifestHash:preparedLaunch.request.configurationManifestHash,inputManifestHash:preparedLaunch.request.inputManifestHash};
++  try{const checked=verifyBoundedRequest({boundedResponse,budget:outputBudget,request:preparedRequest,taskName:preparedLaunch.taskName,model,accountId:account?.id,transport:"codex-exec",reasoningEffort,requestedOutputTokens,policyHash:preparedLaunch.policyHash,launcher:preparedLaunch.launcher,clock});stdinPayload=checked.stdinPayload;boundedSchema=checked.wireSchema;}catch{reject();}
++  if(stdinPayload!==preparedLaunch.stdinPayload||JSON.stringify(boundedSchema)!==JSON.stringify(preparedLaunch.wireSchema)||!outputBudget||outputBudget.reservationSupported!==false||outputBudget.reservedOutputTokens!==null||outputBudget.providerOutputTokens!==null||outputBudget.inputTokens!==null||outputBudget.measurementStatus!=="unavailable")reject();
++  cli=preparedLaunch.launcher;if(typeof verifyPreparedLauncher==="function")await verifyPreparedLauncher(preparedLaunch);else reject();
++  const scratch=path.join(root,"build","runtime","codex-text",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});const output=path.join(scratch,"answer.txt"),schemaFile=path.join(scratch,"wire-schema.json");fs.writeFileSync(schemaFile,JSON.stringify(boundedSchema),{flag:"wx"});
++  argv=[...cli.args,"exec","--json","--ephemeral","-m","gpt-6-luna","-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort=\"${reasoningEffort}\"`,"-c","notify=[]","-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false","--output-schema",schemaFile,"-o",output,"-"];boundedMode=true;
++ }else if(model==="gpt-6-luna"){
+   const profile=preparedLaunch?.profile,res=profile?.reservationControlMapping,measurement=preparedLaunch?.measurement;
+   const envelope=preparedLaunch?.envelope,capability=preparedLaunch?.capability,expectedReservation=requestedOutputTokens+Math.ceil(requestedOutputTokens*.35),reject=reason=>{throw Object.assign(new Error("prepared Luna admission is missing or changed"),{code:"output-budget-rejected",errorClass:"output-budget-rejected",preDispatch:true,completionStatus:"rejected-before-dispatch",admissionReason:reason});};
+   const {evidenceHash:capHash,...capBody}=capability||{};
+diff --git a/build/tools/lib/p_codex_admission_services.mjs b/build/tools/lib/p_codex_admission_services.mjs
+index f1511ac..1b03947 100644
+--- a/build/tools/lib/p_codex_admission_services.mjs
++++ b/build/tools/lib/p_codex_admission_services.mjs
+@@ -2,10 +2,12 @@ import crypto from "node:crypto";
+ import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, hashCodexValue } from "./codex_admission_catalogue.mjs";
+ import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256 } from "./codex_native_request.mjs";
+ import { callCodexText } from "./codex_text_client.mjs";
++import { createBoundedRequest, verifyBoundedRequest } from "./codex_bounded_response.mjs";
+ 
+ const capabilityCache = new Map(), unsupportedCache = new Map(), prepared = new Map(), inflight = new Map();
+ const HASH = /^sha256:[0-9a-f]{64}$/;
+ const refuse = reason => { throw Object.assign(new Error("Codex subscription admission is not qualified"), { code: "output-budget-rejected", errorClass: "output-budget-rejected", preDispatch: true, completionStatus: "rejected-before-dispatch", admissionReason: reason }); };
++const deepFreeze = value => { if (value && typeof value === "object" && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
+ const identityKey = (root, model, accountId, transport, launcher, catalogue, profile, configurationIdentity) => [root, model, accountId, transport, launcher.launcherHash, configurationIdentity, catalogue.catalogueHash, sha256(profile)].join("|");
+ function cachePut(key, value, expiresAt, max = 32) { capabilityCache.delete(key); capabilityCache.set(key, { value, expiresAt }); while (capabilityCache.size > max) capabilityCache.delete(capabilityCache.keys().next().value); }
+ function validateCapability(capability, { model, accountId, transport, launcher, catalogue, profile, now }) {
+@@ -88,7 +90,33 @@ export function createProductionCodexAdmissionServices({ context, env = process.
+     prepared.delete(id); prepared.set(id, record); while (prepared.size > 32) prepared.delete(prepared.keys().next().value);
+     return Object.freeze({ ...measurement, preparedRequestId: id });
+   }
++  async function prepareBoundedCodexRequest({ request, taskName, model, accountId, transport, requestedOutputTokens, reasoningEffort, policyHash }) {
++    if (context.policy?.productionLunaTransport?.group?.outputAdmissionClass !== "bounded-response-v1") refuse("BOUNDED_RESPONSE_NOT_FROZEN");
++    if (transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
++    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"]);
++    if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !allowedKeys.has(key))) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++    const launcher = await installed(), preparedRequestId = crypto.randomUUID(), observedAt = now();
++    const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, clock: () => observedAt });
++    const expiresAt = built.boundedResponse.expiresAt;
++    const record = deepFreeze({ kind: "bounded-response-v1", id: preparedRequestId, launcher, request: built.boundedResponse.request, taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, policyHash, budget: built.budget, boundedResponse: built.boundedResponse, stdinPayload: built.stdinPayload, wireSchema: built.wireSchema, expiresAt });
++    prepared.set(preparedRequestId, record);
++    while (prepared.size > 32) prepared.delete(prepared.keys().next().value);
++    return Object.freeze({ budget: built.budget, boundedResponse: built.boundedResponse });
++  }
+   async function codexTextTransport(request) {
++    if (request?.boundedResponse !== undefined) {
++      const evidence = request.boundedResponse, id = evidence?.preparedRequestId, record = prepared.get(id);
++      if (!record || record.kind !== "bounded-response-v1") refuse("ADMISSION_EVIDENCE_INVALID");
++      if (record.expiresAt <= now()) { prepared.delete(id); refuse("ADMISSION_EVIDENCE_EXPIRED"); }
++      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash };
++      if (record.taskName !== request.taskName || record.model !== request.model || record.accountId !== request.account?.id || record.transport !== "codex-exec" || record.reasoningEffort !== request.reasoningEffort || record.requestedOutputTokens !== request.requestedOutputTokens) refuse("REQUEST_IDENTITY_CHANGED");
++      try { verifyBoundedRequest({ boundedResponse: evidence, budget: request.outputBudget, request: boundedRequest, taskName: record.taskName, model: record.model, accountId: record.accountId, transport: record.transport, reasoningEffort: record.reasoningEffort, requestedOutputTokens: record.requestedOutputTokens, policyHash: record.policyHash, launcher: record.launcher, clock: now }); }
++      catch { refuse("ADMISSION_EVIDENCE_INVALID"); }
++      if (evidence.evidenceHash !== record.boundedResponse.evidenceHash || request.outputBudget?.admissionEvidenceHash !== evidence.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
++      const current = await installed(); verifyLauncherUnchanged(record.launcher, current);
++      prepared.delete(id);
++      return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
++    }
+     if (request?.nativeReservation?.transport && request.nativeReservation.transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
+     const id = request?.nativeReservation?.preparedRequestId, record = prepared.get(id);
+     if (!record) refuse("ADMISSION_EVIDENCE_INVALID");
+@@ -102,5 +130,5 @@ export function createProductionCodexAdmissionServices({ context, env = process.
+     prepared.delete(id);
+     return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
+   }
+-  return { measureCodexInput, codexOutputCapability, codexTextTransport };
++  return { measureCodexInput, prepareBoundedCodexRequest, codexOutputCapability, codexTextTransport };
+ }
