@@ -107,6 +107,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     through lane_build. No engine code or episode state has changed yet. P01
     remains blocked until the approved contract and rejection checks are built.
 
+14. UPDATE (2026-10-05): Astra completed exact W371 option-A schematic and W372
+    prerequisite tooling schematic, both under plan/orders/W270/SCHEMATICS/.
+    W371 keeps native admission/catalogue checks intact and adds a distinct
+    subscription text bounded-response class, mandatory output schema, byte
+    limits, single-use request evidence and strict pre-receipt validation.
+    Session/actual-media transport remains unqualified pending separate evidence.
+    W372 replaces lane_build's dependency junction setup with a contained real
+    copy; no dependency deletion. Dispatch W372 through lane.sh, verify/integrate,
+    then W371 through lane_build. Design reports are in each order directory.
+    No implementation or production has run yet; P01 remains blocked.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
