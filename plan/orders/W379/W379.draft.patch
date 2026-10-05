@@ -1,0 +1,685 @@
+diff --git a/build/config/llm_routing.json b/build/config/llm_routing.json
+index aef5883..f662a4c 100644
+--- a/build/config/llm_routing.json
++++ b/build/config/llm_routing.json
+@@ -465,6 +465,17 @@
+       "maxTokens": 3000,
+       "mayAccept": false
+     },
++    "gemini-actual-media-observer": {
++      "provider": "gemini",
++      "model": "gemini-3-flash-preview",
++      "requiresVision": true,
++      "requiresAudio": true,
++      "maxTokens": 8192,
++      "mayAccept": false,
++      "allowModelFallback": false,
++      "fallbackModels": [],
++      "adapterContractVersion": "gemini-generate-content-image-audio-v1"
++    },
+     "media-review-structured": {
+       "provider": "gemini",
+       "model": "gemini-3.5-flash-lite",
+diff --git a/build/config/standing_user_authorizations.json b/build/config/standing_user_authorizations.json
+index 531da33..276be61 100644
+--- a/build/config/standing_user_authorizations.json
++++ b/build/config/standing_user_authorizations.json
+@@ -41,5 +41,22 @@
+       "minimumNecessaryPayload": true,
+       "secretsAllowed": false
+     }
++  ],
++  "geminiFreeTierReview": [
++    {
++      "id": "gemini-free-tier-review-all-channels-20261005",
++      "enabled": true,
++      "authorizedBy": "user",
++      "authorizedAt": "2026-10-05",
++      "userStatement": "I already had my gemini review setup I have 19 keys that should rotate on rate limits as they are all free tier keys and have the free tier rate limits but should be sufficient for our work and goals",
++      "userStatementSha256": "b2e7ab39b79164584faf1555e0d59bfb5632c85a423aa62972ebc8a23a6ae912",
++      "scope": "all channels, episodes and projects",
++      "provider": "gemini",
++      "mode": "free-tier-only",
++      "configuredKeyCountAttested": 19,
++      "existingConfiguredPoolOnly": true,
++      "additionalBudgetUsd": 0,
++      "secretsAllowed": false
++    }
+   ]
+ }
+diff --git a/build/tools/lib/gemini_actual_media_observer.mjs b/build/tools/lib/gemini_actual_media_observer.mjs
+new file mode 100644
+index 0000000..6bae201
+--- /dev/null
++++ b/build/tools/lib/gemini_actual_media_observer.mjs
+@@ -0,0 +1,156 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {runLlmTask} from "./llm_client.mjs";
++import {geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
++import {loadEnv} from "./env.mjs";
++import {validateGeminiActualMediaQualification, validateGeminiActualMediaSpendAuthority} from "./gemini_actual_media_qualification.mjs";
++
++export const GEMINI_ACTUAL_MEDIA_ADAPTER_ID = "gemini-generate-content-image-audio-v1";
++const MODEL = "gemini-3-flash-preview";
++const HASH = /^[a-f0-9]{64}$/;
++const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/;
++const sha = value => crypto.createHash("sha256").update(value).digest("hex");
++const OBSERVER_FILE = fileURLToPath(import.meta.url);
++const ROOT = path.resolve(path.dirname(OBSERVER_FILE), "../../..");
++
++export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {
++  type: "object", additionalProperties: false,
++  required: ["schemaVersion", "requestId", "itemId", "observations", "verdict", "findings", "mayAccept"],
++  properties: {
++    schemaVersion: {type:"integer", enum:[1]}, requestId: {type:"string", minLength:1, maxLength:160}, itemId: {type:"string", minLength:1, maxLength:160},
++    observations: {type:"array", minItems:1, maxItems:32, items:{type:"object", additionalProperties:false, required:["questionId","mediaIds","answer"], properties:{questionId:{type:"string", minLength:1, maxLength:160},mediaIds:{type:"array", minItems:1, maxItems:17, items:{type:"string", minLength:1, maxLength:160}},answer:{type:"string", minLength:1, maxLength:4096}}}},
++    verdict: {type:"string", enum:["PASS","FAIL","UNCERTAIN"]},
++    findings: {type:"array", maxItems:64, items:{type:"object", additionalProperties:false, required:["code","severity","mediaIds","detail"], properties:{code:{type:"string", minLength:1, maxLength:80},severity:{type:"string", enum:["info","warning","error"]},mediaIds:{type:"array", maxItems:17, items:{type:"string", minLength:1, maxLength:160}},detail:{type:"string", maxLength:4096}}}},
++    mayAccept: {const:false},
++  },
++};
++
++function exactObject(value, keys, label) {
++  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join("\0") !== [...keys].sort().join("\0")) throw new TypeError(`${label} must be a closed object`);
++}
++function boundedString(value, max, label, nonempty = true) {
++  if (typeof value !== "string" || value.length > max || (nonempty && !value.trim())) throw new TypeError(`${label} must be a valid string`);
++}
++function hashString(value, label) { if (typeof value !== "string" || !HASH.test(value)) throw new TypeError(`${label} must be lowercase SHA256`); }
++function insideRoot(root, relative) {
++  if (typeof relative !== "string" || path.isAbsolute(relative) || relative.includes("\0")) throw new TypeError("media path must be relative to root");
++  const absRoot = path.resolve(root), target = path.resolve(absRoot, relative);
++  if (target === absRoot || !target.startsWith(`${absRoot}${path.sep}`)) throw new TypeError("media path escapes root");
++  const rel = path.relative(absRoot, target); let cursor = absRoot;
++  for (const part of rel.split(path.sep)) { cursor = path.join(cursor, part); const st = fs.lstatSync(cursor); if (st.isSymbolicLink()) throw new TypeError("media path cannot traverse symlinks"); }
++  if (!fs.statSync(target).isFile()) throw new TypeError("media path must be a regular file");
++  return target;
++}
++function inspectBytes(bytes, mimeType) {
++  if (mimeType === "image/jpeg") return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9;
++  return bytes.length >= 44 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE";
++}
++
++export function validateGeminiActualMediaRequest(request) {
++  exactObject(request, ["schemaVersion","requestId","episode","runId","scope","itemId","producer","frames","audio","promptQuestions","qualificationPath","spendAuthorityPath"], "request");
++  if (request.schemaVersion !== 1 || !ID.test(request.requestId || "") || !["P05_OBSERVATION","P12_CHAPTERS","P12_FINAL","QUALIFICATION"].includes(request.scope)) throw new TypeError("request identity or scope is invalid");
++  boundedString(request.episode, 160, "episode"); boundedString(request.runId, 160, "runId"); boundedString(request.itemId, 160, "itemId");
++  exactObject(request.producer, ["provider","model","requestId","sessionId"], "producer");
++  for (const key of ["provider","model","requestId"]) boundedString(request.producer[key], 160, `producer.${key}`);
++  if (request.producer.sessionId !== null) boundedString(request.producer.sessionId, 160, "producer.sessionId");
++  if (!Array.isArray(request.frames) || request.frames.length < 1 || request.frames.length > 16 || !Array.isArray(request.audio) || request.audio.length !== 1 || !Array.isArray(request.promptQuestions) || request.promptQuestions.length < 1 || request.promptQuestions.length > 32) throw new TypeError("media/question counts are outside contract");
++  const ids = new Set();
++  for (const [i, row] of request.frames.entries()) validateMedia(row, "image/jpeg", ids, `frames[${i}]`);
++  validateMedia(request.audio[0], "audio/wav", ids, "audio[0]");
++  const qids = new Set(), covered = new Set();
++  for (const [i, q] of request.promptQuestions.entries()) {
++    exactObject(q, ["questionId","mediaIds","question"], `promptQuestions[${i}]`);
++    if (!ID.test(q.questionId || "") || qids.has(q.questionId)) throw new TypeError("question IDs must be unique valid IDs"); qids.add(q.questionId);
++    if (!Array.isArray(q.mediaIds) || !q.mediaIds.length || q.mediaIds.some(id => !ids.has(id))) throw new TypeError("question mediaIds must target attached media");
++    for (const id of q.mediaIds) covered.add(id);
++    boundedString(q.question, 4096, "question");
++  }
++  if (covered.size !== ids.size) throw new TypeError("every attached medium must be targeted by a question");
++  boundedString(request.qualificationPath, 1024, "qualificationPath"); boundedString(request.spendAuthorityPath, 1024, "spendAuthorityPath");
++  return request;
++}
++function validateMedia(row, expectedMime, ids, label) {
++  exactObject(row, ["mediaId","path","sha256","mimeType"], label);
++  if (!ID.test(row.mediaId || "") || ids.has(row.mediaId)) throw new TypeError("media IDs must be unique valid IDs"); ids.add(row.mediaId);
++  boundedString(row.path, 1024, `${label}.path`); hashString(row.sha256, `${label}.sha256`);
++  if (row.mimeType !== expectedMime) throw new TypeError(`${label}.mimeType is invalid`);
++}
++
++function failure(code, reason, retryable = false, nextEligibleAt = null, preDispatch = false) { return {ok:false,errorClass:code,code,reason,retryable,nextEligibleAt,preDispatch}; }
++function qualificationContext(root, request, now) {
++  const auth = validateGeminiActualMediaSpendAuthority({root,path:request.spendAuthorityPath,model:MODEL,now});
++  const qualification = validateGeminiActualMediaQualification({root,path:request.qualificationPath,model:MODEL,now});
++  return {auth, qualification};
++}
++
++export function inspectGeminiActualMediaObserver({root = process.cwd(), model = MODEL, qualificationPath = "build/qualification/gemini_actual_media_v1.json", spendAuthorityPath = "build/config/standing_user_authorizations.json", now = new Date()} = {}) {
++  const base = {status:"FAIL",code:"QUALIFICATION_REQUIRED",adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,modalities:["image/jpeg","audio/wav"],transport:"generateContent",admissionClass:"gemini-measured-max-output-v1",qualificationRefs:[],serviceBindings:{factory:"createGeminiActualMediaObserver",observe:"observe",evidence:"mediaTransportEvidence"},independentIdentitySupported:true};
++  if (model !== MODEL) return {...base,code:"MODEL_MISMATCH"};
++  try {
++    const auth = validateGeminiActualMediaSpendAuthority({root,path:spendAuthorityPath,model,now});
++    if (!auth.ok) return {...base,code:auth.code || "SPEND_AUTHORITY_REQUIRED"};
++    const qualification = validateGeminiActualMediaQualification({root,path:qualificationPath,model,now});
++    if (!qualification.ok) return {...base,code:qualification.code || "QUALIFICATION_REQUIRED"};
++    const routing = JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8"));
++    const spec = routing.tasks?.["gemini-actual-media-observer"];
++    if (JSON.stringify(spec) !== JSON.stringify({provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID})) return {...base,code:"TASK_CONFIG_MISMATCH"};
++    return {...base,status:"PASS",code:"QUALIFIED",qualificationRefs:[qualification.fingerprint]};
++  } catch { return {...base,status:"UNKNOWN",code:"EVIDENCE_UNREADABLE"}; }
++}
++
++export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
++  const observe = async request => {
++    let req;
++    try { req = validateGeminiActualMediaRequest(request); } catch (error) { return failure("INVALID_MEDIA_REQUEST", error.message, false, null, true); }
++    if (req.scope === "QUALIFICATION") return failure("INVALID_MEDIA_REQUEST", "production observer rejects QUALIFICATION scope", false, null, true);
++    let checked;
++    try { checked = qualificationContext(root, req, new Date()); }
++    catch { return failure("QUALIFICATION_REQUIRED", "current qualification or spend authority could not be validated", false, null, true); }
++    if (!checked.auth.ok) return failure("SPEND_AUTHORITY_REQUIRED", checked.auth.reason || "free-tier authority is invalid", false, null, true);
++    if (!checked.qualification.ok) return failure(checked.qualification.code || "QUALIFICATION_STALE", "current combined-media qualification is invalid", false, null, true);
++    const media = [];
++    try {
++      for (const row of [...req.frames, ...req.audio]) {
++        const file = insideRoot(root, row.path), bytes = fs.readFileSync(file);
++        if (!inspectBytes(bytes, row.mimeType)) throw new Error("media file signature is invalid");
++        const digest = sha(bytes); if (digest !== row.sha256) throw new Error("media file hash differs from request");
++        media.push({mediaId:row.mediaId,mimeType:row.mimeType,sha256:digest,byteLength:bytes.length,bytes});
++      }
++    } catch (error) { return failure("INVALID_MEDIA_REQUEST", error.message, false, null, true); }
++    const producer = req.producer;
++    const localRequestId = req.requestId;
++    if ((producer.provider === "gemini" && producer.model === MODEL) || producer.requestId === localRequestId || (producer.sessionId && producer.sessionId === localRequestId)) return failure("PROVENANCE_INVALID", "producer and reviewer invocation identities are not independent", false, null, true);
++    const mediaQuestions = req.promptQuestions.map(q => `${q.questionId} targets ${q.mediaIds.join(",")}: ${q.question}`).join("\n");
++    const ordinalMap = media.map((m,i) => `${i+1}=${m.mediaId}`).join("; ");
++    const userText = `Actual-media observation contract v1. Observe only the attached JPEG image and WAV audio bytes. Do not infer from filenames, provenance, or expected answers. Report concrete visible/audible facts and uncertainty. This is observation only; never acceptance. requestId=${req.requestId}; itemId=${req.itemId}; media ordinals: ${ordinalMap}. Questions:\n${mediaQuestions}`;
++    const qualificationFingerprint = checked.qualification.fingerprint;
++    const currentBuckets = geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId);
++    if (!currentBuckets.length) return failure("SPEND_AUTHORITY_REQUIRED","no configured Gemini key/project bucket is currently available",false,null,true);
++    const routeProvenance = {requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:8192,allowedProviderProjectKeyBuckets:currentBuckets,requestedCapability:"actual-media-observation"};
++    let result;
++    try { result = await runLlmTask(root,"gemini-actual-media-observer",{episode:req.episode,transmissionPurpose:"actual-media-observation",userText,media:media.map(m=>({mimeType:m.mimeType,base64:m.bytes.toString("base64")})),jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance,actualMediaRequestId:req.requestId,actualMediaManifest:media.map(({bytes,...m})=>m),disableCache:true}); }
++    catch (error) { return failure(error?.code || "TRANSPORT_FAILURE","Gemini actual-media dispatch failed",Boolean(error?.retryable),error?.nextEligibleAt || null,Boolean(error?.preDispatch)); }
++    if (!result || result.errorClass || typeof result.text !== "string" || !result.mediaTransportEvidence) return failure("PROVIDER_DEFERRED", result?.reason || "Gemini observer did not return transport evidence", Boolean(result?.retryable), result?.nextEligibleAt || null, false);
++    let observation;
++    try { observation = JSON.parse(result.text); validateObservation(observation, req); } catch (error) { return failure("INVALID_COMPLETION", error.message, false, null, false); }
++    for (const row of [...req.frames, ...req.audio]) { const bytes = fs.readFileSync(insideRoot(root,row.path)); if (sha(bytes) !== row.sha256) return failure("MEDIA_HASH_CHANGED","media file changed while Gemini was observing it",false,null,false); }
++    const wire = result.mediaTransportEvidence;
++    if (wire.requestId !== req.requestId || wire.model !== MODEL || !wire.providerResponseId || wire.endpoint !== "generateContent" || wire.provider !== "gemini" || wire.media.length !== media.length || wire.media.some((m,i)=>m.mediaId!==media[i].mediaId||m.sha256!==media[i].sha256||m.byteLength!==media[i].byteLength)) return failure("PROVENANCE_INVALID","Gemini transport evidence does not bind the sent media and route",false,null,false);
++    if (producer.requestId === wire.requestId || (producer.sessionId && producer.sessionId === wire.requestId)) return failure("PROVENANCE_INVALID","producer and reviewer request identities match",false,null,false);
++    const adapterHash = sha(fs.readFileSync(OBSERVER_FILE));
++    const evidence = {schemaVersion:1,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,adapterHash,model:MODEL,provider:"gemini",endpoint:"generateContent",requestId:req.requestId,providerResponseId:wire.providerResponseId,requestBodySha256:wire.requestBodySha256,responseBodySha256:wire.responseBodySha256,promptSha256:sha(userText),responseSchemaSha256:wire.responseSchemaSha256,media:wire.media,producer,reviewer:{provider:"gemini",model:MODEL,providerProjectKeyBucket:wire.providerProjectKeyBucket,requestId:req.requestId,providerResponseId:wire.providerResponseId,sessionId:null},qualificationFingerprint,spendAuthorityHash:checked.auth.fingerprint,finishReason:wire.finishReason,usage:result.usage,startedAt:wire.startedAt || new Date().toISOString(),completedAt:new Date().toISOString(),mayAccept:false,responseHashDefinition:"canonical-parsed-json-v1"};
++    return {ok:true,observation,evidence};
++  };
++  return {adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,inspect:options=>inspectGeminiActualMediaObserver({root,...options}),observe};
++}
++
++function validateObservation(value, request) {
++  const fields = ["schemaVersion","requestId","itemId","observations","verdict","findings","mayAccept"];
++  exactObject(value,fields,"response");
++  if (value.schemaVersion!==1||value.requestId!==request.requestId||value.itemId!==request.itemId||value.mayAccept!==false||!["PASS","FAIL","UNCERTAIN"].includes(value.verdict)||!Array.isArray(value.observations)||value.observations.length!==request.promptQuestions.length||!Array.isArray(value.findings)||value.findings.length>64) throw new TypeError("response envelope is invalid");
++  const seen=new Set();
++  for(const row of value.observations){exactObject(row,["questionId","mediaIds","answer"],"observation");const q=request.promptQuestions.find(x=>x.questionId===row.questionId);if(!q||seen.has(row.questionId)||JSON.stringify(row.mediaIds)!==JSON.stringify(q.mediaIds)||typeof row.answer!=="string"||!row.answer.trim()||row.answer.length>4096)throw new TypeError("per-question observation coverage is invalid");seen.add(row.questionId);}
++  for(const f of value.findings){exactObject(f,["code","severity","mediaIds","detail"],"finding");if(typeof f.code!=="string"||f.code.length>80||!/[a-z]/i.test(f.code)||!["info","warning","error"].includes(f.severity)||!Array.isArray(f.mediaIds)||f.mediaIds.some(id=>![...request.frames,...request.audio].some(m=>m.mediaId===id))||typeof f.detail!=="string"||f.detail.length>4096)throw new TypeError("finding is invalid");}
++}
+diff --git a/build/tools/lib/gemini_actual_media_qualification.mjs b/build/tools/lib/gemini_actual_media_qualification.mjs
+new file mode 100644
+index 0000000..843ce4b
+--- /dev/null
++++ b/build/tools/lib/gemini_actual_media_qualification.mjs
+@@ -0,0 +1,96 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {GEMINI_ACTUAL_MEDIA_ADAPTER_ID, GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA, validateGeminiActualMediaRequest} from "./gemini_actual_media_observer.mjs";
++import {runLlmTask} from "./llm_client.mjs";
++
++const MODEL="gemini-3-flash-preview", STATEMENT_HASH="b2e7ab39b79164584faf1555e0d59bfb5632c85a423aa62972ebc8a23a6ae912";
++const STATEMENT="I already had my gemini review setup I have 19 keys that should rotate on rate limits as they are all free tier keys and have the free tier rate limits but should be sufficient for our work and goals";
++const HASH=/^[a-f0-9]{64}$/;
++const sha=v=>crypto.createHash("sha256").update(v).digest("hex");
++const canonical=v=>Array.isArray(v)?`[${v.map(canonical).join(",")}]`:v&&typeof v==="object"?`{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`:JSON.stringify(v);
++const defaultRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
++function resolveFile(root,file){const target=path.resolve(root,file);if(target===path.resolve(root)||!target.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error("path escapes repository root");return target;}
++function readJson(root,file){return JSON.parse(fs.readFileSync(resolveFile(root,file),"utf8"));}
++function safeNow(now){const d=now instanceof Date?now:new Date(now);if(!Number.isFinite(d.getTime()))throw new TypeError("invalid now");return d;}
++
++export function validateGeminiActualMediaSpendAuthority({root=process.cwd(),path:relative="build/config/standing_user_authorizations.json",model=MODEL,now=new Date()}={}){
++  try{
++    if(model!==MODEL)return {ok:false,code:"MODEL_MISMATCH",reason:"authority is scoped to the pinned Gemini model"};
++    const doc=readJson(root,relative), rows=doc.geminiFreeTierReview;
++    const entry=Array.isArray(rows)?rows.find(r=>r?.id==="gemini-free-tier-review-all-channels-20261005"):null;
++    if(!entry||entry.enabled!==true||entry.authorizedBy!=="user"||entry.authorizedAt!=="2026-10-05"||entry.userStatement!==STATEMENT||entry.userStatementSha256!==STATEMENT_HASH||sha(entry.userStatement)!==STATEMENT_HASH||entry.scope!=="all channels, episodes and projects"||entry.provider!=="gemini"||entry.mode!=="free-tier-only"||entry.configuredKeyCountAttested!==19||entry.existingConfiguredPoolOnly!==true||entry.additionalBudgetUsd!==0||entry.secretsAllowed!==false)return {ok:false,code:"SPEND_AUTHORITY_REQUIRED",reason:"canonical free-tier user attestation is missing or invalid"};
++    const transmission=(doc.mediaReviewTransmission||[]).find(r=>r?.id==="gemini-media-review-all-channels-20260928"&&r?.enabled===true&&r?.authorizedBy==="user"&&r?.scope==="all channels, episodes and projects"&&Array.isArray(r.allowedProviders)&&r.allowedProviders.length===1&&r.allowedProviders[0]==="gemini"&&Array.isArray(r.allowedPurposes)&&r.allowedPurposes.includes("*")&&r.minimumNecessaryPayload===true&&r.secretsAllowed===false);
++    if(!transmission)return {ok:false,code:"SPEND_AUTHORITY_REQUIRED",reason:"existing Gemini media transmission authority is missing"};
++    return {ok:true,entry,fingerprint:sha(canonical(entry)),transmissionFingerprint:sha(canonical(transmission)),checkedAt:safeNow(now).toISOString()};
++  }catch{return {ok:false,code:"EVIDENCE_UNREADABLE",reason:"spend authority is unreadable"};}
++}
++
++function normalizeAnswer(v){return String(v).normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase();}
++export function scoreGeminiActualMediaCase(observation,expected){
++  const rows=new Map((observation?.observations||[]).map(row=>[row.questionId,row.answer]));
++  const answerResults=Object.entries(expected.answers||{}).map(([id,acceptable])=>({questionId:id,pass:Array.isArray(acceptable)&&acceptable.some(v=>normalizeAnswer(v)===normalizeAnswer(rows.get(id)||""))}));
++  const required=new Set(expected.requiredFindingCodes||[]), actual=new Set((observation?.findings||[]).map(f=>f.code));
++  const findingsPass=[...required].every(code=>actual.has(code));
++  return {answers:answerResults,verdictPass:observation?.verdict===expected.verdict,findingsPass,pass:answerResults.length>0&&answerResults.every(x=>x.pass)&&observation?.verdict===expected.verdict&&findingsPass};
++}
++
++function validateManifest(root,manifestPath){
++  const manifest=readJson(root,manifestPath);
++  const fields=["schemaVersion","artifact","model","adapterId","approvedBy","approvedAt","expiresAt","sourceRefs","cases"];
++  if(!manifest||Object.keys(manifest).sort().join("\0")!==fields.sort().join("\0")||manifest.schemaVersion!==1||manifest.artifact!=="GeminiActualMediaBenchmarkV1"||manifest.model!==MODEL||manifest.adapterId!==GEMINI_ACTUAL_MEDIA_ADAPTER_ID||typeof manifest.approvedBy!=="string"||!manifest.approvedBy.trim()||!Number.isFinite(Date.parse(manifest.approvedAt))||!Number.isFinite(Date.parse(manifest.expiresAt))||!Array.isArray(manifest.sourceRefs)||!manifest.sourceRefs.length||!Array.isArray(manifest.cases)||manifest.cases.length<1||manifest.cases.length>8)throw new Error("benchmark manifest is invalid or incomplete");
++  if(Date.parse(manifest.expiresAt)<=Date.now())throw new Error("benchmark manifest is expired");
++  for(const ref of manifest.sourceRefs){if(!ref||typeof ref.path!=="string"||!HASH.test(ref.sha256||"")||sha(fs.readFileSync(resolveFile(root,ref.path)))!==ref.sha256)throw new Error("benchmark source reference hash is invalid");}
++  const ids=new Set(), scopes=new Set();let mismatch=false;
++  for(const row of manifest.cases){if(!row||Object.keys(row).sort().join("\0")!==["caseId","request","expected"].sort().join("\0")||typeof row.caseId!=="string"||ids.has(row.caseId))throw new Error("benchmark case identity is invalid");ids.add(row.caseId);validateGeminiActualMediaRequest(row.request);if(row.request.scope!=="QUALIFICATION")throw new Error("benchmark request scope must be QUALIFICATION");if(!row.expected||Object.keys(row.expected).sort().join("\0")!==["answers","verdict","requiredFindingCodes"].sort().join("\0")||!row.expected.answers||!["PASS","FAIL","UNCERTAIN"].includes(row.expected.verdict)||!Array.isArray(row.expected.requiredFindingCodes))throw new Error("benchmark expected assertions are invalid");for(const [qid,answers] of Object.entries(row.expected.answers))if(!row.request.promptQuestions.some(q=>q.questionId===qid)||!Array.isArray(answers)||!answers.length||answers.some(a=>typeof a!=="string"||!a.trim()))throw new Error("benchmark expected answers do not cover a question");for(const q of row.request.promptQuestions)scopes.add(q.mediaIds.length===1?(row.request.frames.some(f=>f.mediaId===q.mediaIds[0])?"image":"audio"):"combined");if(row.expected.verdict==="FAIL"&&row.expected.requiredFindingCodes.includes("MISMATCHED_PAIR"))mismatch=true;}
++  if(!scopes.has("image")||!scopes.has("audio")||!scopes.has("combined")||!mismatch)throw new Error("benchmark requires image-only, audio-only, combined and explicit mismatched-pair FAIL cases");
++  return manifest;
++}
++function implementationHashes(root){
++  const files=["build/tools/lib/gemini_actual_media_observer.mjs","build/tools/lib/gemini_actual_media_qualification.mjs","build/tools/lib/llm_client.mjs"];
++  const out=Object.fromEntries(files.map(file=>[file,sha(fs.readFileSync(resolveFile(root,file)))]));
++  const routing=readJson(root,"build/config/llm_routing.json");out.taskSha256=sha(canonical(routing.tasks["gemini-actual-media-observer"]));out.responseSchemaSha256=sha(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA));return out;
++}
++export function validateGeminiActualMediaQualification({root=process.cwd(),path:relative="build/qualification/gemini_actual_media_v1.json",model=MODEL,now=new Date()}={}){
++  try{
++    const record=readJson(root,relative);if(!record||record.schemaVersion!==1||record.artifact!=="GeminiActualMediaQualificationV1"||record.status!=="QUALIFIED"||record.source!=="live"||record.model!==model||model!==MODEL||record.adapterId!==GEMINI_ACTUAL_MEDIA_ADAPTER_ID||!Array.isArray(record.capabilities)||record.capabilities.join("|")!=="image/jpeg|audio/wav"||!Array.isArray(record.cases)||!record.cases.length||!Array.isArray(record.projectBuckets)||!record.projectBuckets.length) return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"no complete live combined-media qualification"};
++    if(Date.parse(record.expiresAt)<=safeNow(now).getTime())return {ok:false,code:"QUALIFICATION_STALE",reason:"qualification expired"};
++    const {evidenceHash,...recordPayload}=record;if(sha(canonical(recordPayload))!==evidenceHash)return {ok:false,code:"QUALIFICATION_STALE",reason:"qualification record hash is stale"};
++    const expected=implementationHashes(root);if(canonical(expected)!==canonical(record.implementationHashes))return {ok:false,code:"QUALIFICATION_STALE",reason:"qualification implementation hashes are stale"};
++    const manifest=readJson(root,record.manifestRef.path);if(sha(fs.readFileSync(resolveFile(root,record.manifestRef.path)))!==record.manifestRef.sha256)return {ok:false,code:"QUALIFICATION_STALE",reason:"qualification manifest hash is stale"};
++    if(record.cases.length!==manifest.cases.length)return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"qualification case evidence is incomplete"};
++    for(let i=0;i<record.cases.length;i++){
++      const c=record.cases[i],m=manifest.cases[i];if(c.caseId!==m.caseId||!c.wireEvidence||!HASH.test(c.wireEvidence.requestBodySha256||"")||!HASH.test(c.wireEvidence.responseBodySha256||"")||!c.responseRef?.path||!HASH.test(c.responseRef.sha256||""))return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"qualification wire or protected response evidence is incomplete"};
++      const responseBytes=fs.readFileSync(resolveFile(root,c.responseRef.path));if(sha(responseBytes)!==c.responseRef.sha256)return {ok:false,code:"QUALIFICATION_STALE",reason:"protected response evidence hash is stale"};const response=JSON.parse(responseBytes.toString("utf8"));if(sha(canonical(response))!==response.sha256)return {ok:false,code:"QUALIFICATION_STALE",reason:"protected observation response hash is stale"};const assertions=scoreGeminiActualMediaCase(response.observation,m.expected);if(!assertions.pass||canonical(assertions)!==canonical(c.assertions))return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"qualification assertions do not recompute"};
++    }
++    const auth=validateGeminiActualMediaSpendAuthority({root,path:record.spendAuthorityRef?.path||"build/config/standing_user_authorizations.json",model,now});if(!auth.ok||auth.fingerprint!==record.spendAuthorityRef?.fingerprint)return {ok:false,code:"SPEND_AUTHORITY_REQUIRED",reason:"qualification spend authority is stale"};
++    return {ok:true,record,fingerprint:record.evidenceHash,allowedBuckets:record.allowedProviderProjectKeyBuckets||record.projectBuckets};
++  }catch{return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"qualification evidence is unreadable or malformed"};}
++}
++
++function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx",mode:0o600});fs.renameSync(tmp,file);}
++function parseArgs(argv){const get=(k,d=null)=>{const i=argv.indexOf(k);return i>=0&&argv[i+1]&&!argv[i+1].startsWith("--")?argv[i+1]:d;};return {root:get("--root",process.cwd()),manifestPath:get("--manifest"),spendAuthorityPath:get("--spend-authority","build/config/standing_user_authorizations.json"),outDir:get("--out"),maxRequests:Number(get("--max-requests",8)),maxUsd:Number(get("--max-usd",0)),live:argv.includes("--live"),resume:argv.includes("--resume")};}
++
++export async function qualifyGeminiActualMedia({root=process.cwd(),manifestPath,spendAuthorityPath="build/config/standing_user_authorizations.json",outDir,maxRequests=8,maxUsd=0,live=false,resume=false}={}){
++  const started=Date.now(), deadline=started+20*60_000;
++  let manifest,auth;try{manifest=validateManifest(root,manifestPath);auth=validateGeminiActualMediaSpendAuthority({root,path:spendAuthorityPath,model:MODEL});if(!auth.ok)throw new Error(auth.reason);if(maxUsd!==0||!Number.isInteger(maxRequests)||maxRequests<1||maxRequests>8||manifest.cases.length>maxRequests)throw new Error("qualification request/spend caps are invalid or incomplete");}catch(error){return {exitCode:2,status:"INVALID",reason:error.message};}
++  const out=resolveFile(root,outDir);if(fs.existsSync(out)&&!resume)return {exitCode:2,status:"INVALID",reason:"qualification output already exists; use --resume only for matching saved evidence"};fs.mkdirSync(out,{recursive:true});
++  const manifestBytes=fs.readFileSync(resolveFile(root,manifestPath)),manifestHash=sha(manifestBytes),statePath=path.join(out,"progress.json");let progress={schemaVersion:1,manifestHash,implementationHashes:implementationHashes(root),authorityHash:auth.fingerprint,completed:{},attemptsUsed:0,nextEligibleAt:null};
++  if(resume){try{const saved=JSON.parse(fs.readFileSync(statePath,"utf8"));if(saved.manifestHash!==manifestHash||canonical(saved.implementationHashes)!==canonical(progress.implementationHashes)||saved.authorityHash!==auth.fingerprint)throw new Error("stale saved qualification work; restart required");progress=saved;}catch(error){return {exitCode:2,status:"INVALID",reason:error.message.includes("restart required")?error.message:"saved qualification work is missing or malformed; restart required"};}}
++  try{for(const c of manifest.cases){if(progress.completed[c.caseId]?.assertions?.pass)continue;if(Date.now()>deadline)return {exitCode:75,status:"DEFERRED",reason:"qualification wall deadline reached",nextEligibleAt:progress.nextEligibleAt};if(progress.nextEligibleAt&&Date.parse(progress.nextEligibleAt)>Date.now())return {exitCode:75,status:"DEFERRED",reason:"saved quota cooldown has not elapsed",nextEligibleAt:progress.nextEligibleAt};if(!live)return {exitCode:0,status:"DRY_VALID",manifestHash,cases:manifest.cases.length,networkCalls:0};const remaining=maxRequests-Number(progress.attemptsUsed||0);if(remaining<=0)return {exitCode:75,status:"DEFERRED",reason:"physical generation attempt cap reached",nextEligibleAt:progress.nextEligibleAt};
++      const req=c.request,media=[];for(const row of [...req.frames,...req.audio]){const file=resolveFile(root,row.path),bytes=fs.readFileSync(file);if(sha(bytes)!==row.sha256)throw new Error("qualification media hash is stale");media.push({mimeType:row.mimeType,base64:bytes.toString("base64")});}
++      const ordinal=[...req.frames,...req.audio].map((m,i)=>`${i+1}=${m.mediaId}`).join("; "),questions=req.promptQuestions.map(q=>`${q.questionId} targets ${q.mediaIds.join(",")}: ${q.question}`).join("\n");const requestId=req.requestId;
++      const result=await runLlmTask(root,"gemini-actual-media-observer",{episode:req.episode,userText:`Actual-media observation contract v1. Observe the attached media only. Never infer expected answers. requestId=${requestId}; itemId=${req.itemId}; ordinals ${ordinal}. Questions:\n${questions}`,media,jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance:{requestedProvider:"gemini",requestedModel:MODEL,adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,qualificationFingerprint:`qualification:${manifestHash}`,providerContextWindow:1048576,providerMaxOutputTokens:8192},actualMediaRequestId:requestId,actualMediaAttemptLimit:Math.min(4,remaining),actualMediaManifest:[...req.frames,...req.audio].map((m,i)=>({mediaId:m.mediaId,mimeType:m.mimeType,sha256:m.sha256,byteLength:fs.statSync(resolveFile(root,m.path)).size,partIndex:i+1})),disableCache:true});
++      progress.attemptsUsed=Number(progress.attemptsUsed||0)+Number(result?.attempts||1);
++      if(!result||result.errorClass){const retry=Date.parse(result?.nextEligibleAt||result?.retryAfterAt||"");progress.nextEligibleAt=Number.isFinite(retry)?new Date(retry).toISOString():null;atomicJson(statePath,progress);return {exitCode:result?.retryable?75:2,status:result?.retryable?"DEFERRED":"FAILED",reason:result?.reason||"Gemini call failed",nextEligibleAt:progress.nextEligibleAt};}
++      const observation=JSON.parse(result.text),assertions=scoreGeminiActualMediaCase(observation,c.expected),wire=result.mediaTransportEvidence;if(!wire||wire.requestId!==requestId||wire.model!==MODEL||!wire.providerResponseId)throw new Error("actual wire evidence is missing");
++      const responsePath=`${safeCase(c.caseId)}.response.json`;atomicJson(path.join(out,responsePath),{observation,sha256:sha(canonical(observation))});progress.completed[c.caseId]={caseId:c.caseId,assertions,wireEvidence:wire,responseRef:{path:path.relative(root,path.join(out,responsePath)).replaceAll(path.sep,"/"),sha256:sha(fs.readFileSync(path.join(out,responsePath)))}};progress.nextEligibleAt=null;atomicJson(statePath,progress);if(!assertions.pass)return {exitCode:2,status:"FAILED",reason:`case ${c.caseId} did not satisfy approved assertions`};
++    }
++  }catch(error){return {exitCode:2,status:"FAILED",reason:error.message};}
++  const buckets=[...new Set(Object.values(progress.completed).map(c=>c.wireEvidence.providerProjectKeyBucket).filter(Boolean))];if(!buckets.length)return {exitCode:2,status:"FAILED",reason:"no actual admissible provider bucket was observed"};
++  const record={schemaVersion:1,artifact:"GeminiActualMediaQualificationV1",status:"QUALIFIED",source:"live",model:MODEL,adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,implementationHashes:implementationHashes(root),manifestRef:{path:manifestPath,sha256:manifestHash},spendAuthorityRef:{path:spendAuthorityPath,fingerprint:auth.fingerprint},projectBuckets:buckets,allowedProviderProjectKeyBuckets:buckets,capabilities:["image/jpeg","audio/wav"],cases:manifest.cases.map(c=>progress.completed[c.caseId]),createdAt:new Date().toISOString(),expiresAt:manifest.expiresAt};record.evidenceHash=sha(canonical(record));atomicJson(path.join(out,"qualification.json"),record);return {exitCode:0,status:"QUALIFIED",qualificationPath:path.relative(root,path.join(out,"qualification.json")).replaceAll(path.sep,"/"),evidenceHash:record.evidenceHash,projectBuckets:buckets};
++}
++function safeCase(id){return String(id).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,100)||"case";}
++
++export async function runQualificationCli(argv=process.argv.slice(2)){const args=parseArgs(argv);const result=await qualifyGeminiActualMedia({...args});if(args.outDir&&result.status==="DRY_VALID"){try{atomicJson(path.join(resolveFile(args.root,args.outDir),"report.json"),result);}catch(error){return {exitCode:2,status:"FAILED",reason:error.message};}}return result;}
+diff --git a/build/tools/lib/llm_client.mjs b/build/tools/lib/llm_client.mjs
+index a489a57..8f71148 100644
+--- a/build/tools/lib/llm_client.mjs
++++ b/build/tools/lib/llm_client.mjs
+@@ -34,8 +34,44 @@ const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are determi
+ const CACHE_SCHEMA_VERSION = 1;
+ const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+ const P_EDITORIAL_ROUTE_TASKS = new Set(["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"]);
++const GEMINI_ACTUAL_MEDIA_TASK = "gemini-actual-media-observer";
++const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
++const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
+ let cacheWriteCount = 0;
+ 
++function canonicalJson(value) {
++  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
++  if (value && typeof value === "object") return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
++  return JSON.stringify(value);
++}
++
++function strictMediaError(code, message, errorClass = code) {
++  const error = new Error(message);
++  error.code = code;
++  error.errorClass = errorClass;
++  error.retryable = false;
++  error.preDispatch = true;
++  return error;
++}
++
++function validateActualMediaTask({root, taskName, spec, route, input, media}) {
++  if (taskName !== GEMINI_ACTUAL_MEDIA_TASK) return null;
++  const fail = (code, message) => strictMediaError(code, message);
++  if (spec.provider !== "gemini" || spec.model !== "gemini-3-flash-preview" || spec.maxTokens !== 8192 || spec.mayAccept !== false || spec.allowModelFallback !== false || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length || spec.adapterContractVersion !== GEMINI_ACTUAL_MEDIA_ADAPTER || !spec.requiresVision || !spec.requiresAudio) throw fail("resolved-provider-mismatch", "actual-media task configuration does not match the pinned contract");
++  if (route.requestedProvider !== "gemini" || route.requestedModel !== "gemini-3-flash-preview" || route.adapterContractVersion !== GEMINI_ACTUAL_MEDIA_ADAPTER || !route.qualificationFingerprint || !route.providerContextWindow || Number(route.providerMaxOutputTokens) < 8192 || Number(route.providerMaxOutputTokens) > 8192) throw fail("resolved-provider-mismatch", "actual-media route is not pinned to its qualified model and capacity");
++  const requestId = String(input.actualMediaRequestId || "");
++  const manifest = input.actualMediaManifest;
++  if (!requestId || !Array.isArray(manifest) || manifest.length !== media.length || !manifest.length) throw fail("actual-media-binding-invalid", "actual-media request identity or manifest is missing");
++  if (media.filter(item=>item.mimeType==="image/jpeg").length<1 || media.filter(item=>item.mimeType==="audio/wav").length!==1 || media.some(item=>!["image/jpeg","audio/wav"].includes(item.mimeType))) throw fail("actual-media-binding-invalid", "actual-media task requires JPEG frame(s) and exactly one WAV");
++  if (route.providerContextWindow !== 1048576 || route.allowedProviderProjectKeyBuckets.length===0 || !input.jsonMode || !input.responseJsonSchema || typeof input.responseJsonSchema!=="object") throw fail("actual-media-binding-invalid", "actual-media route, project buckets, or strict response schema is incomplete");
++  if (input.actualMediaAttemptLimit != null && (!Number.isInteger(input.actualMediaAttemptLimit) || input.actualMediaAttemptLimit < 1 || input.actualMediaAttemptLimit > 4)) throw fail("actual-media-binding-invalid", "actual-media attempt limit must be from one through four");
++  const measured = media.map(item => ({mimeType: item.mimeType, sha256: crypto.createHash("sha256").update(Buffer.from(item.base64, "base64")).digest("hex"), byteLength: Buffer.from(item.base64, "base64").length}));
++  for (let i = 0; i < manifest.length; i++) if (manifest[i]?.mimeType !== measured[i].mimeType || manifest[i]?.sha256 !== measured[i].sha256 || manifest[i]?.byteLength !== measured[i].byteLength || !manifest[i]?.mediaId) throw fail("actual-media-binding-invalid", "actual-media manifest does not match serialized media bytes");
++  const body = JSON.stringify({contents: [{parts: [{text: input.userText}, ...media.map(item => ({inline_data: {mime_type: item.mimeType, data: item.base64}}))]}], generationConfig: {responseMimeType:"application/json", maxOutputTokens:8192, responseJsonSchema:input.responseJsonSchema}});
++  if (Buffer.byteLength(body, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw fail("packet-too-large", "serialized actual-media request exceeds the contract byte ceiling");
++  return {requestId, manifest, body};
++}
++
+ function readRoutingConfig(root) {
+   const file = path.join(root, "build", "config", "llm_routing.json");
+   let doc;
+@@ -953,7 +989,7 @@ export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAud
+ const geminiTokenCountCache = new Map();
+ const GEMINI_TOKEN_COUNT_CACHE_TTL_MS = 10 * 60_000;
+ 
+-async function countGeminiInputTokens({ base, model, key, body, userText, media }) {
++async function countGeminiInputTokens({ base, model, key, body, userText, media, requireExact = false }) {
+   const requestBody = { contents: body.contents };
+   const cacheKey = crypto.createHash("sha256").update(JSON.stringify({ model, requestBody })).digest("hex");
+   const cached = geminiTokenCountCache.get(cacheKey);
+@@ -966,13 +1002,14 @@ async function countGeminiInputTokens({ base, model, key, body, userText, media
+       method: "POST",
+       headers: { "x-goog-api-key": key, "content-type": "application/json" },
+       body: JSON.stringify(requestBody),
+-    }, 30_000, 1);
++    }, 30_000, requireExact ? 0 : 1);
+     const tokens = Number(json?.totalTokens || json?.total_tokens || 0);
+     if (!Number.isFinite(tokens) || tokens <= 0) throw new Error("countTokens returned no totalTokens");
+     const result = { tokens, source: "gemini-countTokens", at: Date.now() };
+     geminiTokenCountCache.set(cacheKey, result);
+     return result;
+   } catch (error) {
++    if (requireExact) throw strictMediaError("token-count-unavailable", "Gemini countTokens failed for the exact actual-media payload", "TOKEN_COUNT_UNAVAILABLE");
+     const result = {
+       tokens: conservativeGeminiInputTokens(userText, media),
+       source: "conservative-fallback",
+@@ -999,7 +1036,8 @@ async function waitForDispatchSlot(handle) {
+ // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
+ // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
+ // key-minor and never bypass the persisted bucket/cooldown checks.
+-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [] }) {
++async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null }) {
++  const strictActualMedia = Boolean(actualMediaRequestId);
+   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
+   if (!configuredPairs.length) {
+     const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+@@ -1040,6 +1078,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+   // caller has a concrete contract instead of leaving shape enforcement to prompt wording.
+   const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseFormat, responseJsonSchema});
+   const body = { contents: [{ parts }], generationConfig };
++  const serializedBody = JSON.stringify(body);
++  if (strictActualMedia && Buffer.byteLength(serializedBody, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw strictMediaError("packet-too-large", "serialized actual-media request exceeds the contract byte ceiling", "PACKET_TOO_LARGE");
+ 
+   const allCombos = [];
+   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+@@ -1120,7 +1160,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+   // overstate how hard this call worked. Surfaced on the return value and recorded in the spend
+   // ledger: "succeeded on the 5th key" and "succeeded immediately" cost the same USD but mean very
+   // different things about quota health, and the ledger could not tell them apart.
+-  let json, lastError, modelUsed, providerProjectKeyBucket = null, attempts = 0, inputTokenSource = "unknown";
++  let json, lastError, modelUsed, providerProjectKeyBucket = null, attempts = 0, inputTokenSource = "unknown", exactInputTokens = 0, actualMediaStartedAt = null;
+   for (let n = 0; n < attemptOrder.length && attempts < physicalAttemptLimit; n++) {
+     const { model, keyIndex } = attemptOrder[n];
+     const comboKey = `${model}::${keyIndex}`;
+@@ -1143,12 +1183,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+     // Measure the exact contents once per model, then reserve the measured input
+     // budget.  A short-lived conservative fallback is used only if countTokens is
+     // unavailable; it remains an upper bound and is never silently treated as exact.
+-    const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media });
++    const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media, requireExact: strictActualMedia });
++    if (strictActualMedia && tokenCount.source !== "gemini-countTokens") throw strictMediaError("token-count-unavailable", "actual-media dispatch requires exact countTokens", "TOKEN_COUNT_UNAVAILABLE");
++    const contextWindow = strictActualMedia ? 1_048_576 : 0;
++    if (strictActualMedia && requestTokenBudget + Number(maxTokens) > contextWindow) throw strictMediaError("output-budget-rejected", "measured input plus reserved output exceeds the pinned context window", "OUTPUT_BUDGET_REJECTED");
+     const requestTokenBudget = tokenCount.tokens;
++    exactInputTokens = requestTokenBudget;
+     let admissionReservation;
+     try {
+       admissionReservation = sharedAdmission.reserve({
+-        requestId: crypto.randomUUID(), task: "llm-review", model,
++        requestId: strictActualMedia ? actualMediaRequestId : crypto.randomUUID(), task: strictActualMedia ? GEMINI_ACTUAL_MEDIA_TASK : "llm-review", model,
+         candidates: [{projectId: buckets[keyIndex], keyFingerprint: geminiKeyFingerprint(keys[keyIndex]), keyLabel: pairs[keyIndex].name}],
+         inputTokens: requestTokenBudget, maxOutputTokens: Number(maxTokens), priority: "normal",
+       });
+@@ -1183,11 +1227,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+     }
+     try {
+       sharedAdmission.markDispatched({reservationId: admissionReservation.reservationId});
++      if (strictActualMedia) actualMediaStartedAt = new Date().toISOString();
+       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+         method: "POST",
+         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
+-        body: JSON.stringify(body),
+-      }, 120000, retrySameKeyTransport && !isLastCombo ? 1 : 0); // semantic-frame-review rotates to another key before trying again
++        body: serializedBody,
++      }, 120000, strictActualMedia ? 0 : (retrySameKeyTransport && !isLastCombo ? 1 : 0)); // actual-media never replays an uncertain request
+       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
+       // Tokens are known only on success (a failed request never returned usageMetadata).
+       await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
+@@ -1349,13 +1394,18 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+     throw lastError;
+   }
+   if (json.error) throw new Error(`llm_client: Gemini ${json.error.code || ""} ${json.error.message || "request failed"}`);
+-  const candidate = json.candidates?.[0];
++  const candidateRows = Array.isArray(json.candidates) ? json.candidates : [];
++  if (strictActualMedia && (candidateRows.length !== 1 || candidateRows[0]?.finishReason !== "STOP" || !String(json.responseId || "").trim())) throw strictMediaError("invalid-completion", "actual-media response must contain one STOP candidate and a provider responseId", "INVALID_COMPLETION");
++  const candidate = candidateRows[0];
+   // Thinking-enabled models (confirmed live 2026-07-30: gemma-4-31b-it) return a reasoning part
+   // ahead of the real answer, marked "thought": true in the same parts[] array. Concatenating every
+   // part blindly (the prior behavior) glued that chain-of-thought text onto the front of the actual
+   // response, which would corrupt every jsonMode caller's JSON.parse -- exactly the failure mode the
+   // responseMimeType fix above was chasing, just from a different cause. Skip thought parts.
+-  const text = (candidate?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("").trim();
++  const answerParts = (candidate?.content?.parts || []).filter(p => !p.thought);
++  if (strictActualMedia && (!answerParts.length || answerParts.some(p => typeof p.text !== "string" || Object.keys(p).some(k => !["text", "thought"].includes(k))))) throw strictMediaError("invalid-completion", "actual-media response contains non-text or tool parts", "INVALID_COMPLETION");
++  const text = answerParts.map(p => p.text || "").join("").trim();
++  if (strictActualMedia) { try { JSON.parse(text); } catch { throw strictMediaError("invalid-completion", "actual-media completion is not strict JSON", "INVALID_COMPLETION"); } }
+   const usage = json.usageMetadata || {};
+   return {
+     text,
+@@ -1369,7 +1419,27 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
+       thoughtsTokens: usage.thoughtsTokenCount || 0,
+       inputTokenSource,
+     },
+-    requestId: "",
++    requestId: strictActualMedia ? actualMediaRequestId : "",
++    responseId: json.responseId || "",
++    mediaTransportEvidence: strictActualMedia ? {
++      schemaVersion: 1,
++      requestId: actualMediaRequestId,
++      providerResponseId: json.responseId,
++      model: modelUsed,
++      providerProjectKeyBucket,
++      requestBodySha256: crypto.createHash("sha256").update(serializedBody, "utf8").digest("hex"),
++      responseBodySha256: crypto.createHash("sha256").update(canonicalJson(json), "utf8").digest("hex"),
++      media: actualMediaManifest.map((row, index) => ({...row, partIndex: index + 1})),
++      responseSchemaSha256: crypto.createHash("sha256").update(canonicalJson(responseJsonSchema), "utf8").digest("hex"),
++      finishReason: candidate?.finishReason || "",
++      tokenCount: exactInputTokens,
++      inputTokenSource,
++      attempt: attempts,
++      provider: "gemini",
++      endpoint: "generateContent",
++      startedAt: actualMediaStartedAt,
++      completedAt: new Date().toISOString(),
++    } : null,
+     attempts,
+   };
+ }
+@@ -1488,6 +1558,9 @@ export async function runLlmTask(root, taskName, input = {}) {
+   const dispatch = resolveDispatchRoute({taskName, spec, routing, input});
+   if (!dispatch.ok) return resolvedProviderMismatch({expected: dispatch.route, actual: {provider: spec.provider, model: spec.model}, reason: dispatch.reason});
+   const resolvedRoute = dispatch.route;
++  let actualMediaBinding;
++  try { actualMediaBinding = validateActualMediaTask({root, taskName, spec, route: resolvedRoute, input, media: Array.isArray(input.media) ? input.media : []}); }
++  catch (error) { return typedFailure({errorClass:error.errorClass||"actual-media-binding-invalid",reason:error.message,completionStatus:"rejected-before-dispatch",provider:"gemini",model:spec.model,routeProvenance:resolvedRoute}); }
+   // S15 exact continuations carry a read-only seal and one or more hash-bound review units.  Re-read
+   // the summary immediately before any adapter/cache/provider boundary so a stale or evidence-bearing
+   // unit cannot be smuggled through by a caller that only supplies candidateId.  Qualification and
+@@ -1521,8 +1594,11 @@ export async function runLlmTask(root, taskName, input = {}) {
+   // the review postmortem separate provider time from local queue/cooldown time without retaining
+   // prompts, media, or response bodies.
+   const dispatchStartedAt = Date.now();
++  const strictActualMedia = taskName === GEMINI_ACTUAL_MEDIA_TASK;
++  // Preserve the configured 8192-token provider reservation while applying the shared 35%
++  // headroom gate: 6068 logical tokens reserve exactly 8192 provider tokens.
+   const outputBudget = admitOutputBudget({
+-    requestedOutputTokens: input.requestedOutputTokens ?? spec.maxTokens,
++    requestedOutputTokens: strictActualMedia ? 6068 : (input.requestedOutputTokens ?? spec.maxTokens),
+     providerMaxOutputTokens: input.providerMaxOutputTokens ?? resolvedRoute.providerMaxOutputTokens ?? null,
+     contextWindow: input.providerContextWindow ?? input.contextWindow ?? resolvedRoute.providerContextWindow ?? null,
+     inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
+@@ -1606,7 +1682,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+   // typed evidence contract (notably action-required video windows).  This is deliberately
+   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
+   // stale 0/0 temporal answer can never suppress the provider request that must replace it.
+-  const cached = input.disableCache ? null : readCache(file, {persistent: Boolean(input.creativeCallBudget)});
++  const cached = input.disableCache || strictActualMedia ? null : readCache(file, {persistent: Boolean(input.creativeCallBudget)});
+   if (cached) {
+     const cachedAuthored = cached.authoredBy || {};
+     const exactCacheUsable = dispatch.explicit && resolvedRoute.dispatchSeal
+@@ -1768,6 +1844,13 @@ export async function runLlmTask(root, taskName, input = {}) {
+         maxPhysicalAttempts: retryPolicy.maxPhysicalAttempts,
+         continueAfterTransportPair: retryPolicy.continueAfterTransportPair,
+         retrySameKeyTransport: retryPolicy.retrySameKeyTransport,
++        ...(strictActualMedia ? {
++          actualMediaRequestId: actualMediaBinding.requestId,
++          actualMediaManifest: actualMediaBinding.manifest,
++          attemptCap: 4,
++          maxPhysicalAttempts: Math.min(4, input.actualMediaAttemptLimit || 4),
++          retrySameKeyTransport: false,
++        } : {}),
+       });
+     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
+   } catch (error) {
+@@ -1811,6 +1894,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+       out.retryAfterAt = error.retryAfterAt || new Date(Date.now() + error.retryAfterMs).toISOString();
+       out.nextEligibleAt = out.retryAfterAt;
+     }
++    if (error.attempts !== undefined) out.attempts = Number(error.attempts);
+     return out;
+   }
+ 
+@@ -1893,7 +1977,8 @@ export async function runLlmTask(root, taskName, input = {}) {
+     actualResolvedModel: modelUsed,
+     providerProjectKeyBucket: result.providerProjectKeyBucket || null,
+   };
+-  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
++  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, attempts:Number(result.attempts||1), outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
++  if (strictActualMedia) out.mediaTransportEvidence = result.mediaTransportEvidence;
+ 
+   appendSpendLedger(root, {
+     at: new Date().toISOString(), task: taskName, episode: episode || null,
+@@ -1931,7 +2016,7 @@ export async function runLlmTask(root, taskName, input = {}) {
+   // response. writeCache exists to save real, valid API output for reuse -- caching a response
+   // the caller cannot even parse defeats the retry path's entire purpose.
+   const cacheable = !input.jsonMode || (() => { try { JSON.parse(outText); return true; } catch { return false; } })();
+-  if (cacheable && !input.disableCache) writeCache(file, out);
++  if (cacheable && !input.disableCache && !strictActualMedia) writeCache(file, out);
+   else console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
+   return creativeReservation?.ok
+     ? {...out, creativeCallReservationId: creativeReservation.reservationId, creativeBudgetRevisionId: creativeReservation.routeRevisionId || null}
+diff --git a/build/tools/qualify_gemini_actual_media.mjs b/build/tools/qualify_gemini_actual_media.mjs
+new file mode 100644
+index 0000000..b13d930
+--- /dev/null
++++ b/build/tools/qualify_gemini_actual_media.mjs
+@@ -0,0 +1,6 @@
++#!/usr/bin/env node
++import {runQualificationCli} from "./lib/gemini_actual_media_qualification.mjs";
++
++const result = await runQualificationCli();
++console.log(JSON.stringify(result));
++process.exitCode = result.exitCode;
+diff --git a/build/tools/test_gemini_actual_media_observer.mjs b/build/tools/test_gemini_actual_media_observer.mjs
+new file mode 100644
+index 0000000..cfa43c7
+--- /dev/null
++++ b/build/tools/test_gemini_actual_media_observer.mjs
+@@ -0,0 +1,54 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import sharp from "sharp";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {activateBuildDelegation,authorizeMediaReviewTransmission} from "./lib/build_delegation.mjs";
++import {createGeminiActualMediaObserver,validateGeminiActualMediaRequest,GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA} from "./lib/gemini_actual_media_observer.mjs";
++import {runLlmTask,geminiConfiguredKeyBucketPairs} from "./lib/llm_client.mjs";
++import {loadEnv} from "./lib/env.mjs";
++
++const root=makeTestTempDir("gemini-actual-media-observer-");
++const episode=assertFixtureEpisode(`EP${"9"}${"01"}`);
++const copy=(rel)=>{const dest=path.join(root,rel);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(process.cwd(),rel),dest);};
++for(const file of ["build/config/llm_routing.json","build/config/provider_rate_limits.json","build/config/standing_user_authorizations.json"])copy(file);
++const userStatement="Synthetic fixture transmission authority for isolated transport test only.";
++activateBuildDelegation({root,actor:"agent",userStatement,reason:"isolated actual media observer transport test delegation",episode,expiresAt:new Date(Date.now()+60000).toISOString(),capabilities:["production-recovery"]});
++authorizeMediaReviewTransmission({root,actor:"agent",userStatement,reason:"isolated actual media observer transport test",episodes:[episode],purposes:["actual-media-observation"],providers:["gemini"]});
++const jpeg=await sharp({create:{width:2,height:2,channels:3,background:{r:20,g:140,b:220}}}).jpeg().toBuffer();
++const wav=Buffer.alloc(46);wav.write("RIFF",0);wav.writeUInt32LE(38,4);wav.write("WAVE",8);wav.write("fmt ",12);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(2,40);wav.writeInt16LE(0,44);
++const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
++fs.mkdirSync(path.join(root,"media"),{recursive:true});fs.writeFileSync(path.join(root,"media/frame.jpg"),jpeg);fs.writeFileSync(path.join(root,"media/voice.wav"),wav);
++const request={schemaVersion:1,requestId:"fixture-review-call",episode,runId:"fixture-run",scope:"P05_OBSERVATION",itemId:"fixture-item",producer:{provider:"local-renderer",model:"renderer-v1",requestId:"producer-render-1",sessionId:null},frames:[{mediaId:"frame-1",path:"media/frame.jpg",sha256:hash(jpeg),mimeType:"image/jpeg"}],audio:[{mediaId:"voice-1",path:"media/voice.wav",sha256:hash(wav),mimeType:"audio/wav"}],promptQuestions:[{questionId:"q-image",mediaIds:["frame-1"],question:"What is visibly shown?"},{questionId:"q-audio",mediaIds:["voice-1"],question:"What sound is audible?"},{questionId:"q-pair",mediaIds:["frame-1","voice-1"],question:"Describe the visible and audible facts separately."}],qualificationPath:"build/qualification/not-qualified.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
++assert.equal(validateGeminiActualMediaRequest(request).requestId,request.requestId);
++assert.throws(()=>validateGeminiActualMediaRequest({...request,promptQuestions:[request.promptQuestions[1]]}));
++const observer=createGeminiActualMediaObserver({root});
++assert.equal(observer.adapterId,"gemini-generate-content-image-audio-v1");
++assert.equal(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA.properties.mayAccept.const,false);
++
++const prevKey=process.env.GEMINI_API_KEY,prevAgent=process.env.PRODUCTION_AGENT,oldFetch=globalThis.fetch;
++process.env.GEMINI_API_KEY="fixture-key-never-real";process.env.PRODUCTION_AGENT="agent";
++const env={...loadEnv(root),...process.env},bucket=geminiConfiguredKeyBucketPairs(env)[0].bucketId;
++let generateBody=null,countBody=null;
++globalThis.fetch=async (url,options={})=>{
++  const body=JSON.parse(options.body);
++  if(String(url).includes(":countTokens")){countBody=body;return new Response(JSON.stringify({totalTokens:120}),{status:200,headers:{"content-type":"application/json"}});}
++  generateBody=body;
++  const prompt=body.contents[0].parts[0].text;
++  const id=/requestId=([^;]+)/.exec(prompt)?.[1];
++  const item=/itemId=([^;]+)/.exec(prompt)?.[1];
++  const response={schemaVersion:1,requestId:id,itemId:item,observations:request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:"synthetic observation"})),verdict:"UNCERTAIN",findings:[],mayAccept:false};
++  return new Response(JSON.stringify({responseId:"provider-fixture-response",candidates:[{content:{parts:[{text:JSON.stringify(response)}]},finishReason:"STOP"}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200,headers:{"content-type":"application/json"}});
++};
++try{
++  const media=[{mimeType:"image/jpeg",base64:jpeg.toString("base64")},{mimeType:"audio/wav",base64:wav.toString("base64")}];
++  const routed=await runLlmTask(root,"gemini-actual-media-observer",{episode,transmissionPurpose:"actual-media-observation",userText:`Observe attached media. requestId=${request.requestId}; itemId=${request.itemId}; ${request.promptQuestions.map(q=>q.questionId).join(" ")}`,media,jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance:{requestedProvider:"gemini",requestedModel:"gemini-3-flash-preview",adapterContractVersion:"gemini-generate-content-image-audio-v1",qualificationFingerprint:"a".repeat(64),providerContextWindow:1048576,providerMaxOutputTokens:8192,allowedProviderProjectKeyBuckets:[bucket]},actualMediaRequestId:request.requestId,actualMediaManifest:[{mediaId:"frame-1",mimeType:"image/jpeg",sha256:hash(jpeg),byteLength:jpeg.length},{mediaId:"voice-1",mimeType:"audio/wav",sha256:hash(wav),byteLength:wav.length}],disableCache:true});
++  assert.equal(routed.errorClass,undefined,JSON.stringify(routed));
++  assert.equal(routed.cacheHit,false);assert.equal(routed.mediaTransportEvidence.providerResponseId,"provider-fixture-response");
++  const countMedia=countBody.contents[0].parts.filter(p=>p.inline_data);const sentMedia=generateBody.contents[0].parts.filter(p=>p.inline_data);
++  assert.deepEqual(countMedia.map(p=>p.inline_data),sentMedia.map(p=>p.inline_data));
++  assert.equal(sentMedia[0].inline_data.data,media[0].base64);assert.equal(sentMedia[1].inline_data.data,media[1].base64);
++  assert.equal(routed.mediaTransportEvidence.media.length,2);
++}finally{globalThis.fetch=oldFetch;if(prevKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=prevKey;if(prevAgent===undefined)delete process.env.PRODUCTION_AGENT;else process.env.PRODUCTION_AGENT=prevAgent;removeTempDirSafe(root);}
+diff --git a/build/tools/test_gemini_actual_media_qualification.mjs b/build/tools/test_gemini_actual_media_qualification.mjs
+new file mode 100644
+index 0000000..67a40bf
+--- /dev/null
++++ b/build/tools/test_gemini_actual_media_qualification.mjs
+@@ -0,0 +1,35 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {validateGeminiActualMediaQualification,validateGeminiActualMediaSpendAuthority,qualifyGeminiActualMedia,scoreGeminiActualMediaCase} from "./lib/gemini_actual_media_qualification.mjs";
++import {validateGeminiActualMediaRequest} from "./lib/gemini_actual_media_observer.mjs";
++
++const root=makeTestTempDir("gemini-actual-media-qualification-");
++const episode=assertFixtureEpisode(`EP${"9"}${"02"}`);
++const copy=(rel)=>{const dest=path.join(root,rel);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(process.cwd(),rel),dest);};
++copy("build/config/standing_user_authorizations.json");copy("build/config/llm_routing.json");
++const auth=validateGeminiActualMediaSpendAuthority({root,path:"build/config/standing_user_authorizations.json",model:"gemini-3-flash-preview"});
++assert.equal(auth.ok,true);
++assert.equal(validateGeminiActualMediaSpendAuthority({root,path:"build/config/missing.json",model:"gemini-3-flash-preview"}).ok,false);
++const config=JSON.parse(fs.readFileSync(path.join(root,"build/config/standing_user_authorizations.json"),"utf8"));config.geminiFreeTierReview[0].enabled=false;fs.writeFileSync(path.join(root,"build/config/standing_user_authorizations.json"),JSON.stringify(config));
++assert.equal(validateGeminiActualMediaSpendAuthority({root,path:"build/config/standing_user_authorizations.json",model:"gemini-3-flash-preview"}).code,"SPEND_AUTHORITY_REQUIRED");
++copy("build/config/standing_user_authorizations.json");
++const unavailable=validateGeminiActualMediaQualification({root,path:"build/qualification/fixture-available.json",model:"gemini-3-flash-preview"});
++fs.mkdirSync(path.join(root,"build/qualification"),{recursive:true});fs.writeFileSync(path.join(root,"build/qualification/fixture-available.json"),JSON.stringify({schemaVersion:1,artifact:"GeminiActualMediaQualificationV1",status:"AVAILABLE",source:"fixture",model:"gemini-3-flash-preview",adapterId:"gemini-generate-content-image-audio-v1",capabilities:["image/jpeg","audio/wav"],cases:[],projectBuckets:[]}));
++assert.equal(unavailable.ok,false);
++assert.equal(validateGeminiActualMediaQualification({root,path:"build/qualification/fixture-available.json",model:"gemini-3-flash-preview"}).ok,false);
++const scored=scoreGeminiActualMediaCase({observations:[{questionId:"q",answer:"  Café\nNUMBER  "}],verdict:"PASS",findings:[{code:"VISIBLE_LABEL"}]},{answers:{q:["café number"]},verdict:"PASS",requiredFindingCodes:["VISIBLE_LABEL"]});
++assert.equal(scored.pass,true,"scoring uses NFC, whitespace folding and lowercase exact equality");
++assert.equal(scoreGeminiActualMediaCase({observations:[{questionId:"q",answer:"roughly similar"}],verdict:"PASS",findings:[]},{answers:{q:["exact expected answer"]},verdict:"PASS",requiredFindingCodes:[]}).pass,false,"semantic fuzzy answers cannot qualify");
++const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
++const fake=Buffer.from([0xff,0xd8,0xff,0xd9]);
++fs.writeFileSync(path.join(root,"synthetic.jpg"),fake);
++const request={schemaVersion:1,requestId:"qualification-fixture",episode,runId:"synthetic-run",scope:"QUALIFICATION",itemId:"synthetic-case",producer:{provider:"fixture",model:"fixture-v1",requestId:"source-producer",sessionId:null},frames:[{mediaId:"frame",path:"synthetic.jpg",sha256:hash(fake),mimeType:"image/jpeg"}],audio:[{mediaId:"voice",path:"synthetic.jpg",sha256:hash(fake),mimeType:"audio/wav"}],promptQuestions:[{questionId:"both",mediaIds:["frame","voice"],question:"Describe both media."}],qualificationPath:"qualification.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
++assert.equal(validateGeminiActualMediaRequest(request).scope,"QUALIFICATION");
++const dry=await qualifyGeminiActualMedia({root,manifestPath:"build/qualification/missing-manifest.json",spendAuthorityPath:"build/config/standing_user_authorizations.json",outDir:"build/qualification/dry",maxRequests:8,maxUsd:0,live:false});
++assert.equal(dry.status,"INVALID");assert.equal(dry.exitCode,2,"missing director-derived benchmark fails before any dispatch");
++assert.equal(fs.existsSync(path.join(root,"build/runtime/gemini_admission/state.json")),false,"qualification validation did not initialize provider admission state");
++removeTempDirSafe(root);
