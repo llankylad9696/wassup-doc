@@ -258,6 +258,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Astra is also specifying a bounded BluesMinds qualification operation using
     the newly authorized prepaid balance; no inference charges have occurred.
 
+26. UPDATE (2026-10-05): W377 merged 19e9ee9. Ten watcher tests, P supervisor
+    and P12/P13 regressions, five global guards and Bash syntax passed. Actual
+    read-only --once channel check correctly selects titanic-works-v1-hoover-dam,
+    reports FAILED/exit2 at P00 and ignores the stale S cursor; evidence
+    W377.current-job-watch.txt. No production state was changed.
+    W378 exact aggregate-readiness design is complete, including remaining-stage
+    applicability so valid P12 cannot be stranded at P13 by past media-provider
+    prerequisites. Local checks aggregate; future GPU/provider/receipt proof
+    remains honestly separate. Luna build is next. Astra is specifying W379's
+    genuine JPEG+WAV Gemini transport/qualification, followed by exact P wiring;
+    unsupported media routes stay fail-closed until that evidence exists.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
