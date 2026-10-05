@@ -159,6 +159,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reconcile its live ownership/identity, then canary to P07. No scratch rerun,
     release or real episode dispatch has occurred in this takeover yet.
 
+19. UPDATE (2026-10-05): Patched and hash-verified twenty engine files changed
+    since e9dcbf1 into .tmp/rehearsal/titanic-works; manifest is
+    .tmp/rehearsal/patch-w371.json. Refreshed scratch packet identity with the
+    canonical packet_sync tool (branch channel/titanic-works, HEAD cb6aaff).
+    No existing scratch owner was running. Cleared only scratch EP001 pipeline
+    receipts/retries per the handoff, after containment/link checks. First
+    canary to P07 stopped at P00, before a production model call:
+    PipelinePolicyV1 rejects /productionLunaTransport/group/outputAdmissionClass
+    as an unexpected property. Log: .tmp/canary-w371-p07.log. Astra is specifying
+    W374 for the exact persisted-schema update and regression tests; keep closed
+    schemas/enums and all admission checks. No release or real run yet.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
