@@ -1,0 +1,242 @@
+diff --git a/plan/orders/W270/SCHEMATICS/W369.astra.md b/plan/orders/W270/SCHEMATICS/W369.astra.md
+new file mode 100644
+index 0000000..2cd4427
+--- /dev/null
++++ b/plan/orders/W270/SCHEMATICS/W369.astra.md
+@@ -0,0 +1,157 @@
++Files:
++build/tools/lib/codex_admission_catalogue.mjs
++build/tools/lib/codex_native_request.mjs
++build/tools/lib/p_codex_admission_services.mjs
++build/tools/lib/codex_text_client.mjs
++build/tools/lib/p_luna_routes.mjs
++build/tools/lib/p_stage_runtime.mjs
++build/tools/fixtures/p_luna_transport_fixture.mjs
++build/tools/test_codex_admission_catalogue.mjs
++build/tools/test_codex_native_request.mjs
++build/tools/test_p_codex_admission_services.mjs
++build/tools/test_codex_text_client.mjs
++build/tools/test_p_luna_routes.mjs
++build/tools/test_p_stage_runtime.mjs
++
++Acceptance:
++node --test build/tools/test_codex_admission_catalogue.mjs
++node --test build/tools/test_codex_native_request.mjs
++node --test build/tools/test_p_codex_admission_services.mjs
++node --test build/tools/test_codex_text_client.mjs
++node --test build/tools/test_p_luna_routes.mjs
++node --test build/tools/test_p_stage_runtime.mjs
++
++# W369 production Codex admission schematic
++
++Design baseline: `ac582c8bc74ac7466b755c5c734d56b54465944b`, inspected in W369 on 2026-10-05. Draft disposition: no source draft existed at inspection; implement only the files above. The supplied W369 order controls this design. The effective control-packet reader returns the same HEAD. No production resume, provider inference, paid spend, install, release, commit, publication, or other-worktree write is authorized here.
++
++## Decision and evidence boundary
++
++Implement real production service installation, local capability inspection, evidence validation, expiring caches, and a shared prepared-request/launch path. **Do not assert that this design qualifies the current subscription CLI or makes P01 runnable.** Two indispensable facts remain unavailable: a documented offline CLI measurement of the complete request, and a documented CLI control that sets the native output token ceiling. The pinned `build/runtime/tools/codex-cli` directory is absent in this checkout. Do not inspect another checkout or invent a launcher hash, measurement command, supported flag, or qualification record.
++
++This is the complete implementation specification for the evidence-gated services, including their concrete unsupported outcome. A positive native CLI adapter cannot honestly be selected from the available evidence. The implementation lane must deliver the local inspection/refusal path and synthetic positive-path tests; report live qualification as unavailable. Activation requires a later inspected, hash-bound CLI profile meeting section 4. An empty production profile registry is intentional, not a TODO to fill with guesses. If the director requires immediate successful real P01 execution, that requirement is blocked on these upstream capabilities.
++
++Observed source findings:
++
++- `p_luna_routes.mjs:32-41` requires both services and rejects missing evidence before transport. Preserve this gate and the existing thirty-five-percent headroom calculation in `llm_limits.mjs`.
++- `p_stage_runtime.mjs:95-121` installs media/delivery services but no Codex admission services. No production `codexTextTransport` assignment supplies the Luna branch of `llm_client.mjs:1475`; filling only the two admission functions leaves another dispatch failure.
++- `codex_text_client.mjs:13-14` checks `applyNativeReservation`, then launches an argv that never consumes a reservation control. A callback returning `applied:true` is insufficient. Admission includes the response contract while the CLI stdin currently omits it, so the two request representations also diverge.
++- CLI-added instructions, tools, configuration, and history can exceed stdin. Counting only systemText/userText cannot prove full input fit.
++- `plan/orders/W368/W368.luna-blocked.md` records unqualified native reservation. The supplied P00/P01 rehearsal result is director evidence, not a rehearsal performed by W369.
++
++## 1. Verified model catalogue and citations
++
++These exact official pages were opened on 2026-10-05. Store their facts and URLs in `codex_admission_catalogue.mjs`; no new config file, package script, or dependency is needed.
++
++| Exact model | providerMaxOutputTokens | contextWindow | Official source |
++| --- | ---: | ---: | --- |
++| gpt-6-luna | 128000 | 1050000 | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) |
++| gpt-6-astra | 128000 | 1050000 | [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) |
++| gpt-6-sol | 128000 | 1050000 | [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) |
++
++These are model capacities, not proof of subscription access, CLI enforcement, or usable context after CLI overhead. Never substitute gpt-6.1-sol for gpt-6-sol. Catalogue support does not widen a configured task route.
++
++The opened [CLI command reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) did not establish a native output-limit flag or an offline full-input measurement command. `model_context_window` describes context capacity; `model_auto_compact_token_limit` describes a compaction threshold. Neither proves output reservation. Generic `-c` configuration syntax does not prove a guessed key is recognized or sent to the provider. This is an evidence limitation, not a claim that every future/private CLI lacks these operations.
++
++The [official token-counting guide](https://developers.openai.com/api/docs/guides/token-counting) explains that request framing adds tokens and tools/schemas complicate local counts. Its exact-count facility is a network Responses API operation; the example `openai responses:input-tokens count` is not a Codex offline measurement command. Do not call that API or switch subscription transport to an API-key route.
++
++Use immutable versioned catalogue data with `observedAt=2026-10-05T00:00:00.000Z` (date-granularity research timestamp), `validUntil=2026-10-12T00:00:00.000Z`, exact model keys, safe positive integer capacities, source URLs, and `sourceKind=official-model-docs`. Seven days is this design's conservative validity policy, not an OpenAI guarantee. Hash canonical data excluding its own hash as catalogueHash. Runtime refresh cannot advance validUntil without newly reviewed source evidence. Tests inject a clock.
++
++A later reviewed CLI model catalogue can supplement the documented rows only through a version-specific parser with explicitly defined capacity fields, account/version binding, raw source hash, and freshness. Reject duplicates, aliases, unsafe integers, missing fields, and unknown field meanings. Never infer provider capacity from a default, compaction threshold, or effective-window percentage. Smaller confirmed transport limits constrain the documented capacity; unexplained contradictions reject. A model listing lacking maximum output tokens cannot supply that number by inference. Initial implementation uses the cited rows and no undocumented CLI field mapping.
++
++## 2. Modules and production wiring
++
++`codex_admission_catalogue.mjs` exports frozen catalogue data, strict lookup/validation, and immutable `QUALIFIED_CODEX_CLI_PROFILES`. Its production value is `[]` at this evidence baseline. It must not import fixtures or plan/. No environment variable, cache, prompt, or account configuration can add a trusted profile or set supportsOutputReservation=true.
++
++`codex_native_request.mjs` owns shared launcher resolution/fingerprinting, canonical preparation, qualified measurement execution, argv assembly, and pre-spawn verification. Extract shared text-client launch assembly without changing existing non-Luna editorial behavior. Production Luna strictly requires the repository-pinned installation. No PATH/env launcher fallback, npx, other checkout, or automatic install. Existing non-Luna launcher behavior is outside this admission change.
++
++`p_codex_admission_services.mjs` exports `createProductionCodexAdmissionServices({context,env,clock=Date.now,dependencies})`. Dependencies are explicit in-process test injection, never serialized runtime configuration. It returns real implementations of:
++
++- `measureCodexInput({request,taskName,model,accountId,transport,requestedOutputTokens,reasoningEffort})`;
++- `codexOutputCapability({model,accountId,transport})`;
++- `codexTextTransport(request)` for admitted codex-exec text requests.
++
++The methods share a private prepared-request store and capability cache backed by local inspection and the trusted profile registry. Factory construction is side-effect-free; inspection is lazy, so P00 does not require an installation merely to construct services.
++
++In resolvePStageContext, install defaults after loading the frozen P00 context and before media/delivery adapters are constructed. Merge `{...defaults,...existingServices}` to preserve explicit injected test services and adapterTools. Export a small `installPStageCodexServices(context,{env,clock,dependencies})` helper from the runtime module and call it at that location, permitting direct wiring tests without weakening requirePStageContext or creating a real job. Test both default production wiring and explicit overrides.
++
++In runLunaCompletion, select the default text transport only for codex-exec. Its presence must not divert a codex-session host into a child process. Preserve explicit transport injection in existing tests, host policy, A/B ordering/cooldown, and capacity-only fallback rules. The default services reject codex-session with SESSION_ADMISSION_UNQUALIFIED: a child CLI cannot attest an active host session's context or output control. Existing explicitly injected session services remain supported; qualifying the real host bridge is separate work. Default text measurement rejects P12 media requests with MODALITY_MEASUREMENT_UNQUALIFIED; filenames/hashes are not image/audio token measurements. Do not wire text transport into media review.
++
++No changes to task models, maxTokens, P00 frozen policy, gate pins, receipt schemas, Opus routes, or Agent.Space authorization. Astra/Sol rows serve catalogue lookup only; W369 does not reroute the four W363 editorial tasks.
++
++## 3. Full-input measurement
++
++Reject ceil(UTF8_bytes/3), character/word ratios, and empirical safety factors. No evidence establishes a three-byte minimum per token for these models, and stdin excludes framing/CLI-added context. Even UTF8_bytes requires a model-specific byte-tokenization proof plus a bound on all added tokens. No such proof was found. **Select the qualified CLI's own pre-inference full-request measurement, with no heuristic fallback.** No such command is qualified here, so the production service presently refuses with a typed reason.
++
++The eventual positive operation must measure precisely what is sent. The frozen envelope includes model, reasoning effort from the frozen task spec, account ID, transport, system/user text, response contract, launcher fingerprint, effective configuration/input-manifest hashes, and native reservation value. Preserve the response contract explicitly in CLI stdin. Use deterministic object ordering without altering text; define a single representation for null contract and missing optional fields. Reject unsupported input shapes rather than arbitrary coercion.
++
++Preparation resolves capability internally first and derives N=requestedOutputTokens+ceil(0.35*requestedOutputTokens) through the existing admission helper before final measurement. Extend the measure service call in admitLunaOutputBudget with requestedOutputTokens and reasoningEffort, retaining existing fields. A preliminary helper call with inputTokens=0 may calculate N but is not final admission; final admission must always rerun against the complete measured count. Freeze all launch inputs before measurement.
++
++Measurement must cover the complete first model request: built-in/system/repository instructions, environment context, schemas, tool definitions, and history. Visible-prompt counts, estimates, prior-turn usage, and cached-token discounts do not qualify. Images/audio require their own proven measurement and remain rejected by this text service.
++
++The operation must expose an immutable prepared request or complete reproducible manifest, and be proven local, non-generative, non-networking, and account-home-read-only. Version/help success is not token measurement. Never run normal codex exec as a probe; never invent codex measure, --dry-run, or unknown flags. Unknown profiles refuse before children start. Once a profile is qualified, its allowlisted offline operations use shell:false, windowsHide:true, one-MiB buffer limit, ten-second timeout, stripped API-key environment, and workspace-local temporary files. They cannot write into account homes.
++
++Return inputTokens, source='codex-cli-offline-v1', evidenceHash, requestHash, launcherHash, implementationHash, model, accountId, transport, measuredAt, expiresAt, coverage='complete-model-request', and preparedRequestId. Require safe nonnegative integer counts; nonempty input returning zero rejects unless proven valid by that profile. Reject missing/malformed/fractional/overflow/negative counts, incomplete coverage, stale identity, and model/account mismatch.
++
++The private prepared object binds exact request bytes, final argv, configuration manifest, measurement, model/account/transport, and capability. Keep it in memory for one attempt; after restart, reprepare/remeasure. Persist only hashes/counts in admission evidence, never prompts, auth contents, tokens, or raw environment values. Hash canonical validated measurement metadata and its qualified implementation identity. A SHA-256-shaped string alone is not provenance: recompute hashes and compare against the privately prepared object at admission and dispatch. Supplied request evidence cannot mint a prepared object.
++
++Bind this full requestHash through nativeReservation/internal dispatch metadata; retain existing logical receipt promptHash semantics. A CLI profile allowing a second model turn, tool-produced context, changed-context retry, compaction, or resume must prove readmission for every changed request or enforce one immutable model request. Otherwise it cannot qualify. --ephemeral is not that proof.
++
++## 4. Native output capability and actual launch control
++
++Resolve the repository package bin and native executable selected for platform/architecture. Validate containment beneath build/runtime/tools/codex-cli; reject traversal, symlink/junction escapes, missing files, unknown platform layouts, and ambiguous resolution. Hash the actual launch chain, not only a wrapper: canonical sorted manifest of package/version, wrapper bytes, selected native bytes, and other request-affecting launcher components. Include Node executable identity for Node-launched wrappers. launcherHash is the manifest digest. Revalidate immediately before spawn; any change requires fresh preparation and admission.
++
++A positive profile is reviewed release evidence keyed by exact launcher identity, platform, and version. It names the real CLI flag/config key, recognized schema/type, native backend output-limit mapping including reasoning tokens, full-input measurement protocol, request framing, and proof admission is offline/non-generative. Use a version-matched official implementation/serialization test and, where available, local request capture stopping before network. Arbitrary -c acceptance, help alone, post-hoc usage, self-declared JSON, or synthetic fixture hashes cannot qualify enforcement. Hashes establish integrity; reviewed source provenance establishes trust.
++
++Required positive service shape:
++
++```text
++model, accountId, transport='codex-exec', supportsOutputReservation=true,
++providerMaxOutputTokens, contextWindow, observedAt, expiresAt,
++evidenceHash, launcherHash, catalogueHash,
++reservationControl=<verified backend field>,
++reservationControlMapping={adapter:'codex-text-native-v1',
++  field:<same backend field>, implementationHash,
++  cliControl:{kind:'flag'|'config',name:<verified spelling>},
++  qualificationHash}
++```
++
++field is an existing gate-supported name only when the profile proves that precise mapping. Do not choose max_tokens/max_output_tokens simply because the gate accepts the string. **Current production reservationControlMapping is absent; no CLI flag is verified for cliControl.name.** Refuse NATIVE_RESERVATION_UNQUALIFIED rather than constructing a positive capability from documented model capacity. The empty profile registry must remain empty until actual evidence is supplied under a follow-up order.
++
++Refactor callCodexText's Luna path to consume the prepared launch, including the real profile-rendered control before stdin's '-' terminator. Preserve applyNativeReservation only if its result is bound to the prepared object and incorporated in final argv. A Boolean success without an actual control now rejects. The production transport owns that callback; a model request cannot supply it. Verify exactly one native ceiling equal to N, original logical ceiling, absence of conflicting overrides, correct account and launcher, freshness, unchanged full input/manifest, and inputTokens+N<=contextWindow. Repeat immediately before the model child starts. Respect a verified smaller usable CLI context; never override it upward.
++
++implementationHash binds the native-request assembly and applicable profile implementation. Capability evidence hashes its canonical body excluding evidenceHash and references launcher/catalogue/qualification hashes. Carry measurement/prepared identity through p_luna_routes into the real text client. Successful receipt outputBudget keeps measurement/capability hashes plus full requestHash without changing logical promptHash. Do not invent provider request/response identifiers when the CLI omits them. This directly repairs the current callback-to-argv gap.
++
++## 5. Caching, typed failures, and spend boundary
++
++Use a private in-process cache shared across stage service instances, positive TTL fifteen minutes, maximum thirty-two entries with LRU eviction. Key by canonical project root, model, account ID, transport, launcherHash, effective configuration manifest identity, catalogueHash, and profile/implementation hashes. expiresAt=min(now+15min,catalogue.validUntil,qualification.validUntil,account-attestation expiry when required). Source expiry cannot be extended by refreshing the cache. Reject future observedAt, malformed dates, clock rollback, and expiry including equality. Rehash source identities before reuse. Concurrent same-key lookups share inspection; accounts never share account-bound capability.
++
++Cache unsupported results for at most thirty seconds, keyed by available identities, invalidating immediately when installation/profile identity changes. Malformed evidence is never positive cached. Use no durable cache file; restart inspects again. Cache refresh/eviction must not call a model. Per-request prepared records expire after sixty seconds or capability expiry, whichever is earlier, maximum thirty-two records, consumed once at spawn.
++
++Service refusals use code=errorClass='output-budget-rejected', preDispatch=true, completionStatus='rejected-before-dispatch', and stable admissionReason from CLI_INSTALLATION_MISSING, CLI_IDENTITY_CHANGED, MODEL_CATALOGUE_UNQUALIFIED, INPUT_MEASUREMENT_UNQUALIFIED, NATIVE_RESERVATION_UNQUALIFIED, SESSION_ADMISSION_UNQUALIFIED, MODALITY_MEASUREMENT_UNQUALIFIED, ADMISSION_EVIDENCE_INVALID, ADMISSION_EVIDENCE_EXPIRED, REQUEST_IDENTITY_CHANGED, OUTPUT_CAPACITY_EXCEEDED. Sanitize all messages; do not persist raw child output, prompts, auth, or account-home contents. Refusal has zero model-child starts, mailbox writes, or paid calls; local inspection children are counted separately.
++
++Map output-budget-rejected in classifyPFailure to the existing schema-valid CAPABILITY_BLOCK/BLOCK_RUN, nonretryable, retaining its sanitized original code/reason in the message. Do not add an enum or misclassify missing CLI capability as bad retained script. Unchanged missing capability does not authorize automatic retries/account fallback. Recovery stays with the existing supervisor/release mechanism after fresh evidence; do not edit retry state or resume production.
++
++Admission uses only local files and qualified offline operations. Later production inference remains the already-authorized subscription route with API-key/base-URL overrides stripped. No capacity test inference, network counting endpoint, paid fallback, Agent.Space shortcut, account login, installation, or refresh. Subscription inference may consume quota; only inspection/admission is non-generative.
++
++## 6. Offline tests and exact scope
++
++All new tests use fixture episode helpers, fake clocks, synthetic account homes, fixture CLI trees under this worktree's .tmp, and injected inspection/model-process functions. Deny fetch/network and unexpected subprocesses. No real credentials, machine model cache, other-worktree audit data, real CLI, or web access at test time. Positive profiles are visibly synthetic and only injected through test dependencies; never export one from the production catalogue. Validate cleanup paths before deletion.
++
++- test_codex_admission_catalogue.mjs (new): exact three cited rows, immutability/hash determinism, alias/unknown rejection, source expiry/rollback, malformed/duplicate CLI catalogue rows, conflicting capacities, and empty production profile registry. Valid catalogue alone must not qualify reservation.
++- test_codex_native_request.mjs (new): contained wrapper/native selection and complete fingerprints; missing installation, changed native bytes with unchanged wrapper/version, traversal/junction escape; strict synthetic complete measurement and malformed output; Unicode, combining marks, emoji, escaped JSON, tiny punctuation, long input, changed schema, and CLI-added instructions. Expected counts come from fake qualified CLI measurement, never ratios. Unknown profiles launch no guessed command. Cover timeout, buffer overflow, and process failure cleanup without account-home writes.
++- test_p_codex_admission_services.mjs (new): lazy production defaults, explicit overrides, absent CLI, valid catalogue with unqualified profile, session/media rejection, and positive synthetic preparation/admission/final argv through the actual production transport wrapper. Verify one exact reserved ceiling and exact bound stdin with contract reach the fake child. Cover every refusal's zero inference, cache TTL/source mutation/account separation/LRU/concurrent lookup, expiry before spawn, prepared-ID replay, and untrusted self-hashed evidence. Exercise the five configured task ceilings via synthetic exec; do not claim P12 media qualification.
++- test_codex_text_client.mjs (existing): replace callback-only Luna success with synthetic prepared launch and actual argv/ stdin/account assertions. Add applied:true without native control, conflicting config, changed launcher/prompt/contract, and stale evidence => zero-spawn rejection. Preserve non-Luna behavior, shell:false/windowsHide and API-key stripping assertions. Supply accountInventory in the selector fixture instead of reading real account homes.
++- test_p_luna_routes.mjs (existing): full-request evidence propagation, exact fit/one-token overflow, missing service, wrong model/account/transport, stale evidence, bad mapping/implementation, fractional/unsafe counts, and no fallback on admission failure. Verify installed default text transport cannot hijack Codex-host mailbox handling. Retain existing route/receipt tests.
++- test_p_stage_runtime.mjs (existing): exported installer behavior and explicit service preservation, no inspection at P00 construction, and schema-valid nonretryable CAPABILITY_BLOCK. Assert resolvePStageContext calls installation before media/delivery adapter construction, alongside behavior tests. Preserve existing gates and failures.
++- fixtures/p_luna_transport_fixture.mjs (existing): add optional synthetic preparation/admission helpers required by these tests while preserving current exported signatures/defaults for other consumers. Do not rewrite established episode identities or weaken receipt checks.
++
++New tests run directly from Acceptance; no package-script/gate-tier/registry/config changes are required. Every editable source, helper, and test is in Files. Preserve existing consumer interfaces or report a concrete scope conflict; do not change unlisted fixtures, assertions, or routes.
++
++## 7. Handoff and completion truth
++
++Implementation report must separate service wiring completion, exact offline test outcomes, cited catalogue facts, native measurement qualification, native output control qualification, and real P01 execution. Green synthetic tests cannot establish the last three. Actual installed version/hash is unavailable in this checkout, not a placeholder hash of a filename. Test evidence cannot be copied into production qualification.
++
++The next production-enabling evidence must identify the installed CLI/version/hash, a proven full-request offline measurement operation, and the actual reservation flag/backend mapping with version-bound serialization proof. If the CLI exposes neither, this production requirement cannot be satisfied under the stated constraints. Report that blocker to the director; do not relax admission, replace subscription with API billing, or run P01 experimentally.
++
++W369-SCHEMATIC-COMPLETE: yes
+diff --git a/plan/orders/W369/W369.astra-report.md b/plan/orders/W369/W369.astra-report.md
+new file mode 100644
+index 0000000..3d39d89
+--- /dev/null
++++ b/plan/orders/W369/W369.astra-report.md
+@@ -0,0 +1,27 @@
++# W369 design report
++
++Completed the requested schematic at `plan/orders/W270/SCHEMATICS/W369.astra.md`. It specifies production service wiring, exact request measurement and native launch binding, expiring caches, typed fail-closed refusals, and offline tests. The final shared file received concurrent edits after my initial write; I preserved and reviewed that version rather than overwriting it.
++
++The design does **not** claim that P01 is unblocked. The pinned CLI bundle is absent in this checkout. The official references establish the exact model capacities but did not establish an offline full-input Codex measurement command or an enforcing CLI output-control flag. The production qualification registry therefore remains empty pending real installation evidence; synthetic tests cannot qualify it.
++
++The cited model pages give 128000 maximum output tokens and a 1050000-token context for [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [gpt-6-astra](https://developers.openai.com/api/docs/models/gpt-6-astra), and [gpt-6-sol](https://developers.openai.com/api/docs/models/gpt-6-sol). These API catalogue facts do not prove CLI-effective capacity or enforcement. CLI reference and token-counting citations are included in the schematic.
++
++Validation: read-only format check passed: thirteen unique Files entries, six Acceptance commands, every command starts with `node --test` and targets an allowlisted test, and the exact completion marker is present. No implementation tests were run because this is a design-only order. No production, inference, paid provider call, installation, commit, release, or publication was performed. Official documentation was retrieved for the requested citations.
++
++Baseline HEAD and effective packet identity both read `ac582c8bc74ac7466b755c5c734d56b54465944b`; no packet edits or runtime resume occurred. Cursor requiredNow was empty.
++
++Reviewed schematic SHA-256: `d86693802cbcd397197506cfb9e36c1f5f46eaf54cf91131f82ab941b94c51f7`.
++
++Source evidence SHA-256:
++
++- `build/tools/lib/p_luna_routes.mjs`: `5e1077d0022ba5c5b756a107781b2bb30e70ae51644e4b8bdfd7f3b3f0031d54`.
++- `build/tools/lib/codex_text_client.mjs`: `855b3c4e9457d8fc9f0859fc300cd6f345f19566a370f3fc9c0524bc76c74e6d`.
++- `build/tools/lib/p_stage_runtime.mjs`: `cf1c3f17f6207c24a91ac40741abc75c508d5f6c1b9ea0a1a20d3dfe4fb7e14f`.
++
++My changed artifacts: the requested schematic and this report only. A separate concurrent writer also created `plan/orders/W369/W369.report.md`; I left it untouched. Final git status contains those three untracked documentation artifacts and no engine changes.
++
++Execution metadata: requested worker `gpt-6-astra`; requested effort unspecified; returned model/effort, provider request/response IDs and exact token usage unavailable to this session. Execution host: Codex API/tool session. Authority: supplied W369 design order; no delegation or redispatch. Output ceiling: lane default, numeric value unavailable.
++
++Next permitted action: director review and bounded implementation of the schematic. Production activation additionally requires inspected, hash-bound CLI measurement and native reservation evidence; if the CLI lacks those operations, a separate authorized transport decision is necessary.
++
++W369-SCHEMATIC-COMPLETE: yes
+diff --git a/plan/orders/W369/W369.report.md b/plan/orders/W369/W369.report.md
+new file mode 100644
+index 0000000..5f03b32
+--- /dev/null
++++ b/plan/orders/W369/W369.report.md
+@@ -0,0 +1,40 @@
++# W369 design report
++
++Completed the design artifact at `plan/orders/W270/SCHEMATICS/W369.astra.md` against HEAD `ac582c8bc74ac7466b755c5c734d56b54465944b`. The effective control-packet reader returned that same HEAD. The schematic has thirteen explicitly allowed files, including every proposed test, and six Acceptance commands, all `node --test`.
++
++The design covers production service installation, full-request measurement binding, model catalogue provenance, launcher fingerprints, expiring in-process caches, fail-closed typed errors, and the actual reservation argument at dispatch. It also repairs the design gap where the current text client checks `applied:true` but never incorporates a native output control into its CLI arguments. Default child transport wiring must preserve the Codex-host session path and must not qualify P12 media through text.
++
++## Evidence and production limitation
++
++Official model pages opened on 2026-10-05 confirm a 128000-token output maximum and 1050000-token context window for each exact requested model: [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [gpt-6-astra](https://developers.openai.com/api/docs/models/gpt-6-astra), and [gpt-6-sol](https://developers.openai.com/api/docs/models/gpt-6-sol).
++
++The repository-pinned CLI installation is absent in this checkout. The opened [CLI command reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli) and [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) did not establish an offline full-request measurement command or native output-reservation flag. The [token-counting guide](https://developers.openai.com/api/docs/guides/token-counting) documents a network API, which is not an eligible offline Codex measurement fallback. No tokenizer-free bound was proven for these models.
++
++Accordingly, the design deliberately starts with no qualified production CLI profile. It specifies real inspection/refusal services and synthetic positive-path coverage, but does not claim a live P01 unblock. A later qualification must supply the installed launch chain, exact measurement operation, and native flag/backend mapping with version-bound proof. None may be fabricated from a test fixture or generic configuration override. Production execution was not attempted.
++
++## Validation and scope
++
++- Schematic parser check passed: Files is the first line without a BOM, thirteen unique paths, six node --test acceptance lines, every acceptance test in Files, required completion marker present.
++- Git status verified only the authorized schematic before this report was added. Final scope check follows this report write.
++- No implementation tests ran: this is a design-only order. No engine source, gates, policies, runtime packets, or production state changed.
++- No model/provider inference, paid spend, installs, release, resume, commit, push, or publication. Research used official documentation only.
++- Tooling briefly failed: ordinary shell startup returned 0xC0000142 and apply_patch could not write. PTY-backed PowerShell recovered; the artifact was then written and read back successfully. A Node child-process identity check hit spawnSync git EPERM; separate readControlPacket and direct git commands established the matching HEAD.
++
++Changed paths:
++
++- plan/orders/W270/SCHEMATICS/W369.astra.md
++- plan/orders/W369/W369.report.md
++
++Evidence SHA-256:
++
++- Schematic: d86693802cbcd397197506cfb9e36c1f5f46eaf54cf91131f82ab941b94c51f7
++- Inspected p_luna_routes.mjs: 5e1077d0022ba5c5b756a107781b2bb30e70ae51644e4b8bdfd7f3b3f0031d54
++- Inspected p_stage_runtime.mjs: cf1c3f17f6207c24a91ac40741abc75c508d5f6c1b9ea0a1a20d3dfe4fb7e14f
++- Inspected codex_text_client.mjs: 855b3c4e9457d8fc9f0859fc300cd6f345f19566a370f3fc9c0524bc76c74e6d
++- Inspected W368.luna-blocked.md: c7ed32ac0d7ad824588a10d1db5c9f0f2ccb758bf7470f68f7a978d70f20e452
++
++Requested worker: gpt-6-astra. Returned model/effort, provider request/response identifiers, and exact token usage: unavailable to this execution host; not inferred. Protocol: Codex tool execution under the supplied W369 design order; plain Markdown report as requested. Authority: director-dispatched bounded design order, no redispatch.
++
++Next permitted action: director review, then a bounded implementation order for the listed files. Live native qualification and a successful P01 rehearsal remain separate unresolved prerequisites; a green offline suite will not prove them.
++
++W369-SCHEMATIC-COMPLETE: yes
