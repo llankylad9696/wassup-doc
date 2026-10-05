@@ -6,7 +6,7 @@ max_output_tokens: 4000
 final_response_reserve_tokens: 1400
 
 Implement only Astra's exact W372 schematic and its Files: allowlist in
-.worktrees/W372. This tooling prerequisite prevents lane_build from creating
+.worktrees/W372-run1. This tooling prerequisite prevents lane_build from creating
 dependency junctions in disposable worktrees before W371 admission implementation.
 No design decisions, extra paths, new interfaces, unrelated cleanup or test
 expectation changes. Stop for an omitted behavior or interface.
@@ -21,3 +21,10 @@ Use strict compact JSON reporting requested and verified returned model/effort
 unavailable, actual usage or unavailable, completion, changedPaths, tests,
 evidenceHashes, blockers, nextPermittedAction. Reserve at least 1400 output tokens
 for the report. Finish with W372-READY-TO-SHIP: yes|no.
+
+Operator recovery: the first checkout .worktrees/W372 was created by the host's
+offline sandbox account; the network-capable worker could not write there. Both
+attempts were stopped, and that checkout is preserved. Use LANE_WORKTREE to name
+the fresh .worktrees/W372-run1 checkout, created by lane.sh under the authorized
+network-capable operator. Same exact source scope and schematic; no retry of a
+provider or production operation and no paid fallback.
