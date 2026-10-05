@@ -171,6 +171,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     W374 for the exact persisted-schema update and regression tests; keep closed
     schemas/enums and all admission checks. No release or real run yet.
 
+20. UPDATE (2026-10-05): User redirected work from sequential canary repairs to
+    comprehensive readiness first: "I want us to find all fail points and all
+    issues." W374 is designed but held. Astra specified W375A/B/C factual Luna
+    audits covering P00-P06, P07-P13, and cross-stage orchestration/release/
+    recovery respectively, with complete boundary coverage and code citations.
+    W375/W375.astra.md defines integration criteria. Workers may write only
+    inventories; no fixes, tests, live providers or production dispatch. Astra
+    will convert confirmed findings into exact coordinated repair schematics.
+    W374 policy persistence, actual-media/session admission, and modern P-stage
+    watcher completion are explicit audit seeds. No claim of universal future
+    failure immunity: release requires verified invariants and end-to-end
+    evidence. No further canary or real episode attempt before this audit and
+    its blocking repairs are integrated and validated.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
