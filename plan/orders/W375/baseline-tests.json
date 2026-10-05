@@ -1,0 +1,2014 @@
+{
+  "schemaVersion": 1,
+  "head": "9d03826678e30932a99bbfd98170280d201e9e49",
+  "kind": "offline-baseline-before-repairs",
+  "totalFiles": 333,
+  "failedFiles": 5,
+  "passedFiles": 328,
+  "tests": [
+    {
+      "test": "build/tools/test_acceptance_matrix.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_acceptance_matrix.mjs.txt",
+      "sha256": "E52FE5AE573C8F10DF0A59AFC03773C85725EDF29D1BE0FFEBB1C3769D81383C"
+    },
+    {
+      "test": "build/tools/test_adaptive_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_adaptive_contract.mjs.txt",
+      "sha256": "519C0118AE6079B8C318B5124E03891317A8C40C10E4C123CE728CD7ABE6C1E7"
+    },
+    {
+      "test": "build/tools/test_affected_tests_pool.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_affected_tests_pool.mjs.txt",
+      "sha256": "301F1C9F0E120B5A30670D59AD8C6E453A27B05A99012A305DCBF5731DDBA1FF"
+    },
+    {
+      "test": "build/tools/test_agent_space_route.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_agent_space_route.mjs.txt",
+      "sha256": "14AB6B7AE44EA28A11E0EB735578893D23AAE494A75927489ED044C0B6AB69D2"
+    },
+    {
+      "test": "build/tools/test_alignment_gate.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_alignment_gate.mjs.txt",
+      "sha256": "87B640127341F3B6A50ECD675CF19B14886CE452E17BF870CF6AC6C30D53FAD0"
+    },
+    {
+      "test": "build/tools/test_ambience_generation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_ambience_generation.mjs.txt",
+      "sha256": "14A2C9CD996C1FFD00A719C6BB95CF9E373A4AF1D35622C6B69C0072DABB8D86"
+    },
+    {
+      "test": "build/tools/test_analysis_envelope.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_analysis_envelope.mjs.txt",
+      "sha256": "AFEBC1AAC9AC22C366B4FB2AAD07392C0E8351C3F906037B88341FD77A87A0E0"
+    },
+    {
+      "test": "build/tools/test_architecture_regressions.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_architecture_regressions.mjs.txt",
+      "sha256": "3B58B1174EAADE5489F87C852333077E2846446757442AA4F535FBEB48A5EDFB"
+    },
+    {
+      "test": "build/tools/test_archival_sources.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_archival_sources.mjs.txt",
+      "sha256": "D416C173F8F0B18EFA42B7F950646EC28A1CF1FBABD63D49DBAB9DA11F656B1D"
+    },
+    {
+      "test": "build/tools/test_artifact_dag.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_artifact_dag.mjs.txt",
+      "sha256": "26EF1FEDDCD7D70C729AC3789599149749F5D9BBC6A0D429703F00BD2C254624"
+    },
+    {
+      "test": "build/tools/test_artifact_journal.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_artifact_journal.mjs.txt",
+      "sha256": "F1EA28F9FE95CAB6B74EF2493848CA6F0DA99E5AA2F9EA08BA0E6C79AF5C8594"
+    },
+    {
+      "test": "build/tools/test_artifact_manifest.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_artifact_manifest.mjs.txt",
+      "sha256": "78D43B597332E152EE1F7D50CB858CAA69F8446FF6E784A688AFCF77BCF4E192"
+    },
+    {
+      "test": "build/tools/test_asr_timing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_asr_timing.mjs.txt",
+      "sha256": "C0661EE1C15C6F49955B83B98289CDB9261ED23FECA4E76541E3A4BF6AA01D53"
+    },
+    {
+      "test": "build/tools/test_atmosphere_look_layer.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_atmosphere_look_layer.mjs.txt",
+      "sha256": "1425DCABD2E6B9E421F4C623A0ABA4C19943AB36DC9693FA9381FA23A8678685"
+    },
+    {
+      "test": "build/tools/test_audio_plan.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_audio_plan.mjs.txt",
+      "sha256": "E60BCD8CDF6457F6517D71E5C098F48E889E4DAF955BCB8BDEFCE4B9045610D4"
+    },
+    {
+      "test": "build/tools/test_audio_sound_design.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_audio_sound_design.mjs.txt",
+      "sha256": "53DADD985AF5C77CD430BDBADE425318F6FF32A831ADC307E07A9544AC09E06E"
+    },
+    {
+      "test": "build/tools/test_audio_timeline.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_audio_timeline.mjs.txt",
+      "sha256": "3C67CFC651B98032E0BC95A12A8F1C208BACBAC2340595657D86BCBFE709ECF6"
+    },
+    {
+      "test": "build/tools/test_auto_repair_runner.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_auto_repair_runner.mjs.txt",
+      "sha256": "BA7F97EB6B064661FB94BF55727F0D1AFDAA3C9DCFFE4DA857B375013BD10C09"
+    },
+    {
+      "test": "build/tools/test_autopilot_drain.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_autopilot_drain.mjs.txt",
+      "sha256": "E7B9C7FBD3776EF3BEA0FCE81E2BEFB6B8E491D31FBF04DBF90E1A7ACCCFA787"
+    },
+    {
+      "test": "build/tools/test_autopilot_omniroute_start.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_autopilot_omniroute_start.mjs.txt",
+      "sha256": "B5A1B2576AAC75FCE029F74607EEDF609BD57D13B64D6D4174F3416787588104"
+    },
+    {
+      "test": "build/tools/test_autopilot_workflow_resume_integration.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_autopilot_workflow_resume_integration.mjs.txt",
+      "sha256": "867ADD1EC8A5CBAD6A46DAE9C57CA55662612526A6F2A9242238538D0E6EC57F"
+    },
+    {
+      "test": "build/tools/test_build_delegation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_build_delegation.mjs.txt",
+      "sha256": "8154F9944329233AC16403E0D7C8291311E7DF826C9B5148357B7C8282F3F3C1"
+    },
+    {
+      "test": "build/tools/test_camera_parameters.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_camera_parameters.mjs.txt",
+      "sha256": "9646E20781FEDE4B97DA61A46D77F9404EC34E7AF1A499842AC3B09690D894A1"
+    },
+    {
+      "test": "build/tools/test_candidate_checks.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_candidate_checks.mjs.txt",
+      "sha256": "BFBD3BFD727599F5331DC2A3ED2822FB5D5A4D1E080BABF738BBB8E2603E611B"
+    },
+    {
+      "test": "build/tools/test_candidate_normalizer.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_candidate_normalizer.mjs.txt",
+      "sha256": "34219AAF723CF72F62F69E013E43A6353A58CE16AE524AF783D43862092C92FD"
+    },
+    {
+      "test": "build/tools/test_capability_lease_fingerprint.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_capability_lease_fingerprint.mjs.txt",
+      "sha256": "5D805CD9866532E9C6F34672A567E37BD135215E17C592923D809409EF5E33D8"
+    },
+    {
+      "test": "build/tools/test_capability_profile_validation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_capability_profile_validation.mjs.txt",
+      "sha256": "D1E2A3DF76460994721EFCB678472A88FE97C52D4C38D5FF891CE3C2622296BA"
+    },
+    {
+      "test": "build/tools/test_capability_registry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_capability_registry.mjs.txt",
+      "sha256": "123DAA22F4739C913FA3D3D82CC5F6A254CBE9F8BDC66C12E65FC6DBBE0B6AD3"
+    },
+    {
+      "test": "build/tools/test_catalog_adopted_treatments.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_catalog_adopted_treatments.mjs.txt",
+      "sha256": "D110FF1734BF01D08BA5617CBC580B7317EF60B952120DA38A1811CE9312F5B4"
+    },
+    {
+      "test": "build/tools/test_channel_init_portability.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_init_portability.mjs.txt",
+      "sha256": "5175DB639C51C96E4BFBC0485C97DC1C32ED1E8E318E10E1CC7A87D6F79AD0E4"
+    },
+    {
+      "test": "build/tools/test_channel_neutral_engine_invariants.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_neutral_engine_invariants.mjs.txt",
+      "sha256": "B830595E4CF2C6D19A1D1C5AB96A483E9E1989407594662ED3B268681C043584"
+    },
+    {
+      "test": "build/tools/test_channel_portability.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_portability.mjs.txt",
+      "sha256": "585233A07BCFB0B75C1E58CF6CEF5880571881383275E8C946D5E6F0FD9B0B3A"
+    },
+    {
+      "test": "build/tools/test_channel_profile_cli.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_profile_cli.mjs.txt",
+      "sha256": "BDAE5898D95276542D56D2EA06852F133E9F89B39AC099EB0E194CEB95905297"
+    },
+    {
+      "test": "build/tools/test_channel_profile_proposal.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_profile_proposal.mjs.txt",
+      "sha256": "098FF3080D5A1969D43B313964DC53A54137FAD8A1743DA5B9C51CD39E69E87B"
+    },
+    {
+      "test": "build/tools/test_channel_profile_review.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_profile_review.mjs.txt",
+      "sha256": "A89BADCC95FB21E618A784AC18707B06DD98DA724029119170F03368B0A1DFD1"
+    },
+    {
+      "test": "build/tools/test_channel_profile_validator.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_profile_validator.mjs.txt",
+      "sha256": "DAB13310BCF37844D72E1EF1F339B59C8673C5FFF3AD3B2CAFA1A9B61358C5B6"
+    },
+    {
+      "test": "build/tools/test_channel_projects.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_projects.mjs.txt",
+      "sha256": "E787FDA77E0E683109B521F4124261845A1AEAA8CCA7D7DAE2E7CD37606F3D02"
+    },
+    {
+      "test": "build/tools/test_channel_search_cache.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_search_cache.mjs.txt",
+      "sha256": "527E6BFB3EF97A98152F3E659B78CBA18D898129B344641E704D7748E4F6530E"
+    },
+    {
+      "test": "build/tools/test_channel_standards.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_channel_standards.mjs.txt",
+      "sha256": "1988C6533BFADBB5F593CAD974871AF41777F6C65603DFE611912A1984D5FD69"
+    },
+    {
+      "test": "build/tools/test_checkpoint_store.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_checkpoint_store.mjs.txt",
+      "sha256": "3812E6D47760FEA6A6ACD95E86BAF4450AA74C6DBA720CB4D8BEFA5E3CC9CEA5"
+    },
+    {
+      "test": "build/tools/test_clip_credit_binding.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_clip_credit_binding.mjs.txt",
+      "sha256": "A797DE518EE789BB1EF8D791810A0030CF45BA8751936896A396B8F5FE3F6CAA"
+    },
+    {
+      "test": "build/tools/test_clip_credits.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_clip_credits.mjs.txt",
+      "sha256": "082FB7A4523553DE38764BE9CEEB119389998DC8F33DBBC625ACE1ED1483F2DB"
+    },
+    {
+      "test": "build/tools/test_clip_use_decision.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_clip_use_decision.mjs.txt",
+      "sha256": "14ACF63BE4ACDCC16A9488C6C0FADFC99BCD85365F4FBC9B7C1A90AF4D1F2F7C"
+    },
+    {
+      "test": "build/tools/test_cloud_render_scheduler.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_cloud_render_scheduler.mjs.txt",
+      "sha256": "E344784FC7E0A4B0666568798051BE7866DD1C25228549652EF4189F6D3B3840"
+    },
+    {
+      "test": "build/tools/test_codex_admission_catalogue.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_admission_catalogue.mjs.txt",
+      "sha256": "5A5AAC2CF3873621BB86DF3BE8CFEEE48F0632899EEC7D7491EBAAEDE951851B"
+    },
+    {
+      "test": "build/tools/test_codex_bounded_response.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_bounded_response.mjs.txt",
+      "sha256": "893A340134C85C3164EE74051C764DF13BE9F7F91F1638B172CFF1EB39908FFB"
+    },
+    {
+      "test": "build/tools/test_codex_cli_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_cli_qualification.mjs.txt",
+      "sha256": "E0D9DDC24715B345767349D53C5CE30D16510E0C39A73248DDFDE020C4A4C4B9"
+    },
+    {
+      "test": "build/tools/test_codex_image_route.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_image_route.mjs.txt",
+      "sha256": "58DA237F7194027EC9CD42659F83C2320A2652DD2336F0C279F20A70574BB3D2"
+    },
+    {
+      "test": "build/tools/test_codex_native_request.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_native_request.mjs.txt",
+      "sha256": "11EAEAE5FD2340F26C5FBBB71931B1BE89AF9046FAF65462BF3127B323E91979"
+    },
+    {
+      "test": "build/tools/test_codex_text_client.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_codex_text_client.mjs.txt",
+      "sha256": "E3828466676CABA2AB26027DC22B02DDD8D5552446EB24AE733DAF0024307410"
+    },
+    {
+      "test": "build/tools/test_color_title_parameters.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_color_title_parameters.mjs.txt",
+      "sha256": "B4DF34BF6725A29B11E6B3CA218F637C5A451F41D7C3EEAA571154854996371A"
+    },
+    {
+      "test": "build/tools/test_comments_learn.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_comments_learn.mjs.txt",
+      "sha256": "6F57CA3C7DBB8711F318A3DA1FF07A14B44179C6F5B83BD623E6831314D7E6E1"
+    },
+    {
+      "test": "build/tools/test_comparative_media_review.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_comparative_media_review.mjs.txt",
+      "sha256": "CD06CAD8A727127A865F39224C4A0D2DB8BAFF7CD82C6765A1774E0E32ABC5C1"
+    },
+    {
+      "test": "build/tools/test_comparison_treatment.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_comparison_treatment.mjs.txt",
+      "sha256": "CA8DE103C66E2BCA2E226F7CC1D85291C18EC07EADFB3CC4C556371621210BF4"
+    },
+    {
+      "test": "build/tools/test_competitor_evidence_collector.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_competitor_evidence_collector.mjs.txt",
+      "sha256": "8FAF4526A17583AB4B8270A6F53F7782A5FCF9BAE50AC565C3C02EF030EA422C"
+    },
+    {
+      "test": "build/tools/test_contact_sheet_observation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_contact_sheet_observation.mjs.txt",
+      "sha256": "4E13B7862F57F4F4382BFD066F0E093C9D4BB393C34B93E1404A009A0855FF14"
+    },
+    {
+      "test": "build/tools/test_coordinate_crs_validation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_coordinate_crs_validation.mjs.txt",
+      "sha256": "EE080D0D814E7A97CB1DC9EEEDC219E8D92113A1E08874F3B88A0F265726829D"
+    },
+    {
+      "test": "build/tools/test_corpus_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_corpus_identity.mjs.txt",
+      "sha256": "96CCB7F0923F10D657E94922BFCD060CD97171DFF776A411EFCFD805202328A9"
+    },
+    {
+      "test": "build/tools/test_creative_director.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_creative_director.mjs.txt",
+      "sha256": "11E396F70C925BAC47682E7CB34F4AA1DD2CD4CBEE231139D12E0A472932C24E"
+    },
+    {
+      "test": "build/tools/test_data_treatment_schema.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_data_treatment_schema.mjs.txt",
+      "sha256": "BEB20B836CB10466F2E39A115E0B6C28955691CC00CA51F0031F6F2136DB5C16"
+    },
+    {
+      "test": "build/tools/test_delivery_integrity_audio_qa.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_delivery_integrity_audio_qa.mjs.txt",
+      "sha256": "5D34811A6C2275DCEE1A50C9D3E58E55D0BE22720C463803CAE6DD5C155C5F51"
+    },
+    {
+      "test": "build/tools/test_delivery_quality.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_delivery_quality.mjs.txt",
+      "sha256": "9E74E21554C01309E82144E16345DA239432112FCB22D7937C873FF5BD42058C"
+    },
+    {
+      "test": "build/tools/test_designed_scene_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_designed_scene_qualification.mjs.txt",
+      "sha256": "4A4E2827922CE81DB682CCEC15AC72DDF46E7B3C51B3A5521F7831EEFC70A0CA"
+    },
+    {
+      "test": "build/tools/test_director_tooling_scope.mjs",
+      "status": "failed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_director_tooling_scope.mjs.txt",
+      "sha256": "4C1BE966F9817ED87747A0922737C81BB9C6CC4A141659EEFBA26B684D6186F4"
+    },
+    {
+      "test": "build/tools/test_disk_budget.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_disk_budget.mjs.txt",
+      "sha256": "BF9A8E430B1794F83C89B7E08B49F7C2E137EFDD12E9FEE09DF8E6338898B2D3"
+    },
+    {
+      "test": "build/tools/test_disk_budget_lifetime.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_disk_budget_lifetime.mjs.txt",
+      "sha256": "44C49E34086F253C39117EF4055EB87EF9B3FDEFF63E63DFF698B9689B815C8A"
+    },
+    {
+      "test": "build/tools/test_domain_portability.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_domain_portability.mjs.txt",
+      "sha256": "F052064EFD48A356763903A15DA70BB304CCBE4FA9A45C65B232250AA7BCA5B0"
+    },
+    {
+      "test": "build/tools/test_editorial_scenes.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_editorial_scenes.mjs.txt",
+      "sha256": "680B2D303EF57FE605036BB76D1CFF85AED295EBCA0E28C40C4AC47B2BC14A40"
+    },
+    {
+      "test": "build/tools/test_engine_gate.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_engine_gate.mjs.txt",
+      "sha256": "D9CEE790D30ED6CB92ACD87D721B50C5B8771AB95DDABEA212C16349C8B2DF6A"
+    },
+    {
+      "test": "build/tools/test_entity_manifest_drift.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_entity_manifest_drift.mjs.txt",
+      "sha256": "8C5AD93DC27CC9239F44D25743C2C722D2FA779DB21FD512C093CD3AF8FBB348"
+    },
+    {
+      "test": "build/tools/test_episode_cursor_gate_projection.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_episode_cursor_gate_projection.mjs.txt",
+      "sha256": "2A82E478357FC82C9BF5DC713054682F32280A4B40C7D7D982ACDDA22CD00A34"
+    },
+    {
+      "test": "build/tools/test_episode_flow.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_episode_flow.mjs.txt",
+      "sha256": "37342866D0E2553B54AB2BF160A4FB1EC87A6A9F4D19765735431321D9906536"
+    },
+    {
+      "test": "build/tools/test_episode_intake.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_episode_intake.mjs.txt",
+      "sha256": "7567555179DB8C5907ED37126AACF2579066F4292962F28AE5DBBE455E4FA75D"
+    },
+    {
+      "test": "build/tools/test_episode_worker_boundary.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_episode_worker_boundary.mjs.txt",
+      "sha256": "3CDAB75A4F5033A5F32B359725E8A999D5E5AC13949518038AE050FECD9CF55E"
+    },
+    {
+      "test": "build/tools/test_evidence_card.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_evidence_card.mjs.txt",
+      "sha256": "E2961DB247E6C7F4238E0CA72028F12CFA560B6CFC295D1EF9D5E2AA364C3258"
+    },
+    {
+      "test": "build/tools/test_execution_blueprint.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_execution_blueprint.mjs.txt",
+      "sha256": "E155DE7339CCA6C1DC6E1BD91AE9CF349C85BB1C782E2AB3718BFA3D087AEF3E"
+    },
+    {
+      "test": "build/tools/test_explicit_episode_reservation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_explicit_episode_reservation.mjs.txt",
+      "sha256": "2FB7B432004E53DE442211FDAB900FF2A9EAED5A2F6FBB3BEA408227273061B1"
+    },
+    {
+      "test": "build/tools/test_failure_policy.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_failure_policy.mjs.txt",
+      "sha256": "6980AC7C54ABD9BA9250F5D8552061C86D3DA64D82FEDE96E125052A818A0223"
+    },
+    {
+      "test": "build/tools/test_fetch_history_media_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_fetch_history_media_identity.mjs.txt",
+      "sha256": "012937389F72C268B8FE293BC75985DD272453611FBC5D56EC9D2AE42BD28199"
+    },
+    {
+      "test": "build/tools/test_final_delivery_verification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_final_delivery_verification.mjs.txt",
+      "sha256": "09845AB2E29942A4D0F63839EC6A45C08D9CD768120D0899954342B960B8F8F1"
+    },
+    {
+      "test": "build/tools/test_free_first_routing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_free_first_routing.mjs.txt",
+      "sha256": "BF1436F98034C67C9D440C595259922537B7ECA143D61BF659D437A8FAB96CDF"
+    },
+    {
+      "test": "build/tools/test_gate_evidence.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gate_evidence.mjs.txt",
+      "sha256": "FF55474CC340768DEF7A5EAA6A4C5811CA0BC65E62EB6F084C388173A1B7027B"
+    },
+    {
+      "test": "build/tools/test_gemini_admission.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_admission.mjs.txt",
+      "sha256": "B11F1E7C73DC5675DC16EE254349CE1B46B419DF92F0ADF937B6C78F2C31CBBF"
+    },
+    {
+      "test": "build/tools/test_gemini_embedding.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_embedding.mjs.txt",
+      "sha256": "FECE7019C5D3DAD589F4FA049E974645730AD364C5AE364954BB2451ACB993D7"
+    },
+    {
+      "test": "build/tools/test_gemini_flash_temporal.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_flash_temporal.mjs.txt",
+      "sha256": "91263953341F93BEB2757B8A6ADE14DF7E8C64D32937F6D130B7A740E3DDA2F4"
+    },
+    {
+      "test": "build/tools/test_gemini_key_loader.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_key_loader.mjs.txt",
+      "sha256": "DAA8BE670BCF2E8788F7DE2EE7EF2359F003BE08B9832805CD6BBE6A9EEFB621"
+    },
+    {
+      "test": "build/tools/test_gemini_key_probe.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_key_probe.mjs.txt",
+      "sha256": "64CB855BE0BACD2F98FE259735E78108A5156E15EF6CB82F96F03C5277BF7130"
+    },
+    {
+      "test": "build/tools/test_gemini_live_temporal.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_live_temporal.mjs.txt",
+      "sha256": "497A8305856BE3DFEF3D76EC0E6215F3847A336202238A99BFEE70ED478B8C9F"
+    },
+    {
+      "test": "build/tools/test_gemini_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_qualification.mjs.txt",
+      "sha256": "8613AF4EA82D4119B878314DC569E480D3F8D129B3CB9EEB1CF75FEF67CD944A"
+    },
+    {
+      "test": "build/tools/test_gemini_routing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_routing.mjs.txt",
+      "sha256": "9AFBF1CE8CB33556D55A334754CCBE678D11D55A493FC22E526464092630512D"
+    },
+    {
+      "test": "build/tools/test_gemini_workload.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_gemini_workload.mjs.txt",
+      "sha256": "5BBEB525883EDF041E25D7294B33C38985B7D42A3243AD53FCA772165F5BFAA6"
+    },
+    {
+      "test": "build/tools/test_geodata.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_geodata.mjs.txt",
+      "sha256": "A1809ECE93EFC83169EE7B2F1C37FA0592B2463157FFDF42D6E15F428B1525BA"
+    },
+    {
+      "test": "build/tools/test_hardening_harness.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_hardening_harness.mjs.txt",
+      "sha256": "000A81134A72CE35B34628B5057287B86775CC09E214F26235DC341998E65CA0"
+    },
+    {
+      "test": "build/tools/test_hoover_retained_hashes.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_hoover_retained_hashes.mjs.txt",
+      "sha256": "CA5266CA0B4BD22E2024A16F4E975FEEAA404F2565DB7AA0C8AED76A3E1ED04E"
+    },
+    {
+      "test": "build/tools/test_host_rate_limiter.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_host_rate_limiter.mjs.txt",
+      "sha256": "399A2AD17729A1F04359C433D715F7174417F01B5938F8DA0D0CC3A3004F6830"
+    },
+    {
+      "test": "build/tools/test_hyperframes_catalog.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_hyperframes_catalog.mjs.txt",
+      "sha256": "FD9408C4E127625B75F1956330179C7EC0A21D846112DBB6B5658E427C662D71"
+    },
+    {
+      "test": "build/tools/test_hyperframes_registry_watch.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_hyperframes_registry_watch.mjs.txt",
+      "sha256": "779FAE2FB90ECF1D0428C227DE87696A7DC825F0B14E3D90B63DFA57438DC71D"
+    },
+    {
+      "test": "build/tools/test_idempotency_keys.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_idempotency_keys.mjs.txt",
+      "sha256": "7EA26B9CF42B7C2798BF5B0528989276C6F63A6503D2FA2FB400B1B8E8CC3E05"
+    },
+    {
+      "test": "build/tools/test_image_treatment.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_image_treatment.mjs.txt",
+      "sha256": "B7416CAE160A14602DFD3E701D18AFDC8A6CDD1C7C85F73398165A9A10138F7A"
+    },
+    {
+      "test": "build/tools/test_inventory_summary.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_inventory_summary.mjs.txt",
+      "sha256": "BDC584543E0D786780D2CAFB84773B38CBFA2C74F3E847D36B12476814A18EB3"
+    },
+    {
+      "test": "build/tools/test_invocation_log_segments.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_invocation_log_segments.mjs.txt",
+      "sha256": "FC0CA6F8074313C2FDA5D7E32E1253E40D44AC6160FB6CFBC887950EE22AA338"
+    },
+    {
+      "test": "build/tools/test_item_structure.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_item_structure.mjs.txt",
+      "sha256": "A14628B6D03C1B3670F377C6E6B842265690B9559E981D3102058B086A1DD1E8"
+    },
+    {
+      "test": "build/tools/test_job_revision.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_job_revision.mjs.txt",
+      "sha256": "A17D0CB989D5AE24965967DD8D7E21D8F1AB475C99FD278B20FAFA00CD11CD9A"
+    },
+    {
+      "test": "build/tools/test_lease_pid_reuse.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_lease_pid_reuse.mjs.txt",
+      "sha256": "9D746DEECC7C22C6F7039E8816B872599E3F265CC0101D99D04CF842FE1D5C1D"
+    },
+    {
+      "test": "build/tools/test_lexical_relevance.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_lexical_relevance.mjs.txt",
+      "sha256": "22DBC692311CF129C3DE76BF228CA011CC38A038BCF27153F45EBC89CE941E75"
+    },
+    {
+      "test": "build/tools/test_llm_output_budget.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_llm_output_budget.mjs.txt",
+      "sha256": "EBA060ED9EC0AEAE90511F85FFE26D72A8DBC15ED0ECE27E1B70E8F633235428"
+    },
+    {
+      "test": "build/tools/test_local_candidate_analysis.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_local_candidate_analysis.mjs.txt",
+      "sha256": "0CE1F95A75BEEB39C2A32EFCD78D2588DA0CADD0D720DFAD88BA6AC7C1FE50FF"
+    },
+    {
+      "test": "build/tools/test_local_vision.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_local_vision.mjs.txt",
+      "sha256": "08492451D82C8696D3EF00DD02886837F20DADD66E33ECA2567566D607A5D05B"
+    },
+    {
+      "test": "build/tools/test_local_vision_model_acquisition.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_local_vision_model_acquisition.mjs.txt",
+      "sha256": "DA3ED31E7E840FDA77BCB02B29300CADC250202C896171D643A6B3A812F18817"
+    },
+    {
+      "test": "build/tools/test_maintenance.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_maintenance.mjs.txt",
+      "sha256": "F092DADBF85C09E6ED575F4260FBD89620E3AEC509E25653767ECA009118F10A"
+    },
+    {
+      "test": "build/tools/test_map_treatment_schema.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_map_treatment_schema.mjs.txt",
+      "sha256": "7568EC256306D38C47812312C8041C45C930FA0D7C595F534B00DB172B3545A8"
+    },
+    {
+      "test": "build/tools/test_maps_globe_treatments.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_maps_globe_treatments.mjs.txt",
+      "sha256": "FB4D6416B08EB7044FFC5C0A43DBA660406B2C84FCF7B25AAD133362F2214F39"
+    },
+    {
+      "test": "build/tools/test_media_enhance_archival.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_media_enhance_archival.mjs.txt",
+      "sha256": "526A55DECF8759A5E45ADD869523E866D219847655A371286001B03221210FAC"
+    },
+    {
+      "test": "build/tools/test_media_role_policy.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_media_role_policy.mjs.txt",
+      "sha256": "02EAC6964065B9552289C41546D17C0D3B5E2C3427D20B75441E262235ADDB64"
+    },
+    {
+      "test": "build/tools/test_media_toolchain.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_media_toolchain.mjs.txt",
+      "sha256": "44BAF13340937FD9E8F0E4D85181CCB12BC85D37B87BD509B01EE8C66BAAD5EE"
+    },
+    {
+      "test": "build/tools/test_miss_shortlist_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_miss_shortlist_contract.mjs.txt",
+      "sha256": "59AA6035D574CFC19E8BCD2E0C3B13CCBC3EC7D4FDBD6CD3BB3F3ED94B285F25"
+    },
+    {
+      "test": "build/tools/test_model3d_adapters.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_model3d_adapters.mjs.txt",
+      "sha256": "ADD5881B9D70B2C250FFEF88A4AB237B1C68337282F8F3F9897C74AB598F8585"
+    },
+    {
+      "test": "build/tools/test_music_candidate_manifest.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_music_candidate_manifest.mjs.txt",
+      "sha256": "D614C5C491AEA662A59908076BA47013911CE9CA33DC7E2FD5D7DAAB7703C8B3"
+    },
+    {
+      "test": "build/tools/test_music_plan.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_music_plan.mjs.txt",
+      "sha256": "6B8DB1FBC8F580E2F6B3E6C69FCC12866190F9D06B4E9715A1AD56E75537B87D"
+    },
+    {
+      "test": "build/tools/test_narration_alignment.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_narration_alignment.mjs.txt",
+      "sha256": "67E8431A94A55CDCE18F7E0E8A02173C7BDC91B3327250A1CF75935259CCC6E3"
+    },
+    {
+      "test": "build/tools/test_narration_alignment_fingerprint.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_narration_alignment_fingerprint.mjs.txt",
+      "sha256": "A4A57F28E7918CC1D4BB1AF3748FB5777215C3D2A297C1F34530AA0B8D36493E"
+    },
+    {
+      "test": "build/tools/test_ncei_access.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_ncei_access.mjs.txt",
+      "sha256": "24D3AABAE30241778B458560190433E60F47B26001CC43FA2EF280C831B1958D"
+    },
+    {
+      "test": "build/tools/test_niche_presets.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_niche_presets.mjs.txt",
+      "sha256": "8FC1ABE0C32BDF71DA3CF04C8EED824C7760117A59128A01C66DA1819FAA1C66"
+    },
+    {
+      "test": "build/tools/test_no_local_media_retention.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_no_local_media_retention.mjs.txt",
+      "sha256": "55B4B8B6E41FBE303C32F3EB946479CB8485705EBA42C5B551D6EC914E88B9CE"
+    },
+    {
+      "test": "build/tools/test_numeric_fidelity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_numeric_fidelity.mjs.txt",
+      "sha256": "04E4D5D461AE49A428A1C0C9882C6200B29E77CC87E4D9B44B6E34DDEE46776F"
+    },
+    {
+      "test": "build/tools/test_object_3d.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_object_3d.mjs.txt",
+      "sha256": "76198588E984E6DE7DE46EB48CC3BAC450435CA2D09462DA8CE2347298A383D9"
+    },
+    {
+      "test": "build/tools/test_omniroute_client.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_omniroute_client.mjs.txt",
+      "sha256": "E79EFDCF2DF6C76B951F2BEBC4F9B792C46B8AE8B1C36486911E5B250938A471"
+    },
+    {
+      "test": "build/tools/test_omniroute_free_inventory.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_omniroute_free_inventory.mjs.txt",
+      "sha256": "C41616B8A395F86CC15648B37B9F1720E9DEEDD453C61BEF441D6589237A24B7"
+    },
+    {
+      "test": "build/tools/test_omniroute_free_lane_fixture_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_omniroute_free_lane_fixture_qualification.mjs.txt",
+      "sha256": "3CC2039D514494FE88962C99699DEB408A1A0454704656A87CF7D749D11E5869"
+    },
+    {
+      "test": "build/tools/test_openrouter_shadow.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_openrouter_shadow.mjs.txt",
+      "sha256": "58673C40B602B2BD287978489947A5230D6C194A60046743BA49254BE105305B"
+    },
+    {
+      "test": "build/tools/test_overlay_density_readability.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_overlay_density_readability.mjs.txt",
+      "sha256": "8A6B6B96E668B24DC1FA6F6502D8AADEF786F11B8C77A9B148F447880B047078"
+    },
+    {
+      "test": "build/tools/test_ox_engineering_writer.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_ox_engineering_writer.mjs.txt",
+      "sha256": "72DD68ABFBB882D7B5AAEC4730A5B772EA288D85C0218DE984337C6CFFF727F2"
+    },
+    {
+      "test": "build/tools/test_p00_capability_snapshot.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p00_capability_snapshot.mjs.txt",
+      "sha256": "3A4376A65D21CEB7A8C0A85F84F62556D56C63423D7B40D8A820F65D65885CE4"
+    },
+    {
+      "test": "build/tools/test_p03_p06_pipeline.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p03_p06_pipeline.mjs.txt",
+      "sha256": "88308EE7B74C19A61725A515E7EEDBA9590A63CA6E19431BBF8C8302035D8D8F"
+    },
+    {
+      "test": "build/tools/test_p03_requirements.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p03_requirements.mjs.txt",
+      "sha256": "EF7E143B0CDD376884601314441C08AC0C178FBCDC0FC4D4F90924EBFDB2BD7B"
+    },
+    {
+      "test": "build/tools/test_p04_discovery_routing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p04_discovery_routing.mjs.txt",
+      "sha256": "89CFAF11A99F193B580531D6AF21E7979964C87C8E456C599900FE1C17AA68FD"
+    },
+    {
+      "test": "build/tools/test_p04_frontier.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p04_frontier.mjs.txt",
+      "sha256": "A59A742690AC4C3645D5EAF75087569F4D810869A5AB60E675B1E05AF8898713"
+    },
+    {
+      "test": "build/tools/test_p07_base_allocation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p07_base_allocation.mjs.txt",
+      "sha256": "783E5950143C654261E4BF957DC3FE4420616C027A871A34B5DB7995DC23A574"
+    },
+    {
+      "test": "build/tools/test_p07_overlay.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p07_overlay.mjs.txt",
+      "sha256": "B94BB9BFB73D3BFA71A6C64ED8BA4D9F8750B0CA9D6CF0E64762AD3A4B4A798A"
+    },
+    {
+      "test": "build/tools/test_p07_p11_pipeline.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p07_p11_pipeline.mjs.txt",
+      "sha256": "E959A628BC0C4FAE9D272212FB7BB9FED775B112BB410112D4DD7B19D895F4B5"
+    },
+    {
+      "test": "build/tools/test_p08_gap_resolution.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p08_gap_resolution.mjs.txt",
+      "sha256": "402655BDC74B43A8C387646A26A0B32FF523A1269C4256FA8813BEE3A2FE12E6"
+    },
+    {
+      "test": "build/tools/test_p11_render_route.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p11_render_route.mjs.txt",
+      "sha256": "AD9010BE6AF7DB72ED625EFDCAA3DB31372CED5D2FACF0AF29200137EA40F38D"
+    },
+    {
+      "test": "build/tools/test_p12_p13_pipeline.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p12_p13_pipeline.mjs.txt",
+      "sha256": "A9889CD6E84F26A008DFED74F1A8D25A379F52B2D2E2AF1550C75B83647AF857"
+    },
+    {
+      "test": "build/tools/test_p_codex_admission_services.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_codex_admission_services.mjs.txt",
+      "sha256": "C1782D371732BA220CDE25B8BAF50E849AEDE64F6DD07D9413DADE29B94F389B"
+    },
+    {
+      "test": "build/tools/test_p_editorial_options.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_editorial_options.mjs.txt",
+      "sha256": "0A65C002CD25840D5B7E1AA5CF0B14AF6F526CB15B79BA944AFB90AA42A2958E"
+    },
+    {
+      "test": "build/tools/test_p_editorial_provenance.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_editorial_provenance.mjs.txt",
+      "sha256": "0EBFD5A126EE476EF1530774111367197F9524549664BB081D8D38E030F55361"
+    },
+    {
+      "test": "build/tools/test_p_editorial_session.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_editorial_session.mjs.txt",
+      "sha256": "C796D45009420255AE506C0B96FBF08008BCCE6323005C180E0C15BFABC8A5F5"
+    },
+    {
+      "test": "build/tools/test_p_luna_routes.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_luna_routes.mjs.txt",
+      "sha256": "9934F91E2CD1FB9B0E041097CAC37299DC931DFE216FB4CF0FCCD340C2C158AF"
+    },
+    {
+      "test": "build/tools/test_p_model_json.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_model_json.mjs.txt",
+      "sha256": "4AD0EE903D754EED57C4C925E00FC902F242C7521CA51F1E0B488564C61E781E"
+    },
+    {
+      "test": "build/tools/test_p_pipeline_migration.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_pipeline_migration.mjs.txt",
+      "sha256": "DD71E61E810F19581A186FE2E07E6A41C7F422C85BB34B39C4B2C62C0C5A19C6"
+    },
+    {
+      "test": "build/tools/test_p_retained_boundary.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_retained_boundary.mjs.txt",
+      "sha256": "439A1E6BF421427A7B2BFBD6C51E817D2FD0031D58548229B948E2364C0927E1"
+    },
+    {
+      "test": "build/tools/test_p_stage_runtime.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_stage_runtime.mjs.txt",
+      "sha256": "351115B14C08BB15363568C11177083D626207163624ECF55A399DD0AD85D369"
+    },
+    {
+      "test": "build/tools/test_p_supervisor.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_p_supervisor.mjs.txt",
+      "sha256": "A98D792A154126D796B8C283B1AE4237E8D2C36546AEF6F15F1712991A0339EF"
+    },
+    {
+      "test": "build/tools/test_page_resume.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_page_resume.mjs.txt",
+      "sha256": "45753E3402BA47D633BBEB719E8FF47E9DB1BF37E485CC84ADC3F129D20841FB"
+    },
+    {
+      "test": "build/tools/test_performance_metrics.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_performance_metrics.mjs.txt",
+      "sha256": "16F060F1504A78E97B48521E0287C2D12957DC2303FB71CF0EE2C632BEE27A5F"
+    },
+    {
+      "test": "build/tools/test_pool_slice_stream.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_pool_slice_stream.mjs.txt",
+      "sha256": "CCB4FBFFB19B83D036C6CF5F883C6892637AC89E1B67D08605CC66BBF06F5918"
+    },
+    {
+      "test": "build/tools/test_preship_test_requirement.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_preship_test_requirement.mjs.txt",
+      "sha256": "BF469596AD90C5E272C5FA6104DEA1F048EF506EEEA2C5AA93ECDD0AB736CC0E"
+    },
+    {
+      "test": "build/tools/test_production_model_routes.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_production_model_routes.mjs.txt",
+      "sha256": "1FCCA19AE2BBA82CCF396DF1A832BF5CFC61B2F23D4368322E5E50FD1A1FE260"
+    },
+    {
+      "test": "build/tools/test_production_readiness_registry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_production_readiness_registry.mjs.txt",
+      "sha256": "462F81EA3703D5A0555DE45771B3550A56E8993070446A585C0D4448EDE40FC1"
+    },
+    {
+      "test": "build/tools/test_production_routing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_production_routing.mjs.txt",
+      "sha256": "BA6732FE91430AF5D1F882B543CE18E16F179AEE3EE75B0A374E0D1E1BABFAF4"
+    },
+    {
+      "test": "build/tools/test_provider_cache_maintenance.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_cache_maintenance.mjs.txt",
+      "sha256": "308D776ED9E7B8F7D9B4ABE4C8C0A482EBEFA6F604A473142E91BCECAD873EB9"
+    },
+    {
+      "test": "build/tools/test_provider_contract_schema.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_contract_schema.mjs.txt",
+      "sha256": "48FE2F886D8E894EC3F3D9D744FD61AA54EB78B828EB7957A77E8FD83247501E"
+    },
+    {
+      "test": "build/tools/test_provider_contract_watch.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_contract_watch.mjs.txt",
+      "sha256": "481C27AEACCE6A8C38B67CD8DC5E5E3AD994B546E4ACC47B8B1CCFF7178BCCD6"
+    },
+    {
+      "test": "build/tools/test_provider_contracts.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_contracts.mjs.txt",
+      "sha256": "FA865C9CCAEE85156828C2CDDD668801E79C60BF50C028359495D34C753B8FF1"
+    },
+    {
+      "test": "build/tools/test_provider_normalizer_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_normalizer_contract.mjs.txt",
+      "sha256": "AA19F6F804041DE299CB87EC6E5826D7DA52E5CF41EF6CD5E3FD8F25E84FA9F7"
+    },
+    {
+      "test": "build/tools/test_provider_probe_receipt.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_probe_receipt.mjs.txt",
+      "sha256": "D5CEC3F06FC0C1E351190CF83D3B1A88D2BF48DB461173375333A93B428B5FB5"
+    },
+    {
+      "test": "build/tools/test_provider_profiles.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_profiles.mjs.txt",
+      "sha256": "96BF6679153F7DC264075EE880348860B74206BEC56827DD8B3FFB9F1F6B224D"
+    },
+    {
+      "test": "build/tools/test_provider_rate_limits.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_provider_rate_limits.mjs.txt",
+      "sha256": "D8AC341415343EA9730BF3E9604926F672ADF1AC1FC83F9732D590271E035B64"
+    },
+    {
+      "test": "build/tools/test_qualification_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_qualification_identity.mjs.txt",
+      "sha256": "ADE146C8F0B0C05FBB8676BC5D21F994BB3E077E89DDA1D295921F31F27BFA26"
+    },
+    {
+      "test": "build/tools/test_query_builder_limits.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_query_builder_limits.mjs.txt",
+      "sha256": "8A757A5EE5EB6FE40398F031513A5539FFF2E760F49700876BEC3CC337522CBA"
+    },
+    {
+      "test": "build/tools/test_quota_epoch.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_quota_epoch.mjs.txt",
+      "sha256": "A20E683BFBFA107F22C07C96858F3F1751974A181B70B675C35D4556B95412D5"
+    },
+    {
+      "test": "build/tools/test_recovery_resume.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_recovery_resume.mjs.txt",
+      "sha256": "F8F8DB9F79871E445BBAAE533E4495D16F03CE7688982B7868A011189BA4D977"
+    },
+    {
+      "test": "build/tools/test_release_marker.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_release_marker.mjs.txt",
+      "sha256": "1D38179EC7B5137D3575002E845BF67025A6F7B12E10697DFA72F7E86D45D0E4"
+    },
+    {
+      "test": "build/tools/test_render_bridge.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_render_bridge.mjs.txt",
+      "sha256": "7B4D6401CB9610D3414A71F489F843E58BFF2E4019932CB92CE5CAF862F7CCD3"
+    },
+    {
+      "test": "build/tools/test_render_graph_compile.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_render_graph_compile.mjs.txt",
+      "sha256": "FA4237A75287523A143C82707C5846C917B1366676963237DF33C164A374D776"
+    },
+    {
+      "test": "build/tools/test_render_input.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_render_input.mjs.txt",
+      "sha256": "A21535912E5067E5847E3033EAC00DC562458BA44588BA61EC3573B0CE50683B"
+    },
+    {
+      "test": "build/tools/test_render_output_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_render_output_contract.mjs.txt",
+      "sha256": "4EE01A294B21BA6ADF7A1688A78D5BF913D655BC093457B76C851B24530D9DC1"
+    },
+    {
+      "test": "build/tools/test_research_evidence.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_research_evidence.mjs.txt",
+      "sha256": "F349F95AF43EDBDFBEA3D2387E3639EDC30B127490F9BD25964A2B275CA3AA7D"
+    },
+    {
+      "test": "build/tools/test_resume_anytime.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_resume_anytime.mjs.txt",
+      "sha256": "7F7FDDEB1276C05309901BE640B7517CFC64D518563303AF332BE9827F4155C5"
+    },
+    {
+      "test": "build/tools/test_retention_feedback.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_retention_feedback.mjs.txt",
+      "sha256": "8244FE69D82ABE14860CCD18A9DFC29F5C86F4B0136290327F9A2C7384ABE304"
+    },
+    {
+      "test": "build/tools/test_retention_thumbnail.mjs",
+      "status": "failed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_retention_thumbnail.mjs.txt",
+      "sha256": "C8A9CDF03E28FA0DB5D85B176EC04D4A9A2996FC87FE9C393851099F7E44D573"
+    },
+    {
+      "test": "build/tools/test_reuse_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_reuse_identity.mjs.txt",
+      "sha256": "83B4D80A2CD751D863BF60DAF78B3B2F2809DCF3ACCD23CE577F85A80A3AD135"
+    },
+    {
+      "test": "build/tools/test_review_contract_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_contract_identity.mjs.txt",
+      "sha256": "07B7764AEC4EC5FD30DD65E932711AD4540BEFEBD403A0D30FE485A3F80F0CB7"
+    },
+    {
+      "test": "build/tools/test_review_frontier.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_frontier.mjs.txt",
+      "sha256": "48174CDC8A46E6777FD363DA7555F558D4F1EA84BBC17208883B24A9A6193494"
+    },
+    {
+      "test": "build/tools/test_review_frontier_scope.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_frontier_scope.mjs.txt",
+      "sha256": "8EAA2035C55B535ED6FFCF1283D327D24EB34E56541F2E30C3D89B8AEEC9C816"
+    },
+    {
+      "test": "build/tools/test_review_funnel.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_funnel.mjs.txt",
+      "sha256": "A9A4CC7B3DFE4CFAD023C9B0FDEC137F3CED03EE2010E6433E7D00262D6112A2"
+    },
+    {
+      "test": "build/tools/test_review_gateway_contracts.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_gateway_contracts.mjs.txt",
+      "sha256": "70232D069AAA70B990CBA29A93152034D5D9D64D3ED09036389487AB50B05497"
+    },
+    {
+      "test": "build/tools/test_review_gateway_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_gateway_qualification.mjs.txt",
+      "sha256": "481356B3167DDCFA61F28349853EAB1CE8D2BEA1C226FEC0098D9022634E9348"
+    },
+    {
+      "test": "build/tools/test_review_provider_pool.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_provider_pool.mjs.txt",
+      "sha256": "0AB719E3FE3B62DD289F74B567E66A9DF0ECA60B256B4BE5DE7ADB4F4F6C65C1"
+    },
+    {
+      "test": "build/tools/test_review_scoring.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_review_scoring.mjs.txt",
+      "sha256": "AB4EB14B4EEB214A9649213BE0D17A599304D35791CD6AA3612D615745050CBD"
+    },
+    {
+      "test": "build/tools/test_rule_registry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_rule_registry.mjs.txt",
+      "sha256": "6FC61BD0ADA2AA1E3F383D494B10EF50FE1F04A57FAE6752383C542C9399CFAA"
+    },
+    {
+      "test": "build/tools/test_run_config.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_run_config.mjs.txt",
+      "sha256": "0D6446E8AC3D5BF2FF44A7E50C64C030E7ADB0BD42FF93A409D37BFEDD6F56BB"
+    },
+    {
+      "test": "build/tools/test_runtime_record_migrations.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_runtime_record_migrations.mjs.txt",
+      "sha256": "95C674CE0FB795DDEBCA9ADBAC3CF57E10812D0329710DC0F88B6C7CF0484BC9"
+    },
+    {
+      "test": "build/tools/test_runtime_sync_liveness.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_runtime_sync_liveness.mjs.txt",
+      "sha256": "EC1118D370A14AE83FDE5397CE6D322BA4EAABF0ABE740D27A2ECE25EAB6F1B3"
+    },
+    {
+      "test": "build/tools/test_s05_transcription_retry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s05_transcription_retry.mjs.txt",
+      "sha256": "73C9EF8EC2E0FB7EB7731773354F8569890E7448160D21D01B18C6EB8A98AA06"
+    },
+    {
+      "test": "build/tools/test_s09_media_plan.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s09_media_plan.mjs.txt",
+      "sha256": "8A98EFBB21B00A61C292457B9A5B8D53874F308141602D7F79CEB0A3F7734350"
+    },
+    {
+      "test": "build/tools/test_s09_terminal_recovery.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s09_terminal_recovery.mjs.txt",
+      "sha256": "124082664DD5492CF49FA724748373BBC5A1332AF0726B3BC0B2F9BA6CA74A81"
+    },
+    {
+      "test": "build/tools/test_s11_bridge_recovery.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s11_bridge_recovery.mjs.txt",
+      "sha256": "BBE1D9E7B9612A1BC8AE1A6FA5277EEE095903CFA8ED47F682045A32BF280703"
+    },
+    {
+      "test": "build/tools/test_s12_provider_timing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s12_provider_timing.mjs.txt",
+      "sha256": "7F7F824D19F5A987CEA8682A625A505C8F8C49B061C3493CB26746D49A9CD017"
+    },
+    {
+      "test": "build/tools/test_s15_evidence_repair.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_evidence_repair.mjs.txt",
+      "sha256": "F9F92D59D4AC58231A51236C4139F3B86501FA31E542F15B8F8A12EBA811B83B"
+    },
+    {
+      "test": "build/tools/test_s15_exact_assignment_merge.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_exact_assignment_merge.mjs.txt",
+      "sha256": "033CFB06E0B6939AA43911320DFE35CE5EE0379DB489DCAF2184A89608D3F08B"
+    },
+    {
+      "test": "build/tools/test_s15_exact_review_scope.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_exact_review_scope.mjs.txt",
+      "sha256": "5C2756AF40D064D0B6150513ACC6EFAD1AF64CD994C408F9E5B0D1D48B0364D9"
+    },
+    {
+      "test": "build/tools/test_s15_parent_assignment_snapshot.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_parent_assignment_snapshot.mjs.txt",
+      "sha256": "C7DB9E400E2291878F50C464C20954850D8AB37CD3055D900FC6909D6B454C32"
+    },
+    {
+      "test": "build/tools/test_s15_route_provenance.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_route_provenance.mjs.txt",
+      "sha256": "8134AF94297D3E5D7F2F41E6401B28E614B08BE962822E1F807B2091BD0153EE"
+    },
+    {
+      "test": "build/tools/test_s15_s30_no_network_guard.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_s30_no_network_guard.mjs.txt",
+      "sha256": "8846E0ECFE9627180D18B71A3431BCD6751161B8B9207486777019F5F709D161"
+    },
+    {
+      "test": "build/tools/test_s15_successor_route_policy.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_successor_route_policy.mjs.txt",
+      "sha256": "73661BB7066AE23E973F956D2C57D36995FC99D9EA3B194FFAD9818C944A2B10"
+    },
+    {
+      "test": "build/tools/test_s15_verifier_exclusions.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s15_verifier_exclusions.mjs.txt",
+      "sha256": "72C36564E7FB9AB5F003077D380D2118034FDF3D8DA5817DA72AA0BE03F529C1"
+    },
+    {
+      "test": "build/tools/test_s24_slice_resume_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_s24_slice_resume_contract.mjs.txt",
+      "sha256": "F9CB552C0F94B1416B9E2BA15C22FE243A5D200BCFBCD6858F9C9240DCFCC791"
+    },
+    {
+      "test": "build/tools/test_scene_router.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_scene_router.mjs.txt",
+      "sha256": "FB18422A0DF3011974C7CF5418CFFF7E8E5F9CB3DFFBE2B16B1C1D92C2DB0C1B"
+    },
+    {
+      "test": "build/tools/test_schema_check.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_schema_check.mjs.txt",
+      "sha256": "77FDDD3C718016B7760CC258C2C9D4922D0B0FC7FC8D42424734ED811905DEAB"
+    },
+    {
+      "test": "build/tools/test_script_beat_lineage.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_script_beat_lineage.mjs.txt",
+      "sha256": "21FE1D056FC24EBF9EC4E67779B448D1145BEF20CF6E04BD1312D10932493928"
+    },
+    {
+      "test": "build/tools/test_script_package.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_script_package.mjs.txt",
+      "sha256": "4D698EC57226A88A022ABE58CB97DED7C823EB21EB2E6D5C8F25AC6FB61496A8"
+    },
+    {
+      "test": "build/tools/test_secret_redaction_slugs.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_secret_redaction_slugs.mjs.txt",
+      "sha256": "01C8EF2740DDDE97D8A45FEA37FFBFCE569B71314655368CBEC5AD1B2858B451"
+    },
+    {
+      "test": "build/tools/test_semantic_frame_cache.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_semantic_frame_cache.mjs.txt",
+      "sha256": "5EE67A430150987053A71733C6CE00E18634AECF56A92A943CC3462527440C17"
+    },
+    {
+      "test": "build/tools/test_sfx_autoplace.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sfx_autoplace.mjs.txt",
+      "sha256": "6B8195C631C3CA10A6B7B998A7BA22F5E2E1257C6EDC95A37BEF14B175087178"
+    },
+    {
+      "test": "build/tools/test_sfx_generation_manifest.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sfx_generation_manifest.mjs.txt",
+      "sha256": "69E94B59E8C07D0952AB95C2EE3F637795D89BB2D102D6A2E615D68A5DD384F7"
+    },
+    {
+      "test": "build/tools/test_sfx_kit.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sfx_kit.mjs.txt",
+      "sha256": "EC7976ED282DD63981BD0D53C9F3D5EF5F62951049D3AE716445F789F5708B88"
+    },
+    {
+      "test": "build/tools/test_sfx_library.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sfx_library.mjs.txt",
+      "sha256": "EEDAD37D71B20B5794FD3F37343C5D730FEA12331877D79C67E010162A30E835"
+    },
+    {
+      "test": "build/tools/test_sfx_mixed_plan.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sfx_mixed_plan.mjs.txt",
+      "sha256": "3D575AE083A19EBBD1497DC415F722355C145E3CC83DA5A42DD6D0BEC3C8F907"
+    },
+    {
+      "test": "build/tools/test_ship_preflight.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_ship_preflight.mjs.txt",
+      "sha256": "4B79022D7BC6C781410E2775805521553E696E6B4087C023A81AF57AAE73D6DD"
+    },
+    {
+      "test": "build/tools/test_sot_phase_a.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sot_phase_a.mjs.txt",
+      "sha256": "143E160AFC7664E71A5466D6ADE9E6C1B2C8E34824BCDE40C0D0BF01B61586D9"
+    },
+    {
+      "test": "build/tools/test_sot_phase_b.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sot_phase_b.mjs.txt",
+      "sha256": "9B3CB04E2734FB188F453FDD4662F42AD9DD16F0D4D0EFC6E6F278183CAE47F2"
+    },
+    {
+      "test": "build/tools/test_sot_update.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sot_update.mjs.txt",
+      "sha256": "17D3FDAF5D226464DF6394ABD89780BD9D94B3003D789067BA6950A933213992"
+    },
+    {
+      "test": "build/tools/test_source_query_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_source_query_contract.mjs.txt",
+      "sha256": "3FBD4F2EB74861559E7164FC10ABCE9A70170E7E74220DDF91F9FDBED6B7D5D8"
+    },
+    {
+      "test": "build/tools/test_source_query_propagation_offline.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_source_query_propagation_offline.mjs.txt",
+      "sha256": "E04E8F2FB18DF35A5E96F08DF1475ED13ACCD1EE3629AB1CBFC3CA3E21F5F4A7"
+    },
+    {
+      "test": "build/tools/test_sourcing_policy.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sourcing_policy.mjs.txt",
+      "sha256": "AFF30B7EA82E3125427582C8B09E5012C2F23F9A1783722A116BAF91ACB6E0DA"
+    },
+    {
+      "test": "build/tools/test_sourcing_query_planner.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_sourcing_query_planner.mjs.txt",
+      "sha256": "BF59F9B27CEB3FEE13EA2D3A5EE94D7511E4828F213B9387304C31A45CF2BF7C"
+    },
+    {
+      "test": "build/tools/test_spatial_visuals.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_spatial_visuals.mjs.txt",
+      "sha256": "FAF269A79C2C29F897C240199D3E31123D6505D1505677E179D071DC8527BC68"
+    },
+    {
+      "test": "build/tools/test_spoken_text.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_spoken_text.mjs.txt",
+      "sha256": "C52C87BBA6262E9057E7CA58FED6823B524262460D7B4F6DF63F1852BA90AEF7"
+    },
+    {
+      "test": "build/tools/test_stage_input_fingerprint.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_stage_input_fingerprint.mjs.txt",
+      "sha256": "FDEE32BB23874B3AEDAB8D06B3A3974B4A474B12E090FD1286255FFA6E2AF5A5"
+    },
+    {
+      "test": "build/tools/test_stage_timing.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_stage_timing.mjs.txt",
+      "sha256": "3130E9BBA7A2790FDDBE4A24229EBBB36E197731B86B2473F3A2CB5CE06B7137"
+    },
+    {
+      "test": "build/tools/test_startup_zero_touch_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_startup_zero_touch_contract.mjs.txt",
+      "sha256": "39FEFDBD33BDE8C7723F67091F79EE56DA987D25C0C3F5A07524185834768D0E"
+    },
+    {
+      "test": "build/tools/test_still_motion.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_still_motion.mjs.txt",
+      "sha256": "92D572DA822AE7900363A8271C13F1083C8D8502B796D9A1ABB0D1C17CB03F87"
+    },
+    {
+      "test": "build/tools/test_streaming_batch_hash.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_streaming_batch_hash.mjs.txt",
+      "sha256": "30F3534BB995E7A3EA82CEA4F95A7DE820DB405BE3F97A44FC4BE6939160C965"
+    },
+    {
+      "test": "build/tools/test_streaming_json.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_streaming_json.mjs.txt",
+      "sha256": "7A2A5DD557CFB02E3A1986D5B9F4925AC3F9F5D6F457B67CB1F7316A7BAC813D"
+    },
+    {
+      "test": "build/tools/test_supervisor_state_reference.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_supervisor_state_reference.mjs.txt",
+      "sha256": "CE0E26F95FE322C8003491C9579C3600E69EFB94AEB736B13A118EF8D6DA10F0"
+    },
+    {
+      "test": "build/tools/test_temporal_frame_packet.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_temporal_frame_packet.mjs.txt",
+      "sha256": "F659726E437059D2C1C49E6F5357F179AADEFD8E657EB23875FC5EAB05BDD675"
+    },
+    {
+      "test": "build/tools/test_temporal_frame_verdict.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_temporal_frame_verdict.mjs.txt",
+      "sha256": "BED0BA502817BFD452097606465FF79D438E7DABE019E2892B7699DEB35C4195"
+    },
+    {
+      "test": "build/tools/test_terminal_assignment.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_terminal_assignment.mjs.txt",
+      "sha256": "FDAA6AF423135E54821628F265DBDCABE54526BE8977ED4100122C0E5829B717"
+    },
+    {
+      "test": "build/tools/test_terminal_review_recovery.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_terminal_review_recovery.mjs.txt",
+      "sha256": "6E026622627B651EB4E8D4C5E6F37467A1C8EE327BF0214D7A60270D2FF08F7E"
+    },
+    {
+      "test": "build/tools/test_test_temp.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_test_temp.mjs.txt",
+      "sha256": "32708D9C07846BA621DFB0A5AF6AE6F276EC7AC67E3D949BC29AF94F63A53B4E"
+    },
+    {
+      "test": "build/tools/test_timestamp_authority.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_timestamp_authority.mjs.txt",
+      "sha256": "53494D6D8A4F2F8A26FD2779732E4131CAE6903B2E3509F292FAD78DA76ECA2D"
+    },
+    {
+      "test": "build/tools/test_tracking_result.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_tracking_result.mjs.txt",
+      "sha256": "982445A7BB4B1CB575D9F1D8474DA9BA940D5837E063CC01F9A75FDD53156A7B"
+    },
+    {
+      "test": "build/tools/test_transcript_cue.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_transcript_cue.mjs.txt",
+      "sha256": "81F496799E0167EE15EA61C734A4201CC15C20FE10BB88F07DA68C88FB9A55CC"
+    },
+    {
+      "test": "build/tools/test_transcript_path.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_transcript_path.mjs.txt",
+      "sha256": "BAE49E72BA313428BF5333DF0F8B196EB5182F0934186237D54613145C71A356"
+    },
+    {
+      "test": "build/tools/test_transparent_image_artifacts.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_transparent_image_artifacts.mjs.txt",
+      "sha256": "E6D9F7142FD33C9B374E20B5F6BE0BA4DD01B7164C4460AC185ED37D50F7DD30"
+    },
+    {
+      "test": "build/tools/test_treatment_3d_schema.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_3d_schema.mjs.txt",
+      "sha256": "D421D7E7EA4C54F77A99BBE4AAF494DEF84461FCC0585E96CD752B66C4924E89"
+    },
+    {
+      "test": "build/tools/test_treatment_callout.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_callout.mjs.txt",
+      "sha256": "8769B5F0A4886E46D0376860E905FB1A7634D98CA93C6AAC8A357FC3EBB9E097"
+    },
+    {
+      "test": "build/tools/test_treatment_capabilities.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_capabilities.mjs.txt",
+      "sha256": "5B431FFDCE8BFBD8567B85DC72FD57267B7A926D28C1F2A7881A720B36150013"
+    },
+    {
+      "test": "build/tools/test_treatment_carrythrough.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_carrythrough.mjs.txt",
+      "sha256": "DB0397EB06744BAA15A2FFE6CA8D420E0A3DA466AE0C054676001081B1A784F2"
+    },
+    {
+      "test": "build/tools/test_treatment_chart.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_chart.mjs.txt",
+      "sha256": "07FF1A1D172A8598AAB720A55D40B7B29008077815AC9E4E47B81F2FB752392C"
+    },
+    {
+      "test": "build/tools/test_treatment_comparison.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_comparison.mjs.txt",
+      "sha256": "703C8D6404F174CCF1808DFC7279DAEF67A838726BBA681035913D6295365EDE"
+    },
+    {
+      "test": "build/tools/test_treatment_diagram.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_diagram.mjs.txt",
+      "sha256": "CE66608C239A07C83994FB236B8F841429662C44FB03274BC4E1D80CCCEE3DF9"
+    },
+    {
+      "test": "build/tools/test_treatment_dispatch.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_dispatch.mjs.txt",
+      "sha256": "324C3DD124CA853B9D7F48671B5A67252BAA2FFC0E0177A4072C0AD54AF746F8"
+    },
+    {
+      "test": "build/tools/test_treatment_hyperframes_binaries.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_hyperframes_binaries.mjs.txt",
+      "sha256": "08695656B23EB531C58DC4F4C4A6D25F1B5E11A4A983785BFF88916A1A3FA17B"
+    },
+    {
+      "test": "build/tools/test_treatment_ladder_identity.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_ladder_identity.mjs.txt",
+      "sha256": "1A731C71D1C7FE772808079A0FD8615AE2C6AE21219EFCEFE3FEADE030656549"
+    },
+    {
+      "test": "build/tools/test_treatment_planner.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_planner.mjs.txt",
+      "sha256": "0DF12DFAEA4238CBDF33B59F0B82A4BF6D10A68096711DA833E305203454FC17"
+    },
+    {
+      "test": "build/tools/test_treatment_precompute.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_precompute.mjs.txt",
+      "sha256": "5E38810421BA2EB1559362DA5754A6F80EC7B8ABCEC5A711E2500D8472C2D234"
+    },
+    {
+      "test": "build/tools/test_treatment_qa_profiles.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_qa_profiles.mjs.txt",
+      "sha256": "37FAA17F41F7B15983087B2FD94CF58F58AAE1173129E7DA4C16ABFA60E58ED2"
+    },
+    {
+      "test": "build/tools/test_treatment_registry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_registry.mjs.txt",
+      "sha256": "8D4CFBB16C61AEBF74FF9EC1BAA2155697F9CF472CFAE0BC33C2A8AB77FFD46E"
+    },
+    {
+      "test": "build/tools/test_treatment_stat_callout.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_stat_callout.mjs.txt",
+      "sha256": "F03B6DF2733638E1E44F29B5F2244358243AC7E0930D18D236638CB4A705B017"
+    },
+    {
+      "test": "build/tools/test_treatment_status_validation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_status_validation.mjs.txt",
+      "sha256": "AEB506D5039E0B28CCE96C3AAC3C9ADE304D1EA77BE5E484FE1E22BFCA4D2A1C"
+    },
+    {
+      "test": "build/tools/test_treatment_tracked_annotation.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_treatment_tracked_annotation.mjs.txt",
+      "sha256": "6C128024500ED6DCC2550A43F02A457B8C81E8E17F483AD7CEA3AAAD14AF7E45"
+    },
+    {
+      "test": "build/tools/test_undefined_identifiers.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_undefined_identifiers.mjs.txt",
+      "sha256": "A2C700CC59FFE8516822F3F5D955609360B342D22DB557BB46EEF6749703F6A0"
+    },
+    {
+      "test": "build/tools/test_validate_architecture_image_route.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_validate_architecture_image_route.mjs.txt",
+      "sha256": "50680434D1E21429C18C32F2B8633FF84F9BAE64DC4D0891B9251012F8FF5C15"
+    },
+    {
+      "test": "build/tools/test_visual_fill_priority.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_visual_fill_priority.mjs.txt",
+      "sha256": "8BF8EA83A2E4B4F6D03CFA9ABF067714FB0AE553D4A35A1C6F3ABB97C1DE8131"
+    },
+    {
+      "test": "build/tools/test_vo_master.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_vo_master.mjs.txt",
+      "sha256": "085E1B094AF35FA9B4BF753BD1A9B105AB672E40D522E1AD2DF6CB3E93E71167"
+    },
+    {
+      "test": "build/tools/test_w22c_providers.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w22c_providers.mjs.txt",
+      "sha256": "5838BDD0B750A79C30B8FE01ABCE3B3C534A210B10C0B7D0208409E11FF9FA77"
+    },
+    {
+      "test": "build/tools/test_w23_i_integration.mjs",
+      "status": "failed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w23_i_integration.mjs.txt",
+      "sha256": "30C55808F4067557AA587BF584849538243DAFCF0C2041B624539AB2FBE8D95C"
+    },
+    {
+      "test": "build/tools/test_w248b_scale_risks.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w248b_scale_risks.mjs.txt",
+      "sha256": "6D1B6DA04BC36767AE7664A624D71816CA586827B04F2543E31A9A9207EEAC1C"
+    },
+    {
+      "test": "build/tools/test_w27_section_sound.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w27_section_sound.mjs.txt",
+      "sha256": "042F8602F19E8DA1AEF807B01692E90D8EF5C2C7504C34356D91C1DA39928292"
+    },
+    {
+      "test": "build/tools/test_w27_sound_design.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w27_sound_design.mjs.txt",
+      "sha256": "730EE1FE2F78EE5D9CCFF04AFEEFE9B503E90FC802C99359AF621F367D0C0134"
+    },
+    {
+      "test": "build/tools/test_w358_lifecycle_real.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w358_lifecycle_real.mjs.txt",
+      "sha256": "DBC5D942D299B38D9C708510792726CDBD8774F49C18CCD15D56159CC28E8DEE"
+    },
+    {
+      "test": "build/tools/test_w358_p00_p03_real.mjs",
+      "status": "failed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w358_p00_p03_real.mjs.txt",
+      "sha256": "F3EA9C2C249E95EE5CCE7B19D2534C7D5A60A8CBDDAC7A8C8B4F01D860B9E582"
+    },
+    {
+      "test": "build/tools/test_w358_p04_p06_real.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w358_p04_p06_real.mjs.txt",
+      "sha256": "5FE168B027782959A9AA48CCB56148C105614A02CF24F0BF3CA48309CD2400EA"
+    },
+    {
+      "test": "build/tools/test_w360_committed_provider_eligibility.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w360_committed_provider_eligibility.mjs.txt",
+      "sha256": "DFF804275E24289D6EDEB53C3ED579ECDB4C0130BCCBCF9004D4EC1288498527"
+    },
+    {
+      "test": "build/tools/test_w360_provider_probe_adapters.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w360_provider_probe_adapters.mjs.txt",
+      "sha256": "74530B89F460ED9BC639FA1368E6472A57CBD78E9E381862CCED98024B5BC26C"
+    },
+    {
+      "test": "build/tools/test_w360_provider_qualification.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w360_provider_qualification.mjs.txt",
+      "sha256": "7CB10BF13D5367E5F02DC5FC0B14F1CBC0568F39B3D00084411400C42B32B7C0"
+    },
+    {
+      "test": "build/tools/test_w365_audio_render.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_audio_render.mjs.txt",
+      "sha256": "10F8C3A011C37D71DEE75BAE3F2E017B0353011AAAB494B71D17581DB077EF4E"
+    },
+    {
+      "test": "build/tools/test_w365_candidate_evidence.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_candidate_evidence.mjs.txt",
+      "sha256": "296494986ED62A6D2B8D5DA08BFA28807805F3D8CB2852E93CEF44D967CF9DF6"
+    },
+    {
+      "test": "build/tools/test_w365_candidate_recovery.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_candidate_recovery.mjs.txt",
+      "sha256": "CC210D53AA3B5BA89BE3123D0A71C8C56E90795CCC4066EFF2491593F12B1369"
+    },
+    {
+      "test": "build/tools/test_w365_chapter_contract.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_chapter_contract.mjs.txt",
+      "sha256": "64F69DE511181158FEA45AF9B4640B7EC00186A1868D7F004C6468DCCD32D6B4"
+    },
+    {
+      "test": "build/tools/test_w365_delivery_runtime.mjs",
+      "status": "failed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_delivery_runtime.mjs.txt",
+      "sha256": "31B7488055F6D3399456085F2E2CB32CD5DFB09BB6E7D6969E7A8731BD69E4B7"
+    },
+    {
+      "test": "build/tools/test_w365_producer_boundaries.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_producer_boundaries.mjs.txt",
+      "sha256": "C777C7459F02EF8850B78C487A04A3E88C4DEFC9DCFFDC9A619056B97C0A2091"
+    },
+    {
+      "test": "build/tools/test_w365_provider_requests.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_provider_requests.mjs.txt",
+      "sha256": "C175B5B89E5594483285CF3F53C4ABA2EBF7999D5C0BC742FA9015DB65E39398"
+    },
+    {
+      "test": "build/tools/test_w365_provider_transfers.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w365_provider_transfers.mjs.txt",
+      "sha256": "ADFA6FFFB284CB6C29D3E672E6A086DEC4B10F23EE4E4B19E8C9EF7D49E897D5"
+    },
+    {
+      "test": "build/tools/test_w366_callout_binding.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w366_callout_binding.mjs.txt",
+      "sha256": "F31E739A3DCBD42A2DA6B0A72D78B98AED72893BE32215936041FA323ECDF7CD"
+    },
+    {
+      "test": "build/tools/test_w366_choropleth_binding.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w366_choropleth_binding.mjs.txt",
+      "sha256": "EBD32BD2C2864C56A71E574A64FC376CE4D3D232AE11A6667747613B806EF78D"
+    },
+    {
+      "test": "build/tools/test_w366_route_geometry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w366_route_geometry.mjs.txt",
+      "sha256": "715B60A8FCE4F9121AF46A9645E40C0990B689242BB529F28D2A8AEB8B45A4AD"
+    },
+    {
+      "test": "build/tools/test_w366_scale_geometry.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w366_scale_geometry.mjs.txt",
+      "sha256": "F7725AA5F282BE0A670F8138CC2266F527D8C55E64E6C67807ED80F390677A0C"
+    },
+    {
+      "test": "build/tools/test_w366_timeline_motion.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w366_timeline_motion.mjs.txt",
+      "sha256": "5052133D705BFE118B149FBFE65343A6D6B90C8B4C277C413FC18A30DF6902D3"
+    },
+    {
+      "test": "build/tools/test_w87_runtime_write_inventory.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_w87_runtime_write_inventory.mjs.txt",
+      "sha256": "088DEB4F653CDF76B37423D66A68BBB975E8181F2ED3106BC243E92E80865790"
+    },
+    {
+      "test": "build/tools/test_work_unit_key.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_work_unit_key.mjs.txt",
+      "sha256": "958AED0684DD1F45234190C327141DA3D38FF86F3EBDC6CBFDFDF30C5B9402B0"
+    },
+    {
+      "test": "build/tools/test_worker_orchestration.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_worker_orchestration.mjs.txt",
+      "sha256": "DFAF5FE9E6C3B0AD096A986FFA3B171CDC0FB47239B7FD753F58F9D2FDB31B7A"
+    },
+    {
+      "test": "build/tools/test_worker_scheduler_failure.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_worker_scheduler_failure.mjs.txt",
+      "sha256": "F38826793B671BCA35596E9DC963DA304F8DFBB58F253B4018965956D847739C"
+    },
+    {
+      "test": "build/tools/test_workflow_resume_cursor.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_workflow_resume_cursor.mjs.txt",
+      "sha256": "04F1AF708D0370451E88C31944536DB9C411A31538052C6CE54340D63FB796C3"
+    },
+    {
+      "test": "build/tools/test_workflow_resume_preflight.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_workflow_resume_preflight.mjs.txt",
+      "sha256": "D52569C889718DE275942B8FEC7A4B40A19FD70C26DE1887805BBEF9FFBCB488"
+    },
+    {
+      "test": "build/tools/test_workspace_hygiene.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_workspace_hygiene.mjs.txt",
+      "sha256": "72BB59DF54760A252F054EF25206070AEE616C8AF014462F4C39A8AE03B7D202"
+    },
+    {
+      "test": "build/tools/test_workstation_acceptance_s15_s30.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_workstation_acceptance_s15_s30.mjs.txt",
+      "sha256": "1B5C3A53C64285E7388BDEB823F96144257F2EFA871430A338A914529A3753B3"
+    },
+    {
+      "test": "build/tools/test_youtube_packaging.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_youtube_packaging.mjs.txt",
+      "sha256": "3A80440E192DECFF0046ABF2E6297F3670D76242D40C9AE42F729C82FB7B70D6"
+    },
+    {
+      "test": "build/tools/test_zero_touch_delivery.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\build_tools_test_zero_touch_delivery.mjs.txt",
+      "sha256": "3AA20DD3BE3195251F3595334F2A561E44ACA56F1750254F11AB406862B1DB2D"
+    },
+    {
+      "test": "engine/tests/coverage_entities.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_coverage_entities.test.mjs.txt",
+      "sha256": "F26E4B80ECF723A48423A1EB2B7EFCAD3CA964FC968304251197F2129764A43D"
+    },
+    {
+      "test": "engine/tests/media_flow_selection.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_media_flow_selection.test.mjs.txt",
+      "sha256": "2B096513ABEFDFEBECBC07A473470094C3A2C8AA57D46C33493937B01AB75ED7"
+    },
+    {
+      "test": "engine/tests/metadata_library_rights.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_metadata_library_rights.test.mjs.txt",
+      "sha256": "79C64593F1BF39E0BCED1CAE705718B4917B31436A0B0AAF4B3DFC2EE1C2D1BB"
+    },
+    {
+      "test": "engine/tests/placement_advisory.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_placement_advisory.test.mjs.txt",
+      "sha256": "C144D8329A13C72FE9B1F1573E027E79075FF499635B9490D394FFAAD52E61D5"
+    },
+    {
+      "test": "engine/tests/pool_batch_identity.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_batch_identity.test.mjs.txt",
+      "sha256": "6A9E6732E08A710E97C80DF972DBB613C675238CD63CC961CF3FD46FE0140304"
+    },
+    {
+      "test": "engine/tests/pool_catalog_adapters.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_catalog_adapters.test.mjs.txt",
+      "sha256": "8C773481A8759FC49D09FC2B02782425F70A13CBEAAA20CC2644917CC32C8345"
+    },
+    {
+      "test": "engine/tests/pool_first_w103_offline.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_first_w103_offline.test.mjs.txt",
+      "sha256": "8C61B7DD5DE3756F88ABA4B7FF3D198CF682078FC49D97953C01416B457EA2A2"
+    },
+    {
+      "test": "engine/tests/pool_flow_contract.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_flow_contract.test.mjs.txt",
+      "sha256": "0844EEBF8F04E83E88849E336DC932C66E75F2317D6A451CF04B25D00C58CD1B"
+    },
+    {
+      "test": "engine/tests/pool_harvest.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_harvest.test.mjs.txt",
+      "sha256": "DD4B1EAD967573412E85C75DAA677A2A847F0652FB43B350CE0F710C98E26BF8"
+    },
+    {
+      "test": "engine/tests/pool_index_shortlist.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_index_shortlist.test.mjs.txt",
+      "sha256": "C7CD0ACD307A24B4A68DF394DB89D29E78C25CF59BD4D094FE5CE5BFC6F9315C"
+    },
+    {
+      "test": "engine/tests/pool_provider_preflight.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_provider_preflight.test.mjs.txt",
+      "sha256": "1F7813A3C051A3B078EEAC378FCFCE410D25717BCAFA31E2E6673845118BF517"
+    },
+    {
+      "test": "engine/tests/pool_reseal_performance.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_reseal_performance.test.mjs.txt",
+      "sha256": "A255C50C3E762F7B1B0596F9FD56488D8B788EB6BFD9BBD02357258E878230F9"
+    },
+    {
+      "test": "engine/tests/pool_shadow_telemetry.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_pool_shadow_telemetry.test.mjs.txt",
+      "sha256": "52244DE109FB21F03A15ABA0F146A213CBA1B9585DC6B7D55313A132EBB8172E"
+    },
+    {
+      "test": "engine/tests/provider_adapters_w253a.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_provider_adapters_w253a.test.mjs.txt",
+      "sha256": "ED1C0D2DDFC09A9E759B8F60B2F97C0ACB4452B5B7BFE51B85B3AEE95943DC45"
+    },
+    {
+      "test": "engine/tests/publish_media_flow_gate.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_publish_media_flow_gate.test.mjs.txt",
+      "sha256": "712478DEC103ECDEFC6331E7CF57E6F15024480D2D4E827B6ACB7B45F77C0E61"
+    },
+    {
+      "test": "engine/tests/stage_journal_lock.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_stage_journal_lock.test.mjs.txt",
+      "sha256": "B1D73D0FDC6680B892A9F8ACCFB70A092F03C0A732EC79AA67C6410DDEAE0749"
+    },
+    {
+      "test": "engine/tests/test_mappers_s01_s08.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_mappers_s01_s08.mjs.txt",
+      "sha256": "96C576BBC89922C9C9F7D4FB74F6770071F07EEDCDB955BD8A0D6E128B317EBC"
+    },
+    {
+      "test": "engine/tests/test_mappers_s10_s16.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_mappers_s10_s16.mjs.txt",
+      "sha256": "FEF9EA7EB2C13CFBC0EA782601F6CE4FF58029027313FE169C2AEB3F992AAA19"
+    },
+    {
+      "test": "engine/tests/test_mappers_s17_s22.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_mappers_s17_s22.mjs.txt",
+      "sha256": "16EC145F808EF330E8F89B6D9C334B032F4F55D8E28B28087F16803060737B8E"
+    },
+    {
+      "test": "engine/tests/test_mappers_s23_s30.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_mappers_s23_s30.mjs.txt",
+      "sha256": "3F7F5C6ACA3CE1A42D92456C3CC5D31AE4211C333B46B3DD67BDFD9DAD910F1D"
+    },
+    {
+      "test": "engine/tests/test_real_media_plan_adapter.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_real_media_plan_adapter.mjs.txt",
+      "sha256": "A42E2FE41C5A90B2900F5A0C160F62420EF6E1A329218FD9FA9251D0569B7DE8"
+    },
+    {
+      "test": "engine/tests/test_s05_edge_silence.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_s05_edge_silence.mjs.txt",
+      "sha256": "1BEB5C8583140D535EA2D6F5EE5978319DA852EC446C23405B709AC0D405739B"
+    },
+    {
+      "test": "engine/tests/test_s15_rate_limit_resume.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_s15_rate_limit_resume.mjs.txt",
+      "sha256": "5F5C2F90A5DC538E5AB06602996E86E7E56A414A75BCC7B03898752C4DD0AE33"
+    },
+    {
+      "test": "engine/tests/test_s23_s24_chapter_stream.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_s23_s24_chapter_stream.mjs.txt",
+      "sha256": "2625446572A08F54ECFBDEADA68EA26E8157D6F9B07BA45ABCBFA20CBA48A218"
+    },
+    {
+      "test": "engine/tests/test_w07_a_resume_intake.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_a_resume_intake.mjs.txt",
+      "sha256": "46A97825791B1C4AF1A2EDD8D8CF67617839E08018826EDF5ACA0CAA73FC8E4C"
+    },
+    {
+      "test": "engine/tests/test_w07_b_narrative_evidence.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_b_narrative_evidence.mjs.txt",
+      "sha256": "3ABED7C7C59AE5DBFCCC453B8EC70674691D83DF07AE57B88F9B925CFA5A1748"
+    },
+    {
+      "test": "engine/tests/test_w07_c_media_planning.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_c_media_planning.mjs.txt",
+      "sha256": "958CAC7B2B325AA145486EFB2E1433C4584CD1158C9B01DE405B357A773D56B9"
+    },
+    {
+      "test": "engine/tests/test_w07_d_storyboard_audio_bridge.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_d_storyboard_audio_bridge.mjs.txt",
+      "sha256": "6FFD9F3F8FAF7491EACBA2B5129BAA4ED998F79AC899885B373636245FC5F06F"
+    },
+    {
+      "test": "engine/tests/test_w07_e_s23_s26.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_e_s23_s26.mjs.txt",
+      "sha256": "D999D4188C7517C5EED539E59ED6D11BF812F4BBCEFFA596B146435E58F2738B"
+    },
+    {
+      "test": "engine/tests/test_w07_e_s27_s30.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w07_e_s27_s30.mjs.txt",
+      "sha256": "4DF125946E799CD5833EA24D9A32585E4504C5D6F7373A97782C7874C02F95C3"
+    },
+    {
+      "test": "engine/tests/test_w247_s17_s22_scale.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_test_w247_s17_s22_scale.mjs.txt",
+      "sha256": "D88B181564250DC0F276E5816E6213E7032080C17496BAE380AADB78B09BD132"
+    },
+    {
+      "test": "engine/tests/youtube_excerpt_pool_pipeline.test.mjs",
+      "status": "passed",
+      "log": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.tmp\\readiness-baseline\\engine_tests_youtube_excerpt_pool_pipeline.test.mjs.txt",
+      "sha256": "B966CD11104F545A7AC611A897611E3190A7F3BFB3296C91C0028229425EFA4E"
+    }
+  ],
+  "notes": [
+    "The xargs wrapper exits zero even when files fail; fails.txt and individual logs determine outcomes.",
+    "This is baseline evidence, not final fast-suite or episode readiness proof.",
+    "No model/provider production command was run.",
+    "Full test command is .tmp/readiness-baseline/run.sh."
+  ]
+}

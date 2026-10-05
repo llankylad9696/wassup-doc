@@ -185,6 +185,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     evidence. No further canary or real episode attempt before this audit and
     its blocking repairs are integrated and validated.
 
+21. UPDATE (2026-10-05): W375A/B/C read-only factual audits dispatched through
+    lane.sh on Codex subscription in isolated worktrees; paid fallback keys are
+    cleared. In parallel the authorized fast local suite established a baseline:
+    333 test files completed, 328 passed, five failed. Durable per-file evidence
+    hashes: plan/orders/W375/baseline-tests.json; logs .tmp/readiness-baseline.
+    Failing files: test_director_tooling_scope, test_retention_thumbnail,
+    test_w23_i_integration, test_w358_p00_p03_real, test_w365_delivery_runtime.
+    These expose director-tool scoping, image-route fixture, stale route
+    expectation, W374 policy persistence, and actual-media admission boundaries.
+    They are repair-bundle inputs, not waived failures. No further canary,
+    release or real run has occurred. Final clean suite is still required.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
