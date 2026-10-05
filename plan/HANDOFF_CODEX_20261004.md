@@ -118,6 +118,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     then W371 through lane_build. Design reports are in each order directory.
     No implementation or production has run yet; P01 remains blocked.
 
+15. UPDATE (2026-10-05): W372 MERGED as ba50e4f. Luna implemented exactly the
+    three allowlisted tooling files in .worktrees/W372-run1. Director verified
+    eight dependency/containment tests (zero skips), Bash syntax, diff hygiene,
+    and an exact match to Astra's helper source. See W372.director-verification.md.
+    Host sandbox networking and checkout ownership blocked the first attempts;
+    those processes were stopped and the old checkout preserved. Successful
+    execution used the Codex subscription with paid API keys omitted from child
+    environment. Next: fresh W371 worktree dependency preparation, then
+    lane_build W371 codex. Admission code and episode state remain unchanged.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
