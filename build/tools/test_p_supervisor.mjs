@@ -87,7 +87,13 @@ function addJob(root, {jobId = "fixture-job", ep = episode, pipelineId = map.pip
   write(root, `${relative}/job.json`, job);
   return {job, dir: path.join(root, relative), relative};
 }
-const supervisor = (root, options = {}) => new AutopilotSupervisor({root, executor: {}, reasoningAdapter: {},
+class FixtureSupervisor extends AutopilotSupervisor {
+  inspectPReadiness(options) {
+    assertFixtureEpisode(options.episode);
+    return {schemaVersion:1,kind:"PPrerequisiteReadinessV1",ready:true,disposition:"READY",rows:[],summary:{pass:0,fail:0,unknown:0,notApplicable:0,blockingIds:[]}};
+  }
+}
+const supervisor = (root, options = {}) => new FixtureSupervisor({root, executor: {}, reasoningAdapter: {},
   gitHead: () => "a".repeat(40), getEngineTreeHash: () => "b".repeat(64), ...options});
 const noLegacy = sup => {
   for (const method of ["executeWorkflow", "normalizeFailedStageOnDisk", "adoptPublishedRevision", "inspectSideLaneBoundary", "runTerminalReviewQualityRecovery"])
@@ -386,6 +392,18 @@ await test("G10b forged COMPLETE result cannot replace receipt and gate", ({root
   }}});
   assert.equal(sup.run().status, "failed", "W309 v2 4.3 independently validates receipt and gate after the child");
   assert.equal(sup.inspectBoundary().boundary.id, "P00");
+});
+
+await test("base P supervisor refuses dispatch when independent prerequisites fail", ({root}) => {
+  const {job} = addJob(root), calls=[];
+  // Deliberately use the unmodified base class: a fixture subclass cannot stand in for readiness here.
+  const base = new AutopilotSupervisor({root,executor:{runPackage:options=>{calls.push(options);return {ok:true};}},reasoningAdapter:{},gitHead:()=>"a".repeat(40),getEngineTreeHash:()=>"b".repeat(64)});
+  const result=base.run();
+  assert.equal(result.reason,"P_PREREQUISITES_UNREADY");
+  assert.equal(calls.length,0);
+  assert.ok(result.readiness.summary.blockingIds.length>1);
+  assert.equal(read(root,"production/jobs/fixture-job/job.json").state.failure,undefined);
+  assert.equal(job.episode,episode);
 });
 
 // W309 v2 4.3: preserve generic helper assertions from legacy lines 1295-1295.

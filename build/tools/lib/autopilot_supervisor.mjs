@@ -59,6 +59,7 @@ import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineS
 import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
 import {openStageRetryStore,computePStageInputIdentity,stageRouteHealthHash} from "./stage_retry_store.mjs";
+import {collectPReadiness} from "./p_readiness.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -2934,8 +2935,9 @@ function safeCreativeCeilingLifted(root, failure) {
     return false;
   }
 }
-export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0} = {}) {
-  return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
+export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0, engineChangeConfirmed = false} = {}) {
+  const recordedEngineChanged = Boolean(lastRetryEngine && engineTreeHash && lastRetryEngine !== engineTreeHash);
+  return recordedEngineChanged || engineChangeConfirmed === true ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
 }
 
 export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
@@ -5354,6 +5356,7 @@ export class AutopilotSupervisor {
         }
       });
   }
+  inspectPReadiness(options){return collectPReadiness(options);}
   timestamp() {
     return new Date(this.now()).toISOString();
   }
@@ -6073,6 +6076,7 @@ export class AutopilotSupervisor {
           lastRetryEngine: state.inputChangeRetryEngine?.[stageId],
           stageRetries: counters.retries,
           priorInputRetries,
+          engineChangeConfirmed: true,
         }) + 1;
         const at = this.timestamp();
         const inputChangeRetry = {
@@ -7632,6 +7636,10 @@ export class AutopilotSupervisor {
         const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
         if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
         if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
+        if(selected.boundary){
+          const readiness=this.inspectPReadiness({root:this.root,episode:job.episode,jobDir:path.relative(this.root,dir).replaceAll("\\","/"),now:this.now(),owner:{instanceId:this.instanceId,pid:this.processId},boundary:selected});
+          if(!readiness.ready){const times=readiness.rows.filter(row=>readiness.summary.blockingIds.includes(row.id)&&row.nextEligibleAt).map(row=>row.nextEligibleAt).sort();return {status:readiness.disposition==="DEFERRED"?"deferred-p-stage":"engine-not-ready",reason:"P_PREREQUISITES_UNREADY",readiness,nextStage:selected.boundary.id,nextEligibleAt:times[0]||null};}
+        }
         let pRetryRecovered=false;
         if(selected.boundary){
           const inputIdentityHash=computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,now:this.now()});

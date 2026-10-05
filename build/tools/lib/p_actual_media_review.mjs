@@ -7,6 +7,12 @@ import {parsePModelJson} from "./p_model_json.mjs";
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const hashValue = value => String(value || "").replace(/^sha256:/, "");
 
+/** Read-only description of the currently registered P12 media review route. */
+export function inspectPActualMediaReviewCapability({root,taskSpec,policy}={}) {
+  const spec=taskSpec||null, frozen=policy?.productionLunaTransport||null;
+  return {status:"FAIL",code:"ACTUAL_MEDIA_ROUTE_UNAVAILABLE",adapterId:"p12-luna-actual-media-v1",modalities:["image/jpeg","audio/wav"],transport:spec?.transport||frozen?.group?.transport||null,admissionClass:spec?.admissionClass||frozen?.group?.admissionClass||null,qualificationRefs:[],serviceBindings:{transport:false,identity:false},independentIdentitySupported:false};
+}
+
 function packetFile(root, row) {
   if (!row || typeof row.path !== "string" || !row.path || path.isAbsolute(row.path) || path.win32.isAbsolute(row.path) ||
       row.path.replaceAll("\\", "/").split("/").some(part => !part || part === "." || part === "..")) {

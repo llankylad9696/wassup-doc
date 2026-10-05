@@ -16,6 +16,20 @@ const write = (root, relative, value) => {
   return file;
 };
 
+function withFixtureGitDiscoveryCeiling(root, fn) {
+  const existed = Object.hasOwn(process.env, "GIT_CEILING_DIRECTORIES");
+  const previous = process.env.GIT_CEILING_DIRECTORIES;
+  const ceiling = path.dirname(path.resolve(root));
+  const entries = (previous || "").split(path.delimiter).filter(Boolean);
+  const next = [...new Set([...entries, ceiling])].join(path.delimiter);
+  process.env.GIT_CEILING_DIRECTORIES = next;
+  try { return fn(); }
+  finally {
+    if (existed) process.env.GIT_CEILING_DIRECTORIES = previous;
+    else delete process.env.GIT_CEILING_DIRECTORIES;
+  }
+}
+
 {
   const expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
   assert.equal(sha256Text("abc"), expected);
@@ -33,8 +47,18 @@ const write = (root, relative, value) => {
     write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S05", requires: []}]});
     write(root, "assets/TH_Converted.mp3", "first");
     const fingerprint = gitHead => computeStageInputFingerprint({root, episode: "EP001", stage: "S05", gitHead});
-    const before = fingerprint("a".repeat(40));
-    assert.notEqual(before.sha256, fingerprint("b".repeat(40)).sha256, "engineCommit is fingerprinted");
+    const priorCeilingExists = Object.hasOwn(process.env, "GIT_CEILING_DIRECTORIES");
+    const priorCeiling = process.env.GIT_CEILING_DIRECTORIES;
+    const before = withFixtureGitDiscoveryCeiling(root, () => fingerprint("a".repeat(40)));
+    assert.equal(before.files["@engine/commit"], "a".repeat(40), "fixture fallback commit is used when Git discovery is bounded");
+    assert.equal(Object.hasOwn(process.env, "GIT_CEILING_DIRECTORIES"), priorCeilingExists);
+    assert.equal(process.env.GIT_CEILING_DIRECTORIES, priorCeiling);
+    assert.throws(() => withFixtureGitDiscoveryCeiling(root, () => { throw new Error("fixture callback"); }), /fixture callback/);
+    assert.equal(Object.hasOwn(process.env, "GIT_CEILING_DIRECTORIES"), priorCeilingExists);
+    assert.equal(process.env.GIT_CEILING_DIRECTORIES, priorCeiling);
+    const alternate = withFixtureGitDiscoveryCeiling(root, () => fingerprint("b".repeat(40)));
+    assert.equal(alternate.files["@engine/commit"], "b".repeat(40), "alternate fixture fallback commit is used");
+    assert.notEqual(before.sha256, alternate.sha256, "engineCommit is fingerprinted");
     write(root, "assets/TH_Converted.mp3", "second");
     assert.notEqual(before.sha256, fingerprint("a".repeat(40)).sha256, "input artifact content is fingerprinted");
   } finally { removeTempDirSafe(root); }
