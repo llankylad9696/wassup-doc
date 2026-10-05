@@ -82,6 +82,22 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Then steps 3-5 (suite, release with --rehearse, real run). Do not weaken the output-budget admission gate:
     an unqualified CLI must stay refused; the fix is evidence, not a bypass.
 
+12. UPDATE 09:25 (2026-10-05): W370 MERGED (0b67195, records fc8e5b4). Supersedes update 11's W370 steps.
+    Result: Codex CLI 0.147.0 has NO native output-token cap and NO offline request measurement, so it CANNOT be
+    qualified. QUALIFIED_CODEX_CLI_PROFILES stays empty; W370 only added plan/tools/qualify_codex_cli.mjs (emits an
+    explicit unsupported result) and a resolver repair. P01 (and every production Luna task) is STILL BLOCKED by
+    admitLunaOutputBudget (lib/p_luna_routes.mjs) + admitOutputBudget (lib/llm_limits.mjs), which require a native
+    reservation. Design: plan/orders/W270/SCHEMATICS/W370.astra.md; report plan/orders/W370/W370.astra-report.md.
+    THIS NEEDS A USER DECISION before any code change (changing the admission contract is a gate change):
+    - Option A (recommended): amend the contract so subscription transports (Codex CLI) admit with a
+      "bounded-response" class: explicit max-length instruction + --output-schema + post-validation that rejects
+      truncated/oversized/invalid JSON (fail-closed after generation, zero cost on subscription). Record the user
+      approval quote in the order. Astra designs, Luna builds exact schematic.
+    - Option B: route production Luna tasks to an API transport that supports max_output_tokens (must be free tier).
+    - Option C: when the user runs in Codex, execute P01/P05/P07/P09/P12 Luna tasks in-session (still needs A's
+      contract change, since there is still no native cap).
+    Ask the user; do not pick silently. After the change: patch the scratch copy, rerun the canary (update 11 Step A).
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
