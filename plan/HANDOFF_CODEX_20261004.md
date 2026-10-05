@@ -411,13 +411,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
 41. UPDATE (2026-10-05, director): Luna confirmed the stop-condition gap: the current W287 receipt validator has no expiry, generation, or revocation source; production_mode writes the adoption record inline with no qualification fields; the tree policy excludes release artifacts explicitly and channel_sync overlays them separately. W385 asks Astra to define whether generation/revocation can be soundly derived from the existing verified release/adoption state or requires a new director authority. No code, provider, gate, channel, canary, adoption, or release state changed.
 
+
+42. UPDATE (2026-10-05, director): Astra stopped W385 rather than inventing qualification authority. No trusted generation/revocation source exists in current W287 receipts or release/adoption APIs. A release-bound projection authenticates association only; it cannot authorize a revocation or generation by itself. Before implementation, the director must identify the authoritative qualification-state owner/interface and acceptable disconnected-channel revocation latency; all current W287 checks and the four-hour original-age bound remain fail-closed. No code, provider, gate, channel, canary, adoption, or release state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Resolve W385's generation/revocation authority decision and W384's remaining interface checks, then
-   issue the exact W383 Luna build and repair every classified full-suite failure at its root without removing coverage. Rerun
-   the protected critical and all suites until clean; then
+   existing rehearsal state. Resolve W385's authority owner and disconnected-channel revocation latency with the director; then
+   finalize the exact W383 Luna order and repair every classified full-suite failure at its root without removing coverage.
+   Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
