@@ -137,6 +137,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     evidence-driven real dependency check before W371 lane_build. Fresh W371
     worktree is at f370c59 and contains no admission edits. P01 remains blocked.
 
+17. UPDATE (2026-10-05): W373 MERGED as fd14385. Director verification passed
+    all eleven dependency tests with zero skips. The real W371 dependency
+    preparation now passes for all seven required packages using a real copy,
+    with no junctions. See W373.director-verification.md. Next action is
+    lane_build W371 codex, using the exact Astra option-A schematic already
+    committed. No production admission code or episode state changed yet.
+
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.
