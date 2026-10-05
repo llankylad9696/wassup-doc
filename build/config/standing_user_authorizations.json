@@ -41,5 +41,22 @@
       "minimumNecessaryPayload": true,
       "secretsAllowed": false
     }
+  ],
+  "geminiFreeTierReview": [
+    {
+      "id": "gemini-free-tier-review-all-channels-20261005",
+      "enabled": true,
+      "authorizedBy": "user",
+      "authorizedAt": "2026-10-05",
+      "userStatement": "I already had my gemini review setup I have 19 keys that should rotate on rate limits as they are all free tier keys and have the free tier rate limits but should be sufficient for our work and goals",
+      "userStatementSha256": "b2e7ab39b79164584faf1555e0d59bfb5632c85a423aa62972ebc8a23a6ae912",
+      "scope": "all channels, episodes and projects",
+      "provider": "gemini",
+      "mode": "free-tier-only",
+      "configuredKeyCountAttested": 19,
+      "existingConfiguredPoolOnly": true,
+      "additionalBudgetUsd": 0,
+      "secretsAllowed": false
+    }
   ]
 }
