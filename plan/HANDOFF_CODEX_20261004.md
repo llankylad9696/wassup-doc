@@ -294,6 +294,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     fallback was used. Preserve W378 draft and W379 design; resume only after
     capacity returns, with effective control-packet HEAD validation. W379 is not
     merged, W380 is not designed, and no new canary/release/real episode ran.
+29. UPDATE (2026-10-05): Capacity returned; W378 and W379 Luna lanes resumed.
+    Astra confirmed the fingerprint test discovers its parent repository when
+    TEMP is repo-contained. Exact test-only Git discovery isolation is committed
+    in schematic aedc685; production real-HEAD precedence and assertions retained.
+    Retained count-up contact sheet matches its S-review SHA256, and retained
+    narration bytes match intake audio SHA256 with 2961 aligned words. Evidence:
+    W375/retained-media-source-check.json and retained-audio-source-check.json.
+    Treatment receipt renderHash is composite evidence, not raw MP4 SHA256.
+    These are reusable inputs, not a new combined-media qualification PASS.
+    W380/W381 are being scoped for complete media packet and atomic P12 wiring;
+    optional P05 adaptation remains conditional on the frozen observation rubric.
 ## What is left, in order
 1. Finish W368. If BLOCKED: read verify2.txt and the report. Fix exactly: a test encoding a superseded rule gets updated
    directly; otherwise a new exact schematic. Commit in the worktree and cherry-pick to main.

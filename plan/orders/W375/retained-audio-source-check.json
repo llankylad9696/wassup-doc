@@ -1,0 +1,71 @@
+{
+  "root": ".tmp/audit/titanic-works",
+  "episode": "EP001",
+  "audio": ".tmp\\audit\\titanic-works\\production\\jobs\\titanic-works-v1\\revisions\\r1\\narration.mp3",
+  "audioSha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+  "bindingAudioSha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+  "audioMatchesBinding": true,
+  "transcript": ".tmp\\audit\\titanic-works\\videos\\EP001\\build\\transcript\\audio.json",
+  "transcriptSha256": "71b28bb7574ac3eb56998c4a128fe52327d6aa668c61fad21ffbec76ce9c9853",
+  "wordCount": 2961,
+  "durationMs": 1242149,
+  "firstSegment": {
+    "id": 0,
+    "start": 0.449,
+    "end": 4.256,
+    "text": "Today, a pale bathtub ring climbs the rock behind it.",
+    "words": [
+      {
+        "start": 0.449,
+        "end": 0.787,
+        "word": " Today,"
+      },
+      {
+        "start": 1.236,
+        "end": 1.268,
+        "word": " a"
+      },
+      {
+        "start": 1.381,
+        "end": 1.59,
+        "word": " pale"
+      },
+      {
+        "start": 1.798,
+        "end": 2.344,
+        "word": " bathtub"
+      },
+      {
+        "start": 2.344,
+        "end": 2.569,
+        "word": " ring"
+      },
+      {
+        "start": 2.923,
+        "end": 3.324,
+        "word": " climbs"
+      },
+      {
+        "start": 3.324,
+        "end": 3.453,
+        "word": " the"
+      },
+      {
+        "start": 3.485,
+        "end": 3.71,
+        "word": " rock"
+      },
+      {
+        "start": 3.79,
+        "end": 4.208,
+        "word": " behind"
+      },
+      {
+        "start": 4.208,
+        "end": 4.256,
+        "word": " it."
+      }
+    ]
+  },
+  "note": "Existing retained source; word alignment is not a newly generated model transcript. Further source-label review before live benchmark."
+}

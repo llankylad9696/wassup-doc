@@ -1,0 +1,20 @@
+{
+  "source": ".tmp/w366-qualification-FcJ03wUz/w69-catalog-fixture-6rmewi/catalog-adopted-fixture-summary.json",
+  "sourceSha256": "ef5cc659f5a6771b2979a7003ed57b7e162b8e21e67633d0b20d5a98e72a4d1f",
+  "contactSheet": ".tmp/w366-qualification-FcJ03wUz/w69-catalog-fixture-6rmewi/contact-sheets/count-up.jpg",
+  "expectedSha256": "24e4b3dc7fefd6fe12180db8abf2926bfa2c264d37a4841201099a9fc6823e14",
+  "actualSha256": "24e4b3dc7fefd6fe12180db8abf2926bfa2c264d37a4841201099a9fc6823e14",
+  "matched": true,
+  "existingVerdict": "PASS",
+  "existingObservation": "shows: 10% column displaying '20.56 MW Synthetic capacity trend', 50% column displaying '44.06 MW Synthetic capacity trend', and 90% column displaying '47 MW Synthetic capacity trend' | checks: 1:PASS, 2:PASS, 3:PASS, 4:PASS | verdict because: All parameter-bound labels and values are complete in the 90% final-state, and the 10% and 50% columns show legible progress without any glitches or clipping.",
+  "render": {
+    "elapsedSeconds": 54.143062,
+    "outputFile": ".tmp/w366-qualification-FcJ03wUz/w69-catalog-fixture-6rmewi/catalog-adopted-fixture.mp4",
+    "bytes": 3813941,
+    "gpu": true,
+    "sha256": "4f34b0d1477623fd9f0329068a9f4d38d22504dad4bc063c489dcd37b10377d4",
+    "fps": 2
+  },
+  "qualificationReceipt": "build/qualification/treatments/receipts/count-up.json",
+  "note": "Receipt renderHash is composite evidence hash, not the raw MP4 hash; see publish_treatment_qualification.mjs line214. Audio pairing and independent source-label verification remain pending."
+}
