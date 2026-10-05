@@ -348,25 +348,33 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     prepared W381 P12 integration is under a narrow interface audit. EP001 has
     not entered a canary or release, and P12 has no live qualification PASS.
 
+34. UPDATE (2026-10-05, director): W381 merged as engine commit 925bdcb
+    (merge marker db16545) after one bounded Luna correction and a clean
+    director-side rerun of all four named acceptance groups and global guards.
+    The correction preserves legacy native P12 records without adding a new
+    `mayAccept` requirement; the Gemini branch still requires its closed
+    non-accepting route, real packet coverage, bound observation artifacts,
+    independent review identities, and Opus acceptance. No live provider call,
+    qualification manufacture, or .env edit occurred. P12 remains fail-closed
+    until genuine combined image/audio qualification passes. The frozen
+    `titanic-works` profile does not require P05 observation, so no W382 change
+    is currently needed. EP001 has not entered a canary or release.
+
 ## What is left, in order
-1. W378, W379 and W380 are merged. Finish the narrow contract audit of the prepared W381 P12 policy/schema/factory/gate
-   schematic against those committed interfaces; if its exact contract remains valid, commit and dispatch it through Luna.
-   Keep P12 fail-closed until
-   qualification evidence and packet binding validate. Only add W382 P05 changes if the frozen observation rubric
-   requires them.
-2. Qualify the actual combined image-and-audio review path using a source-adjudicated benchmark and the user's existing
-   free-tier Gemini key pool. Keep missing/invalid qualification fail-closed. Use BluesMinds only if its live model and
-   review route pass the existing gateway qualification; spend only from its already funded balance. Never top up
-   Agent.Space or spend on routes without credit.
-3. Patch `.tmp/rehearsal/titanic-works` with the engine files changed since e9dcbf1 and verify source hashes. Run the
-   canary through P07, fix each P01-P06 blocker at its root without clearing retry state or bypassing a gate, then run
-   deeper through P11 and P13. Preserve the existing scratch evidence and use only repository-contained temporary paths.
-4. Run the fast local suite until clean. Then run exactly one rehearsal:
+1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
+   and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
+2. Patch `.tmp/rehearsal/titanic-works` with only the engine files changed since e9dcbf1, verify source hashes, and
+   preserve its existing rehearsal state. Run the canary through P07 and fix every P01-P06 blocker at its root without
+   clearing retry state or bypassing a gate. Then complete source-adjudicated Gemini qualification before any P12
+   canary that requires it, and continue the deeper run through P11 and P13. Use only repository-contained temporary paths.
+3. Run the fast local suite until clean. Then run exactly one rehearsal:
    `REHEARSAL_STOP_BEFORE=P07 bash plan/tools/ship_release.sh titanic-works EP001 --rehearse`.
-5. Run the real release:
+4. Run the real release:
    `bash plan/tools/ship_release.sh titanic-works EP001`, and monitor it with `plan/tools/watch_job.sh` until Video 1 is
    finished. Do not treat a parked/retry state as permission to edit retry markers or skip a readiness gate.
-6. If treatment qualification inputs change, rerun `plan/tools/qualify_treatments.sh`; then refresh the engine-owned
+5. Use BluesMinds for review only if its live model and route pass the existing gateway qualification; spend only from
+   its already funded balance. Never top up Agent.Space or spend on routes without credit. If treatment qualification
+   inputs change, rerun `plan/tools/qualify_treatments.sh`; then refresh the engine-owned
    profile projection with `node plan/tools/refresh_profile_projection.mjs .`. Commit the qualification and projection
    in their owning locations before the release. Never publish qualification inside the adopted channel.
 
