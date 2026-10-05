@@ -24,3 +24,7 @@ Decide ownership, transport, storage, freshness/revocation, and hash-binding for
 
 No `.env` edits, secret output, provider/API/network calls, episode-state mutation, gate re-pin, release/adoption, media transmission, or inference spend.
 
+
+## Later user-authorized implementation addendum (2026-10-05)
+
+The design-only restriction above was superseded by the user's later direct request to harden the engine and run EP001, followed by this exact authority approval: "W287 snapshot; 4-hour offline bound (Recommended)". The W386 Astra decision now supplies the complete implementation schematic at plan/orders/W386/W386.astra-report.md. Luna is authorized to implement only the Files allowlist and exact changes copied into plan/orders/W270/SCHEMATICS/W383.astra.md, via lane_build W383 codex. Run only its named Acceptance commands. No extra files, gate weakening, provider deletion, .env edits, provider calls, media transfer, or episode/release/adoption changes are authorized by this addendum. If W386's stated stop condition occurs, stop and report the exact missing owner/interface.

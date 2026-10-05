@@ -420,12 +420,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
 44. UPDATE (2026-10-05, director): Astra completed W386 using the user-approved W287 snapshot authority and four-hour offline bound. Each adoption advances a target-specific generation bound to the exact predecessor adoption bytes and candidate snapshot digest; adoption is serialized and atomic. A complete full-inventory snapshot replaces all prior qualification, with typed absent/invalid/stale/unqualified rows never retaining PASS. Positive rows expire from original observation; connected readers use the committed binding and disconnected channels fail closed by four hours. The exact thirteen-file schematic and five acceptance commands are in `plan/orders/W386/W386.astra-report.md`. No code, provider, gate, channel, canary, adoption, or release state changed.
 
+
+45. UPDATE (2026-10-05, director): The user-approved W287 authority is now transcribed into the strict W383 Luna schematic from W386: thirteen exact files, per-file changes, and five named acceptance commands. The exact quote "W287 snapshot; 4-hour offline bound (Recommended)" is recorded in W383-ORDER.md. This is the first implementation authorization for the W287 channel boundary; no code has changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Issue the exact W383 Luna build from W386's schematic, then repair every classified full-suite
-   failure at its root without removing coverage. Rerun the protected critical and all suites until clean; then
+   existing rehearsal state. Run the exact W383 Luna build, then repair every classified full-suite failure at its root without
+   removing coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
