@@ -120,7 +120,6 @@ Only after both ordered adoptions, retain the existing stage-journal, cursor, ru
 Acceptance:
 node --test build/tools/legacy/test_engine_release_train.mjs
 
-
 ## Sol follow-up: install first tagged artifacts before channel generation-zero adoption (2026-10-06)
 
 Director acceptance fails during the first channel adoption, before the generation-one sync: protected adoption cannot read the first release's evidence JSON from channelRoot. The fixture must establish the two authenticated release artifacts through the production channel sync path before adoption; do not fabricate/copy evidence or change adoption validation.
@@ -161,3 +160,19 @@ Director acceptance with the scoped Git long-path setting passes tag lookup, the
 ## Sol correction: model an actually tracked runtime entry (2026-10-06)
 
 Director acceptance reaches the bare-tree overlay after the prior fixture repairs but the runtimeStateUntracked assertion is false. Sol confirmed channel_sync reports index entries it untracks; the fixture had only ignored/untracked runtime files. Add one force-added and committed legacy runtime path, then assert it remains on disk with the local bytes and is absent from git ls-files after overlay. Keep channel_sync production logic and the counter assertion unchanged. Exact commands and location are in the final Sol section of plan/orders/W270/SCHEMATICS/W383.astra.md.
+
+## Astra correction: projection-bound release recognition in automatic repair (2026-10-06)
+
+The dual-digest release path exposed a production reader omitted from the original qualification-bound migration: `adoptedEngineRelease` still reads the legacy tree-only path. Astra's exact Luna amendment is recorded in the final `Astra correction: consume projection-bound releases for repair recognition` section of `plan/orders/W270/SCHEMATICS/W383.astra.md`.
+
+Files:
+build/tools/lib/automatic_repair.mjs
+build/tools/legacy/test_engine_release_train.mjs
+
+Apply only that exact amendment: use `readAdoptedProviderQualification({root})` as the authenticated selector; bind evidence lookup to the accepted engine-tree and projection digest; preserve all validation and fail-closed behavior; return the evidence's canonical `releaseFile`; add all ten positive/negative synthetic consumer cases with byte/ref restoration. No tree-only fallback, directory scan, current-eligibility inference, gate changes, or production qualification mutation.
+
+Acceptance:
+node --test build/tools/legacy/test_engine_release_train.mjs
+node --test build/tools/test_auto_repair_runner.mjs
+node --test build/tools/test_provider_qualification_release.mjs
+node --test build/tools/test_provider_qualification_lineage.mjs

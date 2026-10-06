@@ -625,6 +625,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     syntax/diff checks passed. The draft remains isolated in .worktrees/W389;
     nothing was merged; the Codex-subscription model call made no paid-provider or channel mutation.
 
+70. UPDATE (2026-10-06, director): W383's exact release-train test now runs
+    past the Windows long-ref transport when its repository-contained temp
+    root is the shorter top-level `.tmp`. It then exposes a production consumer
+    gap: `adoptedEngineRelease` still reads tree-only evidence while W383 emits
+    tree-plus-projection evidence. Astra's exact two-file repair and ten-case
+    fail-closed acceptance matrix are recorded in the W383 schematic/order.
+    No release, provider, gate, qualification lineage, or channel state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
