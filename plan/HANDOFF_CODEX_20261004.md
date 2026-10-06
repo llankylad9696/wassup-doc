@@ -843,7 +843,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Codex subagent in W383, with its original pinned base, exact Wikimedia
     preimage check, one-file scope, and three named acceptance commands. No
     production, channel, release, provider, or gate state changed.
-\n88. UPDATE (2026-10-06, director): Amended W390’s exact schematic/order after
+
+88. UPDATE (2026-10-06, director): Amended W390’s exact schematic/order after
     Windows Git reported a valid release tag as a zero ref under a long fixture
     path. Sol confirmed the source object was intact; the fix is local Git
     configuration and assertions in both temporary repositories only. Tag
@@ -856,3 +857,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     order are committed in isolated W383 as f90fadd. No Titanic channel or
     production state changed. Next: resume W383’s protected validation
     frontier.
+
+90. UPDATE (2026-10-06, director): All seven named W383 acceptance commands
+    pass in isolated W383. The release-train integration passed; the final
+    ship-release shell test passed after selecting installed Git Bash through
+    process-local PATH/BASH_ENV because Windows `bash` resolved to the denied
+    WSL launcher. No source change was needed for that environment issue. No
+    gate evidence, channel release, or production state changed. Next: run the
+    protected critical/all validation, required stress rounds, and create
+    current hash-bound evidence before the documented EP001 gate re-approval.
