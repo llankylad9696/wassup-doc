@@ -482,6 +482,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     generation-one predecessor; release alone does not advance adoption. Keep
     generation zero only for the explicit stale-candidate negative. This is now
     in the W383 schematic/order; no production behavior changes.
+54. UPDATE (2026-10-06, director): The native release-train test now passes all
+    successor, reuse, freeze, and additional engine-tree release checks, then
+    fails during the final channel adoption. `channel_sync` reports a successful
+    overlay, but `production_mode --adopt-release` cannot read the fourth
+    release's exact `build/releases/<tree>.<projection>.json` from the channel
+    root. The evidence/adoption check is correctly fail-closed. No gate or
+    evidence check was changed; Sol is tracing whether the fixture sequence or
+    the release-artifact overlay is responsible before any exact repair.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -546,5 +554,6 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
 
 
