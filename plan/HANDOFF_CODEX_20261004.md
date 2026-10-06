@@ -584,6 +584,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     site repair; the closed ledger schema remains unchanged. No channel state
     changed, and no release/adoption occurred.
 
+65. UPDATE (2026-10-06, director): The closed five-field lineage call-site
+    repair is now in the W383 Luna draft, and director acceptance advances past
+    malformed evidence. It exposes the next root blocker: the release-train
+    fixture copies a live provider catalog with seven registry IDs lacking the
+    required nested contract shape. Sol specified a fixture-only wikimedia
+    inventory repair with production validation unchanged. I stopped the lane
+    before an unapproved repair round; no channel state changed and no release
+    or adoption occurred.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
