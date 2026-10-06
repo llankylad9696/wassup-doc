@@ -1,23 +1,25 @@
 auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
-[0] node --test build/tools/test_provider_qualification_lineage.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1859.1492 
-[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3376.2616 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1349.3974ms)   'test failed' 
-[0] node --test build/tools/test_channel_projects.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 8340.8328 
-[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 329.5325 
-[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 693.0657 
-[0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 139.9562 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1385.0268ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1386.1201ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1474.1192ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1396.9841ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1411.1026ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1329.9842ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1435.8139ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1603.3008ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1520.5809ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1469.5809ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (1963.1893ms)   'test failed' 
+[0] node --test build/tools/test_provider_qualification_lineage.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2545.4123 
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3496.445 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (49807.6051ms)   'test failed' 
+[0] node --test build/tools/test_channel_projects.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 8536.1622 
+[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 365.7342 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 789.0218 
+[0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 157.228 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (48614.7054ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (53288.4129ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (50246.2478ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (49313.966ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (49688.5668ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (48686.8688ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (48999.458ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (49080.7069ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (52113.7297ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (50825.8141ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (49101.6966ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (48620.8131ms)   'test failed' 
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 219.8135 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (131 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
