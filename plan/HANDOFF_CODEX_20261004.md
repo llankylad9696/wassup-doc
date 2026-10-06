@@ -640,6 +640,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     route any new failure through Sol/Astra and another exact committed order.
     No episode, release, provider, or gate state changed.
 
+72. UPDATE (2026-10-06, director): The configured W383 acceptance run clears
+    the Windows path issue and the three focused suites pass, but the release
+    train fails at its original positive recognition assertion. Sol traced the
+    null to fixture omissions: no current-episode context or docs audit file,
+    and synthetic source hashes that do not bind to installed bytes. Astra
+    ruled that the canonical production reader is correct; the exact repair is
+    fixture-only and now records byte-bound source inputs, absent-receipt
+    census, episode context, and negative tests for missing context/changed
+    docs in the W383 order. Production consumer stays unchanged. No engine,
+    provider, release, gate, lineage, or channel state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
