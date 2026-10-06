@@ -426,6 +426,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 46. UPDATE (2026-10-06, director): W383 director acceptance exposed a Windows long-tag tree-read failure; the verified fix uses the peeled commit SHA for released sync reads while retaining annotated-tag provenance. Astra's bounded W388 decision then identified the remaining adoption blocker: the ignored qualification projection must be force-added beside qualification-bound release evidence in the same immutable tagged release commit, with raw-byte and digest equality checked before channel overlay. Only the validated minimal projection may cross; raw W287 receipts remain director-side. Exact Luna files, changes, and tests are in the updated W383 schematic/order, including ship script, tagged-evidence verification, release-train fixture, and shell test. W383 is still unmerged; the director test now reaches adoption and reports the missing projection artifact. No real release, channel adoption, provider call, or episode mutation occurred.
 
 47. UPDATE (2026-10-06, director): W388 tagged only the exact verified qualification projection with release evidence; director testing then found two follow-on blockers. First, on a same-engine successor, the newly exported projection replaces the prior tagged file and `engine_release.mjs` correctly refuses the dirty tree. Astra's bounded W389 decision permits only this one validated projection path as a release candidate while the Git index remains exactly HEAD and all other dirty paths remain refused; candidate bytes are frozen/rechecked, committed with evidence, verified, then tagged. Exact Luna scope/tests are in updated W383 schematic/order and W389 report. Second, `test_channel_projects.mjs` cannot satisfy its existing disk-budget floor on C: current free space is about 8.10 GB, below its 8.59 GB hard floor plus projected need; no gate/test policy was weakened. W383 remains unmerged. No real release, channel adoption, provider call, or episode mutation occurred.
+48. UPDATE (2026-10-06, director): W383 director acceptance exposed a test-fixture
+    context error at the same-engine successor adoption. The production guard is
+    correct: the fixture directly spawned protected adoption without a fresh
+    stage capability. Sol supplied a bounded one-file repair: mint a fresh
+    test-local token and run ID, bind the journal entry to the direct parent,
+    and preserve both forged-refusal and valid-adoption assertions. The exact
+    Luna change is recorded in the W383 schematic/order. `test_channel_projects.mjs`
+    remains blocked by its unchanged C: disk floor (six-point-one-five GB free;
+    required floor eight-point-five-nine GB plus projected need). No engine
+    code, gate, provider, release, adoption, or episode state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
