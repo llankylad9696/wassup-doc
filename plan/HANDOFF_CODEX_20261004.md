@@ -835,3 +835,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     remain P00 repair-required; no release or production action occurred.
     Next: carry only ca2bfee’s implementation into W383, run W390, then complete
     W383’s protected release-train validation before scratch canary/release work.
+
+87. UPDATE (2026-10-06, director): Cherry-picked only W391 implementation commit
+    9ecbb55 into isolated W383 as c6775c4 after verifying W383’s lane_build.sh
+    preimage exactly matched W391’s parent. W383 handoff commit 7dc8d4c records
+    the prerequisite. The W390 packet is now eligible for one local gpt-6-luna
+    Codex subagent in W383, with its original pinned base, exact Wikimedia
+    preimage check, one-file scope, and three named acceptance commands. No
+    production, channel, release, provider, or gate state changed.
