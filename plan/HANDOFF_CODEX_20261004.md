@@ -462,6 +462,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+52. UPDATE (2026-10-06, director): Native director acceptance confirms the
+    generation-one exact-byte reuse now passes. It then fails at the frozen
+    candidate mutation assertion after `src/core.mjs` changes the engine tree:
+    the fixture falls back to generation zero, which is correctly rejected
+    before the mutation hook; generation one also cannot satisfy the current
+    tree-hash binding. Sol specified an exact test-only repair: parameterize
+    fixture candidate generation/tree/predecessor, keep generation one for
+    same-tree reuse, provide a current-tree generation-two successor to the
+    existing freeze probe, and reserve generation zero for its explicit stale
+    negative. The W383 schematic/order now records this exact scope.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -526,3 +536,4 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
