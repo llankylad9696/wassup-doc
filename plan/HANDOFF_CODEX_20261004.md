@@ -532,6 +532,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     and replacement of the manual final context are now explicit in the Luna
     order and schematic. No production gate changed; W383 remains unmerged.
 
+60. UPDATE (2026-10-06, director): The generation-zero and generation-one
+    fixture ordering is implemented, but director acceptance stops at the
+    generation-zero adoption: its authenticated release JSON is absent from
+    the channel worktree. Sol's exact test-only repair is to run normal
+    channel_sync for the first tag before adoption and verify both tagged
+    artifacts byte-for-byte. Missing evidence remains fail-closed; no gate or
+    adoption check changes. The new one-file instruction is in the Luna
+    order/schematic.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.

@@ -119,3 +119,17 @@ Only after both ordered adoptions, retain the existing stage-journal, cursor, ru
 
 Acceptance:
 node --test build/tools/legacy/test_engine_release_train.mjs
+
+
+## Sol follow-up: install first tagged artifacts before channel generation-zero adoption (2026-10-06)
+
+Director acceptance fails during the first channel adoption, before the generation-one sync: protected adoption cannot read the first release's evidence JSON from channelRoot. The fixture must establish the two authenticated release artifacts through the production channel sync path before adoption; do not fabricate/copy evidence or change adoption validation.
+
+Files:
+build/tools/legacy/test_engine_release_train.mjs
+
+Exact change:
+After channel worktree customization, ownership assertions and registry registration, but before activating fixture delegation or calling `adoptReleaseWithStageContext(channelRoot)` for generation zero, invoke the existing `channel_sync.mjs` CLI with `--channel fixture --engine-root engineRoot --release first.tagName --json` using `spawnSync(process.execPath, ..., {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false})`. Require status zero. Resolve `first.tagName^{commit}` to its peeled commit SHA, then assert `path.join(channelRoot, first.releaseFile)` and `path.join(channelRoot, "build/audit/provider_qualification_release.json")` are regular files and their raw buffers exactly equal `git show <peeledCommit>:<path>`. Only after those checks activate the existing bounded fixture delegation and perform the generation-zero adoption. Keep all existing generation-zero/generation-one predecessor assertions and later sync/adoption sequence unchanged. If this normal first-tag sync fails, retain and report that failure as a channel_sync defect; do not bypass the gate or hand-write either artifact.
+
+Acceptance:
+node --test build/tools/legacy/test_engine_release_train.mjs
