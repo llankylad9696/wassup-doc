@@ -523,6 +523,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     sync and adopt the same-engine generation-one successor with another fresh
     context and predecessor assertion, then continue existing runtime-state and
     generation-two release checks. No adoption or gate logic changes.
+59. UPDATE (2026-10-06, director): W383 director acceptance confirms the raw
+    tagged-artifact overlay checks pass, then correctly refuses the final
+    channel generation-two adoption: the fixture begins on the generation-zero
+    release but omitted channel-local generation-zero and generation-one
+    adoptions. Sol's test-only lineage repair is already approved. The exact
+    insertion point, two fresh-context adoptions, predecessor/artifact checks,
+    and replacement of the manual final context are now explicit in the Luna
+    order and schematic. No production gate changed; W383 remains unmerged.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
