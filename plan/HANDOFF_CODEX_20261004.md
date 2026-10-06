@@ -793,3 +793,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     release/adoption. Next: required five stress rounds and authentic protected
     validation evidence, then inspect exact cleanup candidates before touching
     storage; no files were deleted. C: retained about 12.1 GiB free at scan.
+
+79. UPDATE (2026-10-06, director): W383 protected hardening stress completed all
+    five uncached rounds: 50 executions, 50 passed, zero failures, timeouts or
+    skipped-live checks. The stress suite emitted Windows `EPERM` warnings while
+    its own fixtures attempted to remove per-run directories under
+    `AppData\Local\Temp`; those external paths were left untouched. No engine,
+    routing, `.env`, gate, or episode state changed. Next: inventory repository
+    worktree and `.tmp` candidates and preserve active/valuable state; then use
+    the protected evidence helper only after all required validation is complete.
