@@ -898,3 +898,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     producers remain architecture-held: no guessed Luna order, copied S pass, or
     fabricated evidence. Final status remains NOT READY FOR EP001. No source,
     provider, job, channel, `.env`, or media state was changed.
+93. UPDATE (2026-10-07, director): Committed the complete intelligence package
+    and S baseline as `a91f082`. Created isolated candidate branch
+    `codex/ep001-readiness-candidate` at exact engine base
+    `8e59ec9088a1f56a5316ac1b0a16cd723dd0cd4d`; no engine files changed. Frozen
+    exact Luna work orders W392-W395: path-filtered W383 integration, packet
+    refresh lifecycle, already-P migration guards, and P12 grouped-chapter
+    caller correction. Current S/P synthesis confirms P04/P10/P11 behavior is
+    already carried; do not rewrite it. P06 semantic widening, P09 actual-audio
+    qualification, and full P12 artifact suppliers remain architecture/evidence
+    blockers. No tests/providers/channel/job/`.env` changes occurred. Next:
+    execute only W392-W395 in the isolated candidate, then resume the already
+    identified P06/P09/P12 design dependencies without broad rediscovery.
