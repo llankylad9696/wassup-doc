@@ -910,3 +910,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     blockers. No tests/providers/channel/job/`.env` changes occurred. Next:
     execute only W392-W395 in the isolated candidate, then resume the already
     identified P06/P09/P12 design dependencies without broad rediscovery.
+94. UPDATE (2026-10-07, director): W392 stopped safely on its first
+    path-filtered patch conflict against the pinned candidate base. Luna applied
+    no changes, ran no tests, and committed nothing; the isolated candidate is
+    clean at 8e59ec9088a1f56a5316ac1b0a16cd723dd0cd4d. The bounded conflict
+    map found W383's qualification snapshot/dual-digest semantics are absent,
+    while main contains older release, adoption, evidence, and direct W287
+    checks; these are not equivalent replacements. Astra is freezing a precise
+    rebase order, so no hunk is to be skipped or adapted by Luna. P09 source-only
+    evidence confirms loadEnv(root) resolves configured credentials in memory
+    without writing .env or logging values, and the existing audio-review task
+    sends audio bytes through the Gemini dispatcher. The user attests that the
+    nineteen Gemini keys are free tier with billing disabled; this is
+    user-attested, not provider-verified. No key files were read, provider call
+    or spend occurred, and no production qualification is established. Astra
+    froze P09 to reuse that loader/transport only under the attested sealed pool,
+    preserve authenticated route provenance, and distinguish locally verified
+    source hash from the actually transmitted audio-window hash. Separate
+    audio-only qualification remains required. EP001 remains NOT READY.
