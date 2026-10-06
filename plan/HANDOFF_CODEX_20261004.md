@@ -576,6 +576,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     instructions. The first lane is blocked; rerun the bounded lane. No
     production code or Titanic Works state changed.
 
+64. UPDATE (2026-10-06, director): Director-host acceptance passes the new
+    lineage and W287 qualification suites, then exposes a call-site shape bug
+    in the first protected adoption. `production_mode.mjs` spreads the full
+    release evidence into the lineage writer, whose persisted release evidence
+    deliberately accepts exactly five fields. Sol specified a one-file call-
+    site repair; the closed ledger schema remains unchanged. No channel state
+    changed, and no release/adoption occurred.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
