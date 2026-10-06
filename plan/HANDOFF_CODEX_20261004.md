@@ -820,3 +820,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     Files list, and named Acceptance tests; no code or provider calls occurred.
     Next: create the isolated W391 checkout, dispatch one Luna subagent with the
     exact order, then director-run acceptance and guards before integrating.
+
+86. UPDATE (2026-10-06, director): W391 one-shot tooling is implemented and
+    integrated on codex/astra as ca2bfee (isolated verified commit 9ecbb55).
+    Its local Git-fixture test passed 12/12, covering both preserved routes,
+    single dispatch, failed/unready reports, acceptance/guard/scope/no-change
+    stops, no FIX redispatch, and cherry-pick conflict abort with the verified
+    worktree commit retained. Dependency tests passed 11/11; all four global
+    guards, undefined-identifier scan (1083 files), Bash syntax, and diff checks
+    passed. The fixtures run under worktree .tmp with containment-checked
+    cleanup. W390’s isolated W383 order update is committed as d9978c7. The 50
+    engine paths changed since e9dcbf1 already have identical hashes in the
+    scratch checkout, so no copy was needed. Titanic channel and scratch status
+    remain P00 repair-required; no release or production action occurred.
+    Next: carry only ca2bfee’s implementation into W383, run W390, then complete
+    W383’s protected release-train validation before scratch canary/release work.
