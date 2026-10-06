@@ -780,3 +780,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     lineage remains uninitialized. Next: inspect storage before another broad
     suite, then run protected critical/all validation. No registry, policy,
     receipt, `.env`, provider-routing, CLI, or model-routing files changed.
+
+78. UPDATE (2026-10-06, director): Protected validation is clean on isolated W383
+    commit `d3312e3`: critical suite 40/40 and full suite 329/329, with zero
+    timeouts or skipped-live checks. The first full run had one environment-only
+    failure because the process lacked the already-installed OpenCV interpreter;
+    `test_still_motion.mjs` then passed directly with `STILL_FOCUS_PYTHON` scoped
+    to that process, and the complete suite passed on rerun with the same
+    process-scoped setting. No source, route, CLI/model interchangeability,
+    `.env`, gate, or episode state changed. Titanic Works lineage remains
+    uninitialized and `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED` still blocks
+    release/adoption. Next: required five stress rounds and authentic protected
+    validation evidence, then inspect exact cleanup candidates before touching
+    storage; no files were deleted. C: retained about 12.1 GiB free at scan.
