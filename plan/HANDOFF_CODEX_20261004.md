@@ -617,6 +617,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     to validate authority at lane_build, lane_retry and lane.sh boundaries.
     No provider call, paid route, or channel mutation was made for the diagnosis.
 
+69. UPDATE (2026-10-06, director): W389 received one supervised Luna dispatch
+    against the committed Astra schematic, with no automatic repair round and
+    Agent.Space disabled. Luna changed only the five allowed files but reported
+    the guard incomplete: failure-record persistence, lock/state handling, and
+    most required authority tests are missing. Luna acceptance hit spawn EPERM;
+    syntax/diff checks passed. The draft remains isolated in .worktrees/W389;
+    nothing was merged and no provider call or channel mutation occurred.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
