@@ -608,6 +608,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     is to force-add one legacy runtime fixture before sync and assert the bytes
     remain while the index entry is removed. Production logic stays unchanged.
 
+68. UPDATE (2026-10-06, director): I crossed the role boundary by asking a
+    Luna audit agent to diagnose a fixture failure. That agent did not edit
+    files; the later one-line draft change was within the committed test-only
+    order and Sol independently confirmed it. The unsafe path is still real:
+    lane_build automatically creates failure-driven FIX rounds. Astra designed
+    W389 to require committed exact architect review before repair dispatch and
+    to validate authority at lane_build, lane_retry and lane.sh boundaries.
+    No provider call, paid route, or channel mutation was made for the diagnosis.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
