@@ -499,6 +499,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     is now in the W383 schematic/order: restore and verify release artifact bytes
     against tagged blobs, and assert both files in the final channel match the
     peeled release commit byte-for-byte. No adoption check is relaxed.
+56. UPDATE (2026-10-06, director): The preserved fixture confirms the tagged
+    artifacts are present. Its `core.autocrlf=true` converts unspecified JSON
+    artifact paths from LF to CRLF on checkout, and the new pre/post hash checks
+    also compared the imported Git result object instead of its `.stdout`. Sol's
+    exact correction separates release-artifact checkout, disables autocrlf for
+    only that pathspec, compares hash output correctly, and keeps raw postchecks.
+    The fixture will explicitly cover autocrlf and assert both tagged files' raw
+    bytes after sync. No gate, global Git setting or `.gitattributes` change.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -563,6 +571,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
 
 
 
