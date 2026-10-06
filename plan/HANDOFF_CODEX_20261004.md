@@ -623,7 +623,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     the guard incomplete: failure-record persistence, lock/state handling, and
     most required authority tests are missing. Luna acceptance hit spawn EPERM;
     syntax/diff checks passed. The draft remains isolated in .worktrees/W389;
-    nothing was merged and no provider call or channel mutation occurred.
+    nothing was merged; the Codex-subscription model call made no paid-provider or channel mutation.
 
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
