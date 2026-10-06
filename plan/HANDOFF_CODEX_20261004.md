@@ -764,9 +764,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
 
-
-
-
-
-
-
+77. UPDATE (2026-10-06, director): Isolated W383 commit `d3312e3` fixes two
+    root causes found while validating complete provider qualification. The
+    exporter and inventory now retain providers with unavailable contract
+    wrappers as exact `unqualified` negative rows, so the complete registry is
+    preserved without promoting any route. Inventory contract bindings now use
+    the same canonical content hash as runtime eligibility; the previous
+    insertion-order hash caused all seven evidenced free routes to fail closed.
+    The W358 test now uses an authenticated, disposable adopted-channel fixture
+    with exact source inputs and a local four-hour clock. Focused checks passed:
+    provider qualification release 10/10, W358 3/3, lineage 7/7, committed
+    provider census PASS, and affected-test pool PASS. W358/lineage emitted
+    expected missing-lineage Git diagnostics in their fail-closed cases.
+    The W383 candidate is not released or adopted, and Titanic Works production
+    lineage remains uninitialized. Next: inspect storage before another broad
+    suite, then run protected critical/all validation. No registry, policy,
+    receipt, `.env`, provider-routing, CLI, or model-routing files changed.
