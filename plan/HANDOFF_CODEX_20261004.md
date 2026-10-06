@@ -550,10 +550,24 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     exact generation/target/projection checks retained and no raw-digest fallback
     or copied adoption records. W383 remains unmerged; no real release/adoption.
 
+62. UPDATE (2026-10-06, director): Astra completed the durable qualification-
+    lineage correction. Canonical accepted identity removes checkout-local
+    timestamps from predecessor comparison; an append-only channel ledger and
+    Git-ref anchor preserve authenticated history, while export authenticates
+    its predecessor from the canonical target root. Missing history is never
+    generation zero. Read-only inspection of the actual Titanic Works channel
+    found only a legacy runtime adoption cache, with no qualification projection,
+    lineage ledger/ref, or tracked adoption history; old release tags are
+    single-digest. That is insufficient proof for migration. W383 may implement
+    fail-closed lineage and synthetic fixtures, but Titanic Works production
+    export/adoption must stop with `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`
+    pending a separate bounded migration proof and explicit user authorization.
+    No channel state, engine code, provider, or episode state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
-2. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
+2. Finish W383 from the authoritative lineage correction and exact Luna schematic. Run all seven named acceptance commands; keep Titanic Works production lineage uninitialized and stop its release path on `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`. A named-release migration needs authenticated proof design and explicit user approval; the existing mutable four-field cache is not proof. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
    existing rehearsal state. Run the exact W383 Luna build, then repair every classified full-suite failure at its root without
    removing coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and

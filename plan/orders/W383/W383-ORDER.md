@@ -133,3 +133,11 @@ After channel worktree customization, ownership assertions and registry registra
 
 Acceptance:
 node --test build/tools/legacy/test_engine_release_train.mjs
+
+## Astra lineage correction (2026-10-06)
+
+User authority quote remains exactly: "W287 snapshot; 4-hour offline bound (Recommended)". That approves qualification authority and freshness; it does not prove Titanic Works has no prior adoption. The complete correction and exact file-level changes are in `plan/orders/W383/W383.lineage-decision.md`; it supersedes every earlier raw-adoption-digest, arbitrary `--predecessor`, implicit generation-zero, and legacy-bootstrap instruction in this order.
+
+Use the `Files:` and `Acceptance:` blocks in `plan/orders/W270/SCHEMATICS/W383.astra.md` as the only Luna allowlist and acceptance set. This correction adds `build/tools/test_provider_qualification_lineage.mjs`; run all seven named acceptance commands, including that test. The ledger/ref mechanics must fail closed on missing, altered, truncated, stale, or inconsistent history; never infer genesis from a missing runtime cache. Synthetic tests may create their own authenticated fixture root, but must not seed or alter Titanic Works production history.
+
+Titanic Works audit result: actual channel worktree `../channels/titanic-works` is clean on `channel/titanic-works` at `2b74af641336e1b2efd77e587149e9a5d094497a`. It contains a legacy four-field runtime adoption cache (`engineTreeHash`, `sourceCommit`, `episode`, `adoptedAt`), but no qualification projection, lineage ledger, or qualification-lineage Git ref. Git history contains no tracked adoption record; only mutable runtime cache and prior single-digest release tags are present. This does not authenticate accepted qualification history. Do not bootstrap, seed, or adopt Titanic Works under W383. Missing lineage must stop with `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`; any named-release migration requires a separate bounded proof design and explicit user authorization.
