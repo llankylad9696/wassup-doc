@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Unattended build of one W270 order from its W307 schematic:
-#   rebase any existing draft onto current main -> Luna implements -> director-side acceptance + global guards ->
+#   Luna implements once -> director-side acceptance + global guards ->
 #   pass: commit in the worktree and cherry-pick to main (plan/orders/<ID>/<ID>.MERGED)
-#   fail: Luna fix order with the failing output (up to 2 fix rounds) -> else <ID>.BLOCKED.
+#   fail: retain verify0 evidence and stop with <ID>.BLOCKED.
 # Usage: plan/tools/lane_build.sh <WNNN> <codex|agent-space>
 set -u
 # Run from a private snapshot so editing this file while it runs cannot corrupt it (bash reads incrementally).
@@ -23,20 +23,10 @@ acceptance="$(awk '/^Acceptance:/{on=1;next} on&&/^node /{print} on&&!/^node /&&
 [ -n "$acceptance" ] || { echo "schematic $schem has no Acceptance: commands" > "$d/$id.BLOCKED"; exit 2; }
 guards="build/tools/test_architecture_regressions.mjs build/tools/test_execution_blueprint.mjs build/tools/test_rule_registry.mjs build/tools/test_production_model_routes.mjs"
 
-# 1. Refresh the worktree onto current main, carrying any earlier draft.
-head="$(git rev-parse HEAD)"
-if [ -d "$wt" ]; then
-  git -C "$wt" add -A >/dev/null 2>&1
-  git -C "$wt" diff --cached --binary > "$d/$id.draft.patch"
-  git -C "$wt" reset -q --hard >/dev/null 2>&1; git -C "$wt" clean -fdq >/dev/null 2>&1
-  git -C "$wt" checkout -q --detach "$head"
-  [ -s "$d/$id.draft.patch" ] && { git -C "$wt" apply --3way "$root/$d/$id.draft.patch" >/dev/null 2>&1 || git -C "$wt" apply --reject "$root/$d/$id.draft.patch" >/dev/null 2>&1; }
-fi
-
 run_luna() { # $1 = order file
   rm -f "$report"
   case "$route" in agent-space) export LANE_ROUTE=agent-space ;; *) export LANE_ROUTE= ;; esac
-  plan/tools/lane_retry.sh "$1" "$report" "$d/$id.log" "${LANE_BUILD_MODEL:-gpt-6-luna}" 1 >/dev/null 2>&1
+  plan/tools/lane.sh "$1" "$report" "$d/$id.log" "${LANE_BUILD_MODEL:-gpt-6-luna}" 1 >/dev/null 2>&1
 }
 write_order() { # $1 = order path, $2 = extra text file (may be empty)
   {
@@ -66,10 +56,24 @@ write_order() { # $1 = order path, $2 = extra text file (may be empty)
 
 order="$d/$id-BUILD.md"; write_order "$order" ""
 git add "$order" >/dev/null 2>&1; git commit -qm "plan: $id build order from W307 schematic" -- "$order" >/dev/null 2>&1
-for round in 0 1 2; do
-  run_luna "$order"
-  # 2. Director-side verification outside the sandbox.
-  res="$d/$id.verify$round.txt"; : > "$res"; fail=0
+res="$d/$id.verify0.txt"; : > "$res"
+if run_luna "$order"; then dispatch_rc=0; else dispatch_rc=$?; fi
+report_ready=0
+if [ -s "$report" ]; then
+  report_final="$(tail -n 1 "$report")"
+  [ "$report_final" = "$id-READY-TO-SHIP: yes" ] && report_ready=1
+else
+  report_final="(report absent)"
+fi
+printf '[DISPATCH] exit=%s report-final=%s\n' "$dispatch_rc" "$report_final" >> "$res"
+if [ "$dispatch_rc" -ne 0 ] || [ ! -s "$report" ] || [ "$report_ready" -ne 1 ]; then
+  cp "$res" "$d/$id.BLOCKED"
+  echo "$id BLOCKED (dispatch failed or report was not ready)"
+  exit 1
+fi
+
+# Director-side verification runs exactly once, after the single ready dispatch.
+fail=0
   (cd "$wt" && node "$root/plan/tools/auto_tier_targets.mjs" "$PWD") >> "$res" 2>&1
   # Copy complete dependencies into a real worktree directory; never link or delete them.
   if ! node "$root/plan/tools/prepare_lane_dependencies.mjs" "$root" "$root/$wt" >> "$res" 2>&1; then
@@ -92,7 +96,7 @@ for round in 0 1 2; do
     [ $ok -eq 1 ] || { echo "[SCOPE] $changed is not on the schematic Files: allowlist; revert it" >> "$res"; fail=1; }
   done < <(git -C "$wt" diff --cached --name-only)
   if [ $fail -eq 0 ] && git -C "$wt" diff --cached --quiet; then fail=1; echo "[NOCHANGE] lane made no changes" >> "$res"; fi
-  if [ $fail -eq 0 ]; then
+if [ $fail -eq 0 ]; then
     git -C "$wt" commit -qm "$id: Luna implementation of the W307 schematic (director-verified)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
@@ -109,18 +113,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
       git commit -qm "plan: $id merged" -- "$d/$id.MERGED" >/dev/null 2>&1
       rmdir "$root/.tmp/merge.lock"; echo "$id MERGED $(cat "$d/$id.MERGED")"; exit 0
     fi
-    git cherry-pick --abort >/dev/null 2>&1; rmdir "$root/.tmp/merge.lock"
-    # Parallel lanes in one family edit the same files. Rebase this lane onto current main with a 3-way apply (conflict
-    # markers stay in the files) and let the next Luna round resolve them by keeping both sides' intent.
-    git -C "$wt" diff --binary "$sha~1" "$sha" > "$d/$id.rebase.patch"
-    git -C "$wt" reset -q --hard "$(git rev-parse HEAD)" >/dev/null 2>&1; git -C "$wt" clean -fdq >/dev/null 2>&1
-    git -C "$wt" apply --3way --binary "$root/$d/$id.rebase.patch" >/dev/null 2>&1
-    git -C "$wt" reset -q >/dev/null 2>&1
-    echo "[CONFLICT] merging onto main conflicted with lanes merged meanwhile. This worktree now holds your change rebased onto current main; files with <<<<<<< / >>>>>>> markers must be resolved by keeping BOTH sides' behaviour (main's merged work and yours). Then rerun the acceptance tests." >> "$res"
-    fail=1
+    git cherry-pick --abort >/dev/null 2>&1
+    rmdir "$root/.tmp/merge.lock"
+    echo "[CONFLICT] root cherry-pick conflicted and was aborted; verified worktree commit $sha is retained. A fresh Astra/Sol-authored exact order is required for repair." >> "$res"
+    cp "$res" "$d/$id.BLOCKED"
+    echo "$id BLOCKED (verified change conflicts with root)"
+    exit 1
   fi
-  [ $round -eq 2 ] && break
-  order="$d/$id-FIX$((round+1)).md"; write_order "$order" "$res"
-  git add "$order" "$res" >/dev/null 2>&1; git commit -qm "plan: $id fix round $((round+1))" -- "$order" "$res" >/dev/null 2>&1
-done
 cp "$res" "$d/$id.BLOCKED"; echo "$id BLOCKED (verification failed)"; exit 1
