@@ -928,3 +928,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     preserve authenticated route provenance, and distinguish locally verified
     source hash from the actually transmitted audio-window hash. Separate
     audio-only qualification remains required. EP001 remains NOT READY.
+95. UPDATE (2026-10-07, director): Astra froze revised W392 and new W396
+    orders. W392's first text patch stopped with no candidate changes; a
+    read-only comparison then proved all twenty-four allowed candidate blobs
+    exactly match W383 step one's parent. The revised order uses sequential
+    binary-safe Git-blob materialization with mandatory preimage/postimage
+    checks and all six source/parent identities; there is no discretionary
+    conflict resolution. W396 freezes the P09 audio-only Gemini protocol using
+    the existing in-memory environment loader and shared task transport, the
+    user-attested nineteen-key billing-disabled pool, sealed-pool/zero-paid
+    dispatch checks, authenticated route evidence, distinct observer/reviewer
+    executions, source/window hash distinction, production V2 gate binding, and
+    exact named acceptance. It does not authorize live calls during build/tests;
+    live audio qualification remains a later bounded step. Orders are saved at
+    plan/orders/W392/W392.astra.md and plan/orders/W396/W396.astra.md. No engine
+    edits, test runs, provider calls, or production changes occurred. EP001
+    remains NOT READY.
