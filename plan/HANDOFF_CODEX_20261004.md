@@ -866,3 +866,35 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     gate evidence, channel release, or production state changed. Next: run the
     protected critical/all validation, required stress rounds, and create
     current hash-bound evidence before the documented EP001 gate re-approval.
+91. UPDATE (2026-10-06, director): Completed the Luna read-only full-system and
+    S-lane baseline sweeps with independent Sol/Astra review. The structured
+    package and exact independent-fix orders are in
+    `plan/orders/EP001-READINESS-SWEEP/intelligence.md`; it distinguishes S
+    fixture qualification and limited EP002 resume evidence from live EP001
+    stage proof, and maps proven helpers/old fixes against current P gaps.
+    Confirmed blockers: W383 remains unadopted and historical validation is
+    stale; Titanic's effective control packet is stale against channel HEAD; the
+    P00 job remains repair-required with an unknown original exit; already-P
+    migration lacks a plan/apply guard; P09 has no authenticated audio-only
+    production route; and the configured P12 Gemini qualification artifact is
+    absent. Astra froze exact independent orders for isolated W383 integration,
+    packet timing, and migration safety. P09 is not delegated to Luna until an
+    environment-file-free in-memory credential supplier and attributable
+    zero-paid eligibility are established. No tests, providers, keys, episode
+    state, or source code were touched. EP001 is NOT READY. Next: have Sol/Astra
+    fold the S baseline into the final roadmap, then implement independent fixes
+    in an isolated candidate while resolving the narrow P09 evidence blocker.
+92. UPDATE (2026-10-07, director): Sol/Astra reconciled the S-lane baseline
+    against current P source. W365's old P04/P10/P11 gaps are not current fixes:
+    current P04 already filters/routes/fans out with cooldowns; P09 binds P06
+    candidates/source/rights; P10 maps candidates to assets; P11 has shared GPU
+    rendering, fingerprint reuse, measured mix and audits. Do not rewrite these.
+    Confirmed carry-forward gaps: P06 has only a checkpoint shell, no production
+    semantic-widening/authenticated-decision route; P12 has no current production
+    package producers and neither channel nor scratch contains current delivery
+    artifacts. P12 also has a two-file packaging caller defect; Astra froze D1
+    exact acceptance. Orders A-C (W383 integration, packet lifecycle, migration
+    guard) and D1 may proceed in an isolated candidate. P06/P09/full P12
+    producers remain architecture-held: no guessed Luna order, copied S pass, or
+    fabricated evidence. Final status remains NOT READY FOR EP001. No source,
+    provider, job, channel, `.env`, or media state was changed.
