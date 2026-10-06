@@ -515,6 +515,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     blob OIDs. Normal engine-owned checkout remains unchanged. The fixture will
     assert exact tagged bytes after bare-tree and final sync. This remains a
     fail-closed two-file repair; no policy, gate, or adoption check changes.
+58. UPDATE (2026-10-06, director): The raw tagged-artifact sync checks now pass.
+    The channel fixture then correctly refuses its first adoption attempt because
+    it starts from the generation-zero release and skips that target's generation
+    zero adoption before receiving generation two. Sol specified the exact
+    fixture lineage: adopt `first` as generation zero with a fresh stage context,
+    sync and adopt the same-engine generation-one successor with another fresh
+    context and predecessor assertion, then continue existing runtime-state and
+    generation-two release checks. No adoption or gate logic changes.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -579,6 +587,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
 
 
 
