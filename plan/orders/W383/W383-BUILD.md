@@ -123,3 +123,20 @@ The command-scoped checkout still does not guarantee raw bytes because Git may a
 ## Sol decision: channel fixture must adopt generations zero and one in order
 
 The final channel generation-two adoption is refused correctly: that channel starts from `first.tagName` (generation zero) but skips its own baseline adoption. Exact one-file fixture change: after channel customization/registration, adopt `first` using the existing delegated fixture authority and fresh-stage-context helper; assert exact generation-zero digest. Sync and adopt `sameEngineSuccessor.tagName` next using normal channel_sync and a separate fresh stage context; assert exact tagged artifact bytes, generation one and predecessor linkage to the channel gen-zero adoption. Commit fixture state if needed. Only then create the existing channel runtime/journal/cursor collision data and proceed with untagged, second bare-tree, third/fourth sync and final gen-two adoption checks unchanged. Keep per-call fresh stage capabilities and all release/adoption gates.
+
+## Sol implementation clarification: exact channel adoption sequence (2026-10-06)
+
+The current Luna draft still creates the channel worktree from `first.tagName` and performs only a final generation-two adoption. Director acceptance therefore correctly fails with `first qualification adoption must be generation zero`. This clarifies Sol's already-approved one-file fixture repair; it adds no production design.
+
+Files:
+build/tools/legacy/test_engine_release_train.mjs
+
+Exact change:
+Retain channel worktree creation from `first.tagName`, channel customization, ownership assertions, and registry write. Immediately after registry write and before writing `build/stage_journal.json`, `build/episode_cursor.json`, or runtime collision fixtures, move the existing `activateBuildDelegation({... capabilities: ["protected-gate-repin"]})` call from the final-adoption block to this point. Call `adoptReleaseWithStageContext(channelRoot)` to adopt the current generation-zero release. Assert status zero, parse `build/runtime/engine_release_adoption.json`, and assert `highestAcceptedQualificationGeneration === 0` plus projection digest exactly equal to `first.evidence.qualificationBinding.projectionDigest`.
+
+Next, invoke the existing `channel_sync.mjs` fixture command for `sameEngineSuccessor.tagName` with arguments `--channel fixture --engine-root engineRoot --release sameEngineSuccessor.tagName --json`, using `spawnSync(process.execPath, ..., {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false})`. Require status zero. Resolve the annotated tag to its peeled commit SHA and compare channel files `sameEngineSuccessor.releaseFile` and `build/audit/provider_qualification_release.json` byte-for-byte with the corresponding peeled-commit blobs. Call `adoptReleaseWithStageContext(channelRoot)` again for a fresh token/run ID. Assert status zero, generation one, exact successor projection digest, and predecessor generation/digest/adoption identity linked to the just-recorded channel generation-zero adoption. Never write adoption JSON directly. If these adoptions modify tracked channel state, commit only channel fixture state through the existing `commit(channelRoot, ...)` helper before later dirty-tree checks.
+
+Only after both ordered adoptions, retain the existing stage-journal, cursor, runtime-collision, untagged-engine, bare-tree, third/fourth-release, artifact-byte and final generation-two adoption checks in their current order. In the final-adoption block remove the hand-written `w66-fixture` journal entry, manual token, duplicate late `activateBuildDelegation` call and direct `production_mode.mjs` spawn. Replace them with `const gateAdoption = adoptReleaseWithStageContext(channelRoot);`; preserve all current success, protected re-pin, suite-count, delegated-approval and adopted-release assertions. No production code, release/adoption policy, gates or other files change.
+
+Acceptance:
+node --test build/tools/legacy/test_engine_release_train.mjs
