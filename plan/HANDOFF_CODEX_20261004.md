@@ -454,6 +454,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     production gate behavior changed; W383 remains unmerged pending this exact
     assertion repair and full acceptance.
 
+51. UPDATE (2026-10-06, director): W383 now passes the same-engine successor
+    adoption and fails at the later reuse check because its fixture helper
+    rewrites the qualification input as generation zero after generation one
+    was adopted. Production correctly rejects that stale generation. Sol's
+    exact one-file fixture repair is recorded in the W383 schematic/order:
+    reuse the exact already-adopted generation-one bytes and digest for the
+    reuse assertion, while preserving generation zero for its stale-candidate
+    rejection test. No production gate or release logic changes.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -509,3 +517,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - `tsc --checkJs` contract typing.
 - Qualification evidence auto-refreshed by tooling.
 - Port proven S-system behaviour before replacing any stage.
+
+51. UPDATE (2026-10-06, director): W383 now passes the same-engine successor
+    adoption and fails at the later reuse check because its fixture helper
+    rewrites the qualification input as generation zero after generation one
+    was adopted. Production correctly rejects that stale generation. Sol's
+    exact one-file fixture repair is recorded in the W383 schematic/order:
+    reuse the exact already-adopted generation-one bytes and digest for the
+    reuse assertion, while preserving generation zero for its stale-candidate
+    rejection test. No production gate or release logic changes.
