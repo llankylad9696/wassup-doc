@@ -423,6 +423,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 
 45. UPDATE (2026-10-05, director): The user-approved W287 authority is now transcribed into the strict W383 Luna schematic from W386: thirteen exact files, per-file changes, and five named acceptance commands. The exact quote "W287 snapshot; 4-hour offline bound (Recommended)" is recorded in W383-ORDER.md. This is the first implementation authorization for the W287 channel boundary; no code has changed.
 
+46. UPDATE (2026-10-06, director): W383 director acceptance exposed a Windows long-tag tree-read failure; the verified fix uses the peeled commit SHA for released sync reads while retaining annotated-tag provenance. Astra's bounded W388 decision then identified the remaining adoption blocker: the ignored qualification projection must be force-added beside qualification-bound release evidence in the same immutable tagged release commit, with raw-byte and digest equality checked before channel overlay. Only the validated minimal projection may cross; raw W287 receipts remain director-side. Exact Luna files, changes, and tests are in the updated W383 schematic/order, including ship script, tagged-evidence verification, release-train fixture, and shell test. W383 is still unmerged; the director test now reaches adoption and reports the missing projection artifact. No real release, channel adoption, provider call, or episode mutation occurred.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
