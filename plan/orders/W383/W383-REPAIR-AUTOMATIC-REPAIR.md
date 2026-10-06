@@ -5,13 +5,15 @@ Design: plan/orders/W270/SCHEMATICS/W383.astra.md
 max_output_tokens: 4500
 final_response_reserve_tokens: 1600
 
-Implement only the final three sections titled `Astra correction: consume projection-bound releases for repair recognition (2026-10-06)`, `Astra fixture correction: satisfy authenticated reader preconditions (2026-10-06)`, and `Astra fixture correction: preserve qualification input bytes in isolated repositories (2026-10-06)` in the design file. This is an exact implementation order, not a diagnosis task. Do not infer additional fixes, alter design decisions, widen scope, run any FIX/repair round, or change any other file. Use the existing W383 draft in this worktree as-is.
+Implement only the final four sections titled `Astra correction: consume projection-bound releases for repair recognition (2026-10-06)`, `Astra fixture correction: satisfy authenticated reader preconditions (2026-10-06)`, `Astra fixture correction: preserve qualification input bytes in isolated repositories (2026-10-06)`, and `Astra correction: compare qualification target by exact fields, not JSON key order (2026-10-06)` in the design file. This is an exact implementation order, not a diagnosis task. Do not infer additional fixes, alter design decisions, widen scope, run any FIX/repair round, or change any other file. Use the existing W383 draft in this worktree as-is.
 
 Files:
 build/tools/lib/automatic_repair.mjs
 build/tools/legacy/test_engine_release_train.mjs
+build/tools/lib/provider_qualification_release.mjs
+build/tools/test_provider_qualification_release.mjs
 
-Exact changes: follow every bullet in both Astra sections and the ten ordered projection-bound cases specified below. The production helper must select release evidence through `readAdoptedProviderQualification({root})`, bind it to the computed tree and accepted projection digest, preserve all current release/protected/ancestry checks, return `evidence.releaseFile`, and retain fail-closed null behavior. No tree-only fallback, directory scan, mutable adoption-JSON trust, qualification renewal, provider eligibility change, gate change, or production/channel mutation. The test corrects only its synthetic qualification inputs/current-episode context, retains the existing positive assertion, and adds the two reader-precondition negatives plus all ten projection-bound cases with per-mutation byte/ref restoration; no test mutations may be committed.
+Exact changes: follow every bullet in all four Astra sections and the ten ordered projection-bound cases specified below. The production helper must select release evidence through `readAdoptedProviderQualification({root})`, bind it to the computed tree and accepted projection digest, preserve all current release/protected/ancestry checks, return `evidence.releaseFile`, and retain fail-closed null behavior. No tree-only fallback, directory scan, mutable adoption-JSON trust, qualification renewal, provider eligibility change, gate change, or production/channel mutation. The test corrects only its synthetic qualification inputs/current-episode context, retains the existing positive assertion, and adds the two reader-precondition negatives plus all ten projection-bound cases with per-mutation byte/ref restoration; no test mutations may be committed.
 
 Before the test assertions, make these exact fixture corrections in the same allowed test file:
 
@@ -20,10 +22,27 @@ Before the test assertions, make these exact fixture corrections in the same all
 3. In channel setup, after channel initialization/customization and before the first `adoptedEngineRelease(channelRoot)` assertion, use the existing helper to write `build/production_mode.json` as `JSON.stringify({episode: fixtureEpisode}, null, 2) + "\n"`. Keep it untracked; it exists only to provide the canonical reader's current-episode context.
 4. Immediately after the existing positive recognition assertion, before the ten-case matrix, add two tests. First save raw production-mode bytes, remove only that file, assert strict null, restore exact bytes in `finally`, then call `assertRecognized()`. Next save raw docs-audit bytes, append one ASCII space, assert strict null, restore exact bytes in `finally`, then call `assertRecognized()`.
 
-Keep the production consumer and canonical reader unchanged; this fixture setup and these two negative cases are in addition to all ten ordered matrix cases below.
+Keep the repair consumer unchanged. Apart from the exact target comparison in steps 7–8 below, keep the canonical qualification reader unchanged; the fixture setup and two reader-precondition negatives are in addition to all ten ordered matrix cases below.
 
 5. Preserve exact raw qualification-input bytes in the two isolated synthetic repositories without changing tracked/global attributes. Define `qualificationInputPaths` as the exact four paths listed in the final Astra section. Add `preserveQualificationFixtureBytes(root)` that resolves `path.resolve(root, git(root, "rev-parse", "--git-path", "info/attributes"))`, creates its parent, preserves existing bytes with a separating LF when needed, and appends the exact four `/build/config/... -text` lines from that section. Call it in `seedEngineRepo` immediately after `git init` plus local Git config and before the first add/commit. Call it in channel setup immediately after independent channel `git init` plus local Git config and before checkout of `first.tagName`. Retain `core.autocrlf=true` for both repositories.
 6. Immediately after first channel checkout, resolve `first.tagName^{commit}` and assert raw bytes for all four paths equal `gitBytes(engineRoot, "show", `${firstCommit}:${relative}`)`. Repeat after final sync using `fourthCommit`; also assert the installed projection's registry/contracts/docs/policy hashes equal `digest()` of the channel's corresponding raw buffers. Assert both repositories' `git config --get core.autocrlf` stays `true`. Keep every existing test and authority check.
+
+7. In `build/tools/lib/provider_qualification_release.mjs`, in `validateProviderQualificationSnapshot`, replace only the current target comparison with:
+   ```js
+   if (
+     target &&
+     (
+       !exactKeys(snapshot.target, ["slug", "episodeId"]) ||
+       !exactKeys(target, ["slug", "episodeId"]) ||
+       snapshot.target.slug !== target.slug ||
+       snapshot.target.episodeId !== target.episodeId
+     )
+   ) errors.push("snapshot target does not match channel");
+   ```
+   Preserve preceding snapshot shape, target type, episode-format and canonical-slug validation. Do not normalize/coerce values, ignore extra fields, or alter projection bytes/digests.
+8. In `build/tools/test_provider_qualification_release.mjs`, immediately after the existing complete-negative-inventory positive test, add `snapshot target identity ignores key order and rejects differing values or fields`. Use `base()`, `target` and `fixture`. Assert `{episodeId: fixture, slug: target.slug}` has reversed key order and validates when passed as expected target; assigning it to a fresh snapshot must also validate against `target`. For both expected-target and snapshot-target cases, each as a fresh fixture, assert validation fails and includes `snapshot target does not match channel` for changed slug `other-synthetic-channel`, changed episode `EP901`, extra `unexpected` key, and missing `episodeId`. Do not mutate shared fixtures or change existing assertions.
+
+The existing release-train positive consumer assertion is end-to-end coverage through canonical lineage parsing. No target mismatch may be accepted by field comparison; do not change any gate, qualification, provider, release, lineage, or channel state.
 
 Implementation details for the ten new fixture cases:
 

@@ -667,6 +667,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     CLI source changes are needed; engine code remains interoperable across
     Codex and Claude.
 
+75. UPDATE (2026-10-06, director): With exact source bytes now preserved and
+    verified, the direct reader probe reaches its target check and fails only
+    because projection and canonical lineage objects serialize the same target
+    fields in different key order. Astra ordered a semantics-preserving exact
+    `{slug, episodeId}` comparison and unit coverage for reversed keys plus
+    changed/missing/extra fields. Projection bytes, hashes and fail-closed
+    authority remain unchanged; no provider or channel state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
