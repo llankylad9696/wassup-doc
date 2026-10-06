@@ -633,12 +633,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     fail-closed acceptance matrix are recorded in the W383 schematic/order.
     No release, provider, gate, qualification lineage, or channel state changed.
 
+71. UPDATE (2026-10-06, director): The projection-bound repair has its own
+    exact two-file Luna order, `plan/orders/W383/W383-REPAIR-AUTOMATIC-REPAIR.md`.
+    Use one supervised `lane.sh` dispatch, then run all four named acceptance
+    commands in the director environment. Do not invoke automatic FIX rounds;
+    route any new failure through Sol/Astra and another exact committed order.
+    No episode, release, provider, or gate state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. Finish W383 from the authoritative lineage correction and exact Luna schematic. Restart the bounded Luna build with isolated synthetic channel history; run all seven named acceptance commands. Keep Titanic Works production lineage uninitialized and stop its release path on `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`. A named-release migration needs authenticated proof design and explicit user approval; the existing mutable four-field cache is not proof. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Run the exact W383 Luna build, then repair every classified full-suite failure at its root without
-   removing coverage. Rerun the protected critical and all suites until clean; then
+   existing rehearsal state. Dispatch `W383-REPAIR-AUTOMATIC-REPAIR.md` once via `plan/tools/lane.sh`, then run its four
+   exact acceptance commands in the director environment. Route any new failure through Sol/Astra before another Luna
+   dispatch; do not use automatic FIX rounds. Then repair every classified full-suite failure at its root without removing
+   coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
    EP001 delegated `--reapprove-gates` command;
