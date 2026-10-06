@@ -507,6 +507,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     only that pathspec, compares hash output correctly, and keeps raw postchecks.
     The fixture will explicitly cover autocrlf and assert both tagged files' raw
     bytes after sync. No gate, global Git setting or `.gitattributes` change.
+57. UPDATE (2026-10-06, director): Command-scoped `core.autocrlf=false`
+    checkout still does not guarantee raw bytes; the release-train test now
+    correctly fails on a CRLF-converted tagged release JSON. Sol specifies
+    materializing release artifacts from `git cat-file blob` buffers directly,
+    staging only those paths, and validating both working-tree and stage-zero
+    blob OIDs. Normal engine-owned checkout remains unchanged. The fixture will
+    assert exact tagged bytes after bare-tree and final sync. This remains a
+    fail-closed two-file repair; no policy, gate, or adoption check changes.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -571,6 +579,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
 
 
 
