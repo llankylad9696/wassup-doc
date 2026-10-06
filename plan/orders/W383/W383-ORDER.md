@@ -156,4 +156,8 @@ Director-host acceptance reaches runRelease after the five-field lineage evidenc
 
 ## Luna fixture correction: remove empty cross-repository commit (2026-10-06)
 
-Director acceptance with the scoped Git long-path setting passes tag lookup, then fails because the test writes channels/registry.json under tempRoot and calls commit(channelRoot, ...) even though channelRoot has no changes. Luna diagnosed the registry as intentionally outside channelRoot, where channel_sync reads it. Exact one-line removal is in the final section of plan/orders/W270/SCHEMATICS/W383.astra.md. Preserve the external registry write, prior channel customization commit, all repository/lineage assertions and adoption tests. No production changes.
+Director acceptance with the scoped Git long-path setting passes tag lookup, then fails because the test writes channels/registry.json under tempRoot and calls commit(channelRoot, ...) even though channelRoot has no changes. Sol independently confirmed the registry is intentionally outside channelRoot, where channel_sync reads it. Exact one-line removal is in the final section of plan/orders/W270/SCHEMATICS/W383.astra.md. Preserve the external registry write, prior channel customization commit, all repository/lineage assertions and adoption tests. No production changes.
+
+## Sol correction: model an actually tracked runtime entry (2026-10-06)
+
+Director acceptance reaches the bare-tree overlay after the prior fixture repairs but the runtimeStateUntracked assertion is false. Sol confirmed channel_sync reports index entries it untracks; the fixture had only ignored/untracked runtime files. Add one force-added and committed legacy runtime path, then assert it remains on disk with the local bytes and is absent from git ls-files after overlay. Keep channel_sync production logic and the counter assertion unchanged. Exact commands and location are in the final Sol section of plan/orders/W270/SCHEMATICS/W383.astra.md.

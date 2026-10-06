@@ -601,6 +601,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     remove only that empty commit and preserve the external registry write.
     The qualification-release suite passes 6/6. No Titanic Works state changed.
 
+67. UPDATE (2026-10-06, director): After the empty-commit repair, the release
+    train reaches the bare-tree overlay and shows runtimeStateUntracked is zero.
+    Sol confirmed the fixture only wrote ignored runtime files; channel_sync
+    correctly counts paths removed from the Git index. The exact test-only fix
+    is to force-add one legacy runtime fixture before sync and assert the bytes
+    remain while the index entry is removed. Production logic stays unchanged.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
