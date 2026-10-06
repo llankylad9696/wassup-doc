@@ -490,6 +490,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     root. The evidence/adoption check is correctly fail-closed. No gate or
     evidence check was changed; Sol is tracing whether the fixture sequence or
     the release-artifact overlay is responsible before any exact repair.
+55. UPDATE (2026-10-06, director): Sol traced the final adoption blocker to a
+    genuine channel overlay gap. The fourth release JSON and qualification
+    projection are force-added before tagging and listed by `releaseArtifactPaths`,
+    but overlay restoration checks only the index OID. A channel can therefore
+    report `synced-overlay` with a missing or mismatched artifact in its working
+    tree; `readReleaseEvidence` correctly refuses it. The exact two-file repair
+    is now in the W383 schematic/order: restore and verify release artifact bytes
+    against tagged blobs, and assert both files in the final channel match the
+    peeled release commit byte-for-byte. No adoption check is relaxed.
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
@@ -554,6 +563,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     reuse the exact already-adopted generation-one bytes and digest for the
     reuse assertion, while preserving generation zero for its stale-candidate
     rejection test. No production gate or release logic changes.
+
 
 
 
