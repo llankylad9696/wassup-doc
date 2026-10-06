@@ -1,17 +1,18 @@
 auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
-[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2089.8199 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (102442.9689ms)   'test failed' 
-[0] node --test build/tools/test_channel_projects.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 11153.1847 
-[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 606.6409 
-[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1110.4994 
-[0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 185.6185 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (100423.7419ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (100685.3694ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (101424.0442ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (101749.6262ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (83626.2214ms)   'test failed' 
-[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (85514.1411ms)   'test failed' 
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3338.5232 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (73597.7903ms)   'test failed' 
+[0] node --test build/tools/test_channel_projects.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 8077.6219 
+[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 351.6462 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 725.9113 
+[0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 151.3128 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (80714.3264ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (96962.0343ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (78046.6806ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (78082.6229ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (80736.9239ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (78450.5281ms)   'test failed' 
+[1] node --test build/tools/legacy/test_engine_release_train.mjs ::  ✖ failing tests:  test at build\tools\legacy\test_engine_release_train.mjs:1:1 ✖ build\tools\legacy\test_engine_release_train.mjs (76194.4769ms)   'test failed' 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (131 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
