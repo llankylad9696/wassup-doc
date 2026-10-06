@@ -944,3 +944,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     plan/orders/W392/W392.astra.md and plan/orders/W396/W396.astra.md. No engine
     edits, test runs, provider calls, or production changes occurred. EP001
     remains NOT READY.
+96. UPDATE (2026-10-07, director): W392 exact source materialization
+    completed in the isolated candidate. All twenty-four allowed paths match
+    approved final tree 7a50cfb0bd87aa9078cbda3f4ebddd11b20915e2; no other path
+    changed, the index is empty, candidate HEAD remains
+    8e59ec9088a1f56a5316ac1b0a16cd723dd0cd4d, and no commit was made. The one
+    exact acceptance run exited one: forty-six tests, forty-two passed, three
+    failed, one skipped. Two fixture tests fail with ENOENT for the copied
+    provider_qualification_policy.json; test_ship_release.mjs observes status
+    one where its pipefail probe expected nineteen. The run also emitted an
+    invalid qualification-lineage ref diagnostic. Exact stacks and source lines
+    are recorded in the Luna report and sent to Astra. No rerun, cleanup,
+    workaround, release, provider call, or channel/job change occurred. W392 is
+    blocked pending Astra's exact minimal correction order; do not change gates
+    or bypass the failing checks. EP001 remains NOT READY.
