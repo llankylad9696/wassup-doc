@@ -541,6 +541,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     adoption check changes. The new one-file instruction is in the Luna
     order/schematic.
 
+61. UPDATE (2026-10-06, director): Native acceptance now passes the first
+    tagged-artifact sync and generation-zero channel adoption, then correctly
+    refuses generation one. Sol traced the cause: successor bindings hash raw
+    local adoption-file bytes, which differ across independent checkouts because
+    adoption records contain local timestamps. Astra approved one versioned,
+    domain-separated digest over the validated accepted-release identity, with
+    exact generation/target/projection checks retained and no raw-digest fallback
+    or copied adoption records. W383 remains unmerged; no real release/adoption.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
