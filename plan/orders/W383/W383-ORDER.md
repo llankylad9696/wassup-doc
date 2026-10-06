@@ -49,5 +49,10 @@ Exact Luna changes within the `Files:` allowlist: in `plan/tools/ship_release.sh
 
 ## W388 tagged-projection test path fix
 
-Director 
-ode --test build/tools/legacy/test_engine_release_train.mjs now reaches the tagged-projection byte assertion and fails at line 369 because the test itself calls git show <long-dual-digest-tag>:build/audit/provider_qualification_release.json; use git rev-parse <tag>^{commit} and read <peeledCommit>:<projectionPath> instead. Keep the annotated tag ref for tag annotation/type/identity verification. Do not alter release checks to accommodate Windows path limits.
+Director `node --test build/tools/legacy/test_engine_release_train.mjs` failed at line 369 because the test called `git show <long-dual-digest-tag>:build/audit/provider_qualification_release.json`. In the test, peel first with `git rev-parse <tag>^{commit}` and read `<peeledCommit>:<projectionPath>`; retain tag annotation/type/identity checks. This is a Windows path-length repair, not a release-check change.
+
+## W389 Astra projection lifecycle decision
+
+Astra decision: Treat only `build/audit/provider_qualification_release.json` as an explicit, validated release candidate input in `engine_release.mjs`; do not make a projection-only predecessor commit in `ship_release.sh`. Preserve a clean committed engine baseline and refuse every other dirty path. Validate this candidate through existing W287 authorization/qualification rules, freeze exact bytes and hash for the invocation, run normal release validation, recheck candidate/baseline/unrelated changes, commit the exact projection beside evidence, verify committed blob digest, then tag. Failed attempts leave candidate visible and untagged; never stash, hide, restore or regenerate it to satisfy cleanliness. See `plan/orders/W389/W389.astra-report.md` for complete acceptance and stop conditions.
+
+Exact Luna scope: existing `build/tools/engine_release.mjs` and `build/tools/legacy/test_engine_release_train.mjs` only. Add tests for valid initial candidate, valid same-engine successor, invalid/stale/malformed/nonminimal candidate, candidate modified after validation, staged candidate refusal, unrelated staged/unstaged/untracked change refusal, exact tagged-byte binding, channel overlay/adoption, and preserved predecessor tag. Keep W287 gates, tree identity, raw-receipt privacy, and all other clean-tree checks intact.
