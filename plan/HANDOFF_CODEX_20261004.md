@@ -675,14 +675,34 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     changed/missing/extra fields. Projection bytes, hashes and fail-closed
     authority remain unchanged; no provider or channel state changed.
 
+76. UPDATE (2026-10-06, director): W383's exact projection-bound consumer,
+    lineage, release-train and generated-order gates now pass in the isolated
+    worktree. Root fixes include the exact field target comparison, preservation
+    of raw qualification-source bytes in synthetic Git checkouts, and an
+    invocation-local allowlist for only newly created repair orders, checked by
+    path, regular-file ancestry, byte length and SHA-256. Unrecognized, changed,
+    ignored, staged, deleted or linked orders and unrelated dirty files remain
+    rejected. The full seven W383 acceptance checks pass; the focused generated-
+    order suite passes twenty-one cases, with only Windows file-symlink creation
+    skipped on EPERM. Rule-registry was rerun without the temporary Git/TMP
+    overrides; ship-shell acceptance used Git for Windows Bash rather than the
+    WSL `bash` launcher. A fixture-only commit now includes both tagged release
+    evidence and its ignored qualification projection. W383 remains an isolated
+    draft; no Titanic Works lineage, provider, release, gate or channel state
+    changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
-2. Finish W383 from the authoritative lineage correction and exact Luna schematic. Restart the bounded Luna build with isolated synthetic channel history; run all seven named acceptance commands. Keep Titanic Works production lineage uninitialized and stop its release path on `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`. A named-release migration needs authenticated proof design and explicit user approval; the existing mutable four-field cache is not proof. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Send one local Codex Luna task against the committed
-   exact Files, changes and Acceptance order, then run the four named acceptance
-   commands in the director environment. Route any new failure through Sol/Astra
-   before another Luna dispatch; do not use automatic FIX rounds.
+2. W383's seven named acceptance checks pass in its isolated worktree; keep the
+   draft isolated until the remaining release train is clean. Keep Titanic Works
+   production lineage uninitialized and stop its release path on
+   `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`. A named-release migration needs
+   authenticated proof design and explicit user approval; the existing mutable
+   four-field cache is not proof. The fifty changed engine files are synced into
+   `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its existing
+   rehearsal state. Route every newly discovered failure through Sol/Astra and
+   another exact Luna order; do not use automatic FIX rounds.
    Then repair every classified full-suite failure at its root without removing
    coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
