@@ -437,6 +437,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     required floor eight-point-five-nine GB plus projected need). No engine
     code, gate, provider, release, adoption, or episode state changed.
 
+49. UPDATE (2026-10-06, director): The first scoped stage-capability fixture
+    repair passed its original refusal/success boundary, then left a synthetic
+    `build/stage_journal.json` change that the unchanged release clean-tree gate
+    correctly refused. Sol specified byte-for-byte restoration (or removal if
+    absent) in `finally`, for success and failure. This remains one test-file
+    change with the production gate intact. Exact behavior is added to W383's
+    schematic/order; no implementation has merged.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
