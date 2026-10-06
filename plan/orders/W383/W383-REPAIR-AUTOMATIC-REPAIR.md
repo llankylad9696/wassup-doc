@@ -5,7 +5,7 @@ Design: plan/orders/W270/SCHEMATICS/W383.astra.md
 max_output_tokens: 4500
 final_response_reserve_tokens: 1600
 
-Implement only the final two sections titled `Astra correction: consume projection-bound releases for repair recognition (2026-10-06)` and `Astra fixture correction: satisfy authenticated reader preconditions (2026-10-06)` in the design file. This is an exact implementation order, not a diagnosis task. Do not infer additional fixes, alter design decisions, widen scope, run any FIX/repair round, or change any other file. Use the existing W383 draft in this worktree as-is.
+Implement only the final three sections titled `Astra correction: consume projection-bound releases for repair recognition (2026-10-06)`, `Astra fixture correction: satisfy authenticated reader preconditions (2026-10-06)`, and `Astra fixture correction: preserve qualification input bytes in isolated repositories (2026-10-06)` in the design file. This is an exact implementation order, not a diagnosis task. Do not infer additional fixes, alter design decisions, widen scope, run any FIX/repair round, or change any other file. Use the existing W383 draft in this worktree as-is.
 
 Files:
 build/tools/lib/automatic_repair.mjs
@@ -21,6 +21,9 @@ Before the test assertions, make these exact fixture corrections in the same all
 4. Immediately after the existing positive recognition assertion, before the ten-case matrix, add two tests. First save raw production-mode bytes, remove only that file, assert strict null, restore exact bytes in `finally`, then call `assertRecognized()`. Next save raw docs-audit bytes, append one ASCII space, assert strict null, restore exact bytes in `finally`, then call `assertRecognized()`.
 
 Keep the production consumer and canonical reader unchanged; this fixture setup and these two negative cases are in addition to all ten ordered matrix cases below.
+
+5. Preserve exact raw qualification-input bytes in the two isolated synthetic repositories without changing tracked/global attributes. Define `qualificationInputPaths` as the exact four paths listed in the final Astra section. Add `preserveQualificationFixtureBytes(root)` that resolves `path.resolve(root, git(root, "rev-parse", "--git-path", "info/attributes"))`, creates its parent, preserves existing bytes with a separating LF when needed, and appends the exact four `/build/config/... -text` lines from that section. Call it in `seedEngineRepo` immediately after `git init` plus local Git config and before the first add/commit. Call it in channel setup immediately after independent channel `git init` plus local Git config and before checkout of `first.tagName`. Retain `core.autocrlf=true` for both repositories.
+6. Immediately after first channel checkout, resolve `first.tagName^{commit}` and assert raw bytes for all four paths equal `gitBytes(engineRoot, "show", `${firstCommit}:${relative}`)`. Repeat after final sync using `fourthCommit`; also assert the installed projection's registry/contracts/docs/policy hashes equal `digest()` of the channel's corresponding raw buffers. Assert both repositories' `git config --get core.autocrlf` stays `true`. Keep every existing test and authority check.
 
 Implementation details for the ten new fixture cases:
 

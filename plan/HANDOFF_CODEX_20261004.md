@@ -651,13 +651,31 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     docs in the W383 order. Production consumer stays unchanged. No engine,
     provider, release, gate, lineage, or channel state changed.
 
+73. UPDATE (2026-10-06, director): Temporary read-only diagnostics surfaced
+    the exact remaining W383 refusal: all four qualification-source hashes in
+    the accepted projection differ from bytes checked out in the synthetic
+    channel. Both fixture repos have `core.autocrlf=true`; the four JSON input
+    paths have no byte-preservation attributes. Astra's fixture-only order now
+    adds local `.git/info/attributes` rules for those four paths and exact-byte
+    assertions at first checkout and final sync. Production hash checks and
+    global/tracked attributes remain unchanged; no channel or qualification
+    state changed.
+
+74. UPDATE (2026-10-06, director): Per the director's Codex workflow
+    clarification, W383 implementation continues with local Codex Luna under
+    the committed exact order. No `lane.sh`/Agent.Space route and no lane or
+    CLI source changes are needed; engine code remains interoperable across
+    Codex and Claude.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
 2. Finish W383 from the authoritative lineage correction and exact Luna schematic. Restart the bounded Luna build with isolated synthetic channel history; run all seven named acceptance commands. Keep Titanic Works production lineage uninitialized and stop its release path on `QUALIFICATION_LINEAGE_MIGRATION_REQUIRED`. A named-release migration needs authenticated proof design and explicit user approval; the existing mutable four-field cache is not proof. The fifty changed engine files are synced into `.tmp/rehearsal/titanic-works` and source-hash verified; preserve its
-   existing rehearsal state. Dispatch `W383-REPAIR-AUTOMATIC-REPAIR.md` once via `plan/tools/lane.sh`, then run its four
-   exact acceptance commands in the director environment. Route any new failure through Sol/Astra before another Luna
-   dispatch; do not use automatic FIX rounds. Then repair every classified full-suite failure at its root without removing
+   existing rehearsal state. Send one local Codex Luna task against the committed
+   exact Files, changes and Acceptance order, then run the four named acceptance
+   commands in the director environment. Route any new failure through Sol/Astra
+   before another Luna dispatch; do not use automatic FIX rounds.
+   Then repair every classified full-suite failure at its root without removing
    coverage. Rerun the protected critical and all suites until clean; then
    run the five policy-required stress rounds and
    create authentic hash-bound evidence through the exported protected-validation helper. Apply only the documented
