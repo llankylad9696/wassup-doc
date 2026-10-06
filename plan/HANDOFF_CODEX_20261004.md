@@ -445,6 +445,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     change with the production gate intact. Exact behavior is added to W383's
     schematic/order; no implementation has merged.
 
+50. UPDATE (2026-10-06, director): The journal lifecycle repair now passes,
+    and adoption reports one protected re-pin. Captured fixture state identifies
+    only `production/CHANNEL_PROFILE.md`, which this test deliberately changes
+    before the same-engine successor. Sol ruled the prior no-re-pin expectation
+    too broad: test the exact changed path and before/after hashes, keep other
+    paths denied, and preserve the critical replay/generation assertions. No
+    production gate behavior changed; W383 remains unmerged pending this exact
+    assertion repair and full acceptance.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
