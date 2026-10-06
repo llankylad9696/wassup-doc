@@ -802,3 +802,5 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     routing, `.env`, gate, or episode state changed. Next: inventory repository
     worktree and `.tmp` candidates and preserve active/valuable state; then use
     the protected evidence helper only after all required validation is complete.
+
+80. UPDATE (2026-10-06, director): Safe storage cleanup removed clean, history-preserved worktrees W372, W372-run1, W373, W384, W385, W386, and W388, plus W204 cleanup began. C: free space increased from 12.9 GiB to 25.0 GiB. Git could not remove stale administrative records for W372-run1/W388 (Invalid argument); dry-run prune listed only those two, and no further metadata deletion was attempted. W204 had a Windows long-path failure after Git removed its worktree marker; the checkout is now an unregistered orphan. Its .tmp payload (762,646,452 bytes) and four reparse links back to main runtime/node_modules remain preserved; no recursive retry was made. Current storage report: .worktrees and .tmp still dominate usage. No episode or routing files changed.
