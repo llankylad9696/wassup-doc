@@ -809,3 +809,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 82. UPDATE (2026-10-06, director): Sol confirmed W390 must run on isolated W383, not root `codex/astra`: the exact source assertion is present at pinned W383 commit `d3312e3`, absent from root main, and `lane_build.sh` cherry-picks into the checkout from which it runs. Astra corrected the acceptance paths and the order now pins W383’s base and exact invocation. The two order documents are committed there as `1361c77`; ancestry and required fixture preimage verified. Codex CLI remains signed out, so W390 was not dispatched and no Luna/code changes occurred. No whole-branch merge, test, provider call, or production action was made.
 83. UPDATE (2026-10-06, director): Found that current `lane_build.sh` automatically creates up to two FIX orders and `lane_retry.sh` may repeat provider-limited lane calls; this conflicts with the project’s no-automatic-FIX/exact-order boundary. Astra hit the local usage limit, so Sol made the bounded routing decision. W391 is specified to make each lane build invoke `lane.sh` once, keep all director checks, and stop with evidence on any failure/conflict. It is designed on root `codex/astra` first, then its verified tooling commit alone is cherry-picked into isolated W383 before W390. W391 is not implemented or dispatched; local Codex CLI remains signed out. Workspace sandbox has network disabled for the lane. No engine/channel/gate/model-routing changes or provider calls occurred.
 84. UPDATE (2026-10-06, director): W391’s exact two-file schematic/order are committed on root as `f0b3c13`; bootstrap is one direct Codex Luna `lane.sh` call with worktree network disabled, followed by director-only acceptance/guard/scope/integration checks. W390’s two order documents were updated and committed in isolated W383 as `89bc1ea` to forbid dispatch until W391’s one-shot tooling is verified and cherry-picked there. Both branches remain free of implementation changes for these orders. Codex CLI still reports signed out; no W391 lane/test or W390 lane ran. No Agent.Space, paid route, .env, channel, gate, or production action used.
+
+85. UPDATE (2026-10-06, director): Applied the user’s Codex-host routing correction to
+    W391/W390 work orders: each implementation is performed by one local
+    gpt-6-luna Codex subagent in its named isolated worktree; Codex CLI and
+    external provider routes are not used for those implementation tasks. The
+    W391 schematic still changes only lane_build.sh and its one-shot regression
+    test, preserving both existing runtime route choices and all gates. Sol
+    verified the packet contains the existing verbatim authority quote, exact
+    Files list, and named Acceptance tests; no code or provider calls occurred.
+    Next: create the isolated W391 checkout, dispatch one Luna subagent with the
+    exact order, then director-run acceptance and guards before integrating.
