@@ -593,6 +593,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     before an unapproved repair round; no channel state changed and no release
     or adoption occurred.
 
+66. UPDATE (2026-10-06, director): The exact director release-train run now
+    uses scoped core.longpaths=true and passes annotated-tag engine-tree lookup.
+    It exposed an empty commit in the fixture: channels/registry.json is under
+    tempRoot, but the test commits channelRoot after its real channel changes
+    were already committed. Luna confirmed the one-line fixture correction:
+    remove only that empty commit and preserve the external registry write.
+    The qualification-release suite passes 6/6. No Titanic Works state changed.
+
 ## What is left, in order
 1. W381 and its exact P12 contract are merged. Keep P12 fail-closed until genuine combined image/audio qualification
    and bound packet evidence pass. Do not add W382 unless the frozen observation rubric changes.
