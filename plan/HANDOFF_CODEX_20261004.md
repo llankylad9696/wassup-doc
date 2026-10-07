@@ -1581,3 +1581,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      admission), W417 (complete P00-P13 fail-point register, exact schematics,
      live evidence commands, one batched user ask, integration sequence).
      No source change, no tests, no live/channel operation. EP001 NOT READY.
+151. UPDATE (2026-10-07, Claude director): User: Opus 5.5 has no quota limit and
+     is an architect at the same level as Sol/Astra; the user will switch between
+     Claude accounts, so this file (last UPDATE) plus CONTINUE_HERE.md are the
+     resume point for any account. Lane model facts: Codex Astra returned "model
+     at capacity"; `gpt-6.1-sol` is rejected on the ChatGPT-login Codex; use
+     `LANE_CODEX_MODEL=gpt-6-sol` (works). W415 running on gpt-6-sol; W416 and
+     W417 queued in the same background chain (fallback Astra). EP001 NOT READY.
