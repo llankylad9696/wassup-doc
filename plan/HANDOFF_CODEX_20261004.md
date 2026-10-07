@@ -1472,3 +1472,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      Candidate changes remain isolated and uncommitted. W412's named P05
      receipt regression is now the only authorized next execution; W402 and
      EP001 remain NOT READY.
+143. UPDATE (2026-10-07, director): W412 implemented only its two Files. The
+     synthetic current-P05 PASS receipt and artifact-binding regression passed
+     1/1; the focused recovery pair passed 22/22; full W402 integrated offline
+     acceptance passed 39/39, each once and in order. Full-suite output includes
+     `fatal: Needed a single revision` from an adopted-qualification fixture
+     subprocess even though that test and suite exited PASS; preserve this as a
+     diagnostic for the next local-suite pass. Changed-file SHA-256s:
+     `p_inventory_recovery.mjs` 95ACB11463D7B2086E91C7E6EEC26D1CA3D35245F33F07AE10B24AAEF0A9569E;
+     `test_p06_production_recovery.mjs` 9BD1BD98AC07234D6F85DDA12EE3738661996C1143486FE332C22B4707F613CA.
+     Logs: focused regression 23C41FB608051EC38FC730E83A36DA0C20EE6A4D870F14A2CFCA0766D1DA2870;
+     focused pair F16EF9B9BCA0344021C05B11B5F06E9B6C9CDF5DB2C7392A5E43DACF70E2784E;
+     full suite 9498596BA68A7C459801288ED01E458FFF42477CDF14CAAECCE065B3FDA31ECF.
+     This is offline proof only; no live W401 qualification/adoption or EP001
+     run is established. W403 P12 still lacks authentic measured packaging and
+     current-final sample-level watchthrough evidence. No provider, release, or
+     production action. EP001 remains NOT READY.
