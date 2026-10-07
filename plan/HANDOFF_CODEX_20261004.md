@@ -1511,3 +1511,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      one director-run diagnostic test in the validated elevated/repo-temp
      context. No behavior change or retry yet. W383, release readiness and
      EP001 remain NOT READY.
+146. UPDATE (2026-10-07, director): W383's four current director acceptance
+     commands now pass in its isolated worktree: release-train, provider
+     qualification release, provider qualification lineage, and auto-repair
+     runner. The first auto-repair diagnostic exposed `fatal: '$GIT_DIR' too big`
+     in the nested synthetic checkout because TEMP was unnecessarily deep.
+     Sol prescribed process-only TEMP/TMP/TMPDIR at repository `.tmp/t`; its
+     containment/no-reparse preflight passed, and the one authorized rerun
+     passed. No production behavior or gate changed. The W383 diagnostic test
+     message is preserved as a worktree-only edit. Titanic Works still has no
+     authenticated qualification-lineage record; W383 acceptance does not
+     authorize migration or generation-zero adoption. EP001 remains NOT READY.
