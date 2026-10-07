@@ -1426,3 +1426,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      `loadP05` still checks nonexistent receipt `status: COMPLETE` instead of
      the real `gate.status: PASS` receipt contract. Sol is freezing W412
      separately. No code/test run for W411. W402 and EP001 remain NOT READY.
+138. UPDATE (2026-10-07, director): Sol 6.1 froze W412 after identifying the
+     independent P05 recovery receipt mismatch: `loadP05` checks a nonexistent
+     top-level `status: COMPLETE`, while the canonical receipt contract binds
+     identity and `gate.status: PASS`. W412 is limited to schema/current identity
+     validation and intact artifact loading through the existing artifact
+     reader, plus a synthetic regression. It preserves all qualification,
+     eligibility, manifest-prefix, and recovery policy. Its focused and full
+     acceptance commands are ordered after W411. No W412 code or tests have run;
+     no providers, release, or production action. W402 and EP001 remain NOT READY.
