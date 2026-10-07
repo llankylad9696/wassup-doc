@@ -1029,3 +1029,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      remains uncommitted at dd7b83b54f4bd451a523c85a7ed4e27514ee0a21. Logs remain
      under .tmp/w398-escalated-probe-sn2gqe. Next exact order: W395 packaging
      caller correction. EP001 remains NOT READY.
+103. UPDATE (2026-10-07, director): W395 implementation stopped at its
+     first acceptance run. It changed only p_delivery_packaging.mjs and
+     test_w365_producer_boundaries.mjs, but the exact four-test suite reported
+     one pass and three failures. Invalid chapter-ID rejection passes; all
+     positive-path tests stop earlier at the existing fail-closed rights
+     validator because the fixture supplies empty clip/music/SFX/mix/binding
+     inputs. No rights gate was changed and no rerun or follow-up edit occurred.
+     The candidate retains the W395 diff uncommitted. Sol is reviewing the
+     helper and focused fixture for a synthetic valid input order that preserves
+     negative rights/supplier assertions. Full log is
+     .tmp/w398-escalated-probe-sn2gqe/w395-node-tests.stdout.log. No provider,
+     render, release, shipping, channel, job, or production action occurred.
+     EP001 remains NOT READY.
