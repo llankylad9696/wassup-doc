@@ -1298,3 +1298,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      After W407's first route/session command passes, W402's remaining exact
      acceptance runs once. No code/test/provider/production action yet. W402
      and EP001 remain NOT READY.
+125. UPDATE (2026-10-07, director): W407 acceptance sequencing now also
+     includes W402 route registration's still-unrun
+     `node build/tools/test_production_routing.mjs` command between the repaired
+     route/session suite and W402's remaining recovery acceptance. The prior
+     route/session attempt failed, so the second prerequisite was correctly
+     skipped and remains outstanding. Updated exact sequence in W407 before
+     Luna starts; no code or tests ran for this correction. W402 and EP001
+     remain NOT READY.
