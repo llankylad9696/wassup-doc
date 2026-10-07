@@ -1247,3 +1247,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      freeze a revised allowlist/test order before Luna resumes. W401 offline
      acceptance remains passed, but production qualification/adoption is still
      absent. W402 and EP001 remain NOT READY.
+122. UPDATE (2026-10-07, director): Astra resolved W402's missing P06
+     authenticated task registration. Freeze a distinct `p06-relevance` task
+     using existing `codex-subscription` / `gpt-6-luna`, medium effort,
+     `mayAccept:false`, existing bounded output admission, operator-host,
+     existing accounts and Agent.Space disabled. Never alias P05, reuse its
+     receipt, add fallback or modify standing authorization records. Astra
+     saved the exact prerequisite at
+     `plan/orders/W402/W402.route-registration.astra.md` and extended the
+     W402 allowlist. Run its two offline acceptance commands sequentially,
+     then original W402 implementation/acceptance only on pass. Routing hash
+     changes intentionally invalidate stale run policy; no current run or
+     production state is to be rewritten. No code/provider/authority action
+     occurred. W402 and EP001 remain NOT READY.
