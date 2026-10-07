@@ -1315,3 +1315,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      Luna is now applying the original W402 recovery Files and will run its
      integrated acceptance once after those edits. W402 and EP001 remain NOT
      READY pending that result and real production qualification/adoption.
+127. UPDATE (2026-10-07, director): W407 route/session acceptance passed
+     eighteen of eighteen and `test_production_routing.mjs` passed. Luna then
+     stopped W402 before existing-source edits after finding incompatible
+     frozen contracts: W402's eight-field assessment with term verdict/evidence
+     rows does not match W401's accepted assessment validator, which requires
+     top-level verdict/evidence and protected-context term arrays. W402's
+     allowlist excluded the validator. Only W402's two new schema files were
+     created; no W402 tests ran. Astra is reconciling the canonical contract
+     and exact scope. Preserve W401; no bypass or weakened gate. W402 and EP001
+     remain NOT READY.
