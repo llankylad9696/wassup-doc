@@ -1,0 +1,42 @@
+# One-shot build mandate (user, 2026-10-07) — governs all work until EP001 is delivered
+
+Source: user directive pasted 2026-10-07 ~20:00 SAST ("I want this build done now all at once not step by step
+finding new issues every incremental step. A full fix one shot"). Condensed by the director; the user's terms win.
+
+## Workflow (no stage may be skipped)
+COMPLETE INSPECTION -> COMPLETE GAP MAP -> COMPLETE REPAIR DESIGN -> FROZEN LUNA ORDERS -> PARALLEL IMPLEMENTATION
+-> COMPLETE VALIDATION (static, targeted, integration, full offline P00-P13, live) -> EP001 RUN.
+Never: fix one failure -> run -> find the next. A blocker in one stage never stops inspection of downstream stages.
+
+## Roles
+- Architects (Opus 5.5, Sol, Astra — equal): inspect, reconcile evidence, decide target architecture and contracts,
+  freeze exact Luna orders, review Luna output. They do not do bulk implementation.
+- Luna (up to 6 parallel lanes): implement frozen orders only. A file not in the write set is never touched.
+  Contradictions are reported, never redesigned locally. Two packages never share a file (combine or sequence).
+
+## Rules
+- Each subsystem is assessed retain / correct / simplify / replace / rebuild. Replace when patching is riskier.
+  Replacement keeps all required behaviour and every valid S-system lesson (port knowledge, not necessarily code).
+- Every stage gets an explicit contract: inputs+schema+provenance, validation, outputs+schema, state transitions,
+  persisted evidence, handoff, success and refusal conditions.
+- Classify every blocker: code defect / architecture defect / contract mismatch / fixture-test defect /
+  environment defect / missing genuine evidence / missing authorization / unavailable external dependency.
+  Only defects change code. Missing evidence -> run the evidence-producing process. Missing authorization ->
+  one exact bounded request. Never weaken a gate, mock evidence, or call synthetic success production proof.
+- Live validation is planned during design (operation, expected result, variance, prerequisites, spend=zero,
+  state mutations, authorization, evidence kept). User authorized director-run zero-cost live calls for validation.
+- Hard limits stay: zero paid spend; no .env edits unasked; no secrets printed; no provider removal; narration
+  numbers as words; every HyperFrames render --gpu; no local media library; never `git checkout` in main.
+
+## Readiness standard
+READY only when, for every stage P00-P13, the matrix shows PASS for: input contract, output contract, unit/contract
+tests, integration handoff, offline end-to-end, live validation where required, evidence/provenance, production
+readiness. Ask: "If EP001 started now, what material failure could still occur that we should have caught?"
+Any known answer means not ready.
+
+## First deliverable: plan/ONE_SHOT_BUILD/REPORT.md
+1 architecture and execution path; 2 stage input/output dependency graph; 3 S-system lessons; 4 complete gap
+inventory; 5 bugs vs evidence gaps vs authorization gaps; 6 retain; 7 repair; 8 replace/rebuild; 9 target end state;
+10 exact stage contracts; 11 implementation plan; 12 parallel Luna packages; 13 write scope per package;
+14 acceptance per package; 15 integration validation plan; 16 live validation plan; 17 user authorizations needed
+(batched into ONE ask).
