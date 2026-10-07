@@ -1260,3 +1260,31 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      changes intentionally invalidate stale run policy; no current run or
      production state is to be rewritten. No code/provider/authority action
      occurred. W402 and EP001 remain NOT READY.
+123. UPDATE (2026-10-07, Astra/director): Recorded completed Luna W403
+     field-only extraction and architecture synthesis. Current-niche measured
+     packaging_patterns.json is absent from the engineering-megaprojects
+     listing; keywords.md, competitors.md and an example JSON do not establish
+     its required three measured patterns, three hash-bound research files,
+     measured keywords, source-video evidence, anatomy and title formulas.
+     Existing youtube-metadata-draft and packageThumbnails can be reused only
+     with genuine research, source assets, distinct outputs and required review.
+     Standards source overlap is partial: narration is bound, but semantic and
+     factual/source fields need preserved approved evidence or authenticated
+     extraction/review. IDs, timing and treatment references may be projected
+     only through unique validated current-P joins with source hashes; UNBOUND
+     neither proves all evidence absent nor permits invented fields.
+     Existing PIndependentReviewV1 overall PASS does not supply watchthrough
+     sample verdicts, observed narration, exact frames, source/sheet/final hashes
+     or the required distinct reviewer binding. Actual current-final sampling
+     and an authenticated sample-bound review remain production prerequisites.
+     Settled order: chapter QA -> assembly -> existing final independent review
+     -> actual watchthrough extraction/sample review/verification -> callable
+     auditFinalMedia/upload -> package -> delivery verification -> P13.
+     Preserve validateConcatAssetClosure and validateUploadMaster; asset closure
+     is not P13 completion. Current P final-pass/mix/concat compatibility and
+     exact sample-review transport adapter still require frozen mappings.
+     W403 remains HELD with no implementation Files or acceptance authorized.
+     No new human permission or broad resweep indicated. Only W403, R13 in
+     intelligence and this handoff changed; no code, tests, providers, spend,
+     authority/adoption, channel/job or production actions. EP001 NOT READY
+     pending genuine evidence, complete frozen supplier bindings and proof.
