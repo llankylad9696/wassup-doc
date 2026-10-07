@@ -1306,3 +1306,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      skipped and remains outstanding. Updated exact sequence in W407 before
      Luna starts; no code or tests ran for this correction. W402 and EP001
      remain NOT READY.
+126. UPDATE (2026-10-07, director): W407 added only validated model identity
+     normalization in the registered-session bridge and its exact regression.
+     The repaired route/session suite passed eighteen of eighteen; the
+     previously skipped `test_production_routing.mjs` also passed. No route
+     identity check was weakened, no external provider was called, and no
+     authorization/config gate outside the frozen route amendment changed.
+     Luna is now applying the original W402 recovery Files and will run its
+     integrated acceptance once after those edits. W402 and EP001 remain NOT
+     READY pending that result and real production qualification/adoption.
