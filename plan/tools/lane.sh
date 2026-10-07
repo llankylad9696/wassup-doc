@@ -114,7 +114,8 @@ tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
   # User 2026-10-04: Astra may run on Codex ONLY when Agent.Space is out of balance (set LANE_ASTRA_ON_CODEX=1).
-  case "${LANE_CODEX_MODEL:-$model}" in *luna*) ;; *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1 (Agent.Space exhausted)" >> "$log"; return 64; } ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
+  # User 2026-10-07: "you can also use sol 6.1 if astra is having issues on codex lanes" (LANE_CODEX_MODEL=gpt-6.1-sol).
+  case "${LANE_CODEX_MODEL:-$model}" in *luna*|*sol*) ;; *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1 (Agent.Space exhausted)" >> "$log"; return 64; } ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
   "$codex_bin" exec -C "$wt" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$dispatch" >> "$log" 2>&1
 }
