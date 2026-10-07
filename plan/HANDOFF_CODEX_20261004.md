@@ -1288,3 +1288,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      intelligence and this handoff changed; no code, tests, providers, spend,
      authority/adoption, channel/job or production actions. EP001 NOT READY
      pending genuine evidence, complete frozen supplier bindings and proof.
+124. UPDATE (2026-10-07, director): Sol 6.1 confirmed W402 route tests
+     exposed a registered-session bridge mismatch. The route's identity check
+     is correct; the bridge already validates the registered model but omitted
+     normalized `modelUsed`/`returnedModel` fields. W407 freezes those fields
+     from the already-validated request/response identities and adds a direct
+     regression proving a changed returned model still rejects. No route
+     identity check is weakened. Order saved at `plan/orders/W407/W407.sol.md`.
+     After W407's first route/session command passes, W402's remaining exact
+     acceptance runs once. No code/test/provider/production action yet. W402
+     and EP001 remain NOT READY.
