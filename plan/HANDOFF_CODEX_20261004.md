@@ -1126,6 +1126,31 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      watchthrough/reviewer evidence and upload production are not established;
      no old S gate or synthetic evidence may be revived. Corrected intelligence
      is committed with W401-W403 below. P12 and Video 1 remain NOT READY.
+112. UPDATE (2026-10-07, director): Astra corrected W403's upload
+     interpretation. `validateConcatAssetClosure` proves media asset-reference
+     closure, not P13 episode completion, so preserve it and remove the former
+     circular-prerequisite claim. Reuse callable `auditFinalMedia` and its
+     `validateUploadMaster` path; the S-stage check is at the CLI boundary, and
+     an S25 error label alone does not justify replacing the callable. Because
+     current `produceP12` runs the audit before package writing, verified real
+     final watchthrough extraction/review must be available before that audit.
+     W403 remains HELD pending bounded source-field evidence: exact P-vs-S
+     metadata/thumbnail research fields and producers; standards evaluator and
+     watchthrough consumed fields mapped against current P schemas; and final,
+     sample, source, reviewer, mix and concat hash bindings. Luna's next task is
+     read-only field extraction only, with UNBOUND entries and no proposed
+     transformations. No code/provider/test/production action occurred.
+     EP001 remains NOT READY.
+113. UPDATE (2026-10-07, director): Luna began W401 under the clarified
+     exact order, but its Codex worker hit its usage limit before acceptance.
+     The candidate now contains partial W401 edits in the provider qualification,
+     contract, client, frontier, P-media adapter and delivery files, plus the
+     new `provider_protected_context.mjs`; the required W401 test file is absent
+     and the named suite has not run. Preserve all W393-W400 and partial W401
+     candidate changes; do not treat W401 as complete or production-qualified.
+     No live provider, export/adoption, or production action occurred. Resume
+     only with Luna after its usage limit clears, finish the exact allowlist,
+     then run the single named acceptance command. EP001 remains NOT READY.
 111. UPDATE (2026-10-07, director): Astra clarified W401's authority
      boundary after the candidate lacked installed qualification and adoption
      projections. This blocks production structured-query admission, dispatch,
