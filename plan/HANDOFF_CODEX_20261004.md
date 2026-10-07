@@ -1455,3 +1455,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      or full suite. Candidate W411 code is preserved and uncommitted. Sol is
      freezing a test-only fixture correction before any further execution.
      W402 and EP001 remain NOT READY.
+141. UPDATE (2026-10-07, director): Sol 6.1 traced W411's sole acceptance
+     failure to the P03-P06 deferred-recovery fixture, not production hash
+     validation. The fixture omitted current P05 receipt evidence, then used a
+     placeholder digest to locate its checkpoint. W413 freezes a one-file
+     test-only correction that binds the actual fixture P05 receipt and mirrors
+     canonical checkpoint hashing. Sol confirmed acceptance must be the focused
+     pair only; full W402 acceptance waits for known W412 receipt correction.
+     No W413 code/test execution yet. W402 and EP001 remain NOT READY.
