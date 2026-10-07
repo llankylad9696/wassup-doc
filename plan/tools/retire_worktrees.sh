@@ -9,12 +9,16 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$root/archive/worktree-patches-$(date +%Y%m%d)"
 mkdir -p "$out"
 for name in "$@"; do
-  case "$name" in ENG-rel) echo "skip $name: release infrastructure (ship_release.sh)"; continue;; esac
+  # Protected (MANDATE.md disk hygiene, 2026-10-07): release infrastructure and the active EP001 candidate trees.
+  case "$name" in ENG-rel|EP001-readiness|W383|main-baseline) echo "skip $name: protected"; continue;; esac
+  case "$name" in */*|..*|"") echo "skip $name: invalid name"; continue;; esac
   wt="$root/.worktrees/$name"
   [ -d "$wt" ] || { echo "skip $name: missing"; continue; }
-  git -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
-  git -C "$wt" rev-parse HEAD > "$out/$name.head" 2>/dev/null || echo unregistered > "$out/$name.head"
-  git -C "$wt" status --short --untracked-files=all | grep '^??' > "$out/$name.untracked.txt" || true
+  git -c safe.directory=* -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
+  git -c safe.directory=* -C "$wt" rev-parse HEAD > "$out/$name.head" 2>/dev/null || echo unregistered > "$out/$name.head"
+  # Keep the worktree's commits reachable after removal (unmerged lane commits would otherwise be garbage-collected).
+  h="$(cat "$out/$name.head")"; case "$h" in unregistered) ;; *) git -C "$root" update-ref "refs/archive/worktrees/$name" "$h" || { echo "REFUSED $name: could not archive HEAD ref"; continue; } ;; esac
+  git -c safe.directory=* -C "$wt" status --short --untracked-files=all | grep '^??' > "$out/$name.untracked.txt" || true
   if [ -s "$out/$name.untracked.txt" ]; then
     (cd "$wt" && sed 's/^?? //' "$out/$name.untracked.txt" | tr '\n' '\0' | tar --null -cf "$out/$name.untracked.tar" -T - 2>/dev/null) || true
   fi
