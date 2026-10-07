@@ -1386,3 +1386,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      non-passing receipts reject before recovery. W409 also fixes the isolated
      syntax typo. Exact order saved at `plan/orders/W409/W409.sol.md`. No code
      or tests have run for W409; W402 and EP001 remain NOT READY.
+134. UPDATE (2026-10-07, director): W409 syntax check passed, but its
+     focused pair failed both cases and stopped before the full W402 suite.
+     In P03-P06 integration, the actual `readPArtifact` schema gate rejects a
+     non-PASS P04 receipt before `p06_inventory_gate` can return
+     `STALE_CHECKPOINT`; the new regression expected the later error. The
+     production-recovery test also imports `APPROVED_WIDENING_STEPS` from
+     `query_builder.mjs`, which does not export that name. Luna made no edits
+     beyond W409 and did not retry. Full output is at candidate
+     `.tmp/w406-process-temp/w409-focused-pair.log`. Sol is reconciling both
+     exact interfaces while preserving the schema gate. W402 and EP001 remain
+     NOT READY.
