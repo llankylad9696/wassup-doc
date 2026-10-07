@@ -1126,6 +1126,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      watchthrough/reviewer evidence and upload production are not established;
      no old S gate or synthetic evidence may be revived. Corrected intelligence
      is committed with W401-W403 below. P12 and Video 1 remain NOT READY.
+111. UPDATE (2026-10-07, director): Astra clarified W401's authority
+     boundary after the candidate lacked installed qualification and adoption
+     projections. This blocks production structured-query admission, dispatch,
+     export and adoption; it does not block offline implementation or the
+     prescribed acceptance. W401 now requires refusal before dispatch or cache
+     return when installed authority is missing, malformed, expired or unbound.
+     Positive mechanics tests may create isolated synthetic authority fixtures
+     under disposable test-owned roots using current validators; those fixtures
+     must never be copied into candidate production paths or represented as
+     genuine qualification. No bypass, provider action, production authority
+     edit, or test run occurred. Next: Luna implements exact W401 Files and
+     acceptance on the existing candidate. EP001 remains NOT READY.
 112. UPDATE (2026-10-07, director): Astra corrected W403's upload
      interpretation. `validateConcatAssetClosure` proves media asset-reference
      closure, not P13 episode completion, so preserve it and remove the former
@@ -1182,15 +1194,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      commit, provider, authority or production action occurred. Sol is tracing
      this second direct initialization cycle for a separate exact fix order.
      W401 and W404 remain unaccepted; EP001 remains NOT READY.
-111. UPDATE (2026-10-07, director): Astra clarified W401's authority
-     boundary after the candidate lacked installed qualification and adoption
-     projections. This blocks production structured-query admission, dispatch,
-     export and adoption; it does not block offline implementation or the
-     prescribed acceptance. W401 now requires refusal before dispatch or cache
-     return when installed authority is missing, malformed, expired or unbound.
-     Positive mechanics tests may create isolated synthetic authority fixtures
-     under disposable test-owned roots using current validators; those fixtures
-     must never be copied into candidate production paths or represented as
-     genuine qualification. No bypass, provider action, production authority
-     edit, or test run occurred. Next: Luna implements exact W401 Files and
-     acceptance on the existing candidate. EP001 remains NOT READY.
+117. UPDATE (2026-10-07, director): Sol 6.1 traced the remaining three
+     W404 import-order failures to `query_builders/shared.mjs` eagerly copying
+     `QUERY_WIDENING_STEPS` while `provider_contracts` is still initializing.
+     W405 changes that alias to the imported binding, preserving the same
+     frozen list and query behavior, and extends W404's isolated test to cover
+     both query-builder entry points and exact widening-list identity/content.
+     W405 is a two-file prerequisite; run its six-case import-order suite once,
+     then the existing W401 acceptance once only if it passes. No code or test
+     run for W405 occurred yet. EP001 remains NOT READY.
