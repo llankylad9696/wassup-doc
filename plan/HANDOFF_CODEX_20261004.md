@@ -1224,3 +1224,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      then the original W401 suite only if all earlier steps pass. No provider
      or external network calls. W406 is saved at plan/orders/W406/W406.sol.md;
      implementation and acceptance remain outstanding. EP001 remains NOT READY.
+120. UPDATE (2026-10-07, director): W406 corrected only the synthetic
+     `fixtureCapability` benchmark bindings and added stale-binding coverage.
+     The bounded `127.0.0.1` JSON preflight passed under the validated
+     process-local escalated context. The focused protected-context suite then
+     passed twelve of twelve, and the full ordered W401 acceptance passed
+     twenty-seven of twenty-seven, including the stalled-body deadline test.
+     W404/W405 import-order tests passed six of six. The execution-only EPERM
+     was avoided by using the validated context; no guard was changed. These
+     are offline implementation tests, not live provider qualification or
+     adopted authority. W401 may now unblock implementation of frozen W402;
+     do not dispatch structured production queries until genuine qualification
+     and adoption exist. No provider, authority, release or production action.
+     EP001 remains NOT READY.
