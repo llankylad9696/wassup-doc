@@ -1416,3 +1416,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      Full output is candidate `.tmp/w406-process-temp/w410-focused-pair.log`.
      Sol is checking the frozen semantics before freezing the next exact order.
      W402 and EP001 remain NOT READY.
+137. UPDATE (2026-10-07, director): Sol 6.1 classified W410's four
+     focused failures: the schema message substring was missing `the`, the
+     third-round test used synchronous assertions on async recovery, and one
+     production validator had a fail-open. `validatePRecoveryDecision` skipped
+     exact manifest/relevance/checked-pair hash comparisons when current arrays
+     were empty. W411 freezes unconditional exact comparisons and corrected
+     async tests; focused pair only, since a separate known W412 blocker remains:
+     `loadP05` still checks nonexistent receipt `status: COMPLETE` instead of
+     the real `gate.status: PASS` receipt contract. Sol is freezing W412
+     separately. No code/test run for W411. W402 and EP001 remain NOT READY.
