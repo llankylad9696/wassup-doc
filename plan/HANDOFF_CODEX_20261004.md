@@ -1018,3 +1018,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      under .tmp/w398-escalated-probe-sn2gqe. No production packet, job, channel,
      release, rehearsal, provider, or canary operation occurred. Next exact
      order: W394 already-P migration guard. EP001 remains NOT READY.
+102. UPDATE (2026-10-07, director): W394 already-P migration guard
+     implementation passed its exact test once: eight passed, zero failed or
+     skipped. Only build/tools/lib/p_pipeline_migration.mjs and its focused test
+     changed; prior W393 edits remain in the isolated candidate. The plan/apply
+     guard preserves strict receipt validation, valid completed idempotence,
+     and same-transaction continuation while preventing new/replacement legacy
+     transactions for already-P jobs. No Titanic migration, job/cursor/receipt
+     state, stage, provider, resume, or production operation occurred. Candidate
+     remains uncommitted at dd7b83b54f4bd451a523c85a7ed4e27514ee0a21. Logs remain
+     under .tmp/w398-escalated-probe-sn2gqe. Next exact order: W395 packaging
+     caller correction. EP001 remains NOT READY.
