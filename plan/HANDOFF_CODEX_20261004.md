@@ -1054,3 +1054,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      existing success status plus publishable=true and retains
      human-review-required rejection. No code edit or test rerun occurred.
      EP001 remains NOT READY.
+105. UPDATE (2026-10-07, director): Sol 6.1 froze W399 for the W395
+     caller/helper mismatch. The shared S rights helper's exact success status
+     is "evidence-recorded" with publishable=true; unresolved assets yield
+     "human-review-required". The P12 caller's "PASS" requirement rejected the
+     helper's valid status. W399 changes only the caller predicate to require
+     "evidence-recorded" plus publishable=true and adds a regression test that
+     proves valid recorded rights reach the writer while unresolved rights
+     still block before writing. No helper or rights evidence semantics change.
+     Saved at plan/orders/W399/W399.sol.md; exact five-test acceptance remains
+     outstanding. EP001 remains NOT READY.
