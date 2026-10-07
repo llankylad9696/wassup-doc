@@ -958,3 +958,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     workaround, release, provider call, or channel/job change occurred. W392 is
     blocked pending Astra's exact minimal correction order; do not change gates
     or bypass the failing checks. EP001 remains NOT READY.
+97. UPDATE (2026-10-07, director): Sol 6.1 reviewed W392's bounded test
+    failures. Two fixture failures are explained by fixture code cloning
+    committed HEAD while the exact approved W392 tree was only in the worktree;
+    the pipefail assertion resolved Windows' WSL bash launcher instead of the
+    installed Git Bash. No product or gate defect is inferred from these
+    environment/setup failures. Sol froze W397 to stage/commit only the verified
+    twenty-four W392 paths on the isolated candidate, verify them unchanged,
+    then run the same acceptance suite once with process-local Git Bash PATH.
+    All pipefail assertions remain unchanged. W397 does not authorize release,
+    provider calls, or production changes. The lineage stderr remains
+    unclassified and is not edited without a failing named test. Order saved at
+    plan/orders/W397/W397.sol.md.
