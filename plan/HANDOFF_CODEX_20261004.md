@@ -1088,3 +1088,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      within W396 Files. Sol is freezing the minimal export correction order;
      do not resume tests until saved. Full output is preserved beneath candidate
      .tmp/w398-escalated-probe-sn2gqe. EP001 remains NOT READY.
+108. UPDATE (2026-10-07, director): Sol 6.1 froze W400's minimal P09
+     export correction: re-export the already imported adapter ID from
+     gemini_p_audio_audition.mjs without defining a second value. After that
+     exact one-line change, rerun the previously failed combined audition,
+     qualification, and production-binding suite once; on pass only, run the
+     four remaining W396 regression commands sequentially and stop at first
+     failure. No provider/network, route, model, gate, or out-of-scope change.
+     Order saved at plan/orders/W400/W400.sol.md.
