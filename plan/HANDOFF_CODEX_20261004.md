@@ -1614,3 +1614,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      Inspection agents I1-I6 may still be finishing; check
      plan/ONE_SHOT_BUILD/inspect/ and rerun any missing slice. Then write
      REPORT.md. EP001 NOT READY.
+154. UPDATE (2026-10-08 00:10, Claude director): All six one-shot inspections
+     done and committed (plan/ONE_SHOT_BUILD/inspect/I1-I6.md; I2/I4/I6 by Sol on
+     Codex, I1/I3/I5 by Opus). Integration done: candidate work backed up to
+     archive/candidate-backup-20261008/ (tracked.patch + untracked.tar),
+     committed on codex/ep001-readiness-candidate, rebased onto codex/astra (no
+     file overlap) and fast-forwarded INTO MAIN: main HEAD 3d8b328 now holds all
+     W383/W392-W413 engine code. RUNNING: baseline fast suite on main
+     (.tmp/full/fails.txt), and the consolidation architect writing
+     plan/ONE_SHOT_BUILD/REPORT.md (17 sections), PACKAGES.md and frozen
+     schematics plan/orders/W270/SCHEMATICS/OS-P<N>.astra.md (<=6 parallel,
+     disjoint). Key findings: EP001 is really blocked at P01 (Codex output
+     admission), P03 re-validation always stale, P07-P10 gate/producer contract
+     mismatches, P10/P11/P12 chapter contract mismatch, P12 package producers
+     absent, ship refused without lineage migration root. User asks to batch:
+     lineage approval, P09 audio policy, music/SFX source, thumbnails.
+     Disk: retire tool hardened (b7776c1); OS-I*/W415-W417 worktrees retired.
+     EP001 NOT READY.
