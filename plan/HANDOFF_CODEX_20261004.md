@@ -1162,6 +1162,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W401 is not accepted, and no W402, provider, production or release action
      may proceed until the blocker is resolved and acceptance is valid.
      EP001 remains NOT READY.
+115. UPDATE (2026-10-07, director): Sol 6.1 traced the W401 load failure
+     to a cycle: provider_contracts -> provider_protected_context ->
+     provider_clients -> candidate_normalizer -> provider_contracts.
+     candidate_normalizer reads both ContractError and FIELD_STATES during
+     module evaluation, before provider_contracts initializes them. W404
+     extracts those unchanged shared primitives to a dependency-free leaf,
+     re-exports the same identities, and adds isolated import-order regressions
+     for all four entry modules. It changes no qualification/admission policy.
+     W404 is a separate exact Luna order; its focused suite must pass before
+     rerunning the previously blocked W401 acceptance once. No code/test run
+     occurred for W404 yet. EP001 remains NOT READY.
 111. UPDATE (2026-10-07, director): Astra clarified W401's authority
      boundary after the candidate lacked installed qualification and adoption
      projections. This blocks production structured-query admission, dispatch,
