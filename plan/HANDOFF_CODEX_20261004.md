@@ -1603,3 +1603,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      packages, dispatch lanes. If an inspect file is missing, rerun that slice
      with the same prompt (read MANDATE + INSPECTION_PLAN, write inspect/<ID>.md).
      EP001 NOT READY.
+153. UPDATE (2026-10-07 ~20:20, Claude director, usage limit reached): Mandate
+     now loads via project CLAUDE.md; disk-hygiene rules added to MANDATE.md.
+     Disk inventory written to .tmp/disk/inventory.tsv (sizes) and
+     .tmp/disk/worktrees.tsv (name, HEAD, ancestor-of-main, dirty count,
+     registered). NOTHING deleted yet. NEXT: show the user the delete list;
+     retire only worktrees that are ancestor-of-main=yes AND clean, via
+     plan/tools/retire_worktrees.sh (never EP001-readiness, W383, ENG-rel,
+     .tmp/rehearsal/titanic-works); list the rest for user decision.
+     Inspection agents I1-I6 may still be finishing; check
+     plan/ONE_SHOT_BUILD/inspect/ and rerun any missing slice. Then write
+     REPORT.md. EP001 NOT READY.
