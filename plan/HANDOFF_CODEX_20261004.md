@@ -1488,3 +1488,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      run is established. W403 P12 still lacks authentic measured packaging and
      current-final sample-level watchthrough evidence. No provider, release, or
      production action. EP001 remains NOT READY.
+144. UPDATE (2026-10-07, director): Director-run W383 offline acceptance was
+     attempted in its isolated worktree. Initial execution under the restrictive
+     sandbox failed the test's native canonical-path check (`realpath` EPERM),
+     so no assertion was accepted. A bounded elevated preflight passed native
+     realpath, repository-contained write/rename and isolated Git init/config;
+     the one elevated release-train run then passed. W383 qualification-release
+     passed ten of ten and lineage passed seven of seven. Final
+     `test_auto_repair_runner` failed: its dispatched Agent.Space fallback case
+     expected `shipped` but returned `report-invalid`; no source change or retry
+     occurred. Logs are preserved under
+     `.worktrees/W383/.tmp/director-test-runtime/`. Sol is tracing whether the
+     remaining failure is fixture or production contract. W383 and release
+     readiness remain blocked; no release/channel/production action occurred.
