@@ -19,6 +19,7 @@ import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
 import {ContractError, buildQueryVariant, canonicalJson, contractHash, QUERY_VARIANT_VERSION, sha256, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
+import {admitProtectedContext, validateProtectedWireRequest} from "./provider_protected_context.mjs";
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
 import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
 
@@ -145,6 +146,8 @@ function providerCacheFile(providerId, query, options = {}) {
     page: options.page ?? null,
     offset: options.offset ?? null,
     queryOptions: JSON.stringify(Object.fromEntries(["startDate","endDate","dates","series","typeOfMaterials","fieldFilters","facets","acousticFilters","similarTo","similaritySpace","terrainOperation","path","bbox","resolutionM","pointsPerSegment","demResolution"].filter(key => options[key] !== undefined).map(key => [key, options[key]]))),
+    protectedContext: options.protectedContext||null,
+    protectedContextAdmission: options.protectedContextAdmission||null,
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(process.cwd(), "build", "task_cache", "provider_search", `${providerId}-${hash}.json`);
@@ -1428,8 +1431,8 @@ export function providerCorpusFingerprint(providerId) {
 export const CORPUS_STATE_UNKNOWN = "corpus-state-unknown";
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
-function providerQueryVariant(providerId, query, options, queryKind, qualificationProbe = false) {
-  const root = process.cwd();
+function providerQueryVariant(providerId, query, options, queryKind, qualificationProbe = false, protectedContextQualificationVariant=null) {
+  const root = options?.root || process.cwd(), episodeId=options?.episodeId||options?.episode?.episodeId||options?.episode||null;
   const contract = loadProviderContract(root, providerId);
   const validation = validateProviderContract(contract);
   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
@@ -1444,8 +1447,9 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
     protectedContext: options?.protectedContext,
     negativeContext: options?.negativeContext ?? [],
     cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
+    root, episodeId,
   };
-  const variant = qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput);
+  const variant = protectedContextQualificationVariant || (qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput));
   const errors = validateQueryVariant(variant).errors;
   if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
   return {contract, variant};
@@ -1550,7 +1554,7 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
   };
 }
 
-async function searchProviderInternal(providerId, query, options, {qualificationProbe = false} = {}) {
+async function searchProviderInternal(providerId, query, options, {qualificationProbe = false, protectedContextQualificationVariant=null} = {}) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
   const descriptor = sourceQueryDescriptor({
@@ -1560,7 +1564,7 @@ async function searchProviderInternal(providerId, query, options, {qualification
     operation: options?.operation,
     endpoint: options?.endpoint,
   });
-  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind, qualificationProbe);
+  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind, qualificationProbe, protectedContextQualificationVariant);
   const pageCursor = options?.cursor ?? options?.nativeQuery?.cursor ?? null;
   if (pageCursor !== null && contract.pagination.style === "none") {
     throw new ContractError("CAPABILITY_UNAVAILABLE", `provider ${providerId} does not declare pagination`, {providerId});
@@ -1580,16 +1584,29 @@ async function searchProviderInternal(providerId, query, options, {qualification
     endpoint: descriptor.endpoint,
     providerContract: contract,
     queryVariant,
+    root: options?.root || process.cwd(),
+    episodeId: options?.episodeId || options?.episode?.episodeId || options?.episode || null,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
+  if(queryVariant.protectedContext?.mode==="structured")normalizedOptions.protectedContextAdmission=admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
   const requestJsonImpl = options?.requestJson || requestJson;
+  let measuredTransaction=null;
   normalizedOptions.requestJson = (url, requestOptions = {}, timeoutMs = 20000, maxAttemptsOverride = 0) => {
     const maximum=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
     const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
     let parsed;try{parsed=new URL(String(url));}catch{}
     if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
     if(typeof requestOptions.body==="string"){try{const body=JSON.parse(requestOptions.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});}catch(error){if(error instanceof ContractError)throw error;}}
-    return requestJsonImpl(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
+    if(queryVariant.protectedContext?.mode==="structured"){
+      if(!qualificationProbe)admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
+      if(qualificationProbe&&measuredTransaction)throw new ContractError("CAPABILITY_UNAVAILABLE","protected-context qualification is limited to one request per variant",{providerId});
+      const wire=validateProtectedWireRequest({contract,variant:queryVariant,url,requestOptions});
+      if(!wire.ok)throw new ContractError("CAPABILITY_UNAVAILABLE",`protected query wire request refused: ${wire.errors.join("; ")}`,{providerId});
+      measuredTransaction={wireQueryHash:sha256(wire.wireQuery),queryParameter:wire.queryParameter,endpointOrigin:wire.endpointOrigin,endpointPath:wire.endpointPath,requestHash:sha256({providerId,contractHash:contractHash(contract),variantKey:queryVariant.canonicalKey,wireQueryHash:sha256(wire.wireQuery)})};
+    }
+    const response=requestJsonImpl(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
+    if(qualificationProbe&&queryVariant.protectedContext?.mode==="structured")return Promise.resolve(response).then(value=>{if(measuredTransaction)measuredTransaction.responseHash=sha256(value);return value;});
+    return response;
   };
   if (qualificationProbe) normalizedOptions.requestHeaders = async (url, {accept = "*/*"} = {}) => {
     const response = await httpRequest(url, {method:"HEAD", headers:{accept}, redirect:"error"}, 10000);
@@ -1636,7 +1653,16 @@ async function searchProviderInternal(providerId, query, options, {qualification
   if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
   else if (cacheFile) writeProviderCache(cacheFile, result);
   const normalized = normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
-  return {...normalized, rawResponseHash: result.rawResponseHash || sha256(result)};
+  return {...normalized, rawResponseHash: result.rawResponseHash || sha256(result), ...(qualificationProbe&&protectedContextQualificationVariant?{qualificationTransaction:measuredTransaction?{...measuredTransaction,variantKey:queryVariant.canonicalKey,protectedContextHash:sha256(queryVariant.protectedContext),negativeContextHash:sha256(queryVariant.negativeContext)}:null}:{})};
+}
+
+/** Frozen two-variant qualification seam. Production callers cannot select this internal mode. */
+export async function searchProtectedContextQualification({providerId,variant,root,episodeId,env,requestJson:requestJsonImpl}={}){
+  if(!variant||variant.providerId!==providerId||variant.protectedContext?.mode!=="structured"||variant.queryKind!=="text")throw new ContractError("SCHEMA_MISMATCH","qualification query variant is invalid",{providerId});
+  const result=await searchProviderInternal(providerId,variant.query,{root,episodeId,env,queryKind:"text",requirementId:variant.requirementId,filters:Object.fromEntries((variant.filters||[]).map(row=>[row.name,row.value])),protectedContext:variant.protectedContext,negativeContext:variant.negativeContext,requestJson:requestJsonImpl,disableProviderCache:true},{qualificationProbe:true,protectedContextQualificationVariant:variant});
+  if(!Array.isArray(result.candidates)||!/^[a-f0-9]{64}$/.test(String(result.rawResponseHash||"")))throw new ContractError("PROVIDER_SHAPE_ERROR","qualification response is not a valid normalized provider response",{providerId});
+  if(!result.qualificationTransaction||!/^[a-f0-9]{64}$/.test(result.qualificationTransaction.responseHash||""))throw new ContractError("CAPABILITY_UNAVAILABLE","qualification request did not produce measured wire/response evidence",{providerId});
+  return{response:result,transaction:result.qualificationTransaction};
 }
 
 export async function searchProvider(providerId, query, options) {

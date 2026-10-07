@@ -58,5 +58,23 @@
       "additionalBudgetUsd": 0,
       "secretsAllowed": false
     }
+  ],
+  "geminiBillingDisabledAttestations": [
+    {
+      "id": "gemini-billing-disabled-existing-pool-20261007",
+      "enabled": true,
+      "authorizedBy": "user",
+      "authorizedOn": "2026-10-07",
+      "timezone": "Africa/Harare",
+      "userStatement": "Yes, billing disabled",
+      "userStatementSha256": "7321547ff83a30ed255e92b312c21739f02266aea6a10ae5f619c1fdce58ddb4",
+      "scope": "existing configured nineteen Gemini keys and their projects",
+      "configuredKeyCountAttested": 19,
+      "billingDisabled": true,
+      "evidenceClass": "user-attestation",
+      "existingConfiguredPoolOnly": true,
+      "additionalBudgetUsd": 0,
+      "secretsAllowed": false
+    }
   ]
 }

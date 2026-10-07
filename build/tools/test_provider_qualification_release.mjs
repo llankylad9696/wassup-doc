@@ -6,11 +6,12 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {loadProviderContract,contractHash} from "./lib/provider_contracts.mjs";
+import {loadProviderContract,contractHash,sha256} from "./lib/provider_contracts.mjs";
 import {runFixtureProbe} from "./provider_probe.mjs";
 import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
 import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
+import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 
 const fixture = `EP${9}00`;
 assertFixtureEpisode(fixture, "exercise provider qualification fixtures");
@@ -30,6 +31,27 @@ test("complete negative W287 inventory is valid and replaces old positive eviden
   const next=makeQualificationSuccessor({snapshot:base(),predecessor:{generation:binding.generation,digest:binding.projectionDigest,adoptionDigest:firstIdentityDigest},target});
   assert.equal(compareQualificationSuccessor(next,previous,{target}),"successor");
   assert.deepEqual(next.rows.map(row=>row.status),["absent"]);
+});
+
+test("version two qualification never admits structured context",()=>{
+  const snapshot=base();snapshot.rows=[{providerId:"synthetic-provider",status:"qualified",contractHash:h("contract"),receiptHash:h("receipt"),docsHash:h("docs"),requestHash:h("request"),responseHash:h("response"),observedAt:new Date(0).toISOString(),expiresAt:new Date(14400000).toISOString(),protectedContext:null}];
+  assert.equal(validateProviderQualificationSnapshot(snapshot,{target,allowExpired:true}).ok,false,"v2 cannot carry capability data");
+});
+
+test("version three requires baseline and capability qualification",()=>{
+  const snapshot=base();snapshot.schemaVersion=3;snapshot.rows=[{providerId:"synthetic-provider",status:"qualified",contractHash:h("contract"),receiptHash:h("receipt"),docsHash:h("docs"),requestHash:h("request"),responseHash:h("response"),observedAt:new Date(0).toISOString(),expiresAt:new Date(14400000).toISOString(),protectedContext:null}];
+  assert.equal(validateProviderQualificationSnapshot(snapshot,{target,allowExpired:true}).ok,true,"baseline remains independently qualified with null capability");
+  snapshot.rows[0].protectedContext={schemaVersion:"invalid"};
+  assert.equal(validateProviderQualificationSnapshot(snapshot,{target,allowExpired:true}).ok,false,"malformed non-null capability is rejected");
+});
+
+test("fixture capability cannot enter production projection",()=>{
+  const context={mode:"structured",exactQuery:null,entities:["Entity"],places:["Place"],eras:["Era"],exclusions:["exclude"]};
+  const variant=(key,query)=>({providerId:"synthetic-provider",contractHash:h("contract"),queryKind:"text",protectedContext:context,negativeContext:context.exclusions,canonicalKey:key,query});
+  const baseVariant=variant(h("base-key"),"Entity Place Era"),widenedVariant=variant(h("wide-key"),"Entity Place Era synonym");
+  const tx=(v)=>({variantKey:v.canonicalKey,requestHash:h("request"),responseHash:h("response"),wireQueryHash:sha256(v.query),protectedContextHash:sha256(context),negativeContextHash:sha256(context.exclusions),queryParameter:"q",endpointOrigin:"https://fixture.invalid",endpointPath:"/search"});
+  const capability={schemaVersion:"PProtectedContextQualificationV1",providerId:"synthetic-provider",contractHash:h("contract"),adapterFingerprint:h("adapter"),profileId:PROTECTED_CONTEXT_PROFILE_V1.profileId,profileHash:protectedContextProfileHash(),benchmarkHash:h("benchmark"),benchmarkResultHash:h("result"),probeType:"fixture",verdict:"PASS",observedAt:new Date(0).toISOString(),baseVariant,widenedVariant,transactions:[tx(baseVariant),tx(widenedVariant)],error:null};
+  assert.ok(validateProtectedContextQualification(capability,{providerId:"synthetic-provider",contractHash:h("contract"),production:true,now:1}).errors.some(error=>/fixture|live/.test(error)));
 });
 
 test("snapshot target identity ignores key order and rejects differing values or fields",()=>{
@@ -169,6 +191,7 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   assert.deepEqual(resolved.target,fixture.target);
   assert.equal(predecessor.adoptionDigest,adopted.acceptedIdentityDigest);
   assert.equal(adopted.acceptedIdentityDigest,fixture.acceptedIdentityDigest);
+  assert.deepEqual(adopted.protectedContextByProvider,{},"legacy v2 authority grants baseline eligibility only");
   const outputFile=path.join(fixture.engineRoot,"build/audit/provider_qualification_release.json");
   const args=["--import",pathToFileURL(path.join(fixture.containerRoot,"clock.mjs")).href,path.join(repoRoot,"build/tools/export_provider_qualification.mjs"),"--engine-root",fixture.engineRoot,"--source-root",fixture.engineRoot,"--source-receipts",path.join(fixture.engineRoot,"plan/orders/W287/receipts"),"--target-root",fixture.channelRoot,"--target-slug",fixture.target.slug,"--target-episode",fixture.target.episodeId,"--predecessor",path.join(fixture.channelRoot,"build/runtime/engine_release_adoption.json"),"--output",outputFile];
   const env={...process.env,TEMP:path.join(fixture.containerRoot,"process-temp"),TMP:path.join(fixture.containerRoot,"process-temp"),TMPDIR:path.join(fixture.containerRoot,"process-temp")};
@@ -181,6 +204,8 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   assert.equal(validateProviderQualificationSnapshot(candidate,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
   assert.equal(validateQualificationInventory(candidate,registry,contracts),true);
   assert.equal(candidate.generation,predecessor.generation+1);
+  assert.equal(candidate.schemaVersion,3,"new exporter emits the v3 projection");
+  assert.ok(candidate.rows.filter(row=>row.status==="qualified").every(row=>Object.hasOwn(row,"protectedContext")),"qualified v3 rows explicitly carry null when no capability is authorized");
   assert.deepEqual(candidate.predecessor,{generation:predecessor.generation,digest:predecessor.digest,adoptionDigest:predecessor.adoptionDigest});
   const unavailableIds=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
   const unavailableRows=candidate.rows.filter(row=>row.contractHash===null);

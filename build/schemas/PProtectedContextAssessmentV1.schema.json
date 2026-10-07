@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PProtectedContextAssessmentV1.schema.json",
+  "title": "PProtectedContextAssessmentV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateHash", "requirementHash", "protectedContextHash", "entities", "places", "eras", "exclusions"],
+  "properties": {
+    "schemaVersion": {"const": "PProtectedContextAssessmentV1"},
+    "candidateHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "requirementHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "protectedContextHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "entities": {"type": "array", "items": {"$ref": "#/$defs/term"}},
+    "places": {"type": "array", "items": {"$ref": "#/$defs/term"}},
+    "eras": {"type": "array", "items": {"$ref": "#/$defs/term"}},
+    "exclusions": {"type": "array", "items": {"$ref": "#/$defs/term"}}
+  },
+  "$defs": {
+    "term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "verdict", "evidence"],
+      "properties": {
+        "term": {"type": "string", "minLength": 1},
+        "verdict": {"enum": ["SATISFIED", "VIOLATED", "UNKNOWN"]},
+        "evidence": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

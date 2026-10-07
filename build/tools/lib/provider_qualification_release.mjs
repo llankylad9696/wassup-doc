@@ -5,6 +5,7 @@ import {execFileSync} from "node:child_process";
 import {normalizeSlug,readRegistry,channelBySlug} from "./channel_projects.mjs";
 import {sha256 as canonicalContractContentHash} from "./provider_contracts.mjs";
 import {validateProtectedValidationEvidence,verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
+import {validateProtectedContextQualification} from "./provider_protected_context.mjs";
 
 export const POLICY_PATH = "build/config/provider_qualification_policy.json";
 export const PROJECTION_PATH = "build/audit/provider_qualification_release.json";
@@ -180,7 +181,7 @@ export function validateProviderQualificationSnapshot(snapshot, {now = Date.now(
   const fields=["schemaVersion","sourceKind","target","generation","predecessor","inventoryHash","sourceHashes","policyHash","validatorEngineTreeHash","issuedAt","rows"];
   if (!snapshot || typeof snapshot!=="object" || Array.isArray(snapshot)) return {ok:false,errors:["snapshot must be object"]};
   if (Object.keys(snapshot).sort().join("|")!==fields.sort().join("|")) errors.push("snapshot fields are not exact");
-  if (snapshot.schemaVersion!==2 || snapshot.sourceKind!=="W287") errors.push("snapshot source or schema is invalid");
+  if (![2,3].includes(snapshot.schemaVersion) || snapshot.sourceKind!=="W287") errors.push("snapshot source or schema is invalid");
   if(snapshot.target&&Object.keys(snapshot.target).sort().join("|")!==["episodeId","slug"].sort().join("|")) errors.push("snapshot target fields are not exact");
   if (!snapshot.target || typeof snapshot.target.slug!=="string" || !snapshot.target.slug || !/^EP\d{3}$/.test(snapshot.target.episodeId||"")) errors.push("snapshot target is invalid");
   else {try{if(normalizeSlug(snapshot.target.slug)!==snapshot.target.slug)errors.push("snapshot target slug is not canonical");}catch{errors.push("snapshot target slug is invalid");}}
@@ -205,7 +206,13 @@ export function validateProviderQualificationSnapshot(snapshot, {now = Date.now(
       if(!row||typeof row.providerId!=="string"||ids.has(row.providerId)){errors.push("provider rows are malformed or duplicated");continue;} ids.add(row.providerId);
       if(row.providerId==="fixture-local"&&row.status==="qualified") errors.push("fixture providers cannot be production-qualified");
       const qualifiedFields=["providerId","status","contractHash","receiptHash","docsHash","requestHash","responseHash","observedAt","expiresAt"],negativeFields=["providerId","status","contractHash","reason"];
-      if(Object.keys(row).sort().join("|")!== (row.status==="qualified"?qualifiedFields:negativeFields).sort().join("|")) errors.push(`row fields are not exact for ${row.providerId}`);
+      const allowedQualified=snapshot.schemaVersion===3?[...qualifiedFields,"protectedContext"]:qualifiedFields;
+      if(Object.keys(row).sort().join("|")!== (row.status==="qualified"?allowedQualified:negativeFields).sort().join("|")) errors.push(`row fields are not exact for ${row.providerId}`);
+      if(snapshot.schemaVersion===2&&Object.hasOwn(row,"protectedContext"))errors.push(`version-two row cannot carry protected capability for ${row.providerId}`);
+      if(snapshot.schemaVersion===3&&row.status==="qualified"){
+        if(!Object.hasOwn(row,"protectedContext"))errors.push(`version-three qualified row requires protectedContext for ${row.providerId}`);
+        else if(row.protectedContext!==null){const cap=validateProtectedContextQualification(row.protectedContext,{providerId:row.providerId,contractHash:row.contractHash,now,production:true});if(!cap.ok)errors.push(`invalid protected capability for ${row.providerId}: ${cap.errors.join("; ")}`);}
+      }
       if(!["qualified","absent","invalid","stale","unqualified"].includes(row.status)) errors.push(`row status invalid for ${row.providerId}`);
       if(row.contractHash===null){if(row.status!=="unqualified"||row.reason!=="contract-unavailable"||!exactKeys(row,["providerId","status","contractHash","reason"]))errors.push(`unavailable contract row is invalid for ${row.providerId}`);continue;}
       if(!hash(row.contractHash)) errors.push(`contract hash invalid for ${row.providerId}`);
@@ -265,7 +272,8 @@ export function readAdoptedProviderQualification({root, episodeId=null, now=Date
     if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));
     if(JSON.stringify(qualificationBinding(snapshot,bytes))!==JSON.stringify(release.qualificationBinding)||!canonicalQualificationBytes(acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release})).equals(canonicalQualificationBytes(tail.acceptedIdentity))) throw fail("qualification-evidence-stale","installed projection does not match accepted lineage identity");
     if(adoption&&(adoption.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest||adoption.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash||adoption.highestAcceptedQualificationGeneration!==tail.acceptedIdentity.generation)) throw fail("qualification-evidence-stale","runtime adoption cache differs from anchored lineage");
-    return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>row.status==="qualified"&&now<Date.parse(row.expiresAt)).map(row=>row.providerId),binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
+    const protectedContextByProvider=Object.fromEntries(snapshot.schemaVersion===3?snapshot.rows.filter(row=>row.status==="qualified"&&row.protectedContext&&now<Date.parse(row.expiresAt)&&now<Date.parse(row.protectedContext.observedAt)+14400000&&validateProtectedContextQualification(row.protectedContext,{providerId:row.providerId,contractHash:row.contractHash,now,production:true}).ok).map(row=>[row.providerId,row.protectedContext]):[]);
+    return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>row.status==="qualified"&&now<Date.parse(row.expiresAt)).map(row=>row.providerId),protectedContextByProvider,binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
   } catch(error) {
     if(error.code==="ENOENT") throw fail("qualification-evidence-stale","adopted provider qualification projection is missing");
     throw error;

@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import strictAssert from "node:assert/strict";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
-import {loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
+import {buildQueryVariant,loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
 import {pixabayRequestQuery,supportedProviderIds,searchProvider,providerSearchIsCacheable,buildFreesoundSearchParams} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,buildProviderCoverageBinding,coverageStampBinding,isMediaSearchProvider,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
@@ -179,11 +179,15 @@ export function testProviderContracts(root = process.cwd()) {
   if (!contracts.providers?.["usgs-3dep"]?.resultExtensions?.includes("geodataArtifacts")) errors.push("usgs-3dep: geodataArtifacts result extension is not declared");
   if (JSON.stringify(contracts.normalizedEnvelope) !== JSON.stringify(["candidates","totalAvailable","next","responseShape"])) errors.push("normalized provider envelope contract changed or is incomplete");
 
+  const fixtureContract=loadProviderContract(root,"fixture-local"),structured={mode:"structured",exactQuery:null,entities:["named entity"],places:["named place"],eras:["nineteen twelve"],exclusions:["modern"]};
+  let admissionError=null;try{buildQueryVariant({root,episodeId:"EP001",contract:fixtureContract,query:"named entity named place nineteen twelve",queryKind:"text",protectedContext:structured,negativeContext:structured.exclusions});}catch(error){admissionError=error;}
+  if(!["qualification-evidence-stale","CAPABILITY_UNAVAILABLE"].includes(admissionError?.code))errors.push("structured buildQueryVariant bypassed installed qualification admission");
+
   if (errors.length) throw new Error(`PROVIDER CONTRACT TEST FAIL:\n- ${errors.join("\n- ")}`);
   const coverage=testProviderCoverageRegression();
   const mediaScope=testMediaSearchScopeRegression(root);
   const scoped=testScopedProviderPreflightRegression();
-  return {contracts:Object.keys(contracts.providers||{}).length,adapters:adapters.size,coverageCases:coverage.cases,scopedCases:scoped.cases,mediaScopeCases:mediaScope.cases};
+  return {contracts:Object.keys(contracts.providers||{}).length,adapters:adapters.size,coverageCases:coverage.cases,scopedCases:scoped.cases,mediaScopeCases:mediaScope.cases,protectedAdmissionCases:1};
 }
 
 export function testMediaSearchScopeRegression(root = process.cwd()) {

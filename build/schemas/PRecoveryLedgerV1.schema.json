@@ -84,9 +84,9 @@
           }
         },
         "actualDecisionReceipt": {
-          "type": [
-            "object",
-            "null"
+          "oneOf": [
+            {"type": "null"},
+            {"$ref": "#/$defs/decision"}
           ]
         },
         "disposition": {
@@ -102,6 +102,37 @@
             "null"
           ]
         }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"disposition": {"const": "RESOLVED"}}},
+          "then": {"properties": {"actualDecisionReceipt": {"type": "object"}}}
+        }
+      ]
+    }
+    ,
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "producer", "episodeId", "runId", "parentStageId", "requirementId", "requirementHash", "protectedContextHash", "p05ReceiptHash", "inputManifestHashes", "frontierHash", "round", "step", "priorVariant", "resultVariant", "contractHash", "adapterFingerprint", "qualificationIdentityDigest", "protectedContextQualificationHash", "sourceCheckedPairHashes", "sourceRelevanceReceiptHashes", "decisionHash"],
+      "properties": {
+        "schemaVersion": {"const": "PRecoveryDecisionV1"}, "producer": {"const": "engine-approved-synonym-recovery-v1"},
+        "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"}, "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"}, "parentStageId": {"const": "P06"},
+        "requirementId": {"type": "string", "minLength": 1}, "requirementHash": {"$ref": "#/$defs/hash"}, "protectedContextHash": {"$ref": "#/$defs/hash"}, "p05ReceiptHash": {"$ref": "#/$defs/hash"},
+        "inputManifestHashes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}}, "frontierHash": {"$ref": "#/$defs/hash"}, "round": {"type": "integer", "minimum": 1, "maximum": 2}, "step": {"const": "add-approved-synonyms"},
+        "priorVariant": {"$ref": "#/$defs/variant"}, "resultVariant": {"$ref": "#/$defs/variant"}, "contractHash": {"$ref": "#/$defs/hash"}, "adapterFingerprint": {"$ref": "#/$defs/hash"}, "qualificationIdentityDigest": {"$ref": "#/$defs/hash"}, "protectedContextQualificationHash": {"$ref": "#/$defs/hash"},
+        "sourceCheckedPairHashes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/hash"}}, "sourceRelevanceReceiptHashes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/hash"}}, "decisionHash": {"$ref": "#/$defs/hash"}
+      }
+    },
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "variant": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "variantId", "requirementId", "providerId", "queryKind", "query", "filters", "protectedContext", "negativeContext", "documentedMaxQueryChars", "effectiveMaxQueryChars", "contractHash", "cursor", "canonicalKey"],
+      "properties": {
+        "schemaVersion": {"const": "1.0.0"}, "variantId": {"type": "string", "minLength": 1}, "requirementId": {"type": "string", "minLength": 1}, "providerId": {"type": "string", "minLength": 1}, "queryKind": {"type": "string", "minLength": 1}, "query": {"type": "string", "minLength": 1},
+        "filters": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "value"], "properties": {"name": {"type": "string", "minLength": 1}, "value": {"type": "string"}}}},
+        "protectedContext": {"type": "object", "additionalProperties": false, "required": ["mode", "exactQuery", "entities", "places", "eras", "exclusions"], "properties": {"mode": {"enum": ["structured", "exact-query"]}, "exactQuery": {"type": ["string", "null"]}, "entities": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "places": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "eras": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "exclusions": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}},
+        "negativeContext": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "documentedMaxQueryChars": {"type": ["integer", "null"], "minimum": 1}, "effectiveMaxQueryChars": {"type": ["integer", "null"], "minimum": 1}, "contractHash": {"$ref": "#/$defs/hash"}, "cursor": {"type": ["string", "integer", "null"]}, "canonicalKey": {"$ref": "#/$defs/hash"}
       }
     }
   }

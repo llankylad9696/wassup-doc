@@ -38,6 +38,7 @@ const GEMINI_ACTUAL_MEDIA_TASK = "gemini-actual-media-observer";
 const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
 const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
 const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "8138b7592b4d08c7c4450d7b74ce0ba9045ab3fb5ba5f816f7704d36fd96d9d6";
+const GEMINI_P_AUDIO_TASKS = new Set(["gemini-p-audio-observer", "gemini-p-audio-reviewer"]);
 let cacheWriteCount = 0;
 
 function canonicalJson(value) {
@@ -1051,8 +1052,12 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8 }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, continueAfterTransportPair = false, retrySameKeyTransport = true, allowedProviderProjectKeyBuckets = [], actualMediaRequestId = null, actualMediaManifest = null, actualMediaCountTokenLimit = 8, pAudioRequestId = null, pAudioManifest = null, strictMediaTaskName = null }) {
   const strictActualMedia = Boolean(actualMediaRequestId);
+  const strictPAudio = Boolean(pAudioRequestId);
+  const strictMedia = strictActualMedia || strictPAudio;
+  const strictRequestId = strictActualMedia ? actualMediaRequestId : pAudioRequestId;
+  const strictManifest = strictActualMedia ? actualMediaManifest : pAudioManifest;
   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
   if (!configuredPairs.length) {
     const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
@@ -1081,7 +1086,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // Existing per-checkout usage rows are rebound to the current key/project identities under a
   // lock. This is idempotent and lets the first post-upgrade run retain already-spent quota.
   bindLegacyKeyBuckets(root, models, buckets);
-  const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
+  const base = strictPAudio ? "https://generativelanguage.googleapis.com" : String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
   const sharedAdmission = createGeminiAdmission({root});
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
@@ -1094,7 +1099,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseFormat, responseJsonSchema});
   const body = { contents: [{ parts }], generationConfig };
   const serializedBody = JSON.stringify(body);
-  if (strictActualMedia && Buffer.byteLength(serializedBody, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw strictMediaError("packet-too-large", "serialized actual-media request exceeds the contract byte ceiling", "PACKET_TOO_LARGE");
+  if (strictMedia && Buffer.byteLength(serializedBody, "utf8") > GEMINI_ACTUAL_MEDIA_BODY_MAX) throw strictMediaError("packet-too-large", "serialized strict-media request exceeds the contract byte ceiling", "PACKET_TOO_LARGE");
 
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
@@ -1199,18 +1204,18 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // budget.  A short-lived conservative fallback is used only if countTokens is
     // unavailable; it remains an upper bound and is never silently treated as exact.
     let tokenCount;
-    try { tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media, requireExact: strictActualMedia, onRequest: strictActualMedia ? () => { if (countTokensCalls >= actualMediaCountTokenLimit) throw strictMediaError("token-count-unavailable", "actual-media countTokens invocation cap was reached", "TOKEN_COUNT_UNAVAILABLE"); countTokensCalls += 1; } : null }); }
-    catch (error) { if (strictActualMedia) { error.attempts = attempts; error.countTokensCalls = countTokensCalls; } throw error; }
-    if (strictActualMedia && tokenCount.source !== "gemini-countTokens") throw strictMediaError("token-count-unavailable", "actual-media dispatch requires exact countTokens", "TOKEN_COUNT_UNAVAILABLE");
-    const contextWindow = strictActualMedia ? 1_048_576 : 0;
+    try { tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media, requireExact: strictMedia, onRequest: strictMedia ? () => { if (countTokensCalls >= actualMediaCountTokenLimit) throw strictMediaError("token-count-unavailable", "strict-media countTokens invocation cap was reached", "TOKEN_COUNT_UNAVAILABLE"); countTokensCalls += 1; } : null }); }
+    catch (error) { if (strictMedia) { error.attempts = attempts; error.countTokensCalls = countTokensCalls; } throw error; }
+    if (strictMedia && tokenCount.source !== "gemini-countTokens") throw strictMediaError("token-count-unavailable", "strict-media dispatch requires exact countTokens", "TOKEN_COUNT_UNAVAILABLE");
+    const contextWindow = strictMedia ? 1_048_576 : 0;
     const requestTokenBudget = tokenCount.tokens;
-    if (strictActualMedia && requestTokenBudget + Number(maxTokens) > contextWindow) throw strictMediaError("output-budget-rejected", "measured input plus reserved output exceeds the pinned context window", "OUTPUT_BUDGET_REJECTED");
+    if (strictMedia && requestTokenBudget + Number(maxTokens) > contextWindow) throw strictMediaError("output-budget-rejected", "measured input plus reserved output exceeds the pinned context window", "OUTPUT_BUDGET_REJECTED");
     exactInputTokens = requestTokenBudget;
     let admissionReservation;
     try {
-      const admissionRequestId = !strictActualMedia || attempts === 0 ? (strictActualMedia ? actualMediaRequestId : crypto.randomUUID()) : `${crypto.createHash("sha256").update(actualMediaRequestId).digest("hex").slice(0,32)}:attempt-${attempts+1}`;
+      const admissionRequestId = !strictMedia || attempts === 0 ? (strictMedia ? strictRequestId : crypto.randomUUID()) : `${crypto.createHash("sha256").update(strictRequestId).digest("hex").slice(0,32)}:attempt-${attempts+1}`;
       admissionReservation = sharedAdmission.reserve({
-        requestId: admissionRequestId, task: strictActualMedia ? GEMINI_ACTUAL_MEDIA_TASK : "llm-review", model,
+        requestId: admissionRequestId, task: strictMedia ? (strictMediaTaskName || GEMINI_ACTUAL_MEDIA_TASK) : "llm-review", model,
         candidates: [{projectId: buckets[keyIndex], keyFingerprint: geminiKeyFingerprint(keys[keyIndex]), keyLabel: pairs[keyIndex].name}],
         inputTokens: requestTokenBudget, maxOutputTokens: Number(maxTokens), priority: "normal",
       });
@@ -1245,12 +1250,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
     try {
       sharedAdmission.markDispatched({reservationId: admissionReservation.reservationId});
-      if (strictActualMedia) actualMediaStartedAt = new Date().toISOString();
+      if (strictMedia) actualMediaStartedAt = new Date().toISOString();
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
         body: serializedBody,
-      }, 120000, strictActualMedia ? 0 : (retrySameKeyTransport && !isLastCombo ? 1 : 0)); // actual-media never replays an uncertain request
+      }, 120000, strictMedia ? 0 : (retrySameKeyTransport && !isLastCombo ? 1 : 0)); // strict media never replays an uncertain request
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
       await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
@@ -1284,7 +1289,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       const permanentCredentialFailure = error.status === 401 ||
         (error.status === 403 && !/rate[ -]?limit|quota|resource.?exhaust|retry.?after|temporar/i.test(String(error.message || "")));
       const typedQuotaFailure = error.status === 429 || (error.status === 403 && ["rate-limit", "quota-window-exhausted"].includes(errorClass));
-      const rotatable = strictActualMedia ? (typedQuotaFailure || permanentCredentialFailure) : (error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401 || networkTransport);
+      const rotatable = strictMedia ? (typedQuotaFailure || permanentCredentialFailure) : (error.status === 429 || error.status === 403 || error.status === 503 || error.status === 401 || networkTransport);
       if (rotatable) exhaustedGeminiCombos.add(comboKey);
       let providerObservation = null;
       if ((error.status === 429 || error.status === 403) && error.responseBody) {
@@ -1378,7 +1383,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }
       // Carry the try-count out on the error so the spend ledger can record "failed after 7 combos"
       // rather than defaulting to 1 and understating how much quota the failure actually burned.
-      if (!rotatable || isLastCombo || attempts >= physicalAttemptLimit) { error.attempts = attempts; if (strictActualMedia) error.countTokensCalls = countTokensCalls; throw error; }
+      if (!rotatable || isLastCombo || attempts >= physicalAttemptLimit) { error.attempts = attempts; if (strictMedia) error.countTokensCalls = countTokensCalls; throw error; }
       console.error(`llm_client: Gemini ${model} key ${keyIndex + 1}/${keys.length} failed (${error.status}); rotating`);
     }
   }
@@ -1410,12 +1415,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       lastError.retryAfterMs = retryAfterMs;
       lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
     }
-    if (strictActualMedia) { lastError.attempts = attempts; lastError.countTokensCalls = countTokensCalls; }
+    if (strictMedia) { lastError.attempts = attempts; lastError.countTokensCalls = countTokensCalls; }
     throw lastError;
   }
   if (json.error) throw new Error(`llm_client: Gemini ${json.error.code || ""} ${json.error.message || "request failed"}`);
   const candidateRows = Array.isArray(json.candidates) ? json.candidates : [];
-  if (strictActualMedia && (candidateRows.length !== 1 || candidateRows[0]?.finishReason !== "STOP" || !String(json.responseId || "").trim())) throw strictMediaError("invalid-completion", "actual-media response must contain one STOP candidate and a provider responseId", "INVALID_COMPLETION");
+  if (strictMedia && (candidateRows.length !== 1 || candidateRows[0]?.finishReason !== "STOP" || !String(json.responseId || "").trim())) throw strictMediaError("invalid-completion", "strict-media response must contain one STOP candidate and a provider responseId", "INVALID_COMPLETION");
   const candidate = candidateRows[0];
   // Thinking-enabled models (confirmed live 2026-07-30: gemma-4-31b-it) return a reasoning part
   // ahead of the real answer, marked "thought": true in the same parts[] array. Concatenating every
@@ -1423,9 +1428,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // response, which would corrupt every jsonMode caller's JSON.parse -- exactly the failure mode the
   // responseMimeType fix above was chasing, just from a different cause. Skip thought parts.
   const answerParts = (candidate?.content?.parts || []).filter(p => !p.thought);
-  if (strictActualMedia && (!answerParts.length || answerParts.some(p => typeof p.text !== "string" || Object.keys(p).some(k => !["text", "thought"].includes(k))))) throw strictMediaError("invalid-completion", "actual-media response contains non-text or tool parts", "INVALID_COMPLETION");
+  if (strictMedia && (!answerParts.length || answerParts.some(p => typeof p.text !== "string" || Object.keys(p).some(k => !["text", "thought"].includes(k))))) throw strictMediaError("invalid-completion", "strict-media response contains non-text or tool parts", "INVALID_COMPLETION");
   const text = answerParts.map(p => p.text || "").join("").trim();
-  if (strictActualMedia) { try { JSON.parse(text); } catch { throw strictMediaError("invalid-completion", "actual-media completion is not strict JSON", "INVALID_COMPLETION"); } }
+  if (strictMedia) { try { JSON.parse(text); } catch { throw strictMediaError("invalid-completion", "strict-media completion is not strict JSON", "INVALID_COMPLETION"); } }
   const usage = json.usageMetadata || {};
   return {
     text,
@@ -1439,17 +1444,18 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       thoughtsTokens: usage.thoughtsTokenCount || 0,
       inputTokenSource,
     },
-    requestId: strictActualMedia ? actualMediaRequestId : "",
+    requestId: strictMedia ? strictRequestId : "",
     responseId: json.responseId || "",
-    mediaTransportEvidence: strictActualMedia ? {
+    mediaTransportEvidence: strictMedia ? {
       schemaVersion: 1,
-      requestId: actualMediaRequestId,
+      requestId: strictRequestId,
+      taskName: strictMediaTaskName || GEMINI_ACTUAL_MEDIA_TASK,
       providerResponseId: json.responseId,
       model: modelUsed,
       providerProjectKeyBucket,
       requestBodySha256: crypto.createHash("sha256").update(serializedBody, "utf8").digest("hex"),
       responseBodySha256: crypto.createHash("sha256").update(canonicalJson(json), "utf8").digest("hex"),
-      media: actualMediaManifest.map((row, index) => ({...row, partIndex: index + 1})),
+      media: strictManifest.map((row, index) => ({...row, partIndex: index + 1})),
       responseSchemaSha256: crypto.createHash("sha256").update(canonicalJson(responseJsonSchema), "utf8").digest("hex"),
       finishReason: candidate?.finishReason || "",
       tokenCount: exactInputTokens,
@@ -1460,6 +1466,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       endpoint: "generateContent",
       startedAt: actualMediaStartedAt,
       completedAt: new Date().toISOString(),
+      response: JSON.parse(text),
+      responseHash: crypto.createHash("sha256").update(canonicalJson(JSON.parse(text)), "utf8").digest("hex"),
     } : null,
     attempts,
   };
@@ -1582,6 +1590,15 @@ export async function runLlmTask(root, taskName, input = {}) {
   let actualMediaBinding;
   try { actualMediaBinding = validateActualMediaTask({root, taskName, spec, route: resolvedRoute, input, media: Array.isArray(input.media) ? input.media : []}); }
   catch (error) { return typedFailure({errorClass:error.errorClass||"actual-media-binding-invalid",reason:error.message,completionStatus:"rejected-before-dispatch",provider:"gemini",model:spec.model,routeProvenance:resolvedRoute}); }
+  let pAudioBinding = null;
+  if (GEMINI_P_AUDIO_TASKS.has(taskName)) {
+    try {
+      const {validateGeminiPAudioTask}=await import("./gemini_p_audio_audition.mjs");
+      pAudioBinding=validateGeminiPAudioTask({root,taskName,spec,route:resolvedRoute,input,media:Array.isArray(input.media)?input.media:[]});
+    } catch(error) {
+      return typedFailure({errorClass:error?.code||"p-audio-binding-invalid",reason:error.message,completionStatus:"rejected-before-dispatch",provider:"gemini",model:spec.model,routeProvenance:resolvedRoute});
+    }
+  }
   // S15 exact continuations carry a read-only seal and one or more hash-bound review units.  Re-read
   // the summary immediately before any adapter/cache/provider boundary so a stale or evidence-bearing
   // unit cannot be smuggled through by a caller that only supplies candidateId.  Qualification and
@@ -1616,10 +1633,12 @@ export async function runLlmTask(root, taskName, input = {}) {
   // prompts, media, or response bodies.
   const dispatchStartedAt = Date.now();
   const strictActualMedia = taskName === GEMINI_ACTUAL_MEDIA_TASK;
+  const strictPAudio = GEMINI_P_AUDIO_TASKS.has(taskName);
+  const strictMedia = strictActualMedia || strictPAudio;
   // Preserve the configured 8192-token provider reservation while applying the shared 35%
   // headroom gate: 6068 logical tokens reserve exactly 8192 provider tokens.
   const outputBudget = admitOutputBudget({
-    requestedOutputTokens: strictActualMedia ? 6068 : (input.requestedOutputTokens ?? spec.maxTokens),
+    requestedOutputTokens: strictMedia ? 6068 : (input.requestedOutputTokens ?? spec.maxTokens),
     providerMaxOutputTokens: input.providerMaxOutputTokens ?? resolvedRoute.providerMaxOutputTokens ?? null,
     contextWindow: input.providerContextWindow ?? input.contextWindow ?? resolvedRoute.providerContextWindow ?? null,
     inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
@@ -1703,7 +1722,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
   // stale 0/0 temporal answer can never suppress the provider request that must replace it.
-  const cached = input.disableCache || strictActualMedia ? null : readCache(file, {persistent: Boolean(input.creativeCallBudget)});
+  const cached = input.disableCache || strictMedia ? null : readCache(file, {persistent: Boolean(input.creativeCallBudget)});
   if (cached) {
     const cachedAuthored = cached.authoredBy || {};
     const exactCacheUsable = dispatch.explicit && resolvedRoute.dispatchSeal
@@ -1873,6 +1892,15 @@ export async function runLlmTask(root, taskName, input = {}) {
           maxPhysicalAttempts: Math.min(4, input.actualMediaAttemptLimit || 4),
           retrySameKeyTransport: false,
         } : {}),
+        ...(strictPAudio ? {
+          pAudioRequestId: input.pAudioRequest.requestId,
+          pAudioManifest: pAudioBinding.manifest,
+          strictMediaTaskName: taskName,
+          actualMediaCountTokenLimit: Number(input.pAudioCountTokenLimit || 8),
+          attemptCap: 4,
+          maxPhysicalAttempts: Math.min(4, Number(input.pAudioAttemptLimit || 4)),
+          retrySameKeyTransport: false,
+        } : {}),
       });
     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {
@@ -1917,7 +1945,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       out.nextEligibleAt = out.retryAfterAt;
     }
     if (error.attempts !== undefined) out.attempts = Number(error.attempts);
-    if (strictActualMedia) out.countTokensCalls = Number(error.countTokensCalls || 0);
+    if (strictMedia) out.countTokensCalls = Number(error.countTokensCalls || 0);
     return out;
   }
 
@@ -2001,7 +2029,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     providerProjectKeyBucket: result.providerProjectKeyBucket || null,
   };
   const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, attempts:Number(result.attempts||1), outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
-  if (strictActualMedia) out.mediaTransportEvidence = result.mediaTransportEvidence;
+  if (strictMedia) out.mediaTransportEvidence = result.mediaTransportEvidence;
 
   appendSpendLedger(root, {
     at: new Date().toISOString(), task: taskName, episode: episode || null,
@@ -2039,8 +2067,8 @@ export async function runLlmTask(root, taskName, input = {}) {
   // response. writeCache exists to save real, valid API output for reuse -- caching a response
   // the caller cannot even parse defeats the retry path's entire purpose.
   const cacheable = !input.jsonMode || (() => { try { JSON.parse(outText); return true; } catch { return false; } })();
-  if (!strictActualMedia && cacheable && !input.disableCache) writeCache(file, out);
-  else if (!strictActualMedia && !cacheable) console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
+  if (!strictMedia && cacheable && !input.disableCache) writeCache(file, out);
+  else if (!strictMedia && !cacheable) console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
   return creativeReservation?.ok
     ? {...out, creativeCallReservationId: creativeReservation.reservationId, creativeBudgetRevisionId: creativeReservation.routeRevisionId || null}
     : out;

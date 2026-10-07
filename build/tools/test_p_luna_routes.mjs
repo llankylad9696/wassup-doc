@@ -5,18 +5,42 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {P_LUNA_TASKS,validateProductionLunaPolicy,lunaPolicyHash,runLunaCompletion,admitLunaOutputBudget} from "./lib/p_luna_routes.mjs";
-import {createLunaTransportFixture} from "./fixtures/p_luna_transport_fixture.mjs";
+import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
+import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 import {hashCodexValue} from "./lib/codex_admission_catalogue.mjs";
 import {createBoundedRequest,validateBoundedWireResponse} from "./lib/codex_bounded_response.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const episode=FIXTURE_RANGE_LABEL.split("-")[0];
-function routing(){const tasks={"p01-context-extract":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:16000,reasoningEffort:"medium",mayAccept:false},"p05-relevance":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:1500,reasoningEffort:"medium",mayAccept:false},"p07-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:8000,reasoningEffort:"high",mayAccept:false},"p09-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:8000,reasoningEffort:"high",mayAccept:false},"p12-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:6000,reasoningEffort:"high",mayAccept:false}};return {tasks,productionLunaTransport:{id:"p-luna-subscription-v1",tasks:Object.keys(P_LUNA_TASKS),transport:"operator-host",accounts:["codex-a","codex-b"],timeoutMs:900000,agentSpaceEnabled:false,onExhausted:"PAUSE_CHECKPOINT"}};}
+function routing(){const tasks={"p01-context-extract":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:16000,reasoningEffort:"medium",mayAccept:false},"p05-relevance":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:1500,reasoningEffort:"medium",mayAccept:false},"p06-relevance":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:1500,reasoningEffort:"medium",mayAccept:false},"p07-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:8000,reasoningEffort:"high",mayAccept:false},"p09-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:8000,reasoningEffort:"high",mayAccept:false},"p12-independent-review":{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:6000,reasoningEffort:"high",mayAccept:false}};return {tasks,productionLunaTransport:{id:"p-luna-subscription-v1",tasks:Object.keys(P_LUNA_TASKS),transport:"operator-host",accounts:["codex-a","codex-b"],timeoutMs:900000,agentSpaceEnabled:false,onExhausted:"PAUSE_CHECKPOINT"}};}
 function bindRouting(root,config){const file=path.join(root,"build","config","llm_routing.json");fs.mkdirSync(path.dirname(file),{recursive:true});const bytes=`${JSON.stringify(config)}\n`;fs.writeFileSync(file,bytes);return {inputHashes:{"build/config/llm_routing.json":`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`}};}
 test("W368 policy is exact and rejects route substitutions",()=>{const config=routing();assert.equal(validateProductionLunaPolicy(config).ok,true);config.tasks["p07-independent-review"].model="gpt-6-astra";assert.equal(validateProductionLunaPolicy(config).ok,false);});
 test("bounded policy freezes the new admission class",()=>{const config=routing();config.productionLunaTransport.outputAdmissionClass="bounded-response-v1";const first=lunaPolicyHash(config);assert.equal(validateProductionLunaPolicy(config).ok,true);config.productionLunaTransport.outputAdmissionClass="unknown-class";assert.equal(validateProductionLunaPolicy(config).ok,false);config.productionLunaTransport.outputAdmissionClass=undefined;assert.notEqual(lunaPolicyHash(config),first);});
-test("five task budgets dispatch through an injected native reservation with bound receipts",async()=>{
+test("six task budgets dispatch through an injected native reservation with bound receipts",async()=>{
  let sends=0;for(const [taskName,rule] of Object.entries(P_LUNA_TASKS)){const fixture=createLunaTransportFixture({taskName,base:process.cwd()}),context=fixture.context;try{const result=await runLunaCompletion({context,taskName,routing:fixture.config,transport:async request=>{sends++;assert.equal(request.maxOutputTokens,request.outputBudget.providerOutputTokens);return {text:"{\"ok\":true}",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",modelUsed:"gpt-6-luna",returnedModel:"gpt-6-luna",sessionId:`session-${taskName}`,requestId:`request-${taskName}`,responseId:`response-${taskName}`,usage:{available:false}};},input:{systemText:"stable",userText:"payload",logicalUnitId:`unit-${taskName}`}});assert.equal(result.routeEvidence.taskName,taskName);assert.equal(result.routeEvidence.outputBudget.requestedOutputTokens,fixture.taskSpec(taskName).maxTokens);}finally{fixture.cleanup();}}
- assert.equal(sends,5);
+ assert.equal(sends,6);
+});
+test("P06 relevance is registered in the exact authenticated Luna task policy",()=>{
+ const expected=["p01-context-extract","p05-relevance","p06-relevance","p07-independent-review","p09-independent-review","p12-independent-review"];
+ assert.deepEqual(Object.keys(P_LUNA_TASKS),expected);assert.equal(validateProductionLunaPolicy(routing()).ok,true);
+ for(const mutate of [config=>{config.productionLunaTransport.tasks=config.productionLunaTransport.tasks.filter(task=>task!=="p06-relevance");},config=>{config.productionLunaTransport.tasks.splice(3,0,"p06-relevance");},config=>{config.productionLunaTransport.tasks[2]="unknown-task";}]){const config=routing();mutate(config);assert.equal(validateProductionLunaPolicy(config).ok,false);}
+});
+test("P06 registration preserves provider model account and no fallback restrictions",()=>{
+ const config=routing(),spec=config.tasks["p06-relevance"];
+ assert.deepEqual(spec,{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:1500,reasoningEffort:"medium",mayAccept:false});
+ assert.deepEqual(config.productionLunaTransport.accounts,["codex-a","codex-b"]);assert.equal(config.productionLunaTransport.transport,"operator-host");assert.equal(config.productionLunaTransport.agentSpaceEnabled,false);assert.equal(config.productionLunaTransport.onExhausted,"PAUSE_CHECKPOINT");
+ for(const [field,value] of [["provider","agent-space"],["model","gpt-6-astra"],["reasoningEffort","high"],["mayAccept",true],["fallbackModels",["gpt-6-sol"]]]){const changed=routing();changed.tasks["p06-relevance"][field]=value;assert.equal(validateProductionLunaPolicy(changed).ok,false,field);}
+});
+test("P06 receipt validates only for its current P06 task stage and frozen policy",()=>{
+ const hash="sha256:"+"a".repeat(64),context={runId:"run-v1-"+"b".repeat(64),stageId:"P06",policy:{productionLunaTransport:{policyHash:hash}}};
+ const p06=makeLunaReceipt({context,taskName:"p06-relevance",text:"{}"});
+ const schema=JSON.parse(fs.readFileSync("build/schemas/PLunaRouteEvidenceV1.schema.json","utf8"));assert.deepEqual(validateSchema(p06,schema),[]);assert.equal(validateLunaReceipt(p06,{context,taskName:"p06-relevance",policyHash:hash}).ok,true);
+ assert.equal(validateLunaReceipt(p06,{context:{...context,stageId:"P05"},taskName:"p05-relevance",policyHash:hash}).ok,false);
+ const p05=makeLunaReceipt({context:{...context,stageId:"P05"},taskName:"p05-relevance",text:"{}"});assert.equal(validateLunaReceipt(p05,{context,taskName:"p06-relevance",policyHash:hash}).ok,false);
+});
+test("stale pre-registration Luna policy fails before P06 dispatch",async()=>{
+ const fixture=createLunaTransportFixture({taskName:"p06-relevance",base:process.cwd()}),context=fixture.context;let sends=0;
+ try{context.policy.productionLunaTransport.policyHash="sha256:"+"0".repeat(64);const result=await runLunaCompletion({context,taskName:"p06-relevance",routing:fixture.config,transport:async()=>{sends++;return {};},input:{systemText:"s",userText:"u"}});assert.equal(result.errorClass,"STALE_CHECKPOINT");assert.equal(sends,0);}finally{fixture.cleanup();}
 });
 test("missing native reservation capability rejects before transport",async()=>{
  const fixture=createLunaTransportFixture({base:process.cwd()});let sends=0;

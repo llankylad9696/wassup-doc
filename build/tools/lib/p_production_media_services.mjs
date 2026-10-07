@@ -6,6 +6,8 @@ import {probePSourceTechnical} from "./p_media_adapters.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {createPRouteClients} from "./p_route_clients.mjs";
+import {createGeminiPAudioAuditionServices} from "./gemini_p_audio_audition.mjs";
+import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -73,21 +75,36 @@ export function createProductionMediaServices({context}={}){
   const raw=Object.freeze({...context.services});
   const routeContext=Object.freeze({...context,services:raw});
   const routes=createPRouteClients({context:routeContext});
+  const pAudio=createGeminiPAudioAuditionServices({context:routeContext});
   return {
+    audioAuditionTransport:request=>pAudio.observe(request),
+    audioAuditionReviewer:request=>pAudio.review(request),
     materializeCandidate:args=>materialize({context:routeContext,...args,runId:args?.runId||frozenContext.runId,expectedMediaKind:args?.expectedMediaKind||kindOf(args?.candidate?.mediaType)}),
-    async p05Relevance({candidate,requirement,rubric}={}){
-      const invoke=raw.p05RelevanceTransport||raw.p05Relevance;
+    async p05Relevance({candidate,requirement,rubric,stageId=context.stageId}={}){
+      const taskName=stageId==="P05"?"p05-relevance":stageId==="P06"?"p06-relevance":null;
+      if(!taskName||context.stageId!==stageId)return {status:"UNKNOWN",reason:"relevance route is not registered for the actual P stage",cause:"AUTH_UNAVAILABLE"};
+      const invoke=stageId==="P06"?(raw.p06RelevanceTransport||raw.p06Relevance):(raw.p05RelevanceTransport||raw.p05Relevance);
       if(!rubric||!Number.isFinite(Number(rubric.minimumScore))||!Number.isFinite(Number(rubric.minimumCoverage)))return {status:"UNKNOWN",reason:"approved profile has no canonical frozen P05 relevance rubric"};
-      const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric)};
+      const protectedContext=requirement?.inventoryQuery?.protectedContext||requirement?.protectedContext||null;
+      const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric),...(protectedContext?{protectedContext,protectedContextHash:sha(protectedContext)}:{})};
       const userText=JSON.stringify(canonical(evidence));
       let response;
-      try{if(typeof invoke==="function")response=await invoke({task:"p05-relevance",userText,evidence,context:routeContext});else response=await routes.lunaClient.call("p05-relevance",{systemText:"Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms. Do not accept or select media.",userText,jsonMode:true,requestedOutputTokens:routes.getTaskSpec("p05-relevance").maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
-      const author=response?.authoredBy||{},receipt=response?.routeEvidence;let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("P05 response has no authenticated model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName:"p05-relevance"}).value;}catch(error){return {status:"UNKNOWN",reason:`Luna relevance completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
-      const receiptCheck=validateLunaReceipt(receipt,{context,taskName:"p05-relevance",policyHash:context.policy?.productionLunaTransport?.policyHash});
+      const systemText=`Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms.${protectedContext?.mode==="structured"?" Include protectedContextAssessment with one verdict/evidence row for each exact entity, place, era, and exclusion term, in supplied order; do not infer unobserved media facts.":""} Do not accept or select media.`;
+      try{if(typeof invoke==="function")response=await invoke({task:taskName,userText,evidence,context:routeContext});else response=await routes.lunaClient.call(taskName,{systemText,userText,jsonMode:true,requestedOutputTokens:routes.getTaskSpec(taskName).maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
+      const author=response?.authoredBy||{},receipt=response?.routeEvidence;let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("relevance response has no authenticated model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName}).value;}catch(error){return {status:"UNKNOWN",reason:`Luna relevance completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
+      const receiptCheck=validateLunaReceipt(receipt,{context,taskName,policyHash:context.policy?.productionLunaTransport?.policyHash});
       if(!receiptCheck.ok||!receipt.requestId||
          value?.candidateHash!==evidence.candidateHash||value?.requirementHash!==evidence.requirementHash||
          !Number.isFinite(value?.score)||!Number.isFinite(value?.coverage)||!Array.isArray(value?.matchedTerms))return {status:"UNKNOWN",reason:"Luna response envelope is unauthenticated or does not bind frozen candidate and requirement evidence"};
-      return {status:"VALUE",value:{queryTerms:Array.isArray(value.queryTerms)?value.queryTerms:(candidate.relevance?.queryTerms||[]),score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true},authoredBy:{...author,provider:receipt.provider,model:receipt.selectedModel,accountId:receipt.accountId},requestId:receipt.requestId,routeVersion:`${receipt.provider}/${receipt.selectedModel}`,relevanceReceipt:{candidateHash:evidence.candidateHash,requirementHash:evidence.requirementHash,envelope:receipt}};
+      let protectedContextAssessment=null;
+      if(protectedContext?.mode==="structured"){
+        protectedContextAssessment=value.protectedContextAssessment;
+        const checked=validateProtectedContextAssessment({assessment:protectedContextAssessment,candidateHash:evidence.candidateHash,requirementHash:evidence.requirementHash,protectedContext});
+        if(!checked.ok)return {status:"UNKNOWN",reason:`authenticated protected-context assessment is malformed: ${checked.errors.join("; ")}`,cause:"SCHEMA_MISMATCH",errorClass:"malformed-model-response",protectedContextAssessment};
+      }
+      const relevanceValue={queryTerms:Array.isArray(value.queryTerms)?value.queryTerms:(candidate.relevance?.queryTerms||[]),score:value.score,coverage:value.coverage,matchedTerms:value.matchedTerms,warning:value.warning===true,...(protectedContextAssessment?{protectedContextAssessment}:{})};
+      const receiptCandidateHash=stageId==="P06"?sha({...candidate,relevance:{queryTerms:relevanceValue.queryTerms||[],matchedTerms:relevanceValue.matchedTerms||[],coverage:relevanceValue.coverage??null,score:relevanceValue.score??null,warning:relevanceValue.warning===true}}):evidence.candidateHash;
+      return {status:"VALUE",value:relevanceValue,authoredBy:{...author,provider:receipt.provider,model:receipt.selectedModel,accountId:receipt.accountId},requestId:receipt.requestId,routeVersion:`${receipt.provider}/${receipt.selectedModel}`,relevanceReceipt:{candidateHash:receiptCandidateHash,requirementHash:evidence.requirementHash,envelope:receipt}};
     },
     async p05Adjudicate({candidate,requirement,evidence}={}){
       const invoke=raw.p05AdjudicateTransport||raw.p05Adjudicate;
@@ -98,10 +115,12 @@ export function createProductionMediaServices({context}={}){
       if(author.provider!=="claude-local"||author.model!=="claude-opus-5-5"||!author.requestId||response?.routeProvenance?.routeId!=="claude-local/claude-opus-5-5"||value?.candidateHash!==input.candidateHash||value?.requirementHash!==input.requirementHash||!new Set(["RELEVANT","IRRELEVANT","UNRESOLVED"]).has(value?.verdict))return {status:"UNKNOWN",reason:"Opus adjudication envelope is unauthenticated or stale"};
       return {status:"VALUE",value:value.verdict,authoredBy:author,requestId:author.requestId};
     },
-    async p06GapRecovery({context:requestContext,gaps,frontierHash,semanticRounds}={}){
+    async p06GapRecovery(request={}){
+      const {context:requestContext,gaps,frontierHash,semanticRounds}=request;
       const invoke=raw.p06GapRecoveryTransport||raw.p06GapRecovery;
-      if(typeof invoke==="function")return invoke({context:requestContext||routeContext,gaps,frontierHash,semanticRounds});
-      return (gaps||[]).map(()=>({disposition:"DEFERRED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"AUTH_UNAVAILABLE",action:"DEFER",message:"registered P04/P05 recovery route is unavailable",retryable:true}}));
+      if(typeof invoke==="function")return invoke({...request,context:requestContext||routeContext,gaps,frontierHash,semanticRounds});
+      if((requestContext||routeContext).stageId!=="P06")return (gaps||[]).map(()=>({disposition:"DEFERRED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"AUTH_UNAVAILABLE",action:"DEFER",message:"registered P06 recovery route is unavailable for the actual stage",retryable:true}}));
+      const {recoverProductionPInventory}=await import("./p_inventory_recovery.mjs");return recoverProductionPInventory({...request,context:requestContext||routeContext,gaps,frontierHash,semanticRounds});
     },
   };
 }

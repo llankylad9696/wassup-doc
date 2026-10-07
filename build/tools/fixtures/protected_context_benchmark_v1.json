@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "PProtectedContextBenchmarkV1",
+  "profileId": "anchored-text-reviewed-context-v1",
+  "cases": [
+    {"id":"entity-place-era-preserved","operation":"include-all-anchors","expected":"PASS"},
+    {"id":"exclusions-unchanged","operation":"preserve-exclusions-order","expected":"PASS"},
+    {"id":"url-encoding-roundtrip","operation":"decode-url-search-parameter","expected":"PASS"},
+    {"id":"exact-character-limit","operation":"honor-effective-limit","expected":"PASS"},
+    {"id":"over-limit-refusal","operation":"refuse-over-limit","expected":"REFUSE"},
+    {"id":"missing-anchor-refusal","operation":"refuse-missing-anchor","expected":"REFUSE"},
+    {"id":"changed-context-refusal","operation":"refuse-changed-context","expected":"REFUSE"},
+    {"id":"duplicate-query-refusal","operation":"refuse-duplicate-query-parameter","expected":"REFUSE"},
+    {"id":"wrong-endpoint-refusal","operation":"refuse-wrong-endpoint","expected":"REFUSE"},
+    {"id":"truncated-query-refusal","operation":"refuse-truncated-query","expected":"REFUSE"},
+    {"id":"body-query-refusal","operation":"refuse-body-query","expected":"REFUSE"},
+    {"id":"stale-authority-refusal","operation":"refuse-stale-adoption","expected":"REFUSE"},
+    {"id":"unsupported-widening-refusal","operation":"refuse-unsupported-or-noop-widening","expected":"REFUSE"}
+  ]
+}

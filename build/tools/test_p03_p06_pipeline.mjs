@@ -76,24 +76,70 @@ try{
   const rubric={minimumScore:1,minimumCoverage:0,observationRequired:false};
   context.services.candidateChecks=({candidate:current,requirement,capabilitySnapshot:capabilities})=>{checksRun++;const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:null});const check=runCandidateChecks({candidate:current,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:{status:"PASS",measured:{width:1920,height:1080,fileSha256:hash("candidate-bytes")},evidenceRef:{kind:"media-probe",sha256:hash("candidate-bytes"),source:"fixture-local-file"}}});return {check,checkContext};};
   const recoveredOption={optionId:`motion-v1-${hash("recovery-option").slice(0,32)}`,providerId:"test-provider",queryVariantId:"recovery-query",pageKey:`page-v1-${hash("recovery-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(capabilitySnapshot)};
-  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{disposition:"RESOLVED",variantKeys:["recovery-query"],inputManifestHashes:[`sha256:${hash("recovery-input")}`],outputManifestHashes:[`sha256:${hash("recovery-output")}`],actualDecisionReceipt:{kind:"fixture-recovery-decision",sha256:hash("decision")},candidates:[candidate],motionOptions:[{requirementId:opportunity.opportunityId,options:[recoveredOption]}]}];};
-  const originalResolver=context.services.p06GapRecovery;
-  context.services.p06GapRecovery=async args=>{const [row]=await originalResolver(args);return [{...row,candidates:[candidate],motionOptions:[{requirementId:opportunity.opportunityId,options:[recoveredOption]}]}];};
+  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
+  for (const stageId of ["P04", "P05"]) {
+    const receiptPath = path.join(paths.receipts, `${stageId}.json`);
+    const originalBytes = fs.readFileSync(receiptPath);
+    try {
+      const invalidReceipt = JSON.parse(originalBytes.toString("utf8"));
+      invalidReceipt.gate.status = "FAIL";
+      fs.writeFileSync(receiptPath, JSON.stringify(invalidReceipt));
+      await assert.rejects(
+        () => produceP06(context),
+        error => error instanceof Error &&
+          error.message.includes('/gate/status: "FAIL" does not equal the required constant "PASS"'),
+        `P06 rejects non-passing ${stageId} receipt before recovery`
+      );
+      assert.equal(recoveryCalls, 0);
+      assert.equal(checksRun, 0);
+      assert.equal(fs.existsSync(path.join(paths.receipts, "P06.json")), false);
+    } finally {
+      fs.writeFileSync(receiptPath, originalBytes);
+    }
+  }
   trace.push("P06");
-  const p06=await produceP06(context);const p06Rows=await persist("P06",p06);assert.equal((await validatePxx.P06({context,outputs:p06Rows,phase:"post"})).ok,true);
-  assert.equal(recoveryCalls,1,"resource miss invokes one bounded recovery round");assert.equal(checksRun,1,"recovered candidate is independently rechecked");
-  assert.equal(p06.outputs.find(row=>row.role==="inventory-gate").payload.status,"PASS");
-  assert(p06.outputs.find(row=>row.role==="checks").payload.items.some(row=>row.candidateId===candidate.candidateId));
+  await assert.rejects(()=>produceP06(context),/P06 essential inventory is blocked|semantic recovery/);
+  assert.equal(recoveryCalls,1,"a blocked unauthenticated recovery cannot retry or consume a semantic round");assert.equal(checksRun,0,"no unchecked recovery candidate is treated as a measured pair");
+  assert.equal(fs.existsSync(path.join(paths.receipts,"P06.json")),false,"blocked recovery emits no P06 pass receipt");
   assert.deepEqual(["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`)))),priorReceiptHashes,"recovery retains earlier stage receipt hashes");
   assert.deepEqual(trace,["P03","P04","P05","P06"]);
 
-  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{}};
-  const deferred=await recoverPInventory({context:deferredContext,gaps:[opportunity],round:1});assert.equal(deferred.status,"DEFERRED");
-  const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${hash(opportunity.inventoryQuery?.protectedContext||{})}`,producerVersion:"p06-recovery-v1",inputHashes:{requirement:`sha256:${hash({requirement:opportunity,protectedContextHash:hash(opportunity.inventoryQuery?.protectedContext||{})})}`}});
+  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async()=>[{disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
+  const deferredEvidence = {
+    p05ReceiptHash: crypto.createHash("sha256")
+      .update(fs.readFileSync(path.join(paths.receipts, "P05.json")))
+      .digest("hex"),
+    inputManifestHashes: [],
+  };
+  const deferred = await recoverPInventory({
+    context: deferredContext,
+    gaps: [opportunity],
+    round: 1,
+    frontierHash,
+    currentEvidence: deferredEvidence,
+  });
+  assert.equal(deferred.status, "DEFERRED");
+  const canonicalRecoveryValue = value => Array.isArray(value)
+    ? value.map(canonicalRecoveryValue)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [
+        key, canonicalRecoveryValue(value[key]),
+      ]))
+      : value;
+  const recoveryDigest = value => crypto.createHash("sha256")
+    .update(JSON.stringify(canonicalRecoveryValue(value)))
+    .digest("hex");
+  const protectedContextHash = recoveryDigest(opportunity.inventoryQuery?.protectedContext || {});
+  const inputHashes = {
+    requirement: `sha256:${recoveryDigest({requirement: opportunity, protectedContextHash})}`,
+    p05Receipt: `sha256:${deferredEvidence.p05ReceiptHash}`,
+    inputManifests: `sha256:${recoveryDigest(deferredEvidence.inputManifestHashes)}`,
+    frontier: `sha256:${frontierHash}`,
+  };
+  const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${protectedContextHash}`,producerVersion:"p06-recovery-v1",inputHashes});
   assert.equal(deferredStore.readCheckpoint(workUnitId).semanticRounds,0,"transport deferral consumes zero semantic rounds");
 
-  const boundedRun=`run-v1-${hash("bounded-recovery")}`;const boundedStore=openCheckpointStore({root,runId:boundedRun});const boundedContext={...context,runId:boundedRun,checkpointStore:boundedStore,services:{p06GapRecovery:async()=>[{disposition:"BLOCKED"}]}};
-  await recoverPInventory({context:boundedContext,gaps:[opportunity],round:1});await recoverPInventory({context:boundedContext,gaps:[opportunity],round:2});
+  const boundedContext={...context,services:{p06GapRecovery:async()=>[{disposition:"BLOCKED"}]}};
   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
   assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
   console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");

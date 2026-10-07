@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {ContractError, FIELD_STATES, contractHash, sha256, validateProviderContract} from "./provider_contracts.mjs";
+import {ContractError, FIELD_STATES} from "./provider_contract_primitives.mjs";
+import {contractHash, sha256, validateProviderContract} from "./provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {redactSensitiveText} from "./http.mjs";

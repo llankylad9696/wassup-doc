@@ -33,13 +33,25 @@ export async function producePDeliveryPackage({context, assembly, chapterAudit, 
     throw Object.assign(new Error("P12 delivery package inputs are incomplete or stale"), {code: "MISSING_FIELD"});
   }
   const caption = buildCaptionPackage({alignment: input.alignment, scriptText: input.scriptText});
+  const manifestRows = input.chapterManifest.chapters;
+  if (!Array.isArray(manifestRows) || !manifestRows.length || manifestRows.some(row => typeof row?.id !== "string" || !row.id.trim()) || new Set(manifestRows.map(row => row.id)).size !== manifestRows.length) {
+    throw Object.assign(new Error("P12 chapter manifest must contain unique nonempty source chapter ids"), {code: "QA_BLOCK"});
+  }
+  const manifestIds = manifestRows.map(row => row.id), rendered = input.renderedChapters;
+  if (!Array.isArray(rendered) || rendered.length !== manifestIds.length || rendered.some((row, index) => row?.id !== manifestIds[index])) {
+    throw Object.assign(new Error("P12 rendered chapter ids must exactly match the ordered chapter manifest"), {code: "QA_BLOCK"});
+  }
   const chapters = buildYouTubeChapters({renderedChapters: input.renderedChapters});
+  const sourceIds = chapters.chapters.flatMap(row => Array.isArray(row?.sourceChapterIds) ? row.sourceChapterIds : []);
+  if (sourceIds.length !== manifestIds.length || sourceIds.some((id, index) => id !== manifestIds[index])) {
+    throw Object.assign(new Error("P12 grouped YouTube chapters do not preserve exact ordered source coverage"), {code: "QA_BLOCK"});
+  }
   const durationSec = Number(input.finalDurationSec);
-  if (!Number.isFinite(durationSec) || durationSec <= 0 || chapters.chapters?.length !== input.chapterManifest.chapters?.length) throw Object.assign(new Error("P12 measured chapter timing does not cover the current rendered chapter set"), {code: "QA_BLOCK"});
-  const endScreen = buildEndScreenPlan({episode: context.episode, finalSha256: assembly.finalHash, durationSec, chapters});
+  if (!Number.isFinite(durationSec) || durationSec <= 0) throw Object.assign(new Error("P12 measured chapter timing does not cover the current rendered chapter set"), {code: "QA_BLOCK"});
+  const endScreen = buildEndScreenPlan({episode: context.episode, finalSha256: assembly.finalHash, durationSec, chapters: chapters.chapters});
   const rightsPacket = buildDeliveryRightsPacket({episode: context.episode, finalSha256: assembly.finalHash, clipRecords: input.clipUseRecords,
     musicManifest: input.musicManifest, sfxManifest: input.sfxManifest, mixAttestation: input.mixAttestation, manifestBindings: input.manifestBindings});
-  if (rightsPacket.status !== "PASS" || rightsPacket.publishable !== true) throw Object.assign(new Error("P12 source rights packet is not complete and publishable"), {code: "QA_BLOCK"});
+  if (rightsPacket.status !== "evidence-recorded" || rightsPacket.publishable !== true) throw Object.assign(new Error("P12 source rights packet is not complete and publishable"), {code: "QA_BLOCK"});
   const sources = buildSourcesCreditsSection(input.clipUseRecords);
   const prepared = services?.writeDeliveryPackageArtifacts;
   if (typeof prepared !== "function") throw Object.assign(new Error("P12 metadata, thumbnail review, standards audit, watchthrough, upload-master, and document producers are unavailable"), {code: "MISSING_FIELD"});

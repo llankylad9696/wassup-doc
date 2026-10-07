@@ -19,6 +19,37 @@ const identityRows=files=>files.map(row=>WRAPPER_JOURNAL_FILES.has(row?.path)?{p
 function identityHash(value){const {createdAt,planHash,...stable}=value;if(Array.isArray(stable.files))stable.files=identityRows(stable.files);return digest(JSON.stringify(stable));}
 const schema=name=>JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`,import.meta.url),"utf8"));
 const migrationBlocker=message=>Object.assign(new Error(message),{code:"STALE_CHECKPOINT",classification:"migration-blocked"});
+const TARGET_PIPELINE_ID="p00-p13-v1";
+const migrationReceiptFile=({dir,plan})=>path.join(dir,"migrations",`${plan.planHash.slice(7)}.json`);
+function readAuthoritativeJob(dir){return JSON.parse(fs.readFileSync(path.join(dir,"job.json"),"utf8"));}
+function assertReceiptMatchesPlan(record,plan){
+  if(record?.schemaVersion!=="MigrationReceiptV1"||record.planHash!==plan.planHash||record.episodeId!==plan.episodeId||record.jobId!==plan.jobId||record.eventId!==`pipeline-migration-${plan.planHash.slice(7)}`)throw new Error("existing migration receipt does not match the requested transaction");
+}
+async function inspectExistingTransaction({root,dir,plan,job}={}){
+  const recordFile=migrationReceiptFile({dir,plan});
+  if(!fs.existsSync(recordFile)){
+    if(job.pipelineId===TARGET_PIPELINE_ID)throw new Error("job already uses the P pipeline; refusing a replacement migration transaction");
+    return null;
+  }
+  let record;
+  try{record=JSON.parse(fs.readFileSync(recordFile,"utf8"));}catch(error){throw new Error(`matching migration receipt is malformed; refusing replacement: ${error.message}`);}
+  assertReceiptMatchesPlan(record,plan);
+  if(record.phase==="DONE"){
+    const validation=await validateMigrationReceipt({root,receipt:record});
+    if(!validation.ok)throw new Error(`matching DONE migration receipt is invalid: ${validation.errors.join("; ")}`);
+    return {completed:record};
+  }
+  if(record.phase==="STATE_SWITCHED"){
+    const validation=await validateMigrationReceipt({root,receipt:record});
+    if(!validation.ok)throw new Error(`matching interrupted migration receipt is invalid: ${validation.errors.join("; ")}`);
+    const jobFile=path.join(dir,"job.json"),current=readAuthoritativeJob(dir),event=(current.state?.pipelineMigrationEvents||[]).find(row=>row.eventId===record.eventId);
+    const expectedReceiptPath=path.relative(root,recordFile).replaceAll("\\","/");
+    if(current.pipelineId!==TARGET_PIPELINE_ID||current.migrationReceiptPath!==expectedReceiptPath||!event||event.planHash!==plan.planHash||event.status!=="STATE_SWITCHED"||event.retainedBoundaryPath!==record.retainedBoundaryPath||event.retainedBoundaryHash!==record.retainedBoundaryHash||fileHash(jobFile)!==record.newStateHash)throw new Error("matching interrupted migration transaction no longer matches authoritative job state");
+    return {resume:true};
+  }
+  if(job.pipelineId===TARGET_PIPELINE_ID)throw new Error("job already uses the P pipeline; refusing a replacement migration transaction");
+  return null;
+}
 function buildRetainedBoundary({root,plan}={}){
   const byPath=new Map(plan.files.map(row=>[row.path,row])),required=[
     ["S04","reservation",`production/reservations/${plan.episodeId}/reservation.json`,"retained-input"],
@@ -40,7 +71,7 @@ export async function planLegacyMigration({root=process.cwd(),episode,jobDir}={}
   if(jobDir){const rel=String(jobDir).replaceAll("\\","/");if(path.isAbsolute(rel)||!rel.startsWith("production/jobs/")||rel.split("/").some(part=>!part||part==="."||part===".."))throw new Error("migration job path must be contained under production/jobs");}
   const jobFile=jobDir?path.resolve(root,jobDir,"job.json"):null;const dir=jobDir?path.dirname(jobFile):jobDirectoryForEpisode(root,e,JSON.parse(fs.readFileSync(path.join(root,"production","reservations",e,"reservation.json"),"utf8")).jobId,{requireMatch:true});
   if(!dir.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error("migration job directory escapes project root");
-  const job=JSON.parse(fs.readFileSync(path.join(dir,"job.json"),"utf8"));if(job.episode!==e||job.jobId==null)throw new Error("migration job identity mismatch");
+  const job=JSON.parse(fs.readFileSync(path.join(dir,"job.json"),"utf8"));if(job.episode!==e||job.jobId==null)throw new Error("migration job identity mismatch");if(job.pipelineId===TARGET_PIPELINE_ID)throw new Error("job already uses the P pipeline; new legacy migration planning is refused");
   const reservation=JSON.parse(fs.readFileSync(path.join(root,"production","reservations",e,"reservation.json"),"utf8"));if(reservation.jobId!==job.jobId)throw new Error("reservation does not own migration job");
   if(["completed","closed"].includes(String(job.state?.status||"").toLowerCase()))throw new Error("completed legacy jobs cannot be reopened");
   for(const leasePath of [path.join(dir,"lease.json"),path.join(dir,".supervisor-lease","owner.json")])if(fs.existsSync(leasePath)){const lease=JSON.parse(fs.readFileSync(leasePath,"utf8"));const live=lease.released!==true&&(processAlive(lease.ownerPid||lease.pid)||lease.expiresAt&&Date.parse(lease.expiresAt)>Date.now());if(live)throw new Error("migration refuses a live owner lease");}
@@ -79,10 +110,17 @@ async function applyLegacyMigrationLocked({root=process.cwd(),plan,expectedPlanH
 }
 export async function applyLegacyMigration({root=process.cwd(),plan,expectedPlanHash,faultAfterPhase=null}={}) {
   if(!plan||plan.planHash!==expectedPlanHash||identityHash(plan)!==expectedPlanHash)throw new Error("stale migration plan hash");
-  const dir=path.resolve(root,plan.jobDir);if(!dir.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error("migration job directory escapes project root");
-  const lockDir=path.join(dir,"migrations");fs.mkdirSync(lockDir,{recursive:true});const lockFile=path.join(lockDir,`${plan.planHash.slice(7)}.lock`);let lockFd;
+  root=path.resolve(root);const dir=path.resolve(root,plan.jobDir);if(!dir.startsWith(`${root}${path.sep}`))throw new Error("migration job directory escapes project root");
+  const job=readAuthoritativeJob(dir),existing=await inspectExistingTransaction({root,dir,plan,job});if(existing?.completed)return existing.completed;
+  const lockDir=path.join(dir,"migrations"),lockFile=path.join(lockDir,`${plan.planHash.slice(7)}.lock`);let lockFd;
+  fs.mkdirSync(lockDir,{recursive:true});
   try{lockFd=fs.openSync(lockFile,"wx");fs.writeFileSync(lockFd,JSON.stringify({pid:process.pid,planHash:plan.planHash,acquiredAt:new Date().toISOString()}));fs.fsyncSync(lockFd);}catch(error){if(error.code==="EEXIST")throw new Error("migration transaction is already owned");throw error;}
-  try{return await applyLegacyMigrationLocked({root,plan,expectedPlanHash,faultAfterPhase});}
+  try{
+    const currentJob=readAuthoritativeJob(dir),current=await inspectExistingTransaction({root,dir,plan,job:currentJob});
+    if(current?.completed)return current.completed;
+    if(currentJob.pipelineId===TARGET_PIPELINE_ID&&!current?.resume)throw new Error("job already uses the P pipeline; refusing a replacement migration transaction");
+    return await applyLegacyMigrationLocked({root,plan,expectedPlanHash,faultAfterPhase});
+  }
   finally{try{fs.closeSync(lockFd);}finally{fs.rmSync(lockFile,{force:true});}}
 }
 export async function validateMigrationReceipt({root=process.cwd(),receipt}={}) {const errors=validateSchema(receipt,schema("MigrationReceiptV1"));if(receipt?.eventId!==`pipeline-migration-${String(receipt?.planHash||"").slice(7)}`)errors.push("migration receipt event identity mismatch");if(["RETAINED_BOUND","STATE_SWITCHED","DONE"].includes(receipt?.phase)){try{const file=path.resolve(root,receipt.retainedBoundaryPath||"");if(!receipt.retainedBoundaryPath||!file.startsWith(`${path.resolve(root)}${path.sep}`)||!fs.existsSync(file)||fileHash(file)!==receipt.retainedBoundaryHash)errors.push("retained boundary is missing or mismatched");else{const boundary=JSON.parse(fs.readFileSync(file,"utf8")),checked=validateSchema(boundary,schema("RetainedBoundaryV1"));if(checked.length||boundary.episodeId!==receipt.episodeId||boundary.sourceJobId!==receipt.jobId)errors.push("retained boundary schema or owner is invalid");}}catch(error){errors.push(`retained boundary invalid: ${error.message}`);}}if(receipt?.phase==="DONE"){try{const dir=jobDirectoryForEpisode(root,receipt.episodeId,receipt.jobId,{requireMatch:true}),job=JSON.parse(fs.readFileSync(path.join(dir,"job.json"),"utf8"));if(job.pipelineId!=="p00-p13-v1"||job.migrationReceiptPath!==`production/jobs/${path.basename(dir)}/migrations/${String(receipt.planHash).slice(7)}.json`)errors.push("job pipeline migration identity mismatch");const event=(job.state?.pipelineMigrationEvents||[]).find(row=>row.eventId===receipt.eventId);if(!event||event.planHash!==receipt.planHash||event.status!=="STATE_SWITCHED"||event.retainedBoundaryHash!==receipt.retainedBoundaryHash)errors.push("job migration event is missing or stale");if(fileHash(path.join(dir,"job.json"))!==receipt.newStateHash)errors.push("migration receipt new state hash is stale");}catch(error){errors.push(`migration receipt owner invalid: ${error.message}`);}}return {ok:errors.length===0,errors};}

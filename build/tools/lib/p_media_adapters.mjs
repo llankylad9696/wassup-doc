@@ -4,15 +4,16 @@ import crypto from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import {probeMediaTechnical} from "./media_probe.mjs";
-import {searchProviderPage} from "./provider_clients.mjs";
+import {searchProviderPage,providerAdapterFingerprint} from "./provider_clients.mjs";
 import {runCandidateChecks, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {loadProviderContract, contractHash, sha256, validateProviderContract} from "./provider_contracts.mjs";
 import {validateQualificationReceipt} from "./provider_qualification_evidence.mjs";
-import {buildQueryVariants} from "./query_builder.mjs";
+import {buildQueryVariants,validateQueryVariant} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
 import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
+import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -64,7 +65,7 @@ export function qualifyProviderRoutes({context}={}){
     if(row?.status!=="qualified"||row.contractHash!==contractHash(contract)||Date.now()>=Date.parse(row.expiresAt))continue;
     eligibleProviderIds.push(providerId);
   }
-  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding};
+  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding,protectedContextByProvider:adopted.protectedContextByProvider||{}};
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
@@ -75,7 +76,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const providers = {};
   const queryRows = [];
   const qualification=qualifyProviderRoutes({context});
-  const {allProviderIds,eligibleProviderIds:qualifiedIds}=qualification;
+  const {allProviderIds,eligibleProviderIds:qualifiedIds,protectedContextByProvider={}}=qualification;
   const qualifiedRoutes=new Set(qualifiedIds);
   const eligible = [];
   const skippedProviders=[];
@@ -86,13 +87,28 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
     const compatible=requirements.some(requirement=>{const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;return !kind||supported.size===0||supported.has(kind)||supported.has(({video:"open-video",image:"still"})[kind]||kind);});
     const reason=!contract?"provider-contract-missing":contract.routeState!=="QUALIFIED"?"route-not-qualified":contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef?"non-free-or-unproven-route":!qualifiedRoutes.has(providerId)?(qualification.qualificationError||"qualification-evidence-stale"):!compatible?"no-compatible-request-media-kind":null;
     if(reason){skippedProviders.push({providerId,reason});continue;}
-    eligible.push(providerId);
+    const providerVariants=[];let protectedContextRefused=false;
     for (const requirement of requirements) {
-      const requestOptions={requirement,providerId,contract,protectedContext:requirement.inventoryQuery?.protectedContext||{}};
+      const protectedContext=requirement.inventoryQuery?.protectedContext||requirement.protectedContext||{};
+      const structuredContext=protectedContext.mode!=="exact-query";
+      const requestOptions={requirement,providerId,contract,protectedContext,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode};
       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
-      for(const variant of buildQueryVariants(requestOptions))queryRows.push(variant);
+      if(structuredContext){
+        const capability=protectedContextByProvider[providerId];
+        let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
+        if(!capability||capability.adapterFingerprint!==currentFingerprint){skippedProviders.push({providerId,code:"CAPABILITY_UNAVAILABLE",reason:"protected-context-unqualified"});protectedContextRefused=true;providerVariants.length=0;break;}
+      }
+      try{
+        const built=buildQueryVariants(requestOptions);
+        const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
+        if(supplied.length){for(const variant of supplied){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});providerVariants.push(variant);}}
+        else if(queries.length===0)providerVariants.push(...built);
+      }
+      catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
     }
+    if(protectedContextRefused)continue;
+    eligible.push(providerId);queryRows.push(...providerVariants);
     providers[providerId] = (query, options) => searchProviderPage(providerId, query, options);
   }
   const providerIds = allProviderIds;
@@ -103,7 +119,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   }
   const reuseIdentity = digest({requirements, contracts:contractDoc.providers, adapters:eligible.map(id=>[id,"provider-adapter-current"]), eligible});
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
-  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,runId:context.runId,reuseIdentity});
+  const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity});
   return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
 }
 
@@ -176,10 +192,24 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   const {createProductionMediaServices}=await import("./p_production_media_services.mjs");
   const services=createProductionMediaServices({context});
   if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE"});
-  const relevance=await services.p05Relevance({candidate:technicalCandidate,requirement,rubric});
+  const stageId=context.stageId;
+  if(!["P05","P06"].includes(stageId))throw Object.assign(new Error("candidate relevance is not registered for this actual stage"),{code:"AUTH_UNAVAILABLE"});
+  const relevance=await services.p05Relevance({candidate:technicalCandidate,requirement,rubric,stageId});
   if(relevance?.cause)throw Object.assign(new Error(relevance.reason||"relevance transport failed"),{code:relevance.cause});
-  const scoredCandidate={...technicalCandidate,relevance:relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null}};
+  const assessment=relevance.status==="VALUE"?relevance.value.protectedContextAssessment:null;
+  const protectedContext= requirement.inventoryQuery?.protectedContext||requirement.protectedContext||null;
+  let assessmentCheck=null;
+  if(protectedContext?.mode==="structured"){
+    const candidateHash=digest(technicalCandidate),requirementHash=digest(requirement);
+    assessmentCheck=validateProtectedContextAssessment({assessment,candidateHash,requirementHash,protectedContext});
+  }
+  const relevanceValue=relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null};
+  const scoredCandidate={...technicalCandidate,relevance:{queryTerms:relevanceValue.queryTerms||[],matchedTerms:relevanceValue.matchedTerms||[],coverage:relevanceValue.coverage??null,score:relevanceValue.score??null,warning:relevanceValue.warning===true}};
   const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation});
+  if(protectedContext?.mode==="structured"){
+    const row=initial.checks.find(item=>item.type==="relevance");
+    if(!assessmentCheck?.ok||!assessmentCheck.satisfied){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
+  }
   if(materialization?.status==="MATERIALIZED"){
     const bound=await services.materializeCandidate({context,candidate:scoredCandidate,requirement,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:{...candidate.rights,checkHash:sha256(initial)},runId:context.runId});
     materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
@@ -188,14 +218,14 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   }
   let adjudication=null;
   const bindPair=(check,ctx)=>{check.checkedPair=buildPCheckedPair({candidate:scoredCandidate,requirement,check,checkContext:ctx,materialization,observation,adjudicationReceipt:check.opusAdjudicationReceipt,routeVersion:relevance.routeVersion||null,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex"),modelVersion:relevance.authoredBy?.model||null});return check;};
-  if(initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))adjudication=await services.p05Adjudicate({candidate:scoredCandidate,requirement,evidence:{checkContextHash:checkContext.contextHash,relevance:relevance.reason||relevance.value||null}});
+  if(stageId==="P05"&&initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))adjudication=await services.p05Adjudicate({candidate:scoredCandidate,requirement,evidence:{checkContextHash:checkContext.contextHash,relevance:relevance.reason||relevance.value||null}});
   if(adjudication?.status==="VALUE"){
     const receipt={receiptId:`p05-opus-${adjudication.requestId}`,sha256:sha256({candidateHash:sha256(scoredCandidate),requirementHash:sha256(requirement),verdict:adjudication.value,requestId:adjudication.requestId,authoredBy:adjudication.authoredBy})};
     const adjudicatedContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:receipt});
     const checked=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation});
-    return {check:bindPair(checked,adjudicatedContext),checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt||null};
+    const result=bindPair(checked,adjudicatedContext);if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};
   }
-  return {check:bindPair(initial,checkContext),checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt||null};
+  const result=bindPair(initial,checkContext);if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};
 }
 
 export function providerContractDigest(root, providerId) { return contractHash(loadProviderContract(root,providerId)); }

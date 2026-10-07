@@ -15,6 +15,32 @@ report="$root/.tmp/rehearsal/$slug.report.txt"
 say() { printf '[rehearsal %s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$report"; }
 mkdir -p "$root/.tmp/rehearsal"; : > "$report"
 
+refresh_packet_identity() {
+  local branch_before head_before branch_after head_after
+  branch_before="$(git -C "$scratch" symbolic-ref --short -q HEAD)" || { say "FAIL $1 packet refresh refused detached rehearsal HEAD"; return 1; }
+  [ -n "$branch_before" ] || { say "FAIL $1 packet refresh refused detached rehearsal HEAD"; return 1; }
+  head_before="$(git -C "$scratch" rev-parse HEAD)" || { say "FAIL $1 packet refresh could not capture rehearsal HEAD"; return 1; }
+  if ! (cd "$scratch" && PACKET_SYNC_BRANCH="$branch_before" node "$root/plan/tools/packet_sync.mjs" --root "$scratch" --quiet); then
+    say "FAIL $1 packet writer failed; downstream rehearsal steps stopped"
+    return 1
+  fi
+  branch_after="$(git -C "$scratch" symbolic-ref --short -q HEAD)" || { say "FAIL $1 packet refresh ended detached; downstream rehearsal steps stopped"; return 1; }
+  head_after="$(git -C "$scratch" rev-parse HEAD)" || { say "FAIL $1 packet refresh could not verify final rehearsal HEAD"; return 1; }
+  [ "$branch_after" = "$branch_before" ] && [ "$head_after" = "$head_before" ] || { say "FAIL $1 packet refresh observed branch or HEAD change; downstream rehearsal steps stopped"; return 1; }
+  if node --input-type=module - "$root" "$scratch" "$head_before" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, rehearsalRoot, expectedHead] = process.argv.slice(2);
+const {readControlPacket} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/control_packet.mjs")));
+const packet = readControlPacket(rehearsalRoot);
+if (packet.current_revision_sha !== expectedHead || packet.next_action?.exact_head !== expectedHead) {
+  throw new Error(`effective rehearsal packet identity is stale: expected ${expectedHead}`);
+}
+NODE
+  then :; else say "FAIL $1 packet readback stale or invalid; downstream rehearsal steps stopped"; return 1; fi
+  say "PASS $1 packet identity verified at ${head_before:0:7} (branch $branch_before)"
+}
+
 if [ -e "$scratch" ]; then
   if find "$scratch" -type l -print -quit 2>/dev/null | grep -q .; then echo "scratch contains links; refusing to delete $scratch" >&2; exit 2; fi
   rm -rf "$scratch"
@@ -53,13 +79,15 @@ step() { # $1 label, rest = command run in scratch
   return $rc
 }
 export PRODUCTION_AGENT=agent
-step adopt npm.cmd run mode -- --adopt-release --episode "$episode"
+step adopt npm.cmd run mode -- --adopt-release --episode "$episode" || exit 1
+refresh_packet_identity after-adoption || exit 1
 plan_hash=""
 if step migrate-dry-run npm.cmd run pipeline:migrate -- --dry-run --episode "$episode" --job "$job"; then
   plan_hash="$(grep -oE '"planSha256":"(sha256:)?[a-f0-9]{64}"' "$root/.tmp/rehearsal/$slug.migrate-dry-run.log" | tail -1 | grep -oE '[a-f0-9]{64}')"
 fi
 if [ -n "$plan_hash" ]; then step migrate-apply npm.cmd run pipeline:migrate -- --apply --episode "$episode" --job "$job" --plan-sha256 "$plan_hash"
 else failures=$((failures+1)); say "FAIL migrate-apply (no plan hash from dry-run)"; fi
+refresh_packet_identity after-migration || exit 1
 step autopilot-dry-run npm.cmd run autopilot -- --dry-run
 step autopilot-status npm.cmd run autopilot:status
 # Real dispatch of the first P stage only (local work, no provider calls): a dry-run never exercises the stage_runner

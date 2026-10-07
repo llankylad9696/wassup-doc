@@ -1,0 +1,411 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "adapterId",
+    "episodeId",
+    "runId",
+    "stageRunId",
+    "candidateId",
+    "requirementId",
+    "kind",
+    "source",
+    "window",
+    "criteriaHash",
+    "authorityFingerprint",
+    "poolFingerprint",
+    "qualificationFingerprint",
+    "implementationFingerprint",
+    "observer",
+    "reviewer"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "GeminiPAudioAuditionV1"
+    },
+    "adapterId": {
+      "const": "gemini-generate-content-p-audio-v1"
+    },
+    "episodeId": {
+      "type": "string"
+    },
+    "runId": {
+      "type": "string"
+    },
+    "stageRunId": {
+      "type": "string"
+    },
+    "candidateId": {
+      "type": "string"
+    },
+    "requirementId": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "music",
+        "sfx"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "rightsReceiptHash"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "rightsReceiptHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "byteLength",
+        "mimeType",
+        "startMs",
+        "endMs",
+        "sampleRateHz",
+        "channels",
+        "sourceDurationMs"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "byteLength": {
+          "type": "integer",
+          "minimum": 44
+        },
+        "mimeType": {
+          "const": "audio/wav"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sampleRateHz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceDurationMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "criteriaHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "authorityFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "poolFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "qualificationFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "implementationFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "observer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "taskName",
+        "sessionId",
+        "requestId",
+        "providerResponseId",
+        "provider",
+        "model",
+        "endpoint",
+        "providerProjectKeyBucket",
+        "requestBodySha256",
+        "responseBodySha256",
+        "responseSchemaSha256",
+        "wireMedia",
+        "inputTokenSource",
+        "tokenCount",
+        "startedAt",
+        "completedAt",
+        "finishReason",
+        "response",
+        "responseHash"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "OBSERVER",
+            "REVIEWER"
+          ]
+        },
+        "taskName": {
+          "enum": [
+            "gemini-p-audio-observer",
+            "gemini-p-audio-reviewer"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerResponseId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "const": "gemini"
+        },
+        "model": {
+          "const": "gemini-3-flash-preview"
+        },
+        "endpoint": {
+          "const": "generateContent"
+        },
+        "providerProjectKeyBucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestBodySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "responseBodySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "responseSchemaSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "wireMedia": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mimeType",
+              "sha256",
+              "byteLength",
+              "partIndex"
+            ],
+            "properties": {
+              "mimeType": {
+                "const": "audio/wav"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "byteLength": {
+                "type": "integer",
+                "minimum": 44
+              },
+              "partIndex": {
+                "const": 1
+              }
+            }
+          }
+        },
+        "inputTokenSource": {
+          "const": "gemini-countTokens"
+        },
+        "tokenCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishReason": {
+          "const": "STOP"
+        },
+        "response": {
+          "type": "object"
+        },
+        "responseHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "taskName",
+        "sessionId",
+        "requestId",
+        "providerResponseId",
+        "provider",
+        "model",
+        "endpoint",
+        "providerProjectKeyBucket",
+        "requestBodySha256",
+        "responseBodySha256",
+        "responseSchemaSha256",
+        "wireMedia",
+        "inputTokenSource",
+        "tokenCount",
+        "startedAt",
+        "completedAt",
+        "finishReason",
+        "response",
+        "responseHash"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "OBSERVER",
+            "REVIEWER"
+          ]
+        },
+        "taskName": {
+          "enum": [
+            "gemini-p-audio-observer",
+            "gemini-p-audio-reviewer"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerResponseId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "const": "gemini"
+        },
+        "model": {
+          "const": "gemini-3-flash-preview"
+        },
+        "endpoint": {
+          "const": "generateContent"
+        },
+        "providerProjectKeyBucket": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestBodySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "responseBodySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "responseSchemaSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "wireMedia": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mimeType",
+              "sha256",
+              "byteLength",
+              "partIndex"
+            ],
+            "properties": {
+              "mimeType": {
+                "const": "audio/wav"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "byteLength": {
+                "type": "integer",
+                "minimum": 44
+              },
+              "partIndex": {
+                "const": 1
+              }
+            }
+          }
+        },
+        "inputTokenSource": {
+          "const": "gemini-countTokens"
+        },
+        "tokenCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finishReason": {
+          "const": "STOP"
+        },
+        "response": {
+          "type": "object"
+        },
+        "responseHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}

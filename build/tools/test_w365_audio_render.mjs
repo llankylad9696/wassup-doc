@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
-import {auditionPAudioCandidate,validatePAudioAudition} from "./p09_audio_plan.mjs";
+import {auditionPAudioCandidate} from "./p09_audio_plan.mjs";
 import {buildPChapterAudioPlan} from "./lib/p_chapter_audio.mjs";
 import {renderPChapterSet} from "./p11_render_chapters.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
@@ -16,15 +16,7 @@ try{
   fs.mkdirSync(path.dirname(path.join(root,sourceRel)),{recursive:true});fs.writeFileSync(path.join(root,sourceRel),audioBytes);
   const candidate={candidateId:"candidate-audio",mediaType:"music",contentHash:audioHash},asset={candidateId:candidate.candidateId,assetId:"asset-audio",path:sourceRel,sourceHash:audioHash,rightsReceiptHash:hash("rights"),kind:"audio"};
   const context={root,episode,runId,services:{extractAudioWindow:({outputPath})=>{fs.writeFileSync(outputPath,windowBytes);return outputPath;}}};
-  const observation={provider:"gemini",model:"fixture-observer",requestId:"observer-request",responseId:"observer-response",observedAt:"2026-10-04T00:00:00.000Z",summary:"The music has a soft opening, an even pulse, and no abrupt transient in the auditioned passage.",scorecard:{fit:8},mayAccept:false,observedMediaHashes:[audioHash,windowHash]};
-  const reviewer={reviewer:{provider:"agent-space",model:"gpt-6-luna",sessionId:"review-session",requestId:"review-request"},verdict:"PASS",observedMediaHashes:[windowHash]};
-  const audition=await auditionPAudioCandidate({context,candidate,asset,requirement:{opportunityId:"audio-opportunity"},measurement:{durationMs:10000,sampleRateHz:48000,channels:2},transport:async request=>{assert.equal(request.windowHash,windowHash);assert.equal(request.window.endMs-request.window.startMs,7500);return observation;},reviewer:async()=>reviewer});
-  assert.equal(validatePAudioAudition(audition,{candidate,asset,episode,runId}).ok,true);
-  const falseObserved=structuredClone(audition);falseObserved.observedMediaHashes=[];
-  assert.equal(validatePAudioAudition(falseObserved,{candidate,asset,episode,runId}).ok,false,"JSON-only review cannot claim actual media observation");
-  const selfReviewed=structuredClone(audition);selfReviewed.reviewer={provider:"gemini",model:"fixture-observer",sessionId:"observer-request",requestId:"observer-request"};
-  assert.equal(validatePAudioAudition(selfReviewed,{candidate,asset,episode,runId}).ok,false,"observation and independent reviewer identities must differ");
-  await assert.rejects(auditionPAudioCandidate({context:{...context,services:{extractAudioWindow:context.services.extractAudioWindow}},candidate,asset,measurement:{durationMs:10000,sampleRateHz:48000,channels:2}}),error=>error.code==="AUTH_UNAVAILABLE");
+  await assert.rejects(auditionPAudioCandidate({context,candidate,asset,requirement:{opportunityId:"audio-opportunity"},measurement:{durationMs:10000,sampleRateHz:48000,channels:2},transport:async()=>{throw new Error("synthetic transport must not run before live qualification");},reviewer:async()=>{throw new Error("synthetic reviewer must not run before live qualification");}}),error=>error.code==="QA_BLOCK");
 
   const voicePath="assets/retained.wav",cuePath=sourceRel;fs.mkdirSync(path.join(root,"assets"),{recursive:true});fs.writeFileSync(path.join(root,voicePath),Buffer.from("silent retained narration"));
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/vo_master_policy.json",import.meta.url),path.join(root,"build/config/vo_master_policy.json"));

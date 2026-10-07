@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
-import {canonicalJson, contractHash, validateProviderContract, QUERY_WIDENING_STEPS} from "../provider_contracts.mjs";
+import {canonicalJson, contractHash, validateProviderContract, QUERY_WIDENING_STEPS as APPROVED_WIDENING_STEPS} from "../provider_contracts.mjs";
 
-export const APPROVED_WIDENING_STEPS = QUERY_WIDENING_STEPS;
+export {APPROVED_WIDENING_STEPS};
 
 const words = value => String(value || "").normalize("NFKC").trim().split(/\s+/u).filter(Boolean);
 const unique = values => [...new Set(values.map(value => String(value).normalize("NFKC").trim()).filter(Boolean))];

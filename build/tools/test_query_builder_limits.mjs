@@ -39,6 +39,7 @@ for (const protectedTerm of [...protectedContext.entities, ...protectedContext.p
 assert.deepEqual(variant.protectedContext, {...protectedContext, exclusions: ["modern replica"]});
 assert.deepEqual(variant.negativeContext, ["modern replica"]);
 assert.equal(validateQueryVariant(variant).ok, true);
+assert.throws(()=>buildQueryVariant({root:process.cwd(),episodeId:"EP001",contract,query:variant.query,queryKind:"text",protectedContext,negativeContext:protectedContext.exclusions}),error=>["qualification-evidence-stale","CAPABILITY_UNAVAILABLE"].includes(error.code),"direct structured construction requires installed adopted capability");
 assert.throws(
   () => buildQueryVariant({contract, query: "x".repeat(contract.effectiveMaxQueryChars + 1)}),
   error => error.code === "CAPABILITY_UNAVAILABLE",

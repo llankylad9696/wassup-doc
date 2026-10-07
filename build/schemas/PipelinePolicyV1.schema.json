@@ -97,6 +97,7 @@
               "const": [
                 "p01-context-extract",
                 "p05-relevance",
+              "p06-relevance",
                 "p07-independent-review",
                 "p09-independent-review",
                 "p12-independent-review"

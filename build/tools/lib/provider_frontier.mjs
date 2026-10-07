@@ -9,6 +9,7 @@ import {computeS12ReuseIdentity} from "./s12_reuse_identity.mjs";
 import {providerAdapterFingerprint, providerCorpusFingerprint, searchProviderPage, CORPUS_STATE_UNKNOWN} from "./provider_clients.mjs";
 import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
+import {admitProtectedContext} from "./provider_protected_context.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const QUERY_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/QueryLedgerV2.schema.json"), "utf8"));
@@ -151,6 +152,11 @@ function loadFrontierContract(frontier, providerId) {
   return loadProviderContract(root, providerId);
 }
 
+function protectedAdmissionIdentity(frontier,query){
+  if(query.protectedContext?.mode!=="structured")return null;
+  return admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:query,now:frontier.now()});
+}
+
 function pageIdentity(frontier, query, cursor, adapter) {
   const requirement = frontier.requirements.get(query.requirementId);
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
@@ -164,6 +170,7 @@ function pageIdentity(frontier, query, cursor, adapter) {
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
     ...(query.resolvedRequest?.requestKey ? {transportRequest: `sha256:${sha256(query.resolvedRequest.requestKey)}`} : {}),
     providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
+    ...(query.protectedContext?.mode==="structured"?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
   };
   const pageKey = `${PAGE_PREFIX}${sha256({
     runId: frontier.runId,
@@ -193,6 +200,7 @@ function readProviderCircuit(frontier, providerId) {
 }
 
 function candidateIdentity(frontier, query, candidateId, adapter) {
+  const protectedAdmission=query.protectedContext?.mode==="structured"?protectedAdmissionIdentity(frontier,query):null;
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
     ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
     : adapter.corpusFingerprint ?? "remote-corpus-unenumerable";
@@ -203,6 +211,8 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     adapterFingerprint: adapter.adapterFingerprint,
     corpusFingerprint: corpusIdentity,
     s12ReuseIdentity: frontier.reuseIdentity,
+    ...(query.protectedContext?.mode==="structured"?{queryVariant:query.canonicalKey}:{}),
+    ...(protectedAdmission?{protectedAdmission}:{}),
   })}`;
   const inputHashes = {
     candidate: hashPrefixed({providerId: query.providerId, candidateId}),
@@ -210,6 +220,8 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
     providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
+    ...(query.protectedContext?.mode==="structured"?{queryVariant:`sha256:${sha256(query.canonicalKey)}`}:{}) ,
+    ...(protectedAdmission?{protectedAdmission:`sha256:${sha256(protectedAdmission)}`}:{}) ,
   };
   const workUnitId = computeWorkUnitKey({
     runId: frontier.runId,
@@ -343,7 +355,7 @@ function uniqueQueries(queries, requirements) {
 
 /** Open a run-bound set of query/provider page and candidate work units. */
 export function openProviderFrontier(config = {}) {
-  const {root = process.cwd(), runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now} = config;
+  const {root = process.cwd(), episodeId=null, runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now} = config;
   if (!Object.hasOwn(config, "requirements") && !Object.hasOwn(config, "queries")) return openLegacyProviderFrontier({root, runId});
   if (typeof runId !== "string" || !/^run-v1-[a-f0-9]{64}$/.test(runId)) throw new TypeError("provider frontier runId is invalid");
   if (!Array.isArray(requirements) || !requirements.length) throw new TypeError("provider frontier requires a nonempty requirement list");
@@ -358,6 +370,7 @@ export function openProviderFrontier(config = {}) {
   const identity = reuseIdentity === null ? computeS12ReuseIdentity(root) : assertHash(reuseIdentity, "reuseIdentity");
   const frontier = {
     root: path.resolve(root),
+    episodeId,
     runId,
     requirements: requirementMap,
     queries: queryRows,
@@ -733,10 +746,12 @@ export function resumeFrontier(frontier, {now = frontier?.now?.() ?? Date.now()}
   return work;
 }
 
-function providerOptions(query, cursor) {
+function providerOptions(query, cursor, frontier) {
   const resolved = query.resolvedRequest || {};
   const filters = Object.fromEntries((query.filters || []).map(row => [row.name, row.value]));
   return {
+    root: frontier.root,
+    episodeId: frontier.episodeId,
     queryKind: query.queryKind,
     requirementId: query.requirementId,
     filters,
@@ -758,7 +773,7 @@ function providerOptions(query, cursor) {
 }
 
 async function requestPage(frontier, work) {
-  const options = providerOptions(work.query, work.cursor);
+  const options = providerOptions(work.query, work.cursor, frontier);
   const configured = work.adapter.configured;
   if (typeof configured?.requestJson === "function") options.requestJson = configured.requestJson;
   if (configured?.env && typeof configured.env === "object") options.env = configured.env;
@@ -830,8 +845,8 @@ function candidateRows(frontier) {
 }
 
 /** Run ready pages serially; each response and candidate checkpoint survives a process restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), runId, reuseIdentity, now} = {}) {
-  const frontier = openProviderFrontier({root, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now});
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now} = {}) {
+  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now});
   for (;;) {
     let work = resumeFrontier(frontier);
     if (work?.status === "cycle") throw work.error;

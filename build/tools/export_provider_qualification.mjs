@@ -4,9 +4,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
-import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
+import {validateQualificationReceiptEvidence} from "./lib/provider_qualification_evidence.mjs";
 import {contractHash,validateProviderContract} from "./lib/provider_contracts.mjs";
 import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
+import {providerAdapterFingerprint} from "./lib/provider_clients.mjs";
+import {validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const args = process.argv.slice(2);
@@ -36,12 +38,18 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
     if(!contractValidation.ok){rows.push({providerId,status:"invalid",contractHash:binding.contractHash,reason:"invalid"});continue;}
     const auditHash=sha(docsSource.bytes);
     const limit=contract?.queryLimitEvidence,docsCurrent=audit?.status==="healthy"&&audit.docsUrls?.includes(contract?.costPolicy?.evidenceRef)&&audit.docsUrls?.includes(limit?.evidenceRef)&&audit.sourceHashes?.some(x=>x.url===limit?.evidenceRef&&x.sha256===limit?.sourceSha256&&x.status==="fetched")&&Number.isFinite(Date.parse(audit.verifiedAt))&&Date.parse(audit.verifiedAt)<=now&&Number.isFinite(Date.parse(limit?.reviewedAt))&&Date.parse(limit.reviewedAt)<=now;
-    const validation=validateQualificationReceipt({receipt,contract,now});
+    const adapterFingerprint=(()=>{try{return providerAdapterFingerprint(providerId);}catch{return null;}})();
+    const benchmarkFile=path.join(root,"build/tools/fixtures/protected_context_benchmark_v1.json");
+    const benchmarkHash=fs.existsSync(benchmarkFile)?sha(fs.readFileSync(benchmarkFile)):null;
+    const receiptEvidence=validateQualificationReceiptEvidence({receipt,contract,now,adapterFingerprint,benchmarkHash});
+    const validation=receiptEvidence.baseline;
     const observation=Date.parse(receipt?.recordedAt||receipt?.probedAt||receipt?.createdAt);
     const valid=docsCurrent&&validation.ok&&contractValidation.ok&&receipt?.probeType==="live"&&receipt?.verdict==="PASS"&&contract?.routeState==="QUALIFIED"&&contract.costPolicy?.billingClass==="free"&&contract.costPolicy?.incrementalCostUsd===0&&contract.costPolicy?.currency==="USD"&&!!contract.costPolicy?.evidenceRef&&Number.isFinite(observation)&&observation<=now;
     const age=valid?now-observation:Infinity;
     if(valid&&age<policy.maximumAgeSeconds*1000){
-      rows.push({providerId,status:"qualified",contractHash:binding.contractHash,receiptHash:sourceHash,docsHash:auditHash,requestHash:receipt.requestHash,responseHash:receipt.responseHash,observedAt:new Date(observation).toISOString(),expiresAt:new Date(observation+policy.maximumAgeSeconds*1000).toISOString()});
+      const cap=receiptEvidence.capability;
+      const protectedContext=cap.ok&&receipt.protectedContextQualification?.probeType==="live"&&receipt.protectedContextQualification?.verdict==="PASS"?receipt.protectedContextQualification:null;
+      rows.push({providerId,status:"qualified",contractHash:binding.contractHash,receiptHash:sourceHash,docsHash:auditHash,requestHash:receipt.requestHash,responseHash:receipt.responseHash,observedAt:new Date(observation).toISOString(),expiresAt:new Date(observation+policy.maximumAgeSeconds*1000).toISOString(),protectedContext});
     }else{
       const missing=receiptStatus==="absent",expired=valid,sourceIncomplete=!docsCurrent;
       rows.push({providerId,status:missing?"absent":expired?"stale":sourceIncomplete?"invalid":validation.ok?"unqualified":"invalid",contractHash:binding.contractHash,reason:missing?"missing":expired?"expired":sourceIncomplete?"source-incomplete":validation.ok?"unqualified":"invalid"});
@@ -51,7 +59,7 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   receiptByteHashes.sort((a,b)=>a.providerId.localeCompare(b.providerId));
   for(const [file,expected] of [[registryFile,sha(registrySource.bytes)],[contractsFile,sha(contractsSource.bytes)],[docsFile,sha(docsSource.bytes)]]) if(sha(fs.readFileSync(file))!==expected) throw new Error("director W287 source changed during qualification export; retry from a coherent snapshot");
   for(const {providerId,hash} of receiptByteHashes){const file=path.join(sourceReceipts,`${providerId}.live.receipt.json`);if(hash===null?fs.existsSync(file):!fs.existsSync(file)||sha(fs.readFileSync(file))!==hash)throw new Error("director W287 receipt changed during qualification export; retry from a coherent snapshot");}
-  const base={schemaVersion:2,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{generation:null,digest:null,adoptionDigest:null},inventoryHash,sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify(receiptByteHashes)))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
+  const base={schemaVersion:3,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{generation:null,digest:null,adoptionDigest:null},inventoryHash,sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify(receiptByteHashes)))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
   const predecessor={generation:prior.generation,digest:prior.digest,adoptionDigest:prior.adoptionDigest};
   const snapshot=makeQualificationSuccessor({snapshot:base,predecessor,target:base.target});
   const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));

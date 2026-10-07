@@ -1,4 +1,5 @@
 import {contractHash} from "./provider_contracts.mjs";
+import {validateProtectedContextQualification} from "./provider_protected_context.mjs";
 
 const TECHNICAL = ["mimePaths", "bytesPaths", "dimensionPaths", "durationPaths", "codecPaths", "frameRatePaths", "colorSpacePaths", "audioChannelsPaths"];
 const PLACEHOLDERS = /^(?:unknown|review-required|n\/?a|none|placeholder|tbd)$/i;
@@ -145,4 +146,11 @@ export function validateQualificationReceipt({receipt, contract, now = Date.now(
   if (receipt.verdict !== "PASS" && receipt.error === null) errors.push("non-PASS receipt requires a typed error");
   if (receipt.verdict === "PASS" && contract?.providerId !== "fixture-local" && receipt.probeType !== "live") errors.push("production PASS receipt must be live");
   return {ok: errors.length === 0, errors};
+}
+
+export function validateQualificationReceiptEvidence({receipt,contract,now=Date.now(),adapterFingerprint=null,benchmarkHash=null}={}){
+  const baseline=validateQualificationReceipt({receipt,contract,now});
+  const raw=receipt?.protectedContextQualification;
+  const capability=raw===undefined?{ok:false,errors:["protected-context qualification is absent"]}:validateProtectedContextQualification(raw,{providerId:contract?.providerId,contractHash:contract?contractHash(contract):null,adapterFingerprint,benchmarkHash,contract,now,production:true});
+  return{baseline,capability};
 }

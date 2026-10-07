@@ -2,10 +2,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {admitProtectedContext} from "./provider_protected_context.mjs";
+import {ContractError, FIELD_STATES} from "./provider_contract_primitives.mjs";
+export {ContractError, FIELD_STATES};
 
 export const PROVIDER_CONTRACT_VERSION = "ProviderContractV2";
 export const QUERY_VARIANT_VERSION = "1.0.0";
-export const FIELD_STATES = Object.freeze(["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]);
 export const ROUTE_STATES = Object.freeze(["QUALIFIED", "INELIGIBLE", "DISABLED"]);
 export const QUERY_WIDENING_STEPS = Object.freeze(["add-approved-synonyms"]);
 
@@ -25,15 +27,6 @@ function isPrivateOrLocalHost(hostname) {
   if (octets.length !== 4 || octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return host.includes(":") && !/^[0-9a-f:]+$/i.test(host) ? true : host.includes(":") && /^(?:fc|fd|fe80):/i.test(host);
   const [a, b] = octets;
   return a === 0 || a === 10 || a === 127 || a >= 224 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127;
-}
-
-export class ContractError extends Error {
-  constructor(code, message, details = {}) {
-    super(message);
-    this.name = "ContractError";
-    this.code = code;
-    this.details = details;
-  }
 }
 
 export function canonicalJson(value) {
@@ -195,7 +188,7 @@ function normalizeProtectedContext(context, query) {
   return structuredClone(context);
 }
 
-export function buildQueryVariant({contract, query, queryKind = "text", requirementId = "provider-search", filters = {}, protectedContext, negativeContext = [], cursor = null} = {}) {
+export function buildQueryVariant({contract, query, queryKind = "text", requirementId = "provider-search", filters = {}, protectedContext, negativeContext = [], cursor = null, root = process.cwd(), episodeId = null} = {}) {
   const contractValidation = validateProviderContract(contract);
   if (!contractValidation.ok) throw new ContractError("SCHEMA_MISMATCH", contractValidation.errors.join("; "), {providerId: contract?.providerId});
   if (contract.routeState !== "QUALIFIED") throw new ContractError("CAPABILITY_UNAVAILABLE", `provider ${contract.providerId} is ineligible`, {providerId: contract.providerId, reasons: contract.ineligibleReasons});
@@ -205,7 +198,7 @@ export function buildQueryVariant({contract, query, queryKind = "text", requirem
   if (unsupported.length) throw new ContractError("CAPABILITY_UNAVAILABLE", "provider does not support one or more requested filters", {providerId: contract.providerId, filters: unsupported});
   if (!Array.isArray(negativeContext) || negativeContext.some(value => typeof value !== "string" || !value.trim())) throw new ContractError("SCHEMA_MISMATCH", "negativeContext must be an array of nonempty strings");
   const context = normalizeProtectedContext(protectedContext, query);
-  if (context.mode === "structured") throw new ContractError("CAPABILITY_UNAVAILABLE", "no provider adapter is qualified to preserve structured protected context", {providerId: contract.providerId});
+  if (context.mode === "structured" && queryKind !== "text") throw new ContractError("CAPABILITY_UNAVAILABLE", "protected context capability is qualified only for text queries", {providerId: contract.providerId});
   const max = contract.effectiveMaxQueryChars;
   if (max !== null && query.length > max) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the effective character limit", {providerId: contract.providerId, length: query.length, effectiveMaxQueryChars: max});
   const hash = contractHash(contract);
@@ -229,7 +222,9 @@ export function buildQueryVariant({contract, query, queryKind = "text", requirem
     cursor: cursor ?? null,
   };
   const canonicalKey = sha256(core);
-  return {schemaVersion: QUERY_VARIANT_VERSION, variantId: canonicalKey.slice(0, 24), ...core, canonicalKey};
+  const variant={schemaVersion: QUERY_VARIANT_VERSION, variantId: canonicalKey.slice(0, 24), ...core, canonicalKey};
+  if(context.mode==="structured")admitProtectedContext({root,episodeId,contract,variant});
+  return variant;
 }
 
 export function validateQueryVariant(value) {
@@ -245,11 +240,18 @@ export function validateQueryVariant(value) {
   if (value.protectedContext) {
     try { normalizeProtectedContext(value.protectedContext, value.query); }
     catch (error) { errors.push(error.message); }
+    if(value.protectedContext.mode==="structured"){
+      for(const key of ["entities","places","eras"])if(!value.protectedContext[key]?.length||value.protectedContext[key].some(term=>!value.query.includes(term)))errors.push(`query must preserve every protected ${key} anchor`);
+      if(JSON.stringify(value.protectedContext.exclusions)!==JSON.stringify(value.negativeContext))errors.push("negativeContext must preserve protected exclusions in order");
+    }
   }
   if (!(value.documentedMaxQueryChars === null || (Number.isSafeInteger(value.documentedMaxQueryChars) && value.documentedMaxQueryChars > 0))) errors.push("documentedMaxQueryChars must be null or a positive integer");
   if (!(value.effectiveMaxQueryChars === null || (Number.isSafeInteger(value.effectiveMaxQueryChars) && value.effectiveMaxQueryChars > 0))) errors.push("effectiveMaxQueryChars must be null or a positive integer");
   if (value.effectiveMaxQueryChars !== null && value.query?.length > value.effectiveMaxQueryChars) errors.push("query exceeds effectiveMaxQueryChars");
   for (const key of ["contractHash", "canonicalKey"]) if (!/^[a-f0-9]{64}$/.test(String(value[key] || ""))) errors.push(`${key} must be a SHA-256 hex digest`);
   if (value.cursor !== null && typeof value.cursor !== "string" && !Number.isSafeInteger(value.cursor)) errors.push("cursor must be string, integer, or null");
+  const core=Object.fromEntries(["schemaVersion","requirementId","providerId","queryKind","query","filters","protectedContext","negativeContext","documentedMaxQueryChars","effectiveMaxQueryChars","contractHash","cursor"].map(key=>[key,value[key]]));
+  if(value.canonicalKey!==sha256(core))errors.push("canonicalKey does not match variant content");
+  if(value.variantId!==value.canonicalKey?.slice(0,24))errors.push("variantId does not match canonicalKey");
   return {ok: errors.length === 0, errors};
 }

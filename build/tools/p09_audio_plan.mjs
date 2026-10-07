@@ -10,10 +10,13 @@ import {validateCandidateCheck} from "./lib/candidate_checks.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
+import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {adaptS19S20AudioOptions,materializePAudioOption} from "./lib/p_media_adapters.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
+import {validateGeminiPAudioAuditionEvidence} from "./lib/gemini_p_audio_audition.mjs";
+import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./lib/gemini_p_audio_qualification.mjs";
 
 const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
@@ -24,19 +27,23 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 const fileHash=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 export function validatePAudioAudition(value,{candidate,asset,episode,runId}={}){
-  const schema=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioAuditionV1.schema.json"),"utf8")),errors=validateJsonSchema(value,schema);
+  const schema=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioAuditionV2.schema.json"),"utf8")),errors=validateJsonSchema(value,schema);
+  const evidence=validateGeminiPAudioAuditionEvidence(value?.executionEvidence);if(!evidence.ok)errors.push(...evidence.errors);
+  if(value?.schemaVersion!=="PAudioAuditionV2")errors.push("current P09 requires PAudioAuditionV2 evidence");
   if(candidate&&(value?.candidateId!==candidate.candidateId||value?.audioHash!==candidate.contentHash||value?.kind!==candidate.mediaType))errors.push("audition candidate source identity is stale");
-  if(asset&&(asset.sourceHash!==value?.audioHash||value?.windowHash===value?.audioHash))errors.push("audition is not bound to actual source and window bytes");
+  if(asset&&(asset.sourceHash!==value?.audioHash||value?.windowHash===value?.audioHash||value?.executionEvidence?.source?.sha256!==value.audioHash||value?.executionEvidence?.source?.rightsReceiptHash!==asset.rightsReceiptHash||value?.executionEvidence?.window?.sha256!==value.windowHash))errors.push("audition is not bound to actual source, rights receipt, and transmitted window bytes");
   if(episode&&value?.episodeId!==episode||runId&&value?.runId!==runId)errors.push("audition run identity is stale");
-  if(!Array.isArray(value?.observedMediaHashes)||!value.observedMediaHashes.includes(value.windowHash)||!value.observedMediaHashes.includes(value.audioHash))errors.push("audition transport did not observe both actual media hashes");
+  if(!Array.isArray(value?.observedMediaHashes)||value.observedMediaHashes.length!==1||value.observedMediaHashes[0]!==value.windowHash)errors.push("audition observation must identify only the transmitted window");
   if(value?.observation?.mayAccept!==false)errors.push("audio observation must be non-accepting");
-  if(value?.reviewer?.provider===value?.observation?.provider&&value?.reviewer?.model===value?.observation?.model&&value?.reviewer?.sessionId===value?.observation?.requestId)errors.push("audio reviewer identity must differ from the observer identity");
+  if(value?.reviewer?.sessionId===value?.observation?.sessionId||value?.reviewer?.requestId===value?.observation?.requestId)errors.push("audio reviewer identity must differ from the observer identity");
   if(value?.decision!=="PASS")errors.push("audio audition/review did not pass");
   return {ok:errors.length===0,errors};
 }
 
-export async function auditionPAudioCandidate({context,candidate,asset,requirement,measurement=null,transport=null,reviewer=null}={}){
+export async function auditionPAudioCandidate({context,candidate,asset,requirement,audioPolicy=null,measurement=null,transport=null,reviewer=null}={}){
   if(!context?.root||!candidate?.candidateId||!asset?.path||!HASH.test(candidate.contentHash||"")||asset.sourceHash!==candidate.contentHash)throw Object.assign(new Error("P09 audition requires a current checked audio materialization"),{code:"STALE_CHECKPOINT"});
+  const admissionAuthority=validateGeminiPAudioAuthority({root:context.root}),admissionQualification=validateGeminiPAudioQualification({root:context.root,authority:admissionAuthority});
+  if(!admissionAuthority.ok||!admissionQualification.ok)throw Object.assign(new Error("P09 audio audition is blocked until its independent audio-only benchmark is live-qualified"),{code:"QA_BLOCK"});
   const source=path.resolve(context.root,asset.path);if(!fs.existsSync(source)||fileHash(source)!==candidate.contentHash)throw Object.assign(new Error("P09 candidate audio bytes changed before audition"),{code:"STALE_CHECKPOINT"});
   let measured=measurement;
   if(!measured){const bins=resolveHyperframesBinaries(),probe=(context.services?.spawnAudio||spawnSync)(bins.ffprobePath,["-v","error","-show_entries","format=duration:stream=sample_rate,channels,codec_type","-of","json",source],{cwd:context.root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(probe?.error||probe?.status!==0)throw Object.assign(new Error("P09 candidate audio probe failed"),{code:"TECHNICAL_REJECT"});try{const document=JSON.parse(probe.stdout||"{}"),stream=(document.streams||[]).find(row=>row.codec_type==="audio")||document.streams?.[0];measured={durationMs:Math.round(Number(document.format?.duration)*1000),sampleRateHz:Number(stream?.sample_rate),channels:Number(stream?.channels)};}catch{throw Object.assign(new Error("P09 candidate audio probe returned malformed output"),{code:"TECHNICAL_REJECT"});}}
@@ -49,15 +56,23 @@ export async function auditionPAudioCandidate({context,candidate,asset,requireme
   const actualWindow=typeof windowFile==="string"?windowFile:windowFile?.path;if(!actualWindow||!fs.existsSync(actualWindow))throw Object.assign(new Error("P09 audition transport has no actual transient audio window"),{code:"AUTH_UNAVAILABLE"});
   const windowHash=fileHash(actualWindow),transportFn=transport||context.services?.audioAuditionTransport;
   if(typeof transportFn!=="function")throw Object.assign(new Error("P09 audio-capable audition transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
-  const request={episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,requirementId:requirement?.opportunityId||requirement?.requirementId||null,audioPath:source,audioHash:candidate.contentHash,windowPath:actualWindow,windowHash,window:{startMs,endMs},measurement:{durationMs,sampleRateHz,channels},mediaKind:"audio",mayAccept:false};
+  const requirementId=requirement?.opportunityId||requirement?.requirementId||null;
+  const rightsReceiptHash=asset.rightsReceiptHash;
+  if(!HASH.test(rightsReceiptHash||""))throw Object.assign(new Error("P09 audition is missing the checked rights receipt hash"),{code:"RIGHTS_BLOCK"});
+  const criteriaHash=crypto.createHash("sha256").update(canonicalJson({requirement,audioPolicy})).digest("hex");
+  const request={episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,kind:candidate.mediaType,requirementId,audioPath:source,audioHash:candidate.contentHash,windowPath:actualWindow,windowHash,window:{startMs,endMs},measurement:{durationMs,sampleRateHz,channels},requirement,audioPolicy,criteriaHash,rightsReceiptHash,mediaKind:"audio",mayAccept:false};
   const observation=await transportFn(request);
-  if(observation?.mayAccept!==false||!Array.isArray(observation?.observedMediaHashes)||!observation.observedMediaHashes.includes(windowHash)||!observation.observedMediaHashes.includes(candidate.contentHash))throw Object.assign(new Error("P09 observation route did not report actual source and audition-window hashes with mayAccept:false"),{code:"QA_BLOCK"});
+  if(observation?.response?.mayAccept!==false||!observation?.execution||observation?.execution?.role!=="OBSERVER")throw Object.assign(new Error("P09 observer lacks authenticated non-accepting actual-wire evidence"),{code:"QA_BLOCK"});
   const reviewerFn=reviewer||context.services?.audioAuditionReviewer;
   if(typeof reviewerFn!=="function")throw Object.assign(new Error("P09 independent audio reviewer transport is unavailable"),{code:"AUTH_UNAVAILABLE"});
-  const review=await reviewerFn({...request,observation});
-  if(!Array.isArray(review?.observedMediaHashes)||!review.observedMediaHashes.includes(windowHash))throw Object.assign(new Error("P09 independent audio reviewer did not observe the audition window bytes"),{code:"QA_BLOCK"});
-  if(!observation?.provider||!observation?.model||!observation?.requestId||!observation?.responseId||!Number.isFinite(Date.parse(observation?.observedAt)))throw Object.assign(new Error("P09 audio observation is missing authentic provider/request/response provenance"),{code:"QA_BLOCK"});
-  const result={schemaVersion:"PAudioAuditionV1",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[...new Set(observation.observedMediaHashes)],observation:{provider:observation.provider,model:observation.model,requestId:observation.requestId,responseId:observation.responseId,observedAt:observation.observedAt,summary:String(observation?.summary||""),scorecard:observation?.scorecard||{},mayAccept:false},reviewer:review?.reviewer||{},auditioned:true,decision:review?.verdict||"FAIL"};
+  const review=await reviewerFn(request);
+  if(!review?.execution||review.execution.role!=="REVIEWER"||review.response?.mayAccept!==false)throw Object.assign(new Error("P09 independent reviewer lacks authenticated actual-wire evidence"),{code:"QA_BLOCK"});
+  const sourceRelative=path.relative(context.root,source).replaceAll("\\","/"),windowRelative=path.relative(context.root,actualWindow).replaceAll("\\","/");
+  const auth=validateGeminiPAudioAuthority({root:context.root}),qualification=validateGeminiPAudioQualification({root:context.root,authority:auth});
+  if(!auth.ok||!qualification.ok)throw Object.assign(new Error("P09 audio authority or live qualification is stale"),{code:"QA_BLOCK"});
+  const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
+  const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
+  const result={schemaVersion:"PAudioAuditionV2",episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,kind:candidate.mediaType,audioHash:candidate.contentHash,windowHash,window:{startMs,endMs},durationMs,sampleRateHz,channels,observedMediaHashes:[windowHash],observation:{provider:observation.execution.provider,model:observation.execution.model,sessionId:observation.execution.sessionId,requestId:observation.execution.requestId,responseId:observation.execution.providerResponseId,observedAt:observation.execution.completedAt,summary:observation.response.summary,scorecard:Object.fromEntries(observation.response.answers.map(row=>[row.questionId,row.answer])),mayAccept:false},reviewer:{provider:review.execution.provider,model:review.execution.model,sessionId:review.execution.sessionId,requestId:review.execution.requestId},auditioned:true,decision:review.response.verdict,executionEvidence:{schemaVersion:"GeminiPAudioAuditionV1",adapterId:"gemini-generate-content-p-audio-v1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,requirementId:String(requirementId),kind:candidate.mediaType,source:{path:sourceRelative,sha256:candidate.contentHash,rightsReceiptHash},window:{path:windowRelative,sha256:windowHash,byteLength:fs.statSync(actualWindow).size,mimeType:"audio/wav",startMs,endMs,sampleRateHz:48000,channels:2,sourceDurationMs:durationMs},criteriaHash,authorityFingerprint:auth.fingerprint,poolFingerprint:auth.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint,observer:observation.execution,reviewer:review.execution}};
   const checked=validatePAudioAudition(result,{candidate,asset:{...asset,sourceHash:candidate.contentHash},episode:context.episode,runId:context.runId});if(!checked.ok)throw Object.assign(new Error(`P09 audio audition rejected: ${checked.errors.join("; ")}`),{code:"QA_BLOCK"});
   return result;
 }
@@ -305,8 +320,14 @@ export function persistAudioSelectionCheckpoint(checkpoint,payload){
   const temp=`${checkpoint.file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,checkpoint.file,{removeSourceOnFailure:true});
 }
 
-export function audioAuditionCheckpoint({context,candidate,asset,requirement}={}){
-  const inputHash=pHash({episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null});
+export function audioAuditionCheckpoint({context,candidate,asset,requirement,audioPolicy=null}={}){
+  const authority=validateGeminiPAudioAuthority({root:context.root}),qualification=validateGeminiPAudioQualification({root:context.root,authority});
+  if(!authority.ok||!qualification.ok)throw Object.assign(new Error("P09 audio checkpoint requires current authority and live qualification"),{code:"STALE_CHECKPOINT"});
+  const routing=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/llm_routing.json"),"utf8"));
+  const criteriaHash=crypto.createHash("sha256").update(canonicalJson({requirement,audioPolicy})).digest("hex");
+  const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
+  const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
+  const inputHash=pHash({episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null,criteriaHash,route:canonicalJson({observer:routing.tasks["gemini-p-audio-observer"],reviewer:routing.tasks["gemini-p-audio-reviewer"]}),authorityFingerprint:authority.fingerprint,poolFingerprint:authority.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint});
   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash}).slice(0,32)}.json`);
   if(!fs.existsSync(file))return {file,inputHash,audition:null,reused:false};
   let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 audio audition checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
@@ -323,7 +344,7 @@ export async function produceP09(context){
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
   const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
-  const checkContexts=readPArtifact({context,stageId:"P05",role:"check-contexts",schema:"PipelineArtifactSetV1"}).items;
+  const checkContexts=readPArtifact({context,stageId:"P06",role:"check-contexts",schema:"PipelineArtifactSetV1"}).items;
   const materialization=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
   const visualRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
   const route=context.services?.pRouteClients||createPRouteClients({context});
@@ -369,8 +390,8 @@ export async function produceP09(context){
   for(const candidate of uniqueCandidates.filter(row=>options.some(option=>option.candidateId===row.candidateId))){
     const asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(pair=>pair.candidate.candidateId===candidate.candidateId&&pair.requirement.opportunityId===row.opportunityId));
     if(!asset||!requirement)throw Object.assign(new Error(`P09 audio audition binding is incomplete for ${candidate.candidateId}`),{code:"STALE_CHECKPOINT"});
-    const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement});let audition=checkpoint.audition;
-    if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
+    const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement,audioPolicy});let audition=checkpoint.audition;
+    if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,audioPolicy,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
     auditions.push(audition);
   }
   const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions});
@@ -386,12 +407,13 @@ export async function produceP09(context){
   const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict PASS or FAIL and findings. This review cannot change the selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:route.lunaClient.getTaskSpec("p09-independent-review").maxTokens,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
   if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
   const decision=parsePModelJson(response,{root:context.root,taskName:"p09-independent-review"}).value;
-  if(response.routeEvidence?.provider!=="codex-subscription"||response.routeEvidence?.selectedModel!=="gpt-6-luna"||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error("P09 independent reviewer route or identity is invalid"),{code:"QA_BLOCK"});
-  const producer=editorialProducerIdentity(routeInfo);const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx,selectedAuditions}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId},route:{provider:response.provider,model:response.model,reasoningEffort:"high"},inputHashes:{selection:`sha256:${pHash(selection.decisionReceipt)}`,music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`,...Object.fromEntries(selectedAuditions.map(row=>[`audition.${row.candidateId}`,`sha256:${pHash(row)}`]))},observedMediaHashes:selectedAuditions.map(row=>`sha256:${row.windowHash}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
+  const luna=validateLunaReceipt(response.routeEvidence,{context,taskName:"p09-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
+  if(!luna.ok||response.routeEvidence?.provider!=="codex-subscription"||response.routeEvidence?.selectedModel!=="gpt-6-luna"||response.routeEvidence?.sessionId!==response.sessionId||response.routeEvidence?.requestId!==response.requestId||response.routeEvidence?.accountId!==response.accountId||response.routeEvidence?.transport!==response.transport||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error(`P09 independent reviewer route or identity is invalid: ${luna.reason||"route evidence mismatch"}`),{code:"QA_BLOCK"});
+  const producer=editorialProducerIdentity(routeInfo);const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx,selectedAuditions}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId,accountId:response.routeEvidence.accountId,transport:response.routeEvidence.transport},route:{provider:response.provider,model:response.model,reasoningEffort:"high",accountId:response.routeEvidence.accountId,transport:response.routeEvidence.transport},routeEvidence:response.routeEvidence,inputHashes:{selection:`sha256:${pHash(selection.decisionReceipt)}`,music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`,...Object.fromEntries(selectedAuditions.map(row=>[`audition.${row.candidateId}`,`sha256:${pHash(row)}`]))},observedMediaHashes:selectedAuditions.map(row=>`sha256:${row.windowHash}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
-  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...auditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV1"}))],workUnits:[]};
+  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...auditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV2"}))],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P09",argv,produce:produceP09});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

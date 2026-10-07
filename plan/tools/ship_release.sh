@@ -35,6 +35,31 @@ done
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
+refresh_packet_identity() {
+  local target_root="$1" expected_branch="$2" label="$3" branch_before head_before branch_after head_after
+  branch_before="$(git -C "$target_root" symbolic-ref --short -q HEAD)" || { say "$label packet refresh refused detached HEAD"; return 1; }
+  [ "$branch_before" = "$expected_branch" ] || { say "$label packet refresh refused branch $branch_before (expected $expected_branch)"; return 1; }
+  head_before="$(git -C "$target_root" rev-parse HEAD)" || { say "$label packet refresh could not capture HEAD"; return 1; }
+  if ! (cd "$target_root" && PACKET_SYNC_BRANCH="$expected_branch" node "$root/plan/tools/packet_sync.mjs" --root "$target_root" --quiet); then
+    say "$label packet writer failed; downstream work stopped"
+    return 1
+  fi
+  branch_after="$(git -C "$target_root" symbolic-ref --short -q HEAD)" || { say "$label packet refresh ended detached; downstream work stopped"; return 1; }
+  head_after="$(git -C "$target_root" rev-parse HEAD)" || { say "$label packet refresh could not verify final HEAD"; return 1; }
+  [ "$branch_after" = "$branch_before" ] && [ "$head_after" = "$head_before" ] || { say "$label packet refresh observed branch or HEAD change; downstream work stopped"; return 1; }
+  if node --input-type=module - "$root" "$target_root" "$head_before" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, channelRoot, expectedHead] = process.argv.slice(2);
+const {readControlPacket} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/control_packet.mjs")));
+const packet = readControlPacket(channelRoot);
+if (packet.current_revision_sha !== expectedHead || packet.next_action?.exact_head !== expectedHead) {
+  throw new Error(`effective channel packet identity is stale: expected ${expectedHead}`);
+}
+NODE
+  then :; else say "$label packet readback failed; downstream work stopped"; return 1; fi
+  say "$label packet identity verified at ${head_before:0:7}"
+}
 channel="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; import {resolveQualificationTarget} from "./build/tools/lib/provider_qualification_release.mjs"; const engineRoot=process.argv[1],slug=process.argv[2],episode=process.argv[3],row=channelBySlug(readRegistry(engineRoot),slug); console.log(resolveQualificationTarget({engineRoot,targetRoot:row.root,targetSlug:slug,targetEpisode:episode}).root)' "$root" "$slug" "$episode")"
 (cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
 export PRODUCTION_AGENT=agent
@@ -214,6 +239,7 @@ if [ -n "$invalidate_s12_reason" ]; then
     exit "$invalidation_status"
   fi
 fi
+refresh_packet_identity "$channel" "channel/$slug" "release" || exit 1
 say "resume audit (advisory)"
 (cd "$channel" && npm.cmd run resume:audit -- --episode "$episode") || say "resume audit reports upcoming stops; see the stage/gate rows above"
 if [ "$restart" = 1 ]; then start_autopilot; fi
