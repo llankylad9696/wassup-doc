@@ -984,3 +984,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     escalation-only prerequisite/execution order. Do not modify source, change
     PATH persistently, or retry acceptance until that order and its preconditions
     are met. EP001 remains NOT READY.
+99. UPDATE (2026-10-07, director): Sol 6.1 authored W398 after the
+    prerequisite probe established that native Node realpath is denied in the
+    default sandbox but succeeds under elevated execution. W398 requires one
+    escalated probe using an in-repository temp root, process-local TEMP/TMP/
+    TMPDIR and Git Bash PATH, command-local safe.directory entries, filesystem
+    and child-Git checks, and two exact status-nineteen Bash checks. The
+    unchanged W392 suite may run once under that same escalated context only
+    after every prerequisite passes. Probe artifacts and any suite log stay
+    inside candidate .tmp; no outside-repo deletion, source changes, gate
+    changes, persistent configuration, or retries. Order saved at
+    plan/orders/W398/W398.sol.md. EP001 remains NOT READY.
