@@ -970,3 +970,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
     provider calls, or production changes. The lineage stderr remains
     unclassified and is not edited without a failing named test. Order saved at
     plan/orders/W397/W397.sol.md.
+98. UPDATE (2026-10-07, director): W397 committed the verified twenty-four
+    W392 files on the isolated candidate as dd7b83b54f4bd451a523c85a7ed4e27514ee0a21;
+    final blobs/modes match 7a50cfb, candidate is clean, and no other paths
+    changed. The one corrected acceptance run still failed because sandbox temp
+    writes/realpaths were denied and Git Bash returned Windows status
+    3221225794 (0xC0000142), so its status-nineteen pipefail assertion did not
+    execute. The exact suite reported forty-six tests: thirty-seven passed,
+    seven failed, two skipped. No source edit or rerun followed. A bounded
+    default-sandbox prerequisite probe failed fs.realpathSync.native on the
+    repository root; the same read-only Node API probe succeeded for repository
+    and candidate roots under elevated execution. Sol is freezing a fresh
+    escalation-only prerequisite/execution order. Do not modify source, change
+    PATH persistently, or retry acceptance until that order and its preconditions
+    are met. EP001 remains NOT READY.
