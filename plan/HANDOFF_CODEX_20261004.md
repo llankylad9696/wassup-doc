@@ -1096,3 +1096,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      four remaining W396 regression commands sequentially and stop at first
      failure. No provider/network, route, model, gate, or out-of-scope change.
      Order saved at plan/orders/W400/W400.sol.md.
+109. UPDATE (2026-10-07, director): W400 added only the exact one-line
+     re-export of the existing Gemini P-audio adapter ID. All five W396
+     commands then passed sequentially: combined P09 tests twenty-two passed;
+     audio plan passed; W365 audio/render regression passed; actual-media
+     qualification regression exited zero; P12 Gemini integration nine passed.
+     Full per-command output/status is under candidate
+     .tmp/w398-escalated-probe-sn2gqe/w400-command-1..5. No providers/network,
+     live qualification, spend, env-file access, route changes, production state,
+     or cleanup occurred. P09 implementation and offline regression acceptance
+     are complete, but no approved audio benchmark or live audio-only
+     qualification exists; do not claim production qualification. Candidate
+     remains uncommitted at dd7b83b54f4bd451a523c85a7ed4e27514ee0a21 with
+     W393-W400 changes isolated. Next blockers are Astra/Sol design of the
+     P06 semantic-widening contract and full P12 artifact suppliers. EP001
+     remains NOT READY.
