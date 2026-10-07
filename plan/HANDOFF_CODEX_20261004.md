@@ -1407,3 +1407,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      `plan/orders/W410/W410.sol.md`. Run the focused pair, then full W402
      acceptance only on pass. No code/test run for W410 yet. W402 and EP001
      remain NOT READY.
+136. UPDATE (2026-10-07, director): W410 focused pair ran once and failed
+     sixteen passed, four failed; full W402 acceptance was skipped. The receipt
+     schema assertion expected text missing the actual word `the`. Three W402
+     recovery tests also failed: unreviewed/unknown gap widening was accepted,
+     third completed round was not refused as expected, and old checked-pair
+     reuse accepted a changed identity. Luna stopped without fixes or retry.
+     Full output is candidate `.tmp/w406-process-temp/w410-focused-pair.log`.
+     Sol is checking the frozen semantics before freezing the next exact order.
+     W402 and EP001 remain NOT READY.
