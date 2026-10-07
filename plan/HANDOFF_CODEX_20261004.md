@@ -1078,3 +1078,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      state changed. Next: implement frozen W396 P09 audio audition path with
      exact files/tests, then resolve remaining P06 and full P12 supplier
      architecture blockers. EP001 remains NOT READY.
+107. UPDATE (2026-10-07, director): W396 P09 implementation reached its
+     first acceptance command and stopped on a module export mismatch. The test
+     imports GEMINI_P_AUDIO_ADAPTER_ID from gemini_p_audio_audition.mjs, which
+     imports but does not re-export that constant. The combined command reported
+     thirteen passes and one failed module load. No further W396 command ran;
+     Luna made no post-failure edit, commit, reset, cleanup, or provider call.
+     P09 source/config changes remain uncommitted in the isolated candidate and
+     within W396 Files. Sol is freezing the minimal export correction order;
+     do not resume tests until saved. Full output is preserved beneath candidate
+     .tmp/w398-escalated-probe-sn2gqe. EP001 remains NOT READY.
