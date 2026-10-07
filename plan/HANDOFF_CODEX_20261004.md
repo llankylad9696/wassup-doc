@@ -1126,3 +1126,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      watchthrough/reviewer evidence and upload production are not established;
      no old S gate or synthetic evidence may be revived. Corrected intelligence
      is committed with W401-W403 below. P12 and Video 1 remain NOT READY.
+111. UPDATE (2026-10-07, director): Astra clarified W401's authority
+     boundary after the candidate lacked installed qualification and adoption
+     projections. This blocks production structured-query admission, dispatch,
+     export and adoption; it does not block offline implementation or the
+     prescribed acceptance. W401 now requires refusal before dispatch or cache
+     return when installed authority is missing, malformed, expired or unbound.
+     Positive mechanics tests may create isolated synthetic authority fixtures
+     under disposable test-owned roots using current validators; those fixtures
+     must never be copied into candidate production paths or represented as
+     genuine qualification. No bypass, provider action, production authority
+     edit, or test run occurred. Next: Luna implements exact W401 Files and
+     acceptance on the existing candidate. EP001 remains NOT READY.
