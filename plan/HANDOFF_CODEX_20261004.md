@@ -1173,6 +1173,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W404 is a separate exact Luna order; its focused suite must pass before
      rerunning the previously blocked W401 acceptance once. No code/test run
      occurred for W404 yet. EP001 remains NOT READY.
+116. UPDATE (2026-10-07, director): Luna implemented W404 within its
+     allowlist and ran the focused initialization suite once. One of four
+     import-order cases passed; the other three stopped at
+     `query_builders/shared.mjs:4` with `ReferenceError: Cannot access
+     'QUERY_WIDENING_STEPS' before initialization`. W404 correctly stopped
+     before rerunning W401. Candidate diff check is clean; no extra edits,
+     commit, provider, authority or production action occurred. Sol is tracing
+     this second direct initialization cycle for a separate exact fix order.
+     W401 and W404 remain unaccepted; EP001 remains NOT READY.
 111. UPDATE (2026-10-07, director): Astra clarified W401's authority
      boundary after the candidate lacked installed qualification and adoption
      projections. This blocks production structured-query admission, dispatch,
