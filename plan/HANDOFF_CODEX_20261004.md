@@ -1237,3 +1237,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      do not dispatch structured production queries until genuine qualification
      and adoption exist. No provider, authority, release or production action.
      EP001 remains NOT READY.
+121. UPDATE (2026-10-07, director): Luna began frozen W402/R1 and stopped
+     before edits on its explicit missing-task prerequisite. The candidate
+     `llm_routing.json` lacks `tasks.p06-relevance`; authenticated
+     `productionLunaTransport.tasks` contains only P01, P05, P07, P09 and P12,
+     and the production policy requires exact task-list equality. The routing
+     config is outside W402 Files. Luna made no edits and ran no tests. Astra
+     must resolve the exact authenticated P06 task registration/binding and
+     freeze a revised allowlist/test order before Luna resumes. W401 offline
+     acceptance remains passed, but production qualification/adoption is still
+     absent. W402 and EP001 remain NOT READY.
