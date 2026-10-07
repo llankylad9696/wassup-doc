@@ -1064,3 +1064,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      still block before writing. No helper or rights evidence semantics change.
      Saved at plan/orders/W399/W399.sol.md; exact five-test acceptance remains
      outstanding. EP001 remains NOT READY.
+106. UPDATE (2026-10-07, director): W399 corrected W395's actual
+     caller/helper mismatch and its exact focused acceptance passed once:
+     five passed, zero failed or skipped. Only p_delivery_packaging.mjs and
+     test_w365_producer_boundaries.mjs changed. The caller now requires the
+     existing helper's evidence-recorded status and publishable=true; the new
+     test confirms unresolved rights remain QA_BLOCK before package writing.
+     The shared S helper, rights semantics, and gates are unchanged. W395's
+     chapter coverage/end-screen correction and W399 rights contract now pass
+     together in the focused test. Candidate remains uncommitted at
+     dd7b83b54f4bd451a523c85a7ed4e27514ee0a21; W393/W394/W395/W399 diffs are
+     isolated there. No provider, render, release, channel, job, or production
+     state changed. Next: implement frozen W396 P09 audio audition path with
+     exact files/tests, then resolve remaining P06 and full P12 supplier
+     architecture blockers. EP001 remains NOT READY.
