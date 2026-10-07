@@ -1366,3 +1366,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      registration tests already passed and no live provider qualification or
      authority adoption established. No production/release action. EP001
      remains NOT READY.
+132. UPDATE (2026-10-07, director): Luna completed remaining W402 Files and
+     ran the exact integrated acceptance once. It failed seventeen passed,
+     two failed. Failure one: `test_p03_p06_pipeline.mjs:81` expected an
+     essential-inventory/semantic-recovery block but received
+     `STALE_CHECKPOINT` because the current P04/P05 receipt was missing or
+     stale (`p06_inventory_gate.mjs:16`). Failure two: syntax error at line
+     fourteen of `test_p06_production_recovery.mjs` (`Missing initializer in
+     const declaration`). Other tests in the command passed. Luna stopped with
+     no repair or retry. Full output is at candidate
+     `.tmp/w406-process-temp/w402-integrated-acceptance.log`. Sol is reviewing
+     only these failures; W402 and EP001 remain NOT READY.
