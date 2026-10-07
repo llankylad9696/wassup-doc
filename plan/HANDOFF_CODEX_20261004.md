@@ -1325,3 +1325,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      created; no W402 tests ran. Astra is reconciling the canonical contract
      and exact scope. Preserve W401; no bypass or weakened gate. W402 and EP001
      remain NOT READY.
+128. UPDATE (2026-10-07, director): Astra reconciled the W401/W402
+     assessment contract. Canonical `PProtectedContextAssessmentV1` is the
+     original strict eight-field W402 envelope with per-term
+     `{term,verdict,evidence}` rows. The W401 aggregate verdict/evidence
+     validator is the defect; do not map aggregate judgments into invented
+     evidence or accept both shapes. Astra froze an exact validator/test-only
+     correction at `plan/orders/W402/W402.assessment-contract.astra.md` and
+     extended the W402 allowlist. Qualification, adopted authority, dispatch,
+     wire checks and schema stay unchanged. Rerun complete W401 offline
+     acceptance once after the correction; only on pass continue remaining
+     W402. Candidate's two W402 schemas were preserved. No code/tests/provider
+     action occurred for this correction. W402 and EP001 remain NOT READY.
