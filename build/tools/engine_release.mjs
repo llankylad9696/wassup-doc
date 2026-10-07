@@ -12,11 +12,13 @@ import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEv
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
+import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 
-function git(root, args, {allowFailure = false} = {}) {
+function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
   if (!allowFailure && (result.error || result.status !== 0)) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
-  return {status: result.status, stdout: String(result.stdout || "").trim(), stderr: String(result.stderr || "").trim(), error: result.error || null};
+  const stdout = String(result.stdout || "");
+  return {status: result.status, stdout: rawStdout ? stdout : stdout.trim(), stderr: String(result.stderr || "").trim(), error: result.error || null};
 }
 
 function readJson(root, relative) {
@@ -57,10 +59,12 @@ function annotatedTagInfo(root, tag) {
   const ref = `refs/tags/${tag}`;
   if (git(root, ["cat-file", "-t", ref], {allowFailure: true}).stdout !== "tag") return null;
   const raw = git(root, ["cat-file", "tag", ref]).stdout;
-  const body = raw.split(/\r?\n\r?\n/, 2)[1] || "";
-  const match = body.match(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?:\n|$)/i);
-  if (!match) return null;
-  return {tag, engineTreeHash: match[1].toLowerCase(), commit: git(root, ["rev-parse", `${ref}^{commit}`]).stdout};
+  const separator = raw.search(/\r?\n\r?\n/);
+  const body = separator < 0 ? "" : raw.slice(separator).replace(/^\r?\n\r?\n/, "");
+  const trees = [...body.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/gi)], projections = [...body.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/gi)];
+  const identity = tag.match(/^engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/i);
+  if (!identity || trees.length !== 1 || projections.length !== 1 || trees[0][1].toLowerCase() !== identity[1].toLowerCase() || projections[0][1].toLowerCase() !== identity[2].toLowerCase()) return null;
+  return {tag, engineTreeHash: identity[1].toLowerCase(), qualificationProjectionDigest: identity[2].toLowerCase(), commit: git(root, ["rev-parse", `${ref}^{commit}`]).stdout};
 }
 
 export function findPreviousRelease(root, head = "HEAD", policy = readJson(root, "build/config/engine_release_policy.json")) {
@@ -73,8 +77,8 @@ export function findPreviousRelease(root, head = "HEAD", policy = readJson(root,
     if (!metadata) continue;
     const ancestor = git(root, ["merge-base", "--is-ancestor", metadata.commit, head], {allowFailure: true});
     if (ancestor.status !== 0) continue;
-    const expectedName = `build/releases/${metadata.engineTreeHash}.json`;
-    const evidenceText = git(root, ["show", `${tag}:${expectedName}`], {allowFailure: true});
+    const expectedName = `build/releases/${metadata.engineTreeHash}.${metadata.qualificationProjectionDigest}.json`;
+    const evidenceText = git(root, ["show", `${metadata.commit}:${expectedName}`], {allowFailure: true});
     if (evidenceText.status !== 0) continue;
     let evidence;
     try { evidence = JSON.parse(evidenceText.stdout); } catch { continue; }
@@ -241,7 +245,7 @@ export function assessHotfixAdmission(root, {head, previousRelease, changedPaths
   return {eligible: true, reason: "single mapped leaf producer with known dependency closure", changedPaths: paths, impactedTests: affected.tests};
 }
 
-function queueRepairOrder(root, failure, now) {
+function queueRepairOrder(root, failure, now, generatedRepairOrders) {
   const date = now().toISOString().slice(0, 10);
   const slug = path.posix.basename(failure.test).replace(/\.mjs$/i, "").replace(/[^a-z0-9_-]+/gi, "-");
   const id = crypto.createHash("sha256").update(`${failure.test}\n${failure.comparison.commit}\n${failure.current.output}`).digest("hex").slice(0, 12);
@@ -263,7 +267,10 @@ function queueRepairOrder(root, failure, now) {
       "```",
       "",
     ].join("\n");
-    writeTextAtomic(file, body);
+    const bytes = Buffer.from(body, "utf8");
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, bytes, {flag: "wx"});
+    generatedRepairOrders.set(relative, {byteLength: bytes.length, sha256: crypto.createHash("sha256").update(bytes).digest("hex")});
   }
   return relative;
 }
@@ -331,14 +338,78 @@ function timedReleaseStep(root, timingRoot, timingEpisode, releaseId, step, oper
   }
 }
 
-function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date(), timingRoot = root, timingEpisode = null} = {}) {
-  const startStatus = repositoryStatus(root);
-  if (startStatus) throw new Error(`engine:release requires a clean committed tree before validation:\n${startStatus}`);
+const QUALIFICATION_CANDIDATE_PATH = "build/audit/provider_qualification_release.json";
+
+export function qualificationCandidateStatus(root, expectedBytes = null, generatedRepairOrders = new Map()) {
+  const staged = git(root, ["diff", "--cached", "--quiet"], {allowFailure: true});
+  if (staged.error || staged.status !== 0) throw new Error("engine:release refuses staged changes; the Git index must equal HEAD");
+  const generatedFailure = message => { throw new Error(`engine:release generated repair order validation failed: ${message}`); };
+  if (!(generatedRepairOrders instanceof Map)) generatedFailure("invocation allowlist must be a Map");
+  const orderPattern = /^plan\/orders\/auto\/\d{4}-\d{2}-\d{2}-[A-Za-z0-9_-]+-[0-9a-f]{12}\.md$/;
+  for (const [relative, descriptor] of generatedRepairOrders) {
+    if (typeof relative !== "string" || !orderPattern.test(relative)) generatedFailure(`invalid generated repair order path ${String(relative)}`);
+    if (!descriptor || typeof descriptor !== "object" || Array.isArray(descriptor) || Object.keys(descriptor).sort().join("\0") !== ["byteLength", "sha256"].sort().join("\0") || !Number.isSafeInteger(descriptor.byteLength) || descriptor.byteLength < 0 || typeof descriptor.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(descriptor.sha256)) generatedFailure(`invalid descriptor for ${relative}`);
+  }
+  const canonicalRoot = fs.realpathSync(root);
+  for (const [relative, descriptor] of generatedRepairOrders) {
+    const file = path.resolve(canonicalRoot, ...relative.split("/"));
+    const fromRoot = path.relative(canonicalRoot, file);
+    if (!fromRoot || fromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(fromRoot)) generatedFailure(`generated order escapes the repository: ${relative}`);
+    let current = canonicalRoot;
+    const components = relative.split("/");
+    for (let index = 0; index < components.length; index += 1) {
+      current = path.join(current, components[index]);
+      let stat;
+      try { stat = fs.lstatSync(current); } catch { generatedFailure(`generated order path is missing: ${relative}`); }
+      const leaf = index === components.length - 1;
+      if (stat.isSymbolicLink() || (leaf ? !stat.isFile() : !stat.isDirectory())) generatedFailure(`generated order path contains a non-regular component: ${relative}`);
+    }
+    let realFile;
+    try { realFile = fs.realpathSync(current); } catch { generatedFailure(`generated order path is missing: ${relative}`); }
+    if (path.relative(file, realFile) !== "") generatedFailure(`generated order resolves to a different path: ${relative}`);
+    let bytes;
+    try { bytes = fs.readFileSync(current); } catch { generatedFailure(`generated order cannot be read: ${relative}`); }
+    if (bytes.length !== descriptor.byteLength || crypto.createHash("sha256").update(bytes).digest("hex") !== descriptor.sha256) generatedFailure(`generated order bytes changed: ${relative}`);
+  }
+  const status = git(root, ["status", "--porcelain=v1", "--untracked-files=all"], {rawStdout: true}).stdout.replaceAll("\r\n", "\n").split("\n").filter(Boolean);
+  const generatedStatusCounts = new Map();
+  for (const line of status) {
+    const code = line.slice(0, 2), relative = line.slice(3).replace(/^\"|\"$/g, "").replaceAll("\\", "/");
+    if (generatedRepairOrders.has(relative)) {
+      if (code !== "??") generatedFailure(`generated order ${relative} must remain untracked`);
+      generatedStatusCounts.set(relative, (generatedStatusCounts.get(relative) || 0) + 1);
+      continue;
+    }
+    if (relative !== QUALIFICATION_CANDIDATE_PATH || (code !== " M" && code !== "??")) {
+      throw new Error(`engine:release permits only the qualification projection candidate as a working-tree change; found ${line}`);
+    }
+  }
+  for (const relative of generatedRepairOrders.keys()) if (generatedStatusCounts.get(relative) !== 1) generatedFailure(`generated order must appear exactly once as untracked: ${relative}`);
+  const candidate = path.join(root, QUALIFICATION_CANDIDATE_PATH);
+  let stat;
+  try { stat = fs.lstatSync(candidate); } catch { throw new Error("engine:release qualification projection candidate is missing"); }
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("engine:release qualification projection candidate must be a regular file");
+  const bytes = fs.readFileSync(candidate);
+  if (expectedBytes && !bytes.equals(expectedBytes)) throw new Error("engine:release qualification projection candidate changed during validation");
+  return bytes;
+}
+
+function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date(), timingRoot = root, timingEpisode = null,targetRoot=null,engineRoot=root} = {}) {
+  const qualificationProjectionBytes = qualificationCandidateStatus(root);
   const head = git(root, ["rev-parse", "HEAD"]).stdout;
   const branch = git(root, ["branch", "--show-current"]).stdout;
   if (!/^[0-9a-f]{40}$/i.test(head)) throw new Error("engine:release could not resolve a full source commit");
   const tree = computeEngineTreeHash(root, head);
-  const releaseFile = path.join(root, "build/releases", `${tree.hash}.json`);
+  const qualificationSnapshot=JSON.parse(qualificationProjectionBytes.toString("utf8"));
+  const qualificationBinding=bindQualification(qualificationSnapshot,qualificationProjectionBytes);
+  const qualificationCheck=validateProviderQualificationSnapshot(qualificationSnapshot,{allowExpired:true});
+  validateQualificationInventory(qualificationSnapshot,readJson(root,"build/config/provider_registry.json"),readJson(root,"build/config/provider_contracts.json"));
+  const qualificationPolicyBytes=fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"));
+  const qualificationPolicyHash=crypto.createHash("sha256").update(qualificationPolicyBytes).digest("hex");
+  if(!qualificationCheck.ok||qualificationSnapshot.validatorEngineTreeHash!==tree.hash||qualificationSnapshot.policyHash!==qualificationPolicyHash) throw new Error(`provider qualification candidate is invalid or stale: ${qualificationCheck.errors.join("; ")}`);
+  const releaseIdentityHash=sha256({engineTreeHash:tree.hash,projectionDigest:qualificationBinding.projectionDigest});
+  const releaseRelative=`build/releases/${tree.hash}.${qualificationBinding.projectionDigest}.json`;
+  const releaseFile = path.join(root, releaseRelative);
   const policy = readJson(root, "build/config/engine_release_policy.json");
   if (policy.schemaVersion !== 1 || !Array.isArray(policy.stressPaths) || !Array.isArray(policy.protectedAllTestPaths) || !policy.comparisonBaseRef || !policy.suites?.critical || !policy.suites?.all || !policy.suites?.stress) throw new Error("engine release policy is malformed");
   appendReleaseLedger(root, {step: "release:start", sourceCommit: head, branch, engineTreeHash: tree.hash});
@@ -369,7 +440,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const targetedFailures = targetedResults.filter(row => row.status === "failed");
   const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
   appendReleaseLedger(root, {step: "validation:affected-tests", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test)});
-  if (repositoryStatus(root)) throw new Error("change-targeted validation left the engine tree dirty; release evidence was not written");
+  qualificationCandidateStatus(root, qualificationProjectionBytes);
 
   const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
   if (hotfixAdmission.eligible) appendReleaseLedger(root, {step: "validation:hotfix-admission", status: "admitted", ...hotfixAdmission});
@@ -381,7 +452,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     recordReleaseStepTiming(timingRoot, {step: "stress", releaseId: tree.hash, episode: timingEpisode, actualMs: 0, status: "not-required", configRoot: root});
     suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
   }
-  if (repositoryStatus(root)) throw new Error("protected validation changed repository state; release evidence was not written");
+  qualificationCandidateStatus(root, qualificationProjectionBytes);
 
   const suiteFailures = [];
   for (const suite of suites.filter(row => row.status === "failed")) {
@@ -412,7 +483,8 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   }
   const newFailures = classifiedFailures.filter(row => row.releaseBucket === "NEW");
   const preExistingFailures = classifiedFailures.filter(row => row.releaseBucket === "PRE-EXISTING");
-  const queuedRepairOrders = preExistingFailures.map(row => ({test: row.test, path: queueRepairOrder(root, row, now), blocking: row.blocking}));
+  const generatedRepairOrders = new Map();
+  const queuedRepairOrders = preExistingFailures.map(row => ({test: row.test, path: queueRepairOrder(root, row, now, generatedRepairOrders), blocking: row.blocking}));
   const blockingReasons = [
     ...classifiedFailures.filter(row => row.blocking).map(row => `${row.releaseBucket} ${row.test}${row.protectedSuites.length ? ` (protected ${row.protectedSuites.join(", ")} suite)` : ""}`),
     ...suiteFailures.filter(row => !row.test).map(row => `protected ${row.mode} suite failed: ${row.error}`),
@@ -478,8 +550,8 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     throw new Error(`engine release blocked: ${blockingReasons.join("; ")} (report ${reportPath})`);
   }
 
-  const tagName = `${policy.releaseTagPrefix}${tree.hash}`;
-  const tagCommand = `git tag -a ${tagName} -m "engineTreeHash=${tree.hash}"`;
+  const tagName = `${policy.releaseTagPrefix}${tree.hash}-${qualificationBinding.projectionDigest}`;
+  const tagCommand = `git tag -a ${tagName} -m "engineTreeHash=${tree.hash}" -m "qualificationProjectionDigest=${qualificationBinding.projectionDigest}"`;
   const releaseSteps = [
     {step: "source-identity", status: "passed", sourceCommit: head, branch, engineTreeHash: tree.hash, engineFileCount: tree.fileCount},
     {step: "change-targeted-validation", status: targetedFailures.length ? "passed-with-pre-existing-failures" : "passed", tests: targetedResults, unmappedEnginePaths: affected.unmappedFiles, newFailures, preExistingFailures},
@@ -495,6 +567,8 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
       changedPaths,
       previousRelease: previous ? {tag: previous.tag, engineTreeHash: previous.engineTreeHash, commit: previous.commit} : null,
       testPlan,
+      qualificationProjectionBytes,
+      qualificationBinding,
       generatedAt: now().toISOString(),
     }),
     releaseRecordVersion: 1,
@@ -509,8 +583,12 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     releaseSteps,
     tagName,
     tagCommand,
+    releaseIdentityHash,
+    releaseFile:releaseRelative,
   };
   validateProtectedValidationEvidence(evidence, {engineTreeHash: tree.hash, protectedFiles: currentProtectedHashes(root), requireReleaseRecord: true});
+  if (git(root, ["rev-parse", "HEAD"]).stdout !== head) throw new Error("engine:release baseline changed during validation; release evidence was not written");
+  qualificationCandidateStatus(root, qualificationProjectionBytes, generatedRepairOrders);
   writeJsonAtomic(releaseFile, evidence);
   releaseReport.status = "passed";
   releaseReport.releaseFile = path.relative(root, releaseFile).replaceAll("\\", "/");
@@ -539,14 +617,14 @@ function main() {
       return;
     } catch (error) { console.error(`engine:release timing: ${error.message}`); process.exitCode = 1; return; }
   }
-  const excluded = new Set(["--episode", "--timing-root"]), positional = [];
+  const excluded = new Set(["--episode", "--timing-root", "--target-root", "--engine-root"]), positional = [];
   for (let index = 0; index < args.length; index++) {
     if (excluded.has(args[index])) { index++; continue; }
     if (!args[index].startsWith("--")) positional.push(args[index]);
   }
-  const root = path.resolve(positional[0] || process.cwd()), timingRoot = path.resolve(value("--timing-root") || root), timingEpisode = value("--episode") || null;
+  const root = path.resolve(positional[0] || process.cwd()), timingRoot = path.resolve(value("--timing-root") || root), timingEpisode = value("--episode") || null,targetRoot=value("--target-root")||null,engineRoot=path.resolve(value("--engine-root")||root);
   try {
-    const result = runEngineRelease(root, {timingRoot, timingEpisode});
+    const result = runEngineRelease(root, {timingRoot, timingEpisode,targetRoot,engineRoot});
     console.log(JSON.stringify({status: result.status, branch: result.branch, sourceCommit: result.sourceCommit, engineTreeHash: result.engineTreeHash, releaseFile: result.releaseFile, tagName: result.tagName, tagCommand: result.tagCommand, suiteResultsHash: result.evidence.suiteResultsHash}, null, 2));
     console.log(`After committing ${result.releaseFile}, run the annotated tag command: ${result.tagCommand}`);
   } catch (error) {

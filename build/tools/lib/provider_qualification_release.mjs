@@ -1,0 +1,273 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {execFileSync} from "node:child_process";
+import {normalizeSlug,readRegistry,channelBySlug} from "./channel_projects.mjs";
+import {sha256 as canonicalContractContentHash} from "./provider_contracts.mjs";
+import {validateProtectedValidationEvidence,verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
+
+export const POLICY_PATH = "build/config/provider_qualification_policy.json";
+export const PROJECTION_PATH = "build/audit/provider_qualification_release.json";
+export const sha256 = value => crypto.createHash("sha256").update(Buffer.isBuffer(value) ? value : typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
+const hash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const fail = (code, message) => Object.assign(new Error(message), {code});
+const parse = file => JSON.parse(fs.readFileSync(file, "utf8"));
+export const exactDigest = bytes => sha256(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes));
+
+const IDENTITY_DOMAIN="wassup-doc:accepted-provider-qualification:v1";
+const ENTRY_DOMAIN="wassup-doc:provider-qualification-ledger-entry:v1";
+const ANCHOR_PREFIX=Buffer.from("wassup-doc:provider-qualification-anchor:v1\n");
+const LEDGER_RELATIVE=target=>`research/channel/provider-qualification/${target.episodeId}/lineage.jsonl`;
+const ANCHOR_REF=target=>`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`;
+const exactKeys=(value,keys)=>!!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).sort().join("\0")===[...keys].sort().join("\0");
+
+function canonicalValue(value){
+  if(value===null||typeof value==="string"||typeof value==="boolean")return value;
+  if(typeof value==="number"){if(!Number.isFinite(value)||Number.isInteger(value)&&!Number.isSafeInteger(value))throw fail("SCHEMA_MISMATCH","qualification JSON has an unsafe number");return value;}
+  if(Array.isArray(value))return value.map(canonicalValue);
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype)throw fail("SCHEMA_MISMATCH","qualification JSON contains a non-plain object");
+  const out={};for(const key of Object.keys(value).sort()) {const item=value[key];if(item===undefined||typeof item==="function"||typeof item==="symbol")throw fail("SCHEMA_MISMATCH","qualification JSON contains an unsupported value");out[key]=canonicalValue(item);}return out;
+}
+export function canonicalQualificationBytes(value){return Buffer.from(JSON.stringify(canonicalValue(value)),"utf8");}
+export function qualificationDomainDigest(domain,value){if(typeof domain!=="string"||!domain)throw fail("SCHEMA_MISMATCH","qualification digest domain is required");return sha256(Buffer.concat([Buffer.from(`${domain}\n`),canonicalQualificationBytes(value)]));}
+export const acceptedQualificationIdentityDigest=identity=>qualificationDomainDigest(IDENTITY_DOMAIN,identity);
+export function acceptedQualificationIdentity({binding,releaseEvidence}={}){
+  const p=binding?.predecessor;if(!binding||!releaseEvidence||!p)throw fail("QUALIFICATION_INVALID","accepted identity requires authenticated release binding");
+  const identity={kind:"AcceptedProviderQualificationIdentityV1",target:binding.target,generation:binding.generation,projectionDigest:binding.projectionDigest,inventoryHash:binding.inventoryHash,sourceCommit:releaseEvidence.sourceCommit,policyHash:binding.policyHash,validatorEngineTreeHash:binding.validatorEngineTreeHash,engineTreeHash:releaseEvidence.engineTreeHash,releaseIdentityHash:releaseEvidence.releaseIdentityHash,predecessor:p};
+  validateAcceptedIdentity(identity);return identity;
+}
+function validateAcceptedIdentity(x){
+  if(!exactKeys(x,["kind","target","generation","projectionDigest","inventoryHash","sourceCommit","policyHash","validatorEngineTreeHash","engineTreeHash","releaseIdentityHash","predecessor"])||x.kind!=="AcceptedProviderQualificationIdentityV1"||!exactKeys(x.target,["slug","episodeId"])||x.target.slug!==normalizeSlug(x.target.slug)||!/^EP\d{3}$/.test(x.target.episodeId)||!Number.isSafeInteger(x.generation)||x.generation<0||![x.projectionDigest,x.inventoryHash,x.policyHash,x.validatorEngineTreeHash,x.engineTreeHash,x.releaseIdentityHash].every(hash)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(x.sourceCommit)||!exactKeys(x.predecessor,["generation","digest","adoptionDigest"]))throw fail("SCHEMA_MISMATCH","accepted qualification identity is malformed");
+  const p=x.predecessor;if(p.generation===null){if(p.digest!==null||p.adoptionDigest!==null||x.generation!==0)throw fail("SCHEMA_MISMATCH","genesis predecessor is malformed");}else if(!Number.isSafeInteger(p.generation)||p.generation<0||p.generation+1!==x.generation||!hash(p.digest)||!hash(p.adoptionDigest))throw fail("SCHEMA_MISMATCH","successor predecessor is malformed");return true;
+}
+function git(root,args,options={}){return execFileSync("git",args,{cwd:root,encoding:Object.hasOwn(options,"encoding")?options.encoding:"utf8",input:options.input,shell:false,windowsHide:true,maxBuffer:32*1024*1024});}
+const gitAllow=(root,args)=>{try{return git(root,args).trim();}catch{return null;}};
+function real(p){return fs.realpathSync.native(path.resolve(p));}
+function pathEqual(a,b){const x=real(a),y=real(b);return process.platform==="win32"?x.toLowerCase()===y.toLowerCase():x===y;}
+export function resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode}={}){
+  const engine=real(engineRoot),slug=normalizeSlug(targetSlug);if(!/^EP\d{3}$/.test(targetEpisode||""))throw fail("QUALIFICATION_TARGET_INVALID","target episode is invalid");
+  const registry=readRegistry(engine);if(typeof registry.engine?.root!=="string"||!path.isAbsolute(registry.engine.root)||!pathEqual(registry.engine.root,engine))throw fail("QUALIFICATION_TARGET_INVALID","registry engine root does not match canonical engine root");
+  const row=channelBySlug(registry,slug);if(row.slug!==slug||typeof row.root!=="string"||!path.isAbsolute(row.root)||typeof row.engineRoot!=="string"||!path.isAbsolute(row.engineRoot)||typeof row.branch!=="string"||!row.branch)throw fail("QUALIFICATION_TARGET_INVALID","registered channel identity is malformed");
+  if(!pathEqual(targetRoot,row.root)||!pathEqual(row.engineRoot,engine))throw fail("QUALIFICATION_TARGET_INVALID","target root is not the registered channel for this engine");
+  const project=parse(path.join(real(targetRoot),"build/channel_project.json"));if(project.schemaVersion!==1||project.slug!==slug||!pathEqual(project.engineRoot,engine))throw fail("QUALIFICATION_TARGET_INVALID","channel project identity does not match registry");
+  const target={slug,episodeId:targetEpisode},registryIdentityDigest=exactDigest(canonicalQualificationBytes({registryEngineRoot:engine,slug,root:real(row.root),engineRoot:real(row.engineRoot),branch:row.branch,projectSlug:project.slug,projectEngineRoot:real(project.engineRoot)}));
+  return {root:real(targetRoot),target,registryIdentityDigest};
+}
+
+function parseStrictJson(text){
+  let i=0;const ws=()=>{while(/[\t\r\n ]/.test(text[i]||"\0"))i++;},string=()=>{const start=i++;let escaped=false;for(;i<text.length;i++){const c=text[i];if(escaped){escaped=false;continue;}if(c==="\\"){escaped=true;continue;}if(c==='"'){i++;return JSON.parse(text.slice(start,i));}}throw new Error("unterminated JSON string");};
+  const value=()=>{ws();const c=text[i];if(c==="{"){i++;ws();const out={},keys=new Set();if(text[i]==="}"){i++;return out;}for(;;){ws();if(text[i]!=='"')throw new Error("object key expected");const key=string();if(keys.has(key))throw new Error("duplicate object key");keys.add(key);ws();if(text[i++]!==":")throw new Error("colon expected");out[key]=value();ws();const next=text[i++];if(next==="}")return out;if(next!==",")throw new Error("object delimiter expected");}}
+    if(c==="["){i++;ws();const out=[];if(text[i]==="]"){i++;return out;}for(;;){out.push(value());ws();const next=text[i++];if(next==="]")return out;if(next!==",")throw new Error("array delimiter expected");}}
+    if(c==='"')return string();const start=i;while(i<text.length&&!/[\s,\]}]/.test(text[i]))i++;if(start===i)throw new Error("value expected");return JSON.parse(text.slice(start,i));};
+  const result=value();ws();if(i!==text.length)throw new Error("trailing JSON data");return result;
+}
+function strictCanonicalJson(bytes,label){let value;try{value=parseStrictJson(bytes.toString("utf8"));}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT",`${label} is malformed JSON or contains duplicate keys`);}if(!canonicalQualificationBytes(value).equals(bytes))throw fail("QUALIFICATION_LINEAGE_CORRUPT",`${label} is not canonical JSON`);return value;}
+function qualificationPaths(root,target){const base=path.resolve(root,"research/channel/provider-qualification"),ledger=path.resolve(root,LEDGER_RELATIVE(target));if(!ledger.startsWith(`${base}${path.sep}`))throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage path escapes channel storage");for(let p=base;p.startsWith(path.resolve(root));p=path.dirname(p)){try{if(fs.lstatSync(p).isSymbolicLink())throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage path contains a symbolic link");}catch(error){if(error.code!=="ENOENT")throw error;}if(p===path.resolve(root))break;}try{if(fs.lstatSync(ledger).isSymbolicLink()||!fs.lstatSync(ledger).isFile())throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage ledger is not a regular file");}catch(error){if(error.code!=="ENOENT")throw error;}return {ledger,ref:ANCHOR_REF(target)};}
+function validateReleaseEvidence(root,target,evidence){
+  if(!exactKeys(evidence,["releaseIdentityHash","tag","peeledCommit","evidencePath","projectionPath"])||!hash(evidence.releaseIdentityHash)||!/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(evidence.tag)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.peeledCommit)||evidence.projectionPath!==PROJECTION_PATH||typeof evidence.evidencePath!=="string"||evidence.evidencePath.startsWith("/")||evidence.evidencePath.includes("\\")||/^[A-Za-z]:/.test(evidence.evidencePath)||evidence.evidencePath.split("/").some(p=>!p||p==="."||p===".."))throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence is malformed");
+  const peeled=git(root,["rev-parse","--verify",`${evidence.tag}^{commit}`]).trim();if(peeled!==evidence.peeledCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
+  const tagType=git(root,["cat-file","-t",evidence.tag]).trim();if(tagType!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");
+  const annotation=git(root,["for-each-ref","--format=%(contents)",`refs/tags/${evidence.tag}`]),tree=[evidence.tag.match(/engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/)?.[1],evidence.tag.match(/-([0-9a-f]{64})$/)?.[1]];
+  const engineRows=[...annotation.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]),projectionRows=[...annotation.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]);
+  if(!tree[0]||!tree[1]||engineRows.length!==1||engineRows[0]!==tree[0]||projectionRows.length!==1||projectionRows[0]!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag annotation is invalid");
+  const projectionOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.projectionPath}`]).trim(),evidenceOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.evidencePath}`]).trim();
+  if(git(root,["cat-file","-t",projectionOid]).trim()!=="blob"||git(root,["cat-file","-t",evidenceOid]).trim()!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
+  const evidenceBytes=git(root,["show",`${peeled}:${evidence.evidencePath}`]);let release;try{release=JSON.parse(evidenceBytes);}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
+  if(release.releaseIdentityHash!==evidence.releaseIdentityHash||release.tagName!==evidence.tag||release.qualificationBinding?.target?.slug!==target.slug||release.qualificationBinding?.target?.episodeId!==target.episodeId||release.engineTreeHash!==tree[0]||release.qualificationBinding?.projectionDigest!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence identity does not match target");
+  try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
+  const projectionBytes=Buffer.from(git(root,["cat-file","blob",projectionOid],{encoding:null}));if(exactDigest(projectionBytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
+  return {projectionOid,evidenceOid,release};
+}
+
+function readAnchor(root,target){
+  const {ref}=qualificationPaths(root,target),oid=gitAllow(root,["rev-parse","--verify",ref]);if(!oid)return null;
+  if(git(root,["cat-file","-t",oid]).trim()!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor ref does not point to a blob");
+  const bytes=Buffer.from(git(root,["cat-file","blob",oid],{encoding:null}));if(!bytes.subarray(0,ANCHOR_PREFIX.length).equals(ANCHOR_PREFIX)||bytes.at(-1)!==10)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor encoding is invalid");
+  const anchor=strictCanonicalJson(bytes.subarray(ANCHOR_PREFIX.length,-1),"qualification anchor");
+  if(!exactKeys(anchor,["schemaVersion","target","sequence","entryDigest","acceptedIdentityDigest","ledgerByteLength","ledgerSha256"])||anchor.schemaVersion!==1||!canonicalQualificationBytes(anchor.target).equals(canonicalQualificationBytes(target))||!Number.isSafeInteger(anchor.sequence)||anchor.sequence<0||!hash(anchor.entryDigest)||!hash(anchor.acceptedIdentityDigest)||!Number.isSafeInteger(anchor.ledgerByteLength)||anchor.ledgerByteLength<=0||!hash(anchor.ledgerSha256))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor schema is invalid");
+  return {anchor,oid};
+}
+function validateLineageRow(root,target,row,sequence,previous){
+  if(!exactKeys(row,["schemaVersion","sequence","target","generation","acceptedIdentity","acceptedIdentityDigest","previousEntryDigest","entryDigest","releaseEvidence"])||row.schemaVersion!==1||row.sequence!==sequence||!canonicalQualificationBytes(row.target).equals(canonicalQualificationBytes(target))||!Number.isSafeInteger(row.generation)||row.generation<0||!hash(row.acceptedIdentityDigest)||!hash(row.entryDigest)||row.previousEntryDigest!==(sequence===0?null:previous?.entryDigest))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage row schema or linkage is invalid");
+  validateAcceptedIdentity(row.acceptedIdentity);if(row.acceptedIdentity.target.slug!==target.slug||row.acceptedIdentity.target.episodeId!==target.episodeId||row.acceptedIdentity.generation!==row.generation||acceptedQualificationIdentityDigest(row.acceptedIdentity)!==row.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage identity digest is invalid");
+  const parent=row.acceptedIdentity.predecessor;if(sequence===0){if(row.generation!==0||parent.generation!==null)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage genesis row is invalid");}else if(parent.generation!==sequence-1||parent.generation+1!==row.generation||parent.digest!==previous.acceptedIdentity.projectionDigest||parent.adoptionDigest!==previous.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage generation or predecessor skips history");
+  const {entryDigest,...body}=row;if(qualificationDomainDigest(ENTRY_DOMAIN,body)!==entryDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage entry digest is invalid");
+  const verified=validateReleaseEvidence(root,target,row.releaseEvidence),release=verified.release,releaseIdentity=acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release});
+  if(!canonicalQualificationBytes(releaseIdentity).equals(canonicalQualificationBytes(row.acceptedIdentity))||release.releaseIdentityHash!==row.releaseEvidence.releaseIdentityHash||release.sourceCommit!==row.acceptedIdentity.sourceCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage does not match its authenticated tagged release");return row;
+}
+export function readQualificationLineage({root,target,allowPending=false}={}){
+  const {ledger,ref}=qualificationPaths(root,target),anchorState=readAnchor(root,target),exists=fs.existsSync(ledger);
+  if(!anchorState&&!exists){
+    const relative=path.relative(root,ledger).split(path.sep).join("/");
+    const recorded=git(root,["log","--all","--format=%H","--",relative]).trim();
+    if(recorded)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage was recorded in channel Git history but its ledger and anchor are missing");
+    if(gitAllow(root,["show-ref","--verify",ref]))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage anchor state is inconsistent");
+    throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","qualification lineage is not initialized; authenticated migration is required");
+  }
+  if(!anchorState||!exists)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage ledger and anchor are inconsistent");
+  const bytes=fs.readFileSync(ledger),{anchor,oid}=anchorState;if(bytes.length<anchor.ledgerByteLength)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage ledger is truncated");
+  const prefix=bytes.subarray(0,anchor.ledgerByteLength);if(exactDigest(prefix)!==anchor.ledgerSha256)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage anchored prefix changed");
+  const pendingBytes=bytes.subarray(anchor.ledgerByteLength);if(pendingBytes.length&&!allowPending)throw fail("QUALIFICATION_LINEAGE_RECOVERY_REQUIRED","qualification lineage has an unanchored suffix");
+  const lines=prefix.toString("utf8").split("\n");if(lines.at(-1)!=="")throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage final LF is missing");lines.pop();if(!lines.length)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage is empty");
+  let previous=null;const rows=lines.map((line,index)=>{if(!line)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage contains a blank row");const row=strictCanonicalJson(Buffer.from(line),`qualification lineage row ${index}`);validateLineageRow(root,target,row,index,previous);previous=row;return row;});
+  const tail=rows.at(-1);if(anchor.sequence!==tail.sequence||anchor.entryDigest!==tail.entryDigest||anchor.acceptedIdentityDigest!==tail.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor does not bind the ledger tail");return {rows,tail,anchor,anchorOid:oid,pendingBytes};
+}
+export function readQualificationPredecessor({root,target}={}){const lineage=readQualificationLineage({root,target}),i=lineage.tail.acceptedIdentity,project=parse(path.join(root,"build/channel_project.json")),resolved=resolveQualificationTarget({engineRoot:project.engineRoot,targetRoot:root,targetSlug:target.slug,targetEpisode:target.episodeId});return {generation:i.generation,digest:i.projectionDigest,adoptionDigest:lineage.tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid,identity:i,registryIdentityDigest:resolved.registryIdentityDigest};}
+export function commitQualificationAcceptance({root,target,candidate,releaseEvidence,expectedAnchorOid}={}){
+  const prior=readQualificationLineage({root,target,allowPending:true});if(!expectedAnchorOid||prior.anchorOid!==expectedAnchorOid)throw fail("QUALIFICATION_CONFLICT","qualification lineage anchor changed");
+  const prev=prior.tail,release=validateReleaseEvidence(root,target,releaseEvidence),identity=acceptedQualificationIdentity({binding:qualificationBinding(candidate),releaseEvidence:{...releaseEvidence,...release.release}});
+  if(candidate.generation===prev.generation&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(prev.acceptedIdentity))){if(releaseEvidence.releaseIdentityHash!==prev.releaseEvidence.releaseIdentityHash)throw fail("QUALIFICATION_EQUIVOCATION","same accepted identity is bound to another release");return {identity,acceptedIdentityDigest:prev.acceptedIdentityDigest,anchorOid:prior.anchorOid,sequence:prev.sequence,replay:true};}
+  if(identity.predecessor.generation!==prev.generation||identity.predecessor.digest!==prev.acceptedIdentity.projectionDigest||identity.predecessor.adoptionDigest!==prev.acceptedIdentityDigest)throw fail("QUALIFICATION_CONFLICT","candidate does not extend authenticated qualification lineage");
+  const body={schemaVersion:1,sequence:prev.sequence+1,target,generation:candidate.generation,acceptedIdentity:identity,acceptedIdentityDigest:acceptedQualificationIdentityDigest(identity),previousEntryDigest:prev.entryDigest,releaseEvidence:{releaseIdentityHash:releaseEvidence.releaseIdentityHash,tag:releaseEvidence.tag,peeledCommit:releaseEvidence.peeledCommit,evidencePath:releaseEvidence.evidencePath,projectionPath:PROJECTION_PATH}};
+  const row={...body,entryDigest:qualificationDomainDigest(ENTRY_DOMAIN,body)},line=Buffer.concat([canonicalQualificationBytes(row),Buffer.from("\n")]),{ledger,ref}=qualificationPaths(root,target),before=Buffer.concat(prior.rows.map(r=>Buffer.concat([canonicalQualificationBytes(r),Buffer.from("\n")])));
+  if(prior.pendingBytes?.length){
+    if(prior.pendingBytes.at(-1)!==10||prior.pendingBytes.subarray(0,-1).includes(10))throw fail("QUALIFICATION_LINEAGE_CORRUPT","pending qualification suffix is not exactly one complete row");
+    const pending=strictCanonicalJson(prior.pendingBytes.subarray(0,-1),"pending qualification lineage row");validateLineageRow(root,target,pending,prev.sequence+1,prev);
+    if(!canonicalQualificationBytes(pending.acceptedIdentity).equals(canonicalQualificationBytes(identity))||!canonicalQualificationBytes(pending.releaseEvidence).equals(canonicalQualificationBytes(body.releaseEvidence)))throw fail("QUALIFICATION_LINEAGE_CORRUPT","pending suffix does not match the installed candidate; refusing repair");
+    const combined=Buffer.concat([before,prior.pendingBytes]),anchor={schemaVersion:1,target,sequence:pending.sequence,entryDigest:pending.entryDigest,acceptedIdentityDigest:pending.acceptedIdentityDigest,ledgerByteLength:combined.length,ledgerSha256:exactDigest(combined)},anchorBytes=Buffer.concat([ANCHOR_PREFIX,canonicalQualificationBytes(anchor),Buffer.from("\n")]);
+    const oid=git(root,["hash-object","-w","--stdin"],{input:anchorBytes,encoding:"utf8"});git(root,["update-ref",ref,oid.trim(),expectedAnchorOid]);return {identity,acceptedIdentityDigest:pending.acceptedIdentityDigest,anchorOid:oid.trim(),sequence:pending.sequence,replay:false,recovered:true};
+  }
+  const current=fs.readFileSync(ledger);if(!current.equals(before))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification ledger changed before append");
+  const fd=fs.openSync(ledger,"a");try{fs.writeSync(fd,line);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}const combined=Buffer.concat([before,line]),anchor={schemaVersion:1,target,sequence:row.sequence,entryDigest:row.entryDigest,acceptedIdentityDigest:row.acceptedIdentityDigest,ledgerByteLength:combined.length,ledgerSha256:exactDigest(combined)},anchorBytes=Buffer.concat([ANCHOR_PREFIX,canonicalQualificationBytes(anchor),Buffer.from("\n")]);
+  const oid=git(root,["hash-object","-w","--stdin"],{input:anchorBytes,encoding:"utf8"});void release;
+  try{git(root,["update-ref",ref,oid.trim(),expectedAnchorOid]);}catch(error){throw fail("QUALIFICATION_CONFLICT",`qualification anchor compare-and-set failed: ${error.message}`);}
+  return {identity,acceptedIdentityDigest:row.acceptedIdentityDigest,anchorOid:oid.trim(),sequence:row.sequence,replay:false};
+}
+
+export function loadQualificationPolicy(root) {
+  const policy = parse(path.join(root, POLICY_PATH));
+  if (policy.schemaVersion !== 2 || policy.maximumAgeSeconds !== 14400 || policy.observationOrigin !== "original-w287-recordedAt" || policy.replacement !== "complete-inventory" || policy.fixtureQualification !== "excluded" || policy.validationProfile!=="unchanged-w287-full-validator" || policy.successor!=="target-specific-monotonic-predecessor-bound" || policy.predecessorIdentity!=="AcceptedProviderQualificationIdentityV1" || policy.missingLineage!=="refuse") throw fail("SCHEMA_MISMATCH", "provider qualification policy is unsupported");
+  return policy;
+}
+
+export function validateQualificationInventory(snapshot, registry, contracts) {
+  if(!Array.isArray(registry?.providers)||!contracts?.providers||typeof contracts.providers!=="object"||Array.isArray(contracts.providers)) throw fail("QUALIFICATION_INVALID","provider inventory or contracts are unavailable");
+  const ids=new Set();
+  for(const provider of registry.providers){
+    if(!provider||typeof provider.id!=="string"||!provider.id||ids.has(provider.id))throw fail("QUALIFICATION_INVALID","provider inventory has a missing or duplicate identity");
+    ids.add(provider.id);
+  }
+  const expected=inventoryBindings(registry,contracts),rows=snapshot?.rows;
+  if(!Array.isArray(rows)||rows.length!==expected.length)throw fail("QUALIFICATION_INVALID","snapshot does not contain the complete current provider inventory");
+  const actual=new Map();
+  for(const row of rows){if(!row||typeof row.providerId!=="string"||actual.has(row.providerId))throw fail("QUALIFICATION_INVALID","snapshot does not contain the complete current provider inventory");actual.set(row.providerId,row);}
+  for(const binding of expected){
+    const row=actual.get(binding.providerId);
+    if(!row||row.contractHash!==binding.contractHash)throw fail("QUALIFICATION_INVALID","snapshot does not contain the complete current provider inventory");
+    if(binding.contractHash===null&&(!exactKeys(row,["providerId","status","contractHash","reason"])||row.status!=="unqualified"||row.reason!=="contract-unavailable"))throw fail("QUALIFICATION_INVALID",`snapshot has an invalid unavailable-contract row for ${binding.providerId}`);
+  }
+  if(snapshot.inventoryHash!==sha256(expected)) throw fail("QUALIFICATION_INVALID","snapshot inventory hash is stale");
+  return true;
+}
+
+export function inventoryBindings(registry, contracts) {
+  const rows = [];
+  if(!Array.isArray(registry?.providers)||!contracts?.providers||typeof contracts.providers!=="object"||Array.isArray(contracts.providers))throw fail("QUALIFICATION_INVALID","provider inventory or contracts are unavailable");
+  const ids=new Set();
+  for (const provider of registry.providers) {
+    if(!provider||typeof provider.id!=="string"||!provider.id||ids.has(provider.id))throw fail("QUALIFICATION_INVALID","provider inventory has a missing or duplicate identity");
+    ids.add(provider.id);
+    if(!Object.hasOwn(contracts.providers,provider.id)){rows.push({providerId:provider.id,contractHash:null});continue;}
+    const entry=contracts.providers[provider.id];
+    if(!entry||typeof entry!=="object"||Array.isArray(entry))throw fail("QUALIFICATION_INVALID",`provider contract entry is malformed for ${provider.id}`);
+    rows.push({providerId:provider.id,contractHash:Object.hasOwn(entry,"contract")?canonicalContractContentHash(entry.contract):null});
+  }
+  return rows.sort((a,b) => a.providerId.localeCompare(b.providerId));
+}
+
+export function validateProviderQualificationSnapshot(snapshot, {now = Date.now(), target = null, allowExpired = false} = {}) {
+  const errors=[];
+  const fields=["schemaVersion","sourceKind","target","generation","predecessor","inventoryHash","sourceHashes","policyHash","validatorEngineTreeHash","issuedAt","rows"];
+  if (!snapshot || typeof snapshot!=="object" || Array.isArray(snapshot)) return {ok:false,errors:["snapshot must be object"]};
+  if (Object.keys(snapshot).sort().join("|")!==fields.sort().join("|")) errors.push("snapshot fields are not exact");
+  if (snapshot.schemaVersion!==2 || snapshot.sourceKind!=="W287") errors.push("snapshot source or schema is invalid");
+  if(snapshot.target&&Object.keys(snapshot.target).sort().join("|")!==["episodeId","slug"].sort().join("|")) errors.push("snapshot target fields are not exact");
+  if (!snapshot.target || typeof snapshot.target.slug!=="string" || !snapshot.target.slug || !/^EP\d{3}$/.test(snapshot.target.episodeId||"")) errors.push("snapshot target is invalid");
+  else {try{if(normalizeSlug(snapshot.target.slug)!==snapshot.target.slug)errors.push("snapshot target slug is not canonical");}catch{errors.push("snapshot target slug is invalid");}}
+  if (
+    target &&
+    (
+      !exactKeys(snapshot.target, ["slug", "episodeId"]) ||
+      !exactKeys(target, ["slug", "episodeId"]) ||
+      snapshot.target.slug !== target.slug ||
+      snapshot.target.episodeId !== target.episodeId
+    )
+  ) errors.push("snapshot target does not match channel");
+  if (!Number.isSafeInteger(snapshot.generation)||snapshot.generation<0) errors.push("snapshot generation is invalid");
+  if (!snapshot.predecessor || Object.keys(snapshot.predecessor).sort().join("|")!==["generation","digest","adoptionDigest"].sort().join("|") || !(snapshot.predecessor.generation===null||Number.isSafeInteger(snapshot.predecessor.generation)&&snapshot.predecessor.generation>=0) || snapshot.predecessor.digest!==null&&!hash(snapshot.predecessor.digest) || snapshot.predecessor.adoptionDigest!==null&&!hash(snapshot.predecessor.adoptionDigest) || (snapshot.predecessor.generation===null&&(snapshot.predecessor.digest!==null||snapshot.predecessor.adoptionDigest!==null)) || (snapshot.predecessor.generation!==null&&(snapshot.predecessor.generation+1!==snapshot.generation||!hash(snapshot.predecessor.digest)||!hash(snapshot.predecessor.adoptionDigest)))) errors.push("snapshot predecessor is invalid");
+  for(const key of ["inventoryHash","policyHash","validatorEngineTreeHash"]) if(!hash(snapshot[key])) errors.push(`${key} is invalid`);
+  if(!snapshot.sourceHashes||Object.keys(snapshot.sourceHashes).sort().join("|")!==["registry","contracts","docs","receipts"].sort().join("|")||Object.values(snapshot.sourceHashes).some(value=>!hash(value))) errors.push("source hashes are invalid");
+  if(!Number.isFinite(Date.parse(snapshot.issuedAt))) errors.push("issuedAt is invalid");
+  if(!Array.isArray(snapshot.rows)) errors.push("rows must be an array");
+  else {
+    const ids=new Set();
+    for(const row of snapshot.rows){
+      if(!row||typeof row.providerId!=="string"||ids.has(row.providerId)){errors.push("provider rows are malformed or duplicated");continue;} ids.add(row.providerId);
+      if(row.providerId==="fixture-local"&&row.status==="qualified") errors.push("fixture providers cannot be production-qualified");
+      const qualifiedFields=["providerId","status","contractHash","receiptHash","docsHash","requestHash","responseHash","observedAt","expiresAt"],negativeFields=["providerId","status","contractHash","reason"];
+      if(Object.keys(row).sort().join("|")!== (row.status==="qualified"?qualifiedFields:negativeFields).sort().join("|")) errors.push(`row fields are not exact for ${row.providerId}`);
+      if(!["qualified","absent","invalid","stale","unqualified"].includes(row.status)) errors.push(`row status invalid for ${row.providerId}`);
+      if(row.contractHash===null){if(row.status!=="unqualified"||row.reason!=="contract-unavailable"||!exactKeys(row,["providerId","status","contractHash","reason"]))errors.push(`unavailable contract row is invalid for ${row.providerId}`);continue;}
+      if(!hash(row.contractHash)) errors.push(`contract hash invalid for ${row.providerId}`);
+      if(row.reason==="contract-unavailable")errors.push(`contract-unavailable reason requires a null contract hash for ${row.providerId}`);
+      if(row.status==="qualified") {
+        if(!hash(row.receiptHash)||!hash(row.contractHash)||!hash(row.docsHash)||!hash(row.requestHash)||!hash(row.responseHash)||!Number.isFinite(Date.parse(row.observedAt))||!Number.isFinite(Date.parse(row.expiresAt))) errors.push(`qualified row proof incomplete for ${row.providerId}`);
+        else if(Date.parse(row.expiresAt)<=Date.parse(row.observedAt)||Date.parse(row.expiresAt)>Date.parse(row.observedAt)+14400000) errors.push(`qualification deadline invalid for ${row.providerId}`);
+        else if(!allowExpired && now>=Date.parse(row.expiresAt)) errors.push(`qualification expired for ${row.providerId}`);
+      } else {
+        const reasonByStatus={absent:["missing"],invalid:["invalid","source-incomplete"],stale:["expired"],unqualified:["unqualified"]};
+        if(!reasonByStatus[row.status]?.includes(row.reason)) errors.push(`negative row reason does not match status for ${row.providerId}`);
+      }
+    }
+  }
+  return {ok:errors.length===0,errors};
+}
+
+export function makeQualificationSuccessor({snapshot, predecessor, target}) {
+  if(!predecessor)throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","a qualification successor requires an authenticated predecessor");
+  const prev = predecessor;
+  const body = {...snapshot,target,generation:prev.generation+1,predecessor:{generation:prev.generation,digest:prev.digest,adoptionDigest:prev.adoptionDigest}};
+  return body;
+}
+
+export function snapshotBytes(snapshot) { return Buffer.from(`${JSON.stringify(snapshot,null,2)}\n`); }
+export function qualificationBinding(snapshot, bytes=snapshotBytes(snapshot)) { return {target:snapshot.target,generation:snapshot.generation,projectionDigest:exactDigest(bytes),inventoryHash:snapshot.inventoryHash,policyHash:snapshot.policyHash,validatorEngineTreeHash:snapshot.validatorEngineTreeHash,predecessor:snapshot.predecessor}; }
+
+export function compareQualificationSuccessor(candidate, current, {target}={}) {
+  const checked=validateProviderQualificationSnapshot(candidate,{target,allowExpired:true}); if(!checked.ok) throw fail("QUALIFICATION_INVALID",checked.errors.join("; "));
+  if(!current?.acceptedIdentity) throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","qualification lineage has no authenticated predecessor");
+  const prior=current.acceptedIdentity;if(!canonicalQualificationBytes(prior.target).equals(canonicalQualificationBytes(candidate.target))) throw fail("QUALIFICATION_CONFLICT","qualification target changed within an adoption lineage");
+  if(candidate.generation===prior.generation && current.qualificationBinding?.projectionDigest===qualificationBinding(candidate).projectionDigest) return "replay";
+  if(candidate.generation!==prior.generation+1||candidate.predecessor.generation!==prior.generation||candidate.predecessor.digest!==prior.projectionDigest||candidate.predecessor.adoptionDigest!==current.acceptedIdentityDigest) throw fail("QUALIFICATION_CONFLICT","qualification predecessor is stale or generation is not the exact successor");
+  return "successor";
+}
+
+export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now()}={}) {
+  try {
+    const targetInfo=parse(path.join(root,"build/channel_project.json")),target={slug:normalizeSlug(targetInfo.slug),episodeId:episodeId||parse(path.join(root,"build/production_mode.json")).episode};
+    if(!/^EP\d{3}$/.test(target.episodeId||""))throw fail("qualification-evidence-stale","current channel episode identity is invalid");
+    const lineage=readQualificationLineage({root,target}),tail=lineage.tail;
+    const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json"),adoption=fs.existsSync(adoptionFile)?parse(adoptionFile):null;
+    const projectionPath=path.resolve(root,PROJECTION_PATH),bytes=fs.readFileSync(projectionPath);
+    if(exactDigest(bytes)!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","installed projection does not match authenticated lineage");
+    const snapshot=JSON.parse(bytes.toString("utf8"));
+    const registryPath=path.join(root,"build/config/provider_registry.json"),contractsPath=path.join(root,"build/config/provider_contracts.json"),docsPath=path.join(root,"build/config/provider_docs_audit.json"),policyPath=path.join(root,POLICY_PATH);
+    const registryBytes=fs.readFileSync(registryPath),contractsBytes=fs.readFileSync(contractsPath),docsBytes=fs.readFileSync(docsPath),policyBytes=fs.readFileSync(policyPath);
+    const registry=JSON.parse(registryBytes.toString("utf8")),contracts=JSON.parse(contractsBytes.toString("utf8"));
+    validateQualificationInventory(snapshot,registry,contracts);
+    if(snapshot.sourceHashes?.registry!==exactDigest(registryBytes)||snapshot.sourceHashes?.contracts!==exactDigest(contractsBytes)||snapshot.sourceHashes?.docs!==exactDigest(docsBytes)||snapshot.policyHash!==exactDigest(policyBytes))throw fail("qualification-evidence-stale","qualification source or policy inputs changed after export");
+    for(const row of snapshot.rows)if(row.status==="qualified"&&row.docsHash!==exactDigest(docsBytes))throw fail("qualification-evidence-stale",`provider documentation evidence changed for ${row.providerId}`);
+    const releaseFile=tail.releaseEvidence.evidencePath,release=parse(path.join(root,releaseFile));
+    validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
+    verifyAnnotatedReleaseEvidence(root,release,{targetRef:tail.releaseEvidence.tag,requireAncestor:true});
+    if(release.releaseIdentityHash!==tail.releaseEvidence.releaseIdentityHash||release.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","authenticated release evidence differs from lineage tail");
+    const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});
+    if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));
+    if(JSON.stringify(qualificationBinding(snapshot,bytes))!==JSON.stringify(release.qualificationBinding)||!canonicalQualificationBytes(acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release})).equals(canonicalQualificationBytes(tail.acceptedIdentity))) throw fail("qualification-evidence-stale","installed projection does not match accepted lineage identity");
+    if(adoption&&(adoption.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest||adoption.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash||adoption.highestAcceptedQualificationGeneration!==tail.acceptedIdentity.generation)) throw fail("qualification-evidence-stale","runtime adoption cache differs from anchored lineage");
+    return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>row.status==="qualified"&&now<Date.parse(row.expiresAt)).map(row=>row.providerId),binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
+  } catch(error) {
+    if(error.code==="ENOENT") throw fail("qualification-evidence-stale","adopted provider qualification projection is missing");
+    throw error;
+  }
+}

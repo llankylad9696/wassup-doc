@@ -103,6 +103,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/engine_tree_policy.json",
   "build/config/standing_user_authorizations.json",
   "build/config/engine_release_policy.json",
+  "build/config/provider_qualification_policy.json",
   "build/config/duration_budgets.json",
   "build/config/affected_tests.json",
   // Frozen W260 inventory defines the exact historical artifacts admitted to its digest-only baseline.
@@ -770,6 +771,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_ncei_access.mjs",
   "build/tools/test_archival_sources.mjs",
   "build/tools/test_provider_contract_watch.mjs",
+  "build/tools/test_provider_qualification_release.mjs",
+  "build/tools/test_provider_qualification_lineage.mjs",
   "build/tools/test_niche_presets.mjs",
   "build/tools/lib/omniroute_lifecycle.mjs",
   "build/tools/refresh_provider_limits.mjs",

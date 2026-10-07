@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {fileURLToPath} from "node:url";
+import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
+import {contractHash,validateProviderContract} from "./lib/provider_contracts.mjs";
+import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
+
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const args = process.argv.slice(2);
+const value = key => { const i=args.indexOf(key); return i<0?null:args[i+1]; };
+export function exportProviderQualification({root=process.cwd(),engineRoot=root,sourceRoot,sourceReceipts,targetRoot,targetSlug,targetEpisode,predecessorFile=null,outputFile}={}) {
+  if(!sourceRoot||!sourceReceipts||!targetSlug||!/^EP\d{3}$/.test(targetEpisode||"")||!targetRoot||!outputFile) throw new Error("explicit source, registered target root and output are required");
+  if(path.resolve(outputFile)!==path.resolve(root,"build/audit/provider_qualification_release.json"))throw new Error("qualification output must be the canonical release projection path");
+  fs.rmSync(outputFile,{force:true});
+  const resolved=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode}),prior=readQualificationPredecessor({root:resolved.root,target:resolved.target});
+  if(prior.registryIdentityDigest&&prior.registryIdentityDigest!==resolved.registryIdentityDigest)throw Object.assign(new Error("qualification target registry identity changed"),{code:"QUALIFICATION_CONFLICT"});
+  if(predecessorFile){const allowed=path.resolve(resolved.root,"build/runtime/engine_release_adoption.json");if(path.resolve(predecessorFile)!==allowed)throw new Error("external predecessor paths are not qualification authority");if(fs.existsSync(allowed)){const cache=JSON.parse(fs.readFileSync(allowed,"utf8"));if(cache.acceptedIdentityDigest!==prior.adoptionDigest||cache.qualificationBinding?.projectionDigest!==prior.digest||cache.highestAcceptedQualificationGeneration!==prior.generation)throw Object.assign(new Error("runtime adoption cache differs from authenticated qualification lineage"),{code:"QUALIFICATION_LINEAGE_CORRUPT"});}}
+  readAdoptedProviderQualification({root:resolved.root,episodeId:targetEpisode});
+  const initialAnchor=prior.anchorOid,initialRegistry=resolved.registryIdentityDigest;
+  const read=file=>{const bytes=fs.readFileSync(file);return {value:JSON.parse(bytes.toString("utf8")),bytes};};
+  const policy=loadQualificationPolicy(root),registryFile=path.join(sourceRoot,"build/config/provider_registry.json"),contractsFile=path.join(sourceRoot,"build/config/provider_contracts.json"),docsFile=path.join(sourceRoot,"build/config/provider_docs_audit.json"),registrySource=read(registryFile),contractsSource=read(contractsFile),docsSource=read(docsFile),registry=registrySource.value,contracts=contractsSource.value,docs=docsSource.value;
+  const now=Date.now();
+  const inventory=inventoryBindings(registry,contracts),rows=[],receiptByteHashes=[];
+  for(const binding of inventory){
+    const providerId=binding.providerId,contract=contracts.providers?.[providerId]?.contract,audit=docs.providers?.[providerId];
+    const receiptPath=path.join(sourceReceipts,`${providerId}.live.receipt.json`);let receipt=null,receiptBytes=null,receiptStatus=fs.existsSync(receiptPath)?"invalid":"absent";
+    if(!fs.existsSync(receiptPath))receiptByteHashes.push({providerId,hash:null});
+    try{receiptBytes=fs.readFileSync(receiptPath);receiptByteHashes.push({providerId,hash:sha(receiptBytes)});receipt=JSON.parse(receiptBytes.toString("utf8"));receiptStatus="present";}catch{}
+    const source=receipt;
+    const sourceHash=receiptBytes&&sha(receiptBytes);
+    if(binding.contractHash===null){rows.push({providerId,status:"unqualified",contractHash:null,reason:"contract-unavailable"});continue;}
+    const contractValidation=validateProviderContract(contract);
+    if(!contractValidation.ok){rows.push({providerId,status:"invalid",contractHash:binding.contractHash,reason:"invalid"});continue;}
+    const auditHash=sha(docsSource.bytes);
+    const limit=contract?.queryLimitEvidence,docsCurrent=audit?.status==="healthy"&&audit.docsUrls?.includes(contract?.costPolicy?.evidenceRef)&&audit.docsUrls?.includes(limit?.evidenceRef)&&audit.sourceHashes?.some(x=>x.url===limit?.evidenceRef&&x.sha256===limit?.sourceSha256&&x.status==="fetched")&&Number.isFinite(Date.parse(audit.verifiedAt))&&Date.parse(audit.verifiedAt)<=now&&Number.isFinite(Date.parse(limit?.reviewedAt))&&Date.parse(limit.reviewedAt)<=now;
+    const validation=validateQualificationReceipt({receipt,contract,now});
+    const observation=Date.parse(receipt?.recordedAt||receipt?.probedAt||receipt?.createdAt);
+    const valid=docsCurrent&&validation.ok&&contractValidation.ok&&receipt?.probeType==="live"&&receipt?.verdict==="PASS"&&contract?.routeState==="QUALIFIED"&&contract.costPolicy?.billingClass==="free"&&contract.costPolicy?.incrementalCostUsd===0&&contract.costPolicy?.currency==="USD"&&!!contract.costPolicy?.evidenceRef&&Number.isFinite(observation)&&observation<=now;
+    const age=valid?now-observation:Infinity;
+    if(valid&&age<policy.maximumAgeSeconds*1000){
+      rows.push({providerId,status:"qualified",contractHash:binding.contractHash,receiptHash:sourceHash,docsHash:auditHash,requestHash:receipt.requestHash,responseHash:receipt.responseHash,observedAt:new Date(observation).toISOString(),expiresAt:new Date(observation+policy.maximumAgeSeconds*1000).toISOString()});
+    }else{
+      const missing=receiptStatus==="absent",expired=valid,sourceIncomplete=!docsCurrent;
+      rows.push({providerId,status:missing?"absent":expired?"stale":sourceIncomplete?"invalid":validation.ok?"unqualified":"invalid",contractHash:binding.contractHash,reason:missing?"missing":expired?"expired":sourceIncomplete?"source-incomplete":validation.ok?"unqualified":"invalid"});
+    }
+  }
+  const inventoryHash=sha(Buffer.from(JSON.stringify(inventory)));
+  receiptByteHashes.sort((a,b)=>a.providerId.localeCompare(b.providerId));
+  for(const [file,expected] of [[registryFile,sha(registrySource.bytes)],[contractsFile,sha(contractsSource.bytes)],[docsFile,sha(docsSource.bytes)]]) if(sha(fs.readFileSync(file))!==expected) throw new Error("director W287 source changed during qualification export; retry from a coherent snapshot");
+  for(const {providerId,hash} of receiptByteHashes){const file=path.join(sourceReceipts,`${providerId}.live.receipt.json`);if(hash===null?fs.existsSync(file):!fs.existsSync(file)||sha(fs.readFileSync(file))!==hash)throw new Error("director W287 receipt changed during qualification export; retry from a coherent snapshot");}
+  const base={schemaVersion:2,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{generation:null,digest:null,adoptionDigest:null},inventoryHash,sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify(receiptByteHashes)))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
+  const predecessor={generation:prior.generation,digest:prior.digest,adoptionDigest:prior.adoptionDigest};
+  const snapshot=makeQualificationSuccessor({snapshot:base,predecessor,target:base.target});
+  const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));
+  const bytes=snapshotBytes(snapshot),latest=readQualificationPredecessor({root:resolved.root,target:resolved.target}),again=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
+  if(latest.anchorOid!==initialAnchor||again.registryIdentityDigest!==initialRegistry)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
+  const tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);return snapshot;
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))try{exportProviderQualification({root:process.cwd(),engineRoot:value("--engine-root"),sourceRoot:value("--source-root"),sourceReceipts:value("--source-receipts"),targetRoot:value("--target-root"),targetSlug:value("--target-slug"),targetEpisode:value("--target-episode"),predecessorFile:value("--predecessor"),outputFile:value("--output")});}catch(error){console.error(`qualification export refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;}

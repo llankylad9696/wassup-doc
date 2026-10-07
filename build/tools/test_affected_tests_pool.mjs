@@ -10,6 +10,7 @@ import path from "node:path";
 import {canonicalTestEnvironment, canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache, selectPreshipTests} from "./affected_tests.mjs";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {releaseMarkerPath} from "./lib/release_marker.mjs";
 import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
@@ -51,6 +52,18 @@ try {
       'fs.mkdirSync("build/runtime", {recursive: true});',
       'fs.appendFileSync("build/runtime/executions.log", "run\\n");',
     ].join("\n") + "\n");
+    const git = (...args) => {
+      const result = spawnSync("git", args, {cwd: releaseReuseRoot, encoding: "utf8", windowsHide: true, shell: false});
+      assert.equal(result.status, 0, result.stderr);
+      return String(result.stdout || "").trim();
+    };
+    git("init", "-b", "main");
+    git("config", "user.name", "Fixture");
+    git("config", "user.email", "fixture@example.invalid");
+    git("config", "commit.gpgsign", "false");
+    git("add", "-A");
+    git("commit", "-m", "preship release reuse fixture");
+    git("reset", "--hard", "HEAD");
     const previousCandidate = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
     const previousShipParent = process.env.TQP_SHIP_PARENT_PID;
     try {
@@ -85,7 +98,7 @@ try {
   const identity = canonicalTestInputIdentity(root, identityTest, {candidateTreeHash: baselineTree});
   assert.equal(identity.cacheScope, "input-closure", "a closed, unmapped deterministic test is baseline-reusable");
   recordCanonicalTestResult(root, identityTest, {candidateTreeHash: baselineTree, sourceCommit, status: "passed", outputSha256: "b".repeat(64), sourceIsolation: true});
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/runtime/canonical_test_results.json"), "utf8")).records.some(row => "fileHashes" in row), false, "cache records stay compact: inputClosureSha256 binds the per-file hashes");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json"), "utf8")).records.some(row => "fileHashes" in row), false, "cache records stay compact: inputClosureSha256 binds the per-file hashes");
   assert.ok(getCanonicalTestCache(root, identityTest, {candidateTreeHash: baselineTree}), "a compact record is still reusable");
   const cacheEvidence = canonicalTestEvidence(root, [identityTest], {candidateTreeHash: baselineTree});
   const canonicalEvidenceBeforeUnrelatedCacheEntry = structuredClone(cacheEvidence);

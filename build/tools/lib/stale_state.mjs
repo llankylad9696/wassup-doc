@@ -536,6 +536,25 @@ export function inspectStaleRuntimeState({root = process.cwd(), now = new Date()
 
 export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep = true, isProcessAlive = defaultPidProbe, phase = "manual"} = {}) {
   const base = path.resolve(root);
+  let repositoryTop;
+  try {
+    repositoryTop = execFileSync("git", ["-C", root, "rev-parse", "--show-toplevel"], {encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"]}).trim();
+  } catch { repositoryTop = ""; }
+  let sameRepositoryRoot = false;
+  if (repositoryTop) {
+    try {
+      const requestedCanonical = (process.platform === "win32" ? path.win32 : path.posix).normalize(fs.realpathSync(root));
+      const gitCanonical = (process.platform === "win32" ? path.win32 : path.posix).normalize(fs.realpathSync(repositoryTop));
+      sameRepositoryRoot = process.platform === "win32"
+        ? requestedCanonical.toLowerCase() === gitCanonical.toLowerCase()
+        : requestedCanonical === gitCanonical;
+    } catch { sameRepositoryRoot = false; }
+  }
+  if (!sameRepositoryRoot) {
+    const at = nowMs(now), sweepId = crypto.randomUUID();
+    const action = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: ".", ruleId: "workspace-inventory", stale: false, reason: "Git could not confirm the exact requested repository root; workspace inventory and cleanup are unsafe", action: "retained-error"};
+    return {ok: false, sweepId, inspected: 1, cleaned: 0, actions: [action]};
+  }
   if (!fs.existsSync(path.join(base, ".git"))) throw new Error("stale-state sweep requires the exact root of a Git repository/worktree");
   const at = nowMs(now), candidates = inspectStaleRuntimeState({root: base, now: at, deep, isProcessAlive});
   const sweepId = crypto.randomUUID(), actions = [];

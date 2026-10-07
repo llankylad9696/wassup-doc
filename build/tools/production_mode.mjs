@@ -13,11 +13,13 @@
 //   node build/tools/production_mode.mjs <mode> --episode EPxxx --switch --reason "<substantive>"
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import {flagValue,renameWithRetry,writeJson} from "./lib/files.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthority, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
+import {acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,commitQualificationAcceptance,exactDigest,qualificationBinding as bindQualification,readQualificationLineage,resolveQualificationTarget} from "./lib/provider_qualification_release.mjs";
 
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -51,6 +53,7 @@ function resolvedProfile() {
 }
 
 if (argv.includes("--adopt-release")) {
+  let qualificationLockPath=null,qualificationLockFd=null;
   try {
     if (argv.includes("--reapprove-gates")) throw new Error("use either --adopt-release or --reapprove-gates, not both");
     if (!/^EP\d{3}$/.test(episode)) throw new Error(`--adopt-release requires an explicit --episode EPxxx scope (got "${episode}")`);
@@ -58,16 +61,33 @@ if (argv.includes("--adopt-release")) {
     if (agent !== "agent") throw new Error("--adopt-release is delegated-only and requires PRODUCTION_AGENT=agent");
     const gateAuthority = resolveGateAuthority({root: ROOT, actor: agent, reapprove: true, interactive: false, episode});
     const engineTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
-    const evidence = readReleaseEvidence(ROOT, engineTreeHash);
-    verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
+    const installedProjection=fs.readFileSync(path.join(ROOT,"build/audit/provider_qualification_release.json"));
+    const evidence = readReleaseEvidence(ROOT, engineTreeHash, exactDigest(installedProjection));
+    const releaseProvenance=verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
     const criticalSuite = verifyProtectedCriticalSuite(ROOT, evidence);
     const gateHashes = hashGateFiles(ROOT);
     const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
     validateProtectedValidationEvidence(evidence, {engineTreeHash, protectedFiles, requireReleaseRecord: true});
+    const adoptionPath=path.join(ROOT,"build/runtime/engine_release_adoption.json");
+    qualificationLockPath=`${adoptionPath}.qualification.lock`;
+    qualificationLockFd=fs.openSync(qualificationLockPath,"wx");
+    const candidateBytes=Buffer.from(evidence.qualificationProjection,"base64"),candidate=JSON.parse(candidateBytes.toString("utf8"));
+    if(!candidateBytes.equals(installedProjection)||exactDigest(candidateBytes)!==evidence.qualificationBinding.projectionDigest) throw new Error("installed qualification projection differs from protected release bytes");
+    if(candidate.target?.episodeId!==episode) throw new Error("qualification candidate episode does not match adoption scope");
+    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true}),tail=lineage.tail;
+    const identity=acceptedQualificationIdentity({binding:evidence.qualificationBinding,releaseEvidence:evidence}),identityDigest=acceptedQualificationIdentityDigest(identity);
+    const transition=canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
+    if(transition==="replay"&&evidence.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash)throw new Error("same qualification identity is bound to a different release identity");
+    if(transition==="successor"&&(identity.predecessor.generation!==tail.generation||identity.predecessor.digest!==tail.acceptedIdentity.projectionDigest||identity.predecessor.adoptionDigest!==tail.acceptedIdentityDigest))throw new Error("qualification predecessor differs from authenticated lineage tail");
     const manifestPath = path.join(ROOT, "build", "gate_manifest.json");
     const prior = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
     const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
-    const recordAdoption = () => writeJson(path.join(ROOT, "build/runtime/engine_release_adoption.json"), {schemaVersion: 1, engineTreeHash, sourceCommit: evidence.sourceCommit, episode, adoptedAt: new Date().toISOString()});
+    const recordAdoption = () => {
+      const accepted=commitQualificationAcceptance({root:ROOT,target,candidate,releaseEvidence:{releaseIdentityHash:evidence.releaseIdentityHash,tag:evidence.tagName,peeledCommit:releaseProvenance.tagCommit,evidencePath:evidence.releaseFile,projectionPath:"build/audit/provider_qualification_release.json"},expectedAnchorOid:lineage.anchorOid});
+      const next={schemaVersion:2,engineTreeHash,sourceCommit:evidence.sourceCommit,releaseIdentityHash:evidence.releaseIdentityHash,releaseFile:evidence.releaseFile,episode,adoptedAt:new Date().toISOString(),qualificationBinding:evidence.qualificationBinding,highestAcceptedQualificationGeneration:candidate.generation,acceptedIdentityDigest:accepted.acceptedIdentityDigest||identityDigest,anchorOid:accepted.anchorOid};
+      const temp=`${adoptionPath}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(adoptionPath),{recursive:true});fs.writeFileSync(temp,`${JSON.stringify(next,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,adoptionPath);
+      fs.closeSync(qualificationLockFd);qualificationLockFd=null;fs.unlinkSync(qualificationLockPath);qualificationLockPath=null;
+    };
     if (!driftedProtected.length) {
       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
         outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
@@ -82,6 +102,8 @@ if (argv.includes("--adopt-release")) {
     recordAdoption();
     process.exit(0);
   } catch (error) {
+    if(qualificationLockFd!==null){try{fs.closeSync(qualificationLockFd);}catch{}}
+    if(qualificationLockPath){try{fs.unlinkSync(qualificationLockPath);}catch{}}
     console.error(`REFUSED: ${error.message}`);
     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 1, outputSummary: `REFUSED release adoption: ${error.message}`});
     process.exit(1);

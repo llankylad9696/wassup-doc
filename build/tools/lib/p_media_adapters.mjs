@@ -11,6 +11,8 @@ import {validateQualificationReceipt} from "./provider_qualification_evidence.mj
 import {buildQueryVariants} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
+import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
+import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -34,33 +36,35 @@ export async function adaptS08ProviderPreflight({context, providerIds = []} = {}
   if (typeof preflight === "function") return preflight({context, providerIds});
   const registry = read(context.root, "build/config/provider_registry.json");
   const contracts = read(context.root, "build/config/provider_contracts.json");
-  const qualified=new Set(qualifyProviderRoutes({context}).eligibleProviderIds);
+  const inspection=inspectMediaPreflightFreshness({root:context.root,episode:context.episodeId||context.episode?.episodeId||context.episode});
+  const livePass=new Set((inspection.stamp?.providers||[]).filter(row=>(row.liveProbe===true&&row.status==="pass")||(inspection.stamp.coverageMode==="current-batch"&&row.liveProbe===false&&row.status==="skipped"&&row.coveredByCurrentBatch===true)).map(row=>row.id));
   const rows = providerIds.map(providerId => {
     const contract = contracts.providers?.[providerId]?.contract;
     const provider = registry.providers?.find(row => row.id === providerId);
-    return {providerId, enabled:provider?.enabled===true, routeState:contract?.routeState||"DISABLED", status:qualified.has(providerId)?"eligible":"policy-ineligible", reason:qualified.has(providerId)?"":"route-not-fully-qualified"};
+    const eligible=inspection.ok&&livePass.has(providerId);
+    return {providerId, enabled:provider?.enabled===true, routeState:contract?.routeState||"DISABLED", status:eligible?"eligible":"preflight-stale-or-unavailable", reason:eligible?"":inspection.failures.join(",")||"provider-not-live-probed"};
   });
-  return {schemaVersion:"ProviderPreflightV1", current:true, providers:rows, checkedAt:new Date().toISOString()};
+  return {schemaVersion:"ProviderPreflightV1", current:inspection.ok, failures:inspection.failures, providers:rows, checkedAt:inspection.stamp?.at||null};
 }
 
 export function qualifyProviderRoutes({context}={}){
   const registry=read(context.root,"build/config/provider_registry.json"),contractDoc=read(context.root,"build/config/provider_contracts.json");
   const docsFile=path.join(context.root,"build/config/provider_docs_audit.json"),docs=fs.existsSync(docsFile)?read(context.root,"build/config/provider_docs_audit.json"):null;
-  const receipts=path.join(context.root,"plan/orders/W287/receipts"),mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
+  const mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
   const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
+  let adopted;
+  try{adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode});}catch(error){return {allProviderIds,eligibleProviderIds:[],qualificationError:`qualification-evidence-stale: ${error.message}`};}
+  const releasedRows=new Map(adopted.snapshot.rows.map(row=>[row.providerId,row]));
   const eligibleProviderIds=[];
   for(const providerId of allProviderIds){
     const contract=contractDoc.providers?.[providerId]?.contract;
     if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||contract.costPolicy?.currency!=="USD"||!contract.costPolicy?.evidenceRef)continue;
     if(!validateProviderContract(contract).ok)continue;
-    const limitEvidence=contract.queryLimitEvidence,audit=docs?.providers?.[providerId],receiptFile=path.join(receipts,`${providerId}.live.receipt.json`);let receipt=null;try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));}catch{}
-    const sourceMatches=Array.isArray(audit?.sourceHashes)&&audit.sourceHashes.some(row=>row?.url===limitEvidence?.evidenceRef&&row?.sha256===limitEvidence?.sourceSha256&&row?.status==="fetched");
-    const docsCurrent=audit?.status==="healthy"&&Array.isArray(audit.docsUrls)&&audit.docsUrls.includes(contract.costPolicy.evidenceRef)&&audit.docsUrls.includes(limitEvidence?.evidenceRef)&&sourceMatches&&Number.isFinite(Date.parse(audit.verifiedAt))&&Date.parse(audit.verifiedAt)<=Date.now()&&Number.isFinite(Date.parse(limitEvidence?.reviewedAt))&&Date.parse(limitEvidence.reviewedAt)<=Date.now();
-    const receiptValidation=validateQualificationReceipt({receipt,contract});
-    if(!docsCurrent||!receiptValidation.ok||receipt?.probeType!=="live"||receipt?.verdict!=="PASS")continue;
+    const row=releasedRows.get(providerId);
+    if(row?.status!=="qualified"||row.contractHash!==contractHash(contract)||Date.now()>=Date.parse(row.expiresAt))continue;
     eligibleProviderIds.push(providerId);
   }
-  return {allProviderIds,eligibleProviderIds};
+  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding};
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
@@ -70,7 +74,8 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
   const contractDoc = read(context.root, "build/config/provider_contracts.json");
   const providers = {};
   const queryRows = [];
-  const {allProviderIds,eligibleProviderIds:qualifiedIds}=qualifyProviderRoutes({context});
+  const qualification=qualifyProviderRoutes({context});
+  const {allProviderIds,eligibleProviderIds:qualifiedIds}=qualification;
   const qualifiedRoutes=new Set(qualifiedIds);
   const eligible = [];
   const skippedProviders=[];
@@ -79,7 +84,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
     const provider=registry.providers?.find(row=>row.id===providerId);
     const supported=new Set(contract?.mediaTypes||contract?.supportedMediaTypes||provider?.mediaTypes||[]);
     const compatible=requirements.some(requirement=>{const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;return !kind||supported.size===0||supported.has(kind)||supported.has(({video:"open-video",image:"still"})[kind]||kind);});
-    const reason=!contract?"provider-contract-missing":contract.routeState!=="QUALIFIED"?"route-not-qualified":contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef?"non-free-or-unproven-route":!qualifiedRoutes.has(providerId)?"qualification-evidence-stale":!compatible?"no-compatible-request-media-kind":null;
+    const reason=!contract?"provider-contract-missing":contract.routeState!=="QUALIFIED"?"route-not-qualified":contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||!contract.costPolicy?.evidenceRef?"non-free-or-unproven-route":!qualifiedRoutes.has(providerId)?(qualification.qualificationError||"qualification-evidence-stale"):!compatible?"no-compatible-request-media-kind":null;
     if(reason){skippedProviders.push({providerId,reason});continue;}
     eligible.push(providerId);
     for (const requirement of requirements) {

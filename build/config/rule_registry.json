@@ -27,6 +27,7 @@
     "videos/CLAUDE.md"
   ],
   "configCoverage": [
+    {"file":"build/config/provider_qualification_policy.json","tier":"HARDCODED"},
     {
       "file": "build/config/affected_tests.json",
       "tier": "HARDCODED"
@@ -2282,6 +2283,30 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-provider-qualification-policy",
+      "statement": "build/config/provider_qualification_policy.json fixes W287 qualification parity, complete replacement, four-hour original-observation expiry and fixture exclusion.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},
+        {"kind":"validator","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"provider_qualification_policy.json"},
+        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage"}
+      ],
+      "status":"enforced",
+      "configTier":"HARDCODED"
+    },
+    {
+      "id": "config-policy-provider-qualification-policy",
+      "statement": "Provider qualification policy preserves the complete W287 validation boundary, full-inventory replacement, original-observation expiry and fixture exclusion.",
+      "source": "build/config/provider_qualification_policy.json: \"maximumAgeSeconds\": 14400,",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"provider_qualification_policy.json"},
+        {"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertPolicyConfigIsRegistered"},
+        {"kind":"test","file":"build/tools/test_provider_qualification_release.mjs","symbol":"qualification expiry"}
+      ],
+      "status":"enforced",
+      "configTier":"HARDCODED"
     },
     {
       "id": "config-governance-supervisor-side-lane",

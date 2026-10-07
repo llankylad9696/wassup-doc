@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "maximumAgeSeconds": 14400,
+  "observationOrigin": "original-w287-recordedAt",
+  "validationProfile": "unchanged-w287-full-validator",
+  "fixtureQualification": "excluded",
+  "replacement": "complete-inventory",
+  "successor": "target-specific-monotonic-predecessor-bound",
+  "predecessorIdentity": "AcceptedProviderQualificationIdentityV1",
+  "missingLineage": "refuse",
+  "statuses": ["qualified", "absent", "invalid", "stale", "unqualified"],
+  "negativeReasons": ["missing", "invalid", "expired", "unqualified", "source-incomplete"]
+}

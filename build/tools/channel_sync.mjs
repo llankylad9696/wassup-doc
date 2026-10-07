@@ -2,6 +2,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
+import {spawnSync} from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { channelBySlug, git, gitBranch, gitHead, readRegistry, resolveBranch, writeRegistry } from "./lib/channel_projects.mjs";
 import {computeEngineTreeHash, engineTreeEntries, globPathMatches, loadEngineTreePolicy} from "./lib/engine_tree.mjs";
@@ -39,23 +40,67 @@ function withPathspecFile(paths, fn) {
 function overlayEngineRelease(root, releaseRef) {
   const policy = loadEngineTreePolicy(root, releaseRef);
   const expected = engineTreeEntries(root, releaseRef).filter(row => engineOwnedUnder(policy, row.path));
-  const expectedPaths = new Set(expected.map(row => row.path));
   // Release evidence (build/releases/<hash>.json) is read by adoption: bring the release's evidence files too
   // (added/updated, never removed -- a channel keeps the evidence of every release it adopted).
   for (const record of String(git(root, ["ls-tree", "-r", "-z", "--full-tree", releaseRef]).stdout).split("\0").filter(Boolean)) {
-    const tab = record.indexOf("\t"), relative = record.slice(tab + 1).replaceAll("\\", "/"), objectId = record.slice(0, tab).split(" ")[2];
-    if ((policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, relative)) && !NEVER_OVERLAY.some(pattern => globPathMatches(pattern, relative))) expected.push({path: relative, objectId});
+    const tab = record.indexOf("\t"), relative = record.slice(tab + 1).replaceAll("\\", "/"), [mode, type, objectId] = record.slice(0, tab).split(" ");
+    if ((policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, relative)) && !NEVER_OVERLAY.some(pattern => globPathMatches(pattern, relative))) expected.push({path: relative, mode, type, objectId});
   }
+  const expectedPaths = new Set(expected.map(row => row.path));
   const index = new Map();
   for (const record of String(git(root, ["ls-files", "-s", "-z"]).stdout).split("\0").filter(Boolean)) {
     const tab = record.indexOf("\t"); index.set(record.slice(tab + 1).replaceAll("\\", "/"), record.slice(0, tab).split(" ")[1]);
   }
-  const restore = expected.filter(row => index.get(row.path) !== row.objectId).map(row => row.path);
+  const restore = expected.filter(row => {
+    if (index.get(row.path) !== row.objectId) return true;
+    if (!(policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, row.path))) return false;
+    const file = path.join(root, row.path);
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.isSymbolicLink()) return true;
+    } catch { return true; }
+    return git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId;
+  }).map(row => row.path);
   const remove = [...index.keys()].filter(relative => engineOwnedUnder(policy, relative) && !expectedPaths.has(relative));
   // Fail closed on a suspicious mass removal (a policy that stopped classifying channel files as channel-owned).
   if (remove.length > Number(process.env.TQP_OVERLAY_MAX_REMOVALS || 200)) throw new Error(`engine overlay would remove ${remove.length} tracked file(s) (e.g. ${remove.slice(0, 5).join(", ")}); review the engine tree policy`);
-  if (restore.length) withPathspecFile(restore, file => { git(root, ["checkout", releaseRef, "--pathspec-from-file", file, "--"]); git(root, ["add", "-f", "--pathspec-from-file", file]); });
+  const releaseArtifacts = restore.filter(relative => (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, relative)));
+  const engineFiles = restore.filter(relative => !releaseArtifacts.includes(relative));
+  if (engineFiles.length) withPathspecFile(engineFiles, file => { git(root, ["checkout", releaseRef, "--pathspec-from-file", file, "--"]); git(root, ["add", "-f", "--pathspec-from-file", file]); });
+  for (const relative of releaseArtifacts) {
+    const row = expected.find(item => item.path === relative);
+    if (!row || row.type !== "blob" || !["100644", "100755"].includes(row.mode) || !/^[0-9a-f]{40}$/i.test(row.objectId)) {
+      throw new Error(`release artifact ${relative} is not a regular tagged Git blob`);
+    }
+    const result = spawnSync("git", ["cat-file", "blob", row.objectId], {cwd: root, encoding: null, windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+    if (result.error || result.status !== 0) throw new Error(`cannot read tagged release artifact ${relative}: ${result.error?.message || result.status}`);
+    const bytes = Buffer.from(result.stdout || []);
+    const size = Number(git(root, ["cat-file", "-s", row.objectId]).stdout);
+    if (!Number.isSafeInteger(size) || bytes.length !== size) throw new Error(`tagged release artifact ${relative} byte count does not match its Git object`);
+    const file = path.join(root, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, bytes);
+  }
+  if (releaseArtifacts.length) withPathspecFile(releaseArtifacts, file => {
+    git(root, ["-c", "core.autocrlf=false", "add", "-f", "--pathspec-from-file", file]);
+  });
+  for (const relative of releaseArtifacts) {
+    const row = expected.find(item => item.path === relative), file = path.join(root, relative);
+    const staged = String(git(root, ["ls-files", "-s", "-z", "--", relative]).stdout).split("\0").filter(Boolean);
+    const stagedOid = staged.length === 1 ? staged[0].slice(0, staged[0].indexOf("\t")).split(" ")[1] : null;
+    if (git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId || stagedOid !== row.objectId) {
+      throw new Error(`release artifact ${relative} does not match tagged blob after materialization`);
+    }
+  }
   if (remove.length) withPathspecFile(remove, file => git(root, ["rm", "-q", "-r", "--pathspec-from-file", file]));
+  for (const row of expected.filter(item => (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, item.path)))) {
+    const file = path.join(root, row.path);
+    let stat;
+    try { stat = fs.lstatSync(file); } catch {}
+    if (!stat?.isFile() || stat.isSymbolicLink() || git(root, ["hash-object", "--no-filters", "--", file]).stdout !== row.objectId) {
+      throw new Error(`release artifact ${row.path} does not match tagged object ${row.objectId} after overlay`);
+    }
+  }
   return {restored: restore, removed: remove};
 }
 
@@ -74,17 +119,23 @@ function taggedRelease(engineRoot, tag) {
   const ref = `refs/tags/${tag}`;
   if (git(engineRoot, ["cat-file", "-t", ref], {allowFailure: true}).stdout !== "tag") throw new Error(`release ${tag} is missing or is not an annotated tag`);
   const annotation = git(engineRoot, ["cat-file", "tag", ref]).stdout;
-  const message = annotation.split(/\r?\n\r?\n/, 2)[1] || "";
-  const match = message.match(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?:\n|$)/i);
-  if (!match) throw new Error(`annotated release tag ${tag} does not declare engineTreeHash`);
-  const engineTreeHash = match[1].toLowerCase();
+  const separator = annotation.search(/\r?\n\r?\n/);
+  const message = separator < 0 ? "" : annotation.slice(separator).replace(/^\r?\n\r?\n/, "");
+  const trees = [...message.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/gi)];
+  const projections = [...message.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/gi)];
+  const policy = JSON.parse(git(engineRoot, ["show", "HEAD:build/config/engine_release_policy.json"]).stdout), prefix = policy.releaseTagPrefix;
+  const identity = typeof prefix === "string" && tag.startsWith(prefix) ? tag.slice(prefix.length).match(/^([0-9a-f]{64})-([0-9a-f]{64})$/i) : null;
+  if (!identity || trees.length !== 1 || projections.length !== 1 || trees[0][1].toLowerCase() !== identity[1].toLowerCase() || projections[0][1].toLowerCase() !== identity[2].toLowerCase()) throw new Error(`annotated release tag ${tag} does not contain one exact dual-digest binding`);
+  const engineTreeHash = identity[1].toLowerCase(), projectionDigest = identity[2].toLowerCase();
   const commit = git(engineRoot, ["rev-parse", `${ref}^{commit}`]).stdout;
+  if (!/^[0-9a-f]{40}$/i.test(commit)) throw new Error(`release tag ${tag} does not peel to a commit SHA`);
   const actual = computeEngineTreeHash(engineRoot, commit).hash;
   if (actual !== engineTreeHash) throw new Error(`release tag ${tag} points to engine tree ${actual}, not its declared ${engineTreeHash}`);
-  const relative = `build/releases/${engineTreeHash}.json`;
+  const relative = `build/releases/${engineTreeHash}.${projectionDigest}.json`;
   let evidence;
-  try { evidence = JSON.parse(git(engineRoot, ["show", `${ref}:${relative}`]).stdout); }
+  try { evidence = JSON.parse(git(engineRoot, ["show", `${commit}:${relative}`]).stdout); }
   catch (error) { throw new Error(`release ${tag} has no readable ${relative}: ${error.message}`); }
+  if (evidence?.engineTreeHash !== engineTreeHash || evidence?.qualificationBinding?.projectionDigest !== projectionDigest || evidence?.releaseFile !== relative) throw new Error(`release ${tag} evidence does not match its dual-digest identity`);
   validateProtectedValidationEvidence(evidence, {engineTreeHash, requireReleaseRecord: true});
   verifyAnnotatedReleaseEvidence(engineRoot, evidence, {targetRef: ref, requireAncestor: false});
   return {tag, ref, commit, engineTreeHash, evidence};
@@ -95,9 +146,10 @@ function resolveReleaseTarget(engineRoot, engineBranch, {release, unreleased}) {
   const policy = JSON.parse(git(engineRoot, ["show", "HEAD:build/config/engine_release_policy.json"]).stdout);
   const prefix = policy.releaseTagPrefix;
   if (release) {
-    const tag = /^[0-9a-f]{64}$/i.test(release) ? `${prefix}${release.toLowerCase()}` : release;
-    if (!new RegExp(`^${prefix}[0-9a-f]{64}$`, "i").test(tag)) throw new Error("--release requires an engine-release tag or full engine tree hash");
-    return {...taggedRelease(engineRoot, tag), sourceRef: `refs/tags/${tag}`, released: true};
+    const tag = /^[0-9a-f]{64}$/i.test(release) ? resolveTreeRelease(engineRoot, prefix, release.toLowerCase()) : release;
+    if (!(tag.startsWith(prefix) && new RegExp(`^[0-9a-f]{64}-[0-9a-f]{64}$`, "i").test(tag.slice(prefix.length)))) throw new Error("--release requires a canonical dual-digest engine-release tag or a uniquely resolvable engine tree hash");
+    const verified = taggedRelease(engineRoot, tag);
+    return {...verified, sourceRef: verified.commit, released: true};
   }
   const branchHead = resolveBranch(engineRoot, engineBranch);
   const treeHash = computeEngineTreeHash(engineRoot, branchHead).hash;
@@ -107,9 +159,17 @@ function resolveReleaseTarget(engineRoot, engineBranch, {release, unreleased}) {
     let candidate;
     try { candidate = taggedRelease(engineRoot, tag); } catch { continue; }
     const ancestor = git(engineRoot, ["merge-base", "--is-ancestor", candidate.commit, branchHead], {allowFailure: true});
-    if (ancestor.status === 0 && candidate.engineTreeHash === treeHash) return {...candidate, sourceRef: candidate.ref, released: true};
+    if (ancestor.status === 0 && candidate.engineTreeHash === treeHash) return {...candidate, sourceRef: candidate.commit, released: true};
   }
   throw new Error(`engine head ${branchHead} has unreleased engine tree ${treeHash}; pass --release <tag|hash> or explicitly opt into --unreleased`);
+}
+
+function resolveTreeRelease(engineRoot, prefix, treeHash) {
+  const refs = git(engineRoot, ["for-each-ref", "--format=%(refname:short)", `refs/tags/${prefix}${treeHash}-*`]).stdout.split(/\r?\n/).filter(Boolean);
+  const valid = [];
+  for (const tag of refs) { try { valid.push(taggedRelease(engineRoot, tag)); } catch {} }
+  if (valid.length !== 1) throw new Error(`engine tree ${treeHash} resolves to ${valid.length ? "ambiguous" : "no"} fully verified qualification-bound release`);
+  return valid[0].tag;
 }
 
 let runtimeSnapshot = null;

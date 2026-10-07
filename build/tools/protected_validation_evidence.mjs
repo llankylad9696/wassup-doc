@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
+import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -128,6 +129,8 @@ export function createProtectedValidationEvidence({
   changedPaths = [],
   previousRelease = null,
   testPlan = null,
+  qualificationProjectionBytes = null,
+  qualificationBinding = null,
   generatedAt = new Date().toISOString(),
 }) {
   const evidence = {
@@ -143,6 +146,8 @@ export function createProtectedValidationEvidence({
     stressRequired: Boolean(stressRequired),
     changedPaths: [...new Set(changedPaths)].sort((a, b) => a.localeCompare(b)),
     previousRelease,
+    ...(qualificationProjectionBytes ? {qualificationProjection:Buffer.from(qualificationProjectionBytes).toString("base64")} : {}),
+    ...(qualificationBinding ? {qualificationBinding} : {}),
     ...(testPlan ? {testPlan} : {}),
   };
   evidence.suiteResultsHash = sha256(evidence.suites);
@@ -247,7 +252,7 @@ export function validateProtectedValidationEvidence(evidence, {
       } else if (row.execution !== "reused" || row.reusedResult?.engineTreeHash !== row.sourceEngineTreeHash ||
           row.status !== "passed" ||
           row.reusedResult?.resultSha256 !== row.resultSha256 || !SHA256.test(String(row.reusedResult?.planSha256 || "")) ||
-          !/^engine-release-[0-9a-f]{64}$/i.test(String(row.reusedResult?.tagName || ""))) {
+          !/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(row.reusedResult?.tagName || ""))) {
         throw new Error("reused test result is not bound to a prior annotated release for " + row.test);
       }
       seenTests.add(row.test);
@@ -263,12 +268,20 @@ export function validateProtectedValidationEvidence(evidence, {
     }
   }
   if (requireReleaseRecord && evidence.releaseRecordVersion !== 1) throw new Error("engine release evidence record is missing or unsupported");
+  if(requireReleaseRecord){
+    if(!evidence.qualificationBinding||typeof evidence.qualificationProjection!=="string") throw new Error("engine release evidence is missing its qualification binding and packaged projection");
+    let bytes,snapshot;try{bytes=Buffer.from(evidence.qualificationProjection,"base64");snapshot=JSON.parse(bytes.toString("utf8"));}catch{throw new Error("packaged provider qualification projection is malformed");}
+    if(exactDigest(bytes)!==evidence.qualificationBinding.projectionDigest||stableStringify(bindQualification(snapshot,bytes))!==stableStringify(evidence.qualificationBinding)) throw new Error("packaged provider qualification bytes do not match their release binding");
+    const qualificationCheck=validateProviderQualificationSnapshot(snapshot,{allowExpired:true,target:evidence.qualificationBinding.target});
+    if(!qualificationCheck.ok||snapshot.validatorEngineTreeHash!==evidence.engineTreeHash) throw new Error("packaged provider qualification is invalid or bound to another engine tree");
+    if(evidence.releaseFile!==`build/releases/${evidence.engineTreeHash}.${evidence.qualificationBinding.projectionDigest}.json`||evidence.releaseIdentityHash!==sha256({engineTreeHash:evidence.engineTreeHash,projectionDigest:evidence.qualificationBinding.projectionDigest})) throw new Error("qualification-bound release identity or path is invalid");
+  }
   return evidence;
 }
 
-export function readReleaseEvidence(root, engineTreeHash) {
+export function readReleaseEvidence(root, engineTreeHash, projectionDigest = null) {
   if (!/^[0-9a-f]{64}$/i.test(String(engineTreeHash || ""))) throw new Error("release evidence lookup requires a full engine tree hash");
-  const relative = `build/releases/${engineTreeHash}.json`;
+  const relative = projectionDigest?`build/releases/${engineTreeHash}.${projectionDigest}.json`:`build/releases/${engineTreeHash}.json`;
   const file = path.join(root, relative);
   let evidence;
   try { evidence = JSON.parse(fs.readFileSync(file, "utf8")); }
@@ -277,26 +290,41 @@ export function readReleaseEvidence(root, engineTreeHash) {
   return evidence;
 }
 
-function git(root, args, {allowFailure = false} = {}) {
+function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
   if (!allowFailure && (result.error || result.status !== 0)) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
-  return {status: result.status, stdout: String(result.stdout || "").trim(), stderr: String(result.stderr || "").trim()};
+  return {status: result.status, stdout: rawStdout ? String(result.stdout || "") : String(result.stdout || "").trim(), stderr: String(result.stderr || "").trim()};
 }
 
 export function verifyAnnotatedReleaseEvidence(root, evidence, {targetRef = "HEAD", requireAncestor = true} = {}) {
-  if (!evidence || typeof evidence !== "object" || !/^engine-release-[0-9a-f]{64}$/i.test(String(evidence.tagName || ""))) throw new Error("release evidence must name its content-addressed annotated engine-release tag");
+  if (!evidence || typeof evidence !== "object" || !/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence.tagName || ""))) throw new Error("release evidence must name its content-addressed qualification-bound annotated engine-release tag");
   const tagRef = `refs/tags/${evidence.tagName}`;
   if (git(root, ["cat-file", "-t", tagRef], {allowFailure: true}).stdout !== "tag") throw new Error(`release tag ${evidence.tagName} is missing or is not annotated`);
   const annotation = git(root, ["cat-file", "tag", tagRef]).stdout;
-  const body = annotation.split(/\r?\n\r?\n/, 2)[1] || "";
-  if (!new RegExp(`(?:^|\\n)engineTreeHash=${evidence.engineTreeHash}(?:\\n|$)`, "i").test(body)) throw new Error("annotated release tag does not bind the evidence engine tree hash");
+  const separator = annotation.search(/\r?\n\r?\n/);
+  const body = separator < 0 ? "" : annotation.slice(separator).replace(/^\r?\n\r?\n/, "");
+  const treeBindings=[...body.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/gi)], projectionBindings=[...body.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/gi)];
+  if (treeBindings.length!==1 || treeBindings[0][1].toLowerCase()!==String(evidence.engineTreeHash).toLowerCase()) throw new Error("annotated release tag does not contain one exact engine tree binding");
+  if (projectionBindings.length!==1 || projectionBindings[0][1].toLowerCase()!==String(evidence.qualificationBinding?.projectionDigest).toLowerCase()) throw new Error("annotated release tag does not contain one exact qualification projection binding");
   const tagCommit = git(root, ["rev-parse", `${tagRef}^{commit}`]).stdout;
-  const policy = JSON.parse(git(root, ["show", `${tagRef}:build/config/engine_release_policy.json`]).stdout);
-  if (evidence.tagName !== `${policy.releaseTagPrefix}${evidence.engineTreeHash}`) throw new Error("release evidence tag name does not match the tagged release policy");
+  if (!SHA1.test(tagCommit)) throw new Error("annotated release tag does not resolve to a valid commit");
+  const tagRevision = tagCommit;
+  const policy = JSON.parse(git(root, ["show", `${tagRevision}:build/config/engine_release_policy.json`]).stdout);
+  const qualificationPolicyBytes=git(root,["show",`${tagRevision}:build/config/provider_qualification_policy.json`],{rawStdout:true}).stdout;
+  const packagedQualification=JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8"));
+  if(crypto.createHash("sha256").update(qualificationPolicyBytes).digest("hex")!==packagedQualification.policyHash) throw new Error("tagged qualification policy hash differs from packaged projection");
+  if (evidence.tagName !== `${policy.releaseTagPrefix}${evidence.engineTreeHash}-${evidence.qualificationBinding?.projectionDigest}`) throw new Error("release evidence tag name does not match the tagged release policy");
   if (computeEngineTreeHash(root, tagCommit).hash !== evidence.engineTreeHash) throw new Error("annotated release commit does not match the evidence engine tree hash");
-  const evidencePath = `build/releases/${evidence.engineTreeHash}.json`;
-  const taggedEvidence = JSON.parse(git(root, ["show", `${tagRef}:${evidencePath}`]).stdout);
+  const qualificationRegistry=JSON.parse(git(root,["show",`${tagRevision}:build/config/provider_registry.json`]).stdout),qualificationContracts=JSON.parse(git(root,["show",`${tagRevision}:build/config/provider_contracts.json`]).stdout);
+  validateQualificationInventory(JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8")),qualificationRegistry,qualificationContracts);
+  const evidencePath = evidence.releaseFile||`build/releases/${evidence.engineTreeHash}.json`;
+  const taggedEvidence = JSON.parse(git(root, ["show", `${tagRevision}:${evidencePath}`]).stdout);
   if (stableStringify(taggedEvidence) !== stableStringify(evidence)) throw new Error("working release evidence differs from the evidence committed by its annotated tag");
+  const projectionPath="build/audit/provider_qualification_release.json";
+  const projectionTree=git(root,["ls-tree","-z",tagRevision,"--",projectionPath]).stdout.split("\0").filter(Boolean);
+  if(projectionTree.length!==1||!/^100(?:644|755) blob [0-9a-f]{40}\tbuild\/audit\/provider_qualification_release\.json$/i.test(projectionTree[0])) throw new Error("tagged provider qualification projection is missing or is not a regular blob");
+  const packagedProjection=Buffer.from(evidence.qualificationProjection,"base64"),taggedProjection=Buffer.from(git(root,["show",`${tagRevision}:${projectionPath}`],{rawStdout:true}).stdout,"utf8");
+  if(!taggedProjection.equals(packagedProjection)||exactDigest(taggedProjection)!==evidence.qualificationBinding.projectionDigest) throw new Error("tagged provider qualification projection bytes differ from verified release evidence");
   const sourceCommit = String(evidence.sourceCommit || "");
   if (!SHA1.test(sourceCommit) || git(root, ["cat-file", "-e", `${sourceCommit}^{commit}`], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is unavailable");
   if (computeEngineTreeHash(root, sourceCommit).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");

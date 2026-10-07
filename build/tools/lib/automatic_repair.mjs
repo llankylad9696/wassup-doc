@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {isDeepStrictEqual} from "node:util";
 import {spawnSync} from "node:child_process";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
+import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {resolveFailureClassification} from "./failure_policy.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {resolveEngineRoot} from "./env.mjs";
@@ -203,7 +205,11 @@ export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = 
   try {
     const engineTreeHash = getEngineTreeHash();
     if (!/^[a-f0-9]{64}$/i.test(String(engineTreeHash || ""))) return null;
-    const evidence = readReleaseEvidence(root, engineTreeHash);
+    const qualification = readAdoptedProviderQualification({root});
+    if (qualification.acceptedIdentity.engineTreeHash !== engineTreeHash) return null;
+    const projectionDigest = qualification.binding.projectionDigest;
+    const evidence = readReleaseEvidence(root, engineTreeHash, projectionDigest);
+    if (!isDeepStrictEqual(evidence.qualificationBinding, qualification.binding) || evidence.releaseIdentityHash !== qualification.acceptedIdentity.releaseIdentityHash) return null;
     validateProtectedValidationEvidence(evidence, {engineTreeHash, requireReleaseRecord: true});
     verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true});
     const manifest = readJson(path.join(root, "build/gate_manifest.json"));
@@ -212,7 +218,7 @@ export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = 
     // protected too but legitimately differ from the engine's copies, so comparing them made every channel look
     // un-adopted and no repair retry could ever fire (Video 1, 2026-09-26).
     for (const [relative, expected] of Object.entries(evidence.protectedFiles || {})) if (isEngineOwnedPath(relative, root) && manifest.files[relative] !== expected) return null;
-    return {engineTreeHash, sourceCommit: evidence.sourceCommit, tagName: evidence.tagName, evidencePath: `build/releases/${engineTreeHash}.json`};
+    return {engineTreeHash, sourceCommit: evidence.sourceCommit, tagName: evidence.tagName, evidencePath: evidence.releaseFile};
   } catch { return null; }
 }
 

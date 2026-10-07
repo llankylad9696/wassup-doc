@@ -5,7 +5,7 @@
 #   -> channel_sync --release from the tagged commit -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
 # Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--then-invalidate-s12 "reason"]
-#   An existing annotated release tag for the current engine tree hash is reused (no rebuild).
+#   An existing annotated release tag for the current engine and qualification projection is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
 set -euo pipefail
 # Run from a private snapshot: bash reads a script incrementally, so editing this file while a ship runs corrupted
@@ -35,7 +35,8 @@ done
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
-channel="$(cd "$root/../channels/$slug" && pwd)"
+channel="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; import {resolveQualificationTarget} from "./build/tools/lib/provider_qualification_release.mjs"; const engineRoot=process.argv[1],slug=process.argv[2],episode=process.argv[3],row=channelBySlug(readRegistry(engineRoot),slug); console.log(resolveQualificationTarget({engineRoot,targetRoot:row.root,targetSlug:slug,targetEpisode:episode}).root)' "$root" "$slug" "$episode")"
+(cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
 clock_ms() { date +%s%3N; }
@@ -98,6 +99,22 @@ if ! git -C "$rel" diff --quiet -- build/config/media_flow.json; then
   git -C "$rel" commit -q -m "engine: publish validated W103 media-flow gate"
 fi
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+# Export only the digest-bound qualification projection into the release overlay. Raw W287 receipts
+# remain in the director checkout and are read only by the exporter.
+say "export W287 provider qualification snapshot"
+(cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" --output build/audit/provider_qualification_release.json)
+exported_tree="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+[ "$exported_tree" = "$hash" ] || { say "qualification export changed engine identity unexpectedly"; exit 8; }
+projection_path="build/audit/provider_qualification_release.json"
+projection_digest="$(cd "$rel" && node --input-type=module -e 'import fs from "node:fs"; import {exactDigest} from "./build/tools/lib/provider_qualification_release.mjs"; console.log(exactDigest(fs.readFileSync(process.argv[1])))' "$projection_path")"
+release_path="build/releases/$hash.$projection_digest.json"
+tag="engine-release-$hash-$projection_digest"
+verify_projection_bytes() {
+  node --input-type=module -e 'import fs from "node:fs"; import {spawnSync} from "node:child_process"; const {pathToFileURL}=await import("node:url"); const {exactDigest}=await import(pathToFileURL(process.argv[1])); const root=process.argv[2], commit=process.argv[3], projectionPath=process.argv[4], evidencePath=process.argv[5], evidence=JSON.parse(fs.readFileSync(evidencePath,"utf8")), projectionBytes=Buffer.from(evidence.qualificationProjection,"base64"), evidenceBytes=fs.readFileSync(evidencePath), actual=fs.readFileSync(projectionPath); if(!actual.equals(projectionBytes)||exactDigest(actual)!==evidence.qualificationBinding?.projectionDigest) throw new Error("working projection differs from protected evidence bytes"); for(const [file,expected] of [[projectionPath,projectionBytes],[evidencePath,evidenceBytes]]) {const staged=spawnSync("git",["show",`:${file}`],{cwd:root,encoding:null}); if(staged.status!==0||!Buffer.from(staged.stdout).equals(expected)) throw new Error(`staged bytes differ from source: ${file}`); if(commit){const committed=spawnSync("git",["show",`${commit}:${file}`],{cwd:root,encoding:null}); if(committed.status!==0||!Buffer.from(committed.stdout).equals(expected)) throw new Error(`committed bytes differ from source: ${file}`);}}' "$rel/build/tools/lib/provider_qualification_release.mjs" "$rel" "${1:-}" "$projection_path" "$rel/$release_path"
+}
+verify_release_tag() {
+  node --input-type=module -e 'import {spawnSync} from "node:child_process"; const {pathToFileURL}=await import("node:url"); const {verifyAnnotatedReleaseEvidence}=await import(pathToFileURL(process.argv[1])); const root=process.argv[2], tag=process.argv[3], ref=`refs/tags/${tag}`; const peeled=spawnSync("git",["rev-parse",`${ref}^{commit}`],{cwd:root,encoding:"utf8"}); if(peeled.status!==0) throw new Error("tag does not peel to commit"); const match=tag.match(/^engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/); if(!match) throw new Error("release tag is not canonical dual-digest identity"); const evidencePath=`build/releases/${match[1]}.${match[2]}.json`, raw=spawnSync("git",["show",`${peeled.stdout.trim()}:${evidencePath}`],{cwd:root,encoding:"utf8"}); if(raw.status!==0) throw new Error("tagged protected evidence is missing"); const evidence=JSON.parse(raw.stdout); verifyAnnotatedReleaseEvidence(root,evidence,{targetRef:tag,requireAncestor:false});' "$rel/build/tools/protected_validation_evidence.mjs" "$root" "$1"
+}
 # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
 # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
 say "preship check"
@@ -109,8 +126,8 @@ else
   tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
 fi
 say "preship completed"
-tag="engine-release-$hash"
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  verify_release_tag "$tag"
   say "reusing existing release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
   step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
@@ -125,17 +142,25 @@ else
   say "engine:release at ${head:0:7}"
   # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
   TQP_SHIP_PARENT_PID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"; export TQP_SHIP_PARENT_PID
-  (cd "$rel" && node build/tools/engine_release.mjs --episode "$episode" --timing-root "$channel" > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
+  (cd "$rel" && node build/tools/engine_release.mjs --episode "$episode" --engine-root "$root" --target-root "$channel" --timing-root "$channel" > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
   # ENG-rel and tagged there, so the main branch may advance (even with engine edits) while a release runs.
-  git -C "$rel" add "build/releases/$hash.json"
-  git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
+  git -C "$rel" add -f -- "$projection_path" "$release_path"
+  staged_paths="$(git -C "$rel" diff --cached --name-only | sort)"
+  expected_paths="$(printf '%s\n%s' "$projection_path" "$release_path" | sort)"
+  [ "$staged_paths" = "$expected_paths" ] || { say "release index does not contain exactly the qualification projection and protected evidence"; exit 8; }
+  verify_projection_bytes ""
+  git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "$projection_path" "$release_path"
   relcommit="$(git -C "$rel" rev-parse HEAD)"
-  git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash" "$relcommit"
-  if [ ! -f "$root/build/releases/$hash.json" ]; then
-    git -C "$rel" show "$relcommit:build/releases/$hash.json" > "$root/build/releases/$hash.json"
-    git -C "$root" add "build/releases/$hash.json"
-    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
+  verify_projection_bytes "$relcommit"
+  git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash" -m "qualificationProjectionDigest=$projection_digest" "$relcommit"
+  verify_release_tag "$tag"
+  if [ ! -f "$root/$projection_path" ] || [ ! -f "$root/$release_path" ]; then
+    mkdir -p "$root/build/audit" "$root/build/releases"
+    git -C "$rel" show "$relcommit:$projection_path" > "$root/$projection_path"
+    git -C "$rel" show "$relcommit:$release_path" > "$root/$release_path"
+    git -C "$root" add -f -- "$projection_path" "$release_path"
+    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "$projection_path" "$release_path"
   fi
 fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }

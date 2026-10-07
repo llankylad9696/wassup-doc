@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -127,7 +128,8 @@ try {
   ]) assert.equal(fs.existsSync(path.join(root, relative)), false, `${relative} is purged at close`);
 
   // A terminal job that crashed before S30 still gets the same idempotent purge in stale-state sweep.
-  write(".git/HEAD", "ref: refs/heads/fixture\n");
+  const gitInit = spawnSync("git", ["init", "-q"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  assert.ok(!gitInit.error && gitInit.status === 0, `git init failed: ${gitInit.error?.message || gitInit.stderr || gitInit.status}`);
   // A freshly parked failed-nonretryable job is reopenable: its media must survive the sweep (Video 1 S14, 2026-09-29).
   write("production/jobs/job-terminal/job.json", JSON.stringify({episode: terminalEp, state: {status: "failed-nonretryable", updatedAt: new Date().toISOString()}}));
   write(`assets/history/_review/strips/${terminalEp}-parked.jpg`, bytes);

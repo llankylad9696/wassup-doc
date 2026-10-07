@@ -135,7 +135,8 @@
     "assets/audio/sfx/**"
   ],
   "releaseArtifactPaths": [
-    "build/releases/**"
+    "build/releases/**",
+    "build/audit/provider_qualification_release.json"
   ],
   "_notes": {
     "gateManifest": "build/gate_manifest.json and build/gate_evidence/** are each checkout's own approved pin and hash-bound evidence: tracked and audited in the channel, excluded from the engine-tree hash; never runtime state.",
