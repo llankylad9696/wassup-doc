@@ -1534,3 +1534,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      Astra confirmed W403 mapping/research preparation and fixture watchthrough
      tests may proceed offline in parallel; only real final-media evidence must
      wait for the adopted release and current run. EP001 remains NOT READY.
+148. UPDATE (2026-10-07, director): Prepared a Claude handoff from live Git
+     state. At capture (18:33:40 Africa/Harare), main was `codex/astra` at
+     `759c57ef77e37a346c10dcde1856a8e4c3f31bac`, tracked files clean but with
+     preserved untracked W383/W387/W389/W390 diagnostics. `.worktrees/EP001-
+     readiness` is at W392 commit `dd7b83b54f4bd451a523c85a7ed4e27514ee0a21`
+     with thirty-nine modified and twenty-one untracked implementation/test
+     files; keep it isolated and preserve all changes. `.worktrees/W383` is
+     detached at `7a50cfb0bd87aa9078cbda3f4ebddd11b20915e2` with one
+     test-only W414 assertion-message edit. W401's 34/34 and W402's 39/39
+     offline acceptance, plus W383's four director checks, are recorded with
+     preserved log paths/hashes in `plan/HANDOFF_CLAUDE.md`; none proves live
+     adoption or production readiness. Older READINESS intelligence still
+     says W401/W402 are unimplemented; later handoff evidence supersedes that
+     status, while its W403/P12 hold remains current. No implementation,
+     provider, release, migration, channel, or episode action occurred. The
+     standalone handoff records exact dirty paths, blockers, approvals, and
+     the next safe action. Handoff docs are the only permitted commit scope.
