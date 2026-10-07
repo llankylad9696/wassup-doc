@@ -1435,3 +1435,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      eligibility, manifest-prefix, and recovery policy. Its focused and full
      acceptance commands are ordered after W411. No W412 code or tests have run;
      no providers, release, or production action. W402 and EP001 remain NOT READY.
+139. UPDATE (2026-10-07, director): Luna's W411 preflight stopped before any
+     edits because the isolated candidate had no runtime packet sidecar and its
+     tracked packet revision differed from candidate HEAD. Reconciled runtime
+     identity only with the canonical `packet_sync.mjs` writer; effective
+     current_revision_sha and next_action.exact_head now both match candidate
+     HEAD `dd7b83b54f4bd451a523c85a7ed4e27514ee0a21`. No governance packet fields
+     were edited. Added `Kind: mechanical` to W411 so the exact frozen order
+     meets the lane's mechanical-order contract. Luna is rechecking startup
+     authority before the focused W411 run. No code/test/provider/release action
+     occurred; W402 and EP001 remain NOT READY.
