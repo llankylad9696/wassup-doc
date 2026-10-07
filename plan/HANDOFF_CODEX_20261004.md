@@ -1111,3 +1111,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W393-W400 changes isolated. Next blockers are Astra/Sol design of the
      P06 semantic-widening contract and full P12 artifact suppliers. EP001
      remains NOT READY.
+110. UPDATE (2026-10-07, director): Astra corrected the S/P
+     intelligence and froze P06 Q1/R1 architecture. The existing
+     widenQueryVariant helper remains; only add-approved-synonyms is currently
+     approved. Production structured-query dispatch remains fail-closed until
+     a provider adapter preserves the full wire query and current protected
+     context under genuine qualification adopted through W287. W401/Q1 adds
+     versioned capability qualification/admission; W402/R1 adds deterministic
+     engine-derived decisions and P06-owned authenticated relevance with exact
+     reuse/two-round limits. Both orders are offline implementation only; real
+     provider capability qualification and adoption remain prerequisites.
+     Astra saved held decision W403 for P12: no safe supplier order yet because
+     current-P source bindings for metadata/thumbnails, standards inputs,
+     watchthrough/reviewer evidence and upload production are not established;
+     no old S gate or synthetic evidence may be revived. Corrected intelligence
+     is committed with W401-W403 below. P12 and Video 1 remain NOT READY.
