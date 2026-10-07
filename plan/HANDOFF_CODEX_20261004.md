@@ -1522,3 +1522,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      message is preserved as a worktree-only edit. Titanic Works still has no
      authenticated qualification-lineage record; W383 acceptance does not
      authorize migration or generation-zero adoption. EP001 remains NOT READY.
+147. UPDATE (2026-10-07, director): Astra reviewed the real Titanic lineage
+     gap without repeating the project sweep. The legacy mutable cache and old
+     single-digest tags cannot prove accepted qualification/adoption. Safe path:
+     preserve them, freeze the exact migration manifest and write set, exercise
+     generation-zero creation/replay/refusal/interruption recovery on an
+     isolated independent Git copy, and keep every provider unqualified. Only
+     after presenting the concrete manifest, projection digest and exact target
+     identities may the director request the separate target-specific user
+     authorization required by W383. No production migration or adoption yet.
+     Astra confirmed W403 mapping/research preparation and fixture watchthrough
+     tests may proceed offline in parallel; only real final-media evidence must
+     wait for the adopted release and current run. EP001 remains NOT READY.
