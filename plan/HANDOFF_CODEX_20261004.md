@@ -1042,3 +1042,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      .tmp/w398-escalated-probe-sn2gqe/w395-node-tests.stdout.log. No provider,
      render, release, shipping, channel, job, or production action occurred.
      EP001 remains NOT READY.
+104. UPDATE (2026-10-07, director): Focused review corrected the initial
+     W395 failure attribution. The existing S helper
+     buildDeliveryRightsPacket emits status "evidence-recorded" when there are
+     no unresolved assets and sets publishable=true; it never emits "PASS".
+     P12 caller p_delivery_packaging.mjs:54 incorrectly requires "PASS", so
+     positive package tests are blocked by a caller/helper status vocabulary
+     mismatch. Do not change the shared S helper or fabricate rights inputs.
+     The exact negative fixture with unresolved rights must continue to reject.
+     Sol is freezing a bounded caller/test correction that recognizes only the
+     existing success status plus publishable=true and retains
+     human-review-required rejection. No code edit or test rerun occurred.
+     EP001 remains NOT READY.
