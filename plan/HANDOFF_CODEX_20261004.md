@@ -1445,3 +1445,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      meets the lane's mechanical-order contract. Luna is rechecking startup
      authority before the focused W411 run. No code/test/provider/release action
      occurred; W402 and EP001 remain NOT READY.
+140. UPDATE (2026-10-07, director): After exact-head packet reconciliation,
+     Luna implemented only W411's three Files and ran its focused pair once.
+     Production-recovery cases, including the W411 regressions, passed; the
+     pair failed overall with twenty passes and one test-file failure. The
+     P03-P06 test fixture supplied malformed `inputHashes.p05Receipt="sha256:"`,
+     so `computeWorkUnitKey` correctly refused it before the intended assertion.
+     No production hash validation will be weakened. Luna stopped with no retry
+     or full suite. Candidate W411 code is preserved and uncommitted. Sol is
+     freezing a test-only fixture correction before any further execution.
+     W402 and EP001 remain NOT READY.
