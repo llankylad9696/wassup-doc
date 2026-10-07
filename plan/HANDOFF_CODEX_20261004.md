@@ -1463,3 +1463,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      canonical checkpoint hashing. Sol confirmed acceptance must be the focused
      pair only; full W402 acceptance waits for known W412 receipt correction.
      No W413 code/test execution yet. W402 and EP001 remain NOT READY.
+142. UPDATE (2026-10-07, director): Luna applied W413's exact one-file
+     deferred-fixture correction. Its required focused pair passed twenty-one
+     of twenty-one, with no skips/cancellations; test log SHA-256 is
+     `F41B69951FCD649338F45FC4691A5DF6063A280FEF098A98F1E8BEBA533AB682`.
+     Test-file SHA-256 is
+     `ABCFA8A906E476568127F9E4CE8CFF956F0D114236B503A253B468351917158C`.
+     Candidate changes remain isolated and uncommitted. W412's named P05
+     receipt regression is now the only authorized next execution; W402 and
+     EP001 remain NOT READY.
