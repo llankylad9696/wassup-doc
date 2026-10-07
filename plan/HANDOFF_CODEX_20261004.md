@@ -1551,3 +1551,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      provider, release, migration, channel, or episode action occurred. The
      standalone handoff records exact dirty paths, blockers, approvals, and
      the next safe action. Handoff docs are the only permitted commit scope.
+149. UPDATE (2026-10-07, Claude director): Verified the Claude handoff read-only.
+     Main `codex/astra` at c36f6c1 (handoff commit on 759c57e); tracked clean;
+     the 13 preserved untracked W383/W387/W389/W390 diagnostics untouched.
+     `.worktrees/EP001-readiness` at dd7b83b with 39 modified + 20 untracked
+     files (handoff text said 21; actual list is the 20 named files, no file
+     missing). `.worktrees/W383` at 7a50cfb with the one W414 test-message edit.
+     All six cited log SHA-256 prefixes match; W402 log 39/39, W383 lineage 7/7.
+     New fact: main has no provider_qualification_release.mjs; the W383 lineage
+     code lives only in W383 (7a50cfb) and the candidate (dd7b83b); neither is
+     an ancestor of the other or of main. Dispatched W415 (Astra on Codex,
+     offline, design only): freeze the exact offline Titanic lineage
+     migration-proof order, including base selection, migration-root verifier,
+     plan-mode manifest/write set, and the synthetic independent-copy proof.
+     No source change, no tests, no provider/live/channel operation.
+     EP001 NOT READY.
