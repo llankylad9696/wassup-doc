@@ -1566,3 +1566,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      plan-mode manifest/write set, and the synthetic independent-copy proof.
      No source change, no tests, no provider/live/channel operation.
      EP001 NOT READY.
+150. UPDATE (2026-10-07, Claude director): User re-stated the goal: one-shot
+     readiness, all fail points found and fixed with exact Luna schematics,
+     hard-coded against recurrence, then run EP001; least-resistance path;
+     director-run zero-cost live calls are authorized for validation; Sol 6.1
+     may replace Astra on Codex lanes (lane.sh now accepts
+     LANE_CODEX_MODEL=gpt-6.1-sol). Astra hit "model at capacity". New finding
+     missed by the readiness sweep: production Luna admission (P01/P05/P07/
+     P09/P12) is still refused in the candidate too
+     (QUALIFIED_CODEX_CLI_PROFILES empty, W370). Director chose option A
+     (bounded-response, fail-closed) under the user's least-resistance
+     instruction. Dispatched on Sol 6.1, design only, in parallel: W415
+     (lineage migration-root offline proof), W416 (bounded-response Luna
+     admission), W417 (complete P00-P13 fail-point register, exact schematics,
+     live evidence commands, one batched user ask, integration sequence).
+     No source change, no tests, no live/channel operation. EP001 NOT READY.
