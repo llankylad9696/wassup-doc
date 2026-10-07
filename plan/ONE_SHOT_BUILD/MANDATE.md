@@ -40,3 +40,15 @@ inventory; 5 bugs vs evidence gaps vs authorization gaps; 6 retain; 7 repair; 8 
 10 exact stage contracts; 11 implementation plan; 12 parallel Luna packages; 13 write scope per package;
 14 acceptance per package; 15 integration validation plan; 16 live validation plan; 17 user authorizations needed
 (batched into ONE ask).
+
+## Disk hygiene (user, 2026-10-07: "clean up space safely ... the process must keep space clean and free always
+cleaning up SAFELY making sure that other delete can't happen")
+- Every lane worktree is retired right after integration with plan/tools/retire_worktrees.sh (saves a recovery
+  patch, unlinks every junction/symlink first, refuses if any reparse point remains, then `git worktree remove`).
+- Temporary run outputs live only under repo `.tmp/`; each run deletes its own outputs on success.
+- Deletion is allowed ONLY for paths whose realpath is inside this repo, after a reparse-point scan, and never for:
+  the main checkout's tracked files, `.git`, the active candidate `.worktrees/EP001-readiness`, `.worktrees/W383`,
+  `.worktrees/ENG-rel`, `.tmp/rehearsal/titanic-works` while in use, any channel directory, or anything outside
+  the repo. Nothing outside the repo is ever deleted or recycled without the user's explicit per-path approval.
+- Large trees are deleted by `git worktree remove` or a contained guarded tool, never by recycling (it silently
+  hard-deletes big trees) and never by a broad recursive command on an unverified path.
