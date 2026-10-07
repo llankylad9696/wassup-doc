@@ -1203,3 +1203,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W405 is a two-file prerequisite; run its six-case import-order suite once,
      then the existing W401 acceptance once only if it passes. No code or test
      run for W405 occurred yet. EP001 remains NOT READY.
+118. UPDATE (2026-10-07, director): Luna implemented W405 exactly and its
+     six-case import-order acceptance passed. The ordered W401 acceptance then
+     ran once: twenty-three passed and three failed. The failures were a real
+     revocation assertion mismatch (`adopted replacement revokes missing
+     capability`), a stalled-body regression receiving `TypeError: fetch
+     failed`, and test-fixture setup blocked by `EPERM` at `realpathSync.native`
+     on the candidate root. Luna stopped without retry or edits. Sol is
+     separating the logic failure from transport/filesystem execution limits
+     before any next order. W401 remains unaccepted; no W402/release action.
+     EP001 remains NOT READY.
