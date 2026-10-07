@@ -1397,3 +1397,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      `.tmp/w406-process-temp/w409-focused-pair.log`. Sol is reconciling both
      exact interfaces while preserving the schema gate. W402 and EP001 remain
      NOT READY.
+135. UPDATE (2026-10-07, director): Sol 6.1 confirmed both W409 focused
+     failures were test defects. The `readPArtifact` schema gate correctly
+     rejects non-PASS receipts before recovery; preserve that earlier error and
+     assert it directly, retaining zero-dispatch and receipt-restoration checks.
+     Import the existing approved widening constant from
+     `query_builders/shared.mjs`; do not add exports or alter query policy.
+     Exact test-only correction is frozen as W410 at
+     `plan/orders/W410/W410.sol.md`. Run the focused pair, then full W402
+     acceptance only on pass. No code/test run for W410 yet. W402 and EP001
+     remain NOT READY.
