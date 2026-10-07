@@ -1213,3 +1213,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      separating the logic failure from transport/filesystem execution limits
      before any next order. W401 remains unaccepted; no W402/release action.
      EP001 remains NOT READY.
+119. UPDATE (2026-10-07, director): Sol 6.1 confirmed the W401 revocation
+     assertion failure came from test-only `fixtureCapability` placeholder
+     benchmark hashes. The validator's benchmark-binding check is correct and
+     remains unchanged; W406 freezes the exact fixture hash correction and a
+     stale-binding regression. The `realpathSync.native` EPERM is the known
+     sandbox execution restriction, not a source defect. `fetch failed` on the
+     stalled-body test is still unclassified. W406 requires one bounded local
+     HTTP preflight in the validated escalated context before its focused test,
+     then the original W401 suite only if all earlier steps pass. No provider
+     or external network calls. W406 is saved at plan/orders/W406/W406.sol.md;
+     implementation and acceptance remain outstanding. EP001 remains NOT READY.
