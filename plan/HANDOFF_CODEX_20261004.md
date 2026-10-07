@@ -1008,3 +1008,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      lineage-fixture fatal-ref diagnostics were present, but related tests pass;
      no change was made. W392 is accepted; next exact order is W393 packet
      lifecycle work. EP001 remains NOT READY.
+101. UPDATE (2026-10-07, director): W393 packet lifecycle implementation
+     passed its exact acceptance once. Both Bash syntax checks succeeded and the
+     Node suite passed twelve tests with zero failures or skips. Only the four
+     W393 files changed in the isolated candidate; final packet refresh now
+     guards channel and rehearsal downstream actions against branch/HEAD drift,
+     writer failure, and stale effective identity. Candidate remains
+     uncommitted at dd7b83b54f4bd451a523c85a7ed4e27514ee0a21. Logs are preserved
+     under .tmp/w398-escalated-probe-sn2gqe. No production packet, job, channel,
+     release, rehearsal, provider, or canary operation occurred. Next exact
+     order: W394 already-P migration guard. EP001 remains NOT READY.
