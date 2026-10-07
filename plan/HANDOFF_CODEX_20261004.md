@@ -1588,3 +1588,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      at capacity"; `gpt-6.1-sol` is rejected on the ChatGPT-login Codex; use
      `LANE_CODEX_MODEL=gpt-6-sol` (works). W415 running on gpt-6-sol; W416 and
      W417 queued in the same background chain (fallback Astra). EP001 NOT READY.
+152. UPDATE (2026-10-07 20:05, Claude director): The W415-W417 lanes and the
+     first Claude design agents all died on quota (both Codex accounts exhausted
+     until 20:20 SAST; Agent.Space 402, no spend; Claude weekly reset 20:00).
+     User issued the ONE-SHOT BUILD MANDATE (plan/ONE_SHOT_BUILD/MANDATE.md):
+     complete inspection -> complete gap map -> complete repair design -> frozen
+     Luna orders (up to 6 parallel, disjoint write sets) -> full layered
+     validation incl. live -> EP001. W415/W416/W417 orders are superseded as
+     standalone lanes; their content is input to the one-shot report. Six
+     read-only inspection slices I1-I6 (plan/ONE_SHOT_BUILD/INSPECTION_PLAN.md)
+     are running as Opus agents; outputs land in plan/ONE_SHOT_BUILD/inspect/.
+     NEXT (any account): when I1-I6 exist, consolidate into
+     plan/ONE_SHOT_BUILD/REPORT.md (17 sections in MANDATE.md), freeze Luna
+     packages, dispatch lanes. If an inspect file is missing, rerun that slice
+     with the same prompt (read MANDATE + INSPECTION_PLAN, write inspect/<ID>.md).
+     EP001 NOT READY.
