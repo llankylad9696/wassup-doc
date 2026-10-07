@@ -1501,3 +1501,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      `.worktrees/W383/.tmp/director-test-runtime/`. Sol is tracing whether the
      remaining failure is fixture or production contract. W383 and release
      readiness remain blocked; no release/channel/production action occurred.
+145. UPDATE (2026-10-07, director): Sol reviewed W383's final failure. The
+     injected report and live synthetic quota marker satisfy the declared
+     fallback contract, but `report-invalid` also represents later Git/worktree
+     failures; the assertion omitted `result.outcomes` and the durable blocker,
+     so current evidence cannot classify the cause. W414 freezes a one-line
+     assertion-message-only diagnostic in the already allowed test file. It
+     preserves expected status and all route/quota assertions, then authorizes
+     one director-run diagnostic test in the validated elevated/repo-temp
+     context. No behavior change or retry yet. W383, release readiness and
+     EP001 remain NOT READY.
