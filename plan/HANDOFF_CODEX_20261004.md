@@ -1357,3 +1357,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      then the full W401 suite once only if focused acceptance passes. No code or
      test run occurred for W408. W402 remains stopped pending valid W401
      acceptance; EP001 NOT READY.
+131. UPDATE (2026-10-07, director): W408 corrected only the malformed
+     expected-context test construction. Its focused case passed one of one,
+     and the full W401 offline acceptance then passed thirty-four of thirty-
+     four with no skips or cancellations. The canonical strict eight-field,
+     per-term assessment validator remains intact; no qualification/admission
+     authority changed. W402 may resume under the reconciled Astra order, with
+     registration tests already passed and no live provider qualification or
+     authority adoption established. No production/release action. EP001
+     remains NOT READY.
