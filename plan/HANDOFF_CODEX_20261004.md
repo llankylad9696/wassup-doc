@@ -1377,3 +1377,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      no repair or retry. Full output is at candidate
      `.tmp/w406-process-temp/w402-integrated-acceptance.log`. Sol is reviewing
      only these failures; W402 and EP001 remain NOT READY.
+133. UPDATE (2026-10-07, director): Sol 6.1 traced the W402 receipt
+     failure to a genuine contract mismatch. `COMPLETE` belongs to
+     `PipelineStageResultV1`; the actual strict `PipelineStageReceiptV1` has no
+     top-level status and requires `gate.status: PASS`. W409 validates the real
+     receipt schema and current stage/run/episode/job/gate identity while
+     preserving the early fail-closed check; it adds regression tests proving
+     non-passing receipts reject before recovery. W409 also fixes the isolated
+     syntax typo. Exact order saved at `plan/orders/W409/W409.sol.md`. No code
+     or tests have run for W409; W402 and EP001 remain NOT READY.
