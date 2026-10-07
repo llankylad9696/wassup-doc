@@ -1337,3 +1337,23 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      acceptance once after the correction; only on pass continue remaining
      W402. Candidate's two W402 schemas were preserved. No code/tests/provider
      action occurred for this correction. W402 and EP001 remain NOT READY.
+129. UPDATE (2026-10-07, director): Luna applied the exact W402 assessment
+     correction to the shared validator and its tests; the existing strict
+     schema matched and was not changed. The required full W401 acceptance ran
+     once: thirty-three passed, one failed. The sole failure is a test-helper
+     error: `makeAssessment` maps `places` before the malformed-context test
+     reaches the validator, but that case intentionally supplies
+     `places: undefined`. All other protected-context, qualification-release,
+     provider-contract and query-limit tests passed. Luna stopped without a
+     fix or retry; only the two allowed files changed. Sol is freezing a
+     minimal test-only correction. W402 implementation remains stopped and
+     EP001 NOT READY.
+130. UPDATE (2026-10-07, director): Sol 6.1 confirmed the W402 assessment
+     test failure is in malformed-input construction before validator entry.
+     Keep the strict validator and helper unchanged. W408 creates a valid
+     assessment first, then supplies malformed expected context with a matching
+     hash so the test directly proves context rejection. The exact test-only
+     order is saved at `plan/orders/W408/W408.sol.md`; run its focused test,
+     then the full W401 suite once only if focused acceptance passes. No code or
+     test run occurred for W408. W402 remains stopped pending valid W401
+     acceptance; EP001 NOT READY.
