@@ -1151,6 +1151,17 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      No live provider, export/adoption, or production action occurred. Resume
      only with Luna after its usage limit clears, finish the exact allowlist,
      then run the single named acceptance command. EP001 remains NOT READY.
+114. UPDATE (2026-10-07, director): Luna completed the W401 allowlist and
+     ran its exact acceptance command once. It failed before loading any tests:
+     all four files hit `ReferenceError: Cannot access 'ContractError' before
+     initialization` at `build/tools/lib/candidate_normalizer.mjs:18` under
+     Node v24.16.0 (zero tests loaded). Luna stopped without editing that
+     unlisted file or retrying. Candidate `git diff --check` is clean and the
+     prior W393-W400 changes remain preserved. Sol is reviewing only the
+     direct module initialization issue to freeze a minimal root-cause order;
+     W401 is not accepted, and no W402, provider, production or release action
+     may proceed until the blocker is resolved and acceptance is valid.
+     EP001 remains NOT READY.
 111. UPDATE (2026-10-07, director): Astra clarified W401's authority
      boundary after the candidate lacked installed qualification and adoption
      projections. This blocks production structured-query admission, dispatch,
