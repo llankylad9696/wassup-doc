@@ -1,0 +1,14 @@
+[DISPATCH] exit=0 report-final=W421-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --test build/tools/test_p07_p11_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3546.0443 
+[0] node --test build/tools/test_p08_gap_resolution.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1247.5719 
+[0] node --test build/tools/test_p09_production_audio_binding.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 761.0837 
+[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 706.1185 
+[0] node --test build/tools/test_audio_timeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3688.0519 
+[0] node --test build/tools/test_sfx_autoplace.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 716.2325 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (131 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[1] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1104 engine source files checked build/tools/p07_allocate.mjs:136:24: identifier allocationCheckpoint build/tools/p07_allocate.mjs:136:56: identifier overlayCheckpoint build/tools/p07_allocate.mjs:137:32: identifier allocationCheckpoint build/tools/p07_allocate.mjs:137:178: identifier overlayCheckpoint undefined-identifier scan: FAIL (4 findings) 
