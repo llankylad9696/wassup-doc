@@ -3,6 +3,7 @@ import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, 
 import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256, canonicalJson } from "./codex_native_request.mjs";
 import { callCodexText } from "./codex_text_client.mjs";
 import { createBoundedRequest, verifyBoundedRequest } from "./codex_bounded_response.mjs";
+import { observeSubscriptionBillingEvidence } from "./codex_subscription_evidence.mjs";
 
 const capabilityCache = new Map(), unsupportedCache = new Map(), prepared = new Map(), inflight = new Map();
 const HASH = /^sha256:[0-9a-f]{64}$/;
@@ -134,5 +135,7 @@ export function createProductionCodexAdmissionServices({ context, env = process.
     prepared.delete(id);
     return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
   }
-  return { measureCodexInput, prepareBoundedCodexRequest, codexOutputCapability, codexTextTransport };
+  // Structural zero-charge proof, re-observed before every bounded dispatch (2026-10-08 ruling).
+  const subscriptionBillingEvidence = accountId => observeSubscriptionBillingEvidence({ accountId, now: clock(), homeDir: dependencies.homeDir });
+  return { measureCodexInput, prepareBoundedCodexRequest, codexOutputCapability, codexTextTransport, subscriptionBillingEvidence };
 }
