@@ -1939,3 +1939,20 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      spec W444/W445; PAudioPolicyV1 + profile wiring. EP001 NOT READY.
      Stale integrated worktrees safe to remove: .claude/worktrees/agent-a040e876658dadfb2,
      agent-a8fa0bfd0ced7e17b, agent-a47e6b497d2461b22, agent-adb4000cd1467e559.
+171. UPDATE (2026-10-08 ~20:20 SAST, Claude director, quota 5h 86% / weekly 24%):
+     MERGED: W441 (016253d) P09 audio sourcing (beds/SFX discovery, AI33/Suno bed route gated
+     on a recorded user authority, sourcing ledger). First run stopped on a FALSE blocker
+     (materializePSource is not stage-gated; director correction 6908d93 + schematic note N1).
+     Fixed W439 regression on HEAD: test_audio_source_classes pinned the pre-migration
+     titanic-works profileHash; re-baselined to ecd65a40... (5d5b23a). Class issue to fix:
+     profileHash literals pinned in several tests; profile-changing orders must list every
+     test that pins it in Acceptance (or tests should derive it).
+     RUNNING: W442 Luna lane `plan/tools/lane_build.sh W442 codex` (log plan/orders/W442/
+     lane_build.out). Claude background agent: treatment requalification (branch
+     worktree-agent-aef4e33ef13addbdc) - review + cherry-pick its commits when it reports.
+     NEXT (unchanged from 170): collect W442 -> one batched delegated re-pin of
+     W437/W439/W440/W441/W442 HARDCODED files -> W439 step 5 INDEX section -> spec W444
+     (video nodes hidden by image treatments, EP001 blocker) + W445 (data-no-timeline,
+     ~90 s/chapter) -> PAudioPolicyV1 + profile wiring. User questions pending: YouTube
+     promotion edit, fresh profile approval statement, stale worktree removal.
+     EP001 NOT READY.
