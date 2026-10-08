@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PAudioPolicyV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "policyId", "locale", "sourceClasses", "allowedSilenceReasons", "bedDensityByChapter", "sfxDensityLimitPerMinute", "narrationGainDb", "bedGainDb", "sfxGainDb", "duckingDb", "maxIncrementalCostUsd", "userAuthorityHash"],
+  "properties": {
+    "schemaVersion": {"const": "PAudioPolicyV1"},
+    "policyId": {"type": "string", "minLength": 1},
+    "locale": {"type": "string", "minLength": 2},
+    "sourceClasses": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "allowedSilenceReasons": {"type": "object", "additionalProperties": false, "required": ["music", "sfx"], "properties": {
+      "music": {"$ref": "#/$defs/silenceRows"}, "sfx": {"$ref": "#/$defs/silenceRows"}
+    }},
+    "bedDensityByChapter": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "sfxDensityLimitPerMinute": {"type": "number", "minimum": 0},
+    "narrationGainDb": {"type": "number", "minimum": -60, "maximum": 12},
+    "bedGainDb": {"type": "number", "minimum": -60, "maximum": 12},
+    "sfxGainDb": {"type": "number", "minimum": -60, "maximum": 12},
+    "duckingDb": {"type": "number", "minimum": -60, "maximum": 0},
+    "maxIncrementalCostUsd": {"const": 0},
+    "userAuthorityHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "$defs": {"silenceRows": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["kind", "requirementId", "reason"], "properties": {"kind": {"enum": ["music", "sfx"]}, "requirementId": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}}}}}
+}

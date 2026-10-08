@@ -238,12 +238,23 @@ export async function produceP08(context){
     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
+    if(resolutions.some(row=>row.terminalCode==="RESOLVED"))throw Object.assign(new Error("P08 widened pick requires a separately reviewed allocation revision before selection can close"),{code:"QA_BLOCK",errorClass:"creative-quality"});
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
   const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+  const overlayOptions=readPArtifact({context,stageId:"P06",role:"overlay-options",schema:"POverlayOptionSetV1"});
+  if(overlayOptions?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(overlayOptions.items))throw Object.assign(new Error("P08 requires the current checked P06 overlay option set"),{code:"SCHEMA_MISMATCH"});
+  const overlayRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+  const selectedOverlayOptions=new Map(overlayOptions.items.filter(row=>(overlays.overlays||[]).some(item=>item.optionId===row.optionId)).map(row=>[row.optionId,row]));
+  if(selectedOverlayOptions.size!==(overlays.overlays||[]).length)throw Object.assign(new Error("P08 overlay selection lacks a unique P06 checked source lineage row"),{code:"STALE_CHECKPOINT"});
+  const sourceByCandidate=new Map((source.assets||[]).map(row=>[row.candidateId,row]));
+  for(const overlay of overlays.overlays||[]){
+    const option=selectedOverlayOptions.get(overlay.optionId),sourceCandidate=typeof option?.sourceRef==="string"?option.sourceRef:(option?.sourceRef?.candidateId||option?.sourceRef?.id),material=sourceByCandidate.get(overlay.selectedCandidateId),requirement=overlayRequirements.find(row=>row.opportunityId===option?.requirementId);
+    if(!option||!requirement||requirement.beatId!==overlay.beatId||!option.sourceRef||sourceCandidate!==overlay.selectedCandidateId||! /^[a-f0-9]{64}$/.test(option.sourceContentSha256||"")||! /^[a-f0-9]{64}$/.test(option.pairViewSha256||"")||!option.rightsRef||!option.materializationRef||!option.checkRef||!material||material.sourceHash!==option.sourceContentSha256)throw Object.assign(new Error(`P08 overlay ${overlay.optionId} does not bind the current checked source, rights, preview, materialization and check lineage`),{code:"RIGHTS_BLOCK"});
+  }
   const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});
   const cryptoMod=await import("node:crypto");
-  const terminal=buildTerminalGapLedger(resolutions.filter(row=>row.terminalCode!=="RESOLVED"));
+  const terminal=buildTerminalGapLedger([]);
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
   const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;

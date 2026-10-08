@@ -124,6 +124,8 @@ export async function produceP10(context){
   const overlays=readPArtifact({context,stageId:"P08",role:"overlays",schema:"OverlayResolutionV1"});
   const census=readPArtifact({context,stageId:"P08",role:"census",schema:"SelectedMediaCensusV3"});
   const assets=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
+  const p08Review=readPArtifact({context,stageId:"P08",role:"review",schema:"PIndependentReviewV1"});
+  const p08Closure=readPArtifact({context,stageId:"P08",role:"closure",schema:"PSelectionClosureV1"});
   const music=readPArtifact({context,stageId:"P09",role:"music",schema:"MusicPlanV2"});
   const sfx=readPArtifact({context,stageId:"P09",role:"sfx",schema:"SfxPlanV2"});
   const audioAssets=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
@@ -132,9 +134,8 @@ export async function produceP10(context){
   if(!alignmentBinding?.audioInput||!Array.isArray(alignmentBinding.chapterWordSpans)||!alignmentBinding.chapterWordSpans.length)throw Object.assign(new Error("P10 requires the unchanged P02 retained-audio envelope and chapter spans"),{code:"MISSING_FIELD"});
   const assetById=new Map([...assets.assets,...audioAssets.assets].map(row=>[row.assetId,row]));
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
-  const audio={music,sfx};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
+  const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
-  writeRenderInputAtomic({root:context.root,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure});
   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});

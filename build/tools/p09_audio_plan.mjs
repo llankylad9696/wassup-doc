@@ -113,6 +113,7 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
     else if (result.decision !== "ELIGIBLE_FOR_EDITORIAL_REVIEW") reason = "CANDIDATE_CHECK_REJECTED";
     else if (["ai33", "suno", "ai33-suno"].includes(String(candidate.providerId).toLowerCase())) reason = "AUDIO_ROUTE_UNQUALIFIED";
     else if (candidate.fieldStates.rights !== "VALUE" || candidate.rights.status !== "KNOWN" || candidate.fieldStates.contentHash !== "VALUE" || !candidate.contentHash || !HASH.test(candidate.contentHash)) reason = "RIGHTS_OR_SOURCE_IDENTITY_UNKNOWN";
+    else if (Number(candidate.incrementalCostUsd ?? candidate.costUsd ?? candidate.rights.incrementalCostUsd ?? 0) !== 0) reason = "NONZERO_AUDIO_COST";
     else if (typed.get("rights")?.evidenceRef?.sha256 !== sha(candidate.rights)) reason = "RIGHTS_CANDIDATE_MISMATCH";
     else if (!result.requirementId && requirementIds.size) reason = "REQUIREMENT_MISSING";
     else if (requirementIds.size && !requirementIds.has(result.requirementId)) reason = "REQUIREMENT_NOT_DECLARED";
@@ -146,6 +147,42 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
   options.sort((a, b) => a.optionId.localeCompare(b.optionId));
   exclusions.sort((a, b) => String(a.candidateId).localeCompare(String(b.candidateId)));
   return {options, exclusions};
+}
+
+const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(path.join(SCHEMAS,"PAudioPolicyV1.schema.json"),"utf8"));
+const policyHashPattern=/^sha256:[a-f0-9]{64}$/;
+function readFrozenAudioPolicy(context){
+  const policy=context?.policy,ref=policy?.audioPolicyRef,expected=policy?.audioPolicyHash;
+  if(!ref||typeof ref.path!=="string"||!HASH.test(ref.sha256||"")||!policyHashPattern.test(expected||"")||expected!==`sha256:${ref.sha256}`)throw Object.assign(new Error("P09 requires the P00-frozen user-approved audio policy reference and hash"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
+  const root=path.resolve(context.root),file=path.resolve(root,ref.path);
+  if(path.isAbsolute(ref.path)||path.win32.isAbsolute(ref.path)||!file.startsWith(`${root}${path.sep}`)||!fs.existsSync(file))throw Object.assign(new Error("P00 audio policy reference escapes the project or is unavailable"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
+  const bytes=fs.readFileSync(file),digest=crypto.createHash("sha256").update(bytes).digest("hex");
+  if(digest!==ref.sha256)throw Object.assign(new Error("current audio policy bytes differ from the P00-frozen hash"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
+  let document;try{document=JSON.parse(bytes.toString("utf8"));}catch{throw Object.assign(new Error("P00-frozen audio policy is malformed JSON"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});}
+  const errors=validateJsonSchema(document,AUDIO_POLICY_SCHEMA);if(errors.length)throw Object.assign(new Error(`P00-frozen audio policy is invalid: ${errors.join("; ")}`),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
+  return {document,sha256:digest};
+}
+
+/** Bind P09 cue inputs to the exact P00-approved audio policy and selected option lineage. */
+export function derivePAudioCueInputs({allocation,alignment,optionSet,selection,audioPolicy}={}){
+  const hash=`sha256:${audioPolicy?.sha256||""}`;
+  if(!HASH.test(audioPolicy?.sha256||"")||optionSet?.audioPolicyHash!==hash||selection?.audioPolicyHash!==hash)throw Object.assign(new Error("P09 option set or selection does not bind the current P00 audio policy"),{code:"POLICY_BLOCK"});
+  const policyErrors=validateJsonSchema(audioPolicy.document,AUDIO_POLICY_SCHEMA);if(policyErrors.length)throw Object.assign(new Error(`P09 audio policy is invalid: ${policyErrors.join("; ")}`),{code:"POLICY_BLOCK"});
+  if(!Array.isArray(optionSet.requirements)||!Array.isArray(optionSet.options)||!Array.isArray(selection.selections))throw new TypeError("P09 audio requirements, options and selections are required");
+  const requirements=optionSet.requirements, keys=row=>`${row.kind}\0${row.requirementId}`;
+  const required=new Set();for(const row of requirements){if(!["music","sfx"].includes(row.kind)||!row.requirementId||!row.beatId||required.has(keys(row)))throw new TypeError("P09 requirements contain a foreign or duplicate kind/requirement");required.add(keys(row));}
+  const rows=new Map();for(const option of optionSet.options){const k=keys(option);if(!required.has(k))throw new TypeError("P09 option is foreign to the declared requirements");const bucket=rows.get(k)||[];bucket.push(option);rows.set(k,bucket);}
+  const selections=new Map();for(const row of selection.selections){const k=keys(row);if(!required.has(k)||selections.has(k))throw new TypeError("P09 selection is foreign or duplicated");selections.set(k,row);}
+  if(selections.size!==required.size)throw new TypeError("P09 selection does not cover every declared requirement");
+  const audioOptions=[],silencePolicies=[];
+  for(const requirement of requirements){const k=keys(requirement),pick=selections.get(k),matches=(rows.get(k)||[]).filter(option=>option.candidateId===pick.candidateId);
+    if(pick.candidateId!==null){if(matches.length!==1||pick.silenceReason!==null)throw new TypeError("P09 selected option is missing, duplicated, or misbound");audioOptions.push(matches[0]);}
+    else {if(pick.silenceReason==null)throw new TypeError("P09 silence selection requires its approved reason");const approved=(audioPolicy.document.allowedSilenceReasons[requirement.kind]||[]).filter(row=>row.kind===requirement.kind&&row.requirementId===requirement.requirementId&&row.reason===pick.silenceReason);if(approved.length!==1)throw Object.assign(new Error("P09 silence reason is not exactly approved for this requirement"),{code:"POLICY_BLOCK"});silencePolicies.push({...approved[0]});}
+  }
+  const selectedMusic=requirements.filter(row=>row.kind==="music"&&selections.get(keys(row)).candidateId!==null),byChapter=new Map();for(const row of selectedMusic){if(!row.chapterId)throw new TypeError("selected chapter bed requirement lacks chapterId");byChapter.set(row.chapterId,(byChapter.get(row.chapterId)||0)+1);}
+  for(const [chapterId,count] of byChapter){const limit=audioPolicy.document.bedDensityByChapter[chapterId];if(!Number.isInteger(limit)||count>limit)throw Object.assign(new Error(`P09 selected music bed density exceeds approved chapter limit for ${chapterId}`),{code:"POLICY_BLOCK"});}
+  const selectedSfx=requirements.filter(row=>row.kind==="sfx"&&selections.get(keys(row)).candidateId!==null),duration=Number(alignment?.audio?.durationMs||Math.max(0,...(alignment?.words||[]).map(row=>row.endMs))),limit=Math.floor(audioPolicy.document.sfxDensityLimitPerMinute*duration/60000);if(selectedSfx.length>limit)throw Object.assign(new Error("P09 selected SFX density exceeds the approved per-minute limit"),{code:"POLICY_BLOCK"});
+  return {allocation,audioOptions,wordAlignment:alignment,silencePolicies,requirements};
 }
 
 function alignedWords(wordAlignment) {
@@ -188,10 +225,10 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
     const selected = matches[0] || null;
     const silence = selected ? null : silencePolicies.find(row => row?.kind === kind && row?.requirementId === requirement.requirementId && typeof row.reason === "string" && row.reason.trim());
     if (!selected && !silence) throw new TypeError(`no-option ${kind} silence lacks an approved policy reason for ${beat.beatId}`);
-    const startMs = beat.wordStartMs, maxEventWindow=Math.min(1500,Math.max(100,Number(requirement.eventWindowMs)||1200)), requestedEnd=kind==="sfx"?Math.min(beat.wordEndMs,startMs+maxEventWindow):beat.wordEndMs;
+    const startMs=Number.isInteger(requirement.wordStartMs)?requirement.wordStartMs:beat.wordStartMs,baseEnd=Number.isInteger(requirement.wordEndMs)?requirement.wordEndMs:beat.wordEndMs,maxEventWindow=Math.min(1500,Math.max(100,Number(requirement.eventWindowMs)||1200)), requestedEnd=kind==="sfx"?Math.min(baseEnd,startMs+maxEventWindow):baseEnd;
     const matchingWords=words.filter(word=>word.startMs<requestedEnd&&word.endMs>startMs);
     const wordStartMs=matchingWords[0]?.startMs,wordEndMs=kind==="sfx"?Math.min(requestedEnd,matchingWords.at(-1)?.endMs??requestedEnd):Math.max(...matchingWords.map(word=>word.endMs));
-    if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || !Number.isFinite(wordEndMs) || wordEndMs<=wordStartMs || kind==="music"&&wordEndMs!==beat.wordEndMs)
+    if (!Number.isFinite(wordStartMs) || wordStartMs !== startMs || !Number.isFinite(wordEndMs) || wordEndMs<=wordStartMs || kind==="music"&&wordEndMs!==baseEnd)
       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} does not match current word alignment`);
     if(Number.isInteger(wordAlignment.audio?.durationMs)&&wordEndMs>wordAlignment.audio.durationMs)throw new TypeError(`audio cue ${requirement.requirementId} extends past retained narration`);
     cues.push({
@@ -206,7 +243,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
       endSec: wordEndMs / 1000,
       fadeInMs: selected ? Math.floor(Math.min(100, Math.max(0, wordEndMs - wordStartMs - 1) * 100 / 250)) : 0,
       fadeOutMs: selected ? Math.floor(Math.min(150, Math.max(0, wordEndMs - wordStartMs - 1) * 150 / 250)) : 0,
-      levelDb: kind === "music" ? -24 : -18,
+      levelDb: Number.isFinite(requirement.levelDb)?requirement.levelDb:(kind === "music" ? -24 : -18),
       silencePolicy: selected ? "audio-option" : silence.reason,
       provenance: selected?.provenance ?? null,
     });
@@ -303,8 +340,8 @@ export function validateAudioCuePlan(value, context = {}) {
 }
 
 const pHash=value=>sha(value);
-export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null,auditions=[]}={}){
-  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements,auditions,...(context.policy?.editorialModelOptions?.policyHash?{editorialPolicyHash:context.policy.editorialModelOptions.policyHash}:{})});
+export function audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements=null,auditions=[],audioPolicyHash=null}={}){
+  const inputHash=pHash({episodeId:context.episode,runId:context.runId,allocation,options,silencePolicies,requirements,auditions,audioPolicyHash,...(context.policy?.editorialModelOptions?.policyHash?{editorialPolicyHash:context.policy.editorialModelOptions.policyHash}:{})});
   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio/selection.checkpoint.json");
   if(fs.existsSync(file)){
     let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 selection checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
@@ -327,7 +364,7 @@ export function audioAuditionCheckpoint({context,candidate,asset,requirement,aud
   const criteriaHash=crypto.createHash("sha256").update(canonicalJson({requirement,audioPolicy})).digest("hex");
   const implementationFiles=["build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/llm_client.mjs","build/schemas/GeminiPAudioAuditionV1.schema.json","build/schemas/PAudioAuditionV2.schema.json"];
   const implementationFingerprint=crypto.createHash("sha256").update(canonicalJson(Object.fromEntries(implementationFiles.map(file=>[file,fileHash(path.join(context.root,file))])))).digest("hex");
-  const inputHash=pHash({episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null,criteriaHash,route:canonicalJson({observer:routing.tasks["gemini-p-audio-observer"],reviewer:routing.tasks["gemini-p-audio-reviewer"]}),authorityFingerprint:authority.fingerprint,poolFingerprint:authority.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint});
+  const inputHash=pHash({episodeId:context.episode,runId:context.runId,candidateId:candidate.candidateId,sourceHash:candidate.contentHash,assetId:asset.assetId,assetPath:asset.path,rightsReceiptHash:asset.rightsReceiptHash,requirementId:requirement?.opportunityId||null,criteriaHash,route:canonicalJson({observer:routing.tasks["gemini-p-audio-observer"],reviewer:routing.tasks["gemini-p-audio-reviewer"]}),authorityFingerprint:authority.fingerprint,poolFingerprint:authority.poolFingerprint,qualificationFingerprint:qualification.fingerprint,implementationFingerprint});
   const file=path.join(context.root,"build/runtime/pipeline",context.episode,"runs",context.runId,"audio","auditions",`${pHash({candidateId:candidate.candidateId,sourceHash:candidate.contentHash}).slice(0,32)}.json`);
   if(!fs.existsSync(file))return {file,inputHash,audition:null,reused:false};
   let saved;try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch{throw Object.assign(new Error("P09 audio audition checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}
@@ -351,13 +388,7 @@ export async function produceP09(context){
   let pairResolver=context.services?.resolvePCheckedCandidate, pairValidator=context.services?.validatePCheckedPair;
   if(typeof pairResolver!=="function")try{const api=await import("./lib/p_candidate_evidence.mjs");pairResolver=api.resolvePCheckedCandidate;pairValidator=api.validatePCheckedPair;}catch(error){throw Object.assign(new Error("P09 requires W365B's checked-pair resolver before audio selection"),{code:"MISSING_FIELD",cause:error});}
   if(typeof pairResolver!=="function")throw Object.assign(new Error("P09 checked-pair resolver is not callable"),{code:"MISSING_FIELD"});
-  const policyRef=context.profile?.audioPolicyRef;
-  if(!policyRef)throw Object.assign(new Error("P09 approved ChannelProfileV2 audioPolicyRef is missing"),{code:"MISSING_FIELD"});
-  const policyPath=typeof policyRef==="string"?policyRef:policyRef.path;
-  const audioPolicyFile=path.resolve(context.root,policyPath||"");
-  if(!policyPath||!audioPolicyFile.startsWith(path.resolve(context.root)+path.sep)||!fs.existsSync(audioPolicyFile))throw Object.assign(new Error("P09 approved audio policy reference is invalid or unavailable"),{code:"MISSING_FIELD"});
-  const audioPolicy=JSON.parse(fs.readFileSync(audioPolicyFile,"utf8"));
-  if(typeof policyRef==="object"&&policyRef.sha256&&crypto.createHash("sha256").update(fs.readFileSync(audioPolicyFile)).digest("hex")!==policyRef.sha256)throw Object.assign(new Error("P09 approved audio policy bytes are stale"),{code:"STALE_CHECKPOINT"});
+  const audioPolicy=readFrozenAudioPolicy(context);
   const silencePolicies=[...(audioPolicy.allowedSilenceReasons?.music||[]).map(row=>({...row,kind:"music"})),...(audioPolicy.allowedSilenceReasons?.sfx||[]).map(row=>({...row,kind:"sfx"}))];
   const requirementMap=new Map(), checkedPairs=[],pairAsset=new Map(),auditions=[];
   const materialByCandidate=new Map(materialization.assets.map(row=>[row.candidateId,row]));
@@ -376,14 +407,17 @@ export async function produceP09(context){
     }
   }
   for(const silence of silencePolicies){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
-  for(const beat of allocation.beats){
-    for(const kind of ["music","sfx"]){
-      if([...requirementMap.values()].some(row=>row.kind===kind&&row.beatId===beat.beatId))continue;
-      const id=`${kind}\0${beat.beatId}`;
-      requirementMap.set(id,{kind,requirementId:beat.beatId,beatId:beat.beatId});
-    }
+  const chapters=alignment.chapters||[];
+  for(const chapter of chapters){
+    const beat=allocation.beats.find(row=>row.wordStartMs<chapter.endMs&&row.wordEndMs>chapter.startMs)||allocation.beats.find(row=>row.beatId===chapter.chapterId);
+    if(beat){const chapterWords=alignment.words.filter(word=>word.startMs<chapter.endMs&&word.endMs>chapter.startMs);if(!chapterWords.length)throw Object.assign(new Error(`P02 chapter ${chapter.chapterId} has no aligned words for its bed`),{code:"STALE_CHECKPOINT"});const requirementId=`chapter:${chapter.chapterId}`,id=`music\0${requirementId}`;requirementMap.set(id,{kind:"music",requirementId,beatId:beat.beatId,chapterId:chapter.chapterId,wordStartMs:chapterWords[0].startMs,wordEndMs:chapterWords.at(-1).endMs,levelDb:audioPolicy.document.bedGainDb});}
   }
-  const requirements=[...requirementMap.values()].sort((a,b)=>a.requirementId.localeCompare(b.requirementId)||a.kind.localeCompare(b.kind));
+  for(const requirement of visualRequirements.filter(row=>row.actionRequired===true||row.eventRequired===true||/event|action|transition|impact/i.test(String(row.kind||"")))){
+    const beat=allocation.beats.find(row=>row.beatId===requirement.beatId&&(row.opportunityIds||[]).includes(requirement.opportunityId));
+    if(beat){const id=`sfx\0${requirement.opportunityId}`;requirementMap.set(id,{kind:"sfx",requirementId:requirement.opportunityId,beatId:beat.beatId,levelDb:audioPolicy.document.sfxGainDb});}
+  }
+  const beatOrder=new Map(allocation.beats.map(row=>[row.beatId,row.wordStartMs]));
+  const requirements=[...requirementMap.values()].sort((a,b)=>(beatOrder.get(a.beatId)||0)-(beatOrder.get(b.beatId)||0)||a.kind.localeCompare(b.kind)||a.requirementId.localeCompare(b.requirementId));
   const uniqueCandidates=[...new Map(checkedPairs.map(row=>[row.candidate.candidateId,row.candidate])).values()];
   const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs});
   const options=discovered.options;
@@ -394,26 +428,32 @@ export async function produceP09(context){
     if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,audioPolicy,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
     auditions.push(audition);
   }
-  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions});
+  const checkpoint=audioSelectionCheckpoint({context,allocation,options,silencePolicies,requirements,auditions,audioPolicyHash:`sha256:${audioPolicy.sha256}`});
   const selection=checkpoint.selection||await selectPAudioOptions({allocation,options,opusClient:route.opusClient,approvedSilenceReasons:silencePolicies,requirements,auditions,root:context.root});
   if(!checkpoint.selection)persistAudioSelectionCheckpoint(checkpoint,{...selection,options:selection.options});
+  const audioPolicyHash=`sha256:${audioPolicy.sha256}`;
+  const optionSet={schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,audioPolicyHash,requirements,options};
+  const selectionArtifact={schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,audioPolicyHash,selections:selection.selections,decisionReceipt:selection.decisionReceipt};
+  const cueInputs=derivePAudioCueInputs({allocation,alignment,optionSet,selection:selectionArtifact,audioPolicy});
   const materialized=[];
   for(const option of selection.options){const candidate=uniqueCandidates.find(row=>row.candidateId===option.candidateId),asset=pairAsset.get(`${option.candidateId}\0${option.requirementId}`)||materialByCandidate.get(option.candidateId);if(!candidate||!asset)throw Object.assign(new Error(`P09 selected audio option ${option.optionId} lacks current checked-pair materialization`),{code:"STALE_CHECKPOINT"});if(asset.rightsReceiptHash!==option.rightsReceipt||asset.sourceHash!==option.sourceHash||asset.kind!=="audio")throw Object.assign(new Error(`P09 selected audio option differs from B-lane source/rights materialization for ${option.optionId}`),{code:"RIGHTS_BLOCK"});if(!materialized.some(row=>row.assetId===asset.assetId))materialized.push(asset);}
-  const music=buildMusicPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="music"),requirements});
-  const sfx=buildSfxPlan({allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies:silencePolicies.filter(row=>row.kind==="sfx"),requirements});
-  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,{allocation,audioOptions:selection.options,wordAlignment:alignment,silencePolicies,requirements});if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
+  const music=buildMusicPlan(cueInputs);
+  const sfx=buildSfxPlan(cueInputs);
+  for(const plan of [music,sfx]){const check=validateAudioCuePlan(plan,cueInputs);if(!check.ok)throw Object.assign(new Error(`P09 cue plan failed validation: ${check.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});}
   const routeInfo=selection.decisionReceipt;
   const selectedAuditions=auditions.filter(row=>selection.options.some(option=>option.candidateId===row.candidateId));
-  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify the audio options and cue plans against their bound rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict PASS or FAIL and findings. This review cannot change the selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy}),jsonMode:true,requestedOutputTokens:route.lunaClient.getTaskSpec("p09-independent-review").maxTokens,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
+  const expectedCueIds=[...music.cues,...sfx.cues].map(row=>row.cueId).sort();
+  const response=await route.lunaClient.complete({task:"p09-independent-review",systemText:"Independently verify each supplied chapter's audio cues against current rights, provenance, word timing, audition evidence and approved silence policy. Return strict JSON with verdict and one cueReviews row for every expected cue ID. This review cannot change selected IDs.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocation,options:selection.options,selections:selection.selections,auditions:selectedAuditions,music,sfx,audioPolicy:audioPolicy.document,expectedCueIds}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","cueReviews"],properties:{verdict:{enum:["PASS","FAIL"]},cueReviews:{type:"array",minItems:expectedCueIds.length,maxItems:expectedCueIds.length,items:{type:"object",additionalProperties:false,required:["cueId","verdict","findings"],properties:{cueId:{enum:expectedCueIds},verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:8,items:{type:"string",maxLength:500}}}}}}},requestedOutputTokens:route.lunaClient.getTaskSpec("p09-independent-review").maxTokens,mediaRefs:selectedAuditions.map(row=>({hash:row.windowHash,kind:"audio-window",durationMs:row.window.endMs-row.window.startMs}))});
   if((response?.transportStatus&&response.transportStatus!=="complete")||response?.errorClass||response?.error)throw Object.assign(new Error("P09 independent review transport failed"),{code:"AUTH_UNAVAILABLE"});
   const decision=parsePModelJson(response,{root:context.root,taskName:"p09-independent-review"}).value;
   const luna=validateLunaReceipt(response.routeEvidence,{context,taskName:"p09-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
-  if(!luna.ok||response.routeEvidence?.provider!=="codex-subscription"||response.routeEvidence?.selectedModel!=="gpt-6-luna"||response.routeEvidence?.sessionId!==response.sessionId||response.routeEvidence?.requestId!==response.requestId||response.routeEvidence?.accountId!==response.accountId||response.routeEvidence?.transport!==response.transport||!['PASS','FAIL'].includes(decision.verdict)||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error(`P09 independent reviewer route or identity is invalid: ${luna.reason||"route evidence mismatch"}`),{code:"QA_BLOCK"});
+  const reviewedIds=(decision.cueReviews||[]).map(row=>row.cueId).sort();
+  if(!luna.ok||response.routeEvidence?.provider!=="codex-subscription"||response.routeEvidence?.selectedModel!=="gpt-6-luna"||response.routeEvidence?.sessionId!==response.sessionId||response.routeEvidence?.requestId!==response.requestId||response.routeEvidence?.accountId!==response.accountId||response.routeEvidence?.transport!==response.transport||!['PASS','FAIL'].includes(decision.verdict)||JSON.stringify(reviewedIds)!==JSON.stringify(expectedCueIds)||decision.cueReviews.some(row=>row.verdict!=="PASS")||!response.sessionId||response.sessionId===routeInfo.requestId)throw Object.assign(new Error(`P09 independent reviewer route, cue coverage, or identity is invalid: ${luna.reason||"review evidence mismatch"}`),{code:"QA_BLOCK"});
   const producer=editorialProducerIdentity(routeInfo);const review={episodeId:context.episode,runId:context.runId,reviewId:`p09-${pHash({music,sfx,selectedAuditions}).slice(0,24)}`,scope:"P09_AUDIO",producerIdentity:producer,reviewerIdentity:{provider:response.provider,model:response.model,sessionId:response.sessionId,requestId:response.requestId,accountId:response.routeEvidence.accountId,transport:response.routeEvidence.transport},route:{provider:response.provider,model:response.model,reasoningEffort:"high",accountId:response.routeEvidence.accountId,transport:response.routeEvidence.transport},routeEvidence:response.routeEvidence,inputHashes:{selection:`sha256:${pHash(selection.decisionReceipt)}`,music:`sha256:${pHash(music)}`,sfx:`sha256:${pHash(sfx)}`,...Object.fromEntries(selectedAuditions.map(row=>[`audition.${row.candidateId}`,`sha256:${pHash(row)}`]))},observedMediaHashes:selectedAuditions.map(row=>`sha256:${row.windowHash}`),findings:decision.findings||[],verdict:decision.verdict,requestId:response.requestId,responseId:response.responseId,usage:response.usage||{},reviewedAt:response.completedAt||new Date().toISOString()};
   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
-  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:{schemaVersion:"PAudioOptionSetV1",episodeId:context.episode,runId:context.runId,requirements,options},schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:{schemaVersion:"PAudioSelectionV1",episodeId:context.episode,runId:context.runId,selections:selection.selections,decisionReceipt:selection.decisionReceipt},schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...auditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV2"}))],workUnits:[]};
+  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:optionSet,schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:selectionArtifact,schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...selectedAuditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV2"}))],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P09",argv,produce:produceP09});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();

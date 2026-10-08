@@ -10,7 +10,7 @@ const MODEL = "claude-opus-5-5";
 const TASK = "p07-overlay-resolution";
 const OVERLAY_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/OverlayResolutionV1.schema.json", import.meta.url), "utf8"));
 const ALIGNMENT_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/NarrationAlignmentV1.schema.json", import.meta.url), "utf8"));
-const OPTION_KEYS = ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];
+const OPTION_KEYS = ["optionId", "requirementId", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];
 
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
@@ -92,6 +92,11 @@ function prepareOptionContext({baseAllocation, options, wordAlignment}) {
     for (const key of ["optionId", "beatId", "selectedCandidateId", "treatmentId", "kind", "startWordId", "endWordId", "cooldownGroup"]) {
       if (!text(option[key])) throw new TypeError(`${label}.${key} is required`);
     }
+    const lineageKeys=["requirementId","sourceRef","sourceContentSha256","pairViewSha256","rightsRef","materializationRef","checkRef"];
+    if(lineageKeys.some(key=>option[key]!==undefined)){
+      for (const key of ["requirementId","sourceRef","rightsRef","materializationRef","checkRef"]) if(!text(option[key]))throw new TypeError(`${label}.${key} is required checked-source lineage`);
+      for (const key of ["sourceContentSha256","pairViewSha256"]) if(!/^[a-f0-9]{64}$/.test(option[key]||""))throw new TypeError(`${label}.${key} must be a content hash`);
+    }
     if (seen.has(option.optionId)) throw new TypeError(`${label}.optionId is duplicated`);
     seen.add(option.optionId);
     if (!text(option.kind)) throw new TypeError(`${label}.kind is required`);
@@ -101,7 +106,7 @@ function prepareOptionContext({baseAllocation, options, wordAlignment}) {
     if (option.entityId !== undefined && !text(option.entityId)) throw new TypeError(`${label}.entityId must be a non-empty string when present`);
     const beat = beats.get(option.beatId);
     if (!beat) throw new TypeError(`${label} refers to a beat outside the fixed base allocation`);
-    if (option.selectedCandidateId !== beat.candidateId) throw new TypeError(`${label} candidate does not match the fixed base allocation`);
+    if (option.selectedCandidateId !== beat.candidateId && option.sourceRef === undefined) throw new TypeError(`${label} candidate does not match the fixed base allocation`);
     const startWord = words.get(option.startWordId), endWord = words.get(option.endWordId);
     if (!startWord || !endWord || endWord.alignmentIndex < startWord.alignmentIndex) throw new TypeError(`${label} has stale or reversed word alignment IDs`);
     if (startWord.startMs < beat.wordStartMs || endWord.endMs > beat.wordEndMs) throw new TypeError(`${label} timing extends beyond its fixed base-allocation beat`);
