@@ -1739,3 +1739,28 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      161 fixes: image model from generated_image_profile, no logo/watermark
      constraint, P12 reads P00-frozen profile, rename adaptS07S08Readiness);
      then W427, W425 verify-only, integrated validation. EP001 NOT READY.
+163. UPDATE (2026-10-08 ~14:25 SAST, Claude director): main is green on every
+     P-stage/W3xx/Codex/production suite. Since 162: W426 integrated (30fd206:
+     P00 freezes build/intelligence/channel_profile.json + standards, P12 reads
+     only frozen hashes; image model from generated_image_profile; no
+     logo/watermark constraint; adaptP00Readiness). W427 MERGED (628cd53;
+     offline harness plan/tools/offline_p00_p13_rehearsal.mjs). Worktrees W426/
+     W427 retired. NEW director tool plan/tools/rehearse_ep001_real.mjs runs
+     EP001 retained data P00->P06 offline (synthetic stills + recorded Luna
+     relevance) and found/fixed ~15 contract bugs (28e5e39, 8a29e75, 8bdf878,
+     6076f0b, 2bd0dcb, 513f947): owned candidates, blocked fallbacks, rights
+     list, inverted data-kind subsets, P05 schemas (embedded artifact-set
+     schemas now generated + drift test), relevance rubric frozen in policy,
+     canonical relevance hashes, evidence-fed data requirements.
+     REHEARSAL NOW STOPS AT P06 on 5 map requirements: no coordinates source.
+     USER RULINGS today (DECISIONS.md): structural zero-charge Luna proof;
+     ADAPTIVE SOURCING HARD RULE (every stage sources from all relevant
+     registered sources; coordinates Wikidata first); quota-aware clean handoff
+     (CLAUDE.md). NEXT: write the W434 schematic from plan/orders/W434/
+     W434-BRIEF.md (adaptive data-source registry + router, Wikidata coordinates
+     via existing geodata_adapters, P04 data-values artifact, P06 coverage,
+     P10 map binding), dispatch Luna, then extend the rehearsal past P06 to
+     P07-P13 (W426 test_p07_p10_execution.mjs still owed). Also open: owned
+     media library has no rights sidecars (unusable until rights declared);
+     Titanic Works profile fallback "callout" is BLOCKED in qualification.
+     No lanes running. EP001 NOT READY.
