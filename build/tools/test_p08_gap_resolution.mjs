@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import crypto from "node:crypto";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 import {resolveGaps, validateGapResolution, buildTerminalGapLedger} from "./p08_gap_resolution.mjs";
 import {buildQueryVariants} from "./lib/query_builder.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
+import {reviewP08WidenedPicks,applyReviewedWidenedPicks} from "./p08_gap_resolution.mjs";
+import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const fixtureEpisode = assertFixtureEpisode(`${FIXTURE_RANGE_LABEL.split("-")[0].slice(0, -2)}37`, "scope P08 contract tests");
 assert.match(fixtureEpisode, /^EP\d{3}$/);
@@ -85,4 +89,19 @@ const managedExhausted = await resolveGaps({gaps: [makeGap()], frontier: makeFro
 assert.equal(managedExhausted.resolutions[0].terminalCode, "QUOTA_EXHAUSTED");
 assert.equal(managedExhausted.resolutions[0].opusDecisionReceipt, null, "exhaustion never creates a model decision receipt");
 await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"}); }}, policy}), error => error.code === "AUTH_UNAVAILABLE");
+
+const p08Fixture=createLunaTransportFixture({taskName:"p08-independent-review",base:process.cwd()}),p08Context=p08Fixture.context;
+try {
+ const reviewText=JSON.stringify({verdict:"PASS",findings:[],gapIds:["gap-reviewed"]}),lunaReceipt=makeLunaReceipt({context:p08Context,taskName:"p08-independent-review",text:reviewText,sessionId:"reviewer-session",requestId:"reviewer-request"}),producer={provider:"claude-local",model:"claude-opus-5-5",requestId:"producer-request",budgetReservationId:"producer-budget",decisionHash:"a".repeat(64),routeEvidence:{sessionId:"producer-session",selectedModel:"claude-opus-5-5",provider:"claude-local",requestId:"producer-request"}},resolved={gapId:"gap-reviewed",terminalCode:"RESOLVED",selectedCandidateId:"candidate-widened",originalRequirement:{opportunityId:"op-widened",beatId:"beat-widened",sourceSpan:{wordIds:["word-a","word-b"]},candidateTreatmentIds:["still-motion"]},opusDecisionReceipt:producer};
+ const reviewed=await reviewP08WidenedPicks({context:p08Context,allocation:{allocationId:"allocation-current",beats:[]},resolutions:[resolved],sourceMaterializations:{assets:[{candidateId:"candidate-widened",sourceHash:"a".repeat(64)}]},lunaClient:{complete:async()=>({text:reviewText,routeEvidence:lunaReceipt})}});
+ assert.equal(reviewed.scope,"P08_WIDENED_PICK");assert.equal(reviewed.reviewerIdentity.model,"gpt-6-luna");assert.equal(reviewed.verdict,"PASS");
+ const reviewSchema=JSON.parse(fs.readFileSync("build/schemas/PIndependentReviewV1.schema.json","utf8"));assert.deepEqual(validateSchema(reviewed,reviewSchema),[]);
+ const sameSessionReceipt=makeLunaReceipt({context:p08Context,taskName:"p08-independent-review",text:reviewText,sessionId:"producer-session",requestId:"same-session-request"});
+ await assert.rejects(reviewP08WidenedPicks({context:p08Context,allocation:{allocationId:"allocation-current",beats:[]},resolutions:[resolved],sourceMaterializations:{assets:[{candidateId:"candidate-widened"}]},lunaClient:{complete:async()=>({text:reviewText,routeEvidence:sameSessionReceipt})}}),error=>error.code==="QA_BLOCK");
+} finally {p08Fixture.cleanup();}
+
+const allocationReceipt={provider:"claude-local",model:"claude-opus-5-5",requestId:"allocation-request",budgetReservationId:"allocation-budget",decisionHash:"b".repeat(64)},widenedResolution={gapId:"gap-new",terminalCode:"RESOLVED",selectedCandidateId:"candidate-new",originalRequirement:{opportunityId:"op-new",beatId:"beat-new",sourceSpan:{wordIds:["word-start","word-end"]},candidateTreatmentIds:["still-motion"]},opusDecisionReceipt:allocationReceipt},baseAllocation={schemaVersion:"StoryboardAllocationV1",episodeId:fixtureEpisode,allocationId:"allocation-base",beats:[{beatId:"beat-existing",wordStartMs:0,wordEndMs:300,candidateId:"candidate-old",treatmentId:"still-motion",opportunityIds:["op-old"],rationale:"Existing allocation",fallbackChain:[],parameterOptions:[],opusDecisionReceipt:allocationReceipt}],opusDecisionReceipt:allocationReceipt},applyArgs={allocation:baseAllocation,resolutions:[widenedResolution],opportunities:[widenedResolution.originalRequirement],alignment:{words:[{wordId:"word-start",startMs:500,endMs:600},{wordId:"word-end",startMs:700,endMs:800}]},inventorySummary:{usable:[{opportunityId:"op-new",candidateId:"candidate-new",treatmentOptions:["still-motion"]}]}};
+assert.throws(()=>applyReviewedWidenedPicks({...applyArgs,sourceMaterializations:{assets:[]}}),{code:"COVERAGE_BLOCK"});
+const revised=applyReviewedWidenedPicks({...applyArgs,sourceMaterializations:{assets:[{candidateId:"candidate-new",sourceHash:"c".repeat(64)}]}});assert.equal(revised.schemaVersion,"StoryboardAllocationV1");assert.equal(revised.beats.some(beat=>beat.beatId==="beat-new"),true);
+const p08Source=fs.readFileSync("build/tools/p08_gap_resolution.mjs","utf8");assert.doesNotMatch(p08Source,/requires a separately reviewed allocation revision/);assert.match(p08Source,/reviewP08WidenedPicks\(/);assert.match(p08Source,/p08ResolveGaps/);
 console.log("P08 bounded gap resolution tests passed");

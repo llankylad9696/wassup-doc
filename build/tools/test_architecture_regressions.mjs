@@ -426,7 +426,7 @@ const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   if(spec.editorialOptionsRef){assert.equal(spec.editorialOptionsRef,"p07-p09-editorial-v1",`only the exact W363 option tasks may omit a concrete provider (${taskName})`);assert(llmRouting.editorialModelOptions.tasks.includes(taskName),`${taskName} must be listed in W363 editorial options`);continue;}
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
-  if(spec.provider==="codex-subscription")assert(["p01-context-extract","p05-relevance","p07-independent-review","p09-independent-review","p12-independent-review"].includes(taskName)&&spec.model==="gpt-6-luna",`Codex subscription production routes are limited to exact W368 Luna tasks (${taskName})`);
+  if(spec.provider==="codex-subscription")assert(["p01-context-extract","p05-relevance","p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"].includes(taskName)&&spec.model==="gpt-6-luna",`Codex subscription production routes are limited to exact W368 Luna tasks (${taskName})`);
   assert(typeof spec.model==="string"&&spec.model.length>0,`llm_routing.json task "${taskName}" has no model`);
   assert(!retiredRouteTerms.some(term=>JSON.stringify(spec).toLowerCase().includes(term)),`task "${taskName}" references a deprecated provider/model`);
   if(spec.requiresVision||spec.requiresAudio){

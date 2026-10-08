@@ -4,8 +4,8 @@ import path from "node:path";
 
 const hash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex")}`;
 const fail=(code,message)=>Object.assign(new Error(message),{code,errorClass:code});
-const TASK_STAGE=Object.freeze({"p07-base-allocation":"P07","p07-overlay-resolution":"P07","p08-gap-resolution":"P08","p09-audio-selection":"P09","p01-context-extract":"P01","p05-relevance":"P05","p06-relevance":"P06","p07-independent-review":"P07","p09-independent-review":"P09","p12-independent-review":"P12"});
-const LUNA_TASKS=new Set(["p01-context-extract","p05-relevance","p06-relevance","p07-independent-review","p09-independent-review","p12-independent-review"]);
+const TASK_STAGE=Object.freeze({"p07-base-allocation":"P07","p07-overlay-resolution":"P07","p08-gap-resolution":"P08","p09-audio-selection":"P09","p01-context-extract":"P01","p05-relevance":"P05","p06-relevance":"P06","p07-independent-review":"P07","p08-independent-review":"P08","p09-independent-review":"P09","p12-independent-review":"P12"});
+const LUNA_TASKS=new Set(["p01-context-extract","p05-relevance","p06-relevance","p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"]);
 const policyHashFor=(context,taskName)=>LUNA_TASKS.has(taskName)?context.policy?.productionLunaTransport?.policyHash:context.policy?.editorialModelOptions?.policyHash;
 function dir(context){if(!context?.root||!context.episode||!context.runId)throw fail("AUTH_UNAVAILABLE","Codex session bridge requires active run identity");return path.join(context.root,"build","runtime","pipeline",context.episode,"runs",context.runId,"editorial-session");}
 function atomic(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,JSON.stringify(value,null,2)+"\n",{flag:"wx"});fs.renameSync(temp,file);}

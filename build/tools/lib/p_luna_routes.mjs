@@ -6,7 +6,7 @@ import {redactSecretText,redactPersistedSecrets} from "./secret_redaction.mjs";
 import {validateBoundedCompletion,verifyBoundedRequest} from "./codex_bounded_response.mjs";
 import {hashCodexValue} from "./codex_admission_catalogue.mjs";
 
-export const P_LUNA_TASKS=Object.freeze({"p01-context-extract":Object.freeze({stageId:"P01",reasoningEffort:"medium"}),"p05-relevance":Object.freeze({stageId:"P05",reasoningEffort:"medium"}),"p06-relevance":Object.freeze({stageId:"P06",reasoningEffort:"medium"}),"p07-independent-review":Object.freeze({stageId:"P07",reasoningEffort:"high"}),"p09-independent-review":Object.freeze({stageId:"P09",reasoningEffort:"high"}),"p12-independent-review":Object.freeze({stageId:"P12",reasoningEffort:"high"})});
+export const P_LUNA_TASKS=Object.freeze({"p01-context-extract":Object.freeze({stageId:"P01",reasoningEffort:"medium"}),"p05-relevance":Object.freeze({stageId:"P05",reasoningEffort:"medium"}),"p06-relevance":Object.freeze({stageId:"P06",reasoningEffort:"medium"}),"p07-independent-review":Object.freeze({stageId:"P07",reasoningEffort:"high"}),"p08-independent-review":Object.freeze({stageId:"P08",reasoningEffort:"high"}),"p09-independent-review":Object.freeze({stageId:"P09",reasoningEffort:"high"}),"p12-independent-review":Object.freeze({stageId:"P12",reasoningEffort:"high"})});
 const fail=(code,message,extra={})=>Object.assign(new Error(message),{code,errorClass:code,...extra});
 const canonical=v=>JSON.stringify(v,(_,value)=>value&&typeof value==="object"&&!Array.isArray(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 const sha=v=>`sha256:${crypto.createHash("sha256").update(typeof v==="string"?v:canonical(v)).digest("hex")}`;

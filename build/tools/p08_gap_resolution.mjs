@@ -12,6 +12,8 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
+import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
+import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -19,6 +21,9 @@ const MODEL = "claude-opus-5-5";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GAP_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/GapResolutionV1.schema.json"), "utf8"));
 const TERMINAL_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/TerminalGapLedgerV1.schema.json"), "utf8"));
+const ALLOCATION_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/StoryboardAllocationV1.schema.json"), "utf8"));
+const BEAT_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/BeatAllocationV1.schema.json"), "utf8"));
+const REVIEW_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../schemas/PIndependentReviewV1.schema.json"), "utf8"));
 const hash = value => crypto.createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value)).digest("hex");
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
@@ -215,11 +220,11 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
 }
 
 export async function produceP08(context){
-  const allocation=readPArtifact({context,stageId:"P07",role:"allocation",schema:"StoryboardAllocationV1"});
+  let allocation=readPArtifact({context,stageId:"P07",role:"allocation",schema:"StoryboardAllocationV1"});
   const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
   const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
   const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
-  let resolutions=[];
+  let resolutions=[];let p08Review=null;
   if(optional.items.length){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
     const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
@@ -234,11 +239,18 @@ export async function produceP08(context){
       return {gapId:`gap-${item.opportunityId}`,originalRequirement,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code:"P07_OPTIONAL_OMISSION",reason:item.reason}],protectedContext:originalRequirement.inventoryQuery?.protectedContext,allowableWidening:originalRequirement.allowableWidening||[]};
     });
     const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false};
-    const resolved=await resolveGaps({gaps,frontier,opusClient:route.opusClient,policy});
+    const resolver=context.services?.p08ResolveGaps||resolveGaps;
+    const resolved=await resolver({gaps,frontier,opusClient:route.opusClient,policy});
     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
-    if(resolutions.some(row=>row.terminalCode==="RESOLVED"))throw Object.assign(new Error("P08 widened pick requires a separately reviewed allocation revision before selection can close"),{code:"QA_BLOCK",errorClass:"creative-quality"});
+    if(resolutions.some(row=>row.terminalCode==="RESOLVED")){
+      const inventorySummary=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
+      const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+      p08Review=await reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"}),lunaClient:route.lunaClient});
+      if(p08Review.verdict==="FAIL")throw Object.assign(new Error(`P08 widened pick failed independent review: ${p08Review.findings.join("; ")}`),{code:"QA_BLOCK",errorClass:"creative-quality"});
+      allocation=applyReviewedWidenedPicks({allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"})});
+    }
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
   const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
@@ -256,9 +268,42 @@ export async function produceP08(context){
   const cryptoMod=await import("node:crypto");
   const terminal=buildTerminalGapLedger([]);
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
-  const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
+  const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(p08Review||review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
-  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+}
+
+export async function reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations,lunaClient}={}){
+  const resolved=(resolutions||[]).filter(row=>row.terminalCode==="RESOLVED");
+  if(!resolved.length)throw Object.assign(new Error("P08 widened-pick review requires resolved rows"),{code:"QA_BLOCK"});
+  const expectedGapIds=resolved.map(row=>row.gapId).sort(),candidateIds=resolved.map(row=>row.selectedCandidateId).filter(Boolean),materializations=(sourceMaterializations?.assets||[]).filter(row=>candidateIds.includes(row.candidateId));
+  const response=await lunaClient.complete({task:"p08-independent-review",systemText:"Independently review only the supplied P08 widened-pick resolutions against the current allocation, the original requirement, its protected context and the selected candidate's P06 checked materialization. Return strict JSON verdict PASS or FAIL, bounded findings, and the exact gapIds reviewed. Do not include reviewer, model, session, request, response or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,allocationHash:`sha256:${hash(JSON.stringify(allocation))}`,resolutions:resolved,expectedGapIds,materializations}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","gapIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:20,items:{type:"string",maxLength:500}},gapIds:{type:"array",items:{type:"string"}}}},requestedOutputTokens:8000,reasoningEffort:"high"});
+  if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error("P08 widened-pick review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE"});
+  const decision=parsePModelJson(response,{root:context.root,taskName:"p08-independent-review"}).value,decisionErrors=validateJsonSchema(decision,{type:"object",additionalProperties:false,required:["verdict","findings","gapIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:20,items:{type:"string",maxLength:500}},gapIds:{type:"array",items:{type:"string"}}}}),receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p08-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
+  if(decisionErrors.length)throw Object.assign(new Error(`P08 reviewer response is malformed: ${decisionErrors.join("; ")}`),{code:"QA_BLOCK"});
+  if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
+  if(JSON.stringify([...(decision.gapIds||[])].sort())!==JSON.stringify(expectedGapIds))throw Object.assign(new Error("P08 reviewer did not attest every exact widened-pick gap"),{code:"QA_BLOCK"});
+  const producer=editorialProducerIdentity(resolved[0].opusDecisionReceipt);if(!producer.sessionId||receipt.sessionId===producer.sessionId)throw Object.assign(new Error("P08 widened-pick reviewer shares the producer session"),{code:"QA_BLOCK"});
+  const review={episodeId:context.episode,runId:context.runId,reviewId:`p08-${hash({allocation,resolutions:resolved,requestId:receipt.requestId}).slice(0,24)}`,scope:"P08_WIDENED_PICK",producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${hash(JSON.stringify(allocation))}`,resolutions:`sha256:${hash(JSON.stringify(resolved))}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
+  const errors=validateJsonSchema(review,REVIEW_SCHEMA);if(errors.length)throw Object.assign(new Error(`P08 independent review failed schema validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});return review;
+}
+
+export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations}={}){
+  const beats=[...(allocation?.beats||[])],added=[];
+  for(const row of (resolutions||[]).filter(item=>item.terminalCode==="RESOLVED")){
+    if(row.selectedFallbackId||row.selectedGeneratedResidualId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} selected an unsupported fallback or generated residual`),{code:"COVERAGE_BLOCK"});
+    const candidateId=row.selectedCandidateId,material=(sourceMaterializations?.assets||[]).find(asset=>asset.candidateId===candidateId);if(!material)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks P06 checked materialization; reopen P05/P06 with the widened variant`),{code:"COVERAGE_BLOCK"});
+    const requirement=row.originalRequirement,beatId=requirement.beatId,opportunityId=requirement.opportunityId||requirement.requirementId;if(beats.some(beat=>beat.beatId===beatId))throw Object.assign(new Error(`P08 widened pick ${row.gapId} duplicates an allocated beat`),{code:"QA_BLOCK"});
+    const usable=(inventorySummary?.usable||[]).find(item=>item.opportunityId===opportunityId&&item.candidateId===candidateId),treatmentId=(requirement.candidateTreatmentIds||[]).find(id=>usable?.treatmentOptions?.includes(id));if(!treatmentId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} has no P06 usable treatment`),{code:"COVERAGE_BLOCK"});
+    const ids=requirement.sourceSpan?.wordIds||[],words=new Map((alignment?.words||[]).map(word=>[word.wordId,word])),first=words.get(ids[0]),last=words.get(ids.at(-1));if(!first||!last)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks current word alignment`),{code:"COVERAGE_BLOCK"});
+    added.push({beatId,wordStartMs:first.startMs,wordEndMs:last.endMs,candidateId,treatmentId,opportunityIds:[opportunityId],rationale:`P08 reviewed widened pick for ${row.gapId}`,fallbackChain:[],parameterOptions:[],opusDecisionReceipt:row.opusDecisionReceipt});
+  }
+  const revised={...allocation,allocationId:`${allocation.allocationId}+p08-${hash(JSON.stringify(added)).slice(0,12)}`,beats:[...beats,...added].sort((a,b)=>a.wordStartMs-b.wordStartMs)};
+  const errors=[];if(revised.schemaVersion!=="StoryboardAllocationV1"||!/^EP\d{3}$/.test(revised.episodeId||"")||typeof revised.allocationId!=="string"||!revised.allocationId||!Array.isArray(revised.beats)||!revised.beats.length||!revised.opusDecisionReceipt)errors.push("allocation identity or required fields are invalid");
+  const allowed=new Set(["schemaVersion","episodeId","allocationId","beats","opusDecisionReceipt"]);if(Object.keys(revised).some(key=>!allowed.has(key)))errors.push("allocation contains unsupported fields");
+  for(const [index,beat] of revised.beats.entries())errors.push(...validateJsonSchema(beat,BEAT_SCHEMA,`/beats/${index}`,BEAT_SCHEMA));
+  errors.push(...validateJsonSchema(revised.opusDecisionReceipt,BEAT_SCHEMA.$defs.receipt,"/opusDecisionReceipt",BEAT_SCHEMA.$defs.receipt));
+  if(errors.length)throw Object.assign(new Error(`P08 revised allocation failed StoryboardAllocationV1 validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});return revised;
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P08",argv,produce:produceP08});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
