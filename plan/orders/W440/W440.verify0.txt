@@ -1,0 +1,25 @@
+[DISPATCH] exit=0 report-final=W440-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --check build/tools/lib/audio_source_classes.mjs :: 
+[0] node --check build/tools/p09_audio_plan.mjs :: 
+[0] node --check build/tools/p04_discovery.mjs :: 
+[0] node --check build/tools/p00_bind_qualify.mjs :: 
+[0] node --check build/tools/lib/p_stage_gates.mjs :: 
+[0] node -e "JSON.parse(require('fs').readFileSync('build/config/audio_source_classes.json','utf8'));JSON.parse(require('fs').readFileSync('build/config/titanic_works_audio_policy.json','utf8'));JSON.parse(require('fs').readFileSync('build/config/channel_profiles.json','utf8'));JSON.parse(require('fs').readFileSync('build/config/rule_registry.json','utf8'))" :: 
+[0] node --test build/tools/test_audio_source_classes.mjs :: ℹ pass 10 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 6332.5604 
+[0] node --test build/tools/test_audio_plan.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 583.5275 
+[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 570.459 
+[0] node --test build/tools/test_p_gate_roundtrip.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 936.4703 
+[0] node --test build/tools/test_p04_discovery_routing.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 520.3064 
+[0] node --test build/tools/test_w365_audio_render.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 536.1909 
+[0] node --test build/tools/test_channel_profile_validator.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 99.2955 
+[0] node --test build/tools/test_p_data_values.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 378.1729 
+[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 547.1299 
+[0] node --test build/tools/test_execution_blueprint.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 494.3918 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1163.0981 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (134 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1130 engine source files checked undefined-identifier scan: PASS 
