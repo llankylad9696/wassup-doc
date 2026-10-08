@@ -59,6 +59,8 @@ try {
   assert.equal(result.stages[0].status, "pass");
   assert.equal(result.w103Publication.status, "passed");
   assert.equal(result.w103Publication.engineTreeSha256, result.w103Publication.validatedEngineTreeHash, "the copied W103 evidence must match the adopted overlay engine tree");
+  assert.equal(result.domainStrategiesCopy?.path,"build/config/domain_strategies.json");
+  assert.equal(result.domainStrategiesCopy?.sha256,sha(fs.readFileSync(path.join(root,"build/config/domain_strategies.json"))),"shadow stage fixture binds the explicit engine config bytes");
   assert.deepEqual(fs.readFileSync(path.join(channel, "build/config/media_flow.json")), fs.readFileSync(path.join(root, "build/config/media_flow.json")), "shadow W103 publication must leave the source channel gate unchanged");
   assert.equal(fs.existsSync(path.join(channel, "assets/history/_review/shortlist.json")), false, "source channel must remain unchanged");
   assert.equal(fs.existsSync(scratchParent) && fs.readdirSync(scratchParent).some(name => name.startsWith("run-")), false, "scratch run must be removed at exit");

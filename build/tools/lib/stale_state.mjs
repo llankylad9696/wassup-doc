@@ -5,6 +5,7 @@ import path from "node:path";
 import {globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
 import {purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
 import {readControlPacket} from "./control_packet.mjs";
+import {readRegistry} from "./channel_projects.mjs";
 
 const REGISTRY = [
   {id: "stage-journal-lock", paths: ["build/stage_journal.json.lock"], proof: "recorded owner PID is dead and lock is at least 30 seconds old; a legacy empty lock is at least 120 seconds old", action: "remove"},
@@ -536,10 +537,29 @@ export function inspectStaleRuntimeState({root = process.cwd(), now = new Date()
 
 export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep = true, isProcessAlive = defaultPidProbe, phase = "manual"} = {}) {
   const base = path.resolve(root);
+  const real = value => {
+    const resolved = fs.realpathSync(value);
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  };
+  const hasReparseAncestor = value => {
+    let cursor = path.resolve(value);
+    for (;;) {
+      try { if (fs.lstatSync(cursor).isSymbolicLink()) return true; } catch { return true; }
+      const parent = path.dirname(cursor);
+      if (parent === cursor) return false;
+      cursor = parent;
+    }
+  };
+  if (hasReparseAncestor(base)) {
+    const at = nowMs(now), sweepId = crypto.randomUUID();
+    const action = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: ".", ruleId: "workspace-inventory", stale: false, reason: "requested repository path contains a reparse point; mutation is unsafe", action: "retained-error"};
+    return {ok: false, sweepId, inspected: 1, cleaned: 0, actions: [action]};
+  }
   let repositoryTop;
   try {
     repositoryTop = execFileSync("git", ["-C", root, "rev-parse", "--show-toplevel"], {encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"]}).trim();
   } catch { repositoryTop = ""; }
+  if (!repositoryTop) throw new Error("stale-state sweep requires the exact root of a Git repository/worktree");
   let sameRepositoryRoot = false;
   if (repositoryTop) {
     try {
@@ -556,6 +576,32 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     return {ok: false, sweepId, inspected: 1, cleaned: 0, actions: [action]};
   }
   if (!fs.existsSync(path.join(base, ".git"))) throw new Error("stale-state sweep requires the exact root of a Git repository/worktree");
+  let declared = false;
+  try {
+    const commonRaw = execFileSync("git", ["-C", base, "rev-parse", "--path-format=absolute", "--git-common-dir"], {encoding:"utf8", windowsHide:true}).trim();
+    const common = real(commonRaw), channelPointer = path.join(base, "build/channel_project.json");
+    if (fs.existsSync(channelPointer)) {
+      const pointer = json(channelPointer), engineRoot = path.resolve(base, pointer.engineRoot || "");
+      const registry = readRegistry(engineRoot), channel = Object.values(registry.channels || {}).find(row => {
+        try { return real(row.root || row.dir) === real(base); } catch { return false; }
+      });
+      const engineCommon = real(execFileSync("git", ["-C", engineRoot, "rev-parse", "--path-format=absolute", "--git-common-dir"], {encoding:"utf8", windowsHide:true}).trim());
+      declared = Boolean(channel && common !== engineCommon);
+    } else {
+      const engineRoot = path.dirname(common), registry = readRegistry(engineRoot);
+      const declaredEnginePath = registry.engine?.root ? (path.isAbsolute(registry.engine.root) ? registry.engine.root : path.resolve(path.dirname(registry.file), registry.engine.root)) : null;
+      const declaredEngineRoot = declaredEnginePath ? real(declaredEnginePath) : null;
+      const baseReal = real(base), worktreeRoot = path.join(engineRoot, ".worktrees");
+      let inEngineWorktrees = false;
+      try { inEngineWorktrees = baseReal.startsWith(`${real(worktreeRoot)}${path.sep}`); } catch { /* no lane worktree root */ }
+      declared = declaredEngineRoot === real(engineRoot) && (baseReal === real(engineRoot) || inEngineWorktrees) && common === real(path.join(engineRoot, ".git"));
+    }
+  } catch { declared = false; }
+  if (!declared) {
+    const at = nowMs(now), sweepId = crypto.randomUUID();
+    const action = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: ".", ruleId: "workspace-inventory", stale: false, reason: "Git repository is not a registered engine or channel root; mutation is unsafe", action: "retained-error"};
+    return {ok: false, sweepId, inspected: 1, cleaned: 0, actions: [action]};
+  }
   const at = nowMs(now), candidates = inspectStaleRuntimeState({root: base, now: at, deep, isProcessAlive});
   const sweepId = crypto.randomUUID(), actions = [];
   for (const candidate of candidates) {

@@ -93,10 +93,18 @@ export function findPreviousRelease(root, head = "HEAD", policy = readJson(root,
     candidates.push({...metadata, evidence, distance, createdAt: Number(createdAtRaw) || 0});
   }
   candidates.sort((left, right) => left.distance - right.distance || right.createdAt - left.createdAt || left.tag.localeCompare(right.tag));
-  return candidates[0] || null;
+  if (candidates.length) return candidates[0];
+  const legacy = git(root, ["log", head, "--format=%H%x09%ct%x09%s", "--grep=^release: engine"], {allowFailure: true});
+  for (const row of legacy.stdout.split(/\r?\n/).filter(Boolean)) {
+    const [commit, createdAtRaw, ...subject] = row.split("\t");
+    if (!/^[0-9a-f]{40}$/i.test(commit || "") || !subject.join("\t").startsWith("release: engine")) continue;
+    return {tag: commit, commit, legacy: true, distance: Number(git(root, ["rev-list", "--count", `${commit}..${head}`]).stdout), createdAt: Number(createdAtRaw) || 0};
+  }
+  return null;
 }
 
 function findComparisonBase(root, head, previous, policy) {
+  if (previous?.legacy) return {kind: "legacy-release-commit", ref: previous.commit, commit: previous.commit};
   if (previous) return {kind: "previous-annotated-release", ref: previous.tag, commit: previous.commit};
   const ref = String(policy.comparisonBaseRef || "");
   if (!ref || ref.startsWith("-") || /[\r\n]/.test(ref)) throw new Error("engine release policy must name a comparisonBaseRef for unreleased branches");
@@ -432,7 +440,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
 
   const affected = selectAffectedTests(root, changedPaths);
   const hotfixAdmission = assessHotfixAdmission(root, {head, previousRelease: previous, changedPaths, affected});
-  const seededBaselineResults = previous ? seedCanonicalTestCache(root, previous.evidence) : 0;
+  const seededBaselineResults = previous?.evidence ? seedCanonicalTestCache(root, previous.evidence) : 0;
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
   appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles});

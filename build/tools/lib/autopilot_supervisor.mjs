@@ -7683,11 +7683,22 @@ export class AutopilotSupervisor {
           } catch { validResult=false; }
         }
         if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
-          const reason=redactSecretText(String(stageResult?.error?.message||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),code=stageResult?.error?.code||null;
-          const deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status);
-          const classification=deferred?(code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
-          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,nextEligibleAt:stageResult.nextEligibleAt,provider:null,recordedAt:this.timestamp(),reason}}:
-            {status:"repair-required",failure:{stage:selected.boundary.id,classification,message:reason,recordedAt:this.timestamp()}};
+          const stderr=redactSecretText(String(result?.stderr||result?.error?.message||""),{root:this.root}).slice(-1200),
+            processExitedWithoutResult=!stageResult,
+            code=stageResult?.error?.code||(processExitedWithoutResult?"STAGE_PROCESS_EXITED_WITHOUT_RESULT":null),
+            action=stageResult?.error?.action||(processExitedWithoutResult?"PAUSE_CHECKPOINT":null),
+            reason=redactSecretText(String(stageResult?.error?.message||stderr||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
+            deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
+          if(processExitedWithoutResult){
+            const retryStore=openStageRetryStore({root:this.root}),retryIdentity={episodeId:job.episode,stageId:selected.boundary.id,
+              inputIdentityHash:computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),
+              routeHealthHash:stageRouteHealthHash({}, {root:this.root,env:process.env})};
+            const prior=retryStore.readStageAttempt(retryIdentity);
+            retryStore.recordStageClassification({identity:retryIdentity,classification:code,attempt:(prior?.attempt||0)+1,nextEligibleAt:null,routeHealthHash:retryIdentity.routeHealthHash,lastAttemptAt:this.timestamp()});
+          }
+          const classification=deferred?(action==="PAUSE_CHECKPOINT"?"pause-checkpoint":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
+          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,action,nextEligibleAt:stageResult?.nextEligibleAt||null,provider:null,recordedAt:this.timestamp(),reason}}:
+            {status:"repair-required",failure:{stage:selected.boundary.id,classification,code,action,stderr:stderr||null,message:reason,recordedAt:this.timestamp()}};
           this.persist(dir,job,patch);
           // W309 v2 §4.3 preserves owner-controlled infrastructure handoff for P stages.
           if(relinquishOnEngineNotReady && classification === "engine-not-ready") {

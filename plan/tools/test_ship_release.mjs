@@ -90,6 +90,17 @@ test("leaves production checkout and packet unchanged", () => {
   assert.deepEqual(fs.readFileSync(packetPath), beforePacket);
 });
 
+test("restart-only validates current adoption and packet identity before starting watcher", () => {
+  const restart = source.indexOf('if [ "$only_restart" = 1 ]; then');
+  const adopted = source.indexOf("adoptedEngineRelease", restart);
+  const executed = source.indexOf("computeEngineTreeHash(channelRoot, \"HEAD\")", restart);
+  const packet = source.indexOf("readControlPacket(channelRoot)", restart);
+  const watcher = source.indexOf("start_autopilot; exit 0", restart);
+  assert(restart >= 0 && restart < adopted && adopted < executed && executed < packet && packet < watcher,
+    "restart-only checks executed bytes and current packet identity before starting the watcher");
+  assert.match(source.slice(restart, watcher),/adopted engine tree differs from executed channel bytes/);
+});
+
 test.after(() => {
   for (const dir of tempRoots) fs.rmSync(dir, {recursive: true, force: true});
 });

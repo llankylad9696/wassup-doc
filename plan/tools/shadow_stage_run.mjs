@@ -267,6 +267,14 @@ export async function shadowStageRun({channel, from, to, network = "stub", execu
     const releaseRoot = checkoutRelease(releaseRunRoot, release);
     report.overlay = overlayEngineTree(releaseRoot, shadowRoot);
     if (report.overlay.engineTreeHash !== release.hash) throw new Error("shadow engine overlay did not match the adopted release hash");
+    const strategySource = path.join(releaseRoot, "build/config/domain_strategies.json");
+    const strategyTarget = path.join(shadowRoot, "build/config/domain_strategies.json");
+    const strategyHash = sha256(fs.readFileSync(strategySource));
+    fs.mkdirSync(path.dirname(strategyTarget), {recursive: true});
+    fs.copyFileSync(strategySource, strategyTarget);
+    if (!strategyTarget.startsWith(`${path.resolve(shadowRoot)}${path.sep}`) || sha256(fs.readFileSync(strategyTarget)) !== strategyHash)
+      throw new Error("shadow stage domain strategy config copy failed identity or containment validation");
+    report.domainStrategiesCopy = {path: "build/config/domain_strategies.json", sha256: strategyHash};
     fs.cpSync(path.join(releaseRoot, ".git"), path.join(shadowRoot, ".git"), {recursive: true, force: true, errorOnExist: false});
     report.gateState = copyGateState(sourceRoot, shadowRoot);
     for (const required of ["build/production_mode.json", "build/gate_manifest.json", "build/gate_evidence", "build/stage_journal.json", "build/episode_cursor.json", "production/EXECUTION_MAP.json", "package.json"]) {

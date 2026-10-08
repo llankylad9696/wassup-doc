@@ -11,6 +11,14 @@ const digest=b=>`sha256:${crypto.createHash("sha256").update(b).digest("hex")}`;
 const fileHash=f=>digest(fs.readFileSync(f));
 const atomic=(f,v)=>{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=`${f}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(v,null,2)}\n`,{flag:"wx"});renameWithRetry(tmp,f,{removeSourceOnFailure:true});};
 const processAlive=pid=>{if(!Number.isInteger(Number(pid))||Number(pid)<=0)return false;try{process.kill(Number(pid),0);return true;}catch(error){return error.code==="EPERM";}};
+function assertNoLiveLease(dir){
+  for(const leasePath of [path.join(dir,"lease.json"),path.join(dir,".supervisor-lease","owner.json")]){
+    if(!fs.existsSync(leasePath))continue;
+    const lease=JSON.parse(fs.readFileSync(leasePath,"utf8"));
+    const live=lease.released!==true&&(processAlive(lease.ownerPid||lease.pid)||lease.expiresAt&&Date.parse(lease.expiresAt)>Date.now());
+    if(live)throw new Error("migration refuses a live owner lease");
+  }
+}
 const walk=(root,dir,out=[],ignore=new Set(),base=dir)=>{for(const e of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const f=path.join(dir,e.name),local=path.relative(base,f).replaceAll("\\","/");if([...ignore].some(name=>local===name||local.startsWith(`${name}/`)))continue;if(e.isSymbolicLink())throw new Error("migration refuses symbolic links");if(e.isDirectory())walk(root,f,out,ignore,base);else if(e.isFile()){const rel=path.relative(root,f).replaceAll("\\","/");out.push({path:rel,sha256:fileHash(f),bytes:fs.statSync(f).size,kind:/\.(mp4|mp3|wav|jpg|jpeg|png|webp|mov)$/i.test(f)?"binary":"metadata"});}}return out;};
 // The stage_runner wrapper rewrites the stage journal and its status view on every run (dry-run and apply each
 // journal themselves), so their bytes are retained and restored but never part of the plan identity (2026-10-04).
@@ -74,7 +82,7 @@ export async function planLegacyMigration({root=process.cwd(),episode,jobDir}={}
   const job=JSON.parse(fs.readFileSync(path.join(dir,"job.json"),"utf8"));if(job.episode!==e||job.jobId==null)throw new Error("migration job identity mismatch");if(job.pipelineId===TARGET_PIPELINE_ID)throw new Error("job already uses the P pipeline; new legacy migration planning is refused");
   const reservation=JSON.parse(fs.readFileSync(path.join(root,"production","reservations",e,"reservation.json"),"utf8"));if(reservation.jobId!==job.jobId)throw new Error("reservation does not own migration job");
   if(["completed","closed"].includes(String(job.state?.status||"").toLowerCase()))throw new Error("completed legacy jobs cannot be reopened");
-  for(const leasePath of [path.join(dir,"lease.json"),path.join(dir,".supervisor-lease","owner.json")])if(fs.existsSync(leasePath)){const lease=JSON.parse(fs.readFileSync(leasePath,"utf8"));const live=lease.released!==true&&(processAlive(lease.ownerPid||lease.pid)||lease.expiresAt&&Date.parse(lease.expiresAt)>Date.now());if(live)throw new Error("migration refuses a live owner lease");}
+  assertNoLiveLease(dir);
   const journalFile=path.join(root,"build","stage_journal.json");if(fs.existsSync(journalFile)){const journal=JSON.parse(fs.readFileSync(journalFile,"utf8"));for(const [runId,active] of Object.entries(journal.active||{}))if(runId!==String(process.env.STAGE_RUN_ID||"")&&String(active?.episode||"").toUpperCase()===e&&processAlive(active?.pid))throw new Error("migration refuses an active producer stage");}
   const state=job.state||{},sourceStateHash=digest(JSON.stringify(state)),files=walk(root,dir,[],new Set(["migrations",`legacy/${sourceStateHash.slice(7)}`]));
   const extras=["PIPELINE_STATE.md","build/STAGE_STATUS.md","build/episode_cursor.json","build/stage_journal.json","production/EXECUTION_MAP.json",`production/reservations/${e}/reservation.json`,"build/intake/current_input_binding.json",`build/intake/${e}.json`,"build/config/narration_profile.json","assets/TH_Converted.mp3",...(["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${e}/${name}`)),`videos/${e}/build`];
@@ -116,6 +124,7 @@ export async function applyLegacyMigration({root=process.cwd(),plan,expectedPlan
   fs.mkdirSync(lockDir,{recursive:true});
   try{lockFd=fs.openSync(lockFile,"wx");fs.writeFileSync(lockFd,JSON.stringify({pid:process.pid,planHash:plan.planHash,acquiredAt:new Date().toISOString()}));fs.fsyncSync(lockFd);}catch(error){if(error.code==="EEXIST")throw new Error("migration transaction is already owned");throw error;}
   try{
+    assertNoLiveLease(dir);
     const currentJob=readAuthoritativeJob(dir),current=await inspectExistingTransaction({root,dir,plan,job:currentJob});
     if(current?.completed)return current.completed;
     if(currentJob.pipelineId===TARGET_PIPELINE_ID&&!current?.resume)throw new Error("job already uses the P pipeline; refusing a replacement migration transaction");

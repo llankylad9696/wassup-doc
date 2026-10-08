@@ -17,12 +17,13 @@ if [ -z "${SHIP_SNAPSHOT:-}" ]; then
 fi
 trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; only_restart=0; rehearse=0
+restart=1; only_restart=0; rehearse=0; replace_rehearsal_scratch=0
 invalidate_s12_reason=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-restart) restart=0; shift ;;
     --rehearse) rehearse=1; shift ;;
+    --replace-rehearsal-scratch) replace_rehearsal_scratch=1; shift ;;
     --reuse-release) shift ;;
     --restart-only) only_restart=1; shift ;;
     --then-invalidate-s12)
@@ -32,6 +33,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ "$only_restart" = 0 ] || [ -z "$invalidate_s12_reason" ] || { echo "--then-invalidate-s12 requires a normal release ship" >&2; exit 2; }
+[ "$replace_rehearsal_scratch" = 0 ] || [ "$rehearse" = 1 ] || { echo "--replace-rehearsal-scratch requires --rehearse" >&2; exit 2; }
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
@@ -61,7 +63,11 @@ NODE
   say "$label packet identity verified at ${head_before:0:7}"
 }
 channel="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; import {resolveQualificationTarget} from "./build/tools/lib/provider_qualification_release.mjs"; const engineRoot=process.argv[1],slug=process.argv[2],episode=process.argv[3],row=channelBySlug(readRegistry(engineRoot),slug); console.log(resolveQualificationTarget({engineRoot,targetRoot:row.root,targetSlug:slug,targetEpisode:episode}).root)' "$root" "$slug" "$episode")"
-(cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
+channel_branch="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; const row=channelBySlug(readRegistry(process.argv[1]),process.argv[2]); if(!row.branch)process.exit(2); console.log(row.branch)' "$root" "$slug")"
+[ "$channel_branch" = "channel/$slug" ] || { echo "registered channel branch $channel_branch does not match the canonical channel/$slug branch" >&2; exit 8; }
+if [ "$only_restart" = 0 ]; then
+  (cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
+fi
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
 clock_ms() { date +%s%3N; }
@@ -86,7 +92,24 @@ start_autopilot() {
   powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-start
 }
-if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
+if [ "$only_restart" = 1 ]; then
+  node --input-type=module - "$root" "$channel" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, channelRoot] = process.argv.slice(2);
+const from = relative => pathToFileURL(path.join(engineRoot, relative));
+const [{adoptedEngineRelease}, {computeEngineTreeHash}, {readControlPacket}] = await Promise.all([
+  import(from("build/tools/lib/automatic_repair.mjs")),
+  import(from("build/tools/lib/engine_tree.mjs")),
+  import(from("build/tools/lib/control_packet.mjs")),
+]);
+const adopted = adoptedEngineRelease(channelRoot), executed = computeEngineTreeHash(channelRoot, "HEAD").hash;
+if (!adopted?.engineTreeHash || adopted.engineTreeHash !== executed) throw new Error("restart-only refused: adopted engine tree differs from executed channel bytes");
+const packet = readControlPacket(channelRoot), head = (await import("node:child_process")).execFileSync("git", ["-C", channelRoot, "rev-parse", "HEAD"], {encoding:"utf8"}).trim();
+if (packet.current_revision_sha !== head || packet.next_action?.exact_head !== head) throw new Error("restart-only refused: effective channel packet identity is stale");
+NODE
+  say "restarting autopilot for $slug with current adoption verified"; stop_autopilot; sleep 2; start_autopilot; exit 0
+fi
 
 # Run every release-independent refusal before packet sync, ENG-rel preparation, publishing, or suites.
 say "ship preflight"
@@ -212,7 +235,9 @@ chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").t
 if [ "$rehearse" = 1 ]; then
   # Adopt/migrate/autopilot run on a scratch clone; the real channel stays synced-but-unadopted and its autopilot stopped.
   say "rehearsing post-sync steps on a scratch copy"
-  bash "$root/plan/tools/ship_rehearsal.sh" "$channel" "$episode"; exit $?
+  if [ "$replace_rehearsal_scratch" = 1 ]; then bash "$root/plan/tools/ship_rehearsal.sh" "$channel" "$episode" --replace-scratch
+  else bash "$root/plan/tools/ship_rehearsal.sh" "$channel" "$episode"; fi
+  exit $?
 fi
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1)"; then

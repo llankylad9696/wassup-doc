@@ -9,8 +9,12 @@ import {probeSupervisor} from "../../build/tools/supervisor_probe.mjs";
 
 const roots = [];
 const fixture = prefix => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  roots.push(root);
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const root = path.join(parent, "engine");
+  fs.mkdirSync(root, {recursive:true});
+  fs.mkdirSync(path.join(parent, "channels"), {recursive:true});
+  fs.writeFileSync(path.join(parent, "channels", "registry.json"), JSON.stringify({schemaVersion:1,engine:{root,branch:"main"},channels:{}}));
+  roots.push(parent);
   return root;
 };
 const write = (root, relative, value) => {
@@ -225,6 +229,26 @@ function testCandidateEngineProbe() {
   assert.equal(report.idle.length, 0, "repair-pending job is not falsely reported as idle");
 }
 
+function testMutatingSweepRepositoryBoundary() {
+  const declared = fixture("stale-state-declared-engine-");
+  initGit(declared); putRuntimePolicy(declared);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "stale-state-outside-repo-"));
+  roots.push(outside); initGit(outside); putRuntimePolicy(outside);
+  const refused = runStaleStateSweep({root:outside,now});
+  assert.equal(refused.ok,false,"a Git repository outside the registered engine/channel roots is refused");
+  assert.match(refused.actions[0].reason,/not a registered engine or channel root/);
+
+  const junction = path.join(path.dirname(declared), "engine-junction");
+  try {
+    fs.symlinkSync(declared,junction,"junction");
+    const linked = runStaleStateSweep({root:junction,now});
+    assert.equal(linked.ok,false,"junction roots are refused even when Git resolves to a registered repository");
+    assert.match(linked.actions[0].reason,/reparse point/);
+  } catch (error) {
+    if (!/EPERM|EACCES|privilege|not supported/i.test(String(error?.message||error))) throw error;
+  } finally { try { fs.rmSync(junction,{recursive:true,force:true}); } catch {} }
+}
+
 function testSweepIntegrationPoints() {
   const root = process.cwd();
   const source = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -232,6 +256,7 @@ function testSweepIntegrationPoints() {
   const supervisor = source("build/tools/lib/autopilot_supervisor.mjs");
   const sync = source("build/tools/channel_sync.mjs");
   const ship = source("plan/tools/ship_release.sh");
+  const retire = source("plan/tools/retire_worktrees.sh");
   const watchStart = watcher.indexOf('phase:"autopilot-watcher-start"');
   assert(watchStart >= 0 && watcher.indexOf("runAutopilotWithPreflight({supervisor", watchStart) > watchStart, "watcher startup sweeps before its first preflight/claim");
   assert(watcher.includes('if(!sweep.ok)throw new Error("stale-state sweep could not complete safely")'), "watcher refuses to proceed after a failed cleanup action");
@@ -247,12 +272,18 @@ function testSweepIntegrationPoints() {
     "a dirty or mismatched release checkout follows the reset path rather than reusing stale state");
   assert(ship.includes("channel_sync performs the authoritative deep sweep"), "channel sync remains the authoritative deep sweep");
   assert.match(ship, /ship-after-autopilot-stop --quick/, "the post-stop diagnostic stays quick after channel sync's deep sweep");
+  assert(retire.includes("ls-files --others --ignored --exclude-standard"),"retirement inventories ignored evidence for archival");
+  assert(/--ignored --exclude-standard \| grep -E '\^\\.tmp\//.test(retire),"ignored archival is limited to .tmp evidence, never copied dependencies");
+  assert(retire.indexOf("untracked.tar") < retire.indexOf('git -C "$root" worktree remove --force'),"ignored and untracked evidence is archived before worktree removal");
+  assert(retire.includes("could not archive ignored and untracked evidence") && retire.includes("evidence archive is missing or empty"),"retirement refuses removal when evidence archival fails");
+  assert(retire.includes("resolved worktree is outside the engine .worktrees root"),"retirement verifies resolved path containment before Git removal");
 }
 
 try {
   testRegistryAndCleanup();
   testReportOnlyInventory();
   testCandidateEngineProbe();
+  testMutatingSweepRepositoryBoundary();
   testSweepIntegrationPoints();
   console.log("test_stale_state: PASS (every registry rule, safe cleanup, evidence retention, report-only inventory, candidate probe)");
 } finally {

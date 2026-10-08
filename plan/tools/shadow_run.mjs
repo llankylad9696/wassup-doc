@@ -827,6 +827,14 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     outputSafe = true;
     report.copy = copyProjectTree(sourceRoot, shadowRoot);
     report.engineOverlay = overlayShadowEngineSources({engineRoot: ROOT, shadowRoot});
+    const strategySource = path.join(ROOT, "build/config/domain_strategies.json");
+    const strategyTarget = path.join(shadowRoot, "build/config/domain_strategies.json");
+    const strategySourceHash = sha256File(strategySource);
+    fs.mkdirSync(path.dirname(strategyTarget), {recursive: true});
+    fs.copyFileSync(strategySource, strategyTarget);
+    if (!strategyTarget.startsWith(`${path.resolve(shadowRoot)}${path.sep}`) || sha256File(strategyTarget) !== strategySourceHash || sha256File(strategySource) !== strategySourceHash)
+      throw new Error("shadow run domain strategy config copy failed identity or containment validation");
+    report.domainStrategiesCopy = {path: "build/config/domain_strategies.json", sha256: strategySourceHash, sourceUnchanged: true};
     report.gateStateCopies = verifyShadowGateStateCopies(shadowRoot, report.copy.stateSnapshots);
     report.copy.missingGateStateFiles = SHADOW_STABLE_STATE_FILES.filter(relative => !report.copy.stateSnapshots.some(row => row.path === relative));
     const requiresPoolFirstRevision = fromStage === "S09" && channel === "titanic-works";

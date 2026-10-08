@@ -6,6 +6,7 @@
 # Usage: plan/tools/retire_worktrees.sh <name>...   (never pass an active lane)
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+root_real="$(realpath "$root")"
 out="$root/archive/worktree-patches-$(date +%Y%m%d)"
 mkdir -p "$out"
 for name in "$@"; do
@@ -14,18 +15,24 @@ for name in "$@"; do
   case "$name" in */*|..*|"") echo "skip $name: invalid name"; continue;; esac
   wt="$root/.worktrees/$name"
   [ -d "$wt" ] || { echo "skip $name: missing"; continue; }
+  wt_real="$(realpath "$wt")" || { echo "REFUSED $name: worktree path cannot be resolved"; continue; }
+  case "$wt_real" in "$root_real"/.worktrees/*) ;; *) echo "REFUSED $name: resolved worktree is outside the engine .worktrees root"; continue ;; esac
   git -c safe.directory=* -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
   git -c safe.directory=* -C "$wt" rev-parse HEAD > "$out/$name.head" 2>/dev/null || echo unregistered > "$out/$name.head"
   # Keep the worktree's commits reachable after removal (unmerged lane commits would otherwise be garbage-collected).
   h="$(cat "$out/$name.head")"; case "$h" in unregistered) ;; *) git -C "$root" update-ref "refs/archive/worktrees/$name" "$h" || { echo "REFUSED $name: could not archive HEAD ref"; continue; } ;; esac
-  git -c safe.directory=* -C "$wt" status --short --untracked-files=all | grep '^??' > "$out/$name.untracked.txt" || true
+  # Ignored evidence = lane logs/reports under .tmp only; copied node_modules/CLI payloads are reproducible, never archived.
+  { git -c safe.directory=* -C "$wt" ls-files --others --exclude-standard; git -c safe.directory=* -C "$wt" ls-files --others --ignored --exclude-standard | grep -E '^\.tmp/.*\.(log|json|txt|md)$'; } | sort -u > "$out/$name.untracked.txt" || true
   # Large untracked payloads (e.g. renders) would fill the disk as a tar; refuse and list them for a manual decision.
   if [ -s "$out/$name.untracked.txt" ]; then
-    ubytes=$(cd "$wt" && sed 's/^?? //' "$out/$name.untracked.txt" | tr '\n' '\0' | xargs -0 -r du -cb 2>/dev/null | tail -1 | cut -f1)
+    ubytes=$(cd "$wt" && tr '\n' '\0' < "$out/$name.untracked.txt" | xargs -0 -r du -cb 2>/dev/null | tail -1 | cut -f1)
     if [ "${ubytes:-0}" -gt 524288000 ]; then echo "REFUSED $name: untracked files total ${ubytes} bytes (>500 MB); decide manually"; continue; fi
   fi
   if [ -s "$out/$name.untracked.txt" ]; then
-    (cd "$wt" && sed 's/^?? //' "$out/$name.untracked.txt" | tr '\n' '\0' | tar --null -cf "$out/$name.untracked.tar" -T - 2>/dev/null) || true
+    if ! (cd "$wt" && tr '\n' '\0' < "$out/$name.untracked.txt" | tar --null -cf "$out/$name.untracked.tar" -T - 2>/dev/null); then
+      echo "REFUSED $name: could not archive ignored and untracked evidence"; continue
+    fi
+    [ -s "$out/$name.untracked.tar" ] || { echo "REFUSED $name: evidence archive is missing or empty"; continue; }
   fi
   w="$(cygpath -w "$wt")"
   powershell.exe -NoProfile -Command "
@@ -34,6 +41,6 @@ for name in "$@"; do
     \$left = @(Get-ChildItem -LiteralPath '$w' -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue)
     if (\$left.Count) { Write-Output ('REPARSE-LEFT ' + \$left.Count); exit 3 }
   " || { echo "REFUSED $name: reparse points remain"; continue; }
-  if git -C "$root" worktree remove --force "$wt" 2>/dev/null; then echo "retired $name"; elif ! git -C "$root" worktree list --porcelain | grep -qF "worktree $(cygpath -m "$wt")"; then rm -rf --one-file-system "$wt" && echo "retired-unregistered $name"; else echo "REFUSED $name: worktree remove failed"; fi
+  if git -C "$root" worktree remove --force "$wt_real" 2>/dev/null; then echo "retired $name"; elif ! git -C "$root" worktree list --porcelain | grep -qF "worktree $(cygpath -m "$wt_real")"; then rm -rf --one-file-system "$wt_real" && echo "retired-unregistered $name"; else echo "REFUSED $name: worktree remove failed"; fi
 done
 git -C "$root" worktree prune

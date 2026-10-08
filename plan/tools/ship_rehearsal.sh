@@ -7,7 +7,8 @@
 # Safety: the scratch copy lives under <engine>/.tmp/rehearsal and contains no junctions or symlinks (node resolves
 # node_modules from the engine root above it), so removing it can never follow a link out of the repo.
 set -uo pipefail
-channel="$(cd "${1:?channel dir}" && pwd)"; episode="${2:?episode}"
+channel="$(cd "${1:?channel dir}" && pwd)"; episode="${2:?episode}"; replace_scratch="${3:-}"
+[ "$#" -le 3 ] && { [ "$#" -lt 3 ] || [ "$replace_scratch" = "--replace-scratch" ]; } || { echo "usage: ship_rehearsal.sh <channel-dir> <EPxxx> [--replace-scratch]" >&2; exit 2; }
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 slug="$(basename "$channel")"; scratch="$root/.tmp/rehearsal/$slug"
 case "$scratch" in "$root/.tmp/rehearsal/"?*) ;; *) echo "refusing unexpected scratch path $scratch" >&2; exit 2 ;; esac
@@ -42,7 +43,10 @@ NODE
 }
 
 if [ -e "$scratch" ]; then
+  resolved_scratch="$(realpath -m "$scratch")"; resolved_root="$(realpath -m "$root/.tmp/rehearsal")"
+  case "$resolved_scratch" in "$resolved_root"/*) ;; *) echo "scratch replacement escapes rehearsal root; refusing" >&2; exit 2 ;; esac
   if find "$scratch" -type l -print -quit 2>/dev/null | grep -q .; then echo "scratch contains links; refusing to delete $scratch" >&2; exit 2; fi
+  if [ "$replace_scratch" != "--replace-scratch" ]; then echo "scratch is occupied; pass --replace-scratch to replace the contained rehearsal scratch" >&2; exit 2; fi
   rm -rf "$scratch"
 fi
 say "clone $channel at $(git -C "$channel" rev-parse --short HEAD)"
@@ -70,6 +74,24 @@ job="$(cd "$scratch" && node -e 'const fs=require("fs"),p=require("path"),ep=pro
 [ -n "$job" ] || { say "FAIL no job for $episode"; exit 1; }
 say "job $job"
 
+already_migrated=0
+if node --input-type=module - "$root" "$scratch" "$job" <<'NODE'
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+const [engineRoot, scratchRoot, jobRelative] = process.argv.slice(2);
+const fs = await import("node:fs/promises");
+const job = JSON.parse(await fs.readFile(path.join(scratchRoot, jobRelative, "job.json"), "utf8"));
+if (job.pipelineId !== "p00-p13-v1" || !job.migrationReceiptPath) process.exit(1);
+const receiptPath = path.resolve(scratchRoot, job.migrationReceiptPath);
+if (path.isAbsolute(job.migrationReceiptPath) || !receiptPath.startsWith(`${path.resolve(scratchRoot)}${path.sep}`)) throw new Error("existing migration receipt path escapes rehearsal scratch");
+const {validateMigrationReceipt} = await import(pathToFileURL(path.join(engineRoot, "build/tools/lib/p_pipeline_migration.mjs")));
+const receipt = JSON.parse(await fs.readFile(receiptPath, "utf8"));
+const checked = await validateMigrationReceipt({root:scratchRoot, receipt});
+if (receipt.phase !== "DONE" || !checked.ok) throw new Error("existing P migration receipt is invalid");
+process.stdout.write("already-migrated\n");
+NODE
+then already_migrated=1; fi
+
 failures=0
 step() { # $1 label, rest = command run in scratch
   local label="$1"; shift
@@ -82,11 +104,14 @@ export PRODUCTION_AGENT=agent
 step adopt npm.cmd run mode -- --adopt-release --episode "$episode" || exit 1
 refresh_packet_identity after-adoption || exit 1
 plan_hash=""
-if step migrate-dry-run npm.cmd run pipeline:migrate -- --dry-run --episode "$episode" --job "$job"; then
-  plan_hash="$(grep -oE '"planSha256":"(sha256:)?[a-f0-9]{64}"' "$root/.tmp/rehearsal/$slug.migrate-dry-run.log" | tail -1 | grep -oE '[a-f0-9]{64}')"
+if [ "$already_migrated" = 1 ]; then say "PASS migration already-migrated (valid DONE receipt)"
+else
+  if step migrate-dry-run npm.cmd run pipeline:migrate -- --dry-run --episode "$episode" --job "$job"; then
+    plan_hash="$(grep -oE '"planSha256":"(sha256:)?[a-f0-9]{64}"' "$root/.tmp/rehearsal/$slug.migrate-dry-run.log" | tail -1 | grep -oE '[a-f0-9]{64}')"
+  fi
+  if [ -n "$plan_hash" ]; then step migrate-apply npm.cmd run pipeline:migrate -- --apply --episode "$episode" --job "$job" --plan-sha256 "$plan_hash"
+  else failures=$((failures+1)); say "FAIL migrate-apply (no plan hash from dry-run)"; fi
 fi
-if [ -n "$plan_hash" ]; then step migrate-apply npm.cmd run pipeline:migrate -- --apply --episode "$episode" --job "$job" --plan-sha256 "$plan_hash"
-else failures=$((failures+1)); say "FAIL migrate-apply (no plan hash from dry-run)"; fi
 refresh_packet_identity after-migration || exit 1
 step autopilot-dry-run npm.cmd run autopilot -- --dry-run
 step autopilot-status npm.cmd run autopilot:status

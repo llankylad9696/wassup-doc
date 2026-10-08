@@ -82,6 +82,15 @@ test("blocks status and canary on refresh failure or stale effective identity", 
   assert(refresh2 < source.indexOf("step autopilot-status") && refresh2 < source.indexOf("step canary"));
 });
 
+test("rehearsal accepts a valid DONE migration receipt and protects occupied scratch", () => {
+  assert.match(source,/already-migrated/);
+  assert.match(source,/validateMigrationReceipt/);
+  assert.match(source,/receipt\.phase !== "DONE" \|\| !checked\.ok/);
+  assert.match(source,/scratch is occupied; pass --replace-scratch/);
+  assert.match(source,/resolved_scratch=.*realpath -m/);
+  assert.match(source,/already_migrated/);
+});
+
 test("leaves production checkout and packet unchanged", () => {
   const production = fixture();
   const rehearsal = fixture();

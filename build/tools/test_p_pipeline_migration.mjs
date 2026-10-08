@@ -55,6 +55,20 @@ test("preserves supported continuation of the same interrupted transaction",asyn
   finally{fs.rmSync(base.root,{recursive:true,force:true});}
 });
 
+test("migration lock rechecks a lease acquired after planning",async()=>{
+  const base=fixture();
+  try{
+    const plan=await planFor(base),lockPath=path.join(migrationsDir(base),`${plan.planHash.slice(7)}.lock`),open=fs.openSync;
+    let injected=false;
+    fs.openSync=function(file,...args){const fd=open.call(fs,file,...args);if(path.resolve(String(file))===path.resolve(lockPath)&&!injected){injected=true;fs.writeFileSync(path.join(base.jobDir,"lease.json"),JSON.stringify({ownerPid:process.pid,released:false}));}return fd;};
+    try{await assert.rejects(()=>applyLegacyMigration({root:base.root,plan,expectedPlanHash:plan.planHash}),/live owner lease/);}
+    finally{fs.openSync=open;}
+    assert.equal(injected,true,"the test creates the lease only after the migration lock is held");
+    assert.equal(fs.existsSync(lockPath),false,"refused transaction releases its lock");
+    assert.equal(fs.existsSync(path.join(base.jobDir,"legacy")),false,"lease race is refused before archive mutation");
+  }finally{fs.rmSync(base.root,{recursive:true,force:true});}
+});
+
 test("rejects a replacement transaction for an already-P job",async()=>{
   const base=fixture();
   try{const plan=await planFor(base);await assert.rejects(()=>applyLegacyMigration({root:base.root,plan,expectedPlanHash:plan.planHash,faultAfterPhase:"PREPARED"}),/injected migration interruption/);const job=JSON.parse(fs.readFileSync(jobFile(base),"utf8"));job.pipelineId="p00-p13-v1";fs.writeFileSync(jobFile(base),JSON.stringify(job));const before=treeSnapshot(base.root),knownReceipt=fs.readFileSync(receiptFile(base,plan));await assert.rejects(()=>applyLegacyMigration({root:base.root,plan,expectedPlanHash:plan.planHash}),/refusing a replacement migration transaction/);assertNoWrites(base.root,before);assert.deepEqual(fs.readFileSync(receiptFile(base,plan)),knownReceipt);assert.equal(fs.existsSync(path.join(base.jobDir,"legacy")),false);assert.deepEqual(fs.readdirSync(migrationsDir(base)),[`${plan.planHash.slice(7)}.json`]);}

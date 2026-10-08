@@ -185,6 +185,11 @@ try {
   assert.equal(fromS13.status, "succeeded", JSON.stringify(fromS13.failure));
   assert.equal(fromS13.stageResults[0].id, "S13");
   assert.ok(fromS13.stageResults.some((stage) => stage.id === "S30"));
+  const domainStrategies = fs.readFileSync(path.join(process.cwd(), "build/config/domain_strategies.json"));
+  assert.equal(fromS13.domainStrategiesCopy?.path, "build/config/domain_strategies.json");
+  assert.equal(fromS13.domainStrategiesCopy?.sha256, sha256(domainStrategies), "shadow run records the explicit engine config source digest");
+  assert.deepEqual(fs.readFileSync(path.join(fromS13.shadowRoot, "build/config/domain_strategies.json")), domainStrategies,
+    "shadow run copies domain strategy bytes into its contained project tree");
 
   const s14PrerequisiteRoot = fromS13.shadowRoot;
   bindFixtureJobAndCursor(s14PrerequisiteRoot, "S14", "S13");
