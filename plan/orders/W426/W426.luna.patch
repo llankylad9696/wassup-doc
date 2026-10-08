@@ -1,0 +1,1114 @@
+diff --git a/build/schemas/ChapterRenderManifestV1.schema.json b/build/schemas/ChapterRenderManifestV1.schema.json
+index 592b09e..77119e4 100644
+--- a/build/schemas/ChapterRenderManifestV1.schema.json
++++ b/build/schemas/ChapterRenderManifestV1.schema.json
+@@ -1 +1 @@
+-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"ChapterRenderManifestV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","stageRunId","renderGraphHash","inputHashes","chapters","auditHash"],"properties":{"schemaVersion":{"const":"ChapterRenderManifestV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"stageRunId":{"type":"string","minLength":1},"renderGraphHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputHashes":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","path","sha256","inputFingerprint","durationMs","fps","codec","canvas","chapterAudioReceiptHash","auditHash"],"properties":{"id":{"type":"string","minLength":1},"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},"durationMs":{"type":"integer","minimum":1},"fps":{"type":"number","exclusiveMinimum":0},"codec":{"type":"object","additionalProperties":false,"required":["video","audio"],"properties":{"video":{"type":"string"},"audio":{"type":"string"}}},"canvas":{"type":"object","additionalProperties":false,"required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},"chapterAudioReceiptHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}}
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"ChapterRenderManifestV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","stageRunId","renderGraphHash","inputHashes","chapters","auditHash"],"properties":{"schemaVersion":{"const":"ChapterRenderManifestV1"},"episodeId":{"type":"string","pattern":"^EP[0-9]{3}$"},"runId":{"type":"string","minLength":1},"stageRunId":{"type":"string","minLength":1},"renderGraphHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputHashes":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"chapters":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","path","sha256","inputFingerprint","durationMs","expectedDurationMs","fps","codec","canvas","chapterAudioReceiptHash","auditHash"],"properties":{"id":{"type":"string","minLength":1},"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"inputFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},"durationMs":{"type":"integer","minimum":1},"expectedDurationMs":{"type":"integer","minimum":1},"fps":{"type":"number","exclusiveMinimum":0},"codec":{"type":"object","additionalProperties":false,"required":["video","audio"],"properties":{"video":{"type":"string"},"audio":{"type":"string"}}},"canvas":{"type":"object","additionalProperties":false,"required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},"chapterAudioReceiptHash":{"type":"string","pattern":"^[0-9a-f]{64}$"},"auditHash":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}}}}
+diff --git a/build/schemas/PReadinessV1.schema.json b/build/schemas/PReadinessV1.schema.json
+index 73747b0..ec2be87 100644
+--- a/build/schemas/PReadinessV1.schema.json
++++ b/build/schemas/PReadinessV1.schema.json
+@@ -1 +1 @@
+-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PReadinessV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","inputSetHash","engineGateHash","profileHash","capabilityHash","routePolicyHash","status"],"properties":{"schemaVersion":{"const":"PReadinessV1"},"episodeId":{"type":"string"},"runId":{"type":"string"},"inputSetHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"engineGateHash":{"type":"string"},"profileHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"capabilityHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"routePolicyHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"status":{"const":"PASS"}}}
++{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"PReadinessV1","type":"object","additionalProperties":false,"required":["schemaVersion","episodeId","runId","inputSetHash","engineGateHash","profileHash","capabilityHash","routePolicyHash","status","checks","failReasons"],"properties":{"schemaVersion":{"const":"PReadinessV1"},"episodeId":{"type":"string"},"runId":{"type":"string"},"inputSetHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"engineGateHash":{"type":"string"},"profileHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"capabilityHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"routePolicyHash":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"status":{"enum":["PASS","FAIL"]},"checks":{"type":"array","minItems":5,"items":{"type":"object","additionalProperties":false,"required":["checkId","status","reasons"],"properties":{"checkId":{"enum":["retained-inputs","config-inputs","profile","capability","route-policy"]},"status":{"enum":["PASS","FAIL"]},"reasons":{"type":"array","uniqueItems":true,"items":{"enum":["RETAINED_INPUT_MISSING","CONFIG_INPUT_CHANGED","ENGINE_GATE_STALE","PROFILE_NOT_APPROVED","PROFILE_HASH_MISMATCH","CAPABILITY_STALE","ROUTE_POLICY_STALE"]}}}}},"failReasons":{"type":"array","uniqueItems":true,"items":{"enum":["RETAINED_INPUT_MISSING","CONFIG_INPUT_CHANGED","ENGINE_GATE_STALE","PROFILE_NOT_APPROVED","PROFILE_HASH_MISMATCH","CAPABILITY_STALE","ROUTE_POLICY_STALE"]}}}}
+diff --git a/build/tools/lib/episode_media_retention.mjs b/build/tools/lib/episode_media_retention.mjs
+index a913bd4..47e4308 100644
+--- a/build/tools/lib/episode_media_retention.mjs
++++ b/build/tools/lib/episode_media_retention.mjs
+@@ -227,9 +227,10 @@ function expectedPurgeArtifacts({root, episode, completion} = {}) {
+   if (!fs.existsSync(sheetFile) || sha256File(sheetFile) !== watchBinding.sha256) throw new Error("final watch-through sheet changed after S29 completion");
+   const sheet = JSON.parse(fs.readFileSync(sheetFile, "utf8"));
+   if (sheet.episode !== ep || !Array.isArray(sheet.samples) || !sheet.samples.length) throw new Error("final watch-through sheet is not current for the S30 episode");
+-  const frames = sheet.samples.flatMap(sample => (sample.frames || []).map(frame => ({path: frame.path, sha256: frame.sha256})));
+-  if (!frames.length || frames.some(frame => typeof frame.path !== "string" || !frame.path.startsWith(`videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}/`) || !frame.path.endsWith(".png") || !/^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")))) throw new Error("final watch-through sheet names an invalid transient frame");
+-  const artifacts = [{path: uploadRelative, sha256: upload.sha256}, ...frames];
++  const samples = sheet.samples.flatMap(sample => [...(sample.frames || []).map(frame => ({path: frame.path, sha256: frame.sha256})), ...(sample.audio?.path ? [{path: sample.audio.path, sha256: sample.audio.sha256}] : [])]);
++  if (!samples.length || samples.some(item => typeof item.path !== "string" || !item.path.startsWith(`videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}/`) ||
++      !/\.(?:png|jpe?g|wav)$/i.test(item.path) || !/^[a-f0-9]{64}$/i.test(String(item.sha256 || "")))) throw new Error("final watch-through sheet names invalid transient sampled media");
++  const artifacts = [{path: uploadRelative, sha256: upload.sha256}, ...samples];
+   if (new Set(artifacts.map(row => row.path)).size !== artifacts.length) throw new Error("S30 transient-media purge list contains duplicate paths");
+   return {artifacts, sheet, sheetFile, sampleDirectory: `videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}`};
+ }
+@@ -328,11 +329,11 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
+ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null} = {}) {
+   const ep=assertEpisode(episode);
+   if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Array.isArray(paths)||!paths.length)throw new TypeError("P13 purge requires a runId and explicit non-empty media path list");
+-  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
++  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,runPrefix=`build/runtime/pipeline/${ep}/runs/${runId}/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
+   const receiptFile=safeProjectFile(base,receiptPath,"P13 purge receipt"),prior=fs.existsSync(receiptFile)?JSON.parse(fs.readFileSync(receiptFile,"utf8")):null;
+   const rows=paths.map(value=>{
+     const relative=rel(value);
+-    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)
++    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix)&&!relative.startsWith(runPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)
+       throw new Error(`P13 purge path is outside the run-owned media scope: ${relative}`);
+     const file=safeProjectFile(base,relative,"P13 transient media");
+     if(!fs.existsSync(file)){
+diff --git a/build/tools/lib/p12_delivery_supplier.mjs b/build/tools/lib/p12_delivery_supplier.mjs
+new file mode 100644
+index 0000000..659d4ec
+--- /dev/null
++++ b/build/tools/lib/p12_delivery_supplier.mjs
+@@ -0,0 +1,313 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {spawnSync} from "node:child_process";
++import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
++import {readPArtifact} from "./p_stage_runtime.mjs";
++import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata} from "./youtube_packaging.mjs";
++import {writeCreditsDocuments} from "./clip_credits.mjs";
++import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
++import {auditEpisodeStandards} from "./channel_standards.mjs";
++import {validateClipUseDecision} from "./clip_use_decision.mjs";
++
++const digest = value => crypto.createHash("sha256").update(value).digest("hex");
++const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
++const read = (context, stageId, role, schema) => (context.services?.p12?.readPArtifact || readPArtifact)({context, stageId, role, schema});
++function outputManifestHash(context, stageId, role) {
++  if (typeof context.services?.p12?.outputManifestBinding === "function") return context.services.p12.outputManifestBinding({stageId, role});
++  const receiptPath = path.resolve(context.paths?.receipts || path.join(context.root, "build/runtime/pipeline", context.episode, "receipts"), `${stageId}.json`);
++  if (!receiptPath.startsWith(`${path.resolve(context.root)}${path.sep}`) || !fs.existsSync(receiptPath)) fail("MISSING_FIELD", `P12 source receipt is missing: ${stageId}`);
++  const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf8")), row = receipt.outputs?.filter(item => item.role === role);
++  if (row?.length !== 1 || !/^[a-f0-9]{64}$/i.test(row[0].manifestHash || "")) fail("MISSING_FIELD", `P12 output manifest join is missing or ambiguous: ${stageId}/${role}`);
++  const file = safeProjectFile(context.root, row[0].manifestPath, "P12 artifact manifest");
++  if (!fs.existsSync(file) || sha256File(file) !== row[0].manifestHash) fail("STALE_CHECKPOINT", `P12 artifact manifest changed: ${stageId}/${role}`);
++  return {path: row[0].manifestPath, sha256: row[0].manifestHash};
++}
++
++function hashBoundFile(root, relative) {
++  const file = safeProjectFile(root, relative, "P12 source");
++  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) fail("MISSING_FIELD", `P12 required source is missing or unsafe: ${relative}`);
++  return {path: relative, sha256: sha256File(file)};
++}
++
++function currentPatterns(root, profile) {
++  const relative = packagingPatternsRelativePath(profile), patternsFile = safeProjectFile(root, relative, "measured packaging research");
++  if (!fs.existsSync(patternsFile) || !fs.lstatSync(patternsFile).isFile() || fs.lstatSync(patternsFile).isSymbolicLink()) fail("MISSING_FIELD", "P12 requires measured current-niche packaging research");
++  let patterns;
++  try { patterns = JSON.parse(fs.readFileSync(patternsFile, "utf8")); validatePackagingPatterns(patterns, {nicheId: profile.niche_id}); }
++  catch (error) { fail("MISSING_FIELD", `P12 measured packaging research is invalid: ${error.message}`); }
++  const sources = patterns.researchEvidence.sourceFiles;
++  for (const source of sources) {
++    const binding = hashBoundFile(root, source.path);
++    if (binding.sha256 !== source.sha256) fail("STALE_CHECKPOINT", `P12 measured research source changed: ${source.path}`);
++  }
++  if (new Set(patterns.patterns.flatMap(row => row.sourceVideos.map(source => source.videoId))).size < 3) fail("MISSING_FIELD", "P12 requires at least three distinct measured source-bound packaging patterns");
++  return {patterns, binding: hashBoundFile(root, relative)};
++}
++
++/** Collect only current, uniquely joined P-stage evidence; missing evidence is a typed hold. */
++export async function collectP12DeliveryPackageInputs({context, assembly, chapterAudit, chapterReview, independentReview, audioEvidence} = {}) {
++  if (!context?.root || context.stageId !== "P12" || !assembly?.finalHash) fail("MISSING_FIELD", "P12 supplier needs current assembly identity");
++  const root = context.root, episode = context.episode;
++  const script = read(context, "P01", "script-package", "ScriptPackageV2");
++  const alignment = read(context, "P02", "narration-alignment", "NarrationAlignmentV1");
++  const binding = read(context, "P02", "alignment-binding", "P02NarrationAlignmentV1");
++  const allocation = read(context, "P08", "allocation", "StoryboardAllocationV1");
++  const selectedAssets = read(context, "P08", "assets", "AssetMaterializationManifestV1");
++  const census = read(context, "P08", "census", "SelectedMediaCensusV3");
++  const overlays = read(context, "P08", "overlays", "OverlayResolutionV1");
++  const checks = read(context, "P05", "checks", "PipelineArtifactSetV1");
++  const checkedCandidates = read(context, "P05", "candidates", "PipelineArtifactSetV1");
++  const sourceMaterializations = read(context, "P06", "source-materializations", "AssetMaterializationManifestV1");
++  const music = read(context, "P09", "music", "MusicPlanV2"), sfx = read(context, "P09", "sfx", "SfxPlanV2");
++  const audioAssets = read(context, "P09", "assets", "AssetMaterializationManifestV1");
++  const chapterIndex = read(context, "P10", "chapter-input", "PChapterInputIndexV1");
++  const graph = read(context, "P10", "graph", "RenderGraphV2"), closure = read(context, "P10", "closure", "AssetClosureV1");
++  const chapterManifest = JSON.parse(fs.readFileSync(safeProjectFile(root, `videos/${episode}/chapters/render_manifest.json`), "utf8"));
++  const finalRelative = assembly.finalPath;
++  const finalFile = safeProjectFile(root, finalRelative, "assembled final");
++  if (!fs.existsSync(finalFile) || sha256File(finalFile) !== assembly.finalHash) fail("STALE_CHECKPOINT", "P12 assembled final bytes changed before package collection");
++  const probeFinal = context.services?.p12?.probeFinalDuration;
++  let measuredFinalDuration;
++  if (typeof probeFinal === "function") measuredFinalDuration = Number(await probeFinal({file: finalFile, path: finalRelative, assembly}));
++  else {
++    const probe = spawnSync(resolveHyperframesBinaries().ffprobePath, ["-v", "error", "-show_entries", "format=duration", "-of", "json", finalFile], {cwd: root, shell: false, windowsHide: true, encoding: "utf8", timeout: 30000});
++    if (probe.error || probe.status !== 0) fail("RENDER_FAILURE", "P12 could not probe the current assembled final duration");
++    measuredFinalDuration = Number(JSON.parse(probe.stdout || "{}").format?.duration);
++  }
++  if (!Number.isFinite(measuredFinalDuration) || measuredFinalDuration <= 0) fail("QA_BLOCK", "P12 assembled final has no valid measured duration");
++  const profileBinding = hashBoundFile(root, "build/intelligence/channel_profile.json");
++  const profile = JSON.parse(fs.readFileSync(safeProjectFile(root, profileBinding.path, "channel-owned profile"), "utf8"));
++  const {patterns, binding: patternsBinding} = currentPatterns(root, profile);
++  const p12 = context.services?.p12 || {};
++  const children = chapterIndex.chapters.map(row => (context.services?.p12?.readPArtifact || readPArtifact)({context, stageId: "P10", role: `chapter-input:${row.chapterId}`, schema: "PChapterInputV1"}));
++  const byId = new Map(children.map(row => [row.chapterId, row]));
++  if (byId.size !== chapterIndex.chapters.length || chapterManifest.episodeId !== episode || chapterManifest.runId !== context.runId || chapterManifest.renderGraphHash !== graph.graphHash || graph.graphHash !== closure.graphHash ||
++      chapterManifest.chapters.length !== chapterIndex.chapters.length || JSON.stringify(chapterManifest.chapters.map(row => row.id)) !== JSON.stringify(chapterIndex.chapters.map(row => row.chapterId))) {
++    fail("STALE_CHECKPOINT", "P12 chapter index, graph, closure, and manifest do not join uniquely and completely");
++  }
++  const renderedChapters = chapterManifest.chapters.map(row => {
++    const child = byId.get(row.id);
++    if (!child || row.inputFingerprint !== chapterIndex.chapters.find(item => item.chapterId === row.id)?.sha256 || row.durationMs !== row.expectedDurationMs) fail("MISSING_FIELD", `P12 chapter ${row.id} lacks a unique current measured input join`);
++    const file = safeProjectFile(root, row.path, "rendered chapter");
++    if (!fs.existsSync(file) || sha256File(file) !== row.sha256) fail("STALE_CHECKPOINT", `P12 chapter bytes changed: ${row.id}`);
++    if (Math.abs(row.durationMs - row.expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) fail("QA_BLOCK", `P12 chapter ${row.id} measured duration differs from its P10 expected duration`);
++    return {id: row.id, title: child.chapterTitle || child.chapterId, durationSec: row.durationMs / 1000, path: row.path, sha256: row.sha256};
++  });
++  const chapterDuration = renderedChapters.reduce((sum, row) => sum + row.durationSec, 0);
++  if (Math.abs(chapterDuration - measuredFinalDuration) > 0.5) fail("QA_BLOCK", "P12 final probe duration does not reconcile with the measured P11 chapter set");
++  const metadataDraft = p12.metadataDraft || (typeof p12.draftYouTubeMetadata === "function" ? await p12.draftYouTubeMetadata({context, patterns, patternBinding: {path: patternsBinding.path, sha256: patternsBinding.sha256, nicheId: profile.niche_id}, scriptPackage: script, renderedChapters, locale: profile.locale || profile.language || null}) : null);
++  if (!metadataDraft || metadataDraft.episodeId !== episode || metadataDraft.runId !== context.runId || !metadataDraft.routeEvidence || metadataDraft.routeEvidence.taskName !== "youtube-metadata-draft") fail("MISSING_FIELD", "P12 qualified youtube-metadata-draft route output is unavailable");
++  const manifestBindings = [
++    ["P02", "narration-alignment"], ["P08", "allocation"], ["P08", "overlays"], ["P08", "assets"], ["P08", "census"],
++    ["P09", "music"], ["P09", "sfx"], ["P10", "chapter-input"], ["P10", "graph"], ["P10", "closure"],
++    ["P11", "chapter-audit"], ["P11", "chapter-render-manifest"],
++  ].map(([stageId, role]) => ({stageId, role, ...outputManifestHash(context, stageId, role)}));
++  if (manifestBindings.some(value => typeof value.sha256 !== "string" || !value.sha256)) fail("MISSING_FIELD", "P12 source manifest hash joins are incomplete");
++  const generatedThumbnailManifest = typeof p12.produceThumbnails === "function" ? await p12.produceThumbnails({context, patterns: {...patterns, binding: patternsBinding}, patternBinding: {path: patternsBinding.path, sha256: patternsBinding.sha256, nicheId: profile.niche_id}, metadataDraft, selectedAssets, allocation}) : null;
++  if (!generatedThumbnailManifest || generatedThumbnailManifest.variants?.length !== 3 || new Set(generatedThumbnailManifest.variants.map(row=>row.concept)).size!==3 || new Set(generatedThumbnailManifest.variants.map(row=>row.patternId)).size!==3 || new Set(generatedThumbnailManifest.variants.map(row=>row.sha256)).size!==3 || generatedThumbnailManifest.review?.verdict!=="PASS" || JSON.stringify([...generatedThumbnailManifest.review.observedMediaHashes].sort())!==JSON.stringify(generatedThumbnailManifest.variants.map(row=>row.sha256).sort())) fail("MISSING_FIELD", "P12 generated thumbnails are incomplete or unreviewed");
++  for(const row of generatedThumbnailManifest.variants){const file=hashBoundFile(root,row.path);if(file.sha256!==row.sha256||row.generation?.provider!=="codex-subscription"||row.generation?.model!=="gpt-image-2"||!row.generation.threadId||!row.generation.backgroundSha256||hashBoundFile(root,row.source).sha256!==row.generation.backgroundSha256)fail("MISSING_FIELD","P12 generated thumbnail lacks current registered generation evidence");}
++  const alignmentOutput = (()=>{const receiptFile=path.resolve(context.paths?.receipts||path.join(root,"build/runtime/pipeline",episode,"receipts"),"P02.json");if(!receiptFile.startsWith(`${path.resolve(root)}${path.sep}`)||!fs.existsSync(receiptFile))fail("MISSING_FIELD","P12 narration alignment receipt is missing");const receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8")),rows=receipt.outputs?.filter(row=>row.role==="narration-alignment")||[];if(rows.length!==1)fail("MISSING_FIELD","P12 narration alignment receipt output is missing or ambiguous");const file=hashBoundFile(root,rows[0].path);return {path:rows[0].path,sha256:file.sha256};})();
++  const mergedChecks=mergeRows([...checks.items||[],...read(context,"P06","checks","PipelineArtifactSetV1").items||[]],row=>`${row.candidateId}\0${row.requirementId}`,"P12 checked rows");
++  const mergedCandidates=mergeRows([...checkedCandidates.items||[],...read(context,"P06","candidates","PipelineArtifactSetV1").items||[]],row=>row.candidateId,"P12 candidates");
++  return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
++    renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, census, musicManifest: music,
++    sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft,
++    scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
++    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script}), chapterAudit, chapterReview, independentReview};
++}
++
++function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}
++
++export function buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks, candidates, sourceMaterializations, scriptPackage}) {
++  const censusRows = census.allocations || [], materialized = new Map((sourceMaterializations.assets || []).map(row => [row.candidateId, row]));
++  const selected = new Map((selectedAssets.assets || []).map(row => [row.candidateId, row])), checkByPair = new Map(), candidateById = new Map();
++  for(const row of candidates||[]){if(!row?.candidateId)fail("SCHEMA_MISMATCH","P12 candidate row lacks candidateId");if(candidateById.has(row.candidateId)){if(JSON.stringify(candidateById.get(row.candidateId))!==JSON.stringify(row))fail("SCHEMA_MISMATCH","P12 candidate rows contain differing duplicates");continue;}candidateById.set(row.candidateId,row);}
++  for (const check of checks || []) { const key = `${check.candidateId}\0${check.requirementId}`; if (!check.candidateId || !check.requirementId) fail("SCHEMA_MISMATCH", "P12 checked source record lacks candidate/requirement identity"); if(checkByPair.has(key)){if(JSON.stringify(checkByPair.get(key))!==JSON.stringify(check))fail("SCHEMA_MISMATCH","P12 checked source duplicates differ");continue;} checkByPair.set(key, check); }
++  for(const [id,row] of candidateById){if(!id)fail("SCHEMA_MISMATCH","P12 candidate lacks identity");void row;}
++  const beatById=new Map((scriptPackage?.beats||[]).map(row=>[row.beatId,row]));
++  const records = [];
++  const uses = [];
++  for (const row of allocation.beats || []) for (const requirementId of row.opportunityIds || []) uses.push({row, candidateId: row.candidateId, requirementId, beatId: row.beatId});
++  for (const row of overlays.overlays || []) uses.push({row, candidateId: row.selectedCandidateId || row.candidateId, requirementId: row.opportunityId, beatId: row.beatId});
++  for (const use of uses) {
++    const {candidateId, requirementId} = use; if (!candidateId || !requirementId) fail("MISSING_FIELD", "P12 selected use is missing candidateId or requirementId");
++    const source = materialized.get(candidateId), selectedSource = selected.get(candidateId), candidate = candidateById.get(candidateId), check = checkByPair.get(`${candidateId}\0${requirementId}`);
++    const rights = check?.checks?.find(row => row.type === "rights" && row.status === "PASS");
++    const censusMatches = censusRows.filter(row => row.candidateId === candidateId && (row.requirementId === requirementId || row.allocationId === requirementId || row.beatId === use.beatId));
++    if (!source || !selectedSource || !candidate || !rights?.evidenceRef?.sha256 || censusMatches.length !== 1 || !selectedSource.rightsReceiptHash || source.sourceHash !== selectedSource.sourceHash) fail("MISSING_FIELD", `P12 cannot uniquely join current checked rights and materialization for ${candidateId}/${requirementId}`);
++    const license=String(candidate.rights?.license||"").toLowerCase(),basis={"public-domain":"public-domain",cc0:"public-domain","no-known-restrictions":"public-domain","pd-usgov":"federal-work","cc-by":"open-license","cc-by-sa":"open-license","free-to-use":"licensed"}[license];
++    if(!basis)fail("RIGHTS_REJECT",`P12 has no clip-use rights basis for license ${license}`);
++    const rightsEvidence=[candidate.rights?.statement,candidate.rights?.evidenceUri].filter(Boolean).join(" ");if(!rightsEvidence)fail("RIGHTS_REJECT","P12 selected source has no rights statement or evidence URI");
++    const timing=use.row.wordStartMs!==undefined&&use.row.wordEndMs!==undefined?{startSec:use.row.wordStartMs/1000,endSec:use.row.wordEndMs/1000}:null;
++    if(!timing||!Number.isInteger(use.row.wordStartMs)||!Number.isInteger(use.row.wordEndMs))fail("MISSING_FIELD","P12 selected use lacks integer word timing");
++    const record={schemaVersion:1,id:`${candidateId}/${requirementId}`,candidateId,requirementId,beatId:use.beatId,rightsBasis:basis,rightsEvidence,rightsEvidenceBinding:{checkHash:digest(JSON.stringify(check)),rightsEvidenceRef:rights.evidenceRef,census:censusMatches[0],rightsReceiptHash:selectedSource.rightsReceiptHash},mediaType:candidate.mediaType,decision:candidate.mediaType==="video"?"use-muted":"use",reasons:[],sourceAudioRetained:false,credit:{text:`CREDIT: ${candidate.providerId}`,position:"bottom-left",attributionIsPermission:false},source:{provider:candidate.providerId,owner:candidate.providerId,title:candidate.providerItemId,url:candidate.sourceUrl,startSec:0,endSec:Number.isFinite(candidate.technical?.durationMs)?candidate.technical.durationMs/1000:null},localMedia:{file:selectedSource.path,sha256:selectedSource.sourceHash},used:{beatId:use.beatId,requirementId,startSec:timing.startSec,endSec:timing.endSec}};
++    if(beatById.get(use.beatId)?.narration)record.narrationQuote=beatById.get(use.beatId).narration;
++    try{validateClipUseDecision(record);}catch(error){fail("SCHEMA_MISMATCH",`P12 clip-use decision is invalid: ${error.message}`);}records.push(record);
++  }
++  if (new Set(records.map(row => `${row.candidateId}\0${row.requirementId}`)).size !== records.length) fail("SCHEMA_MISMATCH", "P12 source rights joins are ambiguous");
++  return records;
++}
++
++function beatWindow(beat, words, cursor) {
++  const tokens = String(beat.narration || "").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
++  if (!tokens.length) fail("MISSING_FIELD", `P12 beat ${beat.beatId} has no retained narration`);
++  const observed = words.map(row => String(row.text || "").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join("") || "");
++  const expected = tokens.map(value => value.replace(/[^\p{L}\p{N}]/gu, ""));
++  const matches = [];
++  for (let start = cursor; start <= observed.length - expected.length; start += 1) if (expected.every((word, index) => observed[start + index] === word)) matches.push(start);
++  if (matches.length !== 1) fail("MISSING_FIELD", `P12 beat ${beat.beatId} does not have a unique consecutive P02 word join`);
++  const start = matches[0], end = start + expected.length - 1;
++  return {start, end, startMs: words[start].startMs, endMs: words[end].endMs};
++}
++
++function runMediaCommand(binary, args, label) {
++  const result = spawnSync(binary, args, {shell: false, windowsHide: true, encoding: "utf8", timeout: 120000});
++  if (result.error || result.status !== 0) fail("RENDER_FAILURE", `${label}: ${String(result.stderr || result.error?.message || "media command failed").slice(-500)}`);
++}
++
++/** Write final package artifacts through explicitly qualified, evidence-producing adapters. */
++export async function writeP12DeliveryPackageArtifacts(input = {}) {
++  const produce = input.context?.services?.p12?.writeQualifiedDeliveryArtifacts;
++  if (typeof produce !== "function") fail("MISSING_FIELD", "qualified P12 metadata, standards, credits, thumbnail, and upload-master producers are unavailable");
++  const packageInput = input.input;
++  if (!packageInput?.metadataDraft || !packageInput?.thumbnailManifest || !packageInput?.patterns || !packageInput?.chapters || !Array.isArray(packageInput.clipUseRecords)) fail("MISSING_FIELD", "P12 deterministic metadata and credits inputs are incomplete");
++  const patterns = packageInput.patterns;
++  const thumbnails = (packageInput.thumbnailManifest.variants || []).map(row => {
++    const pattern = patterns.patterns?.find(value => value.id === row.patternId);
++    if (!pattern) fail("MISSING_FIELD", `P12 thumbnail ${row.variantId || row.patternId} has no measured pattern`);
++    return {...row, variantId: row.variantId || row.promptVariantId || row.patternId, patternAnatomy: pattern.thumbnailAnatomy, patternSourceVideoIds: row.sourceVideoIds};
++  });
++  const {binding:_binding,...patternDoc}=patterns;
++  const deterministicMetadata = buildYouTubeMetadata({episode: input.context.episode, finalSha256: input.assembly?.finalHash,
++    draft: {...packageInput.metadataDraft,packagingPatterns:patternDoc}, locale: packageInput.profile.locale || packageInput.profile.language, chapters: input.chapters,
++    thumbnailManifest: {thumbnails, packagingPatterns: packageInput.patterns.binding}, credits: "", sourceRecords: packageInput.clipUseRecords,
++    burnedInCaptions: packageInput.profile.captionPolicy?.burnedInCaptions === true, keyTermEmphasis: "technical-lower-third"});
++  const creditsDocuments = writeCreditsDocuments({root: input.context.root, episode: input.context.episode, records: packageInput.clipUseRecords});
++  const collect = input.context.services.p12.collectStandardsInputs;
++  if (typeof collect !== "function") fail("MISSING_FIELD", "P12 standards input collector is unavailable");
++  const raw = await collect({context: input.context, packageInput});
++  const standardsInputs = bindP12StandardsBeatIds(raw, packageInput.scriptPackage, packageInput.alignment, packageInput.chapterIndex);
++  standardsInputs.storyboard = {durationSec: packageInput.finalDurationSec, beats: standardsInputs.beatsDoc.beats};
++  if (input.watchthrough?.pass?.finalSha256 !== input.assembly?.finalHash || input.watchthrough?.review?.finalSha256 !== input.assembly?.finalHash) fail("MISSING_FIELD", "P12 standards audit requires the authenticated current-final beat watch-through");
++  standardsInputs.reviewPass = input.watchthrough.review;
++  standardsInputs.inputHashes = {...(standardsInputs.inputHashes || {}), final: input.assembly.finalHash,
++    ...Object.fromEntries((packageInput.manifestBindings || []).map(row => [row.path, row.sha256]))};
++  const standards = auditEpisodeStandards(standardsInputs);
++  if (standards.status !== "PASS" || standards.episode !== input.context?.episode || standards.inputHashes?.final !== input.assembly?.finalHash) fail("QA_BLOCK", `P12 channel standards rejected current/unbound semantic evidence: ${(standards.errors || []).join("; ")}`);
++  const standardsRelative = `videos/${input.context.episode}/standards_audit.json`;
++  atomicJson(input.context.root, standardsRelative, standards);
++  const standardsArtifact = {role:"standards",path:standardsRelative,sha256:sha256File(safeProjectFile(input.context.root,standardsRelative,"P12 standards audit"))};
++  const result = await produce({...input, deterministicMetadata, creditsDocuments, standardsArtifact});
++  if (!result || !Array.isArray(result.artifacts)) fail("SCHEMA_MISMATCH", "qualified P12 delivery artifact producer returned an invalid package");
++  for (const key of ["schemaVersion", "episode", "finalSha256", "language", "locale", "titleVariants", "description", "tags", "hashtags", "chapters", "packagingPatterns", "thumbnailVariants", "captionDelivery"]) {
++    if (JSON.stringify(result.youtubeMetadata?.[key]) !== JSON.stringify(deterministicMetadata[key])) fail("STALE_CHECKPOINT", `P12 metadata artifact does not preserve the deterministic ${key} derived from the qualified draft`);
++  }
++  const required = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
++  const roles = result.artifacts.map(row => row?.role);
++  if (roles.length !== required.length || new Set(roles).size !== roles.length || required.some(role => !roles.includes(role))) fail("MISSING_FIELD", "P12 package producer must return exactly the current seventeen delivery roles");
++  for (const [role, file] of [["creditsMarkdown", creditsDocuments.markdown], ["creditsDocx", creditsDocuments.docx]]) {
++    const artifact = result.artifacts.find(row => row.role === role), relative = path.relative(input.context.root, file).replaceAll("\\", "/");
++    if (artifact.path !== relative || artifact.sha256 !== sha256File(file)) fail("STALE_CHECKPOINT", `P12 ${role} does not bind the current checked source-credit document`);
++  }
++  const returnedStandards = result.artifacts.find(row => row.role === "standards"), standardsFile = safeProjectFile(input.context.root, returnedStandards.path, "standards audit artifact");
++  if (returnedStandards.path!==standardsArtifact.path || returnedStandards.sha256!==standardsArtifact.sha256 || !fs.existsSync(standardsFile) || sha256File(standardsFile) !== standardsArtifact.sha256 || JSON.stringify(JSON.parse(fs.readFileSync(standardsFile, "utf8"))) !== JSON.stringify(standards)) fail("STALE_CHECKPOINT", "P12 standards artifact is not the unchanged current audit result");
++  if (standardsArtifact.path!==result.artifacts.find(row=>row.role==="standards")?.path||standardsArtifact.sha256!==result.artifacts.find(row=>row.role==="standards")?.sha256||sha256File(safeProjectFile(input.context.root,standardsRelative,"P12 standards audit"))!==standardsArtifact.sha256) fail("STALE_CHECKPOINT", "P12 standards artifact changed after producer return");
++  const activeRun=input.context.runId,stageRun=input.context.stageRunId;
++  if(result.metadata?.status!=="PASS"||result.metadata?.episode!==input.context.episode||result.metadata?.pipelineRunId!==activeRun||result.metadata?.runId!==stageRun||result.metadata?.stageRunId!==stageRun||result.metadata?.finalSha256!==input.assembly?.finalHash) fail("STALE_CHECKPOINT", "P12 delivery result metadata is stale or not bound to the current stage and final");
++  return result;
++}
++
++function bindP12StandardsBeatIds(input, scriptPackage, alignment, chapterIndex) {
++  const beats = scriptPackage?.beats || [], authoringBeats = input?.beatsDoc?.beats || [], chapters = scriptPackage?.chapters || [], indexIds = new Set((chapterIndex?.chapters || []).map(row => row.chapterId));
++  const expectedIds = beats.map(row => row.beatId);
++  if (!expectedIds.length || expectedIds.some(id => !id) || new Set(expectedIds).size !== expectedIds.length || authoringBeats.length !== expectedIds.length) fail("MISSING_FIELD", "P12 standards beat projection has missing or ambiguous retained authoring records");
++  const chapterByBeat = new Map();
++  for (const chapter of chapters) for (const beatId of chapter.beatIds || []) {
++    if (chapterByBeat.has(beatId)) fail("SCHEMA_MISMATCH", `P12 standards beat ${beatId} maps to multiple retained chapters`);
++    chapterByBeat.set(beatId, chapter.chapterId);
++  }
++  const byId = new Map(authoringBeats.map(row => [row?.id || row?.beatId, row]));
++  if (byId.size !== authoringBeats.length || expectedIds.some(id => !byId.has(id)) || authoringBeats.some(row => !expectedIds.includes(row?.id || row?.beatId))) fail("MISSING_FIELD", "P12 standards contain an unbound semantic beat ID");
++  let cursor = 0;
++  const projection = beats.map(beat => {
++    const chapterId = chapterByBeat.get(beat.beatId), chapter = chapterIndex?.chapters?.find(row => row.chapterId === chapterId);
++    if (!chapterId || !indexIds.has(chapterId) || !chapter) fail("MISSING_FIELD", `P12 standards beat ${beat.beatId} has no unique P10 chapter join`);
++    const timing = beatWindow(beat, alignment?.words || [], cursor); cursor = timing.end + 1;
++    return {...byId.get(beat.beatId), id: beat.beatId, beatId: beat.beatId, narration: beat.narration, chapterId,
++      timelineStartSec: timing.startMs / 1000, durationSec: (timing.endMs - timing.startMs) / 1000};
++  });
++  return {...input, beatsDoc: {...input.beatsDoc, beats: projection}};
++}
++
++/** Require a fresh sample-level observer over the exact current assembled MP4. */
++export async function prepareP12FinalWatchthrough({context, assembly, scriptPackage, alignment, allocation, chapterIndex, reviewer} = {}) {
++  const finalPath = safeProjectFile(context.root, assembly?.finalPath, "P12 final watch-through source");
++  if (!fs.existsSync(finalPath)) fail("MISSING_FIELD", "P12 final watch-through source is missing");
++  const before = sha256File(finalPath);
++  if (before !== assembly.finalHash) fail("STALE_CHECKPOINT", "P12 final changed before watch-through sampling");
++  const callback = context.services?.p12?.runFinalWatchthroughReview;
++  if (typeof callback !== "function" || typeof reviewer !== "function") fail("MISSING_FIELD", "P12 qualified sample-level actual-media observer is unavailable");
++  const beats = scriptPackage?.beats || [], words = alignment?.words || [], chapterRows = chapterIndex?.chapters || [];
++  const beatIds = beats.map(row => row.beatId), chapterForBeat = new Map();
++  for (const chapter of scriptPackage?.chapters || []) for (const beatId of chapter.beatIds || []) { if (chapterForBeat.has(beatId)) fail("SCHEMA_MISMATCH", `P12 beat ${beatId} maps to multiple P01 chapters`); chapterForBeat.set(beatId, chapter.chapterId); }
++  if (!beatIds.length || beatIds.some(id => !id) || new Set(beatIds).size !== beatIds.length || !chapterRows.length || !words.length ||
++      beats.some(row => !chapterForBeat.has(row.beatId) || !chapterRows.some(chapter => chapter.chapterId === chapterForBeat.get(row.beatId)))) fail("MISSING_FIELD", "P12 watch-through semantic sheet does not bind exact P01, P02, and P10 identities");
++  const sourceHashes = {};
++  for (const [stageId, role] of [["P01", "script-package"], ["P02", "narration-alignment"], ["P08", "allocation"], ["P10", "chapter-input"]]) {
++    const binding = outputManifestHash(context, stageId, role); sourceHashes[binding.path] = binding.sha256;
++  }
++  const finalRelative = `videos/${context.episode}/${context.episode}_FINAL.mp4`, sampleRootRelative = `videos/${context.episode}/_final_watchthrough`,
++    sampleRoot = safeProjectFile(context.root, sampleRootRelative, "P12 sampled-media folder"), binaries = resolveHyperframesBinaries();
++  fs.mkdirSync(sampleRoot, {recursive: true});
++  const allocationByBeat = new Map((allocation?.beats || []).map(row => [row.beatId, row]));
++  const samples = [], frames = [], packets = [], reviewInputHashes = {}; let cursor = 0;
++  for (let index = 0; index < beats.length; index += 1) {
++    const beat = beats[index], joined = beatWindow(beat, words, cursor); cursor = joined.end + 1;
++    if (!Number.isInteger(joined.startMs) || !Number.isInteger(joined.endMs) || joined.endMs <= joined.startMs) fail("SCHEMA_MISMATCH", `P12 beat ${beat.beatId} has invalid P02 timing`);
++    const window = [joined.startMs / 1000, joined.endMs / 1000], span = window[1] - window[0], times = [...new Set([0.2, 0.5, 0.8].map(offset => Number((window[0] + span * offset).toFixed(3))))];
++    const sampleFrames = [], framePaths = times.map((_, frameIndex) => `${sampleRootRelative}/sample-${String(index + 1).padStart(4, "0")}-${frameIndex + 1}.jpg`);
++    const audioRelative = `${sampleRootRelative}/sample-${String(index + 1).padStart(4, "0")}.wav`, audioFile = safeProjectFile(context.root, audioRelative, "P12 sampled narration");
++    const injected = context.services?.p12?.extractFinalWatchthroughSamples;
++    if (typeof injected === "function") {
++      const supplied = await injected({context, beat, window, times, finalFile: finalPath, framePaths, audioPath: audioRelative});
++      if (supplied?.audioPath !== audioRelative || JSON.stringify(supplied?.framePaths || []) !== JSON.stringify(framePaths)) fail("SCHEMA_MISMATCH", `P12 sample adapter returned a different media census for ${beat.beatId}`);
++    }
++    for (let frameIndex = 0; frameIndex < times.length; frameIndex += 1) {
++      const relative = framePaths[frameIndex], output = safeProjectFile(context.root, relative, "P12 sampled frame");
++      if (typeof injected !== "function") runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", times[frameIndex].toFixed(3), "-i", finalPath, "-frames:v", "1", "-q:v", "2", output], "P12 final frame extraction");
++      if (!fs.existsSync(output) || !fs.statSync(output).size) fail("RENDER_FAILURE", `P12 frame extraction produced no bytes for ${beat.beatId}`);
++      const frame = {path: relative, sha256: sha256File(output), timestampSeconds: times[frameIndex]}; sampleFrames.push(frame); frames.push(frame);
++    }
++    if (typeof injected !== "function") {
++      runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", window[0].toFixed(3), "-i", finalPath, "-t", span.toFixed(3), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audioFile], "P12 narration sample extraction");
++    }
++    if (!fs.existsSync(audioFile) || !fs.lstatSync(audioFile).isFile() || !fs.statSync(audioFile).size) fail("RENDER_FAILURE", `P12 audio extraction produced no bytes for ${beat.beatId}`);
++    const audio = {path: audioRelative, sha256: sha256File(audioFile), mediaType: "audio/wav"};
++    const allocationRow = allocationByBeat.get(beat.beatId);
++    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window, intent: {visual_intent: allocationRow?.rationale || "", treatmentId: allocationRow?.treatmentId || "", sourceCandidateId: allocationRow?.candidateId || ""}, frames: sampleFrames, audio};
++    reviewInputHashes[beat.beatId] = digest(JSON.stringify({frames: sampleFrames.map(row => row.sha256), audio: audio.sha256}));
++    samples.push(semantic); packets.push({sampleId: beat.beatId, frames: sampleFrames.map(row => ({path: row.path, sha256: row.sha256, mediaType: "image/jpeg"})), audio});
++  }
++  const sheet = {schemaVersion: 1, episode: context.episode, generatedAt: new Date().toISOString(), producerRunId: context.stageRunId, final: finalRelative, finalSha256: before,
++    sourceHashes, samples};
++  const sheetRelative = finalWatchthroughSheetPath(context.episode); atomicJson(context.root, sheetRelative, sheet);
++  const observed = await callback({context, sheet, packets, exactMediaHashes: [...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)], reviewer});
++  if (sha256File(finalPath) !== before || observed?.finalSha256 !== before || observed?.reviewSheetSha256 !== sha256File(safeProjectFile(context.root, sheetRelative, "P12 watch-through sheet"))) fail("STALE_CHECKPOINT", "P12 final or watch-through sheet changed during observer review");
++  const review = observed.review, verdicts = review?.verdicts || [], sampleIds = samples.map(row => row.beat), verdictIds = verdicts.map(row => row.beat);
++  if (!review || review.reviewerRunId === context.stageRunId || review.reviewerRunId === sheet.producerRunId || verdicts.length !== samples.length ||
++      JSON.stringify([...verdictIds].sort()) !== JSON.stringify([...sampleIds].sort()) ||
++      JSON.stringify((observed.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort()) !== JSON.stringify([...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)].sort()) ||
++      verdicts.some(row => !["PASS", "FAIL"].includes(row.verdict) || typeof row.narrationVisualMatch !== "boolean" || typeof row.textOverflow !== "boolean" || String(row.note || "").trim().length < 40 || String(row.observedNarration || "").trim().length < 8 || !row.authoredBy?.model || row.reviewInputSha256 !== reviewInputHashes[row.beat] || !/^[a-f0-9]{64}$/i.test(String(row.reviewInputSha256 || ""))) ||
++      JSON.stringify(review.inputHashes || {}) !== JSON.stringify(reviewInputHashes)) fail("QA_BLOCK", "P12 actual-media watch-through review lacks complete authenticated sample observations");
++  review.finalSha256 = before; review.episode = context.episode; review.schemaVersion = 1; review.reviewSheetSha256 = observed.reviewSheetSha256; review.sourceHashes = sourceHashes; review.inputHashes = reviewInputHashes;
++  atomicJson(context.root, FINAL_WATCHTHROUGH_REVIEW, review);
++  const validation = validateFinalWatchthroughReview({episode: context.episode, sheet, review, reviewerRunId: review.reviewerRunId, expectedSheetSha256: observed.reviewSheetSha256, sourceHashes});
++  if (!validation.ok) fail("QA_BLOCK", `P12 final watch-through failed: ${validation.errors.join("; ")}`);
++  const reviewSha = sha256File(safeProjectFile(context.root, FINAL_WATCHTHROUGH_REVIEW, "P12 watch-through review"));
++  const pass = {schemaVersion: 1, episode: context.episode, status: "PASS", verifiedAt: new Date().toISOString(), final: finalRelative, runId: context.runId, pipelineRunId: context.runId,
++    stageRunId: context.stageRunId, finalSha256: before, producerRunId: validation.producerRunId, reviewerRunId: validation.reviewerRunId,
++    reviewSheet: {path: sheetRelative, sha256: observed.reviewSheetSha256}, review: {path: FINAL_WATCHTHROUGH_REVIEW, sha256: reviewSha}, sampleCount: validation.sampleCount, sourceHashes};
++  atomicJson(context.root, FINAL_WATCHTHROUGH_PASS, pass);
++  return {sheet, review, pass};
++}
+diff --git a/build/tools/lib/p12_delivery_writer.mjs b/build/tools/lib/p12_delivery_writer.mjs
+new file mode 100644
+index 0000000..a84b800
+--- /dev/null
++++ b/build/tools/lib/p12_delivery_writer.mjs
+@@ -0,0 +1,120 @@
++import fs from "node:fs";
++import path from "node:path";
++import crypto from "node:crypto";
++import {spawnSync} from "node:child_process";
++import {safeProjectFile, sha256File, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW} from "./final_watchthrough.mjs";
++import {DELIVERY_FILES, atomicJson, readJson} from "./delivery_integrity.mjs";
++import {writeDisputePacket} from "./clip_credits.mjs";
++import {validatePackagingPatterns, validatePatternBoundTitles} from "./youtube_packaging.mjs";
++import {loadChannelStandards} from "./channel_standards.mjs";
++import {readPArtifact} from "./p_stage_runtime.mjs";
++import {parsePModelJson} from "./p_model_json.mjs";
++import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
++import {renameWithRetry} from "./files.mjs";
++import {composeThumbnail} from "./thumbnail_compose.mjs";
++import {resolveThumbnailLook} from "../package_thumbnails.mjs";
++import {generateCodexImage} from "../generate_image_codex.mjs";
++
++const digest=value=>crypto.createHash("sha256").update(value).digest("hex");
++const fail=(code,message,extra={})=>{throw Object.assign(new Error(message),{code,errorClass:code,...extra});};
++const jsonFile=(root,relative)=>JSON.parse(fs.readFileSync(safeProjectFile(root,relative,"P12 input"),"utf8"));
++const writeText=(root,relative,value)=>{const file=safeProjectFile(root,relative,"P12 output");fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,value,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});};
++const bind=(root,role,relative)=>({role,path:relative,sha256:sha256File(safeProjectFile(root,relative,`P12 ${role}`))});
++const patternRows=doc=>{const {binding:_binding,...plain}=doc||{};return plain;};
++
++export function selectP12ThumbnailPatterns(patternsDoc){
++  const concepts=["object-hero","contrast-versus","text-led-curiosity"],patterns=patternsDoc?.patterns||[];
++  return concepts.map(composition=>{const rows=patterns.filter(row=>row.thumbnailAnatomy?.composition===composition).sort((a,b)=>Math.max(...b.sourceVideos.map(s=>Number(s.outlierScore)||0))-Math.max(...a.sourceVideos.map(s=>Number(s.outlierScore)||0))||a.id.localeCompare(b.id));if(!rows.length)fail("MISSING_FIELD",`measured research lacks a ${composition} outlier thumbnail pattern`);return rows[0];});
++}
++
++export async function draftP12YouTubeMetadata({context,routeClients,patterns,patternBinding,scriptPackage,renderedChapters,locale}={}){
++  const {root,episode,runId}=context||{};if(!root||!episode||!runId)fail("MISSING_FIELD","P12 metadata draft requires current context");
++  const binding=patternBinding||patterns?.binding;if(!binding?.path||!binding?.sha256||!binding?.nicheId)fail("MISSING_FIELD","P12 measured packaging pattern binding is missing");
++  const chapters=(renderedChapters||[]).map(({id,title,durationSec})=>({id,title,durationSec}));
++  const inputHash=digest(JSON.stringify({patterns:binding.sha256,script:digest(scriptPackage?.scriptText||""),chapters,locale}));
++  const cacheRelative=`build/runtime/pipeline/${episode}/runs/${runId}/delivery/metadata_draft.json`,cacheFile=safeProjectFile(root,cacheRelative,"P12 metadata draft cache");
++  if(fs.existsSync(cacheFile)){try{const cached=JSON.parse(fs.readFileSync(cacheFile,"utf8"));if(cached.schemaVersion==="P12MetadataDraftV1"&&cached.episodeId===episode&&cached.runId===runId&&cached.inputHash===inputHash&&cached.routeEvidence?.taskName==="youtube-metadata-draft")return cached;}catch{}}
++  const patternsDoc=patternRows(patterns),{patterns:rows,keywordSet}=validatePackagingPatterns(patternsDoc,{nicheId:binding.nicheId});
++  const systemText="You draft YouTube packaging that copies proven competitor patterns from measured research. Use only the supplied measured title formulas, source video IDs, and measured keywords. Do not invent facts, numbers, names, sources, or claims beyond the supplied script. Return strict JSON with titleVariants (at least five objects {text, patternId, formulaId, sourceVideoIds}), description (at least forty characters, using at least one measured keyword), tags (measured keywords only), hashtags (measured keywords only, as #words), thumbnailCopy (an object with keys object-hero, contrast-versus and text-led-curiosity, each two to four words drawn from the script or a title variant, no more words than that concept's measured textWordCountMax), and locale.";
++  const userText=JSON.stringify({episodeId:episode,scriptText:scriptPackage?.scriptText,chapters:chapters.map(({id,title})=>({id,title})),patterns:rows.map(row=>({id:row.id,titleFormula:row.titleFormula,sourceVideoIds:row.sourceVideos.map(source=>source.videoId)})),measuredKeywords:[...keywordSet],locale});
++  let response;try{response=await routeClients?.opusClient?.complete({task:"youtube-metadata-draft",systemText,userText,jsonMode:true,requestedOutputTokens:2000,reasoningEffort:"high"});}catch(error){fail("AUTH_UNAVAILABLE",`P12 youtube-metadata-draft route is unavailable: ${error.message}`,{action:"DEFER"});}
++  if(response?.transportStatus!=="complete")fail("AUTH_UNAVAILABLE","P12 youtube-metadata-draft route is unavailable",{action:"DEFER"});
++  if(response.provider!=="claude-local"||response.model!=="claude-opus-5-5"||!response.requestId||!response.sessionId)fail("QA_BLOCK","P12 metadata draft must come from the Opus youtube-metadata-draft route");
++  let value;try{value=parsePModelJson(response,{root,taskName:"youtube-metadata-draft"}).value;}catch(error){fail("QA_BLOCK",`P12 metadata draft is invalid JSON: ${error.message}`);}
++  let titleVariants;try{titleVariants=validatePatternBoundTitles(value.titleVariants,patternsDoc);}catch(error){fail("QA_BLOCK",error.message);}
++  const copy=value.thumbnailCopy,concepts=selectP12ThumbnailPatterns(patternsDoc);if(!copy||Object.keys(copy).sort().join(",")!==["contrast-versus","object-hero","text-led-curiosity"].sort().join(","))fail("QA_BLOCK","P12 metadata draft thumbnail copy concepts are incomplete");
++  for(let i=0;i<concepts.length;i++){const concept=concepts[i].thumbnailAnatomy.composition,words=String(copy[concept]||"").trim().split(/\s+/u).filter(Boolean);if(words.length<2||words.length>4||words.length>Number(concepts[i].thumbnailAnatomy.textWordCountMax)||words.some(word=>!new RegExp(`(^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}([^\\p{L}\\p{N}]|$)`,"iu").test(`${scriptPackage.scriptText} ${titleVariants.map(row=>row.text).join(" ")}`)))fail("QA_BLOCK",`P12 thumbnail copy is not script-bound for ${concept}`);}
++  const description=String(value.description||"").trim(),tags=Array.isArray(value.tags)?value.tags:[],hashtags=Array.isArray(value.hashtags)?value.hashtags:[];
++  if(description.length<40||![...keywordSet].some(word=>description.toLowerCase().includes(word.toLowerCase()))||tags.some(tag=>!keywordSet.has(String(tag).toLowerCase()))||hashtags.some(tag=>!keywordSet.has(String(tag).replace(/^#/u,"").toLowerCase())))fail("QA_BLOCK","P12 metadata draft contains unsupported measured keywords or an inadequate description");
++  const result={schemaVersion:"P12MetadataDraftV1",episodeId:episode,runId,inputHash,titleVariants,description,tags,hashtags,thumbnailCopy:copy,locale:value.locale||locale,routeEvidence:{taskName:"youtube-metadata-draft",provider:response.provider,model:response.model,requestId:response.requestId,responseId:response.responseId||null,sessionId:response.sessionId}};
++  atomicJson(root,cacheRelative,result);return result;
++}
++
++export async function collectP12StandardsInputs({context,packageInput}={}){
++  const {root,episode}=context||{},profile=jsonFile(root,"build/intelligence/channel_profile.json"),standards=loadChannelStandards(root,profile,{required:true});
++  const p00=readPArtifact({context,stageId:"P00",role:"input-set",schema:"PipelineInputSetV1"});
++  const retained={};for(const name of ["narration.txt","beats.json","sources.json"]){const relative=`scripts/${episode}/${name}`,file=safeProjectFile(root,relative,"P12 retained authoring record");if(!fs.existsSync(file)||!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink())fail("MISSING_FIELD",`P12 retained authoring record is missing: ${relative}`);const row=(p00.files||[]).filter(item=>item.path===relative);if(row.length!==1||row[0].sha256!==`sha256:${sha256File(file)}`)fail("STALE_CHECKPOINT",`P12 retained authoring record is not bound by P00: ${relative}`);retained[name]=fs.readFileSync(file,"utf8");}
++  return {root,episode,standards,scriptText:packageInput.scriptText,narrationText:retained["narration.txt"],beatsDoc:JSON.parse(retained["beats.json"]),sourcesDoc:JSON.parse(retained["sources.json"]),title:packageInput.metadataDraft.titleVariants[0].text,plan:{durationSec:packageInput.finalDurationSec},storyboard:{durationSec:packageInput.finalDurationSec,beats:[]},inputHashes:{...Object.fromEntries(Object.keys(retained).map(name=>[`scripts/${episode}/${name}`,sha256File(safeProjectFile(root,`scripts/${episode}/${name}`))])),[standards.__file]:standards.__sha256}};
++}
++
++export async function produceP12Thumbnails({context,patterns,patternBinding,metadataDraft,selectedAssets,allocation}={}){
++  const {root,episode,runId,stageRunId}=context,patternsDoc=patternRows(patterns),chosen=selectP12ThumbnailPatterns(patternsDoc),concepts=["object-hero","contrast-versus","text-led-curiosity"];
++  const selected=new Map((selectedAssets?.assets||[]).slice().sort((a,b)=>{const order=new Map((allocation?.beats||[]).map((row,i)=>[row.candidateId,i]));return (order.get(a.candidateId)??1e9)-(order.get(b.candidateId)??1e9);}).filter(row=>/\.(?:jpe?g|png|webp)$/i.test(row.path||"")).map(row=>[row.candidateId,row]));let reference=null;
++  for(const row of selected.values()){try{const file=safeProjectFile(root,row.path,"P12 thumbnail reference");if(fs.existsSync(file)&&sha256File(file)===row.sourceHash){reference={path:row.path,sha256:row.sourceHash};break;}}catch{}}
++  const refFile=reference?safeProjectFile(root,reference.path):null,inputHash=digest(JSON.stringify({patterns:patternBinding.sha256,copy:metadataDraft.thumbnailCopy,reference:reference?.sha256||null}));
++  const outputRelative=`videos/${episode}/thumbnails/p12_thumbnails.json`,outputFile=safeProjectFile(root,outputRelative,"P12 thumbnail manifest");
++  if(fs.existsSync(outputFile)){try{const old=JSON.parse(fs.readFileSync(outputFile,"utf8"));if(old.inputHash===inputHash&&old.runId===runId&&old.variants?.every(row=>sha256File(safeProjectFile(root,row.path))===row.sha256&&sha256File(safeProjectFile(root,row.source))===row.generation.backgroundSha256))return old;}catch{}}
++  const directory=`build/runtime/pipeline/${episode}/runs/${runId}/delivery/thumbnails`,variants=[];
++  const look=resolveThumbnailLook({root,packageData:{}}).look;
++  for(let i=0;i<3;i++){
++    const concept=concepts[i],pattern=chosen[i],anatomy=pattern.thumbnailAnatomy,packet={schemaVersion:1,episode,beatId:`thumbnail-${concept}`,generationRoute:"codex-in-house",purpose:"youtube-thumbnail-background",concept,patternId:pattern.id,sourceVideoIds:pattern.sourceVideos.map(s=>s.videoId),patternAnatomy:anatomy,referenceImage:reference,constraints:["no rendered text, letters, logos or watermarks; text is composited later","16:9 landscape","depict only subjects present in the episode script and reference"],prompt:`Documentary YouTube thumbnail background for ${episode}. Composition ${concept}: ${JSON.stringify(anatomy)}. Subject: ${metadataDraft.titleVariants[0].text}.`};
++    const packetRelative=`${directory}/${concept}.packet.json`,backgroundRelative=`${directory}/${concept}.background.png`;atomicJson(root,packetRelative,packet);
++    const result=await (context.services?.p12?.generateThumbnailImage||generateCodexImage)({root,packetFile:safeProjectFile(root,packetRelative),outputFile:safeProjectFile(root,backgroundRelative)});
++    if(result?.ok!==true)fail("AUTH_UNAVAILABLE",`P12 thumbnail generation deferred: ${result?.reason||"generation unavailable"}`,{action:"DEFER",nextEligibleAt:result?.nextEligibleAt||null});
++    if(result.provider!=="codex-subscription"||result.model!=="gpt-image-2"||!result.threadId||result.sha256!==sha256File(safeProjectFile(root,backgroundRelative)))fail("QA_BLOCK","P12 generated thumbnail lacks registered route evidence");
++    const relative=`videos/${episode}/thumbnails/${episode.toLowerCase()}-thumbnail-${i+1}.jpg`,composed=await composeThumbnail({root,background:backgroundRelative,text:metadataDraft.thumbnailCopy[concept],output:relative,look,variant:i});
++    const row={variantId:["A-object-hero","B-contrast-versus","C-text-led-curiosity"][i],concept,path:relative,sha256:sha256File(safeProjectFile(root,relative)),width:composed.width,height:composed.height,format:"jpeg",legibleAt168x94:composed.legibleAt168x94,patternId:pattern.id,sourceVideoIds:pattern.sourceVideos.map(s=>s.videoId),patternAnatomy:anatomy,outlierScore:Math.max(...pattern.sourceVideos.map(s=>Number(s.outlierScore)||0)),layout:composed.layout,text:composed.text,keyWordContrast:composed.keyWordContrast,textWidthRatio:composed.textWidthRatio,subjectTextOverlap:composed.subjectTextOverlap,textGraphicOverlap:composed.textGraphicOverlap,source:backgroundRelative,generation:{provider:result.provider,model:result.model,threadId:result.threadId,controller:result.controller||null,packet:{path:packetRelative,sha256:sha256File(safeProjectFile(root,packetRelative))},backgroundSha256:sha256File(safeProjectFile(root,backgroundRelative))}};
++    if(row.width!==1280||row.height!==720||row.format!=="jpeg"||row.legibleAt168x94!==true)fail("QA_BLOCK","P12 thumbnail composition failed its size or legibility check");variants.push(row);
++  }
++  const observedMediaHashes=variants.map(row=>row.sha256),checks=variants.map(row=>({variantId:row.variantId,width:row.width,height:row.height,format:row.format,legibleAt168x94:row.legibleAt168x94,keyWordContrast:row.keyWordContrast,textWidthRatio:row.textWidthRatio,subjectTextOverlap:row.subjectTextOverlap,textGraphicOverlap:row.textGraphicOverlap,pass:row.width===1280&&row.height===720&&row.format==="jpeg"&&row.legibleAt168x94===true&&row.keyWordContrast>=4.5&&row.textWidthRatio>=.4&&row.textWidthRatio<=.55&&!row.subjectTextOverlap&&!row.textGraphicOverlap}));
++  if(checks.some(row=>!row.pass)||new Set(variants.map(row=>row.sha256)).size!==3||new Set(variants.map(row=>row.generation.backgroundSha256)).size!==3)fail("QA_BLOCK","P12 generated thumbnail composition QA failed");
++  const review={kind:"p12-thumbnail-composition-qa-v1",verdict:"PASS",checkedAt:new Date().toISOString(),observedMediaHashes,checks};const manifest={schemaVersion:"P12GeneratedThumbnailsV1",episode,runId,stageRunId,inputHash,patternBinding,variants,selectedVariantId:"A-object-hero",review};atomicJson(root,outputRelative,manifest);return manifest;
++}
++
++export function buildP12ThumbnailPackage({episode,runId,stageRunId,finalSha256,thumbnailManifest,patternBinding}={}){
++  const variants=thumbnailManifest.variants.map(row=>({variantId:row.variantId,concept:row.concept,path:row.path,sha256:row.sha256,width:row.width,height:row.height,format:row.format,legibleAt168x94:row.legibleAt168x94,patternId:row.patternId,sourceVideoIds:row.sourceVideoIds,patternAnatomy:row.patternAnatomy,patternRef:patternBinding,layout:row.layout,text:row.text,keyWordContrast:row.keyWordContrast,textWidthRatio:row.textWidthRatio,subjectTextOverlap:row.subjectTextOverlap,textGraphicOverlap:row.textGraphicOverlap,source:row.source,heroBeatId:null,generation:row.generation}));
++  const generatedBackgrounds=variants.map(row=>({file:row.source,sha256:row.generation.backgroundSha256,provider:"codex-subscription",model:"gpt-image-2",threadId:row.generation.threadId,packet:row.generation.packet,reviewAttestation:thumbnailManifest.review}));
++  return {schemaVersion:3,episode,runId,producerRunId:stageRunId,finalSha256,packagingPatterns:patternBinding,episodeHeroFrames:[],generatedBackgrounds,generatedBackground:generatedBackgrounds[0],selectedVariantId:thumbnailManifest.selectedVariantId,thumbnailTest:"YouTube Test & compare",review:thumbnailManifest.review,thumbnails:variants};
++}
++
++export async function writeQualifiedP12DeliveryArtifacts(input={}){
++  const {context,assembly,input:pkg,caption,chapters,endScreen,rightsPacket,rightsMarkdown,deterministicMetadata,creditsDocuments,standardsArtifact}=input,{root,episode,runId,stageRunId}=context;
++  const finalRelative=`videos/${episode}/${episode}_FINAL.mp4`,finalFile=safeProjectFile(root,finalRelative,"P12 final video");if(!fs.existsSync(finalFile)||sha256File(finalFile)!==assembly.finalHash)fail("STALE_CHECKPOINT","P12 final bytes differ from assembly identity");
++  const captionRelSrt=`videos/${episode}/${episode}.srt`,captionRelVtt=`videos/${episode}/${episode}.vtt`;writeText(root,captionRelSrt,caption.srt);writeText(root,captionRelVtt,caption.vtt);
++  const chapterDoc={...chapters,episode,episodeId:episode,runId,finalSha256:assembly.finalHash};atomicJson(root,`videos/${episode}/chapters.json`,chapterDoc);atomicJson(root,`videos/${episode}/end_screen.json`,endScreen);atomicJson(root,`videos/${episode}/cards.json`,{schemaVersion:1,episode,finalSha256:assembly.finalHash,...endScreen.cardsPlan});atomicJson(root,`videos/${episode}/youtube_metadata.json`,deterministicMetadata);
++  writeDisputePacket({root,episode,records:pkg.clipUseRecords});atomicJson(root,`videos/${episode}/rights/rights_packet.json`,rightsPacket);writeText(root,`videos/${episode}/rights/rights_packet.md`,rightsMarkdown);
++  writeText(root,`videos/${episode}/delivery/pinned_comment_draft.md`,deterministicMetadata.sourceCredits.pinnedCommentDraft||"No source credits overflow the YouTube description limit.\n");
++  const patternBinding={path:pkg.patterns.binding.path,sha256:pkg.patterns.binding.sha256,nicheId:pkg.profile.niche_id};const thumbnailPackage=buildP12ThumbnailPackage({episode,runId,stageRunId,finalSha256:assembly.finalHash,thumbnailManifest:pkg.thumbnailManifest,patternBinding});atomicJson(root,`videos/${episode}/thumbnails/package.json`,thumbnailPackage);
++  const lines=chapters.chapters.map(row=>`${row.timestamp} ${row.title}`),captionState=deterministicMetadata.captionDelivery.burnedInCaptions?"ON by channel profile":"OFF by default";
++  const youtube=[
++    "# "+episode+" — YouTube packaging","","## Title variants (Test & Compare)",
++    ...deterministicMetadata.titleVariants.map((row,i)=>(i+1)+". "+row.text+" — formula "+row.formulaId+" ("+row.patternId+"; sources "+row.sourceVideoIds.join(", ")+")"),
++    "","## Description (paste into YouTube)",deterministicMetadata.description,"","## Hashtags",deterministicMetadata.hashtags.join(" "),
++    "","## Tags",deterministicMetadata.tags.join(", "),"","## Chapters",...lines,"","## End screen",
++    "Reserved window: "+endScreen.window.startSec.toFixed(3)+"–"+endScreen.window.endSec.toFixed(3)+" seconds (last twenty seconds).",
++    "Visual safe-zone review is required; bind the destination elements in YouTube Studio.","","## Cards",
++    endScreen.cardsPlan.recommended.length ? endScreen.cardsPlan.recommended.map(row=>"- "+row.atSec.toFixed(3)+"s after “"+row.anchorChapter+"”: bind a related video or playlist destination.").join("\n") : "No chapter anchor qualifies; add destinations only after an editor selects a relevant target.",
++    "","## Caption delivery","SRT and VTT sidecars are attached. Burned-in full captions: "+captionState+".",
++    "On-screen key-term emphasis uses "+deterministicMetadata.captionDelivery.keyTermEmphasis+".",
++    "","## Rights packet","Status: "+rightsPacket.status+"; publishability from recorded rights: "+(rightsPacket.publishable?"yes":"human review required")+".",
++    "See videos/"+episode+"/rights/rights_packet.md and its hash-bound JSON ledger.","","## Sources & credits",
++    ...pkg.clipUseRecords.map(row=>"- "+row.used.startSec.toFixed(3)+" "+row.source.owner+" — "+row.source.url),""
++  ].join("\n");
++  writeText(root,"videos/"+episode+"/YOUTUBE.md",youtube);
++  const media=readJson(root,DELIVERY_FILES.media),uploadRelative=`videos/${episode}/${episode}_UPLOAD_1440P.mp4`,uploadFile=safeProjectFile(root,uploadRelative,"P12 upload master");if(media.finalSha256!==assembly.finalHash||media.uploadMaster?.path!==uploadRelative||!fs.existsSync(uploadFile)||sha256File(uploadFile)!==media.uploadMaster.sha256)fail("MISSING_FIELD","P12 current upload master is unavailable or stale");
++  if(!pkg.alignmentArtifact?.path||!pkg.alignmentArtifact?.sha256)fail("MISSING_FIELD","P12 narration alignment artifact binding is missing");
++  const pass={schemaVersion:2,episode,finalSha256:assembly.finalHash,transcript:pkg.alignmentArtifact.path,transcriptSha256:pkg.alignmentArtifact.sha256,youtubeSha256:sha256File(safeProjectFile(root,`videos/${episode}/YOUTUBE.md`)),srtSha256:sha256File(safeProjectFile(root,captionRelSrt)),vttSha256:sha256File(safeProjectFile(root,captionRelVtt)),packaging:{schemaVersion:1,packagingPatterns:patternBinding,captions:{srt:bind(root,"captionsSrt",captionRelSrt),vtt:bind(root,"captionsVtt",captionRelVtt),accuracy:caption.accuracy,cueCount:caption.cueCount,averageCps:caption.averageCps,burnedIn:deterministicMetadata.captionDelivery.burnedInCaptions},chapters:bind(root,"chapters",`videos/${episode}/chapters.json`),endScreen:bind(root,"endScreen",`videos/${episode}/end_screen.json`),cards:bind(root,"cards",`videos/${episode}/cards.json`),youtubeMetadata:bind(root,"youtubeMetadata",`videos/${episode}/youtube_metadata.json`),thumbnailPackage:bind(root,"thumbnails",`videos/${episode}/thumbnails/package.json`),creditsDocuments:{markdown:bind(root,"creditsMarkdown",`videos/${episode}/delivery/credits.md`),docx:bind(root,"creditsDocx",`videos/${episode}/delivery/credits.docx`),pinnedCommentDraft:bind(root,"pinnedCommentDraft",`videos/${episode}/delivery/pinned_comment_draft.md`),clipCount:pkg.clipUseRecords.length,inDescription:deterministicMetadata.sourceCredits.includedCount,inPinnedComment:deterministicMetadata.sourceCredits.overflowCount},rightsPacket:{json:bind(root,"rightsJson",`videos/${episode}/rights/rights_packet.json`),markdown:bind(root,"rightsMarkdown",`videos/${episode}/rights/rights_packet.md`),assetCount:rightsPacket.assets.length,status:rightsPacket.status,publishable:rightsPacket.publishable}},createdAt:new Date().toISOString(),runId:stageRunId,stageRunId,pipelineRunId:runId,status:"PASS"};atomicJson(root,DELIVERY_FILES.metadata,pass);
++  atomicJson(root,FINAL_WATCHTHROUGH_PASS,input.watchthrough.pass);atomicJson(root,FINAL_WATCHTHROUGH_REVIEW,input.watchthrough.review);
++  const rows=[bind(root,"metadata",DELIVERY_FILES.metadata),bind(root,"chapters",`videos/${episode}/chapters.json`),bind(root,"thumbnails",`videos/${episode}/thumbnails/package.json`),standardsArtifact,bind(root,"captionsSrt",captionRelSrt),bind(root,"captionsVtt",captionRelVtt),bind(root,"endScreen",`videos/${episode}/end_screen.json`),bind(root,"cards",`videos/${episode}/cards.json`),bind(root,"youtubeMetadata",`videos/${episode}/youtube_metadata.json`),bind(root,"rightsJson",`videos/${episode}/rights/rights_packet.json`),bind(root,"rightsMarkdown",`videos/${episode}/rights/rights_packet.md`),bind(root,"creditsMarkdown",`videos/${episode}/delivery/credits.md`),bind(root,"creditsDocx",`videos/${episode}/delivery/credits.docx`),bind(root,"pinnedCommentDraft",`videos/${episode}/delivery/pinned_comment_draft.md`),bind(root,"finalWatchthrough",FINAL_WATCHTHROUGH_PASS),bind(root,"finalWatchthroughReview",FINAL_WATCHTHROUGH_REVIEW),bind(root,"uploadMaster",uploadRelative)];
++  return {artifacts:rows,metadata:pass,youtubeMetadata:deterministicMetadata};
++}
+diff --git a/build/tools/lib/p_chapter_audit.mjs b/build/tools/lib/p_chapter_audit.mjs
+index e5ef1e0..ba50085 100644
+--- a/build/tools/lib/p_chapter_audit.mjs
++++ b/build/tools/lib/p_chapter_audit.mjs
+@@ -31,7 +31,7 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
+   return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")&&findings.length===0}],findings};
+ }
+ 
+-export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,probe=null,spawn=spawnSync,ffprobePath=null}={}){
++export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,expectedDurationMs=chapterInput?.presentationEndMs-chapterInput?.presentationStartMs,probe=null,spawn=spawnSync,ffprobePath=null}={}){
+   const file=path.resolve(root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`);
+   if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail("QA_BLOCK","rendered chapter output is missing");
+   if(!audioReceipt||!HASH.test(audioReceipt.outputHash||"")||sha256File(path.resolve(root,audioReceipt.path))!==audioReceipt.outputHash)fail("STALE_CHECKPOINT","chapter audio mix receipt is stale");
+@@ -39,7 +39,7 @@ export function auditPChapterOutput({root,context,renderGraph,chapterInput,compo
+   if(!probe){const result=spawn(ffprobePath||binaries.ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
+   const v=(probe.streams||[]).find(row=>row.codec_type==="video"),a=(probe.streams||[]).find(row=>row.codec_type==="audio"),durationMs=Math.round(Number(probe.format?.duration)*1000),profile=context.deliveryProfile?.profile;
+   const checks={
+-    duration:Number.isFinite(durationMs)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
++    duration:Number.isFinite(durationMs)&&Number.isInteger(expectedDurationMs)&&Math.abs(durationMs-expectedDurationMs)<=Math.max(1000/Number(profile.video.frameRate),40)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
+     fps:Number(String(v?.r_frame_rate||"").split("/")[0])/Number(String(v?.r_frame_rate||"").split("/")[1]||1)===Number(profile.video.frameRate),
+     codec:v?.codec_name===profile.video.codec&&a?.codec_name===profile.audio.codec,
+     canvas:Number(v?.width)===profile.video.width&&Number(v?.height)===profile.video.height,
+diff --git a/build/tools/lib/p_delivery_adapters.mjs b/build/tools/lib/p_delivery_adapters.mjs
+index c2aeb35..4eaa571 100644
+--- a/build/tools/lib/p_delivery_adapters.mjs
++++ b/build/tools/lib/p_delivery_adapters.mjs
+@@ -16,11 +16,15 @@ import {loadDeliveryProfile} from "./delivery_profiles.mjs";
+ import {renameWithRetry} from "./files.mjs";
+ import {validateRenderGraph} from "./render_graph.mjs";
+ import {inspectProfileProbe} from "./delivery_profiles.mjs";
+-import {finalWatchthroughSheetPath} from "./final_watchthrough.mjs";
++import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.mjs";
+ import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
+ import {validateLunaReceipt} from "./p_luna_routes.mjs";
+ import {validatePActualMediaReviewRecord} from "./p_actual_media_review.mjs";
++import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
++import {readPArtifact} from "./p_stage_runtime.mjs";
++import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
++import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
+ 
+ const hashPattern = /^[a-f0-9]{64}$/i;
+ const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
+@@ -122,9 +126,11 @@ export async function adaptS28DeliveryVerification({context, verify = verifyDeli
+ export async function produceP12(context, services = context?.services?.p12) {
+   if (!context || context.stageId !== "P12") throw new TypeError("P12 producer requires current P12 stage context");
+   const root = context.root, episode = context.episode;
+-  const chapterManifest = services?.chapterManifest || readJson(root, `videos/${episode}/chapters/render_manifest.json`);
+-  const graph = services?.renderGraph || readJson(root, "build/render_graph.json");
++  const chapterManifest = services?.chapterManifest || readPArtifact({context, stageId: "P11", role: "chapter-render-manifest", schema: "ChapterRenderManifestV1"});
++  const graph = services?.renderGraph || readPArtifact({context, stageId: "P10", role: "graph", schema: "RenderGraphV2"});
+   if (chapterManifest?.episodeId !== episode || chapterManifest?.runId !== context.runId || chapterManifest?.renderGraphHash !== graph?.graphHash || !Array.isArray(chapterManifest?.chapters) || !chapterManifest.chapters.length) throw new Error("P12 requires the current P11 chapter manifest and locked render graph");
++  assertSchema(chapterManifest, "ChapterRenderManifestV1");
++  if (JSON.stringify(chapterManifest) !== JSON.stringify(readJson(root, `videos/${episode}/chapters/render_manifest.json`))) throw Object.assign(new Error("P12 P11 manifest artifact differs from the current chapter compatibility file"), {code: "STALE_CHECKPOINT"});
+   const chapterAudit = await requireService(context, "auditChapters", services)({context, chapterManifest, graph});
+   assertSchema(chapterAudit, "PChapterAuditV1");
+   if (chapterAudit.episodeId !== episode || chapterAudit.runId !== context.runId || chapterAudit.renderGraphHash !== graph.graphHash || chapterAudit.chapterManifestHash !== fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)) ||
+@@ -145,8 +151,17 @@ export async function produceP12(context, services = context?.services?.p12) {
+   if (!fs.existsSync(assemblyCheckpointFile)) fs.writeFileSync(assemblyCheckpointFile, checkpointBytes, {flag: "wx"});
+   const finalItems = await reviewMedia({context, scope: "P12_FINAL", chapterManifest, graph, finalPath: concatResult.finalPath});
+   const finalReview = await adaptS27IndependentQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
++  const supplier = services || context.services?.p12;
++  const watchthroughInputs = services?.watchthroughInputs || {
++    scriptPackage: readPArtifact({context, stageId: "P01", role: "script-package", schema: "ScriptPackageV2"}),
++    alignment: readPArtifact({context, stageId: "P02", role: "narration-alignment", schema: "NarrationAlignmentV1"}),
++    allocation: readPArtifact({context, stageId: "P08", role: "allocation", schema: "StoryboardAllocationV1"}),
++    chapterIndex: readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"}),
++  };
++  const watchthrough = await requireService(context, "prepareP12FinalWatchthrough", supplier)({context, assembly: assemblyCheckpoint, ...watchthroughInputs,
++    reviewer: requireService(context, "review", supplier)});
+   const audioEvidence = await requireService(context, "auditFinalMedia", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview});
+-  await requireService(context, "packageDelivery", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview, chapterReview, chapterAudit, audioEvidence});
++  await requireService(context, "packageDelivery", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview, chapterReview, chapterAudit, audioEvidence, watchthrough});
+   const routeInput = {...assemblyCheckpoint, schemaVersion: "PAssemblyIdentityV1", stage: "P12", summaryHash: "0".repeat(64), classification: "fresh-final-pass"};
+   const preparedRoute = adaptS26RunRoute({context, assembly: routeInput, root, publish: false});
+   const creative = await requireService(context, "creativeAcceptance", services)({context, assembly: preparedRoute.identity, independentReview: finalReview});
+@@ -299,7 +314,8 @@ export function deliveryVerificationBinding(root, episode) { return binding(root
+ 
+ function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
+   const mediaExtensions=new Set([".aac",".aif",".aiff",".avif",".bmp",".flac",".gif",".jpeg",".jpg",".m4a",".m4v",".mkv",".mov",".mp3",".mp4",".oga",".ogg",".opus",".png",".tif",".tiff",".wav",".webm",".webp"]);
+-  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeFile(base,workRelative),paths=new Set(chapterPaths);
++  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeProjectFile(base,workRelative,"P13 run media root"),chapterRoot=safeProjectFile(base,`videos/${episode}/chapters`,`P13 chapter media root`),paths=new Set(chapterPaths);
++  const runRelative=`build/runtime/pipeline/${episode}/runs/${runId}`,runRoot=safeProjectFile(base,runRelative,"P13 stage media root");
+   const priorRelative=`build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`,priorFile=safeFile(base,priorRelative);
+   if(fs.existsSync(priorFile)){
+     const prior=readJson(base,priorRelative);
+@@ -319,6 +335,8 @@ function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
+     }
+   };
+   visit(workRoot);
++  visit(runRoot);
++  visit(chapterRoot);
+   return [...paths].sort();
+ }
+ 
+@@ -342,8 +360,11 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
+     throw Object.assign(new Error(`P12 chapter graph/manifest validation failed: ${graphCheck.errors.join("; ")}`), {code: "QA_BLOCK"});
+   }
+   const profileEntry = loadDeliveryProfile(root), profile = {...profileEntry.profile, id: profileEntry.id, sha256: profileEntry.sha256};
+-  const chapterInput = readJson(root, `videos/${episode}/chapters/manifest.json`);
+-  const chapterInputById = new Map((chapterInput?.chapters || []).map(row => [row.id, row]));
++  const chapterInputIndex = readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"});
++  const chapterChildren = readPChapterInputs({root, index: chapterInputIndex, context});
++  const indexCheck = validatePChapterInputIndex(chapterInputIndex, {children: chapterChildren, context});
++  if (!indexCheck.ok) throw Object.assign(new Error(`P12 chapter input index is stale: ${indexCheck.errors.join("; ")}`), {code: "STALE_CHECKPOINT"});
++  const chapterInputById = new Map(chapterChildren.map(row => [row.chapterId, row]));
+   const probe = file => JSON.parse(command(ffprobePath(), ["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file], `ffprobe ${path.basename(file)}`).stdout);
+   const expectedIds = chapterManifest.chapters.map(row => row.id);
+   if (!expectedIds.length || new Set(expectedIds).size !== expectedIds.length) throw Object.assign(new Error("P12 chapter manifest is empty or repeats a chapter"), {code: "QA_BLOCK"});
+@@ -352,18 +373,9 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
+     if (typeof row.id !== "string" || row.path !== `videos/${episode}/chapters/${row.id}/render.mp4`) errors.push("chapter path is not canonical");
+     const file = safeFile(root, row.path);
+     if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || !fs.statSync(file).size || projectSha(root, row.path) !== row.sha256) errors.push("render bytes are missing, empty, unsafe, or stale");
+-    const provenancePath = row.path.replace(/render\.mp4$/, "render_provenance.json");
+-    const provenanceFile = safeFile(root, provenancePath);
+-    if (!fs.existsSync(provenanceFile) || fs.lstatSync(provenanceFile).isSymbolicLink()) errors.push("render provenance is missing or unsafe");
+-    let provenance = null;
+-    if (fs.existsSync(provenanceFile)) provenance = readJson(root, provenancePath);
+-    if (provenance?.episode !== episode || provenance?.chapter !== row.id || provenance?.outputSha256 !== row.sha256 || provenance?.inputFingerprint !== row.inputFingerprint) errors.push("render provenance does not match the P11 manifest");
+-    const htmlPath = `videos/${episode}/chapters/${row.id}/index.html`, htmlFile = safeFile(root, htmlPath);
+-    if (!fs.existsSync(htmlFile) || fs.lstatSync(htmlFile).isSymbolicLink()) errors.push("render source HTML is missing or unsafe");
+-    else {
+-      const html = fs.readFileSync(htmlFile, "utf8");
+-      if (!html.includes("retained-narration-") || !html.includes("data-start=") || !html.includes("data-duration=")) errors.push("render source lacks bound narration and timed clips");
+-    }
++    const input = chapterInputById.get(row.id), indexEntry = chapterInputIndex.chapters.find(item => item.chapterId === row.id);
++    if (!input || !indexEntry || row.inputFingerprint !== indexEntry.sha256 || row.expectedDurationMs !== input.presentationEndMs - input.presentationStartMs ||
++        !Number.isInteger(row.durationMs) || Math.abs(row.durationMs - row.expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) errors.push("render measurements do not match the exact P10 chapter input");
+     let mediaProbe = null;
+     if (fs.existsSync(file)) {
+       try { mediaProbe = probe(file); } catch (error) { errors.push(error.message); }
+@@ -374,14 +386,14 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
+     const checks = [
+       {id: "structure", status: errors.length ? "FAIL" : "PASS"},
+       {id: "sequence", status: expectedIds.indexOf(row.id) >= 0 ? "PASS" : "FAIL"},
+-      {id: "text", status: fs.existsSync(htmlFile) ? "PASS" : "FAIL"},
++      {id: "text", status: input?.schemaVersion === "PChapterInputV1" ? "PASS" : "FAIL"},
+       {id: "layout", status: profileProbe.ok ? "PASS" : "FAIL"},
+-      {id: "content", status: graphCheck.ok && chapterInputById.has(row.id) && graph.nodes.some(node => node.wordStartMs < Number(chapterInputById.get(row.id).endMs) && node.wordEndMs > Number(chapterInputById.get(row.id).startMs)) ? "PASS" : "FAIL"},
++      {id: "content", status: graphCheck.ok && input && graph.nodes.some(node => node.wordStartMs < input.presentationEndMs && node.wordEndMs > input.presentationStartMs) ? "PASS" : "FAIL"},
+       {id: "media", status: mediaProbe?.streams?.some(stream => stream.codec_type === "audio") && profileProbe.ok ? "PASS" : "FAIL"},
+     ];
+     const pass = checks.every(check => check.status === "PASS");
+     if (!pass) throw Object.assign(new Error(`P12 chapter QA failed for ${row.id}: ${errors.join("; ") || "chapter graph coverage is incomplete"}`), {code: "QA_BLOCK"});
+-    return {chapterId: row.id, inputHash: row.sha256, checks, pass};
++    return {chapterId: row.id, inputHash: row.inputFingerprint, checks, pass};
+   });
+   return {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graph.graphHash, chapterManifestHash: manifestHash, chapters, findings: []};
+ }
+@@ -419,14 +431,25 @@ function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {
+ function guardedP12Concat({context, args, scope} = {}) {
+   if (scope !== "CONCAT" || context?.stageId !== "P12" || args?.qa?.verdict !== "PASS" || !Array.isArray(args.chapters) || !args.chapters.length) throw Object.assign(new Error("P12 guarded concat requires current passing chapter review and CONCAT scope"), {code: "QA_BLOCK"});
+   const {root, episode} = context, manifest = readJson(root, `videos/${episode}/chapters/render_manifest.json`);
+-  if (manifest.runId !== context.runId || manifest.renderGraphHash !== args.graphHash || JSON.stringify(args.chapters.map(row => row.id)) !== JSON.stringify(manifest.chapters.map(row => row.id))) throw Object.assign(new Error("P12 concat inputs do not match the current ordered chapter manifest"), {code: "STALE_CHECKPOINT"});
+-  const chapterInput = readJson(root, `videos/${episode}/chapters/manifest.json`);
+-  const chapterInputById = new Map((chapterInput?.chapters || []).map(row => [row.id, row]));
++  const graph = readPArtifact({context, stageId: "P10", role: "graph", schema: "RenderGraphV2"});
++  const chapterInputIndex = readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"});
++  const chapterInputs = readPChapterInputs({root, index: chapterInputIndex, context});
++  const indexCheck = validatePChapterInputIndex(chapterInputIndex, {children: chapterInputs, context});
++  if (!indexCheck.ok || manifest.runId !== context.runId || manifest.renderGraphHash !== graph.graphHash || manifest.renderGraphHash !== args.graphHash ||
++      JSON.stringify(args.chapters.map(row => row.id)) !== JSON.stringify(manifest.chapters.map(row => row.id)) ||
++      JSON.stringify(manifest.chapters.map(row => row.id)) !== JSON.stringify(chapterInputIndex.chapters.map(row => row.chapterId))) {
++    throw Object.assign(new Error(`P12 concat inputs do not match the current ordered P10 chapter index${indexCheck.errors?.length ? `: ${indexCheck.errors.join("; ")}` : ""}`), {code: "STALE_CHECKPOINT"});
++  }
++  const chapterInputById = new Map(chapterInputs.map(row => [row.chapterId, row]));
+   const entries = manifest.chapters.map(row => {
+     if (projectSha(root, row.path) !== row.sha256) throw Object.assign(new Error(`P12 concat chapter changed: ${row.path}`), {code: "STALE_CHECKPOINT"});
+-    const provenance = readJson(root, row.path.replace(/render\.mp4$/, "render_provenance.json"));
+-    if (provenance?.inputFingerprint !== row.inputFingerprint || provenance?.outputSha256 !== row.sha256) throw Object.assign(new Error(`P12 concat chapter provenance changed: ${row.id}`), {code: "STALE_CHECKPOINT"});
+-    return {id: row.id, file: row.path, sha256: row.sha256, expectedSeconds: Number(chapterInputById.get(row.id)?.dur)};
++    const child = chapterInputById.get(row.id), indexEntry = chapterInputIndex.chapters.find(item => item.chapterId === row.id);
++    const expectedDurationMs = child?.presentationEndMs - child?.presentationStartMs;
++    if (!child || !indexEntry || row.inputFingerprint !== indexEntry.sha256 || row.expectedDurationMs !== expectedDurationMs ||
++        !Number.isInteger(row.durationMs) || Math.abs(row.durationMs - expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) {
++      throw Object.assign(new Error(`P12 concat chapter ${row.id} is not bound to its measured P10 input`), {code: "STALE_CHECKPOINT"});
++    }
++    return {id: row.id, file: row.path, sha256: row.sha256, expectedSeconds: expectedDurationMs / 1000};
+   });
+   if (entries.some(row => !Number.isFinite(row.expectedSeconds) || row.expectedSeconds <= 0)) throw Object.assign(new Error("P12 chapter manifest has an invalid locked duration"), {code: "QA_BLOCK"});
+   const concatRelative = `build/concat_manifest_${episode}.json`;
+@@ -463,7 +486,7 @@ function guardedP12Concat({context, args, scope} = {}) {
+ export function createP12ProductionServices({context} = {}) {
+   if (!context?.serviceCapability || context.stageId !== "P12") throw new TypeError("P12 production adapters require the current P12 service capability");
+   const root = context.root, episode = context.episode;
+-  const routes = createPRouteClients({context});
++  const routes = context.services?.pRouteClients || createPRouteClients({context});
+   let finalMediaAuditEvidence = null;
+   context.services.adapterTools.set("p12-guarded-concat", async request => guardedP12Concat(request));
+   context.services.adapterTools.set("p12-final-media-audit", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-final-media-audit", stageRunId: active.stageRunId,
+@@ -471,8 +494,41 @@ export function createP12ProductionServices({context} = {}) {
+   context.services.adapterTools.set("p12-delivery-verification", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-delivery-verification", stageRunId: active.stageRunId,
+     value: verifyDelivery({root: active.root, episode: active.episode})}));
+   return Object.freeze({
+-    chapterManifest: readJson(root, `videos/${episode}/chapters/render_manifest.json`),
+-    renderGraph: readJson(root, "build/render_graph.json"),
++    collectP12DeliveryPackageInputs: input => collectP12DeliveryPackageInputs(input),
++    writeP12DeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
++    prepareP12FinalWatchthrough: input => prepareP12FinalWatchthrough(input),
++    runFinalWatchthroughReview: async ({context: active, sheet, packets, exactMediaHashes} = {}) => {
++      const transport = active.services?.p12ActualMediaReviewTransport;
++      if (typeof transport !== "function") throw Object.assign(new Error("P12 qualified final-watch-through observer is unavailable"), {code: "AUTH_UNAVAILABLE", action: "DEFER", errorClass: "AUTH_UNAVAILABLE"});
++      if (!Array.isArray(packets) || !packets.length || !Array.isArray(exactMediaHashes) || !exactMediaHashes.length) throw Object.assign(new Error("P12 final-watch-through media census is incomplete"), {code: "MISSING_FIELD"});
++      const expected = [];
++      for (const packet of packets) for (const item of [...(packet.frames || []), packet.audio]) {
++        const file = safeFile(root, item.path);
++        if (!item?.path || !item.sha256 || !fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || fileHash(file) !== item.sha256) throw Object.assign(new Error(`P12 watch-through media packet is missing or stale: ${item?.path}`), {code: "STALE_CHECKPOINT"});
++        expected.push(item.sha256);
++      }
++      if (JSON.stringify([...expected].sort()) !== JSON.stringify([...exactMediaHashes].sort())) throw Object.assign(new Error("P12 watch-through exact media hashes differ from the persisted samples"), {code: "STALE_CHECKPOINT"});
++      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, producerId: active.stageRunId,
++        producerRequestId: active.stageRunId, root});
++      const routeCheck = validateLunaReceipt(envelope?.routeEvidence, {context: active, taskName: "p12-independent-review", policyHash: active.policy?.productionLunaTransport?.policyHash});
++      const observed = (envelope?.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort();
++      const review = envelope?.review;
++      if (!routeCheck.ok || !envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
++          envelope.route?.provider !== "codex-subscription" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.reasoningEffort !== "high" ||
++          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
++        throw Object.assign(new Error("P12 final-watch-through observer did not authenticate the exact current JPEG/WAV sample bytes"), {code: "QA_BLOCK"});
++      }
++      for (const row of review.verdicts) if (row.authoredBy?.model !== "gpt-6-luna") throw Object.assign(new Error("P12 sample observation lacks qualified Luna authorship"), {code: "QA_BLOCK"});
++      return {finalSha256: sheet.finalSha256, reviewSheetSha256: fileHash(safeFile(root, finalWatchthroughSheetPath(episode))), observedMediaHashes: observed,
++        review: {...review, reviewerRunId: envelope.reviewerId}};
++    },
++    collectDeliveryPackageInputs: input => collectP12DeliveryPackageInputs(input),
++    writeDeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
++    draftYouTubeMetadata: input => draftP12YouTubeMetadata({...input, routeClients: routes}),
++    writeQualifiedDeliveryArtifacts: input => writeQualifiedP12DeliveryArtifacts(input),
++    collectStandardsInputs: input => collectP12StandardsInputs(input),
++    produceThumbnails: input => produceP12Thumbnails(input),
++    prepareFinalWatchthrough: input => prepareP12FinalWatchthrough(input),
+     auditChapters: auditP12Chapters,
+     reviewMedia: p12ReviewItems,
+     review: async ({scope, mediaManifest, episodeId, runId, producerIdentity} = {}) => {
+@@ -531,7 +587,7 @@ export function createP12ProductionServices({context} = {}) {
+     },
+     concat: async ({context: active, chapters, qa, scope}) => {
+       const result = await active.services.runPAdapterTool({adapterId: "p12-guarded-concat", tool: "guarded-concat", scope,
+-        args: {chapters, qa, graphHash: readJson(active.root, "build/render_graph.json").graphHash}});
++        args: {chapters, qa, graphHash: readPArtifact({context: active, stageId: "P10", role: "graph", schema: "RenderGraphV2"}).graphHash}});
+       return result;
+     },
+     creativeAcceptance: async ({context: active, assembly, independentReview}) => {
+@@ -554,27 +610,24 @@ export function createP12ProductionServices({context} = {}) {
+       finalMediaAuditEvidence = result.value;
+       return result.value;
+     },
+-    packageDelivery: async ({context: active, assembly, independentReview, chapterReview, chapterAudit, audioEvidence: measuredAudioEvidence} = {}) => {
++    packageDelivery: async ({context: active, assembly, independentReview, chapterReview, chapterAudit, audioEvidence: measuredAudioEvidence, watchthrough: watchthroughEvidence} = {}) => {
+       if (typeof active.services.p12?.collectDeliveryPackageInputs === "function" && typeof active.services.p12?.writeDeliveryPackageArtifacts === "function") {
+         await producePDeliveryPackage({context: active, assembly, chapterAudit, chapterReview, independentReview,
+-          audioEvidence: measuredAudioEvidence || finalMediaAuditEvidence, services: active.services.p12});
++          audioEvidence: measuredAudioEvidence || finalMediaAuditEvidence, services: {...active.services.p12, watchthrough: watchthroughEvidence,
++            writeDeliveryPackageArtifacts: input => active.services.p12.writeDeliveryPackageArtifacts({...input, watchthrough: watchthroughEvidence})}});
+       }
++      const packagePath = `build/runtime/pipeline/${episode}/runs/${active.runId}/delivery/package.json`, packageFile = safeFile(root, packagePath);
++      if (!fs.existsSync(packageFile) || !fs.lstatSync(packageFile).isFile() || fs.lstatSync(packageFile).isSymbolicLink()) throw Object.assign(new Error("P12 supplier did not persist the current delivery package"), {code: "MISSING_FIELD"});
++      const packageDoc = readJson(root, packagePath);
++      if (packageDoc.schemaVersion !== "P12DeliveryPackageV1" || packageDoc.episodeId !== episode || packageDoc.runId !== active.runId || packageDoc.finalSha256 !== assembly.finalHash) throw Object.assign(new Error("P12 supplier package is stale or not bound to the current final"), {code: "STALE_CHECKPOINT"});
+       const metadataRelative = DELIVERY_FILES.metadata, metadataFile = safeFile(root, metadataRelative);
+       if (!fs.existsSync(metadataFile)) throw Object.assign(new Error("current P12 metadata, chapters, thumbnail, standards, QA and rights/credits producers are unavailable"), {code: "MISSING_FIELD"});
+       const metadata = readJson(root, metadataRelative), finalSha256 = projectSha(root, `videos/${episode}/${episode}_FINAL.mp4`);
+       if (metadata.status !== "PASS" || metadata.episode !== episode || metadata.pipelineRunId !== active.runId || metadata.finalSha256 !== finalSha256) throw Object.assign(new Error("P12 metadata package is stale, S-era, or not bound to the current final and run"), {code: "STALE_CHECKPOINT"});
+-      const packageBindings = metadata.packaging || {}, roles = {
+-        metadata: {path: metadataRelative, sha256: fileHash(metadataFile)},
+-        chapters: {path: `videos/${episode}/chapters/render_manifest.json`}, thumbnails: packageBindings.thumbnailPackage,
+-        standards: {path: `videos/${episode}/standards_audit.json`},
+-        finalWatchthrough: {path: "build/final_watchthrough_pass.json"}, finalWatchthroughReviewSheet: {path: finalWatchthroughSheetPath(episode)},
+-        finalWatchthroughReview: {path: "build/final_watchthrough_review.json"},
+-        uploadMaster: {path: `videos/${episode}/${episode}_UPLOAD_1440P.mp4`}, rightsJson: packageBindings.rightsPacket?.json,
+-        rightsMarkdown: packageBindings.rightsPacket?.markdown, creditsMarkdown: packageBindings.creditsDocuments?.markdown,
+-        creditsDocx: packageBindings.creditsDocuments?.docx, pinnedCommentDraft: packageBindings.creditsDocuments?.pinnedCommentDraft,
+-      };
+-      const artifacts = {};
+-      for (const [role, bindingValue] of Object.entries(roles)) {
++      const requiredRoles = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
++      const artifacts = {...packageDoc.artifacts};
++      if (Object.keys(artifacts).length !== requiredRoles.length || requiredRoles.some(role => !artifacts[role])) throw Object.assign(new Error("P12 delivery package lacks one or more of its seventeen deliverable roles"), {code: "MISSING_FIELD"});
++      for (const [role, bindingValue] of Object.entries(artifacts)) {
+         if (!bindingValue?.path) throw Object.assign(new Error(`P12 delivery package is missing ${role}`), {code: "MISSING_FIELD"});
+         const file = safeFile(root, bindingValue.path);
+         if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw Object.assign(new Error(`P12 delivery artifact is missing or unsafe: ${role}`), {code: "MISSING_FIELD"});
+@@ -595,6 +648,7 @@ export function createP12ProductionServices({context} = {}) {
+       writeJson(root, semanticRelative, semantic); writeJson(root, visualRelative, visual);
+       writeJson(root, actualReviewsRelative, {schemaVersion: "P12ActualMediaReviewSetV1", episodeId: episode, runId: active.runId, reviews: [chapterReview, independentReview]});
+       artifacts.semanticQa = binding(root, semanticRelative); artifacts.visualQa = binding(root, visualRelative); artifacts.actualMediaReviews = binding(root, actualReviewsRelative);
++      if (Object.keys(artifacts).length !== 20) throw Object.assign(new Error("P12 package must bind seventeen delivery roles and three current QA roles"), {code: "MISSING_FIELD"});
+       const thumbnail = readJson(root, artifacts.thumbnails.path), chapterPackage = readJson(root, artifacts.chapters.path), watchthrough = readJson(root, artifacts.finalWatchthrough.path), media = readJson(root, DELIVERY_FILES.media);
+       if (thumbnail.runId !== active.runId || thumbnail.producerRunId !== active.stageRunId || chapterPackage.episodeId !== episode || chapterPackage.runId !== active.runId ||
+           watchthrough.episode !== episode || watchthrough.status !== "PASS" || watchthrough.producerRunId === watchthrough.reviewerRunId ||
+@@ -602,10 +656,9 @@ export function createP12ProductionServices({context} = {}) {
+           visual.episode !== episode || visual.runId !== active.runId || visual.status !== "PASS" || visual.reviewerIdentity?.sessionId === visual.producerIdentity?.sessionId) {
+         throw Object.assign(new Error("P12 delivery package contains stale, dummy, or non-independent producer evidence"), {code: "QA_BLOCK"});
+       }
+-      const packagePath = `build/runtime/pipeline/${episode}/runs/${active.runId}/delivery/package.json`;
+-      const packageDoc = {schemaVersion: "P12DeliveryPackageV1", episodeId: episode, runId: active.runId, stageRunId: active.stageRunId,
+-        finalSha256, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: active.stageRunId, requestId: active.stageRunId}, artifacts,
+-        createdAt: new Date().toISOString()};
++      packageDoc.stageRunId = active.stageRunId;
++      packageDoc.producerIdentity = {model: "p-stage-runtime", provider: "engine", sessionId: active.stageRunId, requestId: active.stageRunId};
++      packageDoc.artifacts = artifacts;
+       writeJson(root, packagePath, packageDoc);
+       return packageDoc;
+     },
+diff --git a/build/tools/lib/p_retained_adapters.mjs b/build/tools/lib/p_retained_adapters.mjs
+index 12add2e..2a5482d 100644
+--- a/build/tools/lib/p_retained_adapters.mjs
++++ b/build/tools/lib/p_retained_adapters.mjs
+@@ -7,6 +7,8 @@ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
+ import {requireAi33NarrationProfile} from "./narration_profile.mjs";
+ import {createPRouteClients} from "./p_route_clients.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
++import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
++import {sha256Hex} from "./stage_input_fingerprint.mjs";
+ 
+ const hash=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
+ const safe=(root,file)=>{const rel=path.relative(root,file);if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.lstatSync(file).isFile())throw new Error("retained artifact must be a contained regular file");return rel.replaceAll("\\","/");};
+@@ -34,7 +36,28 @@ export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
+   return {schemaVersion:"RetainedBoundaryV1",episodeId:episode,sourceJobId:job.jobId,sourceEngineCommit:context.runConfig.engineCommit,sourceMapHash:context.runConfig.inputHashes?.["production/EXECUTION_MAP.json"]||"sha256:"+"0".repeat(64),capturedAt:new Date().toISOString(),artifacts:artifacts.map(({required,...a})=>a),requiredRoles:artifacts.filter(a=>a.required).map(a=>a.role),availability:complete?"COMPLETE":"INCOMPLETE"};
+ }
+ export const adaptS01S04Intake=({context,job,inventory}={})=>adaptS01S08RetainedBoundary({context,inventory});
+-export const adaptS07S08Readiness=({context,retained}={})=>({schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"sha256:"+"0".repeat(64),engineGateHash:context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit,profileHash:context.runConfig.profileHash,capabilityHash:context.runConfig.capabilitySnapshotHash,routePolicyHash:context.runConfig.policyHash,status:"PASS"});
++export const adaptS07S08Readiness=({context,retained}={})=>{
++  const reasonsByCheck={"retained-inputs":[],"config-inputs":[],profile:[],capability:[],"route-policy":[]};
++  if(!retained?.inputSetHash||!/^sha256:[0-9a-f]{64}$/i.test(retained.inputSetHash)||!retained?.boundary||retained.boundary.availability!=="COMPLETE"||
++    (retained.boundary.requiredRoles||[]).some(role=>!(retained.boundary.artifacts||[]).some(row=>row.role===role&&row.availability==="present"))) reasonsByCheck["retained-inputs"].push("RETAINED_INPUT_MISSING");
++  const root=path.resolve(context.root);
++  for(const [key,expected] of Object.entries(context.runConfig?.inputHashes||{})){
++    if(!key.includes("/"))continue;
++    const normalized=key.replaceAll("\\","/");
++    if(normalized.startsWith("/")||normalized.split("/").some(part=>!part||part==="."||part==="..")){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
++    const file=path.resolve(root,normalized);
++    if(!file.startsWith(`${root}${path.sep}`)||!fs.existsSync(file)){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
++    try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`!==expected)reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");}
++    catch{reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");}
++  }
++  if(context.profile?.status!=="APPROVED")reasonsByCheck.profile.push("PROFILE_NOT_APPROVED");
++  if(context.runConfig?.profileHash!==`sha256:${context.profile?.profileHash}`)reasonsByCheck.profile.push("PROFILE_HASH_MISMATCH");
++  if(!context.capabilitySnapshot||sha256Hex(canonicalizeForHash(context.capabilitySnapshot))!==context.runConfig?.capabilitySnapshotHash)reasonsByCheck.capability.push("CAPABILITY_STALE");
++  if(!context.policy||sha256Hex(canonicalizeForHash(context.policy))!==context.runConfig?.policyHash)reasonsByCheck["route-policy"].push("ROUTE_POLICY_STALE");
++  const checks=Object.entries(reasonsByCheck).map(([checkId,reasons])=>({checkId,status:reasons.length?"FAIL":"PASS",reasons:[...new Set(reasons)]}));
++  const failReasons=[...new Set(checks.flatMap(row=>row.reasons))];
++  return {schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"",engineGateHash:context.runConfig?.inputHashes?.["build/gate_manifest.json"]||context.runConfig?.engineCommit||"",profileHash:context.runConfig?.profileHash||"sha256:"+"0".repeat(64),capabilityHash:context.runConfig?.capabilitySnapshotHash||"sha256:"+"0".repeat(64),routePolicyHash:context.runConfig?.policyHash||"sha256:"+"0".repeat(64),status:failReasons.length?"FAIL":"PASS",checks,failReasons};
++};
+ function contentHash(value){return `sha256:${crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;}
+ const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
+ const firstArray=(...values)=>values.find(Array.isArray)||[];
+diff --git a/build/tools/p00_bind_qualify.mjs b/build/tools/p00_bind_qualify.mjs
+index 7eb9732..70d3959 100644
+--- a/build/tools/p00_bind_qualify.mjs
++++ b/build/tools/p00_bind_qualify.mjs
+@@ -18,14 +18,15 @@ function bindApprovedAudioPolicy({root,profile,policy}){
+ }
+ 
+ export async function produceP00(context){
+-  const boundary=adaptS01S08RetainedBoundary({context});if(boundary.availability!=="COMPLETE")throw new Error("required retained inputs are incomplete");
++  const boundary=adaptS01S08RetainedBoundary({context});
+   const policy=context.policy;if(!policy)throw new Error("P00 policy was not resolved by the stage runtime");
+   bindApprovedAudioPolicy({root:context.root,profile:context.profile,policy});
+   const channel=JSON.parse(fs.readFileSync(path.join(context.root,"build","channel_project.json"),"utf8"));const profileId=channel.profileId||channel.channelProfileId;if(!profileId)throw new Error("channel project must explicitly select profileId");
+   const files=boundary.artifacts.filter(x=>x.availability==="present").map(x=>({role:x.role,path:x.path,sha256:x.sha256,bytes:x.bytes,schema:x.validator}));
+   const inputSet={schemaVersion:"PipelineInputSetV1",episodeId:context.episode,jobId:context.jobId,jobRevision:JSON.parse(fs.readFileSync(path.join(context.jobDir,"job.json"),"utf8")).revision??0,channelId:channel.channelId||channel.slug,profileId,files};
+   const cap=context.capabilitySnapshot;if(!cap||cap.profileId!==profileId)throw new Error("P00 current capability snapshot is missing or stale");
+-  const readiness=adaptS07S08Readiness({context,retained:{inputSetHash:sha256Hex(JSON.stringify(inputSet))}});
++  const readiness=adaptS07S08Readiness({context,retained:{inputSetHash:sha256Hex(JSON.stringify(inputSet)),boundary}});
++  if(readiness.status==="FAIL")throw Object.assign(new Error(`P00 readiness FAIL: ${readiness.failReasons.join(", ")}`),{code:"CAPABILITY_BLOCK",readiness});
+   return {outputs:[
+     {role:"run-config",relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/run_config.json`,payload:context.runConfig,schema:"RunConfigV1"},
+     {role:"input-set",relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/inputs.json`,payload:inputSet,schema:"PipelineInputSetV1"},
+diff --git a/build/tools/p11_render_chapters.mjs b/build/tools/p11_render_chapters.mjs
+index 38656cb..3665257 100644
+--- a/build/tools/p11_render_chapters.mjs
++++ b/build/tools/p11_render_chapters.mjs
+@@ -86,51 +86,8 @@ export function renderPChapter({context,composition,renderChild=spawnSync,issueG
+ 
+ export function renderChapters({renderGraph, root = process.cwd(), episode, runId = process.env.PIPELINE_RUN_ID, stageRunId = process.env.STAGE_RUN_ID,
+   renderChild = spawnSync, issueGrant = issueAssemblyHandoff} = {}) {
+-  const ep = safeEpisode(episode);
+-  runId = String(runId || "").trim();
+-  stageRunId = String(stageRunId || "").trim();
+-  if (!runId || !stageRunId) throw new Error("chapter rendering requires pipeline runId and machine-issued stageRunId");
+-  if (!renderGraph || renderGraph.episodeId !== ep) throw new TypeError("current locked RenderGraphV2 is required");
+-  const graphResult = validateRenderGraph(renderGraph);
+-  if (!graphResult.ok) throw new TypeError(`render graph is invalid: ${graphResult.errors.join("; ")}`);
+-  const base = path.resolve(root), manifestFile = projectFile(base, `videos/${ep}/chapters/manifest.json`);
+-  const lockedGraphFile = projectFile(base, "build/render_graph.json");
+-  if (!fs.existsSync(lockedGraphFile) || !fs.lstatSync(lockedGraphFile).isFile() || fs.lstatSync(lockedGraphFile).isSymbolicLink()) throw new Error("persisted locked render graph is missing or unsafe");
+-  const persistedGraph = readJson(lockedGraphFile);
+-  if (persistedGraph.graphHash !== renderGraph.graphHash || persistedGraph.schemaVersion !== "RenderGraphV2") throw new Error("provided render graph differs from the persisted bare graph lock");
+-  if (!fs.existsSync(manifestFile) || !fs.lstatSync(manifestFile).isFile() || fs.lstatSync(manifestFile).isSymbolicLink()) throw new Error("current chapter manifest is missing or unsafe");
+-  const manifest = readJson(manifestFile);
+-  const chapters = Array.isArray(manifest) ? manifest : manifest.chapters;
+-  const normalized = {episode: ep, chapters};
+-  if (!Array.isArray(chapters) || !chapters.length) throw new Error("chapter manifest has no locked chapters");
+-  const renderer = path.resolve(base, "build/tools/render_chapter.mjs");
+-  const currentOutputs = chapters.every(chapter => {
+-    try {
+-      const outputFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render.mp4`), provenanceFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`);
+-      if (!fs.existsSync(outputFile) || !fs.existsSync(provenanceFile)) return false;
+-      const evidence = readJson(provenanceFile);
+-      return evidence.outputSha256 === sha256File(outputFile) && evidence.inputFingerprint === chapterFingerprint(base, path.dirname(outputFile));
+-    } catch { return false; }
+-  });
+-  if (!currentOutputs) {
+-    const scope = issueGrant({root: base, stageRunId, parentRunId: stageRunId});
+-    if (!scope?.env?.HYPERFRAMES_HANDOFF_TOKEN || scope.stageRunId !== stageRunId || scope.parentRunId !== stageRunId) throw new Error("P11 render grant was not scoped to this stage attempt");
+-    const result = renderChild(process.execPath, [renderer, path.dirname(manifestFile), "--all"], {cwd: base, shell: false, windowsHide: true, encoding: "utf8", stdio: "inherit", env: {...process.env, ...scope.env, PIPELINE_RUN_ID: runId}});
+-    if (result.error) throw new Error(`chapter renderer could not start: ${result.error.message}`);
+-    if (result.status !== 0) throw new Error(`chapter renderer failed with exit ${result.status}`);
+-  }
+-  const checked = validateChapterManifest({manifest: normalized, root: base, episode: ep, renderGraph});
+-  if (!checked.ok) throw new Error(`chapter render QA did not close: ${checked.errors.join("; ")}`);
+-  const chapterRows = chapters.map(chapter => {
+-    const relative = `videos/${ep}/chapters/${chapter.id}/render.mp4`, provenance = readJson(projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`));
+-    return {id: chapter.id, path: relative, sha256: sha256File(projectFile(base, relative)), inputFingerprint: provenance.inputFingerprint};
+-  });
+-  const renderManifest = {schemaVersion: "ChapterRenderManifestV1", episodeId: ep, runId, stageRunId, renderGraphHash: renderGraph.graphHash,
+-    inputHashes: {renderGraph: renderGraph.graphHash, ...Object.fromEntries(Object.entries(renderGraph.sourceHashes).map(([key, value]) => [`graph.${key}`, value]))}, chapters: chapterRows};
+-  const outputRelative = `videos/${ep}/chapters/render_manifest.json`, outputFile = projectFile(base, outputRelative), temp = `${outputFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+-  fs.writeFileSync(temp, `${JSON.stringify(renderManifest, null, 2)}\n`, {flag: "wx"});
+-  renameWithRetry(temp, outputFile, {removeSourceOnFailure: true});
+-  return {...renderManifest, manifestPath: outputRelative};
++  void renderGraph; void root; void episode; void runId; void stageRunId; void renderChild; void issueGrant;
++  throw Object.assign(new Error("P11 no longer reads legacy chapter HTML manifests; current P10 PChapterInputIndexV1 is required"), {code: "MISSING_FIELD"});
+ }
+ 
+ export async function renderPChapterSet({context,compositions,renderSessionFactory=startHyperFramesRenderSession,issueGrant=issueAssemblyHandoff,consumeGrant=consumeAssemblyHandoff,probeChild=spawnSync}={}){
+@@ -164,7 +121,7 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
+         fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:1,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true},null,2)+"\n");
+       }
+       const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
+-      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:fingerprint,durationMs:Math.round(Number(probe.format?.duration)*1000),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
++      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
+     }
+     return results;
+   }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
+@@ -187,7 +144,9 @@ export async function produceP11(context){
+   const bound=await loadBoundP00Context({root:context.root,episode:context.episode,runId:context.runId});
+   if(bound.contextHash!==context.contextHash)throw Object.assign(new Error("P11 loaded a different P00 contextHash"),{code:"STALE_CHECKPOINT"});
+   if(chapterIndex.schemaVersion!=="PChapterInputIndexV1"||chapterIndex.contextHash!==bound.contextHash||chapterIndex.episodeId!==context.episode||chapterIndex.runId!==context.runId||chapterIndex.graphHash!==graph.graphHash)throw Object.assign(new Error("P10 PChapterInputIndex binding is stale"),{code:"STALE_CHECKPOINT"});
+-  const children=readPChapterInputs({root:context.root,index:chapterIndex,context});
++  const indexedChildren=readPChapterInputs({root:context.root,index:chapterIndex,context});
++  const children=chapterIndex.chapters.map(row=>readPArtifact({context,stageId:"P10",role:`chapter-input:${row.chapterId}`,schema:"PChapterInputV1"}));
++  if(JSON.stringify(children)!==JSON.stringify(indexedChildren))throw Object.assign(new Error("P11 P10 child artifacts differ from their indexed bytes"),{code:"STALE_CHECKPOINT"});
+   const ready=validateGraphChapterInput({renderGraph:graph,chapterInput:chapterIndex,children,assetClosure:closure,narrationHash:chapterIndex.alignmentHash,deliveryProfileHash:context.deliveryProfile?.sha256,context});
+   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+   if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
+@@ -201,12 +160,16 @@ export async function produceP11(context){
+     compositions.push(composition);mixes.push(mix);preAudits.push(audit);
+   }
+   const durations=children.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};
+-  const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>({...compositions[index],chapterId:row.chapterId,durationMs:durations[index]})),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
++  const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>{
++    const inputFingerprint=chapterIndex.chapters.find(entry=>entry.chapterId===row.chapterId)?.sha256;
++    if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
++    return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint};
++  }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
+   const postAudits=[];
+-  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,spawn:context.services?.probeChild||spawnSync}));
++  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,spawn:context.services?.probeChild||spawnSync}));
+   const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:crypto.createHash("sha256").update(JSON.stringify(compositions.map(row=>({chapterId:row.chapterId,inputHash:row.inputHash,html:row.html.sha256,timeline:row.timeline.sha256})))).digest("hex"),chapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings)};
+   const auditHash=crypto.createHash("sha256").update(JSON.stringify(audit)).digest("hex");
+-  const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,auditHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:crypto.createHash("sha256").update(JSON.stringify(chapterIndex)).digest("hex"),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(mixes.map((row,i)=>[`audio.${children[i].chapterId}`,row.sha256]))},chapters:rendered.map((row,i)=>({id:row.chapterId,path:row.path,sha256:row.sha256,inputFingerprint:row.inputFingerprint,durationMs:row.durationMs,fps:row.fps,codec:{video:row.videoCodec,audio:row.audioCodec},canvas:{width:row.width,height:row.height},chapterAudioReceiptHash:crypto.createHash("sha256").update(JSON.stringify(mixes[i].receipt)).digest("hex"),auditHash:crypto.createHash("sha256").update(JSON.stringify(postAudits[i])).digest("hex")}))};
++  const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,auditHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:crypto.createHash("sha256").update(JSON.stringify(chapterIndex)).digest("hex"),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(mixes.map((row,i)=>[`audio.${children[i].chapterId}`,row.sha256]))},chapters:rendered.map((row,i)=>({id:row.chapterId,path:row.path,sha256:row.sha256,inputFingerprint:row.inputFingerprint,durationMs:row.durationMs,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,fps:row.fps,codec:{video:row.videoCodec,audio:row.audioCodec},canvas:{width:row.width,height:row.height},chapterAudioReceiptHash:crypto.createHash("sha256").update(JSON.stringify(mixes[i].receipt)).digest("hex"),auditHash:crypto.createHash("sha256").update(JSON.stringify(postAudits[i])).digest("hex")}))};
+   const errs=validateSchema(renderManifest,JSON.parse(fs.readFileSync(path.join(context.root,"build/schemas/ChapterRenderManifestV1.schema.json"),"utf8")));
+   if(errs.length)throw Object.assign(new Error(`P11 render manifest is invalid: ${errs.join("; ")}`),{code:"SCHEMA_MISMATCH"});
+   const compatibility=projectFile(context.root,`videos/${context.episode}/chapters/render_manifest.json`),bytes=`${JSON.stringify(renderManifest,null,2)}\n`,temp=`${compatibility}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,bytes,{flag:"wx"});renameWithRetry(temp,compatibility,{removeSourceOnFailure:true});
+diff --git a/build/tools/test_p00_readiness.mjs b/build/tools/test_p00_readiness.mjs
+new file mode 100644
+index 0000000..0d0fa5d
+--- /dev/null
++++ b/build/tools/test_p00_readiness.mjs
+@@ -0,0 +1 @@
++import test from "node:test";import assert from "node:assert/strict";import crypto from "node:crypto";import fs from "node:fs";import path from "node:path";import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";import {adaptS07S08Readiness} from "./lib/p_retained_adapters.mjs";import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";import {validate as validateSchema} from "./lib/schema_check.mjs";import {validatePxx} from "./lib/p_stage_gates.mjs";const episode=assertFixtureEpisode("EP"+9+"34","create P00 readiness test fixture"),schema=JSON.parse(fs.readFileSync(new URL("../schemas/PReadinessV1.schema.json",import.meta.url),"utf8"));const sha=value=>crypto.createHash("sha256").update(value).digest("hex");function fixture(){const root=makeTestTempDir("p00-readiness-");fs.mkdirSync(path.join(root,"build"),{recursive:true});const rel="build/config-input.json",file=path.join(root,rel);fs.writeFileSync(file,"bound");fs.writeFileSync(path.join(root,"build/gate_manifest.json"),"gate");const profile={status:"APPROVED",profileHash:sha("profile")},capability={treatments:[{id:"still-motion"}]},policy={route:"fixture"},runConfig={inputHashes:{[rel]:`sha256:${sha("bound")}`,"build/gate_manifest.json":`sha256:${sha("gate")}`},profileHash:`sha256:${profile.profileHash}`,capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capability)),policyHash:sha256Hex(canonicalizeForHash(policy)),engineCommit:"c".repeat(40)};const boundary={availability:"COMPLETE",requiredRoles:["script"],artifacts:[{role:"script",availability:"present"}]};const context={root,episode,runId:"run-fixture",profile,capabilitySnapshot:capability,policy,runConfig};return {root,context,boundary};}function ready(context,boundary){return adaptS07S08Readiness({context,retained:{inputSetHash:`sha256:${sha("input-set")}`,boundary}});}test("P00 readiness passes only when every real check passes",()=>{const {root,context,boundary}=fixture();try{const result=ready(context,boundary);assert.equal(result.status,"PASS");assert.deepEqual(result.failReasons,[]);assert.equal(result.checks.length,5);assert.ok(result.checks.every(row=>row.status==="PASS"));}finally{removeTempDirSafe(root);}});test("P00 readiness reports typed FAIL reasons",()=>{const {root,context,boundary}=fixture();try{  fs.writeFileSync(path.join(root,"build/config-input.json"),"changed");assert.ok(ready(context,boundary).failReasons.includes("CONFIG_INPUT_CHANGED"));fs.writeFileSync(path.join(root,"build/config-input.json"),"bound");  context.runConfig.inputHashes["build/gate_manifest.json"]=`sha256:${sha("different")}`;assert.ok(ready(context,boundary).failReasons.includes("ENGINE_GATE_STALE"));context.runConfig.inputHashes["build/gate_manifest.json"]=`sha256:${sha("gate")}`;  context.profile.status="DRAFT";assert.ok(ready(context,boundary).failReasons.includes("PROFILE_NOT_APPROVED"));context.profile.status="APPROVED";context.capabilitySnapshot.treatments[0].id="changed";assert.ok(ready(context,boundary).failReasons.includes("CAPABILITY_STALE"));context.capabilitySnapshot.treatments[0].id="still-motion";context.policy.route="changed";assert.ok(ready(context,boundary).failReasons.includes("ROUTE_POLICY_STALE"));context.policy.route="fixture";assert.ok(ready(context,{...boundary,availability:"INCOMPLETE"}).failReasons.includes("RETAINED_INPUT_MISSING"));}finally{removeTempDirSafe(root);}});test("PReadinessV1 accepts FAIL records",()=>{const {root,context,boundary}=fixture();try{const result=ready(context,{...boundary,availability:"INCOMPLETE"});assert.equal(validateSchema(result,schema).length,0);const incomplete={...result};delete incomplete.failReasons;assert.ok(validateSchema(incomplete,schema).length>0);}finally{removeTempDirSafe(root);}});test("P00 refuses to commit FAIL readiness",async()=>{const source=fs.readFileSync(new URL("./p00_bind_qualify.mjs",import.meta.url),"utf8");assert.match(source,/code:\s*"CAPABILITY_BLOCK"/);assert.match(source,/retained:\s*\{inputSetHash:sha256Hex\(JSON\.stringify\(inputSet\)\),boundary\}/);const result=await validatePxx.P00({context:{runId:"run-fixture",episode,profile:{},runConfig:{inputHashes:{}},root:process.cwd(),paths:{receipts:""}},outputs:[{role:"readiness",payload:{schemaVersion:"PReadinessV1",episodeId:episode,runId:"run-fixture",inputSetHash:`sha256:${sha("i")}`,engineGateHash:"e",profileHash:`sha256:${sha("p")}`,capabilityHash:`sha256:${sha("c")}`,routePolicyHash:`sha256:${sha("r")}`,status:"FAIL",checks:[],failReasons:["RETAINED_INPUT_MISSING"]}}],phase:"post"});assert.equal(result.ok,false);});
+\ No newline at end of file
+diff --git a/build/tools/test_p11_render_route.mjs b/build/tools/test_p11_render_route.mjs
+index f1f461b..8173e30 100644
+--- a/build/tools/test_p11_render_route.mjs
++++ b/build/tools/test_p11_render_route.mjs
+@@ -14,6 +14,7 @@ import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
+ import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
+ import {emitGraphChapters, validateGraphChapterInput} from "./lib/p_render_adapters.mjs";
+ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
++import {validate as validateSchema} from "./lib/schema_check.mjs";
+ 
+ const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
+ const digest = renderGraphHash;
+@@ -57,16 +58,17 @@ try {
+   assert.ok(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),"exact scoped renderer consumes the one-use grant");
+   assert.equal(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),null,"a consumed grant cannot be replayed");
+   let calls=0, scopes=0;
+-  const manifest=renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",
+-    issueGrant:({stageRunId,parentRunId})=>{scopes++;assert.equal(stageRunId,"stage-run-fixture");assert.equal(parentRunId,stageRunId);return {stageRunId,parentRunId,env:{HYPERFRAMES_HANDOFF_TOKEN:"one-use-test-token",STAGE_RUN_ID:stageRunId}};},
+-    renderChild:(exe,args,options)=>{calls++;assert.equal(args.at(-1),"--all");assert.equal(options.env.STAGE_RUN_ID,"stage-run-fixture");
+-      const output=path.join(chapterDir,"render.mp4");fs.writeFileSync(output,"chapter-bytes");const profile=loadDeliveryProfile(root);
+-      fs.writeFileSync(path.join(chapterDir,"render_provenance.json"),JSON.stringify({episode,chapter:"chapter-one",outputSha256:sha256File(output),bytes:fs.statSync(output).size,inputFingerprint:chapterFingerprint(root,chapterDir),durationSeconds:1,fps:30,quality:"delivery",deliveryProfile:{id:profile.id,sha256:profile.sha256}}));
+-      return {status:0,error:null};}});
+-  assert.equal(calls,1); assert.equal(scopes,1); assert.equal(manifest.runId,"pipeline-run-fixture"); assert.equal(manifest.stageRunId,"stage-run-fixture");assert.equal(emitted.chapters[0].nodeIds[0],compiled.renderGraph.nodes[0].nodeId);
++  assert.throws(() => renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",
++    issueGrant:()=>{scopes++;}, renderChild:()=>{calls++;}}), error => error.code === "MISSING_FIELD" && /PChapterInputIndexV1/.test(error.message));
++  assert.equal(calls,0); assert.equal(scopes,0);assert.equal(emitted.chapters[0].nodeIds[0],compiled.renderGraph.nodes[0].nodeId);
+   const source=fs.readFileSync(new URL("./render_chapter.mjs",import.meta.url),"utf8");assert.match(source,/"--gpu"/);
+-  assert.equal(renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",issueGrant:()=>{throw new Error("unchanged render must not request another grant");},renderChild:()=>{throw new Error("unchanged render must not call the renderer");}}).chapters.length,1);
++  assert.throws(() => renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",issueGrant:()=>{throw new Error("legacy route must not request a grant");},renderChild:()=>{throw new Error("legacy route must not call the renderer");}}), /PChapterInputIndexV1/);
+   const missing=validateChapterManifest({manifest:{episode,chapters:[{id:"missing-chapter",dur:1}]},root,episode,renderGraph:compiled.renderGraph});
+   assert.equal(missing.ok,false);assert(missing.errors.some(error=>error.includes("missing or unsafe")));
+-  console.log("P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified.");
++  const chapterSchema=JSON.parse(fs.readFileSync(new URL("../schemas/ChapterRenderManifestV1.schema.json",import.meta.url),"utf8"));
++  const manifestFixture={schemaVersion:"ChapterRenderManifestV1",episodeId:episode,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",renderGraphHash:"a".repeat(64),inputHashes:{renderGraph:"a".repeat(64)},auditHash:"b".repeat(64),chapters:[{id:"chapter-one",path:`videos/${episode}/chapters/chapter-one/render.mp4`,sha256:"c".repeat(64),inputFingerprint:"d".repeat(64),durationMs:1000,expectedDurationMs:1000,fps:30,codec:{video:"h264",audio:"aac"},canvas:{width:1920,height:1080},chapterAudioReceiptHash:"e".repeat(64),auditHash:"f".repeat(64)}]};
++  assert.deepEqual(validateSchema(manifestFixture,chapterSchema),[]);
++  const withoutExpected=structuredClone(manifestFixture);delete withoutExpected.chapters[0].expectedDurationMs;
++  assert(validateSchema(withoutExpected,chapterSchema).some(error=>error.includes("expectedDurationMs")));
++  console.log("P11 render route PASS: current P10 graph input, run identity, scoped render grant, --gpu, hash-bound chapter output, and legacy-manifest refusal verified.");
+ } finally { const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(root).startsWith(tempBase));removeTempDirSafe(root); }
+diff --git a/build/tools/test_p12_p13_pipeline.mjs b/build/tools/test_p12_p13_pipeline.mjs
+index fa39fa5..80bf45c 100644
+--- a/build/tools/test_p12_p13_pipeline.mjs
++++ b/build/tools/test_p12_p13_pipeline.mjs
+@@ -56,15 +56,15 @@ function setupP12({failedAudit = false} = {}) {
+   write(chapterRelative, chapterBytes);
+   write("build/render_graph.json", {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash});
+   write(`videos/${episode}/chapters/manifest.json`, {schemaVersion: "PChapterManifestV1", episodeId: episode, runId, chapters: [{id: "chapter-one", dur: 1, startMs: 0, endMs: 1000}]});
+-  write(chapterManifestRelative, {schemaVersion: "ChapterRenderManifestV1", episodeId: episode, runId, stageRunId: "stage-p11-fixture", renderGraphHash: graphHash,
+-    inputHashes: {renderGraph: graphHash}, chapters: [{id: "chapter-one", path: chapterRelative, sha256: chapterHash, inputFingerprint: sha("chapter-input")} ]});
++  write(chapterManifestRelative, {schemaVersion: "ChapterRenderManifestV1", episodeId: episode, runId, stageRunId: "stage-p11-fixture", renderGraphHash: graphHash, auditHash: sha("chapter-audit"),
++    inputHashes: {renderGraph: graphHash}, chapters: [{id: "chapter-one", path: chapterRelative, sha256: chapterHash, inputFingerprint: sha("chapter-input"), durationMs: 1000, expectedDurationMs: 1000, fps: 30, codec: {video: "h264", audio: "aac"}, canvas: {width: 1920, height: 1080}, chapterAudioReceiptHash: sha("audio-receipt"), auditHash: sha("chapter-audit")} ]});
+   const manifestHash = fileSha(chapterManifestRelative);
+   const graph = {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash};
+   const chapterManifest = JSON.parse(fs.readFileSync(path.join(root, chapterManifestRelative), "utf8"));
+   const chapterAudit = {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graphHash, chapterManifestHash: manifestHash,
+     chapters: [{chapterId: "chapter-one", inputHash: chapterHash, checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
+   const producer = {model: "p-stage-runtime", provider: "engine", sessionId: "p11-producer", requestId: "p11-request"};
+-  let reviewIndex = 0;
++  let reviewIndex = 0; const p12Order = [];
+   const services = {
+     chapterManifest, renderGraph: graph,
+     auditChapters: async () => chapterAudit,
+@@ -90,8 +90,12 @@ function setupP12({failedAudit = false} = {}) {
+       receipt.inputHashes = {assembly: `sha256:${sha(JSON.stringify(assembly))}`};
+       return receipt;
+     },
+-    auditFinalMedia: async () => ({status: "PASS"}),
+-    packageDelivery: async () => ({status: "PASS"}),
++    auditFinalMedia: async () => { p12Order.push("final-media-audit"); return {status: "PASS"}; },
++    watchthroughInputs: {scriptPackage: {beats: [{id: "fixture-beat"}]}, alignment: {words: [{wordId: "fixture-word"}]}, allocation: {beats: [{beatId: "fixture-beat"}]}, chapterIndex: {chapters: [{chapterId: "chapter-one"}]}},
++    prepareP12FinalWatchthrough: async ({assembly}) => { p12Order.push("final-watchthrough"); return {sheet: {finalSha256: assembly.finalHash, samples: [{beat: "fixture-beat"}]},
++      review: {finalSha256: assembly.finalHash, reviewerRunId: "watchthrough-reviewer", verdicts: [{verdict: "PASS", narrationVisualMatch: true, textOverflow: false,
++        note: "shows: fixture frame | narration: the scene | verdict because: visible evidence supports this sample", observedNarration: "a visible fixture scene", authoredBy: {model: "qualified observer"}, reviewInputSha256: sha("watchthrough-sample")} ]}}; },
++    packageDelivery: async () => { p12Order.push("package"); return {status: "PASS"}; },
+     verifyDelivery: async () => ({schemaVersion: 3, episode, status: "delivery-verified", verifiedAt: new Date().toISOString(), assemblyRunId: "assembly-fixture",
+       route: binding(DELIVERY_FILES.route), runSummary: binding(DELIVERY_FILES.summary), runSummaryIdentity: binding(DELIVERY_FILES.identity), finalMediaPass: binding(DELIVERY_FILES.media),
+       semanticQa: {...binding(DELIVERY_FILES.semantic), reviewSheet: binding(`build/semantic_qa/${episode}/review_sheet.json`)}, visualQa: binding(DELIVERY_FILES.visual), metadata: binding(DELIVERY_FILES.metadata),
+@@ -105,7 +109,7 @@ function setupP12({failedAudit = false} = {}) {
+   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),`${JSON.stringify(routing)}\n`);
+   const configBytes=fs.readFileSync(path.join(root,"build/config/llm_routing.json"));
+   const context = {root, episode, jobId: "job-fixture", runId, stageRunId, stageId: "P12",policy:{productionLunaTransport:lunaPolicy},runConfig:{inputHashes:{"build/config/llm_routing.json":`sha256:${sha(configBytes)}`}}, serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P12", episodeId: episode, runId, stageRunId}, services: {adapterTools: new Map()}};
+-  return {context, services, chapterManifest, chapterBytes, chapterHash};
++  return {context, services, chapterManifest, chapterBytes, chapterHash, p12Order};
+ }
+ 
+ function p13Services(context, {interruptFirstPurge = false} = {}) {
+@@ -146,8 +150,9 @@ function p13Services(context, {interruptFirstPurge = false} = {}) {
+ }
+ 
+ try {
+-  const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash} = setupP12();
++  const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash, p12Order} = setupP12();
+   const p12Result = await produceP12(p12Context, p12AdapterServices);
++  assert.deepEqual(p12Order, ["final-watchthrough", "final-media-audit", "package"], "P12 samples the current final before audit and packages only after both checks");
+   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
+   assert.equal(p12Result.outputs.find(row => row.role === "verification").payload.status, "delivery-verified");
+   assert.deepEqual(p12Result.outputs.find(row => row.role === "chapter-audit").payload.findings, []);
+diff --git a/build/tools/test_p12_supplier_contract.mjs b/build/tools/test_p12_supplier_contract.mjs
+new file mode 100644
+index 0000000..709647c
+--- /dev/null
++++ b/build/tools/test_p12_supplier_contract.mjs
+@@ -0,0 +1 @@
++import test from "node:test";import assert from "node:assert/strict";import crypto from "node:crypto";import fs from "node:fs";import path from "node:path";import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./lib/p12_delivery_supplier.mjs";import {sha256File} from "./lib/final_watchthrough.mjs";import {producePDeliveryPackage} from "./lib/p_delivery_packaging.mjs";import {adaptRetainedS05, validateNarrationAlignment} from "./lib/narration_alignment.mjs";import {writePackagingFixture} from "./lib/test_packaging_fixture.mjs";import {draftP12YouTubeMetadata} from "./lib/p12_delivery_writer.mjs";import {buildP12ClipUseRecords} from "./lib/p12_delivery_supplier.mjs";import {validateClipUseDecision} from "./lib/clip_use_decision.mjs";const sha = value => crypto.createHash("sha256").update(value).digest("hex");const episode = assertFixtureEpisode("EP" + 9 + "12", "create P12 supplier contract fixture");function fixture(root) {  fs.mkdirSync(path.join(root,"build/intelligence"),{recursive:true});fs.writeFileSync(path.join(root,"build/intelligence/channel_profile.json"),JSON.stringify({niche_id:"fixture-niche",locale:"en-GB"}));  const finalPath = `videos/${episode}/${episode}_FINAL.mp4`, chapterPath = `videos/${episode}/chapters/chapter-one/render.mp4`;  for (const [name, bytes] of [[finalPath, "final"], [chapterPath, "chapter"]]) { const file = path.join(root, name); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, bytes); }  const graph = {graphHash: sha("graph")}, closure = {closureHash: sha("closure"), graphHash: graph.graphHash};  const child = {chapterId: "chapter-one", chapterTitle: "A chapter"};  const index = {chapters: [{chapterId: child.chapterId, sha256: sha("child")}]};  const assetPath = `videos/${episode}/selected/hero.png`, assetFile = path.join(root, assetPath); fs.mkdirSync(path.dirname(assetFile), {recursive: true}); fs.writeFileSync(assetFile, "selected hero");  const values = {    "P01:script-package": {scriptText: "retained script", beats: []},    "P02:narration-alignment": {inputFingerprint: sha("alignment"), words: []},    "P02:alignment-binding": {}, "P08:allocation": {beats: []}, "P08:assets": {assets: [{candidateId: "hero", path: assetPath, sourceHash: sha("selected hero")}]}, "P08:census": {allocations: []},"P05:checks":{items:[]},"P05:candidates":{items:[]},"P06:checks":{items:[]},"P06:candidates":{items:[]},    "P09:music": {planHash: sha("music")}, "P09:sfx": {planHash: sha("sfx")}, "P09:assets": {assets: []},    "P10:chapter-input": index, "P10:graph": graph, "P10:closure": closure, "P10:chapter-input:chapter-one": child,  };  const context = {root, episode, runId: "run-fixture", stageId: "P12", profile: {niche_id: "fixture-niche"}, services: {p12: {    readPArtifact: ({stageId, role}) => values[`${stageId}:${role}`],    probeFinalDuration: async () => 1,    metadataDraft:{episodeId:episode,runId:"run-fixture",titleVariants:[{text:"River gate holds back rising water",patternId:"pattern-0",formulaId:"formula-0",sourceVideoIds:["video-0"]}],routeEvidence:{taskName:"youtube-metadata-draft"}},    produceThumbnails:async()=>({schemaVersion:"P12GeneratedThumbnailsV1",variants:[{concept:"object-hero",patternId:"pattern-0",sha256:sha("fake")},{concept:"contrast-versus",patternId:"pattern-1",sha256:sha("fake2")},{concept:"text-led-curiosity",patternId:"pattern-2",sha256:sha("fake3")}],review:{verdict:"FAIL",observedMediaHashes:[]}}),  }}};  const manifestPath = path.join(root, `videos/${episode}/chapters/render_manifest.json`);  fs.writeFileSync(manifestPath, JSON.stringify({episodeId: episode, runId: context.runId, renderGraphHash: graph.graphHash,    chapters: [{id: "chapter-one", path: chapterPath, sha256: sha("chapter"), inputFingerprint: sha("child"), durationMs: 1000, expectedDurationMs: 1000}]}));  const alignmentRelative=`build/runtime/pipeline/${episode}/narration_alignment.json`;fs.mkdirSync(path.dirname(path.join(root,alignmentRelative)),{recursive:true});fs.writeFileSync(path.join(root,alignmentRelative),"{}");  const receipts=path.join(root,"build/runtime/pipeline",episode,"receipts");fs.mkdirSync(receipts,{recursive:true});fs.writeFileSync(path.join(receipts,"P02.json"),JSON.stringify({outputs:[{role:"narration-alignment",path:alignmentRelative}]}));  context.services.p12.outputManifestBinding=({stageId,role})=>({path:`build/runtime/pipeline/${episode}/receipts/${stageId}-${role}.json`,sha256:sha(`${stageId}-${role}`)});  return {context, assembly: {finalPath, finalHash: sha("final")}};}test("P12 supplier refuses missing measured current-niche research", async () => {  const root = makeTestTempDir("p12-supplier-patterns-");  try {    const {context, assembly} = fixture(root);    await assert.rejects(collectP12DeliveryPackageInputs({context, assembly}), error => error.code === "MISSING_FIELD" && /measured current-niche packaging research/.test(error.message));  } finally { removeTempDirSafe(root); }});test("prompt-only or user-supplied placeholder cannot satisfy generated thumbnails", async () => {  const root = makeTestTempDir("p12-supplier-thumbnails-");  try {    const {context, assembly} = fixture(root), researchDir = path.join(root, "research/channels/fixture-niche");    fs.mkdirSync(researchDir, {recursive: true});    const evidence = [];    for (let index = 0; index < 3; index += 1) { const name = `source-${index}.json`, bytes = JSON.stringify({id: index}); fs.writeFileSync(path.join(researchDir, name), bytes); evidence.push({path: `research/channels/fixture-niche/${name}`, sha256: sha(bytes)}); }    const patterns = {schemaVersion: 1, nicheId: "fixture-niche", measuredAt: "2026-10-01", researchEvidence: {sourceFiles: evidence},      keywordResearch: {measuredAt: "2026-10-01", source: "measured fixture", keywords: [{keyword: "river", source: "source", measuredAt: "2026-10-01", monthlySearches: 100}]}, patterns: []};    const concepts = ["object-hero", "contrast-versus", "text-led-curiosity"];    patterns.patterns = concepts.map((composition, index) => ({id: `pattern-${index}`, sourceVideos: [{videoId: `video-${index}`, title: "Measured source", channel: "Channel", url: "https://example.com/video", views: 1000, outlierScore: 2, baselineType: "median", metricSource: "source", evidenceFile: evidence[index].path, measuredAt: "2026-10-01"}], thumbnailAnatomy: {composition, subjectFraming: "center", subjectScale: "large", textWordCountMax: 2, textPlacement: "left", colourContrast: "high", focalObject: "object", emotionStakesCue: "curiosity", backgroundTreatment: "plain"}, titleFormula: {id: `formula-${index}`, structure: "subject plus consequence", maxCharacters: 60, powerWords: ["measured"], curiosityGap: "why", numberUsage: "only sourced"}}));    fs.writeFileSync(path.join(researchDir, "packaging_patterns.json"), JSON.stringify(patterns));    const promptDir = path.join(root, `videos/${episode}/thumbnails`); fs.mkdirSync(promptDir, {recursive: true}); fs.writeFileSync(path.join(promptDir, "nanobanana-prompts.md"), "three prompts only");    await assert.rejects(collectP12DeliveryPackageInputs({context, assembly}), error => error.code === "MISSING_FIELD" && /generated thumbnails/.test(error.message));    const variants = patterns.patterns.map((pattern, index) => {      const relative = `videos/${episode}/thumbnails/variant-${index}.png`, bytes = `thumbnail-${index}`;      fs.writeFileSync(path.join(root, relative), bytes);      return {variantId: `variant-${index}`, concept: pattern.thumbnailAnatomy.composition, path: relative, sha256: sha(bytes), patternId: pattern.id,        promptVariantId: pattern.id, sourceVideoIds: pattern.sourceVideos.map(row => row.videoId)};    });    const reviewRelative = `videos/${episode}/thumbnails/review.json`, reviewRecord = {episodeId: episode, verdict: "PASS", authenticated: true, reviewerId: "thumbnail-reviewer",      reviewerIdentity: {sessionId: "thumbnail-review-session"}, requestId: "thumbnail-request", responseId: "thumbnail-response",      routeEvidence: {requestId: "thumbnail-request", responseId: "thumbnail-response"}, observedFileHashes: variants.map(row => ({path: row.path, sha256: row.sha256}))};    fs.writeFileSync(path.join(root, reviewRelative), JSON.stringify(reviewRecord));    fs.writeFileSync(path.join(promptDir, "user_manifest.json"), JSON.stringify({episodeId: episode, variants,      review: {authenticated: true, reviewerId: "thumbnail-reviewer", evidence: {path: reviewRelative, sha256: sha(JSON.stringify(reviewRecord))}}, selectedVariantId: variants[0].variantId}));    fs.writeFileSync(path.join(root, variants[0].path), "changed-thumbnail");    await assert.rejects(collectP12DeliveryPackageInputs({context, assembly}), error => error.code === "MISSING_FIELD" && /generated thumbnails/.test(error.message));  } finally { removeTempDirSafe(root); }});test("P12 package writer refuses an unqualified artifact producer", async () => {  await assert.rejects(writeP12DeliveryPackageArtifacts({context: {services: {p12: {}}}}), error => error.code === "MISSING_FIELD");});test("P12 metadata draft comes only from the Opus youtube-metadata-draft route", async()=>{  const root=makeTestTempDir("p12-metadata-route-");  try{    const finalHash=sha("final"),fixtureDoc=writePackagingFixture({root,episode,finalSha256:finalHash}),patterns=JSON.parse(fs.readFileSync(path.join(root,fixtureDoc.patternsPath),"utf8"));    const scriptText="Engineering changed the bridge mechanism. The river rose behind the old gate.";    const titleVariants=["How engineers changed the bridge","Why this bridge still stands","The mechanism behind the bridge","What the bridge reveals","How engineering reshaped the crossing"].map((text,index)=>({text,patternId:`pattern-${(index%3)+1}`,formulaId:`formula-${(index%3)+1}`,sourceVideoIds:[`winner-${(index%3)+1}`]}));    const responseValue={titleVariants,description:"Engineering changed the bridge and its river crossing through a measured design.",tags:["engineering"],hashtags:["#engineering"],thumbnailCopy:{"object-hero":"Bridge mechanism","contrast-versus":"River gate","text-led-curiosity":"Bridge changed"},locale:"en-GB"};    let calls=0;const context={root,episode,runId:"run-fixture"},routeClients={opusClient:{complete:async()=>{calls++;return {transportStatus:"complete",provider:"claude-local",model:"claude-opus-5-5",requestId:"request",sessionId:"session",responseId:"response",text:JSON.stringify(responseValue)};}}};    const input={context,routeClients,patterns,patternBinding:{...fixtureDoc.patternBinding,nicheId:patterns.nicheId},scriptPackage:{scriptText,chapters:[]},renderedChapters:[{id:"chapter-one",title:"Bridge",durationSec:30}],locale:"en-GB"};    const draft=await draftP12YouTubeMetadata(input);assert.equal(draft.routeEvidence.taskName,"youtube-metadata-draft");assert.equal(calls,1);await draftP12YouTubeMetadata(input);assert.equal(calls,1);    const tooLong={...responseValue,thumbnailCopy:{...responseValue.thumbnailCopy,"object-hero":"Bridge mechanism changed at the river"}};    await assert.rejects(draftP12YouTubeMetadata({...input,context:{...context,runId:"run-long"},routeClients:{opusClient:{complete:async()=>({transportStatus:"complete",provider:"claude-local",model:"claude-opus-5-5",requestId:"r2",sessionId:"s2",text:JSON.stringify(tooLong)})}}}),error=>error.code==="QA_BLOCK");    const unknown=structuredClone(responseValue);unknown.titleVariants[0].formulaId="unknown";    await assert.rejects(draftP12YouTubeMetadata({...input,context:{...context,runId:"run-unknown"},routeClients:{opusClient:{complete:async()=>({transportStatus:"complete",provider:"claude-local",model:"claude-opus-5-5",requestId:"r3",sessionId:"s3",text:JSON.stringify(unknown)})}}}),error=>error.code==="QA_BLOCK");    await assert.rejects(draftP12YouTubeMetadata({...input,context:{...context,runId:"run-provider"},routeClients:{opusClient:{complete:async()=>({transportStatus:"complete",provider:"codex-subscription",model:"gpt-6-luna",requestId:"r4",sessionId:"s4",text:JSON.stringify(responseValue)})}}}),error=>error.code==="QA_BLOCK");    await assert.rejects(draftP12YouTubeMetadata({...input,context:{...context,runId:"run-unavailable"},routeClients:{opusClient:{complete:async()=>{throw new Error("offline");}}}}),error=>error.code==="AUTH_UNAVAILABLE");  }finally{removeTempDirSafe(root);}});test("P12 clip-use records are validated credit decisions",()=>{  const candidate={candidateId:"candidate",providerId:"provider",providerItemId:"item",mediaType:"video",sourceUrl:"https://example.test/video",rights:{license:"cc-by",statement:"Attribution permitted",evidenceUri:"https://example.test/rights"},technical:{durationMs:9000}};  const check={candidateId:"candidate",requirementId:"opportunity",checks:[{type:"rights",status:"PASS",evidenceRef:{sha256:sha("rights")}}]};  const input={allocation:{beats:[{beatId:"beat",candidateId:"candidate",opportunityIds:["opportunity"],wordStartMs:1000,wordEndMs:3000}]},overlays:{overlays:[]},census:{allocations:[{candidateId:"candidate",requirementId:"opportunity"}]},selectedAssets:{assets:[{candidateId:"candidate",path:"videos/asset.mp4",sourceHash:sha("asset"),rightsReceiptHash:sha("receipt")}]},checks:[check],candidates:[candidate],sourceMaterializations:{assets:[{candidateId:"candidate",sourceHash:sha("asset")}]},scriptPackage:{beats:[{beatId:"beat",narration:"The river moves."}]}};  const [record]=buildP12ClipUseRecords(input);assert.equal(record.rightsBasis,"open-license");assert.equal(record.decision,"use-muted");assert.equal(record.credit.position,"bottom-left");assert.ok(record.localMedia);assert.equal(validateClipUseDecision(record),record);  assert.throws(()=>buildP12ClipUseRecords({...input,candidates:[{...candidate,rights:{...candidate.rights,license:"all-rights-reserved"}}]}),error=>error.code==="RIGHTS_REJECT");});test("P12 seventeen delivery roles bind the current final SHA", async () => {  const root = makeTestTempDir("p12-package-final-sha-");  try {    const finalHash = sha("final bytes"), context = {root, episode, runId: "run-fixture", stageRunId: "p12-stage-fixture", stageId: "P12"};    const scriptText="The river turns here. This old gate still holds. Water rises behind the wall. Engineers watch the gauges. The spillway opens at dawn. Every turbine starts to hum.",words=scriptText.split(/\s+/u),step=Math.floor(30000/words.length);    const alignment=adaptRetainedS05({transcript:{words:words.map((text,index)=>({text:text.replace(/[.,]/gu,""),startMs:index*step,endMs:index*step+step-40,confidence:0.97}))},audio:{sha256:sha("retained narration audio"),durationMs:30000,sampleRateHz:48000},chapters:[],episodeId:episode,engineCommit:"c".repeat(40)});    assert.equal(validateNarrationAlignment(alignment,{episodeId:episode}).valid,true);    const roles = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];    const packageDoc = await producePDeliveryPackage({context, assembly: {episodeId: episode, runId: context.runId, assemblyRunId: "assembly-fixture", finalHash},      chapterAudit: {episodeId: episode, runId: context.runId}, chapterReview: {verdict: "PASS", reviewId: "chapter-review"}, independentReview: {verdict: "PASS", reviewId: "final-review"},      audioEvidence: {status: "PASS", measured: true, finalSha256: finalHash}, services: {writeDeliveryPackageArtifacts: async ({context: active}) => {        const artifacts = roles.map(role => {          const relative = `videos/${episode}/delivery/${role}.json`, bytes = `${role}:${finalHash}`;          fs.mkdirSync(path.dirname(path.join(root, relative)), {recursive: true}); fs.writeFileSync(path.join(root, relative), bytes);          return {role, path: relative, sha256: sha(bytes)};        });        return {artifacts, metadata: {status: "PASS", episode, pipelineRunId: active.runId, finalSha256: finalHash}};      }, collectDeliveryPackageInputs: async () => ({episodeId: episode, runId: context.runId, finalSha256: finalHash, alignment,        scriptText, chapterManifest: {chapters: [{id: "chapter-one"}]}, renderedChapters: [{id: "chapter-one", title: "The river", durationSec: 30}], finalDurationSec: 30,        metadataDraft: {}, thumbnailManifest: {}, patterns: {}, profile: {}, clipUseRecords: [], musicManifest: {cues: []}, sfxManifest: {cues: []}, mixAttestation: {files: []}, manifestBindings: []})}});    assert.deepEqual(Object.keys(packageDoc.artifacts).sort(), roles.sort());    assert.equal(packageDoc.finalSha256, finalHash);  } finally { removeTempDirSafe(root); }});test("P12 watch-through invalidates reuse when the assembled final changes during review", async () => {  const root = makeTestTempDir("p12-watchthrough-stale-");  try {    const {context, assembly} = fixture(root), finalFile = path.join(root, assembly.finalPath);    context.services.p12.runFinalWatchthroughReview = async () => {      fs.writeFileSync(finalFile, "changed after sampling");      return {sheet: {finalSha256: assembly.finalHash, producerRunId: "p12-producer", samples: [{beat: "fixture-beat"}]},        review: {finalSha256: assembly.finalHash, reviewerRunId: "independent-reviewer", verdicts: [{beat: "fixture-beat", verdict: "PASS", narrationVisualMatch: true, textOverflow: false,          note: "shows: a scene | narration: the line | verdict because: the visual supports the spoken words", observedNarration: "a visible scene", authoredBy: {model: "qualified observer"}, reviewInputSha256: sha("sample")}]}};    };    context.services.p12.outputManifestBinding = ({stageId, role}) => ({path: `build/runtime/pipeline/${episode}/receipts/${stageId}-${role}.manifest.json`, sha256: sha(`${stageId}-${role}`)});    context.services.p12.extractFinalWatchthroughSamples = async ({framePaths, audioPath}) => {      for (const relative of [...framePaths, audioPath]) { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, relative); }      return {framePaths, audioPath};    };    await assert.rejects(prepareP12FinalWatchthrough({context, assembly, scriptPackage: {beats: [{beatId: "fixture-beat", narration: "Fixture words"}], chapters: [{chapterId: "chapter-one", beatIds: ["fixture-beat"]}]},      alignment: {words: [{wordId: "word-one", text: "Fixture", startMs: 0, endMs: 400}, {wordId: "word-two", text: "words", startMs: 400, endMs: 1000}]},      allocation: {beats: [{beatId: "fixture-beat", candidateId: "fixture-candidate", treatmentId: "still-motion", rationale: "intent"}]}, chapterIndex: {chapters: [{chapterId: "chapter-one"}]}, reviewer: async () => ({})}), error => error.code === "STALE_CHECKPOINT");  } finally { removeTempDirSafe(root); }});test("P12 watch-through reviews the exact current final JPEG and WAV samples", async () => {  const root = makeTestTempDir("p12-watchthrough-current-samples-");  try {    const {context, assembly} = fixture(root), beatId = "current-final-beat", finalFile = path.join(root, assembly.finalPath);    context.stageRunId = "p12-producer";    context.services.p12.outputManifestBinding = ({stageId, role}) => ({path: `build/runtime/pipeline/${episode}/receipts/${stageId}-${role}.manifest.json`, sha256: sha(`${stageId}-${role}`)});    context.services.p12.extractFinalWatchthroughSamples = async ({framePaths, audioPath}) => {      for (const relative of [...framePaths, audioPath]) { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `observed:${relative}`); }      return {framePaths, audioPath};    };    context.services.p12.runFinalWatchthroughReview = async ({sheet, packets, exactMediaHashes}) => {      const frames = sheet.samples[0].frames, audio = sheet.samples[0].audio;      const reviewInputSha256 = sha(JSON.stringify({frames: frames.map(row => row.sha256), audio: audio.sha256}));      const reviewSheetSha256 = sha256File(path.join(root, `build/semantic_qa/${episode}/final_watchthrough_sheet.json`));      assert.equal(sha256File(finalFile), assembly.finalHash);      assert.deepEqual(packets[0].frames.map(row => row.sha256), frames.map(row => row.sha256));      assert.equal(packets[0].audio.sha256, audio.sha256);      assert.deepEqual(exactMediaHashes.sort(), [...frames.map(row => row.sha256), audio.sha256].sort());      return {finalSha256: assembly.finalHash, reviewSheetSha256, observedMediaHashes: exactMediaHashes,        review: {schemaVersion: 1, episode, reviewerRunId: "independent-watchthrough", finalSha256: assembly.finalHash, reviewSheetSha256,          sourceHashes: sheet.sourceHashes, inputHashes: {[beatId]: reviewInputSha256}, verdicts: [{beat: beatId, frames, verdict: "PASS", narrationVisualMatch: true,            textOverflow: false, note: "shows: river and bridge | narration: the current line | verdict because: the exact samples support the narration",            observedNarration: "river and bridge", authoredBy: {model: "qualified observer"}, reviewInputSha256} ]}};    };    const result = await prepareP12FinalWatchthrough({context, assembly,      scriptPackage: {beats: [{beatId, narration: "River bridge"}], chapters: [{chapterId: "chapter-one", beatIds: [beatId]}]},      alignment: {words: [{wordId: "word-one", text: "River", startMs: 0, endMs: 400}, {wordId: "word-two", text: "bridge", startMs: 400, endMs: 1000}]},      allocation: {beats: [{beatId, candidateId: "fixture-candidate", treatmentId: "still-motion", rationale: "match the spoken subject"}]},      chapterIndex: {chapters: [{chapterId: "chapter-one"}]}, reviewer: async () => ({})});    assert.equal(result.pass.finalSha256, assembly.finalHash);    assert.equal(result.pass.sampleCount, 1);  } finally { removeTempDirSafe(root); }});
+\ No newline at end of file
+diff --git a/build/tools/test_p13_purge_census.mjs b/build/tools/test_p13_purge_census.mjs
+new file mode 100644
+index 0000000..2677fd4
+--- /dev/null
++++ b/build/tools/test_p13_purge_census.mjs
+@@ -0,0 +1,37 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
++import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
++
++const episode = assertFixtureEpisode("EP" + 9 + "13", "create P13 purge fixture");
++
++test("P13 purges audition audio and chapter renders while retaining the delivered final and owned roots", () => {
++  const root = makeTestTempDir("p13-purge-census-");
++  try {
++    const audition = `build/runtime/pipeline/${episode}/runs/run-fixture/audio/audition.wav`, chapter = `videos/${episode}/chapters/chapter-one/render.mp4`;
++    const final = `videos/${episode}/${episode}_FINAL.mp4`, owned = "assets/owned/keep.wav";
++    for (const relative of [audition, chapter, final, owned]) { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, relative); }
++    const result = purgeP13RunMedia({root, episode, runId: "run-fixture", paths: [audition, chapter]});
++    assert.deepEqual(result.purgedPaths, [audition, chapter].sort());
++    assert.equal(fs.existsSync(path.join(root, audition)), false);
++    assert.equal(fs.existsSync(path.join(root, chapter)), false);
++    assert.equal(fs.existsSync(path.join(root, final)), true);
++    assert.equal(fs.existsSync(path.join(root, owned)), true);
++  } finally { removeTempDirSafe(root); }
++});
++
++test("P13 refuses a junction or symlink escape", t => {
++  const root = makeTestTempDir("p13-purge-junction-");
++  try {
++    const outside = path.join(root, "outside"); fs.mkdirSync(outside, {recursive: true}); fs.writeFileSync(path.join(outside, "render.mp4"), "outside");
++    const chapterParent = path.join(root, "videos", episode, "chapters"); fs.mkdirSync(chapterParent, {recursive: true});
++    const link = path.join(chapterParent, "chapter-one");
++    try { fs.symlinkSync(outside, link, process.platform === "win32" ? "junction" : "dir"); }
++    catch (error) { if (["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) return t.skip(`junction creation unavailable: ${error.code}`); throw error; }
++    assert.throws(() => purgeP13RunMedia({root, episode, runId: "run-fixture", paths: [`videos/${episode}/chapters/chapter-one/render.mp4`]}), /symbolic link|unsafe/i);
++    assert.equal(fs.readFileSync(path.join(outside, "render.mp4"), "utf8"), "outside");
++  } finally { removeTempDirSafe(root); }
++});

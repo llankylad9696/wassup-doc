@@ -14,6 +14,7 @@ import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
 import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
 import {emitGraphChapters, validateGraphChapterInput} from "./lib/p_render_adapters.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
 const digest = renderGraphHash;
@@ -57,16 +58,17 @@ try {
   assert.ok(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),"exact scoped renderer consumes the one-use grant");
   assert.equal(consumeAssemblyHandoff({scriptName:"render_chapter.mjs --all",grantFile,token:grantEnv.HYPERFRAMES_HANDOFF_TOKEN,env:grantEnv}),null,"a consumed grant cannot be replayed");
   let calls=0, scopes=0;
-  const manifest=renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",
-    issueGrant:({stageRunId,parentRunId})=>{scopes++;assert.equal(stageRunId,"stage-run-fixture");assert.equal(parentRunId,stageRunId);return {stageRunId,parentRunId,env:{HYPERFRAMES_HANDOFF_TOKEN:"one-use-test-token",STAGE_RUN_ID:stageRunId}};},
-    renderChild:(exe,args,options)=>{calls++;assert.equal(args.at(-1),"--all");assert.equal(options.env.STAGE_RUN_ID,"stage-run-fixture");
-      const output=path.join(chapterDir,"render.mp4");fs.writeFileSync(output,"chapter-bytes");const profile=loadDeliveryProfile(root);
-      fs.writeFileSync(path.join(chapterDir,"render_provenance.json"),JSON.stringify({episode,chapter:"chapter-one",outputSha256:sha256File(output),bytes:fs.statSync(output).size,inputFingerprint:chapterFingerprint(root,chapterDir),durationSeconds:1,fps:30,quality:"delivery",deliveryProfile:{id:profile.id,sha256:profile.sha256}}));
-      return {status:0,error:null};}});
-  assert.equal(calls,1); assert.equal(scopes,1); assert.equal(manifest.runId,"pipeline-run-fixture"); assert.equal(manifest.stageRunId,"stage-run-fixture");assert.equal(emitted.chapters[0].nodeIds[0],compiled.renderGraph.nodes[0].nodeId);
+  assert.throws(() => renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",
+    issueGrant:()=>{scopes++;}, renderChild:()=>{calls++;}}), error => error.code === "MISSING_FIELD" && /PChapterInputIndexV1/.test(error.message));
+  assert.equal(calls,0); assert.equal(scopes,0);assert.equal(emitted.chapters[0].nodeIds[0],compiled.renderGraph.nodes[0].nodeId);
   const source=fs.readFileSync(new URL("./render_chapter.mjs",import.meta.url),"utf8");assert.match(source,/"--gpu"/);
-  assert.equal(renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",issueGrant:()=>{throw new Error("unchanged render must not request another grant");},renderChild:()=>{throw new Error("unchanged render must not call the renderer");}}).chapters.length,1);
+  assert.throws(() => renderChapters({root,episode,renderGraph:compiled.renderGraph,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",issueGrant:()=>{throw new Error("legacy route must not request a grant");},renderChild:()=>{throw new Error("legacy route must not call the renderer");}}), /PChapterInputIndexV1/);
   const missing=validateChapterManifest({manifest:{episode,chapters:[{id:"missing-chapter",dur:1}]},root,episode,renderGraph:compiled.renderGraph});
   assert.equal(missing.ok,false);assert(missing.errors.some(error=>error.includes("missing or unsafe")));
-  console.log("P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified.");
+  const chapterSchema=JSON.parse(fs.readFileSync(new URL("../schemas/ChapterRenderManifestV1.schema.json",import.meta.url),"utf8"));
+  const manifestFixture={schemaVersion:"ChapterRenderManifestV1",episodeId:episode,runId:"pipeline-run-fixture",stageRunId:"stage-run-fixture",renderGraphHash:"a".repeat(64),inputHashes:{renderGraph:"a".repeat(64)},auditHash:"b".repeat(64),chapters:[{id:"chapter-one",path:`videos/${episode}/chapters/chapter-one/render.mp4`,sha256:"c".repeat(64),inputFingerprint:"d".repeat(64),durationMs:1000,expectedDurationMs:1000,fps:30,codec:{video:"h264",audio:"aac"},canvas:{width:1920,height:1080},chapterAudioReceiptHash:"e".repeat(64),auditHash:"f".repeat(64)}]};
+  assert.deepEqual(validateSchema(manifestFixture,chapterSchema),[]);
+  const withoutExpected=structuredClone(manifestFixture);delete withoutExpected.chapters[0].expectedDurationMs;
+  assert(validateSchema(withoutExpected,chapterSchema).some(error=>error.includes("expectedDurationMs")));
+  console.log("P11 render route PASS: current P10 graph input, run identity, scoped render grant, --gpu, hash-bound chapter output, and legacy-manifest refusal verified.");
 } finally { const tempBase=path.resolve(os.tmpdir())+path.sep;assert.ok(path.resolve(root).startsWith(tempBase));removeTempDirSafe(root); }

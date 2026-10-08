@@ -227,9 +227,10 @@ function expectedPurgeArtifacts({root, episode, completion} = {}) {
   if (!fs.existsSync(sheetFile) || sha256File(sheetFile) !== watchBinding.sha256) throw new Error("final watch-through sheet changed after S29 completion");
   const sheet = JSON.parse(fs.readFileSync(sheetFile, "utf8"));
   if (sheet.episode !== ep || !Array.isArray(sheet.samples) || !sheet.samples.length) throw new Error("final watch-through sheet is not current for the S30 episode");
-  const frames = sheet.samples.flatMap(sample => (sample.frames || []).map(frame => ({path: frame.path, sha256: frame.sha256})));
-  if (!frames.length || frames.some(frame => typeof frame.path !== "string" || !frame.path.startsWith(`videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}/`) || !frame.path.endsWith(".png") || !/^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")))) throw new Error("final watch-through sheet names an invalid transient frame");
-  const artifacts = [{path: uploadRelative, sha256: upload.sha256}, ...frames];
+  const samples = sheet.samples.flatMap(sample => [...(sample.frames || []).map(frame => ({path: frame.path, sha256: frame.sha256})), ...(sample.audio?.path ? [{path: sample.audio.path, sha256: sample.audio.sha256}] : [])]);
+  if (!samples.length || samples.some(item => typeof item.path !== "string" || !item.path.startsWith(`videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}/`) ||
+      !/\.(?:png|jpe?g|wav)$/i.test(item.path) || !/^[a-f0-9]{64}$/i.test(String(item.sha256 || "")))) throw new Error("final watch-through sheet names invalid transient sampled media");
+  const artifacts = [{path: uploadRelative, sha256: upload.sha256}, ...samples];
   if (new Set(artifacts.map(row => row.path)).size !== artifacts.length) throw new Error("S30 transient-media purge list contains duplicate paths");
   return {artifacts, sheet, sheetFile, sampleDirectory: `videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}`};
 }
@@ -328,11 +329,11 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
 export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null} = {}) {
   const ep=assertEpisode(episode);
   if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Array.isArray(paths)||!paths.length)throw new TypeError("P13 purge requires a runId and explicit non-empty media path list");
-  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
+  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,runPrefix=`build/runtime/pipeline/${ep}/runs/${runId}/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
   const receiptFile=safeProjectFile(base,receiptPath,"P13 purge receipt"),prior=fs.existsSync(receiptFile)?JSON.parse(fs.readFileSync(receiptFile,"utf8")):null;
   const rows=paths.map(value=>{
     const relative=rel(value);
-    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)
+    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix)&&!relative.startsWith(runPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)
       throw new Error(`P13 purge path is outside the run-owned media scope: ${relative}`);
     const file=safeProjectFile(base,relative,"P13 transient media");
     if(!fs.existsSync(file)){

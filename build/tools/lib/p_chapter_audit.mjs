@@ -31,7 +31,7 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")&&findings.length===0}],findings};
 }
 
-export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,probe=null,spawn=spawnSync,ffprobePath=null}={}){
+export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,expectedDurationMs=chapterInput?.presentationEndMs-chapterInput?.presentationStartMs,probe=null,spawn=spawnSync,ffprobePath=null}={}){
   const file=path.resolve(root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`);
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail("QA_BLOCK","rendered chapter output is missing");
   if(!audioReceipt||!HASH.test(audioReceipt.outputHash||"")||sha256File(path.resolve(root,audioReceipt.path))!==audioReceipt.outputHash)fail("STALE_CHECKPOINT","chapter audio mix receipt is stale");
@@ -39,7 +39,7 @@ export function auditPChapterOutput({root,context,renderGraph,chapterInput,compo
   if(!probe){const result=spawn(ffprobePath||binaries.ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
   const v=(probe.streams||[]).find(row=>row.codec_type==="video"),a=(probe.streams||[]).find(row=>row.codec_type==="audio"),durationMs=Math.round(Number(probe.format?.duration)*1000),profile=context.deliveryProfile?.profile;
   const checks={
-    duration:Number.isFinite(durationMs)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
+    duration:Number.isFinite(durationMs)&&Number.isInteger(expectedDurationMs)&&Math.abs(durationMs-expectedDurationMs)<=Math.max(1000/Number(profile.video.frameRate),40)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
     fps:Number(String(v?.r_frame_rate||"").split("/")[0])/Number(String(v?.r_frame_rate||"").split("/")[1]||1)===Number(profile.video.frameRate),
     codec:v?.codec_name===profile.video.codec&&a?.codec_name===profile.audio.codec,
     canvas:Number(v?.width)===profile.video.width&&Number(v?.height)===profile.video.height,

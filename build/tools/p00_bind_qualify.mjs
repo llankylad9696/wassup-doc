@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {runPStage} from "./lib/p_stage_runtime.mjs";
-import {adaptS01S08RetainedBoundary,adaptS07S08Readiness} from "./lib/p_retained_adapters.mjs";
+import {adaptS01S08RetainedBoundary,adaptP00Readiness} from "./lib/p_retained_adapters.mjs";
 import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 
 function bindApprovedAudioPolicy({root,profile,policy}){
@@ -18,14 +18,15 @@ function bindApprovedAudioPolicy({root,profile,policy}){
 }
 
 export async function produceP00(context){
-  const boundary=adaptS01S08RetainedBoundary({context});if(boundary.availability!=="COMPLETE")throw new Error("required retained inputs are incomplete");
+  const boundary=adaptS01S08RetainedBoundary({context});
   const policy=context.policy;if(!policy)throw new Error("P00 policy was not resolved by the stage runtime");
   bindApprovedAudioPolicy({root:context.root,profile:context.profile,policy});
   const channel=JSON.parse(fs.readFileSync(path.join(context.root,"build","channel_project.json"),"utf8"));const profileId=channel.profileId||channel.channelProfileId;if(!profileId)throw new Error("channel project must explicitly select profileId");
   const files=boundary.artifacts.filter(x=>x.availability==="present").map(x=>({role:x.role,path:x.path,sha256:x.sha256,bytes:x.bytes,schema:x.validator}));
   const inputSet={schemaVersion:"PipelineInputSetV1",episodeId:context.episode,jobId:context.jobId,jobRevision:JSON.parse(fs.readFileSync(path.join(context.jobDir,"job.json"),"utf8")).revision??0,channelId:channel.channelId||channel.slug,profileId,files};
   const cap=context.capabilitySnapshot;if(!cap||cap.profileId!==profileId)throw new Error("P00 current capability snapshot is missing or stale");
-  const readiness=adaptS07S08Readiness({context,retained:{inputSetHash:sha256Hex(JSON.stringify(inputSet))}});
+  const readiness=adaptP00Readiness({context,retained:{inputSetHash:sha256Hex(JSON.stringify(inputSet)),boundary}});
+  if(readiness.status==="FAIL")throw Object.assign(new Error(`P00 readiness FAIL: ${readiness.failReasons.join(", ")}`),{code:"CAPABILITY_BLOCK",readiness});
   return {outputs:[
     {role:"run-config",relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/run_config.json`,payload:context.runConfig,schema:"RunConfigV1"},
     {role:"input-set",relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/inputs.json`,payload:inputSet,schema:"PipelineInputSetV1"},

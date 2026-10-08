@@ -16,11 +16,15 @@ import {loadDeliveryProfile} from "./delivery_profiles.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
 import {inspectProfileProbe} from "./delivery_profiles.mjs";
-import {finalWatchthroughSheetPath} from "./final_watchthrough.mjs";
+import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.mjs";
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {validatePActualMediaReviewRecord} from "./p_actual_media_review.mjs";
+import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
+import {readPArtifact} from "./p_stage_runtime.mjs";
+import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
+import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -122,9 +126,11 @@ export async function adaptS28DeliveryVerification({context, verify = verifyDeli
 export async function produceP12(context, services = context?.services?.p12) {
   if (!context || context.stageId !== "P12") throw new TypeError("P12 producer requires current P12 stage context");
   const root = context.root, episode = context.episode;
-  const chapterManifest = services?.chapterManifest || readJson(root, `videos/${episode}/chapters/render_manifest.json`);
-  const graph = services?.renderGraph || readJson(root, "build/render_graph.json");
+  const chapterManifest = services?.chapterManifest || readPArtifact({context, stageId: "P11", role: "chapter-render-manifest", schema: "ChapterRenderManifestV1"});
+  const graph = services?.renderGraph || readPArtifact({context, stageId: "P10", role: "graph", schema: "RenderGraphV2"});
   if (chapterManifest?.episodeId !== episode || chapterManifest?.runId !== context.runId || chapterManifest?.renderGraphHash !== graph?.graphHash || !Array.isArray(chapterManifest?.chapters) || !chapterManifest.chapters.length) throw new Error("P12 requires the current P11 chapter manifest and locked render graph");
+  assertSchema(chapterManifest, "ChapterRenderManifestV1");
+  if (JSON.stringify(chapterManifest) !== JSON.stringify(readJson(root, `videos/${episode}/chapters/render_manifest.json`))) throw Object.assign(new Error("P12 P11 manifest artifact differs from the current chapter compatibility file"), {code: "STALE_CHECKPOINT"});
   const chapterAudit = await requireService(context, "auditChapters", services)({context, chapterManifest, graph});
   assertSchema(chapterAudit, "PChapterAuditV1");
   if (chapterAudit.episodeId !== episode || chapterAudit.runId !== context.runId || chapterAudit.renderGraphHash !== graph.graphHash || chapterAudit.chapterManifestHash !== fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)) ||
@@ -145,8 +151,17 @@ export async function produceP12(context, services = context?.services?.p12) {
   if (!fs.existsSync(assemblyCheckpointFile)) fs.writeFileSync(assemblyCheckpointFile, checkpointBytes, {flag: "wx"});
   const finalItems = await reviewMedia({context, scope: "P12_FINAL", chapterManifest, graph, finalPath: concatResult.finalPath});
   const finalReview = await adaptS27IndependentQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
+  const supplier = services || context.services?.p12;
+  const watchthroughInputs = services?.watchthroughInputs || {
+    scriptPackage: readPArtifact({context, stageId: "P01", role: "script-package", schema: "ScriptPackageV2"}),
+    alignment: readPArtifact({context, stageId: "P02", role: "narration-alignment", schema: "NarrationAlignmentV1"}),
+    allocation: readPArtifact({context, stageId: "P08", role: "allocation", schema: "StoryboardAllocationV1"}),
+    chapterIndex: readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"}),
+  };
+  const watchthrough = await requireService(context, "prepareP12FinalWatchthrough", supplier)({context, assembly: assemblyCheckpoint, ...watchthroughInputs,
+    reviewer: requireService(context, "review", supplier)});
   const audioEvidence = await requireService(context, "auditFinalMedia", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview});
-  await requireService(context, "packageDelivery", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview, chapterReview, chapterAudit, audioEvidence});
+  await requireService(context, "packageDelivery", services)({context, assembly: assemblyCheckpoint, independentReview: finalReview, chapterReview, chapterAudit, audioEvidence, watchthrough});
   const routeInput = {...assemblyCheckpoint, schemaVersion: "PAssemblyIdentityV1", stage: "P12", summaryHash: "0".repeat(64), classification: "fresh-final-pass"};
   const preparedRoute = adaptS26RunRoute({context, assembly: routeInput, root, publish: false});
   const creative = await requireService(context, "creativeAcceptance", services)({context, assembly: preparedRoute.identity, independentReview: finalReview});
@@ -299,7 +314,8 @@ export function deliveryVerificationBinding(root, episode) { return binding(root
 
 function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
   const mediaExtensions=new Set([".aac",".aif",".aiff",".avif",".bmp",".flac",".gif",".jpeg",".jpg",".m4a",".m4v",".mkv",".mov",".mp3",".mp4",".oga",".ogg",".opus",".png",".tif",".tiff",".wav",".webm",".webp"]);
-  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeFile(base,workRelative),paths=new Set(chapterPaths);
+  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeProjectFile(base,workRelative,"P13 run media root"),chapterRoot=safeProjectFile(base,`videos/${episode}/chapters`,`P13 chapter media root`),paths=new Set(chapterPaths);
+  const runRelative=`build/runtime/pipeline/${episode}/runs/${runId}`,runRoot=safeProjectFile(base,runRelative,"P13 stage media root");
   const priorRelative=`build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`,priorFile=safeFile(base,priorRelative);
   if(fs.existsSync(priorFile)){
     const prior=readJson(base,priorRelative);
@@ -319,6 +335,8 @@ function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
     }
   };
   visit(workRoot);
+  visit(runRoot);
+  visit(chapterRoot);
   return [...paths].sort();
 }
 
@@ -342,8 +360,11 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
     throw Object.assign(new Error(`P12 chapter graph/manifest validation failed: ${graphCheck.errors.join("; ")}`), {code: "QA_BLOCK"});
   }
   const profileEntry = loadDeliveryProfile(root), profile = {...profileEntry.profile, id: profileEntry.id, sha256: profileEntry.sha256};
-  const chapterInput = readJson(root, `videos/${episode}/chapters/manifest.json`);
-  const chapterInputById = new Map((chapterInput?.chapters || []).map(row => [row.id, row]));
+  const chapterInputIndex = readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"});
+  const chapterChildren = readPChapterInputs({root, index: chapterInputIndex, context});
+  const indexCheck = validatePChapterInputIndex(chapterInputIndex, {children: chapterChildren, context});
+  if (!indexCheck.ok) throw Object.assign(new Error(`P12 chapter input index is stale: ${indexCheck.errors.join("; ")}`), {code: "STALE_CHECKPOINT"});
+  const chapterInputById = new Map(chapterChildren.map(row => [row.chapterId, row]));
   const probe = file => JSON.parse(command(ffprobePath(), ["-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file], `ffprobe ${path.basename(file)}`).stdout);
   const expectedIds = chapterManifest.chapters.map(row => row.id);
   if (!expectedIds.length || new Set(expectedIds).size !== expectedIds.length) throw Object.assign(new Error("P12 chapter manifest is empty or repeats a chapter"), {code: "QA_BLOCK"});
@@ -352,18 +373,9 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
     if (typeof row.id !== "string" || row.path !== `videos/${episode}/chapters/${row.id}/render.mp4`) errors.push("chapter path is not canonical");
     const file = safeFile(root, row.path);
     if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || !fs.statSync(file).size || projectSha(root, row.path) !== row.sha256) errors.push("render bytes are missing, empty, unsafe, or stale");
-    const provenancePath = row.path.replace(/render\.mp4$/, "render_provenance.json");
-    const provenanceFile = safeFile(root, provenancePath);
-    if (!fs.existsSync(provenanceFile) || fs.lstatSync(provenanceFile).isSymbolicLink()) errors.push("render provenance is missing or unsafe");
-    let provenance = null;
-    if (fs.existsSync(provenanceFile)) provenance = readJson(root, provenancePath);
-    if (provenance?.episode !== episode || provenance?.chapter !== row.id || provenance?.outputSha256 !== row.sha256 || provenance?.inputFingerprint !== row.inputFingerprint) errors.push("render provenance does not match the P11 manifest");
-    const htmlPath = `videos/${episode}/chapters/${row.id}/index.html`, htmlFile = safeFile(root, htmlPath);
-    if (!fs.existsSync(htmlFile) || fs.lstatSync(htmlFile).isSymbolicLink()) errors.push("render source HTML is missing or unsafe");
-    else {
-      const html = fs.readFileSync(htmlFile, "utf8");
-      if (!html.includes("retained-narration-") || !html.includes("data-start=") || !html.includes("data-duration=")) errors.push("render source lacks bound narration and timed clips");
-    }
+    const input = chapterInputById.get(row.id), indexEntry = chapterInputIndex.chapters.find(item => item.chapterId === row.id);
+    if (!input || !indexEntry || row.inputFingerprint !== indexEntry.sha256 || row.expectedDurationMs !== input.presentationEndMs - input.presentationStartMs ||
+        !Number.isInteger(row.durationMs) || Math.abs(row.durationMs - row.expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) errors.push("render measurements do not match the exact P10 chapter input");
     let mediaProbe = null;
     if (fs.existsSync(file)) {
       try { mediaProbe = probe(file); } catch (error) { errors.push(error.message); }
@@ -374,14 +386,14 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
     const checks = [
       {id: "structure", status: errors.length ? "FAIL" : "PASS"},
       {id: "sequence", status: expectedIds.indexOf(row.id) >= 0 ? "PASS" : "FAIL"},
-      {id: "text", status: fs.existsSync(htmlFile) ? "PASS" : "FAIL"},
+      {id: "text", status: input?.schemaVersion === "PChapterInputV1" ? "PASS" : "FAIL"},
       {id: "layout", status: profileProbe.ok ? "PASS" : "FAIL"},
-      {id: "content", status: graphCheck.ok && chapterInputById.has(row.id) && graph.nodes.some(node => node.wordStartMs < Number(chapterInputById.get(row.id).endMs) && node.wordEndMs > Number(chapterInputById.get(row.id).startMs)) ? "PASS" : "FAIL"},
+      {id: "content", status: graphCheck.ok && input && graph.nodes.some(node => node.wordStartMs < input.presentationEndMs && node.wordEndMs > input.presentationStartMs) ? "PASS" : "FAIL"},
       {id: "media", status: mediaProbe?.streams?.some(stream => stream.codec_type === "audio") && profileProbe.ok ? "PASS" : "FAIL"},
     ];
     const pass = checks.every(check => check.status === "PASS");
     if (!pass) throw Object.assign(new Error(`P12 chapter QA failed for ${row.id}: ${errors.join("; ") || "chapter graph coverage is incomplete"}`), {code: "QA_BLOCK"});
-    return {chapterId: row.id, inputHash: row.sha256, checks, pass};
+    return {chapterId: row.id, inputHash: row.inputFingerprint, checks, pass};
   });
   return {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graph.graphHash, chapterManifestHash: manifestHash, chapters, findings: []};
 }
@@ -419,14 +431,25 @@ function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {
 function guardedP12Concat({context, args, scope} = {}) {
   if (scope !== "CONCAT" || context?.stageId !== "P12" || args?.qa?.verdict !== "PASS" || !Array.isArray(args.chapters) || !args.chapters.length) throw Object.assign(new Error("P12 guarded concat requires current passing chapter review and CONCAT scope"), {code: "QA_BLOCK"});
   const {root, episode} = context, manifest = readJson(root, `videos/${episode}/chapters/render_manifest.json`);
-  if (manifest.runId !== context.runId || manifest.renderGraphHash !== args.graphHash || JSON.stringify(args.chapters.map(row => row.id)) !== JSON.stringify(manifest.chapters.map(row => row.id))) throw Object.assign(new Error("P12 concat inputs do not match the current ordered chapter manifest"), {code: "STALE_CHECKPOINT"});
-  const chapterInput = readJson(root, `videos/${episode}/chapters/manifest.json`);
-  const chapterInputById = new Map((chapterInput?.chapters || []).map(row => [row.id, row]));
+  const graph = readPArtifact({context, stageId: "P10", role: "graph", schema: "RenderGraphV2"});
+  const chapterInputIndex = readPArtifact({context, stageId: "P10", role: "chapter-input", schema: "PChapterInputIndexV1"});
+  const chapterInputs = readPChapterInputs({root, index: chapterInputIndex, context});
+  const indexCheck = validatePChapterInputIndex(chapterInputIndex, {children: chapterInputs, context});
+  if (!indexCheck.ok || manifest.runId !== context.runId || manifest.renderGraphHash !== graph.graphHash || manifest.renderGraphHash !== args.graphHash ||
+      JSON.stringify(args.chapters.map(row => row.id)) !== JSON.stringify(manifest.chapters.map(row => row.id)) ||
+      JSON.stringify(manifest.chapters.map(row => row.id)) !== JSON.stringify(chapterInputIndex.chapters.map(row => row.chapterId))) {
+    throw Object.assign(new Error(`P12 concat inputs do not match the current ordered P10 chapter index${indexCheck.errors?.length ? `: ${indexCheck.errors.join("; ")}` : ""}`), {code: "STALE_CHECKPOINT"});
+  }
+  const chapterInputById = new Map(chapterInputs.map(row => [row.chapterId, row]));
   const entries = manifest.chapters.map(row => {
     if (projectSha(root, row.path) !== row.sha256) throw Object.assign(new Error(`P12 concat chapter changed: ${row.path}`), {code: "STALE_CHECKPOINT"});
-    const provenance = readJson(root, row.path.replace(/render\.mp4$/, "render_provenance.json"));
-    if (provenance?.inputFingerprint !== row.inputFingerprint || provenance?.outputSha256 !== row.sha256) throw Object.assign(new Error(`P12 concat chapter provenance changed: ${row.id}`), {code: "STALE_CHECKPOINT"});
-    return {id: row.id, file: row.path, sha256: row.sha256, expectedSeconds: Number(chapterInputById.get(row.id)?.dur)};
+    const child = chapterInputById.get(row.id), indexEntry = chapterInputIndex.chapters.find(item => item.chapterId === row.id);
+    const expectedDurationMs = child?.presentationEndMs - child?.presentationStartMs;
+    if (!child || !indexEntry || row.inputFingerprint !== indexEntry.sha256 || row.expectedDurationMs !== expectedDurationMs ||
+        !Number.isInteger(row.durationMs) || Math.abs(row.durationMs - expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) {
+      throw Object.assign(new Error(`P12 concat chapter ${row.id} is not bound to its measured P10 input`), {code: "STALE_CHECKPOINT"});
+    }
+    return {id: row.id, file: row.path, sha256: row.sha256, expectedSeconds: expectedDurationMs / 1000};
   });
   if (entries.some(row => !Number.isFinite(row.expectedSeconds) || row.expectedSeconds <= 0)) throw Object.assign(new Error("P12 chapter manifest has an invalid locked duration"), {code: "QA_BLOCK"});
   const concatRelative = `build/concat_manifest_${episode}.json`;
@@ -463,7 +486,7 @@ function guardedP12Concat({context, args, scope} = {}) {
 export function createP12ProductionServices({context} = {}) {
   if (!context?.serviceCapability || context.stageId !== "P12") throw new TypeError("P12 production adapters require the current P12 service capability");
   const root = context.root, episode = context.episode;
-  const routes = createPRouteClients({context});
+  const routes = context.services?.pRouteClients || createPRouteClients({context});
   let finalMediaAuditEvidence = null;
   context.services.adapterTools.set("p12-guarded-concat", async request => guardedP12Concat(request));
   context.services.adapterTools.set("p12-final-media-audit", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-final-media-audit", stageRunId: active.stageRunId,
@@ -471,8 +494,41 @@ export function createP12ProductionServices({context} = {}) {
   context.services.adapterTools.set("p12-delivery-verification", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-delivery-verification", stageRunId: active.stageRunId,
     value: verifyDelivery({root: active.root, episode: active.episode})}));
   return Object.freeze({
-    chapterManifest: readJson(root, `videos/${episode}/chapters/render_manifest.json`),
-    renderGraph: readJson(root, "build/render_graph.json"),
+    collectP12DeliveryPackageInputs: input => collectP12DeliveryPackageInputs(input),
+    writeP12DeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
+    prepareP12FinalWatchthrough: input => prepareP12FinalWatchthrough(input),
+    runFinalWatchthroughReview: async ({context: active, sheet, packets, exactMediaHashes} = {}) => {
+      const transport = active.services?.p12ActualMediaReviewTransport;
+      if (typeof transport !== "function") throw Object.assign(new Error("P12 qualified final-watch-through observer is unavailable"), {code: "AUTH_UNAVAILABLE", action: "DEFER", errorClass: "AUTH_UNAVAILABLE"});
+      if (!Array.isArray(packets) || !packets.length || !Array.isArray(exactMediaHashes) || !exactMediaHashes.length) throw Object.assign(new Error("P12 final-watch-through media census is incomplete"), {code: "MISSING_FIELD"});
+      const expected = [];
+      for (const packet of packets) for (const item of [...(packet.frames || []), packet.audio]) {
+        const file = safeFile(root, item.path);
+        if (!item?.path || !item.sha256 || !fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || fileHash(file) !== item.sha256) throw Object.assign(new Error(`P12 watch-through media packet is missing or stale: ${item?.path}`), {code: "STALE_CHECKPOINT"});
+        expected.push(item.sha256);
+      }
+      if (JSON.stringify([...expected].sort()) !== JSON.stringify([...exactMediaHashes].sort())) throw Object.assign(new Error("P12 watch-through exact media hashes differ from the persisted samples"), {code: "STALE_CHECKPOINT"});
+      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, producerId: active.stageRunId,
+        producerRequestId: active.stageRunId, root});
+      const routeCheck = validateLunaReceipt(envelope?.routeEvidence, {context: active, taskName: "p12-independent-review", policyHash: active.policy?.productionLunaTransport?.policyHash});
+      const observed = (envelope?.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort();
+      const review = envelope?.review;
+      if (!routeCheck.ok || !envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
+          envelope.route?.provider !== "codex-subscription" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.reasoningEffort !== "high" ||
+          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
+        throw Object.assign(new Error("P12 final-watch-through observer did not authenticate the exact current JPEG/WAV sample bytes"), {code: "QA_BLOCK"});
+      }
+      for (const row of review.verdicts) if (row.authoredBy?.model !== "gpt-6-luna") throw Object.assign(new Error("P12 sample observation lacks qualified Luna authorship"), {code: "QA_BLOCK"});
+      return {finalSha256: sheet.finalSha256, reviewSheetSha256: fileHash(safeFile(root, finalWatchthroughSheetPath(episode))), observedMediaHashes: observed,
+        review: {...review, reviewerRunId: envelope.reviewerId}};
+    },
+    collectDeliveryPackageInputs: input => collectP12DeliveryPackageInputs(input),
+    writeDeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
+    draftYouTubeMetadata: input => draftP12YouTubeMetadata({...input, routeClients: routes}),
+    writeQualifiedDeliveryArtifacts: input => writeQualifiedP12DeliveryArtifacts(input),
+    collectStandardsInputs: input => collectP12StandardsInputs(input),
+    produceThumbnails: input => produceP12Thumbnails(input),
+    prepareFinalWatchthrough: input => prepareP12FinalWatchthrough(input),
     auditChapters: auditP12Chapters,
     reviewMedia: p12ReviewItems,
     review: async ({scope, mediaManifest, episodeId, runId, producerIdentity} = {}) => {
@@ -531,7 +587,7 @@ export function createP12ProductionServices({context} = {}) {
     },
     concat: async ({context: active, chapters, qa, scope}) => {
       const result = await active.services.runPAdapterTool({adapterId: "p12-guarded-concat", tool: "guarded-concat", scope,
-        args: {chapters, qa, graphHash: readJson(active.root, "build/render_graph.json").graphHash}});
+        args: {chapters, qa, graphHash: readPArtifact({context: active, stageId: "P10", role: "graph", schema: "RenderGraphV2"}).graphHash}});
       return result;
     },
     creativeAcceptance: async ({context: active, assembly, independentReview}) => {
@@ -554,27 +610,24 @@ export function createP12ProductionServices({context} = {}) {
       finalMediaAuditEvidence = result.value;
       return result.value;
     },
-    packageDelivery: async ({context: active, assembly, independentReview, chapterReview, chapterAudit, audioEvidence: measuredAudioEvidence} = {}) => {
+    packageDelivery: async ({context: active, assembly, independentReview, chapterReview, chapterAudit, audioEvidence: measuredAudioEvidence, watchthrough: watchthroughEvidence} = {}) => {
       if (typeof active.services.p12?.collectDeliveryPackageInputs === "function" && typeof active.services.p12?.writeDeliveryPackageArtifacts === "function") {
         await producePDeliveryPackage({context: active, assembly, chapterAudit, chapterReview, independentReview,
-          audioEvidence: measuredAudioEvidence || finalMediaAuditEvidence, services: active.services.p12});
+          audioEvidence: measuredAudioEvidence || finalMediaAuditEvidence, services: {...active.services.p12, watchthrough: watchthroughEvidence,
+            writeDeliveryPackageArtifacts: input => active.services.p12.writeDeliveryPackageArtifacts({...input, watchthrough: watchthroughEvidence})}});
       }
+      const packagePath = `build/runtime/pipeline/${episode}/runs/${active.runId}/delivery/package.json`, packageFile = safeFile(root, packagePath);
+      if (!fs.existsSync(packageFile) || !fs.lstatSync(packageFile).isFile() || fs.lstatSync(packageFile).isSymbolicLink()) throw Object.assign(new Error("P12 supplier did not persist the current delivery package"), {code: "MISSING_FIELD"});
+      const packageDoc = readJson(root, packagePath);
+      if (packageDoc.schemaVersion !== "P12DeliveryPackageV1" || packageDoc.episodeId !== episode || packageDoc.runId !== active.runId || packageDoc.finalSha256 !== assembly.finalHash) throw Object.assign(new Error("P12 supplier package is stale or not bound to the current final"), {code: "STALE_CHECKPOINT"});
       const metadataRelative = DELIVERY_FILES.metadata, metadataFile = safeFile(root, metadataRelative);
       if (!fs.existsSync(metadataFile)) throw Object.assign(new Error("current P12 metadata, chapters, thumbnail, standards, QA and rights/credits producers are unavailable"), {code: "MISSING_FIELD"});
       const metadata = readJson(root, metadataRelative), finalSha256 = projectSha(root, `videos/${episode}/${episode}_FINAL.mp4`);
       if (metadata.status !== "PASS" || metadata.episode !== episode || metadata.pipelineRunId !== active.runId || metadata.finalSha256 !== finalSha256) throw Object.assign(new Error("P12 metadata package is stale, S-era, or not bound to the current final and run"), {code: "STALE_CHECKPOINT"});
-      const packageBindings = metadata.packaging || {}, roles = {
-        metadata: {path: metadataRelative, sha256: fileHash(metadataFile)},
-        chapters: {path: `videos/${episode}/chapters/render_manifest.json`}, thumbnails: packageBindings.thumbnailPackage,
-        standards: {path: `videos/${episode}/standards_audit.json`},
-        finalWatchthrough: {path: "build/final_watchthrough_pass.json"}, finalWatchthroughReviewSheet: {path: finalWatchthroughSheetPath(episode)},
-        finalWatchthroughReview: {path: "build/final_watchthrough_review.json"},
-        uploadMaster: {path: `videos/${episode}/${episode}_UPLOAD_1440P.mp4`}, rightsJson: packageBindings.rightsPacket?.json,
-        rightsMarkdown: packageBindings.rightsPacket?.markdown, creditsMarkdown: packageBindings.creditsDocuments?.markdown,
-        creditsDocx: packageBindings.creditsDocuments?.docx, pinnedCommentDraft: packageBindings.creditsDocuments?.pinnedCommentDraft,
-      };
-      const artifacts = {};
-      for (const [role, bindingValue] of Object.entries(roles)) {
+      const requiredRoles = ["metadata", "chapters", "thumbnails", "standards", "captionsSrt", "captionsVtt", "endScreen", "cards", "youtubeMetadata", "rightsJson", "rightsMarkdown", "creditsMarkdown", "creditsDocx", "pinnedCommentDraft", "finalWatchthrough", "finalWatchthroughReview", "uploadMaster"];
+      const artifacts = {...packageDoc.artifacts};
+      if (Object.keys(artifacts).length !== requiredRoles.length || requiredRoles.some(role => !artifacts[role])) throw Object.assign(new Error("P12 delivery package lacks one or more of its seventeen deliverable roles"), {code: "MISSING_FIELD"});
+      for (const [role, bindingValue] of Object.entries(artifacts)) {
         if (!bindingValue?.path) throw Object.assign(new Error(`P12 delivery package is missing ${role}`), {code: "MISSING_FIELD"});
         const file = safeFile(root, bindingValue.path);
         if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw Object.assign(new Error(`P12 delivery artifact is missing or unsafe: ${role}`), {code: "MISSING_FIELD"});
@@ -595,6 +648,7 @@ export function createP12ProductionServices({context} = {}) {
       writeJson(root, semanticRelative, semantic); writeJson(root, visualRelative, visual);
       writeJson(root, actualReviewsRelative, {schemaVersion: "P12ActualMediaReviewSetV1", episodeId: episode, runId: active.runId, reviews: [chapterReview, independentReview]});
       artifacts.semanticQa = binding(root, semanticRelative); artifacts.visualQa = binding(root, visualRelative); artifacts.actualMediaReviews = binding(root, actualReviewsRelative);
+      if (Object.keys(artifacts).length !== 20) throw Object.assign(new Error("P12 package must bind seventeen delivery roles and three current QA roles"), {code: "MISSING_FIELD"});
       const thumbnail = readJson(root, artifacts.thumbnails.path), chapterPackage = readJson(root, artifacts.chapters.path), watchthrough = readJson(root, artifacts.finalWatchthrough.path), media = readJson(root, DELIVERY_FILES.media);
       if (thumbnail.runId !== active.runId || thumbnail.producerRunId !== active.stageRunId || chapterPackage.episodeId !== episode || chapterPackage.runId !== active.runId ||
           watchthrough.episode !== episode || watchthrough.status !== "PASS" || watchthrough.producerRunId === watchthrough.reviewerRunId ||
@@ -602,10 +656,9 @@ export function createP12ProductionServices({context} = {}) {
           visual.episode !== episode || visual.runId !== active.runId || visual.status !== "PASS" || visual.reviewerIdentity?.sessionId === visual.producerIdentity?.sessionId) {
         throw Object.assign(new Error("P12 delivery package contains stale, dummy, or non-independent producer evidence"), {code: "QA_BLOCK"});
       }
-      const packagePath = `build/runtime/pipeline/${episode}/runs/${active.runId}/delivery/package.json`;
-      const packageDoc = {schemaVersion: "P12DeliveryPackageV1", episodeId: episode, runId: active.runId, stageRunId: active.stageRunId,
-        finalSha256, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: active.stageRunId, requestId: active.stageRunId}, artifacts,
-        createdAt: new Date().toISOString()};
+      packageDoc.stageRunId = active.stageRunId;
+      packageDoc.producerIdentity = {model: "p-stage-runtime", provider: "engine", sessionId: active.stageRunId, requestId: active.stageRunId};
+      packageDoc.artifacts = artifacts;
       writeJson(root, packagePath, packageDoc);
       return packageDoc;
     },

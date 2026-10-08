@@ -7,6 +7,8 @@ import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {requireAi33NarrationProfile} from "./narration_profile.mjs";
 import {createPRouteClients} from "./p_route_clients.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
+import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
+import {sha256Hex} from "./stage_input_fingerprint.mjs";
 
 const hash=file=>`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
 const safe=(root,file)=>{const rel=path.relative(root,file);if(!rel||rel.startsWith("..")||path.isAbsolute(rel)||!fs.lstatSync(file).isFile())throw new Error("retained artifact must be a contained regular file");return rel.replaceAll("\\","/");};
@@ -34,7 +36,28 @@ export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
   return {schemaVersion:"RetainedBoundaryV1",episodeId:episode,sourceJobId:job.jobId,sourceEngineCommit:context.runConfig.engineCommit,sourceMapHash:context.runConfig.inputHashes?.["production/EXECUTION_MAP.json"]||"sha256:"+"0".repeat(64),capturedAt:new Date().toISOString(),artifacts:artifacts.map(({required,...a})=>a),requiredRoles:artifacts.filter(a=>a.required).map(a=>a.role),availability:complete?"COMPLETE":"INCOMPLETE"};
 }
 export const adaptS01S04Intake=({context,job,inventory}={})=>adaptS01S08RetainedBoundary({context,inventory});
-export const adaptS07S08Readiness=({context,retained}={})=>({schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"sha256:"+"0".repeat(64),engineGateHash:context.runConfig.inputHashes?.["build/gate_manifest.json"]||context.runConfig.engineCommit,profileHash:context.runConfig.profileHash,capabilityHash:context.runConfig.capabilitySnapshotHash,routePolicyHash:context.runConfig.policyHash,status:"PASS"});
+export const adaptP00Readiness=({context,retained}={})=>{
+  const reasonsByCheck={"retained-inputs":[],"config-inputs":[],profile:[],capability:[],"route-policy":[]};
+  if(!retained?.inputSetHash||!/^sha256:[0-9a-f]{64}$/i.test(retained.inputSetHash)||!retained?.boundary||retained.boundary.availability!=="COMPLETE"||
+    (retained.boundary.requiredRoles||[]).some(role=>!(retained.boundary.artifacts||[]).some(row=>row.role===role&&row.availability==="present"))) reasonsByCheck["retained-inputs"].push("RETAINED_INPUT_MISSING");
+  const root=path.resolve(context.root);
+  for(const [key,expected] of Object.entries(context.runConfig?.inputHashes||{})){
+    if(!key.includes("/"))continue;
+    const normalized=key.replaceAll("\\","/");
+    if(normalized.startsWith("/")||normalized.split("/").some(part=>!part||part==="."||part==="..")){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
+    const file=path.resolve(root,normalized);
+    if(!file.startsWith(`${root}${path.sep}`)||!fs.existsSync(file)){reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");continue;}
+    try{const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`!==expected)reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");}
+    catch{reasonsByCheck["config-inputs"].push(key==="build/gate_manifest.json"?"ENGINE_GATE_STALE":"CONFIG_INPUT_CHANGED");}
+  }
+  if(context.profile?.status!=="APPROVED")reasonsByCheck.profile.push("PROFILE_NOT_APPROVED");
+  if(context.runConfig?.profileHash!==`sha256:${context.profile?.profileHash}`)reasonsByCheck.profile.push("PROFILE_HASH_MISMATCH");
+  if(!context.capabilitySnapshot||sha256Hex(canonicalizeForHash(context.capabilitySnapshot))!==context.runConfig?.capabilitySnapshotHash)reasonsByCheck.capability.push("CAPABILITY_STALE");
+  if(!context.policy||sha256Hex(canonicalizeForHash(context.policy))!==context.runConfig?.policyHash)reasonsByCheck["route-policy"].push("ROUTE_POLICY_STALE");
+  const checks=Object.entries(reasonsByCheck).map(([checkId,reasons])=>({checkId,status:reasons.length?"FAIL":"PASS",reasons:[...new Set(reasons)]}));
+  const failReasons=[...new Set(checks.flatMap(row=>row.reasons))];
+  return {schemaVersion:"PReadinessV1",episodeId:context.episode,runId:context.runId,inputSetHash:retained.inputSetHash||"",engineGateHash:context.runConfig?.inputHashes?.["build/gate_manifest.json"]||context.runConfig?.engineCommit||"",profileHash:context.runConfig?.profileHash||"sha256:"+"0".repeat(64),capabilityHash:context.runConfig?.capabilitySnapshotHash||"sha256:"+"0".repeat(64),routePolicyHash:context.runConfig?.policyHash||"sha256:"+"0".repeat(64),status:failReasons.length?"FAIL":"PASS",checks,failReasons};
+};
 function contentHash(value){return `sha256:${crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")}`;}
 const clone=value=>value==null?value:JSON.parse(JSON.stringify(value));
 const firstArray=(...values)=>values.find(Array.isArray)||[];

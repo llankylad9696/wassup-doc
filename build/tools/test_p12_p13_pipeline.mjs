@@ -56,15 +56,15 @@ function setupP12({failedAudit = false} = {}) {
   write(chapterRelative, chapterBytes);
   write("build/render_graph.json", {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash});
   write(`videos/${episode}/chapters/manifest.json`, {schemaVersion: "PChapterManifestV1", episodeId: episode, runId, chapters: [{id: "chapter-one", dur: 1, startMs: 0, endMs: 1000}]});
-  write(chapterManifestRelative, {schemaVersion: "ChapterRenderManifestV1", episodeId: episode, runId, stageRunId: "stage-p11-fixture", renderGraphHash: graphHash,
-    inputHashes: {renderGraph: graphHash}, chapters: [{id: "chapter-one", path: chapterRelative, sha256: chapterHash, inputFingerprint: sha("chapter-input")} ]});
+  write(chapterManifestRelative, {schemaVersion: "ChapterRenderManifestV1", episodeId: episode, runId, stageRunId: "stage-p11-fixture", renderGraphHash: graphHash, auditHash: sha("chapter-audit"),
+    inputHashes: {renderGraph: graphHash}, chapters: [{id: "chapter-one", path: chapterRelative, sha256: chapterHash, inputFingerprint: sha("chapter-input"), durationMs: 1000, expectedDurationMs: 1000, fps: 30, codec: {video: "h264", audio: "aac"}, canvas: {width: 1920, height: 1080}, chapterAudioReceiptHash: sha("audio-receipt"), auditHash: sha("chapter-audit")} ]});
   const manifestHash = fileSha(chapterManifestRelative);
   const graph = {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash};
   const chapterManifest = JSON.parse(fs.readFileSync(path.join(root, chapterManifestRelative), "utf8"));
   const chapterAudit = {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graphHash, chapterManifestHash: manifestHash,
     chapters: [{chapterId: "chapter-one", inputHash: chapterHash, checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
   const producer = {model: "p-stage-runtime", provider: "engine", sessionId: "p11-producer", requestId: "p11-request"};
-  let reviewIndex = 0;
+  let reviewIndex = 0; const p12Order = [];
   const services = {
     chapterManifest, renderGraph: graph,
     auditChapters: async () => chapterAudit,
@@ -90,8 +90,12 @@ function setupP12({failedAudit = false} = {}) {
       receipt.inputHashes = {assembly: `sha256:${sha(JSON.stringify(assembly))}`};
       return receipt;
     },
-    auditFinalMedia: async () => ({status: "PASS"}),
-    packageDelivery: async () => ({status: "PASS"}),
+    auditFinalMedia: async () => { p12Order.push("final-media-audit"); return {status: "PASS"}; },
+    watchthroughInputs: {scriptPackage: {beats: [{id: "fixture-beat"}]}, alignment: {words: [{wordId: "fixture-word"}]}, allocation: {beats: [{beatId: "fixture-beat"}]}, chapterIndex: {chapters: [{chapterId: "chapter-one"}]}},
+    prepareP12FinalWatchthrough: async ({assembly}) => { p12Order.push("final-watchthrough"); return {sheet: {finalSha256: assembly.finalHash, samples: [{beat: "fixture-beat"}]},
+      review: {finalSha256: assembly.finalHash, reviewerRunId: "watchthrough-reviewer", verdicts: [{verdict: "PASS", narrationVisualMatch: true, textOverflow: false,
+        note: "shows: fixture frame | narration: the scene | verdict because: visible evidence supports this sample", observedNarration: "a visible fixture scene", authoredBy: {model: "qualified observer"}, reviewInputSha256: sha("watchthrough-sample")} ]}}; },
+    packageDelivery: async () => { p12Order.push("package"); return {status: "PASS"}; },
     verifyDelivery: async () => ({schemaVersion: 3, episode, status: "delivery-verified", verifiedAt: new Date().toISOString(), assemblyRunId: "assembly-fixture",
       route: binding(DELIVERY_FILES.route), runSummary: binding(DELIVERY_FILES.summary), runSummaryIdentity: binding(DELIVERY_FILES.identity), finalMediaPass: binding(DELIVERY_FILES.media),
       semanticQa: {...binding(DELIVERY_FILES.semantic), reviewSheet: binding(`build/semantic_qa/${episode}/review_sheet.json`)}, visualQa: binding(DELIVERY_FILES.visual), metadata: binding(DELIVERY_FILES.metadata),
@@ -105,7 +109,7 @@ function setupP12({failedAudit = false} = {}) {
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.writeFileSync(path.join(root,"build/config/llm_routing.json"),`${JSON.stringify(routing)}\n`);
   const configBytes=fs.readFileSync(path.join(root,"build/config/llm_routing.json"));
   const context = {root, episode, jobId: "job-fixture", runId, stageRunId, stageId: "P12",policy:{productionLunaTransport:lunaPolicy},runConfig:{inputHashes:{"build/config/llm_routing.json":`sha256:${sha(configBytes)}`}}, serviceCapability: {pipelineId: "p00-p13-v1", stageId: "P12", episodeId: episode, runId, stageRunId}, services: {adapterTools: new Map()}};
-  return {context, services, chapterManifest, chapterBytes, chapterHash};
+  return {context, services, chapterManifest, chapterBytes, chapterHash, p12Order};
 }
 
 function p13Services(context, {interruptFirstPurge = false} = {}) {
@@ -146,8 +150,9 @@ function p13Services(context, {interruptFirstPurge = false} = {}) {
 }
 
 try {
-  const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash} = setupP12();
+  const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash, p12Order} = setupP12();
   const p12Result = await produceP12(p12Context, p12AdapterServices);
+  assert.deepEqual(p12Order, ["final-watchthrough", "final-media-audit", "package"], "P12 samples the current final before audit and packages only after both checks");
   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
   assert.equal(p12Result.outputs.find(row => row.role === "verification").payload.status, "delivery-verified");
   assert.deepEqual(p12Result.outputs.find(row => row.role === "chapter-audit").payload.findings, []);

@@ -86,51 +86,8 @@ export function renderPChapter({context,composition,renderChild=spawnSync,issueG
 
 export function renderChapters({renderGraph, root = process.cwd(), episode, runId = process.env.PIPELINE_RUN_ID, stageRunId = process.env.STAGE_RUN_ID,
   renderChild = spawnSync, issueGrant = issueAssemblyHandoff} = {}) {
-  const ep = safeEpisode(episode);
-  runId = String(runId || "").trim();
-  stageRunId = String(stageRunId || "").trim();
-  if (!runId || !stageRunId) throw new Error("chapter rendering requires pipeline runId and machine-issued stageRunId");
-  if (!renderGraph || renderGraph.episodeId !== ep) throw new TypeError("current locked RenderGraphV2 is required");
-  const graphResult = validateRenderGraph(renderGraph);
-  if (!graphResult.ok) throw new TypeError(`render graph is invalid: ${graphResult.errors.join("; ")}`);
-  const base = path.resolve(root), manifestFile = projectFile(base, `videos/${ep}/chapters/manifest.json`);
-  const lockedGraphFile = projectFile(base, "build/render_graph.json");
-  if (!fs.existsSync(lockedGraphFile) || !fs.lstatSync(lockedGraphFile).isFile() || fs.lstatSync(lockedGraphFile).isSymbolicLink()) throw new Error("persisted locked render graph is missing or unsafe");
-  const persistedGraph = readJson(lockedGraphFile);
-  if (persistedGraph.graphHash !== renderGraph.graphHash || persistedGraph.schemaVersion !== "RenderGraphV2") throw new Error("provided render graph differs from the persisted bare graph lock");
-  if (!fs.existsSync(manifestFile) || !fs.lstatSync(manifestFile).isFile() || fs.lstatSync(manifestFile).isSymbolicLink()) throw new Error("current chapter manifest is missing or unsafe");
-  const manifest = readJson(manifestFile);
-  const chapters = Array.isArray(manifest) ? manifest : manifest.chapters;
-  const normalized = {episode: ep, chapters};
-  if (!Array.isArray(chapters) || !chapters.length) throw new Error("chapter manifest has no locked chapters");
-  const renderer = path.resolve(base, "build/tools/render_chapter.mjs");
-  const currentOutputs = chapters.every(chapter => {
-    try {
-      const outputFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render.mp4`), provenanceFile = projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`);
-      if (!fs.existsSync(outputFile) || !fs.existsSync(provenanceFile)) return false;
-      const evidence = readJson(provenanceFile);
-      return evidence.outputSha256 === sha256File(outputFile) && evidence.inputFingerprint === chapterFingerprint(base, path.dirname(outputFile));
-    } catch { return false; }
-  });
-  if (!currentOutputs) {
-    const scope = issueGrant({root: base, stageRunId, parentRunId: stageRunId});
-    if (!scope?.env?.HYPERFRAMES_HANDOFF_TOKEN || scope.stageRunId !== stageRunId || scope.parentRunId !== stageRunId) throw new Error("P11 render grant was not scoped to this stage attempt");
-    const result = renderChild(process.execPath, [renderer, path.dirname(manifestFile), "--all"], {cwd: base, shell: false, windowsHide: true, encoding: "utf8", stdio: "inherit", env: {...process.env, ...scope.env, PIPELINE_RUN_ID: runId}});
-    if (result.error) throw new Error(`chapter renderer could not start: ${result.error.message}`);
-    if (result.status !== 0) throw new Error(`chapter renderer failed with exit ${result.status}`);
-  }
-  const checked = validateChapterManifest({manifest: normalized, root: base, episode: ep, renderGraph});
-  if (!checked.ok) throw new Error(`chapter render QA did not close: ${checked.errors.join("; ")}`);
-  const chapterRows = chapters.map(chapter => {
-    const relative = `videos/${ep}/chapters/${chapter.id}/render.mp4`, provenance = readJson(projectFile(base, `videos/${ep}/chapters/${chapter.id}/render_provenance.json`));
-    return {id: chapter.id, path: relative, sha256: sha256File(projectFile(base, relative)), inputFingerprint: provenance.inputFingerprint};
-  });
-  const renderManifest = {schemaVersion: "ChapterRenderManifestV1", episodeId: ep, runId, stageRunId, renderGraphHash: renderGraph.graphHash,
-    inputHashes: {renderGraph: renderGraph.graphHash, ...Object.fromEntries(Object.entries(renderGraph.sourceHashes).map(([key, value]) => [`graph.${key}`, value]))}, chapters: chapterRows};
-  const outputRelative = `videos/${ep}/chapters/render_manifest.json`, outputFile = projectFile(base, outputRelative), temp = `${outputFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(renderManifest, null, 2)}\n`, {flag: "wx"});
-  renameWithRetry(temp, outputFile, {removeSourceOnFailure: true});
-  return {...renderManifest, manifestPath: outputRelative};
+  void renderGraph; void root; void episode; void runId; void stageRunId; void renderChild; void issueGrant;
+  throw Object.assign(new Error("P11 no longer reads legacy chapter HTML manifests; current P10 PChapterInputIndexV1 is required"), {code: "MISSING_FIELD"});
 }
 
 export async function renderPChapterSet({context,compositions,renderSessionFactory=startHyperFramesRenderSession,issueGrant=issueAssemblyHandoff,consumeGrant=consumeAssemblyHandoff,probeChild=spawnSync}={}){
@@ -164,7 +121,7 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
         fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:1,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true},null,2)+"\n");
       }
       const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
-      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:fingerprint,durationMs:Math.round(Number(probe.format?.duration)*1000),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
+      results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
     }
     return results;
   }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
@@ -187,7 +144,9 @@ export async function produceP11(context){
   const bound=await loadBoundP00Context({root:context.root,episode:context.episode,runId:context.runId});
   if(bound.contextHash!==context.contextHash)throw Object.assign(new Error("P11 loaded a different P00 contextHash"),{code:"STALE_CHECKPOINT"});
   if(chapterIndex.schemaVersion!=="PChapterInputIndexV1"||chapterIndex.contextHash!==bound.contextHash||chapterIndex.episodeId!==context.episode||chapterIndex.runId!==context.runId||chapterIndex.graphHash!==graph.graphHash)throw Object.assign(new Error("P10 PChapterInputIndex binding is stale"),{code:"STALE_CHECKPOINT"});
-  const children=readPChapterInputs({root:context.root,index:chapterIndex,context});
+  const indexedChildren=readPChapterInputs({root:context.root,index:chapterIndex,context});
+  const children=chapterIndex.chapters.map(row=>readPArtifact({context,stageId:"P10",role:`chapter-input:${row.chapterId}`,schema:"PChapterInputV1"}));
+  if(JSON.stringify(children)!==JSON.stringify(indexedChildren))throw Object.assign(new Error("P11 P10 child artifacts differ from their indexed bytes"),{code:"STALE_CHECKPOINT"});
   const ready=validateGraphChapterInput({renderGraph:graph,chapterInput:chapterIndex,children,assetClosure:closure,narrationHash:chapterIndex.alignmentHash,deliveryProfileHash:context.deliveryProfile?.sha256,context});
   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
@@ -201,12 +160,16 @@ export async function produceP11(context){
     compositions.push(composition);mixes.push(mix);preAudits.push(audit);
   }
   const durations=children.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};
-  const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>({...compositions[index],chapterId:row.chapterId,durationMs:durations[index]})),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
+  const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>{
+    const inputFingerprint=chapterIndex.chapters.find(entry=>entry.chapterId===row.chapterId)?.sha256;
+    if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
+    return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint};
+  }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
   const postAudits=[];
-  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,spawn:context.services?.probeChild||spawnSync}));
+  for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,spawn:context.services?.probeChild||spawnSync}));
   const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:crypto.createHash("sha256").update(JSON.stringify(compositions.map(row=>({chapterId:row.chapterId,inputHash:row.inputHash,html:row.html.sha256,timeline:row.timeline.sha256})))).digest("hex"),chapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings)};
   const auditHash=crypto.createHash("sha256").update(JSON.stringify(audit)).digest("hex");
-  const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,auditHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:crypto.createHash("sha256").update(JSON.stringify(chapterIndex)).digest("hex"),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(mixes.map((row,i)=>[`audio.${children[i].chapterId}`,row.sha256]))},chapters:rendered.map((row,i)=>({id:row.chapterId,path:row.path,sha256:row.sha256,inputFingerprint:row.inputFingerprint,durationMs:row.durationMs,fps:row.fps,codec:{video:row.videoCodec,audio:row.audioCodec},canvas:{width:row.width,height:row.height},chapterAudioReceiptHash:crypto.createHash("sha256").update(JSON.stringify(mixes[i].receipt)).digest("hex"),auditHash:crypto.createHash("sha256").update(JSON.stringify(postAudits[i])).digest("hex")}))};
+  const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,auditHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:crypto.createHash("sha256").update(JSON.stringify(chapterIndex)).digest("hex"),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(mixes.map((row,i)=>[`audio.${children[i].chapterId}`,row.sha256]))},chapters:rendered.map((row,i)=>({id:row.chapterId,path:row.path,sha256:row.sha256,inputFingerprint:row.inputFingerprint,durationMs:row.durationMs,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,fps:row.fps,codec:{video:row.videoCodec,audio:row.audioCodec},canvas:{width:row.width,height:row.height},chapterAudioReceiptHash:crypto.createHash("sha256").update(JSON.stringify(mixes[i].receipt)).digest("hex"),auditHash:crypto.createHash("sha256").update(JSON.stringify(postAudits[i])).digest("hex")}))};
   const errs=validateSchema(renderManifest,JSON.parse(fs.readFileSync(path.join(context.root,"build/schemas/ChapterRenderManifestV1.schema.json"),"utf8")));
   if(errs.length)throw Object.assign(new Error(`P11 render manifest is invalid: ${errs.join("; ")}`),{code:"SCHEMA_MISMATCH"});
   const compatibility=projectFile(context.root,`videos/${context.episode}/chapters/render_manifest.json`),bytes=`${JSON.stringify(renderManifest,null,2)}\n`,temp=`${compatibility}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,bytes,{flag:"wx"});renameWithRetry(temp,compatibility,{removeSourceOnFailure:true});
