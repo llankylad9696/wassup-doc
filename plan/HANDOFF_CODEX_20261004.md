@@ -1777,3 +1777,28 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      connect useful free keyed sources: .env key NAMES are listed in the brief
      (values never read); keyed providers mostly already registered.
      EP001 NOT READY.
+165. UPDATE (2026-10-08 ~14:50 SAST, Claude director, stopping at 92% quota; user
+     limit is 99%, handoff at 97%): PROVIDER RE-QUALIFICATION STARTED (W435
+     scope done by director live). 7aa5c4d/761c358: internet-archive PASS and
+     nara PASS live (IA exact allowed-licence clause, terms-only query cap via
+     contract query.userTermsPattern + lib/provider_query_terms.mjs, NARA MIME/
+     size evidence + probe page 10). NOT YET PROMOTED: set routeState QUALIFIED/
+     ineligibleReasons [] for internet-archive and nara, regenerate the
+     qualification release (build/tools/export_provider_qualification.mjs ->
+     build/audit/provider_qualification_release.json), extend hardEligible in
+     build/tools/test_w360_committed_provider_eligibility.mjs. Remaining live
+     FAILs and diagnoses: europeana + polyhaven TECHNICAL_REJECT (normalized
+     record lacks MIME/bytes/dimensions: map them like NARA); loc, smithsonian,
+     dpla, noaa-photo, usgs, trove, pexels, pixabay, freesound, logo-dev, klipy:
+     costPolicy unknown/evidenceRef null (add official free-terms URL to
+     contract costPolicy + provider_docs_audit docsUrls, run
+     refresh_provider_docs.mjs); nasa-3d + youtube CAPABILITY_UNAVAILABLE
+     (liveRequestError/probe definition); brandfetch AUTH_UNAVAILABLE (key name
+     BRANDFETCH_API_KEY in .env vs contract expects BRANDFETCH_CLIENT_ID).
+     Debug helper pattern: node --env-file=.env <script> calling runLiveProbe
+     with globalThis.fetch wrapped (never print keys). Do not commit FAIL
+     receipts over older ones (release test compares receipts to HEAD).
+     USER RULING: fair-use transformative excerpts = automatic fallback (caps
+     6s/12s/2%, YouTube allowed via yt-dlp; DECISIONS.md, W437 in brief).
+     STILL NEXT: W434 schematic (adaptive data sources) + dispatch, W436
+     integration, rehearsal past P06. No lanes running. EP001 NOT READY.
