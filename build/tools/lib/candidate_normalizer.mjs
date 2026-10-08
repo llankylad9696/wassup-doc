@@ -377,7 +377,7 @@ export function isCandidateV2Publishable(candidate) {
   if (MEDIA_TYPES_WITH_DIMENSIONS.has(candidate.mediaType)) requiredTechnical.push("width", "height");
   return candidate.rights.status === "KNOWN"
     && states.rights === "VALUE"
-    && states.sourceUrl === "VALUE"
+    && (states.sourceUrl === "VALUE" || candidate.providerId === "owned-library" && states.sourceUrl === "NOT_APPLICABLE")
     && states.directUrl === "VALUE"
     && requiredTechnical.every(field => states[field] === "VALUE");
 }

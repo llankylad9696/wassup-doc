@@ -14,6 +14,8 @@ import {isSupportedLicense} from "./rights_licenses.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
+/** The canonical hash relevance requests bind candidates and requirements with (also used to verify their assessments). */
+export const relevanceEvidenceHash=value=>sha(value);
 const kindOf=value=>({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"}[value]||value);
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 

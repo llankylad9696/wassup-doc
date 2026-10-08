@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2, isCandidateV2Publishable} from "./candidate_normalizer.mjs";
 import {validateCandidateCheck, buildCandidateCheckContext} from "./candidate_checks.mjs";
+import {treatmentDataSatisfied, candidateDataKinds} from "./treatment_data.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -37,7 +38,9 @@ function isOverlay(opportunity) {
   return opportunity?.overlay === true || kind === "overlay" || kind.startsWith("overlay-");
 }
 function isData(opportunity) {
-  return opportunityKind(opportunity) === "data" || (Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
+  // A base, signature or overlay requirement's dataRefs are evidence links (e.g. source-claim), not a data-inventory demand.
+  const kind = opportunityKind(opportunity);
+  return kind === "data" || (!["base", "signature", "overlay"].includes(kind) && Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
 }
 function isRequired(opportunity) { return ["MANDATORY", "REQUIRED"].includes(String(opportunity?.requiredness ?? "").toUpperCase()); }
 function required(opportunity) { return opportunity?.requiredness === "essential" || isRequired(opportunity); }
@@ -124,7 +127,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
       const applicableTreatments = checkedTreatments.filter(treatmentId => {
         const row = capabilities?.get(treatmentId);
         return row && ["enabled", "qualified"].includes(row.status) &&
-          refs.every(ref => object(ref) && id(ref.kind) && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.includes(ref.kind));
+          refs.every(ref => object(ref) && id(ref.kind)) && treatmentDataSatisfied(row, candidateDataKinds(opportunity));
       });
       const stateRows = Object.entries(candidate.fieldStates).map(([field, state]) => ({field, state})).sort((a, b) => a.field.localeCompare(b.field));
       const entry = {

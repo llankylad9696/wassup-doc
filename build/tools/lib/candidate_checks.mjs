@@ -6,6 +6,7 @@ import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
 import {validatePCheckedPair} from "./p_candidate_evidence.mjs";
 import {isSupportedLicense} from "./rights_licenses.mjs";
+import {treatmentDataSatisfied} from "./treatment_data.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -52,8 +53,7 @@ export function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
   const rows = snapshot.treatments.filter(row => treatmentIds.includes(row.id));
   if (rows.length !== treatmentIds.length) return {status: "REJECT", reason: "requirement references a treatment absent from the current capability snapshot"};
   const qualified = rows.filter(row => ["enabled", "qualified"].includes(row.status)
-    // The treatment's required data kinds must all be available on the requirement (its dataRefs).
-    && (Array.isArray(row.requiredDataKinds) ? row.requiredDataKinds : []).every(kind => Array.isArray(requiredDataKinds) && requiredDataKinds.includes(kind)));
+    && treatmentDataSatisfied(row, requiredDataKinds));
   return qualified.length ? {status: "PASS", reason: "at least one enumerated treatment is available with required data"}
     : {status: "REJECT", reason: "no enumerated treatment is enabled or qualified with the required data"};
 }

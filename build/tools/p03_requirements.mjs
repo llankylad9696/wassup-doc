@@ -9,6 +9,7 @@ import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
+import {treatmentDataSatisfied} from "./lib/treatment_data.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -488,7 +489,7 @@ function baseTreatmentsForBeat({channelProfile,treatmentById,context}) {
     "media-candidate","chapter-boundary",
   ]);
   const choices=unique([...treatmentById.keys(),...(channelProfile.essentialRules||[]),...(channelProfile.optionalRules||[])].flatMap(row=>typeof row==="string"?row:[...(row.candidateTreatmentIds||[]),...(row.fallbackTreatmentIds||[])])).filter(id=>{
-    const treatment=treatmentById.get(id);return treatment&&treatment.status!=="deprecated"&&!forbidden.has(id)&&(!treatment.requiredDataKinds?.length||treatment.requiredDataKinds.every(kind=>availableKinds.has(kind)));
+    const treatment=treatmentById.get(id);return treatment&&treatment.status!=="deprecated"&&!forbidden.has(id)&&treatmentDataSatisfied(treatment,availableKinds);
   }).sort(lexical);
   if(!choices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");return choices;
 }
