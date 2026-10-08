@@ -1820,3 +1820,42 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      parallel; integrate W435 then live-probe/promote those 11 (logo-dev HEAD via
      requestJson bug same as brandfetch had); rehearsal still stops at P06 (maps) until
      W434. EP001 NOT READY.
+167. UPDATE (2026-10-08 ~18:00 SAST, Claude director, STOPPING at 86% quota so the
+     next account starts clean): PROVIDERS 15 QUALIFIED (e9d4b65): + pixabay,
+     smithsonian (W435 evidence merged; smithsonian adapter fixed). Blocked with
+     recorded reasons: dpla, noaa-photo, usgs, trove (non-commercial), pexels
+     (Cloudflare 403 docs), freesound (API commercial terms), klipy; logo-dev free
+     but its image URL carries the token -> needs NEW ORDER W438: fetch-time
+     credential injection in transfers (store tokenless URLs; apply to logo-dev and
+     brandfetch c=). LoC: provider cooldown hit; retry `node --env-file=.env
+     build/tools/provider_probe.mjs --live --provider loc`, promote on PASS.
+     USER RULINGS 2026-10-08 (DECISIONS.md): P09 audio policy APPROVED as in
+     ONE_SHOT_BUILD/AUDIO_POLICY_PROPOSAL.md, plus Freesound as SFX-ONLY source
+     class (user statement: "approve audio policy, freesound I only wanted us to
+     use for any further sfx we may want/need nothing else. It should be fine to
+     use for sfx only"). ADAPTIVE TREATMENTS HARD RULE -> order W439 (spec not yet
+     written). Quota rule: each account works up to 97% then hands off clean.
+     SPECS READY (committed): plan/orders/W270/SCHEMATICS/W434.astra.md +
+     W434-BUILD.md; W437.astra.md + W437-BUILD.md. Run W434 FIRST, W437 after
+     (shared P10/P11 files). W434 director pre-step: record the Wikidata fixture
+     (schematic "Director steps" step 1, network) BEFORE `plan/tools/lane_build.sh
+     W434 codex`. W437 schematic flaws to amend before dispatch: fair-use admitted
+     only for beats <=6 s (should allow a <=6 s excerpt inside a longer beat) and
+     the clip always starts at 0 s (needs a chosen window). After merges: re-pin
+     HARDCODED gates (registry, rule_registry, p_stage_gates, gate_integrity,
+     credited_excerpt_policy) via the delegated route in build/tools/CLAUDE.md.
+     NEXT, in order (parallel where marked):
+     (1) Wire approved audio policy: write PAudioPolicyV1 JSON (schema
+         build/schemas/PAudioPolicyV1.schema.json; userAuthorityHash = sha256 of
+         the user statement above), add audioPolicyRef/audioPolicyHash to the
+         titanic-works profile in build/config/channel_profiles.json (HARDCODED;
+         profileHash via channel_profile_validator.profileHash), mirror to the
+         channel project, re-pin, run test_w365_audio_render + P00 tests.
+     (2) [parallel] W434 dispatch after fixture; W439 spec (background agent).
+     (3) [parallel] Treatment requalification: 7 BLOCKED (callout, evidence-card,
+         map-choropleth, scroll-camera-story, us-map, us-map-flow, video) for
+         missing pixel checks + semantic review; agent was stopped for quota
+         after renders, no code changes; restart from scratch (tools
+         render_treatment_fixture.mjs, publish_treatment_qualification.mjs).
+     (4) W434 follow-up F1: P-era map tile/style/font bundle (map beats still fail
+         at P10 without it). EP001 NOT READY.
