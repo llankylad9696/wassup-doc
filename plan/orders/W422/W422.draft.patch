@@ -1,0 +1,16 @@
+diff --git a/build/tools/test_p12_supplier_contract.mjs b/build/tools/test_p12_supplier_contract.mjs
+index cb4f075..4439e0a 100644
+--- a/build/tools/test_p12_supplier_contract.mjs
++++ b/build/tools/test_p12_supplier_contract.mjs
+@@ -92,9 +92,9 @@ test("P12 seventeen delivery roles bind the current final SHA", async () => {
+           return {role, path: relative, sha256: sha(bytes)};
+         });
+         return {artifacts, metadata: {status: "PASS", episode, pipelineRunId: active.runId, finalSha256: finalHash}};
+-      }}, input: {episodeId: episode, runId: context.runId, finalSha256: finalHash, alignment: {words: [{text: "River", startMs: 0, endMs: 30000}]},
++      }, collectDeliveryPackageInputs: async () => ({episodeId: episode, runId: context.runId, finalSha256: finalHash, alignment: {words: [{text: "River", startMs: 0, endMs: 30000}]},
+         scriptText: "River", chapterManifest: {chapters: [{id: "chapter-one"}]}, renderedChapters: [{id: "chapter-one", title: "The river", durationSec: 30}], finalDurationSec: 30,
+-        metadataDraft: {}, thumbnailManifest: {}, patterns: {}, profile: {}, clipUseRecords: [], musicManifest: {cues: []}, sfxManifest: {cues: []}, mixAttestation: {files: []}, manifestBindings: []}});
++        metadataDraft: {}, thumbnailManifest: {}, patterns: {}, profile: {}, clipUseRecords: [], musicManifest: {cues: []}, sfxManifest: {cues: []}, mixAttestation: {files: []}, manifestBindings: []})}});
+     assert.deepEqual(Object.keys(packageDoc.artifacts).sort(), roles.sort());
+     assert.equal(packageDoc.finalSha256, finalHash);
+   } finally { removeTempDirSafe(root); }
