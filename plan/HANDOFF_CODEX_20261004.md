@@ -1652,3 +1652,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (PACKAGES.md "Integration order"), live checks (REPORT s16), ONE user ask
      (REPORT s17). Lane results: plan/orders/OS-P<N>/ (MERGED or BLOCKED).
      EP001 NOT READY.
+157. UPDATE (2026-10-08, Claude director): First Luna dispatch OS-P1..P6: all
+     BLOCKED, no source merged. Luna correctly refused ambiguous design: P1
+     schema enums (CommonErrorV1/PipelineStageResultV1) not in scope; P2
+     audioPolicyRef source undefined; P4 needs P09 gate changes owned by P1 and
+     an absent acceptance file; P5 misread new-file scope; P6 pinned Codex CLI
+     absent and no account-evidence interface. P3 implemented (9 files, patch
+     saved plan/orders/OS-P3/OS-P3.draft.patch) but director acceptance failed:
+     prepare_lane_dependencies.mjs only accepts /^W[0-9]+/ worktree names.
+     Lane worktrees retired. DISPATCHED OS-AMEND (Sol): resolve all six, rename
+     packages W418(P1)..W425(P8), freeze cross-package interfaces both sides,
+     Draft disposition for W420 (apply the P3 patch into .worktrees/W420 before
+     lane_build W420). Then re-dispatch lane_build W418..W423. EP001 NOT READY.
