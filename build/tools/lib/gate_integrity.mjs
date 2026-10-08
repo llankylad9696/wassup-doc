@@ -518,6 +518,7 @@ export const GATE_FILES_HARDCODED = [
   // here from the day it was written (c32aa84); it was not, so this closes that gap too.
   "build/config/legacy_data_contract.json",
   "build/config/provider_registry.json",
+  "build/config/data_source_registry.json",
   "build/config/generated_image_profile.json",
   // Transparent image artifacts carry evidence-bearing alpha floors, route capability declarations,
   // and durable completion semantics. Keep the contract and its regression together in the

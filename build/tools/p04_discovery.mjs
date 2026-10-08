@@ -9,6 +9,7 @@ import {illustrativeResidualEligibility} from "./lib/terminal_review_recovery.mj
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_adapters.mjs";
+import {resolvePDataValues} from "./lib/p_data_values.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -282,6 +283,7 @@ export async function produceP04(context){
   const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
   const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
   if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
+  const dataValues=await resolvePDataValues({opportunities:opportunities.items,episodeId:context.episode,runId:context.runId,channelProfile:context.profile,registryRoot:context.root,root:context.root,transport:context.services?.dataSourceTransport||null});
   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
   return {outputs:[
     {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},
@@ -289,6 +291,7 @@ export async function produceP04(context){
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:artifactSet(context.episode,context.runId,"candidates",frontier.candidateRecords),schema:"PipelineArtifactSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:artifactSet(context.episode,context.runId,"motionOptions",discovered.motionOptionLedgers),schema:"PipelineArtifactSetV1"},
     {role:"data-sources",relativePath:`${base}/data_sources.json`,payload:discovered.dataSourceLedger,schema:"DataSourceLedgerV1"},
+    {role:"data-values",relativePath:`${base}/data_values.json`,payload:dataValues,schema:"DataValueSetV1"},
     {role:"owned-inventory",relativePath:`${base}/owned_inventory.json`,payload:ownedInventory,schema:"OwnedInventoryV1"},
     {role:"provider-preflight",relativePath:`${base}/provider_preflight.json`,payload:acquisition.providerPreflight,schema:"ProviderPreflightV1"},
     {role:"source-materializations",relativePath:`${base}/source_materializations.json`,payload:material,schema:"AssetMaterializationManifestV1"},

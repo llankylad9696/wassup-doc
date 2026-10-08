@@ -1,0 +1,178 @@
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {validate} from "./schema_check.mjs";
+import {EVIDENCE_FED_DATA_KINDS, NON_ROUTED_DATA_KINDS, TRANSIENT_ATTEMPT_CODES, canonicalHash, loadDataSourceRegistry, selectDataSources, resolveDataKind, DataSourceError} from "./data_source_router.mjs";
+
+const schema = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/DataValueSetV1.schema.json", import.meta.url)), "utf8"));
+const fail = (code, message) => Object.assign(new Error(message), {code});
+const isObject = value => value && typeof value === "object" && !Array.isArray(value);
+const unique = values => [...new Set(values)];
+const byId = (a, b) => a.valueId.localeCompare(b.valueId);
+
+export const COORDINATE_TREATMENT_BINDINGS = Object.freeze({
+  "map-locator": Object.freeze({minPoints: 1, maxPoints: null, names: Object.freeze(["coordinateCrs", "dataValueBinding", "label", "targetCamera", "wideCamera"])}),
+  "map-route": Object.freeze({minPoints: 2, maxPoints: 128, names: Object.freeze(["coordinateCrs", "dataValueBinding", "coordinates", "startLabel", "endLabel"])}),
+  "globe-corridor": Object.freeze({minPoints: 2, maxPoints: 17, names: Object.freeze(["coordinateCrs", "dataValueBinding", "arcs", "regions"])})
+});
+
+export function valueIdFor({opportunityId, dataKind, refId}) {
+  return `dv-${canonicalHash({opportunityId, dataKind, refId: refId ?? null}).slice(0, 24)}`;
+}
+
+export function sealDataValueRow(row) {
+  const {valueHash: _old, ...rest} = row;
+  const sealed = {...rest, valueId: valueIdFor(rest)};
+  return {...sealed, valueHash: canonicalHash(sealed)};
+}
+
+export function sealDataValueSet({episodeId, runId, registryHash, values}) {
+  const set = {schemaVersion: "DataValueSetV1", episodeId, runId, registryHash, values: [...values].sort(byId)};
+  return {...set, dataValueSetHash: canonicalHash(set)};
+}
+
+export function validateDataValueSet(value, {episodeId, runId} = {}) {
+  const errors = validate(value, schema);
+  if (episodeId !== undefined && value?.episodeId !== episodeId) errors.push("episodeId does not match current episode");
+  if (runId !== undefined && value?.runId !== runId) errors.push("runId does not match current run");
+  if (Array.isArray(value?.values)) {
+    for (let index = 0; index < value.values.length; index += 1) {
+      const row = value.values[index];
+      if (index > 0 && value.values[index - 1].valueId >= row.valueId) errors.push("valueIds must be strictly ascending and unique");
+      if (row.valueId !== valueIdFor(row)) errors.push(`value ${row.valueId} identity does not recompute`);
+      const {valueHash, ...rest} = row;
+      if (valueHash !== canonicalHash(rest)) errors.push(`value ${row.valueId} hash does not recompute`);
+      if (row.status === "RESOLVED" && row.dataKind !== "coordinates") errors.push(`resolved value ${row.valueId} has unsupported dataKind`);
+    }
+  }
+  if (value && (value.registryHash === null) !== (value.values?.length === 0)) errors.push("registryHash must be null exactly when values is empty");
+  if (value) {
+    const {dataValueSetHash, ...rest} = value;
+    if (dataValueSetHash !== canonicalHash(rest)) errors.push("dataValueSetHash does not recompute");
+  }
+  return {ok: errors.length === 0, errors};
+}
+
+function routedDemands({opportunities, registry = null}) {
+  const demands = new Map();
+  for (const opportunity of [...(opportunities || [])].sort((a, b) => String(a.opportunityId).localeCompare(String(b.opportunityId)))) {
+    for (const ref of opportunity.dataRefs || []) {
+      if (EVIDENCE_FED_DATA_KINDS.includes(ref?.kind) || NON_ROUTED_DATA_KINDS.includes(ref?.kind)) continue;
+      if (registry && (!Object.hasOwn(registry.dataKinds, ref.kind) || registry.dataKinds[ref.kind].resolver !== "router")) throw fail("SCHEMA_MISMATCH", `data kind ${ref.kind} is not routed by the data source registry`);
+      const refIds = unique(Array.isArray(ref.refIds) ? ref.refIds : []);
+      const rows = refIds.length ? refIds : [null];
+      for (const refId of rows) {
+        const context = opportunity.context || {};
+        const place = (context.places || []).find(row => row.placeId === refId);
+        const entity = (context.entities || []).find(row => row.entityId === refId);
+        const label = ["coordinates", "region-geometry"].includes(ref.kind) ? place?.label : ref.kind === "model3d" ? entity?.name : null;
+        const contextTerms = unique([...(context.places || []).map(row => row.label), ...(context.entities || []).map(row => row.name)]).map(value => String(value || "").trim()).filter(value => value.length >= 3 && value !== label).sort();
+        const code = refId === null ? "NO_REF_IDS" : !label ? "REF_LABEL_MISSING" : null;
+        const row = {valueId: valueIdFor({opportunityId: opportunity.opportunityId, dataKind: ref.kind, refId}), opportunity, dataKind: ref.kind, refId, label: label || null, contextTerms, code};
+        if (!demands.has(row.valueId)) demands.set(row.valueId, row);
+      }
+    }
+  }
+  return [...demands.values()];
+}
+
+export function dataDemandValueIds({opportunities, registryRoot}) {
+  const prefiltered = routedDemands({opportunities});
+  if (!prefiltered.length) return [];
+  const {registry} = loadDataSourceRegistry(registryRoot);
+  return routedDemands({opportunities, registry}).map(row => row.valueId).sort();
+}
+
+export async function resolvePDataValues({opportunities, episodeId, runId, channelProfile = null, registryRoot, root = registryRoot, transport = null, now = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
+  if (!Array.isArray(opportunities) || !/^EP\d{3}$/.test(String(episodeId)) || !/^run-v1-[a-f0-9]{64}$/.test(String(runId))) throw fail("MISSING_FIELD", "opportunities, episodeId and runId are required for P04 data values");
+  const prefiltered = routedDemands({opportunities});
+  if (!prefiltered.length) return sealDataValueSet({episodeId, runId, registryHash: null, values: []});
+  const {registry, registryHash} = loadDataSourceRegistry(registryRoot);
+  const demands = routedDemands({opportunities, registry});
+  const cache = new Map(), lastCallAt = new Map(), values = [];
+  for (const demand of demands) {
+    if (demand.code) {
+      values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: demand.dataKind, refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, status: "UNRESOLVED", sourceId: null, value: null, provenance: null, rights: null, attempts: [], code: demand.code}));
+      continue;
+    }
+    const ranking = selectDataSources({registry, requirement: demand.opportunity, dataKind: demand.dataKind, channelProfile});
+    const result = await resolveDataKind({registry, ranking, demand: {dataKind: demand.dataKind, label: demand.label, contextTerms: demand.contextTerms}, root, transport, now, sleep, cache, lastCallAt});
+    values.push(sealDataValueRow({opportunityId: demand.opportunity.opportunityId, dataKind: demand.dataKind, refId: demand.refId, query: {label: demand.label, contextTerms: demand.contextTerms}, ...result}));
+  }
+  const set = sealDataValueSet({episodeId, runId, registryHash, values});
+  const transientRows = set.values.filter(row => row.status === "UNRESOLVED" && row.code === "TRANSIENT_FAILURE" && ["essential", "required"].includes(String(demands.find(item => item.valueId === row.valueId)?.opportunity.requiredness).toLowerCase()));
+  if (transientRows.length) {
+    const attempts = transientRows.flatMap(row => row.attempts.filter(attempt => TRANSIENT_ATTEMPT_CODES.includes(attempt.code)));
+    const first = attempts[0];
+    const nextEligibleAt = attempts.map(row => row.nextEligibleAt).filter(Boolean).sort()[0];
+    throw Object.assign(new Error(`P04 data-source resolution deferred: ${first?.sourceId} ${first?.code} for ${transientRows[0].query.label}`), {code: first?.code === "COOLDOWN" ? "RATE_LIMIT" : first?.code, ...(nextEligibleAt ? {nextEligibleAt} : {})});
+  }
+  return set;
+}
+
+const capabilityMap = snapshot => new Map((snapshot?.treatments || []).map(row => [row.id, row]));
+export function allocationNeedsDataValues({allocation, capabilitySnapshot}) {
+  const caps = capabilityMap(capabilitySnapshot);
+  return (allocation?.beats || []).some(beat => caps.get(beat.treatmentId)?.requiredDataKinds?.includes("coordinates"));
+}
+export function renderGraphNeedsDataValues({renderGraph, capabilitySnapshot}) {
+  const caps = capabilityMap(capabilitySnapshot);
+  return (renderGraph?.nodes || []).some(node => node.kind === "visual" && caps.get(node.treatmentId)?.requiredDataKinds?.includes("coordinates"));
+}
+
+function point(row) { return [row.value.lon, row.value.lat]; }
+function coordinateParametersFor({treatmentId, rows, existing = {}, dataValueSetHash}) {
+  const binding = COORDINATE_TREATMENT_BINDINGS[treatmentId];
+  if (!binding) throw fail("CAPABILITY_UNAVAILABLE", `no coordinate parameter binding for treatment ${treatmentId}`);
+  const common = {coordinateCrs: "OGC:CRS84", dataValueBinding: {dataValueSetHash, valueIds: rows.map(row => row.valueId)}};
+  if (treatmentId === "map-locator") return {...common, label: rows[0].value.label.slice(0, 80), targetCamera: {...(isObject(existing.targetCamera) ? existing.targetCamera : {}), center: point(rows[0])}, wideCamera: {...(isObject(existing.wideCamera) ? existing.wideCamera : {}), center: point(rows[0])}};
+  if (treatmentId === "map-route") return {...common, coordinates: rows.map(point), startLabel: rows[0].value.label.slice(0, 60), endLabel: rows.at(-1).value.label.slice(0, 60)};
+  return {...common, arcs: rows.slice(0, -1).map((row, index) => ({from: point(row), to: point(rows[index + 1]), label: `${row.value.label} to ${rows[index + 1].value.label}`.slice(0, 100)})), regions: rows.map(row => ({coordinate: point(row), label: row.value.label.slice(0, 80)}))};
+}
+
+export function bindAllocationDataValues({allocation, opportunities, dataValues, capabilitySnapshot, episodeId, runId}) {
+  const checked = validateDataValueSet(dataValues, {episodeId, runId});
+  if (!checked.ok) throw fail("STALE_CHECKPOINT", `P04 data values are invalid or stale: ${checked.errors.join("; ")}`);
+  const caps = capabilityMap(capabilitySnapshot), values = new Map(dataValues.values.map(row => [row.valueId, row])), byOpportunity = new Map(opportunities.map(row => [row.opportunityId, row]));
+  return {...allocation, beats: (allocation.beats || []).map(beat => {
+    if (!caps.get(beat.treatmentId)?.requiredDataKinds?.includes("coordinates")) return {...beat};
+    const binding = COORDINATE_TREATMENT_BINDINGS[beat.treatmentId];
+    if (!binding) throw fail("CAPABILITY_UNAVAILABLE", `no coordinate parameter binding for treatment ${beat.treatmentId}`);
+    const rows = [], refsSeen = new Set();
+    for (const opportunityId of beat.opportunityIds || []) {
+      const opportunity = byOpportunity.get(opportunityId);
+      if (!opportunity) throw fail("STALE_CHECKPOINT", `beat ${beat.beatId} opportunity ${opportunityId} is missing`);
+      for (const ref of opportunity.dataRefs || []) if (ref.kind === "coordinates") for (const refId of ref.refIds || []) {
+        if (refsSeen.has(refId)) continue;
+        refsSeen.add(refId);
+        const row = values.get(valueIdFor({opportunityId, dataKind: "coordinates", refId}));
+        if (row?.status !== "RESOLVED") throw fail("COVERAGE_BLOCK", `beat ${beat.beatId} coordinate ${refId} is unresolved (${row?.code || "missing"})`);
+        rows.push(row);
+      }
+    }
+    if (rows.length < binding.minPoints || binding.maxPoints !== null && rows.length > binding.maxPoints) throw fail("COVERAGE_BLOCK", `beat ${beat.beatId} ${beat.treatmentId} needs ${binding.minPoints}..${binding.maxPoints ?? "n"} resolved coordinates, has ${rows.length}`);
+    const existing = Object.fromEntries((beat.parameterOptions || []).map(row => [row.name, row.value]));
+    const params = coordinateParametersFor({treatmentId: beat.treatmentId, rows, existing, dataValueSetHash: dataValues.dataValueSetHash});
+    return {...beat, parameterOptions: [...(beat.parameterOptions || []).filter(row => !binding.names.includes(row.name)), ...binding.names.map(name => ({name, value: params[name]}))]};
+  })};
+}
+
+export function verifyDataValueBindings({renderGraph, dataValues, capabilitySnapshot, episodeId, runId}) {
+  const errors = [], checked = validateDataValueSet(dataValues, {episodeId, runId});
+  errors.push(...checked.errors);
+  const values = new Map((dataValues?.values || []).map(row => [row.valueId, row])), caps = capabilityMap(capabilitySnapshot);
+  for (const node of renderGraph?.nodes || []) {
+    if (node.kind !== "visual" || !caps.get(node.treatmentId)?.requiredDataKinds?.includes("coordinates")) continue;
+    const binding = COORDINATE_TREATMENT_BINDINGS[node.treatmentId];
+    if (!binding) { errors.push(`no coordinate parameter binding for treatment ${node.treatmentId}`); continue; }
+    const params = node.treatmentParameters || {}, ids = params.dataValueBinding?.valueIds;
+    if (params.dataValueBinding?.dataValueSetHash !== dataValues?.dataValueSetHash) { errors.push(`${node.nodeId} data-value binding is stale`); continue; }
+    if (!Array.isArray(ids) || !ids.length) { errors.push(`${node.nodeId} data-value binding has no valueIds`); continue; }
+    const rows = ids.map(id => values.get(id));
+    if (rows.some(row => !row || row.status !== "RESOLVED" || row.dataKind !== "coordinates")) { errors.push(`${node.nodeId} data-value binding references unresolved coordinates`); continue; }
+    if (rows.length < binding.minPoints || binding.maxPoints !== null && rows.length > binding.maxPoints) { errors.push(`${node.nodeId} has an invalid coordinate point count`); continue; }
+    const expected = coordinateParametersFor({treatmentId: node.treatmentId, rows, existing: params, dataValueSetHash: dataValues.dataValueSetHash});
+    for (const name of binding.names) if (canonicalHash(params[name]) !== canonicalHash(expected[name])) errors.push(`${node.nodeId} ${name} differs from P04 data values`);
+  }
+  return {ok: errors.length === 0, errors};
+}

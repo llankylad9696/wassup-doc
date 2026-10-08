@@ -10,7 +10,7 @@
 | P01 | retained-script-evidence | P00 | Adapts the retained script and evidence without rewriting narration or prose. |
 | P02 | narration-word-alignment | P01 | Validates retained transcript/audio and produces current word alignment; phoneme alignment is not used. |
 | P03 | requirements | P02 | Derives complete primary visual requirements and treatment opportunities from script context and word timing. |
-| P04 | discovery | P03 | Searches eligible providers and persists resumable pages plus full normalized candidate records. |
+| P04 | discovery | P03 | Searches eligible providers, persists resumable pages plus full normalized candidate records, and resolves routed data values (coordinates) from the data source registry. |
 | P05 | candidate-checks | P04 | Checks rights, technical suitability, relevance, and bounded observations for each candidate and requirement. |
 | P06 | inventory-gate | P05 | Builds base/signature/data/overlay coverage and performs bounded resource recovery for essential gaps. |
 | P07 | allocation-overlays | P06 | Makes and independently reviews word-timed base allocations and tracked overlays. |

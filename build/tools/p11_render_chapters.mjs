@@ -19,6 +19,7 @@ import {readPChapterInputs,validatePChapterInputIndex} from "./lib/p_chapter_inp
 import {mixPChapterAudio} from "./lib/p_chapter_audio.mjs";
 import {auditPChapterComposition,auditPChapterOutput} from "./lib/p_chapter_audit.mjs";
 import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
+import {renderGraphNeedsDataValues,verifyDataValueBindings} from "./lib/p_data_values.mjs";
 
 const HASH = /^[a-f0-9]{64}$/;
 const safeEpisode = value => {
@@ -150,6 +151,7 @@ export async function produceP11(context){
   const ready=validateGraphChapterInput({renderGraph:graph,chapterInput:chapterIndex,children,assetClosure:closure,narrationHash:chapterIndex.alignmentHash,deliveryProfileHash:context.deliveryProfile?.sha256,context});
   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
+  if(renderGraphNeedsDataValues({renderGraph:graph,capabilitySnapshot:context.capabilitySnapshot})){const dataValues=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});const bound=verifyDataValueBindings({renderGraph:graph,dataValues,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId});if(!bound.ok)throw Object.assign(new Error(`P11 data-value bindings are stale: ${bound.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});}
   const compositions=[],mixes=[],preAudits=[];
   for(const chapterInput of children){
     const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});

@@ -6,6 +6,8 @@ import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2, isCandidateV2Publishable} from "./candidate_normalizer.mjs";
 import {validateCandidateCheck, buildCandidateCheckContext} from "./candidate_checks.mjs";
 import {treatmentDataSatisfied, candidateDataKinds} from "./treatment_data.mjs";
+import {EVIDENCE_FED_DATA_KINDS} from "./data_source_router.mjs";
+import {COORDINATE_TREATMENT_BINDINGS, validateDataValueSet, valueIdFor} from "./p_data_values.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -42,7 +44,7 @@ function isData(opportunity) {
   const kind = opportunityKind(opportunity);
   return kind === "data" || (!["base", "signature", "overlay"].includes(kind) && Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
 }
-const EVIDENCE_FED_DATA_KINDS = new Set(["numeric-series", "paired-states", "entity", "source-claim"]);
+const EVIDENCE_FED = new Set(EVIDENCE_FED_DATA_KINDS);
 function isRequired(opportunity) { return ["MANDATORY", "REQUIRED"].includes(String(opportunity?.requiredness ?? "").toUpperCase()); }
 function required(opportunity) { return opportunity?.requiredness === "essential" || isRequired(opportunity); }
 
@@ -91,7 +93,7 @@ function capabilityIndex(snapshot) {
 }
 
 /** Summarize current, schema-valid candidates with current positive checks only. */
-export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot, checkContexts} = {}) {
+export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot, checkContexts, dataValues} = {}) {
   if (!Array.isArray(candidates) || !Array.isArray(checks) || !Array.isArray(opportunities)) throw new TypeError("candidates, checks, and opportunities must be arrays");
   if (!opportunities.length) throw new TypeError("opportunities must contain the current plan inventory requirements");
   const opportunityIds = new Set();
@@ -105,6 +107,11 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
   }
   const capabilities = capabilityIndex(capabilitySnapshot);
   const checkByPair = checkIndex(checks, checkContexts);
+  if (dataValues !== undefined) {
+    const checked = validateDataValueSet(dataValues);
+    if (!checked.ok) throw new TypeError("invalid data value set: " + checked.errors.join("; "));
+  }
+  const valueRows = new Map((dataValues?.values || []).map(row => [row.valueId, row]));
   const byCandidate = new Map();
   for (const candidate of candidates) {
     if (validateCandidateV2(candidate).length) throw new TypeError("candidates must contain only valid CandidateV2 records");
@@ -158,22 +165,33 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     });
     return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
   };
-  // A data requirement whose every data kind is carried by retained evidence (claims, sources, entities) is fed by
-  // that evidence: a qualified designed treatment (chart, comparison, diagram) renders it without a media candidate.
-  const evidenceFedTreatments = op => {
+  // A data requirement is fed when every evidence kind carries retained refIds and every other kind is RESOLVED in the P04
+  // data values; coordinate treatments also need a binding with enough resolved points.
+  const dataFedTreatments = op => {
     const refs = Array.isArray(op.dataRefs) ? op.dataRefs : [];
-    if (!refs.length || !refs.every(ref => EVIDENCE_FED_DATA_KINDS.has(ref?.kind) && Array.isArray(ref.refIds) && ref.refIds.length)) return [];
+    if (!refs.length) return [];
+    let coordinateCount = 0;
+    for (const ref of refs) {
+      const refIds = Array.isArray(ref.refIds) ? [...new Set(ref.refIds)] : [];
+      if (!refIds.length) return [];
+      if (EVIDENCE_FED.has(ref.kind)) continue;
+      if (refIds.some(refId => valueRows.get(valueIdFor({opportunityId: op.opportunityId, dataKind: ref.kind, refId}))?.status !== "RESOLVED")) return [];
+      if (ref.kind === "coordinates") coordinateCount += refIds.length;
+    }
     const kinds = new Set(refs.map(ref => ref.kind));
     return (op.candidateTreatmentIds || []).filter(treatmentId => {
       const row = capabilities?.get(treatmentId);
-      return row?.status === "qualified" && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.length && treatmentDataSatisfied(row, kinds);
+      if (!(row?.status === "qualified" && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.length && treatmentDataSatisfied(row, kinds))) return false;
+      if (!row.requiredDataKinds.includes("coordinates")) return true;
+      const binding = COORDINATE_TREATMENT_BINDINGS[treatmentId];
+      return Boolean(binding && coordinateCount >= binding.minPoints && (binding.maxPoints === null || coordinateCount <= binding.maxPoints));
     });
   };
   const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
   const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const overlayCoverage = coverage(isOverlay, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const dataCoverage = coverage(isData, (op, rows) => {
-    if (evidenceFedTreatments(op).length) return true;
+    if (dataFedTreatments(op).length) return true;
     const wanted = new Set((op.dataRefs || []).map(ref => ref?.candidateId).filter(id));
     return wanted.size > 0 && rows.some(row => wanted.has(row.candidateId));
   });
@@ -185,7 +203,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     const qualified = treatmentIds.filter(treatmentId => capabilities?.get(treatmentId)?.status === "qualified" &&
       entries.some(entry => entry.treatmentOptions.includes(treatmentId)));
     const hasData = dataCoverage.opportunities.find(row => row.opportunityId === op.opportunityId)?.status === "COVERED";
-    if (isData(op) && evidenceFedTreatments(op).length) return [];
+    if (isData(op) && dataFedTreatments(op).length) return [];
     if (entries.length && (!treatmentIds.length || qualified.length) &&
       (!isSignature(op) && !isOverlay(op) || qualified.length) && (!isData(op) || hasData)) return [];
     const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";
@@ -194,7 +212,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
   const summary = {
     schemaVersion: "InventorySummaryV1",
     planHash: hash(opportunities),
-    candidateHash: hash({candidates, checks}),
+    candidateHash: dataValues === undefined ? hash({candidates, checks}) : hash({candidates, checks, dataValueSetHash: dataValues.dataValueSetHash}),
     capabilitySnapshotHash: capabilities ? capabilitySnapshot.registryHash : null,
     usableByKind: Object.fromEntries(sorted(usable.map(row => row.kind)).map(kind => [kind, sorted(usable.filter(row => row.kind === kind).map(row => row.candidateId))])),
     usable,

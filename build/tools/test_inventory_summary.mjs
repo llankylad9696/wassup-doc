@@ -5,6 +5,7 @@ import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.m
 import {buildCoverageMatrix, buildInventorySummary, validateInventoryGate} from "./lib/inventory_summary.mjs";
 import {validateCandidateCheck,buildCandidateCheckContext} from "./lib/candidate_checks.mjs";
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
+import {sealDataValueRow, sealDataValueSet, valueIdFor} from "./lib/p_data_values.mjs";
 
 const fixtureEpisode = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build inventory test fixtures");
 const sha = value => crypto.createHash("sha256").update(canonical(value)).digest("hex");
@@ -109,4 +110,29 @@ const tamperedMatrix = {...buildCoverageMatrix(complete), planHash: hash("differ
 assert.equal(validateInventoryGate({summary: complete, coverageMatrix: tamperedMatrix}).status, "BLOCKED", "coverage is bound to the plan and candidate hashes");
 assert.throws(() => buildInventorySummary({candidates: [null], checks: validChecks, opportunities, capabilitySnapshot,checkContexts}), /valid CandidateV2/);
 assert.throws(() => buildInventorySummary({candidates: [], checks: [], opportunities: [], capabilitySnapshot,checkContexts:[]}), /opportunities/);
+
+const mapSnapshot = {...capabilitySnapshot, treatments: [
+  {id: "map-locator", status: "qualified", qualificationRefs: [hash("map-qualification")], requiredDataKinds: ["coordinates"], rendererDependencies: [], fallbackTreatmentIds: []},
+  {id: "map-route", status: "qualified", qualificationRefs: [hash("route-qualification")], requiredDataKinds: ["coordinates"], rendererDependencies: [], fallbackTreatmentIds: []},
+]};
+const mapOp = {opportunityId: "data-map-" + fixtureEpisode, kind: "data", requiredness: "MANDATORY", candidateTreatmentIds: ["map-locator"], dataRefs: [{kind: "coordinates", refIds: ["place-a"]}, {kind: "source-claim", refIds: ["claim-a"]}]};
+const mapRunId = "run-v1-" + hash("w434-run");
+const mapRow = sealDataValueRow({opportunityId: mapOp.opportunityId, dataKind: "coordinates", refId: "place-a", query: {label: "Place A", contextTerms: []}, status: "RESOLVED", sourceId: "wikidata", value: {type: "coordinate-point", crs: "OGC:CRS84", lon: 12, lat: 34, label: "Place A", externalId: "Q123"}, provenance: {sourceUrl: "https://www.wikidata.org/entity/Q123", adapter: "wikidata-p625-v1", contractRef: {file: "build/config/provider_contracts.json", path: "geodataProviders.wikidata"}, transport: "synthetic", exchanges: [{url: "https://www.wikidata.org/w/api.php", sha256: hash("exchange")}], disambiguation: {method: "exact-unique-label", matchedTerms: []}, retrievedAt: "2026-10-08T00:00:00.000Z"}, rights: {license: "CC0", attribution: "Wikidata", commercialUse: true, evidenceRef: "https://www.wikidata.org/wiki/Wikidata:Licensing"}, attempts: [{sourceId: "wikidata", rank: 1, status: "resolved", code: null, message: null, cached: false, nextEligibleAt: null, exchanges: [{url: "https://www.wikidata.org/w/api.php", sha256: hash("exchange")}]}], code: null});
+const mapValues = sealDataValueSet({episodeId: fixtureEpisode, runId: mapRunId, registryHash: hash("w434-registry"), values: [mapRow]});
+const mapContexts = [buildCandidateCheckContext({requirement: mapOp, rubric: {minimumScore: 50, minimumCoverage: 0.5}})];
+const noMapValues = buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts});
+assert.equal(noMapValues.dataCoverage.opportunities[0].status, "GAP");
+assert(noMapValues.terminalGap.some(row => row.opportunityId === mapOp.opportunityId));
+const withMapValues = buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts, dataValues: mapValues});
+assert.equal(withMapValues.dataCoverage.opportunities[0].status, "COVERED");
+assert.equal(withMapValues.terminalGap.some(row => row.opportunityId === mapOp.opportunityId), false);
+const unresolvedMapRow = sealDataValueRow({...mapRow, status: "UNRESOLVED", sourceId: null, value: null, provenance: null, rights: null, attempts: [], code: "NOT_RESOLVED"});
+const unresolvedMap = sealDataValueSet({episodeId: fixtureEpisode, runId: mapRunId, registryHash: hash("w434-registry"), values: [unresolvedMapRow]});
+assert.equal(buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts, dataValues: unresolvedMap}).dataCoverage.opportunities[0].status, "GAP");
+const routeOp = {...mapOp, candidateTreatmentIds: ["map-route"]};
+assert.equal(buildInventorySummary({candidates: [], checks: [], opportunities: [routeOp], capabilitySnapshot: mapSnapshot, checkContexts: [buildCandidateCheckContext({requirement: routeOp, rubric: {minimumScore: 50, minimumCoverage: 0.5}})], dataValues: mapValues}).dataCoverage.opportunities[0].status, "GAP");
+assert.notEqual(withMapValues.candidateHash, noMapValues.candidateHash);
+assert.deepEqual(buildInventorySummary({candidates: [baseCandidate, signatureCandidate], checks: validChecks, opportunities, capabilitySnapshot, checkContexts}), complete);
+const tamperedValues = structuredClone(mapValues); tamperedValues.values[0].value.lat += 1;
+assert.throws(() => buildInventorySummary({candidates: [], checks: [], opportunities: [mapOp], capabilitySnapshot: mapSnapshot, checkContexts: mapContexts, dataValues: tamperedValues}), /invalid data value set/);
 console.log("INVENTORY SUMMARY PASS: current validated inventory, independent coverage, stale/pending/proxy exclusion, and terminal gaps verified.");

@@ -13,7 +13,7 @@ import {
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const text = value => String(value ?? "").trim();
-const normalizeLabel = value => text(value).normalize("NFKC").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").toLocaleLowerCase();
+export const normalizeLabel = value => text(value).normalize("NFKC").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").toLocaleLowerCase();
 const jsonBytes = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
 
 export const WIKIDATA_RIGHTS = Object.freeze({
@@ -117,7 +117,7 @@ async function providerJson(fetchJson, url, options = {}) {
   return requestJson(url, options, Number(options.timeoutMs || 30_000));
 }
 
-async function withProviderDispatch({ root, provider, model, endpoint, scopeValue, fetcher }) {
+export async function withProviderDispatch({ root, provider, model, endpoint, scopeValue, fetcher }) {
   const dispatch = reserveProviderDispatch(root, {
     provider, model, endpoint, scope: "project-provider-endpoint", scopeIdHash: scopeIdHash(scopeValue),
     contract: "geodata-acquisition-v1", ttlMs: 10 * 60_000,

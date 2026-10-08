@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "DataValueSetV1.schema.json",
+  "title": "DataValueSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "registryHash", "values", "dataValueSetHash"],
+  "properties": {
+    "schemaVersion": {"const": "DataValueSetV1"},
+    "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"},
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "registryHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "values": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/resolved"}, {"$ref": "#/$defs/unresolved"}]}},
+    "dataValueSetHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "valueId": {"type": "string", "pattern": "^dv-[a-f0-9]{24}$"},
+    "dataKind": {"enum": ["chapter-boundary", "coordinates", "entity", "media-candidate", "model3d", "numeric-series", "paired-states", "region-geometry", "source-claim"]},
+    "query": {"type": "object", "additionalProperties": false, "required": ["label", "contextTerms"], "properties": {"label": {"type": ["string", "null"], "minLength": 1, "maxLength": 200}, "contextTerms": {"type": "array", "maxItems": 64, "items": {"type": "string", "minLength": 1, "maxLength": 200}}}},
+    "exchange": {"type": "object", "additionalProperties": false, "required": ["url", "sha256"], "properties": {"url": {"type": "string", "pattern": "^https://"}, "sha256": {"$ref": "#/$defs/hash"}}},
+    "attempt": {"type": "object", "additionalProperties": false, "required": ["sourceId", "rank", "status", "code", "message", "cached", "nextEligibleAt", "exchanges"], "properties": {"sourceId": {"type": "string", "minLength": 1}, "rank": {"type": "integer", "minimum": 1}, "status": {"enum": ["resolved", "failed", "skipped"]}, "code": {"enum": [null, "SOURCE_DISABLED", "NO_ADAPTER", "CHANNEL_EXCLUDED", "ERA_OUT_OF_RANGE", "RESOLVED_EARLIER", "NOT_FOUND", "AMBIGUOUS", "INPUT_INVALID", "TRANSPORT_FAILURE", "RATE_LIMIT", "COOLDOWN", "PROVIDER_SHAPE_ERROR"]}, "message": {"type": ["string", "null"], "maxLength": 500}, "cached": {"type": "boolean"}, "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}, "exchanges": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/exchange"}}}},
+    "coordinatePoint": {"type": "object", "additionalProperties": false, "required": ["type", "crs", "lon", "lat", "label", "externalId"], "properties": {"type": {"const": "coordinate-point"}, "crs": {"const": "OGC:CRS84"}, "lon": {"type": "number", "minimum": -180, "maximum": 180}, "lat": {"type": "number", "minimum": -90, "maximum": 90}, "label": {"type": "string", "minLength": 1, "maxLength": 200}, "externalId": {"type": ["string", "null"], "minLength": 1, "maxLength": 100}}},
+    "provenance": {"type": "object", "additionalProperties": false, "required": ["sourceUrl", "adapter", "contractRef", "transport", "exchanges", "disambiguation", "retrievedAt"], "properties": {"sourceUrl": {"type": "string", "pattern": "^https://"}, "adapter": {"type": "string", "minLength": 1}, "contractRef": {"type": "object", "additionalProperties": false, "required": ["file", "path"], "properties": {"file": {"type": "string", "minLength": 1}, "path": {"type": ["string", "null"], "minLength": 1}}}, "transport": {"enum": ["live", "recorded", "synthetic"]}, "exchanges": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/exchange"}}, "disambiguation": {"type": "object", "additionalProperties": false, "required": ["method", "matchedTerms"], "properties": {"method": {"enum": ["exact-unique-label", "context-description-match"]}, "matchedTerms": {"type": "array", "items": {"type": "string", "minLength": 1}}}}, "retrievedAt": {"type": "string", "format": "date-time"}}},
+    "rights": {"type": "object", "additionalProperties": false, "required": ["license", "attribution", "commercialUse", "evidenceRef"], "properties": {"license": {"type": "string", "minLength": 1}, "attribution": {"type": "string", "minLength": 1}, "commercialUse": {"type": "boolean"}, "evidenceRef": {"type": ["string", "null"], "pattern": "^https://"}}},
+    "resolved": {"type": "object", "additionalProperties": false, "required": ["valueId", "opportunityId", "dataKind", "refId", "query", "status", "sourceId", "value", "provenance", "rights", "attempts", "code", "valueHash"], "properties": {"valueId": {"$ref": "#/$defs/valueId"}, "opportunityId": {"type": "string", "minLength": 1}, "dataKind": {"$ref": "#/$defs/dataKind"}, "refId": {"type": "string", "minLength": 1}, "query": {"$ref": "#/$defs/query"}, "status": {"const": "RESOLVED"}, "sourceId": {"type": "string", "minLength": 1}, "value": {"$ref": "#/$defs/coordinatePoint"}, "provenance": {"$ref": "#/$defs/provenance"}, "rights": {"$ref": "#/$defs/rights"}, "attempts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/attempt"}}, "code": {"const": null}, "valueHash": {"$ref": "#/$defs/hash"}}},
+    "unresolved": {"type": "object", "additionalProperties": false, "required": ["valueId", "opportunityId", "dataKind", "refId", "query", "status", "sourceId", "value", "provenance", "rights", "attempts", "code", "valueHash"], "properties": {"valueId": {"$ref": "#/$defs/valueId"}, "opportunityId": {"type": "string", "minLength": 1}, "dataKind": {"$ref": "#/$defs/dataKind"}, "refId": {"type": ["string", "null"], "minLength": 1}, "query": {"$ref": "#/$defs/query"}, "status": {"const": "UNRESOLVED"}, "sourceId": {"const": null}, "value": {"const": null}, "provenance": {"const": null}, "rights": {"const": null}, "attempts": {"type": "array", "items": {"$ref": "#/$defs/attempt"}}, "code": {"enum": ["NO_REF_IDS", "REF_LABEL_MISSING", "NO_ENABLED_SOURCE", "TRANSIENT_FAILURE", "NOT_RESOLVED"]}, "valueHash": {"$ref": "#/$defs/hash"}}}
+  }
+}
