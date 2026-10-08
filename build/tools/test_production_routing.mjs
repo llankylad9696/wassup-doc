@@ -112,7 +112,7 @@ const fixtureRoot=makeTestTempDir("w309e-production-routing-");
 try {
   const runId=`run-v1-${crypto.createHash("sha256").update(`${fixtureEpisode}:routing`).digest("hex")}`;
   const job={jobId:"fixture-routing",episode:fixtureEpisode,pipelineId:"p00-p13-v1"};
-  const runConfig=createRunConfig({episodeId:fixtureEpisode,channelId:"fixture-channel",engineCommit:"a".repeat(40),profileHash:`sha256:${"b".repeat(64)}`,policyHash:`sha256:${"c".repeat(64)}`,capabilitySnapshotHash:`sha256:${"d".repeat(64)}`,deliveryProfileHash:`sha256:${"e".repeat(64)}`,providerContractHashes:{},inputHashes:{"fixture-input":`sha256:${"f".repeat(64)}`},reasoningEffort:"medium"});
+  const runConfig=createRunConfig({episodeId:fixtureEpisode,channelId:"fixture-channel",engineCommit:"a".repeat(40),adoptedEngineTreeHash:"9".repeat(64),profileHash:`sha256:${"b".repeat(64)}`,policyHash:`sha256:${"c".repeat(64)}`,capabilitySnapshotHash:`sha256:${"d".repeat(64)}`,deliveryProfileHash:`sha256:${"e".repeat(64)}`,providerContractHashes:{},inputHashes:{"fixture-input":`sha256:${"f".repeat(64)}`},reasoningEffort:"medium"});
   const stageRoot=path.join(fixtureRoot,"build","runtime","pipeline",fixtureEpisode), receipts=path.join(stageRoot,"receipts"), runPath=path.join(stageRoot,"runs",runId);
   const checkpoints=openCheckpointStore({root:fixtureRoot,runId});
   const stageCalls=[],legacyCalls=[],externalCalls=[],completed=new Set(),attempts=new Map();
