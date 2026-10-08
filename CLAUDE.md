@@ -6,7 +6,7 @@ Current stage contracts are PRODUCTION_EXECUTION_BLUEPRINT.md and production/EXE
 
 ## Active mandate (survives compaction and account switches)
 
-Until EP001 is delivered, plan/ONE_SHOT_BUILD/MANDATE.md governs all work: complete inspection, complete gap map,
+Until EP001 is delivered, plan/ONE_SHOT_BUILD/MANDATE.md and DECISIONS.md (current decisions; anything conflicting is superseded) govern all work: complete inspection, complete gap map,
 frozen exact Luna orders (up to six parallel, disjoint write sets), full layered validation including live checks,
 then EP001. Resume from the last numbered UPDATE in plan/HANDOFF_CODEX_20261004.md. Disk hygiene and safe-deletion
 rules are in that mandate; never delete outside the repo, never follow a link while deleting.
