@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "W437A1InPointPixelEvidenceV1",
+  "date": "2026-10-08",
+  "baseCommit": "184f11d",
+  "verdict": "PASS",
+  "claim": "HyperFrames 0.8.67 honours data-media-start on the nested excerpt <video> emitted by emitPChapter: output frame t=0 shows source second 7.",
+  "fixture": {
+    "description": "20 s 1280x720 30fps H.264, black ground, ffmpeg drawtext floor(t) centred (Arial Bold 480px); deleted after the run",
+    "sha256": "e7a3c542ee2d6b8f3bfb2122f90ccc476798e87c8c2deb802b25894a08bbc7e5",
+    "command": "ffmpeg -f lavfi -i color=c=black:s=1280x720:r=30:d=20 -vf drawtext=fontfile='C\\:/Windows/Fonts/arialbd.ttf':text='%{eif\\:floor(t)\\:d}':fontsize=480:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2 -c:v libx264 -pix_fmt yuv420p -g 30 fixture.mp4"
+  },
+  "emission": {
+    "path": "real emitter: lockAndCompileStoryboard (P10) -> emitPChapter (build/tools/lib/p_render_adapters.mjs), PChapterInputV1 overlay sourceOffsetMs 7000, node span 0..6000 ms, treatment still-motion, fair-use credit bound",
+    "emittedHtmlSha256": "89e2779a49ee26c436decaf680a3123ae6833fd7fdcdeb43802d6bd4b5ead282",
+    "emittedVideo": "<video class=\"p-asset\" src=\"../../_work/pipeline-run-fixture/fixture.mp4\" data-source-offset-ms=\"7000\" data-start=\"0.000\" data-duration=\"6.000\" data-media-start=\"7.000\" muted playsinline>",
+    "harnessEdit": "One CSS rule appended for the pixel run only: .p-treatment{display:none!important}. Reason: the image-less still-motion fragment paints an opaque #101827 plate over the whole safe zone and hid the video in the first (unedited) render. The <video> element and its timing attributes were not touched."
+  },
+  "render": {
+    "command": "npx hyperframes render <chapterDir> -o out.mp4 --gpu --quality draft",
+    "hyperframesVersion": "0.8.67",
+    "status": 0,
+    "wallMs": 188453,
+    "output": {"codec": "h264", "width": 1920, "height": 1080, "fps": "30/1", "frames": 180, "durationSec": 6.0, "sha256": "a61258914fbc2f34685080148cd7d6c61badf03f2716364dde4203392ea120cf"},
+    "warnings": ["sub_timeline_readiness_timeout: composition p11-EP901-chapter-a1 registers no window.__timelines and has no data-no-timeline, so each capture session waits the full 45000 ms (two sessions, ~90 s of the wall clock)", "lint: 6 errors, 6 warnings (render continued, best-effort)"]
+  },
+  "frames": [
+    {"frame": "source t=7.000 s", "observedNumber": 7, "pngSha256": "54300ffcd810d93966d2adcdc499d44d0ad2d18a79c2fb074526eb97067c40eb"},
+    {"frame": "output t=0 (first frame)", "observedNumber": 7, "expected": 7, "pngSha256": "ed200c225d2b24d0a4daf77b6fc864c3325357d61ec3878d5dbfea3106725b2a"},
+    {"frame": "output t=2.000 s", "observedNumber": 9, "expected": 9, "pngSha256": "f69cfb66d42767a36322e27c1a46321340b6656c37503000c86a41a60c8ad54e"},
+    {"frame": "output t=5.000 s", "observedNumber": 12, "expected": 12, "pngSha256": "623ba11bd3748dc3fdf4c9315f4fee4a9288c2df1a51e6f967ddde77070baa89"}
+  ],
+  "frameExtraction": "ffmpeg -ss <t> -i <file> -frames:v 1 -vf scale=320:-1 <png>; each PNG viewed by the director; credit label 'CREDIT: Fixture Archive / YouTube' visible lower-left in every output frame",
+  "emitterAmendment": "none needed",
+  "mediaDeleted": true
+}
