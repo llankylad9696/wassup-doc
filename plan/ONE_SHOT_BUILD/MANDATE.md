@@ -52,3 +52,15 @@ cleaning up SAFELY making sure that other delete can't happen")
   the repo. Nothing outside the repo is ever deleted or recycled without the user's explicit per-path approval.
 - Large trees are deleted by `git worktree remove` or a contained guarded tool, never by recycling (it silently
   hard-deletes big trees) and never by a broad recursive command on an unverified path.
+
+## Real readiness, not fake readiness (user, 2026-10-08)
+"we need full live validation if you need to know anything on how a certain stage works etc or to fix it actually
+run it I don't want fake readiness I want real readiness".
+- When a stage's behaviour is uncertain, RUN it (scratch copy, real inputs, zero-cost live providers) instead of
+  reasoning about it.
+- The final gate before the real channel run is a FULL LIVE DRESS REHEARSAL: a scratch copy of the Titanic channel
+  with the real EP001 inputs runs P00-P13 end to end with real zero-cost providers, real Luna/Opus calls and a real
+  --gpu render, producing a real final video and delivery package. Every failure found in one rehearsal pass is
+  collected and fixed as one batch before rerunning; never fix-one-rerun-one.
+- Offline tests and the offline P00-P13 harness are prerequisites, never proof. READY requires the dress rehearsal
+  to reach P13 with verified final media.
