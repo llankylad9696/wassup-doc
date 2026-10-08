@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, hashCodexValue } from "./codex_admission_catalogue.mjs";
-import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256 } from "./codex_native_request.mjs";
+import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256, canonicalJson } from "./codex_native_request.mjs";
 import { callCodexText } from "./codex_text_client.mjs";
 import { createBoundedRequest, verifyBoundedRequest } from "./codex_bounded_response.mjs";
 
@@ -90,14 +90,15 @@ export function createProductionCodexAdmissionServices({ context, env = process.
     prepared.delete(id); prepared.set(id, record); while (prepared.size > 32) prepared.delete(prepared.keys().next().value);
     return Object.freeze({ ...measurement, preparedRequestId: id });
   }
-  async function prepareBoundedCodexRequest({ request, taskName, model, accountId, transport, requestedOutputTokens, reasoningEffort, policyHash }) {
+  async function prepareBoundedCodexRequest({ request, taskName, model, accountId, transport, requestedOutputTokens, reasoningEffort, policyHash, boundedContextCeilingTokens }) {
     const frozen = context.policy?.productionLunaTransport, spec = frozen?.taskSpecs?.[taskName];
     if (frozen?.group?.outputAdmissionClass !== "bounded-response-v1" || !spec || spec.provider !== "codex-subscription" || spec.model !== model || spec.reasoningEffort !== reasoningEffort || policyHash !== frozen.policyHash || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || requestedOutputTokens > spec.maxTokens) refuse("BOUNDED_RESPONSE_NOT_FROZEN");
+    if (!Number.isSafeInteger(frozen.group.boundedContextCeilingTokens) || frozen.group.boundedContextCeilingTokens < 1 || boundedContextCeilingTokens !== frozen.group.boundedContextCeilingTokens) refuse("BOUNDED_CONTEXT_CEILING_UNAVAILABLE");
     if (transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
     const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"]);
     if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !allowedKeys.has(key))) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
     const launcher = await installed(), preparedRequestId = crypto.randomUUID(), observedAt = now();
-    const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, clock: () => observedAt });
+    const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, boundedContextCeilingTokens, clock: () => observedAt });
     const expiresAt = built.boundedResponse.expiresAt;
     const record = deepFreeze({ kind: "bounded-response-v1", id: preparedRequestId, launcher, request: built.boundedResponse.request, taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, policyHash, budget: built.budget, boundedResponse: built.boundedResponse, stdinPayload: built.stdinPayload, wireSchema: built.wireSchema, expiresAt });
     prepared.set(preparedRequestId, record);
@@ -118,14 +119,14 @@ export function createProductionCodexAdmissionServices({ context, env = process.
       if (evidence.evidenceHash !== record.boundedResponse.evidenceHash || request.outputBudget?.admissionEvidenceHash !== evidence.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
       const current = await installed(); verifyLauncherUnchanged(record.launcher, current);
       prepared.delete(id);
-      return callCodexText({ ...request, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
+      return callCodexText({ ...request, requestId: request.requestId || record.boundedResponse.requestHash, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
     }
     if (request?.nativeReservation?.transport && request.nativeReservation.transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
     const id = request?.nativeReservation?.preparedRequestId, record = prepared.get(id);
     if (!record) refuse("ADMISSION_EVIDENCE_INVALID");
     if (record.expiresAt <= now() || Date.parse(record.measurement.expiresAt) <= now() || Date.parse(record.capability.expiresAt) <= now()) { prepared.delete(id); refuse("ADMISSION_EVIDENCE_EXPIRED"); }
     const envelope = record.envelope;
-    if (envelope.model !== request.model || envelope.accountId !== request.account?.id || envelope.transport !== "codex-exec" || envelope.reasoningEffort !== request.reasoningEffort || envelope.requestedOutputTokens !== request.requestedOutputTokens || envelope.reservationTokens !== request.providerOutputTokens || envelope.systemText !== request.systemText || envelope.userText !== request.userText || JSON.stringify(envelope.responseContract) !== JSON.stringify(request.responseContract ?? null)) refuse("REQUEST_IDENTITY_CHANGED");
+    if (envelope.model !== request.model || envelope.accountId !== request.account?.id || envelope.transport !== "codex-exec" || envelope.reasoningEffort !== request.reasoningEffort || envelope.requestedOutputTokens !== request.requestedOutputTokens || envelope.reservationTokens !== request.providerOutputTokens || envelope.systemText !== request.systemText || envelope.userText !== request.userText || canonicalJson(envelope.responseContract) !== canonicalJson(request.responseContract ?? null)) refuse("REQUEST_IDENTITY_CHANGED");
     verifyMeasurementEvidence(record.measurement, envelope, record.launcher, now);
     if (request.nativeReservation.requestHash !== record.measurement.requestHash || request.nativeReservation.tokens !== envelope.reservationTokens || request.nativeReservation.launcherHash !== record.launcher.launcherHash || request.nativeReservation.evidenceHash !== record.capability.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
     const current = await installed(); verifyLauncherUnchanged(record.launcher, current);

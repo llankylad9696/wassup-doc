@@ -346,6 +346,7 @@
   "productionLunaTransport": {
     "id": "p-luna-subscription-v1",
     "outputAdmissionClass": "bounded-response-v1",
+    "boundedContextCeilingTokens": 32768,
     "tasks": [
       "p01-context-extract",
       "p05-relevance",

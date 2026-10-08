@@ -119,13 +119,13 @@
       ]
     },
     "sessionId": {
-      "type": "string"
+      "type": ["string", "null"]
     },
     "requestId": {
-      "type": "string"
+      "type": ["string", "null"]
     },
     "responseId": {
-      "type": "string"
+      "type": ["string", "null"]
     },
     "providerRequestId": {
       "type": [
@@ -166,6 +166,21 @@
         "null"
       ],
       "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "accountAuthStatus": {"enum": ["unverified", "observed-success"]},
+    "incrementalChargeStatus": {"enum": ["unavailable", "verified-zero"]},
+    "authEvidenceHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "billingEvidence": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["accountId", "source", "observedAt", "incrementalChargeUsd", "recordHash"],
+      "properties": {
+        "accountId": {"enum": ["codex-a", "codex-b"]},
+        "source": {"type": "string", "minLength": 1},
+        "observedAt": {"type": "string", "format": "date-time"},
+        "incrementalChargeUsd": {"const": 0},
+        "recordHash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
     },
     "startedAt": {
       "type": "string",
