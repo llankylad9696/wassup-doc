@@ -45,14 +45,15 @@ function validateGeminiObservation(observation, contentHash) {
   return {ok: true, ref: evidence("gemini-observation", observation, "gemini")};
 }
 
-function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
+export function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
   if (!snapshot || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !HASH.test(String(snapshot.registryHash || "")) || !Array.isArray(snapshot.treatments))
     return {status: "UNKNOWN", reason: "capability snapshot is missing or malformed"};
   if (!Array.isArray(treatmentIds) || treatmentIds.length === 0) return {status: "UNKNOWN", reason: "requirement has no enumerated compatible treatments"};
   const rows = snapshot.treatments.filter(row => treatmentIds.includes(row.id));
   if (rows.length !== treatmentIds.length) return {status: "REJECT", reason: "requirement references a treatment absent from the current capability snapshot"};
   const qualified = rows.filter(row => ["enabled", "qualified"].includes(row.status)
-    && (!Array.isArray(requiredDataKinds) || requiredDataKinds.every(kind => Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.includes(kind))));
+    // The treatment's required data kinds must all be available on the requirement (its dataRefs).
+    && (Array.isArray(row.requiredDataKinds) ? row.requiredDataKinds : []).every(kind => Array.isArray(requiredDataKinds) && requiredDataKinds.includes(kind)));
   return qualified.length ? {status: "PASS", reason: "at least one enumerated treatment is available with required data"}
     : {status: "REJECT", reason: "no enumerated treatment is enabled or qualified with the required data"};
 }
@@ -102,7 +103,8 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
 
   const treatmentIds = checkedRequirement?.candidateTreatmentIds || checkedRequirement?.treatmentIds;
   const requiredDataKinds = checkedRequirement?.dataRefs?.map(row => row.kind).filter(Boolean) || checkedRequirement?.requiredDataKinds || [];
-  const capability = capabilityStatus(capabilitySnapshot, treatmentIds, requiredDataKinds);
+  // The media candidate under check is itself the "media-candidate" data a media treatment needs.
+  const capability = capabilityStatus(capabilitySnapshot, treatmentIds, [...new Set([...requiredDataKinds, "media-candidate"])]);
   checks.push(check("capability", capability.status, capability.reason, {capabilitySnapshotHash: capabilitySnapshot?.registryHash || null, treatmentIds: treatmentIds || null, requiredDataKinds}));
 
   const observationResult = validateGeminiObservation(observation, candidate?.contentHash || null);
