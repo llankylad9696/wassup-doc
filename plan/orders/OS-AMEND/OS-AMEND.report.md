@@ -1,0 +1,13 @@
+# OS-AMEND report
+
+Status: complete. No source edit, provider call, network action, commit, or checkout.
+
+- Read all six OS-P1..OS-P6 reports and build.out files, and reviewed `plan/orders/OS-P3/OS-P3.draft.patch` (`git apply --check` passed). W420 records keep/fix disposition for each of its eleven patched files; the patch was not applied here.
+- Created W418-W425 schematics and replaced the package map. W418 adds `CommonErrorV1.schema.json`, `PipelineStageResultV1.schema.json`, and `p_pipeline_policy.mjs` to its write set. Current error schemas reject the required completion codes and `PAUSE_CHECKPOINT`; W418 names the exact additions to both closed enums and the optional eligibility field.
+- W419 P00 now sources optional audio policy only from the approved ChannelProfileV2 loaded before P00. W421 owns the profile and policy schemas; W418 freezes the raw policy hash and path in P00 policy/input identity. Absence permits P00 and blocks P09 with a typed result. Current runtime builds policy before P00 (`build/tools/lib/p_stage_runtime.mjs`), so this is a runtime-to-P00 contract, not a P04 output.
+- W421 exports `derivePAudioCueInputs` from `p09_audio_plan.mjs`; W418's `validateP09` imports it and consumes persisted option requirements, policy hash and selection rows. The current gate uses `context.profile.audioSilencePolicies` and beat defaults while the producer uses PAudioPolicyV1 requirements; the frozen helper closes that difference. W421 explicitly creates `test_p07_p10_contract.mjs`.
+- W422 explicitly creates `p12_delivery_supplier.mjs` and names its three exports and registration in `createP12ProductionServices`.
+- W423 resolves the absent CLI by fake launcher/spawn injection for offline tests; bounded production still uses `resolvePinnedCodexLauncher`. The existing supervisor `resolveCodexLauncher` remains separate. The live canary requires genuine account-bound zero-charge billing evidence before a provider call, then supplies a current account/launcher-bound authentication observation for production. Missing evidence blocks before inference. No account authentication or charge proof is inferred from local auth files.
+- W424 and W425 mark every new file as create and freeze the release-test and gate-registration handoff. Structural audit: 121 distinct allowed paths, zero intersections across 28 package pairs; every Acceptance path exists or is listed for creation in its owning or preceding package. `PACKAGES.md` ends with `OS-AMEND-COMPLETE: yes`.
+
+Validation: read-only path/acceptance audit, `git apply --check` on P3 draft, and `git diff --check` after LF normalization. Implementation and suite execution belong to the W418-W425 lanes.
