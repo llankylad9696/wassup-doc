@@ -1802,3 +1802,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      6s/12s/2%, YouTube allowed via yt-dlp; DECISIONS.md, W437 in brief).
      STILL NEXT: W434 schematic (adaptive data sources) + dispatch, W436
      integration, rehearsal past P06. No lanes running. EP001 NOT READY.
+166. UPDATE (2026-10-08 ~17:40 SAST, Claude director, new account at low quota):
+     PROVIDERS: 13 QUALIFIED (was 7): + internet-archive, nara (910f241), brandfetch
+     (0c0fbbb; .env now BRANDFETCH_API_KEY + BRANDFETCH_CLIENT_ID, old key kept as
+     BRANDFETCH_API_KEY_OLD; fixes: mediaType filter only when contract supports it,
+     Logo CDN GET+User-Agent, top-level technical evidence, safeUrl redacts c=),
+     europeana + polyhaven (c3c885b; Record API webResource evidence, files-API size),
+     nasa-3d (795da68; exact repo endpoint in probe allow-list). Release test passes.
+     RUNNING (background Claude agents, own worktrees, NOT committed; collect from
+     .claude worktrees / agent results): (a) W434 schematic writer ->
+     plan/orders/W270/SCHEMATICS/W434.astra.md + plan/orders/W434/W434-BUILD.md;
+     (b) W437 schematic writer (fair-use fallback + youtube safe probe) ->
+     W437.astra.md + plan/orders/W437/W437-BUILD.md; (c) W435 free-terms evidence for
+     loc, smithsonian, dpla, noaa-photo, usgs, trove, pexels, pixabay, freesound,
+     logo-dev, klipy (contracts + docs audit only). If lost: rerun from the W434 brief.
+     NEXT: review schematics -> plan/tools/lane_build.sh W434 codex and W437 codex in
+     parallel; integrate W435 then live-probe/promote those 11 (logo-dev HEAD via
+     requestJson bug same as brandfetch had); rehearsal still stops at P06 (maps) until
+     W434. EP001 NOT READY.
