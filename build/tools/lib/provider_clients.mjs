@@ -23,6 +23,7 @@ import {admitProtectedContext, validateProtectedWireRequest} from "./provider_pr
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
 import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
 import {queryTermsForLimit} from "./provider_query_terms.mjs";
+import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -474,16 +475,37 @@ async function wikimedia(query, {limit, mediaType, env, nativeQuery, requestJson
   return providerResult(candidates,{totalAvailable,next:continuation,responseShape:"query.pages[].imageinfo[]"});
 }
 
+// LoC JSON API: 20 req/min, 1 h block that restarts on any request made during the block
+// (https://www.loc.gov/apis/json-and-yaml/working-within-limits/). Every www.loc.gov call goes
+// through the cross-process host limiter, single attempt (a retry inside a block extends it).
+const LOC_DETAIL_LIMIT = 10;
+const LOC_MAX_DEFER_MS = 30_000;
+async function locJson(url, {sleep = ms => new Promise(resolve => setTimeout(resolve, ms))} = {}) {
+  for (let waitedMs = 0;;) {
+    try {
+      return await requestWithHostRateLimit({hostClass: "loc-json", url, request: () => requestJson(url, {headers: {accept: "application/json"}}, 75000, 1)});
+    } catch (error) {
+      if (error?.code !== "provider-rate-deferred") throw error;
+      const delay = Math.max(250, Date.parse(error.nextEligibleAt) - Date.now());
+      if (waitedMs + delay > LOC_MAX_DEFER_MS) throw error;
+      waitedMs += delay;
+      await sleep(delay);
+    }
+  }
+}
+
 async function loc(query, {limit, mediaType, nativeQuery}) {
   const segment = mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos";
-  const data = await requestJson(asUrl(`https://www.loc.gov/${segment}/`, {q:nativeQuery?.params?.q||query, fo:nativeQuery?.params?.fo||"json", c:Math.min(limit, 25)}), {headers:{"accept":"application/json"}}, 75000);
+  const data = await locJson(asUrl(`https://www.loc.gov/${segment}/`, {q:nativeQuery?.params?.q||query, fo:nativeQuery?.params?.fo||"json", at:"results,pagination", c:Math.min(limit, 25)}));
   const searchItems = (data.results || []).slice(0, Math.min(limit, 25));
-  const resolved = await Promise.allSettled(searchItems.map(async item => {
+  // Item details sequentially (no burst) and only for the first LOC_DETAIL_LIMIT results.
+  const resolved = [];
+  for (const [index, item] of searchItems.entries()) {
     const itemUrl = item.id || item.url;
-    if (!itemUrl || !/^https:\/\/www\.loc\.gov\//i.test(itemUrl)) return {search:item,detail:item};
-    const detail = await requestJson(asUrl(itemUrl, {fo:"json", at:"item,resources"}), {headers:{accept:"application/json"}}, 75000);
-    return {search:item,detail};
-  }));
+    if (index >= LOC_DETAIL_LIMIT || !itemUrl || !/^https?:\/\/www\.loc\.gov\//i.test(itemUrl)) { resolved.push({status: "fulfilled", value: {search: item, detail: item}}); continue; }
+    try { resolved.push({status: "fulfilled", value: {search: item, detail: await locJson(asUrl(itemUrl.replace(/^http:/i, "https:"), {fo: "json", at: "item,resources"}))}}); }
+    catch (error) { if (/^provider-(?:cooldown|rate-deferred)$/.test(error?.code || "")) throw error; resolved.push({status: "rejected", reason: error}); }
+  }
   if (searchItems.length && resolved.every(result => result.status === "rejected")) throw new Error("Library of Congress item-resource resolution failed for every search result");
   const candidates = resolved.flatMap(result => {
     if (result.status !== "fulfilled") return [];
