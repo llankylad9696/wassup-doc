@@ -5,9 +5,22 @@ import {runPStage} from "./lib/p_stage_runtime.mjs";
 import {adaptS01S08RetainedBoundary,adaptS07S08Readiness} from "./lib/p_retained_adapters.mjs";
 import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 
+function bindApprovedAudioPolicy({root,profile,policy}){
+  const hasRef=Object.hasOwn(profile||{},"audioPolicyRef");
+  if(!hasRef){if(Object.hasOwn(policy||{},"audioPolicyRef")||Object.hasOwn(policy||{},"audioPolicyHash"))throw new Error("P00 audio policy reference is not bound to the approved profile");return;}
+  const ref=profile.audioPolicyRef;if(profile.status!=="APPROVED"||!ref||typeof ref!=="object"||Array.isArray(ref)||typeof ref.path!=="string"||!ref.path||!/^[a-f0-9]{64}$/.test(ref.sha256||""))throw Object.assign(new Error("P00 approved profile audioPolicyRef is malformed"),{code:"SCHEMA_MISMATCH"});
+  const normalized=ref.path.replaceAll("\\","/");if(normalized.startsWith("/")||normalized.split("/").some(part=>!part||part==="."||part==="..")||normalized.includes(":"))throw Object.assign(new Error("P00 audio policy path must be root-contained and relative"),{code:"SCHEMA_MISMATCH"});
+  const base=fs.realpathSync(root),file=path.resolve(root,normalized),real=fs.realpathSync(file);if(real!==base&&!real.startsWith(`${base}${path.sep}`))throw Object.assign(new Error("P00 audio policy path escapes the project root"),{code:"SCHEMA_MISMATCH"});
+  const bytes=fs.readFileSync(real),actual=sha256Hex(bytes).slice("sha256:".length);if(actual!==ref.sha256)throw Object.assign(new Error("P00 approved audio policy bytes do not match audioPolicyRef"),{code:"STALE_CHECKPOINT"});
+  let value;try{value=JSON.parse(bytes.toString("utf8"));}catch{throw Object.assign(new Error("P00 approved audio policy JSON is malformed"),{code:"SCHEMA_MISMATCH"});}
+  if(!value||typeof value!=="object"||Array.isArray(value)||value.schemaVersion!=="PAudioPolicyV1")throw Object.assign(new Error("P00 approved audio policy must be PAudioPolicyV1"),{code:"SCHEMA_MISMATCH"});
+  if(policy?.audioPolicyRef?.path!==ref.path||policy?.audioPolicyRef?.sha256!==ref.sha256||policy?.audioPolicyHash!==`sha256:${actual}`)throw Object.assign(new Error("P00 frozen policy does not match the approved profile audio policy reference"),{code:"STALE_CHECKPOINT"});
+}
+
 export async function produceP00(context){
   const boundary=adaptS01S08RetainedBoundary({context});if(boundary.availability!=="COMPLETE")throw new Error("required retained inputs are incomplete");
   const policy=context.policy;if(!policy)throw new Error("P00 policy was not resolved by the stage runtime");
+  bindApprovedAudioPolicy({root:context.root,profile:context.profile,policy});
   const channel=JSON.parse(fs.readFileSync(path.join(context.root,"build","channel_project.json"),"utf8"));const profileId=channel.profileId||channel.channelProfileId;if(!profileId)throw new Error("channel project must explicitly select profileId");
   const files=boundary.artifacts.filter(x=>x.availability==="present").map(x=>({role:x.role,path:x.path,sha256:x.sha256,bytes:x.bytes,schema:x.validator}));
   const inputSet={schemaVersion:"PipelineInputSetV1",episodeId:context.episode,jobId:context.jobId,jobRevision:JSON.parse(fs.readFileSync(path.join(context.jobDir,"job.json"),"utf8")).revision??0,channelId:channel.channelId||channel.slug,profileId,files};

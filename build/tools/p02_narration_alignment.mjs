@@ -110,11 +110,14 @@ function mapBeatSpans(pkg, alignment) {
     spans.push({beatId:beat.beatId,startWordId:start.wordId,endWordId:end.wordId,startMs:start.startMs,endMs:end.endMs});
     cursor=byText[foundEnd].endIndex+1;
   }
+  const assigned=new Set();for(const span of spans){const start=Number(span.startWordId.slice(2))-1,end=Number(span.endWordId.slice(2))-1;for(let index=start;index<=end;index++)assigned.add(index);}
+  const unassignedWordRanges=[];for(let index=0;index<alignment.words.length;){if(assigned.has(index)){index++;continue;}const start=index;while(index+1<alignment.words.length&&!assigned.has(index+1))index++;const end=index;unassignedWordRanges.push({startWordId:alignment.words[start].wordId,endWordId:alignment.words[end].wordId,count:end-start+1});index++;}
+  if(unassignedWordRanges.length)throw Object.assign(new Error(`P02 narration alignment contains unassigned transcript word ranges: ${JSON.stringify(unassignedWordRanges)}`),{code:"COVERAGE_BLOCK",unassignedWordRanges});
   return spans;
 }
 function deriveChapterSpans(pkg, beatWordSpans) {
   const byBeat=new Map(beatWordSpans.map(row=>[row.beatId,row]));
-  if(pkg.chapters.length!==8) throw Object.assign(new Error(`P02 requires exactly eight retained script chapters, received ${pkg.chapters.length}`),{code:"COVERAGE_BLOCK"});
+  if(!Array.isArray(pkg.chapters)||!pkg.chapters.length) throw Object.assign(new Error("P02 requires retained script chapters"),{code:"COVERAGE_BLOCK"});
   return pkg.chapters.map(chapter=>{
     const rows=chapter.beatIds.map(id=>byBeat.get(id));
     if(!rows.length||rows.some(row=>!row)) throw Object.assign(new Error(`chapter ${chapter.chapterId} has an unmapped beat`),{code:"COVERAGE_BLOCK"});

@@ -29,7 +29,8 @@ function authoredBeatRows(beats) {
   return {rows: [], episodeId: null};
 }
 
-function chapterRows(beats) {
+function chapterRows(beats, retainedChapters = null) {
+  if(Array.isArray(retainedChapters))return retainedChapters.map(row=>({chapterId:row.chapterId,title:row.title,beatIds:[...row.beatIds]}));
   const chapters = [];
   let current = null;
   for (const beat of beats) {
@@ -44,7 +45,7 @@ function chapterRows(beats) {
 }
 
 /** Convert retained S06 prose and authored contextual records into a typed package. */
-export function convertRetainedScript({scriptText, beats, claims, entities, aliases, dates, places, actions, sourceRefs, pronunciations, negativeContext, standards} = {}) {
+export function convertRetainedScript({scriptText, beats, claims, entities, aliases, dates, places, actions, sourceRefs, pronunciations, negativeContext, standards, chapters} = {}) {
   if (typeof scriptText !== "string") throw Object.assign(new Error("scriptText is required"), {code: "MISSING_FIELD"});
   const authored = authoredBeatRows(beats);
   const episodeId = authored.episodeId || beats?.episodeId || beats?.episode;
@@ -62,7 +63,7 @@ export function convertRetainedScript({scriptText, beats, claims, entities, alia
   }));
   const packageValue = {
     schemaVersion: "2.0.0", episodeId, scriptText, scriptHash: sha256(scriptText),
-    chapters: chapterRows(authored.rows), beats: convertedBeats,
+    chapters: chapterRows(authored.rows,chapters), beats: convertedBeats,
     claims: normalizeClaims(claims), entities: array(entities), aliases: array(aliases), dates: array(dates), places: array(places), actions: array(actions),
     sourceRefs: normalizeSourceRefs(sourceRefs), pronunciations: normalizePronunciations(pronunciations), negativeContext: array(negativeContext),
     standardsStatus: standards == null ? "BLOCKED" : (standards.status || standards.statusId || "PENDING"),
