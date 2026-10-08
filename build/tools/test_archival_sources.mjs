@@ -26,7 +26,7 @@ import {ARCHIVAL_PROVIDER_IDS,
   fetchLocIiifInfo,
   searchLocDocumentText,
   fetchUsgs3depProfile,
-  searchUsgs3depDemTiles,, IA_ALLOWED_RIGHTS_QUERY} from "./lib/providers/archival_sources.mjs";
+  searchUsgs3depDemTiles, IA_ALLOWED_RIGHTS_QUERY} from "./lib/providers/archival_sources.mjs";
 import {searchProvider, supportedProviderIds} from "./lib/provider_clients.mjs";
 import {SOURCE_QUERY_CONTRACTS} from "./lib/source_query_contract.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -312,7 +312,7 @@ const iaQuery = new URL(iaCall).searchParams.get("q");
 assert.doesNotMatch(iaQuery, /collection:/, "Internet Archive does not constrain useful records to two collections");
 assert.match(iaQuery, /mediatype:\(movies\)/);
 assert.ok(iaQuery.includes(IA_ALLOWED_RIGHTS_QUERY), "Internet Archive asks only for licences the rights gate accepts");
-assert.doesNotMatch(iaQuery, /licenseurl:*/, "IA search backend rejects wildcard licence terms");
+assert.doesNotMatch(iaQuery, /licenseurl:\*/,"IA search backend rejects wildcard licence terms");
 let recordedIaSearchUrl = "";
 const recordedIa = await searchInternetArchive(recordedArchiveAdapters.internetArchive.query, {
   limit: 2,
