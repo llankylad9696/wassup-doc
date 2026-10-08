@@ -64,3 +64,9 @@ run it I don't want fake readiness I want real readiness".
   collected and fixed as one batch before rerunning; never fix-one-rerun-one.
 - Offline tests and the offline P00-P13 harness are prerequisites, never proof. READY requires the dress rehearsal
   to reach P13 with verified final media.
+
+## Thumbnails (user, 2026-10-08 — corrects REPORT.md s17(d) and the W422 "NanoBanana prompt" wording)
+Thumbnails are NOT prompts handed to the user. P12 derives three thumbnail concepts from measured competitor outlier,
+high-performing / high-CTR thumbnails (each variant cites its pattern) and generates the three images automatically
+with the latest GPT image model via the existing Codex in-house image route (build/tools/generate_image_codex.mjs,
+build/config/codex_image_routing.json): three options for A/B testing. No user hand-off for thumbnails.
