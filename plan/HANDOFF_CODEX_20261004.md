@@ -1642,3 +1642,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      consolidation re-dispatched as Sol lane OS-DESIGN
      (plan/orders/OS-DESIGN/OS-DESIGN-ORDER.md) -> REPORT.md, PACKAGES.md,
      plan/orders/W270/SCHEMATICS/OS-P<N>.astra.md. EP001 NOT READY.
+156. UPDATE (2026-10-08, Claude director): Consolidation done by Sol (OS-DESIGN):
+     plan/ONE_SHOT_BUILD/REPORT.md (17 sections), PACKAGES.md, frozen schematics
+     plan/orders/W270/SCHEMATICS/OS-P1..P8.astra.md (118 files, pairwise
+     disjoint). Committed af170dc. Director reviewed PACKAGES, P1 and sections
+     16-17. DISPATCHED: lane_build OS-P1..OS-P6 in parallel (codex). P7
+     (release/packet/supervisor/deletion/shadow baselines) runs after P1-P6
+     merge; P8 (W415 migration root) after P7. Then integrated validation
+     (PACKAGES.md "Integration order"), live checks (REPORT s16), ONE user ask
+     (REPORT s17). Lane results: plan/orders/OS-P<N>/ (MERGED or BLOCKED).
+     EP001 NOT READY.
