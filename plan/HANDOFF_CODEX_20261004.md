@@ -1631,3 +1631,14 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      lineage approval, P09 audio policy, music/SFX source, thumbnails.
      Disk: retire tool hardened (b7776c1); OS-I*/W415-W417 worktrees retired.
      EP001 NOT READY.
+155. UPDATE (2026-10-08 ~11:00, Claude director): Disk cleanup done safely.
+     163 old lane worktrees retired with plan/tools/retire_worktrees.sh: every
+     HEAD kept as refs/archive/worktrees/<name>, uncommitted diffs and untracked
+     files saved under archive/worktree-patches-20261008/ (26 MB). C: free went
+     from 19 GB to 163 GB. Remaining worktrees: ENG-rel, EP001-readiness, W383,
+     main-baseline, OS-DESIGN (active). Note: the untracked-size guard was
+     broken during that run (fixed in 075d627); no tar exceeded a few MB.
+     The Opus consolidation agent died on the session limit before writing;
+     consolidation re-dispatched as Sol lane OS-DESIGN
+     (plan/orders/OS-DESIGN/OS-DESIGN-ORDER.md) -> REPORT.md, PACKAGES.md,
+     plan/orders/W270/SCHEMATICS/OS-P<N>.astra.md. EP001 NOT READY.
