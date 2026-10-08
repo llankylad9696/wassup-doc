@@ -16,10 +16,11 @@
     "receiptHash": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
     "error": {"type": ["object", "null"], "additionalProperties": false, "required": ["schemaVersion", "code", "action", "message", "retryable"], "properties": {
       "schemaVersion": {"const": "CommonErrorV1"},
-      "code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "RENDER_FAILURE", "PROVIDER_SHAPE_ERROR", "RIGHTS_REJECT", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "COVERAGE_BLOCK", "CAPABILITY_BLOCK", "QA_BLOCK", "QUOTA_EXHAUSTED", "STALE_CHECKPOINT"]},
-      "action": {"enum": ["REPAIR_INPUT", "DEFER", "BACKOFF", "RETRY", "QUARANTINE_UNIT", "REJECT_UNIT", "BLOCK_RUN", "REOPEN_CHECKPOINT"]},
+      "code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "RENDER_FAILURE", "PROVIDER_SHAPE_ERROR", "RIGHTS_REJECT", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "COVERAGE_BLOCK", "CAPABILITY_BLOCK", "QA_BLOCK", "QUOTA_EXHAUSTED", "STALE_CHECKPOINT", "oversized-completion", "invalid-structured-completion", "truncated-completion", "output-budget-rejected", "CAPABILITY_UNAVAILABLE", "BILLING_EVIDENCE_UNAVAILABLE", "PAUSE_CHECKPOINT"]},
+      "action": {"enum": ["REPAIR_INPUT", "DEFER", "BACKOFF", "RETRY", "QUARANTINE_UNIT", "REJECT_UNIT", "BLOCK_RUN", "REOPEN_CHECKPOINT", "PAUSE_CHECKPOINT", "STOP"]},
       "message": {"type": "string", "maxLength": 500},
-      "retryable": {"type": "boolean"}
+      "retryable": {"type": "boolean"},
+      "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}
     }},
     "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"},
     "inputIdentityHash": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,8 +10,12 @@ import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+test("typed failure classification preserves action and eligibility",()=>{
+  const value=classifyPFailure({error:{code:"CAPABILITY_UNAVAILABLE",action:"PAUSE_CHECKPOINT",retryable:true,nextEligibleAt:"2030-01-01T00:00:00.000Z",message:"typed pause"}});
+  assert.equal(value.status,"BLOCKED");assert.equal(value.error.code,"CAPABILITY_UNAVAILABLE");assert.equal(value.error.action,"PAUSE_CHECKPOINT");assert.equal(value.error.retryable,true);assert.equal(value.nextEligibleAt,"2030-01-01T00:00:00.000Z");assert.equal(value.error.nextEligibleAt,value.nextEligibleAt);
+});
 const episode=`EP9${String(Date.now()%100).padStart(2,"0")}`;assert.match(episode,FIXTURE_EPISODE_RE);
-const h=`sha256:${"a".repeat(64)}`,input={episodeId:episode,channelId:"fixture-channel",engineCommit:"0".repeat(40),profileHash:h,policyHash:h,capabilitySnapshotHash:h,deliveryProfileHash:h,providerContractHashes:{},inputHashes:{"script.md":h},reasoningEffort:"medium"};
+const h=`sha256:${"a".repeat(64)}`,input={episodeId:episode,channelId:"fixture-channel",engineCommit:"0".repeat(40),adoptedEngineTreeHash:"1".repeat(64),profileHash:h,policyHash:h,capabilitySnapshotHash:h,deliveryProfileHash:h,providerContractHashes:{},inputHashes:{"script.md":h},reasoningEffort:"medium"};
 assert.equal(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":h}}).runId);assert.notEqual(createRunConfig(input).runId,createRunConfig({...input,inputHashes:{"script.md":`sha256:${"b".repeat(64)}`}}).runId);
 const schema=JSON.parse(fs.readFileSync(new URL("../schemas/PipelineStageReceiptV1.schema.json",import.meta.url),"utf8"));assert.ok(validateSchema({schemaVersion:"PipelineStageReceiptV1",unexpected:true},schema).length);
 assert.equal(classifyPFailure({error:{code:"TRANSPORT_FAILURE",message:"offline"},attempt:1}).status,"BACKOFF");assert.equal(classifyPFailure({error:{code:"TRANSPORT_FAILURE",message:"offline"},attempt:3}).status,"BLOCKED");
@@ -18,7 +23,7 @@ assert.equal(classifyPFailure({error:{code:"TRANSPORT_FAILURE",message:"offline"
 assert.equal(classifyPFailure({error:{code:"RENDER_FAILURE",message:"renderer failed"},attempt:1}).status,"BACKOFF");assert.equal(classifyPFailure({error:{code:"RENDER_FAILURE",message:"renderer failed"},attempt:2}).status,"BLOCKED");
 assert.equal(classifyPFailure({error:{code:"AUTH_UNAVAILABLE",message:"auth unavailable",nextEligibleAt:"2030-01-01T00:00:00.000Z"},attempt:1}).nextEligibleAt,"2030-01-01T00:00:00.000Z");
 assert.equal(classifyPFailure({error:{code:"STALE_CHECKPOINT",message:"changed"},attempt:1}).error.action,"REOPEN_CHECKPOINT");
-const admissionFailure=classifyPFailure({error:{code:"output-budget-rejected",admissionReason:"NATIVE_RESERVATION_UNQUALIFIED",message:"sanitized"}});assert.equal(admissionFailure.error.code,"CAPABILITY_BLOCK");assert.equal(admissionFailure.error.action,"BLOCK_RUN");assert.equal(admissionFailure.error.retryable,false);assert.match(admissionFailure.error.message,/output-budget-rejected:NATIVE_RESERVATION_UNQUALIFIED/);
+const admissionFailure=classifyPFailure({error:{code:"output-budget-rejected",admissionReason:"NATIVE_RESERVATION_UNQUALIFIED",message:"sanitized"}});assert.equal(admissionFailure.error.code,"output-budget-rejected");assert.equal(admissionFailure.error.action,"BLOCK_RUN");assert.equal(admissionFailure.error.retryable,false);assert.match(admissionFailure.error.message,/output-budget-rejected:NATIVE_RESERVATION_UNQUALIFIED/);
 const explicitMeasure=async()=>({inputTokens:0,source:"fixture",evidenceHash:h}),serviceContext={root:process.cwd(),services:{measureCodexInput:explicitMeasure}};await installPStageCodexServices(serviceContext);assert.equal(serviceContext.services.measureCodexInput,explicitMeasure);assert.equal(typeof serviceContext.services.codexOutputCapability,"function");
 const resultSchema=JSON.parse(fs.readFileSync(new URL("../schemas/PipelineStageResultV1.schema.json",import.meta.url),"utf8"));
 const failure={schemaVersion:"PipelineStageResultV1",episodeId:episode,jobId:"fixture-job",runId:createRunConfig(input).runId,stageId:"P00",stageRunId:"attempt-1",status:"BLOCKED",receiptPath:"build/receipt.json",receiptHash:h,error:null,nextEligibleAt:null};

@@ -15,7 +15,7 @@ import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
 import {loadTreatmentQualifications,qualificationInputsHash} from "./qualification_identity.mjs";
 import {loadDeliveryProfile} from "./delivery_profiles.mjs";
-import {resolveApprovedProfile} from "./p00_context.mjs";
+import {resolveApprovedProfile,loadBoundP00Context,assessP00Currency} from "./p00_context.mjs";
 import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {execFileSync} from "node:child_process";
 import {redactSecretText} from "./secret_redaction.mjs";
@@ -25,6 +25,7 @@ import {writePreRunStageResult} from "./p_pre_run_result.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./p_luna_routes.mjs";
 import {buildPipelinePolicy} from "./p_pipeline_policy.mjs";
 import {validatePMediaObservationCoverage} from "./p_media_observation_packets.mjs";
+import {computeEngineTreeHash} from "./engine_tree.mjs";
 
 const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
 const P_ADAPTER_TOOLS = Object.freeze({
@@ -38,6 +39,21 @@ const hashFile = file => `sha256:${crypto.createHash("sha256").update(fs.readFil
 const validateArtifactPayload = (payload, schemaName) => validateSchema(payload, schema(schemaName));
 const safeRelative = p => typeof p === "string" && p.length > 0 && !p.includes("\0") && !path.isAbsolute(p) && !path.win32.isAbsolute(p) && !/^[a-z]:/i.test(p) && p.replaceAll("\\","/").split("/").every(x=>x && x!=="." && x!=="..");
 const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsafe project-relative artifact path"); const f=path.resolve(root,rel); if(!f.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("artifact path escapes project root"); return f; };
+export function buildPGateContext({root,episode,jobId,runId,stageId,stageRunId,receipt,phase="post",context:sourceContext=null,outputs=[]}={}) {
+  const base=sourceContext||{root:path.resolve(root),episode,jobId,runId,stageId,stageRunId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
+  if(stageId==="P00"){
+    const config=outputs.find(row=>row.role==="run-config")?.payload||base.runConfig;
+    const policy=outputs.find(row=>row.role==="policy")?.payload||base.policy;
+    const capabilitySnapshot=outputs.find(row=>row.role==="capability-snapshot")?.payload||base.capabilitySnapshot;
+    const rootPath=path.resolve(root||base.root),inputSet=outputs.find(row=>row.role==="input-set")?.payload;
+    let profile=base.profile||null;if(!profile&&inputSet?.profileId)profile=resolveApprovedProfile({root:rootPath,profileId:inputSet.profileId}).profile;
+    return {...base,root:rootPath,episode,jobId,runId,stageId,stageRunId,runConfig:config,policy,capabilitySnapshot,profile,policyHash:config?.policyHash||null,capabilitySnapshotHash:config?.capabilitySnapshotHash||null,inputHashes:config?.inputHashes||{},adoptedEngineTreeHash:config?.adoptedEngineTreeHash||null,receipt,phase};
+  }
+  const assessment=assessP00Currency({root:root||base.root,episode:episode||base.episode,runId:runId||base.runId});
+  if(!assessment.ok)throw Object.assign(new Error(`P00 context is stale: ${assessment.errors.join("; ")}`),{code:assessment.code||"STALE_CHECKPOINT"});
+  const bound=assessment.context;
+  return {...base,root:path.resolve(root||base.root),episode:episode||base.episode,jobId:jobId||base.jobId,runId:runId||base.runId,stageId:stageId||base.stageId,stageRunId:stageRunId||base.stageRunId,runConfig:bound.runConfig,policy:bound.policy,capabilitySnapshot:bound.capabilitySnapshot,profile:bound.profile,policyHash:bound.runConfig.policyHash,capabilitySnapshotHash:bound.runConfig.capabilitySnapshotHash,retainedBoundary:bound.retainedBoundary,inputHashes:bound.inputHashes,adoptedEngineTreeHash:bound.runConfig.adoptedEngineTreeHash,contextHash:bound.contextHash,receipt,phase};
+}
 export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
 function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
 function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
@@ -85,8 +101,15 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
     const authoring=scriptAuthoringPaths({root,episode}),inputHashes={};const addHash=(name,file)=>{if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw new Error(`required P00 input is missing: ${name}`);inputHashes[name]=hashFile(file);};
     const jobProjection={jobId:job.jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null};inputHashes["job-input-descriptor"]=sha256Hex(canonicalizeForHash(jobProjection));addHash(`production/reservations/${episode}/reservation.json`,contained(root,`production/reservations/${episode}/reservation.json`));addHash("build/channel_project.json",contained(root,"build/channel_project.json"));addHash("build/config/channel_profiles.json",contained(root,"build/config/channel_profiles.json"));addHash("build/config/treatment_registry.json",registry.file);addHash("build/config/delivery_profiles.json",contained(root,"build/config/delivery_profiles.json"));addHash("build/config/provider_contracts.json",contained(root,"build/config/provider_contracts.json"));addHash("build/config/provider_registry.json",contained(root,"build/config/provider_registry.json"));addHash("build/config/provider_rate_limits.json",contained(root,"build/config/provider_rate_limits.json"));addHash("build/config/llm_routing.json",contained(root,"build/config/llm_routing.json"));addHash("build/config/worker_orchestration.json",contained(root,"build/config/worker_orchestration.json"));addHash("production/SUPERVISOR_POLICY.json",contained(root,"production/SUPERVISOR_POLICY.json"));addHash("production/EXECUTION_MAP.json",contained(root,"production/EXECUTION_MAP.json"));addHash("build/gate_manifest.json",contained(root,"build/gate_manifest.json"));
     for(const rel of authoring.inputs){if(path.basename(rel)==="narration_alignment.v1.json"&&!fs.existsSync(contained(root,rel)))continue;addHash(rel,contained(root,rel));}for(const rel of ["assets/TH_Converted.mp3",`videos/${episode}/build/transcript/audio.json`,"build/config/narration_profile.json",`build/intake/${episode}.json`,`build/intake/current_input_binding.json`,...(["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`))])addHash(rel,contained(root,rel));
-    const editorialRouting=json(contained(root,"build/config/llm_routing.json"));const policy=buildPipelinePolicy({routing:editorialRouting});
-    const contracts=json(contained(root,"build/config/provider_contracts.json"));const contractHash=hashFile(contained(root,"build/config/provider_contracts.json"));const identity={episodeId:episode,channelId:channel.channelId||channel.channelSlug||channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:sha256Hex(canonicalizeForHash(policy)),capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capabilitySnapshot)),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:contractHash},inputHashes,reasoningEffort:"medium"};
+    const editorialRouting=json(contained(root,"build/config/llm_routing.json"));
+    const audioPolicyRef=profile.audioPolicyRef;
+    if(audioPolicyRef){const file=contained(root,audioPolicyRef.path);if(!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw Object.assign(new Error("approved audio policy file is unavailable"),{code:"MISSING_FIELD"});inputHashes[audioPolicyRef.path]=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;}
+    const policy=buildPipelinePolicy({routing:editorialRouting,profile,root});
+    const adoptedFile=path.join(root,"build/runtime/engine_release_adoption.json");let adoptedEngineTreeHash;
+    if(fs.existsSync(adoptedFile)){const adopted=json(adoptedFile);adoptedEngineTreeHash=adopted.engineTreeHash;}
+    else adoptedEngineTreeHash=computeEngineTreeHash(root).hash;
+    if(!/^[0-9a-f]{64}$/.test(String(adoptedEngineTreeHash||"")))throw Object.assign(new Error("adopted engine tree identity is malformed"),{code:"SCHEMA_MISMATCH"});
+    const contracts=json(contained(root,"build/config/provider_contracts.json"));const contractHash=hashFile(contained(root,"build/config/provider_contracts.json"));const identity={episodeId:episode,channelId:channel.channelId||channel.channelSlug||channel.slug,engineCommit,adoptedEngineTreeHash,profileHash:`sha256:${profile.profileHash}`,policyHash:sha256Hex(canonicalizeForHash(policy)),capabilitySnapshotHash:sha256Hex(canonicalizeForHash(capabilitySnapshot)),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:contractHash},inputHashes,reasoningEffort:"medium"};
     runConfig=createRunConfig(identity);contextPolicy=policy;contextCapability=capabilitySnapshot;contextProfile=profile;contextDelivery=delivery;void contracts;
   }
   const runId=runConfig.runId, stageRunId=String(env.STAGE_RUN_ID), runDir=path.join(bdir,"runs",runId);
@@ -204,7 +227,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
   if(!context||!STAGES.has(context.stageId)||!Array.isArray(outputs)||!Array.isArray(workUnits)) throw new TypeError("invalid stage commit");
   const normalized=[];
   for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateArtifactPayload(payload,row.payloadSchema);if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
-  const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gate=await handler({context,outputs:gateOutputs,phase:"post"});if(!gate.ok)throw new Error(`post-stage gate failed: ${gate.errors.join("; ")}`);context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
+  const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gateContext=buildPGateContext({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:context.stageId,stageRunId:context.stageRunId,phase:"post",context,outputs:gateOutputs});const gate=await handler({context:gateContext,outputs:gateOutputs,phase:"post"});if(!gate.ok){const capabilityBlock=gate.errors.some(message=>String(message).startsWith("CAPABILITY_BLOCK:"));throw Object.assign(new Error(`post-stage gate failed: ${gate.errors.join("; ")}`),{code:capabilityBlock?"CAPABILITY_BLOCK":"SCHEMA_MISMATCH",action:capabilityBlock?"BLOCK_RUN":undefined,retryable:false});}context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
   const deps=[];
   if(context.stageId!=="P00") {const id=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"resume"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
   const inputHashes=Object.fromEntries(Object.entries(context.runConfig.inputHashes||{})); const now=new Date().toISOString();
@@ -230,10 +253,11 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
   const handler=validatePxx[stageId];
   if(!handler) errors.push(`no current gate handler for ${stageId}`);
   else if(gateOutputs.length===(receipt?.outputs||[]).length){
-    const context={root,episode,jobId,runId,stageId,stageRunId:receipt.stageRunId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
-    if(stageId!=="P00"){try{const p00=json(path.join(context.paths.receipts,"P00.json")),policyRow=p00.outputs.find(row=>row.role==="policy");if(policyRow&&hashFile(contained(root,policyRow.path))===policyRow.sha256)context.policy=json(contained(root,policyRow.path));else errors.push("frozen P00 policy is unavailable or stale");}catch{errors.push("frozen P00 policy is unavailable");}}
+    let context;try{context=buildPGateContext({root,episode,jobId,runId,stageId,stageRunId:receipt.stageRunId,receipt,phase,outputs:gateOutputs});}catch(error){errors.push(String(error.message||error));}
+    if(context&&JSON.stringify(receipt?.inputHashes)!==JSON.stringify(context.inputHashes))errors.push("receipt frozen input hashes differ from the current P00 RunConfigV1");
     const runConfig=gateOutputs.find(row=>row.role==="run-config")?.payload,capability=gateOutputs.find(row=>row.role==="capability-snapshot")?.payload;
-    if(runConfig)context.runConfig=runConfig;if(capability){context.capabilitySnapshot=capability;context.profile={profileId:capability.profileId};}
+    if(context&&runConfig&&stageId==="P00")context.runConfig=runConfig;if(context&&capability&&stageId==="P00")context.capabilitySnapshot=capability;
+    if(!context)return {ok:false,errors,phase};
     const gate=await handler({context,outputs:gateOutputs,phase:"resume"});
     if(!gate.ok)errors.push(...gate.errors.map(message=>`gate ${stageId}: ${message}`));
     if(receipt?.gate?.status!=="PASS"||receipt?.gate?.id!==`${stageId.toLowerCase()}-gate-v1`) errors.push("receipt gate binding is invalid");
@@ -241,16 +265,23 @@ export async function validatePStageReceipt({root,episode,jobId,runId,stageId,re
   return {ok:!errors.length,errors,phase};
 }
 export function classifyPFailure({error,attempt=1,policy={},now=Date.now()}={}) {
-  const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT"]);
-  const code=error?.code==="output-budget-rejected"?"CAPABILITY_BLOCK":allowed.has(error?.code)?error.code:(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"MISSING_FIELD");
-  const message=String(error?.code==="output-budget-rejected"?`${error.code}:${error.admissionReason||"unqualified"}`:error?.message||code).replace(/[\r\n]+/g," ").slice(0,500);
-  if(["AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(code)) {const parsed=error?.nextEligibleAt?new Date(error.nextEligibleAt):null;const nextEligibleAt=parsed&&Number.isFinite(parsed.getTime())?parsed.toISOString():null;return {error:{schemaVersion:"CommonErrorV1",code,action:"DEFER",message,retryable:true},nextEligibleAt,status:"DEFERRED"};}
+  const allowed=new Set(["SCHEMA_MISMATCH","MISSING_FIELD","AUTH_UNAVAILABLE","RATE_LIMIT","TRANSPORT_FAILURE","RENDER_FAILURE","PROVIDER_SHAPE_ERROR","RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT","COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK","QUOTA_EXHAUSTED","STALE_CHECKPOINT","oversized-completion","invalid-structured-completion","truncated-completion","output-budget-rejected","CAPABILITY_UNAVAILABLE","BILLING_EVIDENCE_UNAVAILABLE","PAUSE_CHECKPOINT"]);
+  const supplied=allowed.has(error?.code)?error.code:allowed.has(error?.errorClass)?error.errorClass:null;
+  const code=supplied||(/stale.?checkpoint/i.test(String(error?.message||""))?"STALE_CHECKPOINT":/schema|validation|malformed/i.test(String(error?.message||""))?"SCHEMA_MISMATCH":"SCHEMA_MISMATCH");
+  const detail=code==="output-budget-rejected"&&typeof error?.admissionReason==="string"?`${code}:${error.admissionReason}`:error?.message||code;
+  const message=String(detail).replace(/[\r\n]+/g," ").slice(0,500);
+  const eligible=()=>{const value=error?.nextEligibleAt;if(value===null)return null;const parsed=value?new Date(value):null;return parsed&&Number.isFinite(parsed.getTime())?parsed.toISOString():null;};
+  const explicitActions=new Set(["REPAIR_INPUT","DEFER","BACKOFF","RETRY","QUARANTINE_UNIT","REJECT_UNIT","BLOCK_RUN","REOPEN_CHECKPOINT","PAUSE_CHECKPOINT","STOP"]);
+  if(error?.action&&explicitActions.has(error.action)){const action=error.action,paused=action==="PAUSE_CHECKPOINT"||action==="STOP";return {error:{schemaVersion:"CommonErrorV1",code,action,message,retryable:error.retryable===true,nextEligibleAt:eligible()},nextEligibleAt:eligible(),status:paused?"BLOCKED":action==="DEFER"?"DEFERRED":action==="BACKOFF"||action==="RETRY"?"BACKOFF":"BLOCKED"};}
+  if(supplied&&code==="output-budget-rejected")return {error:{schemaVersion:"CommonErrorV1",code,action:"BLOCK_RUN",message,retryable:false,nextEligibleAt:eligible()},nextEligibleAt:eligible(),status:"BLOCKED"};
+  if(supplied&&["oversized-completion","invalid-structured-completion","truncated-completion","output-budget-rejected","CAPABILITY_UNAVAILABLE","BILLING_EVIDENCE_UNAVAILABLE","PAUSE_CHECKPOINT"].includes(code))return {error:{schemaVersion:"CommonErrorV1",code,action:"PAUSE_CHECKPOINT",message,retryable:error?.retryable===true,nextEligibleAt:eligible()},nextEligibleAt:eligible(),status:"BLOCKED"};
+  if(["AUTH_UNAVAILABLE","QUOTA_EXHAUSTED"].includes(code)) {const nextEligibleAt=eligible();return {error:{schemaVersion:"CommonErrorV1",code,action:"DEFER",message,retryable:true,nextEligibleAt},nextEligibleAt,status:"DEFERRED"};}
   if(["TRANSPORT_FAILURE","RATE_LIMIT","RENDER_FAILURE"].includes(code)&&attempt<(code==="RENDER_FAILURE"?2:(policy.maxTransportAttempts||3))) {
     const delay=code==="RENDER_FAILURE"?60_000:attempt===1?60_000:300_000;
     const retryAt=new Date(now+delay),providerAt=error?.nextEligibleAt?new Date(error.nextEligibleAt):null;
     const nextEligibleAt=providerAt&&Number.isFinite(providerAt.getTime())&&providerAt>retryAt?providerAt.toISOString():retryAt.toISOString();
-    return {error:{schemaVersion:"CommonErrorV1",code,action:code==="RENDER_FAILURE"?"RETRY":"BACKOFF",message,retryable:true},nextEligibleAt,status:"BACKOFF"};
+    return {error:{schemaVersion:"CommonErrorV1",code,action:code==="RENDER_FAILURE"?"RETRY":"BACKOFF",message,retryable:true,nextEligibleAt},nextEligibleAt,status:"BACKOFF"};
   }
   const action=code==="STALE_CHECKPOINT"?"REOPEN_CHECKPOINT":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"DEFER":code==="RATE_LIMIT"?"BACKOFF":code==="TRANSPORT_FAILURE"||code==="RENDER_FAILURE"?"RETRY":code==="PROVIDER_SHAPE_ERROR"?"QUARANTINE_UNIT":["RIGHTS_REJECT","TECHNICAL_REJECT","RELEVANCE_REJECT"].includes(code)?"REJECT_UNIT":["COVERAGE_BLOCK","CAPABILITY_BLOCK","QA_BLOCK"].includes(code)?"BLOCK_RUN":"REPAIR_INPUT";
-  return {error:{schemaVersion:"CommonErrorV1",code,action,message,retryable:false},nextEligibleAt:null,status:"BLOCKED"};
+  return {error:{schemaVersion:"CommonErrorV1",code,action,message,retryable:false,nextEligibleAt:eligible()},nextEligibleAt:eligible(),status:"BLOCKED"};
 }

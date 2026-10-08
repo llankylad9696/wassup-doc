@@ -68,6 +68,16 @@
     "retainFinalVideo": {
       "const": true
     },
+    "audioPolicyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "audioPolicyHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "productionLunaTransport": {
       "type": "object",
       "additionalProperties": false,

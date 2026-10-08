@@ -5,6 +5,7 @@ import {loadExecutionMap} from "../execution_map.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
 import {validatePStage} from "./p_stage_gates.mjs";
+import {assessP00Currency} from "./p00_context.mjs";
 import {canonicalizeForHash,sha256Hex} from "./stage_input_fingerprint.mjs";
 import crypto from "node:crypto";
 
@@ -52,12 +53,13 @@ export function resolvePRecovery({root=process.cwd(),episode,job,map=null,now=Da
   const ep=String(episode||job?.episode||"").toUpperCase();if(!/^EP\d{3}$/.test(ep))throw new Error("P recovery requires a canonical episode identity");
   const base=path.join(root,"build/runtime/pipeline",ep),pointerFile=path.join(base,"current.json");let pointer=null;
   try{pointer=read(pointerFile);}catch{}
+  const p00Currency=pointer?.runId?assessP00Currency({root,episode:ep,runId:pointer.runId}):null;
   const closedFile=path.join(base,"receipts","P13.json");
   if(fs.existsSync(closedFile)){
     try{
       const receipt=read(closedFile),previousFile=path.join(base,"receipts","P12.json"),previousReceiptHash=hash(previousFile);
       const stage=activeMap.stages.find(row=>row.id==="P13");
-      const issues=validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash});
+      const issues=[...(p00Currency&&!p00Currency.ok?[...p00Currency.errors]:[]),...validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash})];
       if(!pointer||pointer.episodeId!==ep||pointer.jobId!==receipt.jobId||pointer.runId!==receipt.runId||!stage)throw new Error("closed P13 pointer identity is stale");
       if(issues.length)throw new Error(issues.join("; "));
       const states=activeMap.stages.map(row=>({id:row.id,name:row.name,state:RecoveryState.COMPLETED_VALID,receiptPath:path.relative(root,path.join(base,"receipts",`${row.id}.json`)).replaceAll("\\","/"),errors:[]}));
@@ -76,7 +78,7 @@ export function resolvePRecovery({root=process.cwd(),episode,job,map=null,now=Da
         const config=receipt.outputs?.find(row=>row.role==="run-config");
         if(!config||pointer.runConfigPath!==config.path||pointer.runConfigHash!==config.sha256)throw new Error("P00 pointer does not bind the committed RunConfigV1 output");
       }
-      const issues=validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash});
+      const issues=[...(p00Currency&&!p00Currency.ok?[...p00Currency.errors]:[]),...validatePStageReceipt({root,episode:ep,jobId:receipt.jobId,runId:receipt.runId,stage,receipt,previousReceiptHash})];
       if(issues.length)throw new Error(issues.join("; "));
       state=RecoveryState.COMPLETED_VALID;previousReceiptHash=hash(receiptFile);
     }catch(error){if(fs.existsSync(receiptFile)){state=RecoveryState.COMPLETED_STALE;errors=[String(error.message||error)];}}

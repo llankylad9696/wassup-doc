@@ -1,5 +1,8 @@
 import {sha256Hex,canonicalizeForHash} from "./stage_input_fingerprint.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./p_luna_routes.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import {profileHash as computeProfileHash} from "./channel_profile_validator.mjs";
 
 const ACTUAL_MEDIA_GROUP={schemaVersion:1,id:"p12-gemini-actual-media-v1",task:"gemini-actual-media-observer",provider:"gemini",model:"gemini-3-flash-preview",transport:"generateContent",adapterId:"gemini-generate-content-image-audio-v1",mayAccept:false,scopes:["P12_CHAPTERS","P12_FINAL"],qualificationPath:"build/qualification/gemini_actual_media_v1.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
 const ACTUAL_MEDIA_TASK={provider:"gemini",model:"gemini-3-flash-preview",requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:"gemini-generate-content-image-audio-v1"};
@@ -14,11 +17,26 @@ export function validatePActualMediaPolicy({routing}={}) {
   return {ok:true,reason:null,group,taskSpec,policyHash:sha256Hex(canonicalizeForHash({group,taskSpec}))};
 }
 
-export function buildPipelinePolicy({routing}={}) {
+export function buildPipelinePolicy({routing,profile,root}={}) {
   const policy={schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true};
   if(routing?.editorialModelOptions){const tasks=Object.fromEntries(routing.editorialModelOptions.tasks.map(name=>[name,routing.tasks[name]]));const group=routing.editorialModelOptions;policy.editorialModelOptions={group,taskSpecs:tasks,policyHash:sha256Hex(canonicalizeForHash({group,taskSpecs:tasks}))};}
   const lunaCheck=validateProductionLunaPolicy(routing);if(!lunaCheck.ok)throw new Error(lunaCheck.reason);
   policy.productionLunaTransport={group:lunaCheck.group,taskSpecs:lunaCheck.taskSpecs,policyHash:lunaPolicyHash(lunaCheck)};
   const actual=validatePActualMediaPolicy({routing});if(!actual.ok)throw new Error(actual.reason);if(actual.group)policy.actualMediaReview={group:actual.group,taskSpec:actual.taskSpec,policyHash:actual.policyHash};
+  const ref=profile?.audioPolicyRef, declaredHash=profile?.audioPolicyHash;
+  if(profile&&profile.status!=="APPROVED")throw Object.assign(new Error("PipelinePolicyV1 requires the approved profile"),{code:"SCHEMA_MISMATCH"});
+  if(profile&&(!profile.profileHash||profile.profileHash!==computeProfileHash(profile)))throw Object.assign(new Error("approved profile hash is missing or inconsistent with profile bytes"),{code:"STALE_CHECKPOINT"});
+  if((ref===undefined)!==(declaredHash===undefined))throw Object.assign(new Error("approved profile audio policy reference and hash must be paired"),{code:"SCHEMA_MISMATCH"});
+  if(ref!==undefined){
+    const safe=typeof ref?.path==="string"&&ref.path.length>0&&!ref.path.startsWith("/")&&!/^[A-Za-z]:/.test(ref.path)&&ref.path.replaceAll("\\","/").split("/").every(part=>part&&part!=="."&&part!=="..");
+    if(!safe||! /^[0-9a-f]{64}$/.test(String(ref.sha256||""))||declaredHash!==`sha256:${ref.sha256}`)throw Object.assign(new Error("approved profile audio policy reference is malformed or mismatched"),{code:"SCHEMA_MISMATCH"});
+    if(typeof root!=="string"||!root)throw Object.assign(new Error("root is required to validate approved audio policy bytes"),{code:"MISSING_FIELD"});
+    const base=path.resolve(root),file=path.resolve(base,...ref.path.replaceAll("\\","/").split("/"));
+    if(!file.startsWith(`${base}${path.sep}`))throw Object.assign(new Error("approved audio policy path escapes project root"),{code:"SCHEMA_MISMATCH"});
+    let bytes;try{const realBase=fs.realpathSync(base),realFile=fs.realpathSync(file);if(realFile!==realBase&&!realFile.startsWith(`${realBase}${path.sep}`))throw new Error("resolved file escapes project root");if(!fs.lstatSync(realFile).isFile())throw new Error("resolved path is not a regular file");bytes=fs.readFileSync(realFile);}catch(error){throw Object.assign(new Error(`approved audio policy bytes are unavailable or unsafe: ${error.message}`),{code:"MISSING_FIELD"});}
+    const actualHash=sha256Hex(bytes).slice("sha256:".length);
+    if(actualHash!==ref.sha256)throw Object.assign(new Error("approved audio policy bytes do not match profile hash"),{code:"STALE_CHECKPOINT"});
+    policy.audioPolicyRef={path:ref.path,sha256:ref.sha256};policy.audioPolicyHash=declaredHash;
+  }
   return policy;
 }

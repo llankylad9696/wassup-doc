@@ -328,6 +328,7 @@ function runConfigIdentity(input) {
     episodeId: input.episodeId,
     channelId: input.channelId,
     engineCommit: input.engineCommit,
+    adoptedEngineTreeHash: input.adoptedEngineTreeHash,
     profileHash: input.profileHash,
     policyHash: input.policyHash,
     capabilitySnapshotHash: input.capabilitySnapshotHash,

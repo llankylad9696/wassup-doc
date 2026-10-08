@@ -8,6 +8,7 @@ import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
+import {computeEngineTreeHash} from "./engine_tree.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -94,8 +95,14 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 run config does not bind the approved profile hash");
   if (runConfig.capabilitySnapshotHash !== hashCanonical(capabilitySnapshot)) fail("STALE_CHECKPOINT", "P00 capability snapshot hash is stale");
   if (runConfig.policyHash !== hashCanonical(policy)) fail("STALE_CHECKPOINT", "P00 policy hash is stale");
+  if((policy.audioPolicyRef===undefined)!==(policy.audioPolicyHash===undefined))fail("SCHEMA_MISMATCH","P00 audio policy reference and hash are not paired");
+  if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
   if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
+  let adoptedTreeHash;const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json");
+  if(fs.existsSync(adoptionFile)){const adoption=readJson(adoptionFile,"engine release adoption");adoptedTreeHash=adoption.engineTreeHash;}
+  else adoptedTreeHash=computeEngineTreeHash(root).hash;
+  if(runConfig.adoptedEngineTreeHash!==adoptedTreeHash)fail("STALE_CHECKPOINT","P00 adopted engine tree identity changed");
   if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
   if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
   const context = {runConfig, profile:selected.profile, capabilitySnapshot, policy, deliveryProfile, retainedBoundary, inputHashes, profileHash:selected.profileHash};
@@ -104,4 +111,9 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   const contextErrors=validateJsonSchema(context,contextSchema);
   if(contextErrors.length)fail("SCHEMA_MISMATCH",`P00 bound context is malformed: ${contextErrors.join("; ")}`);
   return context;
+}
+
+export function assessP00Currency({root = process.cwd(), episode, runId} = {}) {
+  try { return {ok:true,errors:[],context:loadBoundP00Context({root,episode,runId})}; }
+  catch(error) { return {ok:false,errors:[String(error?.message||error)],code:error?.code||"SCHEMA_MISMATCH"}; }
 }
