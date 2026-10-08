@@ -1859,3 +1859,30 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
          render_treatment_fixture.mjs, publish_treatment_qualification.mjs).
      (4) W434 follow-up F1: P-era map tile/style/font bundle (map beats still fail
          at P10 without it). EP001 NOT READY.
+168. UPDATE (2026-10-08 ~18:20 SAST, Claude director, quota 5h 1% / weekly 40%):
+     DONE: W434 Wikidata fixture recorded + committed (2024c3b; resolves Q172822
+     36.0158,-114.7378). LoC re-probe FAIL: www.loc.gov serves a Cloudflare "Just a
+     moment" 403 challenge to this IP (bot detection; cannot bypass) -> LoC stays
+     BLOCKED; the probe mislabels it PROVIDER_SHAPE_ERROR (follow-up: classify HTML
+     challenge as AUTH/ACCESS_BLOCKED). FAIL receipt NOT committed. AI33 reachable
+     again (api.ai33.pro HTTP 200 1.5 s); provider_registry ai33 status text is stale.
+     FINDING (audio): approved audio policy cannot be wired as-is. P09 defects: reads
+     audioPolicy.allowedSilenceReasons instead of .document (silence reqs never added);
+     bed density + silence rows keyed by exact episode ids (channel policy can't
+     express "1 per chapter"); sourceClasses never enforced (no way to say freesound
+     sfx-only); P04 classifies freesound as music; no stage discovers beds/SFX for P09;
+     ai33/suno excluded as AUDIO_ROUTE_UNQUALIFIED. -> orders W440 (+W441 if split).
+     W437 flaw decisions: (a) excerpt in-point chosen by P05 review inside the preview
+     window, carried as sourceOffsetMs; (b) long-beat fair-use solved by NEW order
+     W442 sub-beat shot splitting (P03), rule 5 unchanged.
+     RUNNING (collect in this order):
+     - W434 Luna lane: `plan/tools/lane_build.sh W434 codex` (log
+       plan/orders/W434/lane_build.out); on finish run Acceptance + guards, merge,
+       re-pin per W434 Director steps 2-3.
+     - Claude background agents in .claude/worktrees (commit on their own branches):
+       W439 schematic; W440(/W441) schematic; W437 amendment + W442 schematic;
+       treatment requalification of the 7 BLOCKED treatments. If lost, rerun from
+       the decisions above.
+     NEXT: review/merge schematics; dispatch W437 after W434 merge; then W440, W442,
+     W439 by file-conflict order; write PAudioPolicyV1 file + profile wiring per W440.
+     EP001 NOT READY.
