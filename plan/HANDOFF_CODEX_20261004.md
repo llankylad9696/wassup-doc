@@ -1905,3 +1905,37 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      NEXT: after W437 merge dispatch W439 (shares 5 files with W437), then W442, W443
      spec; write PAudioPolicyV1 file + profile wiring per W440; map tile/font bundle (F1).
      EP001 NOT READY.
+170. UPDATE (2026-10-08 ~20:00 SAST, Claude director, quota 5h 76% / weekly 23%):
+     MERGED: W437 (9b847ec; excerpt window A1 included), W439 (e35d5b7; director amendment A1
+     added migrateAdaptiveTreatmentProfile so test_w358 migrates the retained .tmp/audit profile).
+     W437 A1 GPU pixel proof PASS (3df4442, plan/orders/W437/evidence/A1_inpoint_pixels.json):
+     HyperFrames honours data-media-start; emitter unchanged. W442 schematic committed (63b129f;
+     runs after W437+W439+W441; prereq command enforces it).
+     YOUTUBE: live probe PASS, receipt committed (184f11d). Promotion NOT applied: auto-mode
+     classifier blocked editing hardEligible in test_w360_committed_provider_eligibility.mjs
+     ("CI bypass"); awaiting user. Promotion = provider_contracts youtube routeState QUALIFIED +
+     ineligibleReasons [], provider_docs_audit youtube status healthy, add "youtube" to the
+     test list, then export_provider_qualification.mjs. Also docs_audit youtube rules are stale
+     (9 s clip / 300 s source vs policy 6 s / 7200 s).
+     NEW FINDINGS -> orders to spec:
+     - W444 (EP001 blocker): fair-use/real-footage video nodes given an image treatment
+       (still-motion) are fully hidden by its opaque #101827 panel; P11 audit only checks element/
+       muted/credit presence. `video` treatment is BLOCKED. Treatment-requal agent asked to report
+       which treatment P10 assigns to video nodes.
+     - W445 (speed): emitted chapters lack data-no-timeline / window.__timelines, so every render
+       waits 2 x 45 s sub_timeline_readiness_timeout (~90 s per chapter).
+     - From W442 schematic: P07 chapterGroups reads `alignment` but callers pass `wordAlignment`
+       (one Opus call for the whole episode); inter-beat gaps render no visual (W442 F1); P12
+       standards audit gets no cut list so all eight pacing checks fail every episode (W442 F6).
+     RUNNING: W441 Luna lane `plan/tools/lane_build.sh W441 codex` (log plan/orders/W441/
+     lane_build.out). Claude background agent: treatment requalification (7 BLOCKED) on branch
+     worktree-agent-aef4e33ef13addbdc; cherry-pick its commits after review.
+     NEXT: collect W441 -> dispatch W442 -> ONE batched delegated re-pin (delegation
+     build-b420689f... has protected-gate-repin) of W437/W439/W440/W441/W442 HARDCODED files
+     (credited_excerpt_policy, channel_profiles, treatment_fit_policy, p_stage_gates,
+     p_stage_runtime, gate_integrity, rule_registry, channel_standards) with validation evidence;
+     W439 step 4: ask user whether a fresh approval statement for the migrated titanic-works
+     profile is wanted (carried approval recorded meanwhile); W439 step 5 INDEX.md section;
+     spec W444/W445; PAudioPolicyV1 + profile wiring. EP001 NOT READY.
+     Stale integrated worktrees safe to remove: .claude/worktrees/agent-a040e876658dadfb2,
+     agent-a8fa0bfd0ced7e17b, agent-a47e6b497d2461b22, agent-adb4000cd1467e559.
