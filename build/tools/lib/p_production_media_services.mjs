@@ -8,6 +8,8 @@ import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {createPRouteClients} from "./p_route_clients.mjs";
 import {createGeminiPAudioAuditionServices} from "./gemini_p_audio_audition.mjs";
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
+import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
+import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -52,8 +54,14 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
     const {loadProviderContract,contractHash}=await import("./provider_contracts.mjs");
     if(contractHash(loadProviderContract(root,candidate.providerId))!==candidate.provenance?.contractHash)throw fail("STALE_CHECKPOINT","candidate provider contract hash is stale");
-    if(fs.existsSync(file))bytes=fs.readFileSync(file);
-    else{const {download}=await import("./http.mjs");await download(candidate.directUrl,file,{expectedKind:mediaKind});bytes=fs.readFileSync(file);}
+    const {readAdoptedProviderQualification}=await import("./provider_qualification_release.mjs");
+    const adopted=readAdoptedProviderQualification({root,episodeId:context.episode});
+    const qualification=adopted.snapshot.rows.find(row=>row.providerId===candidate.providerId);
+    const contract=loadProviderContract(root,candidate.providerId);
+    if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
+    const {download}=await import("./http.mjs");
+    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers})}});
+    bytes=fs.readFileSync(file);
   }
   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
   const contentSha256=sha(bytes);
@@ -61,7 +69,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
   else fs.writeFileSync(file,bytes,{flag:"wx"});
   const relativePath=path.relative(root,file).replaceAll("\\","/");
-  const providerContract={};
+  const providerContract=candidate.providerId==="owned-library"?{}:loadProviderContract(root,candidate.providerId);
   const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
   const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
@@ -89,8 +97,9 @@ export function createProductionMediaServices({context}={}){
       const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric),...(protectedContext?{protectedContext,protectedContextHash:sha(protectedContext)}:{})};
       const userText=JSON.stringify(canonical(evidence));
       let response;
+      const responseJsonSchema={type:"object",additionalProperties:false,required:["candidateHash","requirementHash","score","coverage","matchedTerms","queryTerms","warning",...(protectedContext?.mode==="structured"?["protectedContextAssessment"]:[])],properties:{candidateHash:{type:"string",const:evidence.candidateHash},requirementHash:{type:"string",const:evidence.requirementHash},score:{type:"number",minimum:0,maximum:100},coverage:{type:"number",minimum:0,maximum:1},matchedTerms:{type:"array",maxItems:64,items:{type:"string",maxLength:160}},queryTerms:{type:"array",maxItems:64,items:{type:"string",maxLength:160}},warning:{type:"boolean"},...(protectedContext?.mode==="structured"?{protectedContextAssessment:{type:"object",additionalProperties:false,required:["candidateHash","requirementHash","protectedContextHash","entities","places","eras","exclusions"],properties:{candidateHash:{type:"string",const:evidence.candidateHash},requirementHash:{type:"string",const:evidence.requirementHash},protectedContextHash:{type:"string",const:sha(protectedContext)},entities:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},places:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},eras:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},exclusions:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}}}}}:{})}};
       const systemText=`Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms.${protectedContext?.mode==="structured"?" Include protectedContextAssessment with one verdict/evidence row for each exact entity, place, era, and exclusion term, in supplied order; do not infer unobserved media facts.":""} Do not accept or select media.`;
-      try{if(typeof invoke==="function")response=await invoke({task:taskName,userText,evidence,context:routeContext});else response=await routes.lunaClient.call(taskName,{systemText,userText,jsonMode:true,requestedOutputTokens:routes.getTaskSpec(taskName).maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
+      try{if(typeof invoke==="function")response=await invoke({task:taskName,userText,evidence,responseJsonSchema,context:routeContext});else response=await routes.lunaClient.call(taskName,{systemText,userText,jsonMode:true,responseJsonSchema,requestedOutputTokens:routes.getTaskSpec(taskName).maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
       const author=response?.authoredBy||{},receipt=response?.routeEvidence;let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("relevance response has no authenticated model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName}).value;}catch(error){return {status:"UNKNOWN",reason:`Luna relevance completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
       const receiptCheck=validateLunaReceipt(receipt,{context,taskName,policyHash:context.policy?.productionLunaTransport?.policyHash});
       if(!receiptCheck.ok||!receipt.requestId||

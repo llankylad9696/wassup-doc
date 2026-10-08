@@ -11,14 +11,18 @@ export function buildPCheckedPair({candidate,requirement,check,checkContext,mate
   if(!candidate?.candidateId||!requirement?.opportunityId||!check||check.candidateId!==candidate.candidateId||check.requirementId!==requirement.opportunityId)throw fail("checked pair must bind one current candidate and requirement","MISSING_FIELD");
   const source=sourceView(candidate), sourceHash=hash(source), requirementHash=hash(requirement), contextHash=hash(checkContext||null);
   const technical=materialization?.probe||check.checks?.find(row=>row.type==="technical")?.evidenceRef||null;
-  const pairView={sourceHash,contentHash:candidate.contentHash,requirementHash,technicalHash:hash(technical),previewHash:materialization?.preview?.previewSha256||null,score:candidate.relevance||null,contextHash,rubricVersion,promptVersion,modelVersion,routeVersion,observationHash:observation?hash(observation):null,adjudicationHash:adjudicationReceipt?hash(adjudicationReceipt):null};
-  const value={schemaVersion:"PCheckedPairV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,source,sourceHash,contentHash:candidate.contentHash,requirementHash,technical,preview:materialization?.preview||null,score:candidate.relevance||null,check:structuredClone(check),checkContext:structuredClone(checkContext)||null,observation:observation?structuredClone(observation):null,adjudicationReceipt:adjudicationReceipt?structuredClone(adjudicationReceipt):null,versions:{rubric:rubricVersion,prompt:promptVersion,model:modelVersion,route:routeVersion},candidateHash:hash(pairView)};
+  const sourceContentSha256=materialization?.sourceHash||materialization?.pcCandidate?.contentSha256;
+  if(!/^[a-f0-9]{64}$/.test(String(sourceContentSha256||"")))throw fail("checked pair must bind materialized source bytes","MISSING_FIELD");
+  const pairView={sourceHash,sourceContentSha256,contentHash:candidate.contentHash,requirementHash,technicalHash:hash(technical),previewHash:materialization?.preview?.previewSha256||null,score:candidate.relevance||null,contextHash,rubricVersion,promptVersion,modelVersion,routeVersion,observationHash:observation?hash(observation):null,adjudicationHash:adjudicationReceipt?hash(adjudicationReceipt):null};
+  const pairViewSha256=hash(pairView);
+  const value={schemaVersion:"PCheckedPairV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,source,sourceHash,sourceContentSha256,contentHash:candidate.contentHash,requirementHash,technical,preview:materialization?.preview||null,score:candidate.relevance||null,check:structuredClone(check),checkContext:structuredClone(checkContext)||null,observation:observation?structuredClone(observation):null,adjudicationReceipt:adjudicationReceipt?structuredClone(adjudicationReceipt):null,versions:{rubric:rubricVersion,prompt:promptVersion,model:modelVersion,route:routeVersion},candidateHash:pairViewSha256,pairViewSha256};
   const errors=validatePCheckedPair(value);if(!errors.ok)throw fail(`PCheckedPairV1 is invalid: ${errors.errors.join("; ")}`,"SCHEMA_MISMATCH");return value;
 }
 
 export function validatePCheckedPair(value){
   const errors=[];if(!value||value.schemaVersion!=="PCheckedPairV1")errors.push("schemaVersion must be PCheckedPairV1");
-  for(const key of ["sourceHash","contentHash","requirementHash","candidateHash"])if(!/^[a-f0-9]{64}$/.test(String(value?.[key]||"")))errors.push(`${key} must be a SHA-256 hash`);
+  for(const key of ["sourceHash","sourceContentSha256","contentHash","requirementHash","candidateHash","pairViewSha256"])if(!/^[a-f0-9]{64}$/.test(String(value?.[key]||"")))errors.push(`${key} must be a SHA-256 hash`);
+  if(value?.candidateHash!==value?.pairViewSha256)errors.push("pair view identity aliases differ");
   if(value?.sourceHash&&value.sourceHash!==hash(value.source))errors.push("source identity hash is stale");
   if(!value?.candidateId||value?.source?.candidateId!==value?.candidateId)errors.push("source identity must bind candidateId");
   if(value?.source?.contentHash!==value?.contentHash)errors.push("source content hash differs from immutable content identity");
@@ -26,7 +30,7 @@ export function validatePCheckedPair(value){
   if(!value?.requirementId||!value?.checkContext||!value?.check)errors.push("requirement, check, and pair-specific checkContext are required");
   if(value?.check?.candidateId!==value?.candidateId||value?.check?.requirementId!==value?.requirementId)errors.push("check does not bind this pair");
   if(value?.preview&&(!/^[a-f0-9]{64}$/.test(String(value.preview.previewSha256||""))||value.preview.originalContentSha256===value.preview.previewSha256))errors.push("preview must bind a distinct measured derivative hash");
-  if(!errors.length){const view={sourceHash:value.sourceHash,contentHash:value.contentHash,requirementHash:value.requirementHash,technicalHash:hash(value.technical),previewHash:value.preview?.previewSha256||null,score:value.score||null,contextHash:hash(value.checkContext),rubricVersion:value.versions?.rubric??null,promptVersion:value.versions?.prompt??null,modelVersion:value.versions?.model??null,routeVersion:value.versions?.route??null,observationHash:value.observation?hash(value.observation):null,adjudicationHash:value.adjudicationReceipt?hash(value.adjudicationReceipt):null};if(hash(view)!==value.candidateHash)errors.push("canonical checked-pair hash is stale");}
+  if(!errors.length){const view={sourceHash:value.sourceHash,sourceContentSha256:value.sourceContentSha256,contentHash:value.contentHash,requirementHash:value.requirementHash,technicalHash:hash(value.technical),previewHash:value.preview?.previewSha256||null,score:value.score||null,contextHash:hash(value.checkContext),rubricVersion:value.versions?.rubric??null,promptVersion:value.versions?.prompt??null,modelVersion:value.versions?.model??null,routeVersion:value.versions?.route??null,observationHash:value.observation?hash(value.observation):null,adjudicationHash:value.adjudicationReceipt?hash(value.adjudicationReceipt):null};if(hash(view)!==value.candidateHash)errors.push("canonical checked-pair hash is stale");}
   return {ok:errors.length===0,errors};
 }
 

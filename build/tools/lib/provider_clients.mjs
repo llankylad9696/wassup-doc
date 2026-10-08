@@ -1449,7 +1449,10 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
     cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
     root, episodeId,
   };
-  const variant = protectedContextQualificationVariant || (qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput));
+  const suppliedRaw=options?.queryVariant;
+  const supplied=suppliedRaw&&typeof suppliedRaw==="object"?Object.fromEntries(Object.entries(suppliedRaw).filter(([key])=>key!=="resolvedRequest")):suppliedRaw;
+  const variant = protectedContextQualificationVariant || (supplied ? supplied : qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput));
+  if(supplied&&(!protectedContextQualificationVariant&&(supplied.providerId!==providerId||supplied.requirementId!==String(options?.requirementId||options?.item?.id||"provider-search")||supplied.contractHash!==contractHash(contract))))throw new ContractError("STALE_CHECKPOINT","supplied P04 query variant is not bound to the current provider request",{providerId});
   const errors = validateQueryVariant(variant).errors;
   if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
   return {contract, variant};

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "POverlayOptionSetV1.schema.json",
+  "title": "POverlayOptionSetV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "items"],
+  "properties": {
+    "schemaVersion": {"const": "POverlayOptionSetV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["optionId", "requirementId", "kind", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef"],
+        "properties": {
+          "optionId": {"type": "string", "minLength": 1},
+          "requirementId": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["data", "motion"]},
+          "sourceRef": {"type": "string", "minLength": 1},
+          "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "pairViewSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "rightsRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "materializationRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "checkRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    }
+  }
+}

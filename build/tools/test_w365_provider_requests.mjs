@@ -98,9 +98,10 @@ try {
     if (String(url).includes("images-api.nasa.gov/search")) return {collection: {items: [{href: "https://images-assets.nasa.gov/image/ABC/manifest.json", data: [{nasa_id: "ABC", title: "Bridge construction", description: "Recorded fixture result", center: "NASA"}], links: [{render: "image", href: "https://images-assets.nasa.gov/image/ABC~thumb.jpg"}]}], metadata: {total_hits: 1}}};
     return ["https://images-assets.nasa.gov/image/ABC~thumb.jpg", "https://images-assets.nasa.gov/image/ABC~orig.jpg"];
   };
-  const nasaRun = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${"e".repeat(64)}`, reuseIdentity: hash("nasa reuse"), requirements: [nasaReqOne, nasaReqTwo], queries: [{queryVariant: nasaVariantOne, resolvedRequest: nasaRequestOne}, {queryVariant: nasaVariantTwo, resolvedRequest: nasaRequestTwo}], providers: {nasa: {adapterFingerprint: providerAdapterFingerprint("nasa"), corpusFingerprint: null, requestJson: nasaHttp}}});
+  const nasaRun = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${"e".repeat(64)}`, reuseIdentity: hash("nasa reuse"), requirements: [nasaReqOne, nasaReqTwo], queries: [{queryVariant: nasaVariantOne, resolvedRequest: nasaRequestOne}, {queryVariant: nasaVariantTwo, resolvedRequest: nasaRequestTwo}], providers: {nasa: {adapterFingerprint:providerAdapterFingerprint("nasa"),corpusFingerprint:null,searchPage:({query,options})=>searchProviderPage("nasa",query,{...options,root:ROOT,requestJson:nasaHttp})}}});
   assert.equal(nasaCalls.length, 2, "one NASA search plus one exact item-manifest lookup");
   assert.match(nasaCalls[0], /media_type=image/); assert.match(nasaCalls[0], /page_size=8/);
+  assert.ok(nasaCalls.some(url => url === "https://images-assets.nasa.gov/image/ABC/manifest.json"), "the deduplicated NASA record performs its exact item-manifest lookup");
   assert.ok(nasaCalls.some(url => /~orig\.jpg/.test(url)) === false, "URL-array manifest is consumed without fetching the derivative URL");
   assert.equal(nasaRun.candidateLedger.length, 2, "NASA's one normalized record yields both requirement edges");
   assert.equal(nasaRun.candidateRecords[0].directUrl, "https://images-assets.nasa.gov/image/ABC~orig.jpg", "NASA original rendition preference is retained");

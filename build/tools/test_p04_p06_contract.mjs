@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {FIXTURE_RANGE_LABEL,assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {buildPOverlayOptionSet,indexPRecoveryResultsByGap,validatePOverlayOptionSet} from "./p06_inventory_gate.mjs";
+import {buildPCheckedPair} from "./lib/p_candidate_evidence.mjs";
+
+const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0],"exercise the P04-P06 overlay contract");
+const hash="a".repeat(64);
+
+test("P06 overlay option schema binds motion and data lineage with pair hashes",()=>{
+  const value={schemaVersion:"POverlayOptionSetV1",episodeId:fixtureEpisode,runId:`run-v1-${hash}`,items:[{optionId:"option-a",requirementId:"requirement-a",kind:"motion",sourceRef:"source-a",sourceContentSha256:hash,pairViewSha256:hash,rightsRef:hash,materializationRef:hash,checkRef:hash},{optionId:"option-b",requirementId:"requirement-b",kind:"data",sourceRef:"source-b",sourceContentSha256:"b".repeat(64),pairViewSha256:"c".repeat(64),rightsRef:"d".repeat(64),materializationRef:"e".repeat(64),checkRef:"f".repeat(64)}]};
+  assert.equal(validatePOverlayOptionSet(value).ok,true);
+  assert.equal(validatePOverlayOptionSet({...value,items:[value.items[0],{...value.items[1],sourceRef:value.items[0].sourceRef}]}).ok,false);
+  const schema=JSON.parse(fs.readFileSync(new URL("../schemas/POverlayOptionSetV1.schema.json",import.meta.url),"utf8"));
+  assert.equal(schema.additionalProperties,false);
+  assert.ok(schema.properties.items.items.required.includes("pairViewSha256"));
+});
+
+test("P06 overlay set includes checked data and motion source lineage",()=>{
+  const runId=`run-v1-${hash}`,requirements=[{opportunityId:"motion-requirement",dataRefs:[]},{opportunityId:"data-requirement",dataRefs:[{kind:"numeric-series"}]}];
+  const candidateIds=["motion-candidate","data-candidate"],sourceHashes=["1".repeat(64),"2".repeat(64)],dataHash="5".repeat(64);
+  const checks=candidateIds.map((candidateId,index)=>{const requirement=requirements[index],rights={type:"rights",status:"PASS",evidenceRef:{sha256:"6".repeat(64)}},candidate={candidateId,providerId:"fixture-provider",providerItemId:candidateId,mediaType:"image",contentHash:sourceHashes[index],rights:{status:"KNOWN",evidenceUri:"fixture://rights"},provenance:{fixture:true},technical:{width:100,height:100},fieldStates:{contentHash:"VALUE"}},check={candidateId,requirementId:requirement.opportunityId,decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checks:[rights]};return {...check,checkedPair:buildPCheckedPair({candidate,requirement,check,checkContext:{requirement},materialization:{sourceHash:sourceHashes[index],probe:{status:"PASS",measured:{width:100,height:100}}},rubricVersion:"fixture"})};});
+  const pairHashes=checks.map(row=>row.checkedPair.pairViewSha256);
+  const ledgers=[{runId,requirementId:"motion-requirement",options:[{optionId:"motion-option",candidateId:candidateIds[0],treatmentId:"still-motion",dataSourceHash:null}]},{runId,requirementId:"data-requirement",options:[{optionId:"data-option",candidateId:candidateIds[1],treatmentId:"chart",dataSourceHash:dataHash}]}];
+  const materializations={episodeId:fixtureEpisode,runId,assets:candidateIds.map((candidateId,index)=>({candidateId,sourceHash:sourceHashes[index],kind:"image"}))};
+  const dataSourceLedger={runId,sources:[{runId,requirementId:"data-requirement",candidateId:candidateIds[1],dataSourceHash:dataHash,dataKinds:["numeric-series"],status:"completed"}]};
+  const value=buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger,checks,materializations,requirements});
+  assert.deepEqual(value.items.map(row=>row.kind).sort(),["data","motion"]);
+  assert.deepEqual(value.items.map(row=>row.pairViewSha256).sort(),pairHashes.sort());
+  assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger,checks,materializations:{...materializations,assets:materializations.assets.map((row,index)=>index?row:{...row,sourceHash:"9".repeat(64)})},requirements}),/measured pair bytes/);
+  assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,{...ledgers[0].options[0],optionId:"duplicate-candidate"}]}],dataSourceLedger,checks,materializations,requirements}),/ambiguous candidate/);
+  assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{...dataSourceLedger,sources:[{...dataSourceLedger.sources[0],dataKinds:["other-kind"]}]},checks,materializations,requirements}),/complete current P04 data source/);
+});
+
+test("P06 recovery results map by gapId when returned in a different order",()=>{
+  const gaps=[{opportunityId:"gap-first"},{opportunityId:"gap-second"}],results=[{gapId:"gap-second",disposition:"RESOLVED"},{gapId:"gap-first",disposition:"BLOCKED"}];
+  const indexed=indexPRecoveryResultsByGap(gaps,results);
+  assert.equal(indexed.get("gap-first").disposition,"BLOCKED");
+  assert.equal(indexed.get("gap-second").disposition,"RESOLVED");
+  assert.throws(()=>indexPRecoveryResultsByGap(gaps,[results[0],{...results[1],gapId:"foreign-gap"}]),/gapId/);
+});

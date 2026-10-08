@@ -76,7 +76,7 @@ try{
   const rubric={minimumScore:1,minimumCoverage:0,observationRequired:false};
   context.services.candidateChecks=({candidate:current,requirement,capabilitySnapshot:capabilities})=>{checksRun++;const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:null});const check=runCandidateChecks({candidate:current,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:{status:"PASS",measured:{width:1920,height:1080,fileSha256:hash("candidate-bytes")},evidenceRef:{kind:"media-probe",sha256:hash("candidate-bytes"),source:"fixture-local-file"}}});return {check,checkContext};};
   const recoveredOption={optionId:`motion-v1-${hash("recovery-option").slice(0,32)}`,providerId:"test-provider",queryVariantId:"recovery-query",pageKey:`page-v1-${hash("recovery-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(capabilitySnapshot)};
-  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
+  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{gapId:gaps[0].opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
   for (const stageId of ["P04", "P05"]) {
     const receiptPath = path.join(paths.receipts, `${stageId}.json`);
     const originalBytes = fs.readFileSync(receiptPath);
@@ -104,7 +104,7 @@ try{
   assert.deepEqual(["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`)))),priorReceiptHashes,"recovery retains earlier stage receipt hashes");
   assert.deepEqual(trace,["P03","P04","P05","P06"]);
 
-  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async()=>[{disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
+  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
   const deferredEvidence = {
     p05ReceiptHash: crypto.createHash("sha256")
       .update(fs.readFileSync(path.join(paths.receipts, "P05.json")))
@@ -139,7 +139,7 @@ try{
   const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${protectedContextHash}`,producerVersion:"p06-recovery-v1",inputHashes});
   assert.equal(deferredStore.readCheckpoint(workUnitId).semanticRounds,0,"transport deferral consumes zero semantic rounds");
 
-  const boundedContext={...context,services:{p06GapRecovery:async()=>[{disposition:"BLOCKED"}]}};
+  const boundedContext={...context,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"BLOCKED"}]}};
   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
   assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
   console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");

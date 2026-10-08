@@ -14,6 +14,7 @@ import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
 import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
 import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
+import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -94,6 +95,8 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
       const requestOptions={requirement,providerId,contract,protectedContext,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode};
       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
+      const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds}).selected;
+      if(!selected.some(row=>row.providerId===providerId))continue;
       if(structuredContext){
         const capability=protectedContextByProvider[providerId];
         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
@@ -102,8 +105,8 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
       try{
         const built=buildQueryVariants(requestOptions);
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
-        if(supplied.length){for(const variant of supplied){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});providerVariants.push(variant);}}
-        else if(queries.length===0)providerVariants.push(...built);
+        const variants=supplied.length?supplied:queries.length===0?built:[];
+        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
       }
       catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
     }
@@ -127,6 +130,7 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
   const mediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[kind]||kind;
   if (["video","image","audio"].includes(mediaKind)) {
     const probe=probeMediaTechnical({file,contract});
+    if(probe.status==="PASS"&&["video","image"].includes(mediaKind)&&(!Number.isSafeInteger(probe.measured?.width)||probe.measured.width<1||!Number.isSafeInteger(probe.measured?.height)||probe.measured.height<1))return {...probe,status:"UNKNOWN",reason:"media probe did not measure positive frame geometry"};
     if(probe.status!=="PASS"||mediaKind!=="audio")return probe;
     const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../.."),bundled=path.join(root,"node_modules","ffprobe-static","bin",process.platform,process.arch,`ffprobe${process.platform==="win32"?".exe":""}`),binary=process.env.FFPROBE_PATH||(fs.existsSync(bundled)?bundled:"ffprobe");
     const extra=spawnSync(binary,["-v","error","-show_entries","stream=sample_rate,channels,codec_name:format=duration,size","-of","json",path.resolve(file)],{encoding:"utf8",timeout:30000,shell:false});
