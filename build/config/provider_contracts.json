@@ -6176,10 +6176,8 @@
       "contract": {
         "providerId": "nasa-3d",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 64,
@@ -6464,6 +6462,7 @@
           "deadlineMs": 30000,
           "pageSize": 1,
           "allowedEndpoints": [
+            "https://api.github.com/repos/nasa/NASA-3D-Resources",
             "https://api.github.com/repos/nasa/NASA-3D-Resources/"
           ]
         }

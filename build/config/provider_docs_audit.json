@@ -907,7 +907,7 @@
       ]
     },
     "nasa-3d": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://docs.github.com/en/rest/git/trees",
         "https://github.com/nasa/NASA-3D-Resources",
