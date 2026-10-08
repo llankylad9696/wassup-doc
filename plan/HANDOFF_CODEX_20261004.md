@@ -1677,3 +1677,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      gains expectedDurationMs) and re-dispatched on fresh worktrees.
      FOLLOW-UP to schedule in W424 or a small order: P08 widened-pick review route
      in build/config/llm_routing.json. EP001 NOT READY.
+159. UPDATE (2026-10-08 12:20, Claude director): MERGED into main: W418 (common
+     gates/runtime, 7c6cb48), W419 (P00-P03, 43dacb6), W420 (P04-P06, 070939a),
+     W421 (P07-P10, 604b175, with a director fix for out-of-scope checkpoint
+     variables), W423 (Codex bounded-response admission, 4a4d9f7). W422 (P11-P13)
+     NOT merged: one test failed because P12 default-runtime inputs are not
+     wired; complete 10-file work saved as plan/orders/W422/W422.draft.patch.
+     W426 (follow-ups: P12 runtime wiring + W422 completion, P00 readiness from
+     real checks, P08 review route, P07 completion-path tests, offline P00-P13
+     harness, Codex CLI setup step) is being designed by an Opus agent (Codex
+     quota exhausted until 15:20 SAST; Agent.Space 402, no spend). NEXT at
+     15:20: lane_build W424 (release/supervisor/deletion safety) and W426 in
+     parallel (apply W422.draft.patch into .worktrees/W426 first), then W425,
+     then integrated validation. Lessons: never retire a worktree while a shell
+     cwd is inside it; lane_build stages changes, so save patches with
+     `git diff --cached HEAD`. EP001 NOT READY.
