@@ -22,6 +22,7 @@ import {ContractError, buildQueryVariant, canonicalJson, contractHash, QUERY_VAR
 import {admitProtectedContext, validateProtectedWireRequest} from "./provider_protected_context.mjs";
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
 import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
+import {queryTermsForLimit} from "./provider_query_terms.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -1598,7 +1599,7 @@ async function searchProviderInternal(providerId, query, options, {qualification
     const maximum=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
     const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
     let parsed;try{parsed=new URL(String(url));}catch{}
-    if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
+    if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&queryTermsForLimit(contract,value).length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
     if(typeof requestOptions.body==="string"){try{const body=JSON.parse(requestOptions.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});}catch(error){if(error instanceof ContractError)throw error;}}
     if(queryVariant.protectedContext?.mode==="structured"){
       if(!qualificationProbe)admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});

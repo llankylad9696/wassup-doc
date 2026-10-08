@@ -1766,7 +1766,8 @@
             "archive-photo",
             "archive-audio"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "userTermsPattern": "^((.*?)) AND "
         },
         "response": {
           "itemsPath": "candidates",
@@ -2668,7 +2669,7 @@
           "maxRequests": 2,
           "maxResponseBytes": 262144,
           "deadlineMs": 30000,
-          "pageSize": 1,
+          "pageSize": 10,
           "allowedEndpoints": [
             "https://catalog.archives.gov/api/v2/records/search"
           ]

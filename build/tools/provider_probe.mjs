@@ -9,6 +9,7 @@ import {loadEnv} from "./lib/env.mjs";
 import {searchProviderQualificationProbe} from "./lib/provider_clients.mjs";
 import {withFetchLimit} from "./lib/http.mjs";
 import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
+import {queryTermsForLimit} from "./lib/provider_query_terms.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RECEIPT_SCHEMA_VERSION = "1.0.0";
@@ -306,7 +307,7 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
         if (!allowed) { const error = new Error("qualification probe destination is not allowed by its contract"); error.code = "CAPABILITY_UNAVAILABLE"; throw error; }
         const queryNames=new Set([contract.query?.parameter,"q","query","search","srsearch","search_api_fulltext"].filter(Boolean));
         const maxChars=contract.effectiveMaxQueryChars??contract.engineSafetyCap;
-        for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&value.length>maxChars){const error=new Error("query exceeds the effective character limit");error.code="CAPABILITY_UNAVAILABLE";throw error;}
+        for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&queryTermsForLimit(contract,value).length>maxChars){const error=new Error("query exceeds the effective character limit");error.code="CAPABILITY_UNAVAILABLE";throw error;}
         if(typeof bounded.options.body==="string"){try{const body=JSON.parse(bounded.options.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maxChars){const error=new Error("query exceeds the effective character limit");error.code="CAPABILITY_UNAVAILABLE";throw error;}}catch(error){if(error?.code==="CAPABILITY_UNAVAILABLE")throw error;}}
         const params = Object.fromEntries([...parsed.searchParams.entries()].map(([key, value]) => [/^(?:key|api_key|token|c|client_id)$/i.test(key) ? key : key, /^(?:key|api_key|token|c|client_id)$/i.test(key) ? "[REDACTED]" : value]));
         let body;

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import {IA_ALLOWED_RIGHTS_QUERY} from "./providers/archival_sources.mjs";
 
 const text = value => String(value ?? "").replace(/[\"'`]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -191,7 +192,7 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
     case "commons-agency":
       endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${conciseSubjectAnchor(query, item) || q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
     case "internet-archive":
-      endpoint = "/advancedsearch.php"; params.q = `(${q}) AND mediatype:${item.mediaType === "video" ? "movies" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "texts" : "image"}`; if (firstYear) params.q += ` AND date:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`; break;
+      endpoint = "/advancedsearch.php"; params.q = `(${q}) AND mediatype:${item.mediaType === "video" ? "movies" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "texts" : "image"} AND ${IA_ALLOWED_RIGHTS_QUERY}`; if (firstYear) params.q += ` AND date:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`; break;
     case "nara": endpoint = "/api/v2/records/search"; params.q = q; params.typeOfMaterials = ({video:"Moving Images",audio:"Sound Recordings",map:"Maps and Charts",document:"Textual Records",image:"Photographs and other Graphic Materials"})[item.mediaType] || "Photographs and other Graphic Materials"; break;
     case "europeana": endpoint = "/record/v2/search.json"; params.query = q; params.qf = [`TYPE:${item.mediaType === "video" ? "VIDEO" : item.mediaType === "audio" ? "SOUND" : "IMAGE"}`]; params.reusability = "open"; if (firstYear) params.qf.push(`YEAR:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`); break;
     case "dpla": endpoint = "/v2/items"; params.q = conciseSubjectAnchor(query, item) || compactProviderQuery(query, 2) || q; if (firstYear) { params["sourceResource.date.after"] = firstYear; params["sourceResource.date.before"] = firstYear + (era[0].endsWith("s") ? 9 : 0); } params["sourceResource.type"] = item.mediaType === "video" ? "Moving Image" : item.mediaType === "document" ? "Text" : item.mediaType === "map" ? "Map" : "Image"; break;

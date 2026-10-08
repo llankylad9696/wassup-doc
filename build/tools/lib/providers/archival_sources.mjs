@@ -503,9 +503,14 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
       if (!direct) continue;
       const rawRights = [record.useRestriction, record.useRestrictions, record.accessRestrictions, record.rights, record.rightsStatement, record.rightsNote].map(rightsText).filter(Boolean).join(" | ");
       const recordUrl = `https://catalog.archives.gov/id/${encodeURIComponent(id)}`;
+      // NARA reports the selected object's type and size; carry them as technical evidence.
+      const directObject = asArray(record.digitalObjects || record.objects).find(object => (object.objectUrl || object.url) === direct) || null;
+      const directType = String(directObject?.objectType || directObject?.type || "");
+      const directMime = /jpe?g/i.test(directType) ? "image/jpeg" : /png/i.test(directType) ? "image/png" : /tiff?/i.test(directType) ? "image/tiff" : /gif/i.test(directType) ? "image/gif" : /mp4/i.test(directType) ? "video/mp4" : /pdf/i.test(directType) ? "application/pdf" : null;
+      const directBytes = Number(directObject?.objectFileSize ?? directObject?.fileSize) || null;
       addCandidate(output, "nara", query, {
         providerId: id, title: record.title, description: record.scopeAndContentNote || record.description, mediaType,
-        previewUrl: direct, downloadUrl: direct, recordUrl, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
+        previewUrl: direct, downloadUrl: direct, recordUrl, mimeType: directMime, sizeBytes: directBytes, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
         date: record.productionDates?.[0]?.logicalDate || record.productionDates?.[0]?.year || record.productionDateArray?.proposableQualifiableDate,
         rawRights, attribution: "This product uses the National Archives Catalog API; it is not endorsed or certified by NARA.",
         providerMetadata: {
@@ -1023,6 +1028,11 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact top-level rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }
 
+// Ask Internet Archive only for records whose licence the rights gate can accept, so every returned row is usable
+// (an unfiltered first page is often all-rights-reserved or non-commercial; one shared clause for search and planner).
+// IA's search backend rejects wildcard licence terms, so the accepted licence URLs are enumerated exactly.
+const IA_ALLOWED_LICENSE_URLS = Object.freeze(["http", "https"].flatMap(scheme => ["publicdomain/mark/1.0/", "publicdomain/zero/1.0/", ...["2.0", "2.5", "3.0", "4.0"].flatMap(version => [`licenses/by/${version}/`, `licenses/by-sa/${version}/`])].map(pathPart => `${scheme}://creativecommons.org/${pathPart}`)));
+export const IA_ALLOWED_RIGHTS_QUERY = `(${IA_ALLOWED_LICENSE_URLS.map(url => `licenseurl:"${url}"`).join(" OR ")} OR possible-copyright-status:NOT_IN_COPYRIGHT)`;
 function iaAllowedRights(value) {
   const raw = rightsText(value);
   if (!raw) return false;
@@ -1033,7 +1043,7 @@ function iaAllowedRights(value) {
 export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 20, qualificationProbe = false} = {}) {
   const wanted = limitOf(limit, 12), count = qualificationProbe ? 1 : Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType})`,
+    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType}) AND ${IA_ALLOWED_RIGHTS_QUERY}`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, output: "json",
   }), {requestJson: request});
   const output = [];
