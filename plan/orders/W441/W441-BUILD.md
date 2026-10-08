@@ -10,14 +10,15 @@ existing repo conventions; that is implementation, not design. Stop and report O
 a missing interface/behaviour decision. If this worktree already holds draft changes, apply the schematic Draft
 disposition (keep/fix/redo). Run the schematic acceptance commands directly. Child-process suites fail with spawn
 EPERM here; the director runs them. Do not commit. End the report with `W441-READY-TO-SHIP: yes|no`.
+Repo governance (failed W305/W285 before): every NEW build/config/*.json and every new test named by a package
+script must be registered in exactly one tier in build/tools/lib/gate_integrity.mjs, and every new config file needs
+a configCoverage entry plus a config-governance-<name> rule in build/config/rule_registry.json (copy the shape of
+config-governance-supervisor-side-lane; its validator enforcement must point at the module that reads the file).
 NEW tests you write use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs), never a literal EP### id;
-never rewrite identities in existing tests. Tests are fully offline: inject transports and a fake AI33 client;
-never call api.ai33.pro, Openverse or Freesound, and never read .env.
+never rewrite identities in existing tests.
 STRICT SCOPE: change ONLY the files listed on the schematic Files: lines; any other changed file fails verification.
 Do not change test expectations, fixtures, pinned hashes, assertions, package scripts, routes or docs unless the
 schematic names that exact change. Do not tidy or "improve" anything else. Follow the instructions literally.
-Do NOT edit build/config/audio_source_classes.json: the AI33 class stays BLOCKED until the director records the
-user's prepaid-credit authority.
 
 ## Original order (context)
 # W441 brief - P09 audio sourcing (director, 2026-10-08)
