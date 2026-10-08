@@ -57,7 +57,7 @@ try {
   assert.ok(sourceJobDir,"audit contains the retained job named by the intake binding");
   const declared = [
     "build/intake/current_input_binding.json", `build/intake/${episode}.json`,
-    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json",
+    "build/channel_project.json", "build/config/channel_profiles.json", "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json",
     `production/reservations/${episode}/reservation.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json","structure.json"].map(name=>`scripts/${episode}/${name}`),
     `${sourceJobDir}/job.json`, `${sourceJobDir}/revisions/r1/narration.mp3`,
     `videos/${episode}/build/transcript/audio.json`,
@@ -132,7 +132,7 @@ try {
 
   const runInputHashes = {};
   const addInput = relative => { runInputHashes[relative] = `sha256:${digest(fs.readFileSync(path.join(temp, relative)))}`; };
-  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
+  for (const relative of ["build/channel_project.json", "build/config/channel_profiles.json", "build/config/treatment_registry.json", "build/config/delivery_profiles.json", "build/config/llm_routing.json", `production/reservations/${episode}/reservation.json`, "build/intake/current_input_binding.json", `build/intake/${episode}.json`, "build/config/narration_profile.json", "build/intelligence/channel_profile.json", "research/channels/engineering-megaprojects/channel_standards.json", "build/gate_manifest.json", audioPath, `videos/${episode}/build/transcript/audio.json`, ...["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"].map(name=>`scripts/${episode}/${name}`)]) addInput(relative);
   runInputHashes["job-input-descriptor"]=`sha256:${digest(Buffer.from(canonicalizeForHash({jobId,episode,revision:job.revision??0,inputs:job.inputs||{},pipelineId:job.pipelineId||null})))}`;
   const hashCanonical = value => `sha256:${digest(Buffer.from(canonicalizeForHash(value)))}`;
   const policy = {schemaVersion:"PipelinePolicyV1",pipelineId:"p00-p13-v1",gateMode:"enforce",reasoningEffort:"medium",paidApiBudgetUsd:0,allowedDecisionModels:["claude-opus-5-5","gpt-6-luna"],maxStageConcurrency:1,maxProviderConcurrency:1,maxTransportAttempts:3,maxWideningRounds:2,maxEditorialRepairs:2,maxRenderAttempts:2,wordAlignmentOnly:true,retainFinalVideo:true,relevanceRubric:{...P05_RELEVANCE_RUBRIC}};
@@ -201,6 +201,7 @@ try {
   assert.equal(bindingArtifact.audioInput.audioSha256,binding.audio.sha256);
   assert.equal(bindingArtifact.audioInput.audioPath,audioPath);
   assert.ok(opportunities.length>0);
+  assert.ok(opportunities.some(row=>/:shot-\d{2,}$/.test(row.ruleId)),"long retained beats split into measured-pacing shots");
   assert.ok(opportunities.every(row=>row.status==="DERIVED"&&Array.isArray(row.dataRefs)));
   assert.equal(fs.existsSync(path.join(temp,"build/runtime/pipeline",episode,"receipts/P04.json")),false);
   console.log("W358A real-data P00-P03 rehearsal PASS: approved profile, retained voice, eight chapters, fifty beats, 2961 words, bound audio, typed opportunities.");

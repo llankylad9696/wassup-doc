@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/treatment_ranking.mjs";
+import {opportunityUnitKey} from "./lib/shot_units.mjs";
 
 const TASK = "p07-base-allocation";
 const MODEL = "claude-opus-5-5";
@@ -77,8 +78,9 @@ function validateContext(value, context) {
     const row = rows[i], label = `beats[${i}]`;
     if (!isObject(row)) { errors.push(`${label} must be an object`); continue; }
     if (!exactKeys(row, ["beatId", "wordStartMs", "wordEndMs", "candidateId", "treatmentId", "opportunityIds", "rationale", "fallbackChain", "parameterOptions", "opusDecisionReceipt"])) errors.push(`${label} contains unexpected fields`);
-    if (!text(row.beatId) || seenBeats.has(row.beatId)) errors.push(`${label}.beatId is missing or duplicated`);
-    seenBeats.add(row.beatId);
+    const unitKey = `${row.beatId}\u0000${row.wordStartMs}`;
+    if (!text(row.beatId) || seenBeats.has(unitKey)) errors.push(`${label}.beatId is missing or duplicated`);
+    seenBeats.add(unitKey);
     if (!text(row.candidateId) || !text(row.treatmentId)) errors.push(`${label} requires candidateId and treatmentId`);
     if (!Array.isArray(row.opportunityIds) || !row.opportunityIds.length || row.opportunityIds.some(id => !opById.has(id))) errors.push(`${label} has missing or unknown opportunityIds`);
     else {
@@ -88,6 +90,7 @@ function validateContext(value, context) {
         if (!candidateTreatmentPairs.has(`${id}\0${row.candidateId}\0${row.treatmentId}`)) errors.push(`${label} selects a stale or unqualified candidate/treatment pair`);
         selectedOpportunities.add(id);
       }
+      if (new Set(row.opportunityIds.map(id => opportunityUnitKey(opById.get(id)))).size > 1) errors.push(`${label} merges opportunities of different shots`);
     }
     if (!Number.isInteger(row.wordStartMs) || !Number.isInteger(row.wordEndMs) || row.wordStartMs < 0 || row.wordEndMs <= row.wordStartMs) errors.push(`${label} word timing is invalid`);
     const rowWordIds = (Array.isArray(row.opportunityIds) ? row.opportunityIds : []).flatMap(id => opById.get(id)?.sourceSpan?.wordIds || opById.get(id)?.wordIds || []);
@@ -107,6 +110,9 @@ function validateContext(value, context) {
     }
     if (!Array.isArray(row.parameterOptions) || row.parameterOptions.some(item => !exactKeys(item, ["name", "value"]) || !text(item.name))) errors.push(`${label}.parameterOptions must be an array of named values`);
   }
+  const rowsByBeat = new Map();
+  for (const row of rows) if (isObject(row) && text(row.beatId) && Number.isInteger(row.wordStartMs) && Number.isInteger(row.wordEndMs)) { if (!rowsByBeat.has(row.beatId)) rowsByBeat.set(row.beatId, []); rowsByBeat.get(row.beatId).push(row); }
+  for (const [beatId, list] of rowsByBeat) { const sorted = [...list].sort((a, b) => a.wordStartMs - b.wordStartMs); for (let i = 1; i < sorted.length; i++) if (sorted[i].wordStartMs < sorted[i - 1].wordEndMs) errors.push(`beat ${beatId} allocation rows overlap`); }
   for (const op of ops) {
     const requiredSignature = op.signature === true || Boolean(op.signatureRuleId) || op.kind === "signature" || op.type === "signature" || op.layer === "signature" || (String(op.requiredness || "").toUpperCase() === "MANDATORY" && Boolean(op.ruleId));
     if (requiredSignature && !selectedOpportunities.has(op.opportunityId)) errors.push(`mandatory signature opportunity ${op.opportunityId} is uncovered`);
@@ -147,7 +153,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   for (const op of ops) {
     const wordIds = op.sourceSpan?.wordIds || op.wordIds;
     if (!Array.isArray(wordIds) || !wordIds.length || wordIds.some(id => !words.has(id))) throw new TypeError(`opportunity ${op.opportunityId} has stale or missing word timing`);
-    const existing = groups.get(op.beatId) || {beatId: op.beatId, opportunityIds: [], wordIds: [], options: new Map()};
+    const unitKey = opportunityUnitKey(op), existing = groups.get(unitKey) || {beatId: op.beatId, opportunityIds: [], wordIds: [], options: new Map()};
     existing.opportunityIds.push(op.opportunityId);
     existing.wordIds.push(...wordIds);
     for (const row of inventory.usable.filter(item => item.opportunityId === op.opportunityId)) {
@@ -161,7 +167,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
         }
       }
     }
-    groups.set(op.beatId, existing);
+    groups.set(unitKey, existing);
   }
   for (const group of groups.values()) {
     group.wordIds = [...new Set(group.wordIds)];
@@ -183,13 +189,15 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);const budgetReceipt = managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget, estimatedUsd);
   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+  const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
+    ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
   ].join("\n");
-  const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:wordAlignment,options:compactOptions});
+  const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions});
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
@@ -208,9 +216,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   let decision;
   try { decision = parseJson(response); } catch { throw new TypeError("Opus allocation response is not valid JSON"); }
   if (!Array.isArray(decision?.beats)) throw new TypeError("Opus allocation response has no beats array");
-  const byBeat = new Map(compactOptions.map(group => [group.beatId, group]));
+  const unitFor = row => { const same = compactOptions.filter(group => group.beatId === row?.beatId); if (same.length <= 1) return same[0]; return same.find(group => Array.isArray(row?.opportunityIds) && row.opportunityIds.length > 0 && row.opportunityIds.every(id => group.opportunityIds.includes(id))); };
   const beats = decision.beats.map(row => {
-    const group = byBeat.get(row.beatId);
+    const group = unitFor(row);
     if (!group) throw new TypeError(`Opus returned unknown beat ID ${row.beatId}`);
     const selectedOption = group.options.find(option => option.candidateId === row.candidateId && option.treatmentId === row.treatmentId);
     const parameterOptions = Array.isArray(row.parameterOptions) ? [...row.parameterOptions] : [];

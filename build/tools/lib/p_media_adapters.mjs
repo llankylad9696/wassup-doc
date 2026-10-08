@@ -17,6 +17,7 @@ import {validateProtectedContextAssessment} from "./provider_protected_context.m
 import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
 import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
 import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
+import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -261,7 +262,7 @@ export function adaptS18SelectedCensus({context,allocation,overlays,assets}={}){
   const rolePath=(stage,role)=>{const row=receipt(stage).outputs.find(item=>item.role===role);return row?.path;};
   const selected=new Map(assets.assets.map(row=>[row.candidateId,row]));
   const measured=asset=>asset?.geometry&&Number.isInteger(asset.geometry.width)&&asset.geometry.width>0&&Number.isInteger(asset.geometry.height)&&asset.geometry.height>0;
-  const rows=[];for(const beat of allocation.beats){const asset=selected.get(beat.candidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected beat ${beat.beatId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:beat.beatId,candidateId:asset.candidateId,beatId:beat.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
+  const rows=[],rowCounts=beatRowCounts(allocation.beats);for(const beat of allocation.beats){const asset=selected.get(beat.candidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected beat ${beat.beatId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:allocationUnitId(beat,rowCounts),candidateId:asset.candidateId,beatId:beat.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
   for(const overlay of overlays?.overlays||[]){const asset=selected.get(overlay.selectedCandidateId);if(!asset||!measured(asset))throw Object.assign(new Error(`selected overlay ${overlay.optionId} lacks materialized media with measured frame geometry`),{code:"COVERAGE_BLOCK"});rows.push({allocationId:overlay.optionId,candidateId:asset.candidateId,beatId:overlay.beatId,status:"ready",selectedFileSha256:asset.sourceHash,rightsReceipt:asset.rightsReceiptHash,geometry:asset.geometry});}
   const registry="build/config/treatment_registry.json",contracts="build/config/provider_contracts.json",docs="build/config/provider_docs_audit.json";
   const plan=rolePath("P03","opportunities"),preflight=rolePath("P04","provider-preflight");if(!plan||!preflight||!p00||!p02)throw Object.assign(new Error("P selected census has no frozen plan, alignment, or provider binding"),{code:"MISSING_FIELD"});

@@ -11,6 +11,7 @@ import {deriveVisualRequirementSet} from "./p03_requirements.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash,profileHash} from "./lib/channel_profile_validator.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
+import {buildShotPacing} from "./lib/shot_pacing.mjs";
 
 const episode=assertFixtureEpisode(`EP${String(900+Math.floor(Math.random()*100)).padStart(3,"0")}`);
 const root=makeTestTempDir("p02-p03-roundtrip-fixture-"),audio=Buffer.from("retained audio fixture"),audioHash=crypto.createHash("sha256").update(audio).digest("hex");
@@ -31,7 +32,8 @@ try {
   const profile={schemaVersion:"ChannelProfileV2",profileId:snapshot.profileId,version:2,status:"APPROVED",proposalId:"proposal-fixture",channelId:"fixture-channel",evidencePackageId:"evidence-fixture",competitorEvidenceRefs:["evidence-fixture"],userApproval:{statement:"Approved fixture profile",approvedAt:"2026-10-03",contentHash:""},profileHash:"",registrySnapshotHash:hashTreatmentRegistrySnapshot(snapshot),qualificationRefs:["d".repeat(64)],rightsPolicy:{default:"commercial-editorial-cleared",unknownRights:"BLOCK"},fallbackPolicy:{maxDepth:2,allowCrossFamily:true,terminalAction:"BLOCKED"},globalLimits:{maxSimultaneousTreatments:2,maxOverlayCountPerMinute:4,defaultMinSpacingMs:1000},treatmentStyle:{familyWeights:{}},essentialRules:[],optionalRules:[],forbiddenRules:[]};
   profile.userApproval.contentHash=approvalContentHash(profile.userApproval.statement,profile.userApproval.approvedAt);profile.profileHash=profileHash(profile);
   Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
-  const requirements=deriveVisualRequirementSet({scriptPackage:packageValue,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot,fitCatalog:fitCatalogFromRows({registryHash:snapshot.registryHash,policy:loadTreatmentFitPolicy().policy,rows:[{id:"base-treatment",status:"qualified",family:"still-camera",serves:["base"],requiredDataKinds:[]}]})});
+  const standardsRel="research/channels/engineering-megaprojects/channel_standards.json",standardsBytes=fs.readFileSync(new URL(`../../${standardsRel}`,import.meta.url)),shotPacing=buildShotPacing({standards:JSON.parse(standardsBytes),sourcePath:standardsRel,sourceSha256:crypto.createHash("sha256").update(standardsBytes).digest("hex")});
+  const requirements=deriveVisualRequirementSet({scriptPackage:packageValue,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot,fitCatalog:fitCatalogFromRows({registryHash:snapshot.registryHash,policy:loadTreatmentFitPolicy().policy,rows:[{id:"base-treatment",status:"qualified",family:"still-camera",serves:["base"],requiredDataKinds:[]}]}),shotPacing});
   assert.deepEqual(requirements.requirements[0].sourceSpan.claimIds,["claim-one"]);
   assert.deepEqual(requirements.requirements[0].sourceSpan.sourceRefIds,["source-one"],"P03 retains the S06 source anchor IDs through timing derivation");
   const original=timed.slice();write(`videos/${episode}/build/transcript/audio.json`,{...transcript,words:[...original,{wordId:`w-${String(original.length+1).padStart(6,"0")}`,text:"unassigned",startMs:700,endMs:780,confidence:0.99}]});

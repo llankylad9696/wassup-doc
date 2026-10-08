@@ -14,6 +14,7 @@ import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {adaptS19S20AudioOptions,materializePAudioOption} from "./lib/p_media_adapters.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
+import {parseShotRuleId} from "./lib/shot_units.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {validateGeminiPAudioAuditionEvidence} from "./lib/gemini_p_audio_audition.mjs";
 import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./lib/gemini_p_audio_qualification.mjs";
@@ -224,7 +225,7 @@ function chooseCues(kind, {allocation, audioOptions, wordAlignment, silencePolic
   const planned=requirements||beats.flatMap(beat=>["music","sfx"].map(audioKind=>({kind:audioKind,requirementId:beat.beatId,beatId:beat.beatId})));
   const cues = [];
   for (const requirement of planned.filter(row=>row.kind===kind)) {
-    const beat=beats.find(row=>row.beatId===requirement.beatId)||beats.find(row=>row.beatId===requirement.requirementId||(row.opportunityIds||[]).includes(requirement.requirementId));
+    const beat=beats.find(row=>(row.opportunityIds||[]).includes(requirement.requirementId))||beats.find(row=>row.beatId===requirement.beatId)||beats.find(row=>row.beatId===requirement.requirementId);
     if(!beat)throw new TypeError(`audio requirement ${requirement.requirementId} has no allocation beat`);
     if (!Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs)
       throw new TypeError(`allocation beat ${beat.beatId || "(unknown)"} has invalid word timing`);
@@ -268,7 +269,7 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
   if(!Array.isArray(auditions))throw new TypeError("candidate-specific audio audition evidence is required");
   const auditionByCandidate=new Map(auditions.map(row=>[row.candidateId,row]));
   for(const option of options)if(!auditionByCandidate.has(option.candidateId)||auditionByCandidate.get(option.candidateId).decision!=="PASS")throw Object.assign(new Error(`audio option ${option.optionId} is not backed by a current passing audition`),{code:"QA_BLOCK"});
-  const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId)||(row.opportunityIds||[]).includes(item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
+  const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>(row.opportunityIds||[]).includes(item.requirementId))||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
   const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\",\"silenceReason\"}]}. Do not invent IDs. Use optionId null only when the supplied approved silence reasons permit it, and then set silenceReason to one of the approved reasons for that requirement.";
   const userText=JSON.stringify({allocation,options,auditions:auditions.map(row=>({candidateId:row.candidateId,audioHash:row.audioHash,windowHash:row.windowHash,window:row.window,summary:row.observation.summary,scorecard:row.observation.scorecard,decision:row.decision})),available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
   const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
@@ -423,7 +424,7 @@ export async function produceP09(context){
     const beat=allocation.beats.find(row=>row.wordStartMs<chapter.endMs&&row.wordEndMs>chapter.startMs)||allocation.beats.find(row=>row.beatId===chapter.chapterId);
     if(beat){const chapterWords=alignment.words.filter(word=>word.startMs<chapter.endMs&&word.endMs>chapter.startMs);if(!chapterWords.length)throw Object.assign(new Error(`P02 chapter ${chapter.chapterId} has no aligned words for its bed`),{code:"STALE_CHECKPOINT"});const requirementId=`chapter:${chapter.chapterId}`,id=`music\0${requirementId}`;requirementMap.set(id,{kind:"music",requirementId,beatId:beat.beatId,chapterId:chapter.chapterId,wordStartMs:chapterWords[0].startMs,wordEndMs:chapterWords.at(-1).endMs,levelDb:audioPolicy.document.bedGainDb});}
   }
-  for(const requirement of visualRequirements.filter(row=>row.actionRequired===true||row.eventRequired===true||/event|action|transition|impact/i.test(String(row.kind||"")))){
+  for(const requirement of visualRequirements.filter(row=>(parseShotRuleId(row.ruleId)?.index??1)===1&&(row.actionRequired===true||row.eventRequired===true||/event|action|transition|impact/i.test(String(row.kind||""))))){
     const beat=allocation.beats.find(row=>row.beatId===requirement.beatId&&(row.opportunityIds||[]).includes(requirement.opportunityId));
     if(beat){const id=`sfx\0${requirement.opportunityId}`;requirementMap.set(id,{kind:"sfx",requirementId:requirement.opportunityId,beatId:beat.beatId,levelDb:audioPolicy.document.sfxGainDb});}
   }

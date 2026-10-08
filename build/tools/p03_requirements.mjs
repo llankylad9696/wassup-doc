@@ -10,6 +10,8 @@ import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
+import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from "./lib/shot_pacing.mjs";
+import {shotRuleId} from "./lib/shot_units.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -318,9 +320,9 @@ function protectedQueryContext(context) {
   };
 }
 
-function receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot) {
+function receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing) {
   const alignmentHash = hashValue(narrationAlignment);
-  const inputFingerprint = hashValue({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot});
+  const inputFingerprint = hashValue({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing});
   const words = narrationAlignment.words;
   const receipt = {
     schemaVersion: 1,
@@ -353,10 +355,56 @@ function buildIndices(scriptPackage) {
   };
 }
 
+// W442: deterministic word-snapped shot plan per beat from the P00-frozen measured channel pacing.
+function plannedBeatShots({episodeId, spans, narrationAlignment, byWordId, shotPacing}) {
+  const durationMs = narrationAlignment.audio.durationMs;
+  return spans.map((span, index) => {
+    const words = span.wordIds.map(id => narrationAlignment.words[byWordId.get(id)]);
+    const presentationStartMs = index === 0 ? 0 : words[0].startMs;
+    const presentationEndMs = spans[index + 1] ? narrationAlignment.words[byWordId.get(spans[index + 1].wordIds[0])].startMs : durationMs;
+    const band = shotBandFor({shotPacing, presentationStartMs, durationMs});
+    const plan = planBeatShots({wordStartsMs: words.map(word => word.startMs), presentationStartMs, presentationEndMs, band});
+    if (plan.length === 1) {
+      const ruleId = `base:${span.beatId}`;
+      return {beatId: span.beatId, split: false, shots: [{ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base"}).slice(0, 24)}`, wordIds: [...span.wordIds]}]};
+    }
+    return {beatId: span.beatId, split: true, shots: plan.map((shot, k) => {
+      const ruleId = shotRuleId(span.beatId, k + 1), wordIds = span.wordIds.slice(shot.firstWordIndex, plan[k + 1]?.firstWordIndex ?? span.wordIds.length);
+      return {ruleId, opportunityId: `opp-${hashValue({episodeId, beatId: span.beatId, ruleId, kind: "base", wordIds}).slice(0, 24)}`, wordIds};
+    })};
+  });
+}
+
+function splitBaseShots({requirements, narrationAlignment, byWordId, shotPacing, episodeId}) {
+  const bases = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
+  const plans = plannedBeatShots({episodeId, spans: bases.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing});
+  const wordAt = id => narrationAlignment.words[byWordId.get(id)];
+  const spanFor = (base, wordIds) => ({...structuredClone(base.sourceSpan), wordIds: [...wordIds], startMs: wordAt(wordIds[0]).startMs, endMs: wordAt(wordIds.at(-1)).endMs});
+  const timingFor = span => ({startWordId: span.wordIds[0], endWordId: span.wordIds.at(-1), startMs: span.startMs, endMs: span.endMs, durationMs: span.endMs - span.startMs});
+  const shotsByOpportunity = new Map(), anchorByBeat = new Map();
+  bases.forEach((base, index) => {
+    if (!plans[index].split) return;
+    const rows = plans[index].shots.map(shot => { const sourceSpan = spanFor(base, shot.wordIds); return {...structuredClone(base), opportunityId: shot.opportunityId, ruleId: shot.ruleId, sourceSpan, timing: timingFor(sourceSpan)}; });
+    shotsByOpportunity.set(base.opportunityId, rows);
+    anchorByBeat.set(base.beatId, rows[0].sourceSpan);
+  });
+  return requirements.flatMap(row => {
+    if (shotsByOpportunity.has(row.opportunityId)) return shotsByOpportunity.get(row.opportunityId);
+    const anchor = row.kind === "base" ? null : anchorByBeat.get(row.beatId);
+    if (!anchor) return [row];
+    const sourceSpan = structuredClone(anchor);
+    const anchored = {...row, opportunityId: `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: sourceSpan.wordIds}).slice(0, 24)}`, sourceSpan, timing: timingFor(sourceSpan)};
+    requireSchema(anchored, REQUIREMENT_SCHEMA, "VisualRequirementV1");
+    return [anchored];
+  });
+}
+
 /** Derive word-bound, typed requirements from the approved profile and ScriptPackageV2 fields. */
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog} = {}) {
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
   assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
+  if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
+  { const pacingCheck = validateShotPacing(shotPacing); if (!pacingCheck.ok) throw fail("SCHEMA_MISMATCH", `ShotPacingV1 is invalid: ${pacingCheck.errors.join("; ")}`); }
   const scriptChapters = scriptPackage.chapters;
   const alignedChapters = narrationAlignment.chapters;
   if (scriptChapters.length !== alignedChapters.length) {
@@ -463,7 +511,8 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
 
   // The base visual holds across pauses and chapter silence. Word IDs and sourceSpan remain
   // attached only to spoken words; timing records the presentation interval through the next beat.
-  const baseRows=requirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
+  const shotRequirements=splitBaseShots({requirements,narrationAlignment,byWordId,shotPacing,episodeId:scriptPackage.episodeId});
+  const baseRows=shotRequirements.filter(row=>row.kind==="base").sort((left,right)=>byWordId.get(left.sourceSpan.wordIds[0])-byWordId.get(right.sourceSpan.wordIds[0]));
   for(let index=0;index<baseRows.length;index++){
     const row=baseRows[index],next=baseRows[index+1];
     row.timing.startMs=index===0?0:row.sourceSpan.startMs;
@@ -476,8 +525,8 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   const set = {
     schemaVersion: "1.0.0",
     episodeId: scriptPackage.episodeId,
-    requirements,
-    receipt: receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot),
+    requirements: shotRequirements,
+    receipt: receiptFor(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, shotPacing),
   };
   requireSchema(set, REQUIREMENT_SET_SCHEMA, "VisualRequirementSetV1");
   return set;
@@ -562,6 +611,42 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
   return opportunities;
 }
 
+/** W442: re-derive the shot split from the frozen pacing and current alignment; any difference is an error. */
+export function verifyBaseShotPlan({requirements, narrationAlignment, shotPacing, episodeId} = {}) {
+  const pacingCheck = validateShotPacing(shotPacing);
+  if (!pacingCheck.ok) return {ok: false, errors: pacingCheck.errors.map(issue => `shot pacing: ${issue}`)};
+  if (!Array.isArray(requirements) || !Array.isArray(narrationAlignment?.words) || !Number.isSafeInteger(narrationAlignment?.audio?.durationMs) || typeof episodeId !== "string") return {ok: false, errors: ["shot plan inputs are missing"]};
+  const errors = [], byWordId = wordIndex(narrationAlignment), groups = new Map();
+  for (const row of requirements.filter(item => item?.kind === "base")) {
+    if (!Array.isArray(row.sourceSpan?.wordIds) || !row.sourceSpan.wordIds.length || row.sourceSpan.wordIds.some(id => !byWordId.has(id))) { errors.push(`beat ${row.beatId} references words outside the current alignment`); continue; }
+    if (!groups.has(row.beatId)) groups.set(row.beatId, []);
+    groups.get(row.beatId).push(row);
+  }
+  if (errors.length) return {ok: false, errors};
+  const first = row => byWordId.get(row.sourceSpan.wordIds[0]);
+  const ordered = [...groups.entries()].map(([beatId, rows]) => ({beatId, rows: rows.sort((a, b) => first(a) - first(b))})).sort((a, b) => first(a.rows[0]) - first(b.rows[0]));
+  for (const group of ordered) {
+    const indices = group.rows.flatMap(row => row.sourceSpan.wordIds.map(id => byWordId.get(id)));
+    if (indices.some((value, offset) => value !== indices[0] + offset)) errors.push(`beat ${group.beatId} base shots do not form one contiguous word span`);
+  }
+  if (errors.length) return {ok: false, errors};
+  let plans;
+  try { plans = plannedBeatShots({episodeId, spans: ordered.map(group => ({beatId: group.beatId, wordIds: group.rows.flatMap(row => row.sourceSpan.wordIds)})), narrationAlignment, byWordId, shotPacing}); }
+  catch (error) { return {ok: false, errors: [`shot plan could not be recomputed: ${error.message}`]}; }
+  ordered.forEach((group, index) => {
+    const plan = plans[index];
+    if (group.rows.length !== plan.shots.length) errors.push(`beat ${group.beatId} has ${group.rows.length} base shot(s) but the measured pacing plan has ${plan.shots.length}`);
+    else plan.shots.forEach((shot, k) => { const row = group.rows[k]; if (row.ruleId !== shot.ruleId || row.opportunityId !== shot.opportunityId || JSON.stringify(row.sourceSpan.wordIds) !== JSON.stringify(shot.wordIds)) errors.push(`beat ${group.beatId} shot ${k + 1} differs from the measured pacing plan`); });
+    if (!plan.split) return;
+    const anchor = plan.shots[0].wordIds;
+    for (const row of requirements.filter(item => item?.kind !== "base" && item?.beatId === group.beatId)) {
+      const expectedId = `opp-${hashValue({episodeId, beatId: row.beatId, ruleId: row.ruleId, wordIds: anchor}).slice(0, 24)}`;
+      if (JSON.stringify(row.sourceSpan?.wordIds) !== JSON.stringify(anchor) || row.opportunityId !== expectedId) errors.push(`rule opportunity ${row.opportunityId} is not anchored to the first shot of beat ${group.beatId}`);
+    }
+  });
+  return {ok: errors.length === 0, errors};
+}
+
 /** Validate the hash-bound alignment receipt used by timing-dependent stage gates. */
 export function validateRequirementDerivationReceipt(value) {
   const errors = [];
@@ -593,7 +678,7 @@ export async function produceP03(context){
   const binding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
   if(binding.beatWordSpans.length!==scriptPackage.beats.length)throw Object.assign(new Error("P02 bound spans do not cover every retained beat"),{code:"COVERAGE_BLOCK"});
   Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
-  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context)});
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing:loadFrozenShotPacing(context)});
   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
   if(!coverage.complete||coverage.beatIds.length!==scriptPackage.beats.length)throw Object.assign(new Error("base visual requirement coverage is incomplete"),{code:"COVERAGE_BLOCK"});

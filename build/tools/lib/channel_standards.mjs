@@ -346,7 +346,7 @@ export function auditScriptSimilarity({root=process.cwd(),episode,scriptText,str
 
 function family(row) { const text=(String(row.treatmentId||"")+" "+String(row.treatment||"")+" "+String(row.family||"")+" "+String(row.productionClass||"")+" "+String(row.assetClass||"")).toLowerCase();return/map|locator|route/.test(text)?"map":/chart|plot|graph/.test(text)?"chart":/tracked.annotation/.test(text)?"tracked-annotation":/diagram|schematic/.test(text)?"diagram":/3d|cutaway|cross.section/.test(text)?"3d":/stock/.test(text)?"stock-video":/still|archival/.test(text)?"archival-still":/text.card/.test(text)?"text-card":String(row.treatmentId||row.family||"unknown"); }
 function className(row) { const text=(String(row.tier||"")+" "+String(row.productionClass||"")+" "+String(row.treatmentClass||"")).toLowerCase();return/archiv|historical/.test(text)?"archival":/stock/.test(text)?"stock":/generated|ai.image/.test(text)?"generated":/designed|motion.graphic|map|chart|diagram|object.3d/.test(text)?"designed":/evidence.card/.test(text)?"evidence":/sot|interview/.test(text)?"sot":""; }
-function sectionName(time,duration) { return time<30?"hook_0_30s":time<120?"build_30_120s":time>=duration-60?"final_60s":"body"; }
+export function sectionName(time,duration) { return time<30?"hook_0_30s":time<120?"build_30_120s":time>=duration-60?"final_60s":"body"; }
 
 export function evaluateVisualStandards({standards,plan={},storyboard={},reviewPass=null,phase="storyboard",beatsDoc={}}={}) {
   const duration=Number(storyboard.durationSec||plan.durationSec||0),planned=phase==="plan",locked=phase==="lock";

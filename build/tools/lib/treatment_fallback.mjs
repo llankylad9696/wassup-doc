@@ -70,7 +70,7 @@ export function verifyTreatmentFallbackReceipt({receipt, renderGraph, allocation
     if (row.final?.source === "ranked-fallback" && row.attempts.length < 2) errors.push(`ranked fallback ${row.beatId} lacks a failed selection`);
     if (row.final?.source === "safety-net" && (ranked.length !== expected.length || ranked.some(attempt => attempt.outcome !== "FAILED") || !row.safetyNetReason)) errors.push(`safety net ${row.beatId} was not reached after every ranked option failed`);
     if (row.final?.source !== "safety-net" && row.safetyNetReason !== null) errors.push(`unexpected safety-net reason for ${row.beatId}`);
-    if (!(renderGraph?.nodes || []).some(node => node.kind === "visual" && node.beatId === row.beatId && node.treatmentId === row.final?.treatmentId)) errors.push(`render graph does not contain the final treatment for ${row.beatId}`);
+    if (!(renderGraph?.nodes || []).some(node => node.kind === "visual" && node.beatId === row.beatId && node.treatmentId === row.final?.treatmentId && node.wordStartMs === beat.wordStartMs)) errors.push(`render graph does not contain the final treatment for ${row.beatId}`);
   }
   return {ok: errors.length === 0, errors};
 }

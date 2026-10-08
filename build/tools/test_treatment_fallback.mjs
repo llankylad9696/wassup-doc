@@ -14,7 +14,7 @@ const resolve=(beat,extra={})=>resolveTreatmentFallbacks({allocation:{schemaVers
 
 test("a passing selected treatment is recorded as selected",()=>{
   const result=resolve({});assert.equal(result.receipt.rows[0].final.source,"selected");assert.equal(result.receipt.rows[0].attempts.length,1);assert.equal(result.receipt.rows[0].attempts[0].outcome,"PASS");
-  assert.equal(verifyTreatmentFallbackReceipt({receipt:result.receipt,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",treatmentId:"still-motion"}]},allocation:result.allocation,episodeId:episode,runId}).ok,true);
+  assert.equal(verifyTreatmentFallbackReceipt({receipt:result.receipt,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",wordStartMs:0,treatmentId:"still-motion"}]},allocation:result.allocation,episodeId:episode,runId}).ok,true);
 });
 test("an invalid selection walks the ranked chain",()=>{
   const result=resolve({treatmentId:"parallax-zoom",parameterOptions:[{name:"source",value:"s"}],fallbackChain:[{treatmentId:"push-in",candidateId:"cand-1"}]});
@@ -32,7 +32,7 @@ test("unqualified and unbound options are recorded with their codes",()=>{
 });
 test("receipt verification fails closed",()=>{
   const result=resolve({treatmentId:"parallax-zoom",parameterOptions:[{name:"source",value:"s"}],fallbackChain:[{treatmentId:"push-in",candidateId:"cand-1"}]});
-  const badSource=structuredClone(result.receipt);badSource.rows[0].final.source="selected";assert.equal(verifyTreatmentFallbackReceipt({receipt:badSource,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",treatmentId:"push-in"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
-  assert.equal(verifyTreatmentFallbackReceipt({receipt:result.receipt,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",treatmentId:"still-motion"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
-  const tampered=structuredClone(result.receipt);tampered.receiptHash="0".repeat(64);assert.equal(verifyTreatmentFallbackReceipt({receipt:tampered,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",treatmentId:"push-in"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
+  const badSource=structuredClone(result.receipt);badSource.rows[0].final.source="selected";assert.equal(verifyTreatmentFallbackReceipt({receipt:badSource,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",wordStartMs:0,treatmentId:"push-in"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
+  assert.equal(verifyTreatmentFallbackReceipt({receipt:result.receipt,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",wordStartMs:0,treatmentId:"still-motion"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
+  const tampered=structuredClone(result.receipt);tampered.receiptHash="0".repeat(64);assert.equal(verifyTreatmentFallbackReceipt({receipt:tampered,renderGraph:{nodes:[{kind:"visual",beatId:"beat-1",wordStartMs:0,treatmentId:"push-in"}]},allocation:result.allocation,episodeId:episode,runId}).ok,false);
 });

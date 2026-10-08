@@ -5,6 +5,7 @@ import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {loadTreatmentRegistry, validateTreatmentParams} from "./treatment_registry.mjs";
 import {computeRegistryHash} from "./capability_registry.mjs";
+import {allocationRowForSpan,allocationRowKey,beatRowCounts} from "./shot_units.mjs";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../schemas");
 const ROOT = path.resolve(DIR, "../..");
@@ -83,9 +84,9 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     const candidateId = row.candidateId || row.selectedCandidateId || null;
     if (candidateId) { if (assetByCandidate.has(candidateId) && assetByCandidate.get(candidateId).assetId !== row.assetId) throw new TypeError(`candidate ${candidateId} maps to conflicting materialized assets`); assetByCandidate.set(candidateId, row); }
   }
-  const beats = new Map();
+  const beats = new Map(), rowCounts = beatRowCounts(allocation.beats);
   for (const beat of allocation.beats) {
-    if (!isObject(beat) || !isText(beat.beatId) || beats.has(beat.beatId) || !isText(beat.candidateId) || !isText(beat.treatmentId) ||
+    if (!isObject(beat) || !isText(beat.beatId) || beats.has(allocationRowKey(beat)) || !isText(beat.candidateId) || !isText(beat.treatmentId) ||
         !Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs) throw new TypeError("allocation contains an invalid or duplicate beat");
     const capability = capabilities.get(beat.treatmentId);
     if (!capability || capability.status !== "qualified") throw new TypeError("treatment " + beat.treatmentId + " is absent or unqualified");
@@ -99,10 +100,10 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     }
     const parameterErrors = validateTreatmentParams(registered, parameters);
     if (parameterErrors.length) throw new TypeError("invalid treatment parameters for " + beat.beatId + ": " + parameterErrors.join("; "));
-    beats.set(beat.beatId, {beat, capability, parameters});
+    beats.set(allocationRowKey(beat), {beat, capability, parameters});
   }
   for (const overlay of overlays.overlays) {
-    const base = beats.get(overlay?.beatId);
+    const baseRow = allocationRowForSpan(allocation.beats, overlay?.beatId, overlay?.wordStartMs, overlay?.wordEndMs), base = baseRow ? beats.get(allocationRowKey(baseRow)) : undefined;
     if (!isObject(overlay) || !isText(overlay.optionId) || !base || !isText(overlay.selectedCandidateId) ||
         capabilities.get(overlay.treatmentId)?.status !== "qualified") throw new TypeError("overlay has a dangling beat/candidate key or unqualified treatment");
     if (overlay.requiresTracking && (!HASH.test(overlay.sourceMediaHash || "") || !isObject(overlay.trackingResult) || !isObject(overlay.transformMapping))) throw new TypeError("tracked overlay lacks current tracking or geometry evidence");
@@ -114,7 +115,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     if (!asset) throw new TypeError("beat " + beat.beatId + " refers to missing asset " + beat.candidateId);
     if (!validGeometry(asset.geometry)) throw new TypeError("asset " + asset.assetId + " has a geometry gap");
     const paramsHash = renderGraphHash(parameters);
-    nodes.push({nodeId: "node-" + renderGraphHash({beatId: beat.beatId, assetId: asset.assetId, treatmentId: beat.treatmentId}).slice(0, 24),
+    nodes.push({nodeId: "node-" + renderGraphHash(rowCounts.get(beat.beatId) > 1 ? {beatId: beat.beatId, assetId: asset.assetId, treatmentId: beat.treatmentId, wordStartMs: beat.wordStartMs} : {beatId: beat.beatId, assetId: asset.assetId, treatmentId: beat.treatmentId}).slice(0, 24),
       kind: "visual", beatId: beat.beatId, assetId: asset.assetId, treatmentId: beat.treatmentId,
       wordStartMs: beat.wordStartMs, wordEndMs: beat.wordEndMs, startSec: beat.wordStartMs / 1000, endSec: beat.wordEndMs / 1000,
       sourceHash: asset.sourceHash, rightsReceipt: asset.rightsReceipt, treatmentParameters: parameters, treatmentParametersHash: paramsHash,
@@ -124,7 +125,7 @@ function compileParts({allocation, overlays, audio, assets, capabilitySnapshot, 
     for (const dep of capability.rendererDependencies || []) renderer.set(dep.rendererId, dep);
   }
   for (const overlay of overlays.overlays) {
-    const base = beats.get(overlay.beatId).beat, selectedCandidateId = overlay.selectedCandidateId, asset = assetByCandidate.get(selectedCandidateId) || assetMap.get(selectedCandidateId), capability = capabilities.get(overlay.treatmentId);
+    const base = allocationRowForSpan(allocation.beats, overlay.beatId, overlay.wordStartMs, overlay.wordEndMs), selectedCandidateId = overlay.selectedCandidateId, asset = assetByCandidate.get(selectedCandidateId) || assetMap.get(selectedCandidateId), capability = capabilities.get(overlay.treatmentId);
     if (!asset || (overlay.sourceMediaHash && overlay.sourceMediaHash !== asset.sourceHash)) throw new TypeError("overlay " + overlay.optionId + " source hash does not match its selected asset");
     const parameters = {
       kind: overlay.kind, requiresTracking: overlay.requiresTracking, transformMapping: overlay.transformMapping,

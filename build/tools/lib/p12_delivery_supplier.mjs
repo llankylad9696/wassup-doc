@@ -11,6 +11,7 @@ import {auditEpisodeStandards, resolveChannelStandardsPath} from "./channel_stan
 import {validateClipUseDecision} from "./clip_use_decision.mjs";
 import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
+import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
@@ -149,6 +150,7 @@ export function buildP12ClipUseRecords({allocation, overlays, census, selectedAs
   for(const [id,row] of candidateById){if(!id)fail("SCHEMA_MISMATCH","P12 candidate lacks identity");void row;}
   const beatById=new Map((scriptPackage?.beats||[]).map(row=>[row.beatId,row])),opportunityById=new Map(opportunities.map(row=>[row.opportunityId,row]));
   const records = [];
+  const beatRowCountsByBeat = beatRowCounts(allocation.beats || []);
   const uses = [];
   for (const row of allocation.beats || []) for (const requirementId of row.opportunityIds || []) uses.push({row, candidateId: row.candidateId, requirementId, beatId: row.beatId});
   for (const row of overlays.overlays || []) uses.push({row, candidateId: row.selectedCandidateId || row.candidateId, requirementId: row.opportunityId, beatId: row.beatId});
@@ -157,13 +159,14 @@ export function buildP12ClipUseRecords({allocation, overlays, census, selectedAs
     const source = materialized.get(candidateId), selectedSource = selected.get(candidateId), candidate = candidateById.get(candidateId), check = checkByPair.get(`${candidateId}\0${requirementId}`);
     const rights = check?.checks?.find(row => row.type === "rights" && row.status === "PASS");
     const censusMatches = censusRows.filter(row => row.candidateId === candidateId && (row.requirementId === requirementId || row.allocationId === requirementId || row.beatId === use.beatId));
-    if (!source || !selectedSource || !candidate || !rights?.evidenceRef?.sha256 || censusMatches.length !== 1 || !selectedSource.rightsReceiptHash || source.sourceHash !== selectedSource.sourceHash) fail("MISSING_FIELD", `P12 cannot uniquely join current checked rights and materialization for ${candidateId}/${requirementId}`);
+    const unitCensus = censusMatches.length > 1 && (allocation.beats || []).includes(use.row) ? censusMatches.filter(row => row.allocationId === allocationUnitId(use.row, beatRowCountsByBeat)) : censusMatches;
+    if (!source || !selectedSource || !candidate || !rights?.evidenceRef?.sha256 || unitCensus.length !== 1 || !selectedSource.rightsReceiptHash || source.sourceHash !== selectedSource.sourceHash) fail("MISSING_FIELD", `P12 cannot uniquely join current checked rights and materialization for ${candidateId}/${requirementId}`);
     const license=String(candidate.rights?.license||"").toLowerCase(),basis={"public-domain":"public-domain",cc0:"public-domain","no-known-restrictions":"public-domain","pd-usgov":"federal-work","cc-by":"open-license","cc-by-sa":"open-license","free-to-use":"licensed","fair-use-transformative-excerpt":"fair-use-assessed"}[license];
     if(!basis)fail("RIGHTS_REJECT",`P12 has no clip-use rights basis for license ${license}`);
     const rightsEvidence=[candidate.rights?.statement,candidate.rights?.evidenceUri].filter(Boolean).join(" ");if(!rightsEvidence)fail("RIGHTS_REJECT","P12 selected source has no rights statement or evidence URI");
     const timing=use.row.wordStartMs!==undefined&&use.row.wordEndMs!==undefined?{startSec:use.row.wordStartMs/1000,endSec:use.row.wordEndMs/1000}:null;
     if(!timing||!Number.isInteger(use.row.wordStartMs)||!Number.isInteger(use.row.wordEndMs))fail("MISSING_FIELD","P12 selected use lacks integer word timing");
-    const record={schemaVersion:1,id:`${candidateId}/${requirementId}`,candidateId,requirementId,beatId:use.beatId,rightsBasis:basis,rightsEvidence,rightsEvidenceBinding:{checkHash:digest(JSON.stringify(check)),rightsEvidenceRef:rights.evidenceRef,census:censusMatches[0],rightsReceiptHash:selectedSource.rightsReceiptHash},mediaType:candidate.mediaType,decision:candidate.mediaType==="video"?"use-muted":"use",reasons:[],sourceAudioRetained:false,credit:{text:sourceCreditText(candidate),position:"bottom-left",attributionIsPermission:false},source:{provider:candidate.providerId,owner:candidate.providerId,title:candidate.providerItemId,url:candidate.sourceUrl,startSec:0,endSec:Number.isFinite(candidate.technical?.durationMs)?candidate.technical.durationMs/1000:null},localMedia:{file:selectedSource.path,sha256:selectedSource.sourceHash},used:{beatId:use.beatId,requirementId,startSec:timing.startSec,endSec:timing.endSec}};
+    const record={schemaVersion:1,id:`${candidateId}/${requirementId}`,candidateId,requirementId,beatId:use.beatId,rightsBasis:basis,rightsEvidence,rightsEvidenceBinding:{checkHash:digest(JSON.stringify(check)),rightsEvidenceRef:rights.evidenceRef,census:unitCensus[0],rightsReceiptHash:selectedSource.rightsReceiptHash},mediaType:candidate.mediaType,decision:candidate.mediaType==="video"?"use-muted":"use",reasons:[],sourceAudioRetained:false,credit:{text:sourceCreditText(candidate),position:"bottom-left",attributionIsPermission:false},source:{provider:candidate.providerId,owner:candidate.providerId,title:candidate.providerItemId,url:candidate.sourceUrl,startSec:0,endSec:Number.isFinite(candidate.technical?.durationMs)?candidate.technical.durationMs/1000:null},localMedia:{file:selectedSource.path,sha256:selectedSource.sourceHash},used:{beatId:use.beatId,requirementId,startSec:timing.startSec,endSec:timing.endSec}};
     if(license==="fair-use-transformative-excerpt"){
       const requirement=opportunityById.get(requirementId),usedMs=use.row.wordEndMs-use.row.wordStartMs,window=check.checkedPair?.excerptWindow,{policy}=loadFairUsePolicy(root);
       const valid=validateFairUseExcerptWindow(window,{candidateId,requirementId,admissionHash:window?.admissionHash,sourceContentSha256:selectedSource.sourceHash,spanMs:window?.spanMs,minimumScore:window?.minimumScore,maximumPreviewMs:policy.fallbackRightsBasis[license].maximumPreviewSeconds*1000});
@@ -289,7 +292,7 @@ export async function prepareP12FinalWatchthrough({context, assembly, scriptPack
   const finalRelative = `videos/${context.episode}/${context.episode}_FINAL.mp4`, sampleRootRelative = `videos/${context.episode}/_final_watchthrough`,
     sampleRoot = safeProjectFile(context.root, sampleRootRelative, "P12 sampled-media folder"), binaries = resolveHyperframesBinaries();
   fs.mkdirSync(sampleRoot, {recursive: true});
-  const allocationByBeat = new Map((allocation?.beats || []).map(row => [row.beatId, row]));
+  const allocationByBeat = new Map(); for (const row of [...(allocation?.beats || [])].sort((a, b) => a.wordStartMs - b.wordStartMs)) { if (!allocationByBeat.has(row.beatId)) allocationByBeat.set(row.beatId, []); allocationByBeat.get(row.beatId).push(row); }
   const samples = [], frames = [], packets = [], reviewInputHashes = {}; let cursor = 0;
   for (let index = 0; index < beats.length; index += 1) {
     const beat = beats[index], joined = beatWindow(beat, words, cursor); cursor = joined.end + 1;
@@ -313,8 +316,8 @@ export async function prepareP12FinalWatchthrough({context, assembly, scriptPack
     }
     if (!fs.existsSync(audioFile) || !fs.lstatSync(audioFile).isFile() || !fs.statSync(audioFile).size) fail("RENDER_FAILURE", `P12 audio extraction produced no bytes for ${beat.beatId}`);
     const audio = {path: audioRelative, sha256: sha256File(audioFile), mediaType: "audio/wav"};
-    const allocationRow = allocationByBeat.get(beat.beatId);
-    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window, intent: {visual_intent: allocationRow?.rationale || "", treatmentId: allocationRow?.treatmentId || "", sourceCandidateId: allocationRow?.candidateId || ""}, frames: sampleFrames, audio};
+    const allocationRows = allocationByBeat.get(beat.beatId) || [];
+    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window, intent: {visual_intent: allocationRows.map(row => row.rationale || "").join(" | "), treatmentId: allocationRows.map(row => row.treatmentId || "").join(","), sourceCandidateId: allocationRows.map(row => row.candidateId || "").join(",")}, frames: sampleFrames, audio};
     reviewInputHashes[beat.beatId] = digest(JSON.stringify({frames: sampleFrames.map(row => row.sha256), audio: audio.sha256}));
     samples.push(semantic); packets.push({sampleId: beat.beatId, frames: sampleFrames.map(row => ({path: row.path, sha256: row.sha256, mediaType: "image/jpeg"})), audio});
   }

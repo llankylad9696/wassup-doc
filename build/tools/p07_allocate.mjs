@@ -13,6 +13,7 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
+import {opportunityUnitKey} from "./lib/shot_units.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
@@ -24,8 +25,8 @@ function validIndependentReview(review,{context,episodeId,runId,scope,producerId
   return review;
 }
 
-function chapterGroups({allocation,opportunities,alignment}={}){
-  const chapters=alignment?.chapters||[];
+function chapterGroups({allocation,opportunities,wordAlignment}={}){
+  const alignment=wordAlignment,chapters=alignment?.chapters||[];
   if(!chapters.length)return [{chapterId:"all",beats:allocation?.beats||[],opportunities}];
   const groups=chapters.map(chapter=>({chapterId:chapter.chapterId,beats:allocation.beats.filter(beat=>beat.wordStartMs<chapter.endMs&&beat.wordEndMs>chapter.startMs),opportunities:[]}));
   if(!(allocation?.beats||[]).length){
@@ -33,10 +34,23 @@ function chapterGroups({allocation,opportunities,alignment}={}){
     if(groups.some(group=>!group.opportunities.length))throw Object.assign(new Error("P07 chapter split has an empty opportunity chapter"),{code:"COVERAGE_BLOCK"});
     return groups;
   }
-  const beatToGroup=new Map();for(const group of groups)for(const beat of group.beats){if(beatToGroup.has(beat.beatId))throw new TypeError(`P07 beat ${beat.beatId} overlaps multiple P02 chapters`);beatToGroup.set(beat.beatId,group);}
+  const beatToGroup=new Map();for(const group of groups)for(const beat of group.beats){if(beatToGroup.has(beat.beatId)&&beatToGroup.get(beat.beatId)!==group)throw new TypeError(`P07 beat ${beat.beatId} overlaps multiple P02 chapters`);beatToGroup.set(beat.beatId,group);}
   for(const row of opportunities){const group=groups.find(item=>item.beats.some(beat=>beat.beatId===row.beatId));if(!group)throw Object.assign(new Error(`P07 opportunity ${row.opportunityId} has no current P02 chapter`),{code:"STALE_CHECKPOINT"});group.opportunities.push(row);}
   if(groups.some(group=>!group.beats.length||!group.opportunities.length))throw Object.assign(new Error("P07 chapter split has an empty or uncovered chapter"),{code:"COVERAGE_BLOCK"});
   return groups;
+}
+
+/** W442 (D9): at most this many allocation units (whole beats or shots) per editorial base-allocation call; beats are never split across calls. */
+export const P07_MAX_UNITS_PER_CALL=16;
+export function batchAllocationGroups(groups){
+  return groups.flatMap(group=>{
+    const ordered=[...group.opportunities].sort((a,b)=>a.wordStartMs-b.wordStartMs||a.opportunityId.localeCompare(b.opportunityId)),beats=[];
+    for(const row of ordered){let beat=beats.find(item=>item.beatId===row.beatId);if(!beat){beat={beatId:row.beatId,units:new Set(),opportunities:[]};beats.push(beat);}beat.units.add(opportunityUnitKey(row));beat.opportunities.push(row);}
+    const batches=[];
+    for(const beat of beats){const current=batches.at(-1);if(current&&current.units+beat.units.size<=P07_MAX_UNITS_PER_CALL){current.units+=beat.units.size;current.opportunities.push(...beat.opportunities);}else batches.push({units:beat.units.size,opportunities:[...beat.opportunities]});}
+    if(batches.length<=1)return [group];
+    return batches.map((batch,index)=>({...group,chapterId:`${group.chapterId}:part-${String(index+1).padStart(2,"0")}`,opportunities:batch.opportunities}));
+  });
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
@@ -52,7 +66,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
       const ids=row.sourceSpan?.wordIds||row.wordIds||[],words=ids.map(id=>wordAlignment.words.find(word=>word.wordId===id)).filter(Boolean);
       return {...row,wordStartMs:Math.min(...words.map(word=>word.startMs)),wordEndMs:Math.max(...words.map(word=>word.endMs))};
     });
-    const groups=chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment});
+    const groups=batchAllocationGroups(chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment}));
     const parts=[];
     for(const group of groups){
       const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),part=await allocateBaseAndSignature({episodeId,inventory,opportunities:inputOps,wordAlignment,opusClient:baseClient,opusBudget,treatmentRanking});
@@ -126,7 +140,8 @@ export async function produceP07(context){
   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
     const beatIds=[...new Set((payload?.beats||payload?.overlays||[]).map(row=>row.beatId).filter(Boolean))].sort(),overlayOptionIds=(payload?.overlays||[]).map(row=>row.optionId).sort();
     const selectedLineage=scope==="P07_OVERLAY"?overlayOptions.filter(option=>overlayOptionIds.includes(option.optionId)):[];
-    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 chapter substep. Return strict JSON verdict PASS or FAIL, bounded findings, and exact beatIds and overlayOptionIds reviewed. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,chapterId,payload,baseAllocation,selectedLineage,expectedBeatIds:beatIds,expectedOverlayOptionIds:overlayOptionIds,requirements:requirements.filter(row=>beatIds.includes(row.beatId)),alignment,profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","beatIds","overlayOptionIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:12,items:{type:"string",maxLength:500}},beatIds:{type:"array",items:{type:"string",maxLength:120}},overlayOptionIds:{type:"array",items:{type:"string",maxLength:240}}}},requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
+    const reviewWords=alignment.words.filter(word=>(payload?.beats||payload?.overlays||[]).some(row=>word.startMs<row.wordEndMs&&word.endMs>row.wordStartMs));
+    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 chapter substep. Return strict JSON verdict PASS or FAIL, bounded findings, and exact beatIds and overlayOptionIds reviewed. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,chapterId,payload,baseAllocation,selectedLineage,expectedBeatIds:beatIds,expectedOverlayOptionIds:overlayOptionIds,requirements:requirements.filter(row=>beatIds.includes(row.beatId)),alignment:{...alignment,words:reviewWords},profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","beatIds","overlayOptionIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:12,items:{type:"string",maxLength:500}},beatIds:{type:"array",items:{type:"string",maxLength:120}},overlayOptionIds:{type:"array",items:{type:"string",maxLength:240}}}},requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
     if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error(response.reason||"P07 independent substep review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE",errorClass:response.errorClass});
     const decision=typeof response?.text==="string"?parsePModelJson(response,{root:context.root,taskName:"p07-independent-review"}).value:response,receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p07-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
     if(JSON.stringify([...(decision.beatIds||[])].sort())!==JSON.stringify(beatIds)||JSON.stringify([...(decision.overlayOptionIds||[])].sort())!==JSON.stringify(overlayOptionIds))throw Object.assign(new Error("P07 reviewer did not attest complete exact beat and overlay option coverage"),{code:"QA_BLOCK"});

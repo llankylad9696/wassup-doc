@@ -4,6 +4,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";
 import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOverlay} from "./tracking_worker.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
+import {allocationRowForSpan,allocationRowKey} from "./lib/shot_units.mjs";
 
 const PROVIDER = "claude-local";
 const MODEL = "claude-opus-5-5";
@@ -67,8 +68,8 @@ function allocationBeatMap(baseAllocation) {
   if (!validReceipt(baseAllocation.opusDecisionReceipt)) throw new TypeError("baseAllocation requires its current Opus decision receipt");
   const beats = new Map();
   for (const beat of baseAllocation.beats) {
-    if (!exactKeys(beat, ["beatId", "wordStartMs", "wordEndMs", "candidateId", "treatmentId", "opportunityIds", "rationale", "fallbackChain", "parameterOptions", "opusDecisionReceipt"]) || !text(beat.beatId) || !text(beat.candidateId) || !text(beat.treatmentId) || !Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs || !Array.isArray(beat.opportunityIds) || !beat.opportunityIds.length || beat.opportunityIds.some(id => !text(id)) || !text(beat.rationale) || !Array.isArray(beat.fallbackChain) || !Array.isArray(beat.parameterOptions) || !validReceipt(beat.opusDecisionReceipt) || beats.has(beat.beatId)) throw new TypeError("baseAllocation has a malformed or duplicate beat/candidate identity");
-    beats.set(beat.beatId, beat);
+    if (!exactKeys(beat, ["beatId", "wordStartMs", "wordEndMs", "candidateId", "treatmentId", "opportunityIds", "rationale", "fallbackChain", "parameterOptions", "opusDecisionReceipt"]) || !text(beat.beatId) || !text(beat.candidateId) || !text(beat.treatmentId) || !Number.isInteger(beat.wordStartMs) || !Number.isInteger(beat.wordEndMs) || beat.wordStartMs < 0 || beat.wordEndMs <= beat.wordStartMs || !Array.isArray(beat.opportunityIds) || !beat.opportunityIds.length || beat.opportunityIds.some(id => !text(id)) || !text(beat.rationale) || !Array.isArray(beat.fallbackChain) || !Array.isArray(beat.parameterOptions) || !validReceipt(beat.opusDecisionReceipt) || beats.has(allocationRowKey(beat))) throw new TypeError("baseAllocation has a malformed or duplicate beat/candidate identity");
+    beats.set(allocationRowKey(beat), beat);
   }
   return beats;
 }
@@ -104,7 +105,8 @@ function prepareOptionContext({baseAllocation, options, wordAlignment}) {
     const normalizedKind = option.kind.toLowerCase();
     if ((normalizedKind === "tracked-annotation" || /(^|[-_])tags?($|[-_])/.test(normalizedKind)) && !option.requiresTracking) throw new TypeError(`${label} tags require render-space tracking`);
     if (option.entityId !== undefined && !text(option.entityId)) throw new TypeError(`${label}.entityId must be a non-empty string when present`);
-    const beat = beats.get(option.beatId);
+    const optionStart = words.get(option.startWordId), optionEnd = words.get(option.endWordId);
+    const beat = allocationRowForSpan([...beats.values()], option.beatId, optionStart?.startMs, optionEnd?.endMs);
     if (!beat) throw new TypeError(`${label} refers to a beat outside the fixed base allocation`);
     if (option.selectedCandidateId !== beat.candidateId && option.sourceRef === undefined) throw new TypeError(`${label} candidate does not match the fixed base allocation`);
     const startWord = words.get(option.startWordId), endWord = words.get(option.endWordId);
