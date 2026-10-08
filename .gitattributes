@@ -24,3 +24,4 @@
 # Registered map fixture hashes bind exact bytes; keep their JSON assets stable on Windows.
 /build/fixtures/maps/cape-town/style.json text eol=lf
 /build/fixtures/maps/cape-town/sprites/sprite.json text eol=lf
+/build/config/titanic_works_audio_policy.json -text

@@ -17,6 +17,7 @@ import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {validateGeminiPAudioAuditionEvidence} from "./lib/gemini_p_audio_audition.mjs";
 import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./lib/gemini_p_audio_qualification.mjs";
+import {SILENCE_WILDCARD,approvedSilenceRows,bedDensityLimit,classifyAudioSource,loadAudioSourceClassRegistry,silenceReasonApproved,validateAudioPolicySemantics,validateAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 
 const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
@@ -83,9 +84,12 @@ function checkMap(check) {
 }
 
 /** Build discovery options only from normalized candidates with passing current checks. */
-export function discoverAudioOptions({requirements = [], candidates = [], checks = [], checkedPairs = null} = {}) {
+export function discoverAudioOptions({requirements = [], candidates = [], checks = [], checkedPairs = null, audioPolicy = null, sourceClassRegistry = null} = {}) {
   if (!Array.isArray(requirements) || !Array.isArray(candidates) || !Array.isArray(checks))
     throw new TypeError("requirements, candidates, and checks must be arrays");
+  if (!isObject(audioPolicy) || !Array.isArray(audioPolicy.sourceClasses)) throw new TypeError("discoverAudioOptions requires the approved audio policy document");
+  const registry=sourceClassRegistry??loadAudioSourceClassRegistry().registry;
+  if(sourceClassRegistry){const checked=validateAudioSourceClassRegistry(sourceClassRegistry);if(!checked.ok)throw new TypeError(`audio source class registry is invalid: ${checked.errors.join("; ")}`);}
   const requirementIds = new Set(requirements.map(row => row?.requirementId || row?.opportunityId || row?.id).filter(Boolean));
   const checkByCandidate = new Map();
   for (const result of checks) {
@@ -102,7 +106,7 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
     const kind = candidate?.mediaType === "music" ? "music" : candidate?.mediaType === "sfx" ? "sfx" : null;
     const typed = checkMap(result);
     const failed = PASSING_CHECKS.filter(type => typed.get(type)?.status !== "PASS");
-    let reason = null;
+    let reason = null,sourceClass = null;
     if (validateCandidateV2(candidate).length) reason = "CANDIDATE_INVALID";
     else if (!kind) reason = "AUDIO_KIND_UNSUPPORTED";
     else if (!result) reason = "CHECKS_MISSING_OR_INVALID";
@@ -111,7 +115,7 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
     else if (failed.includes("rights") && (typed.get("rights")?.status === "UNKNOWN" || candidate.rights?.status === "UNKNOWN" || candidate.fieldStates?.rights === "UNKNOWN")) reason = "RIGHTS_UNKNOWN";
     else if (failed.length) reason = failed.map(type => `${type.toUpperCase()}_${typed.get(type)?.status || "MISSING"}`).join("+");
     else if (result.decision !== "ELIGIBLE_FOR_EDITORIAL_REVIEW") reason = "CANDIDATE_CHECK_REJECTED";
-    else if (["ai33", "suno", "ai33-suno"].includes(String(candidate.providerId).toLowerCase())) reason = "AUDIO_ROUTE_UNQUALIFIED";
+    else if (!(sourceClass = classifyAudioSource({registry, audioPolicy, providerId: String(candidate.providerId), kind, license: candidate.rights?.license})).ok) reason = sourceClass.code;
     else if (candidate.fieldStates.rights !== "VALUE" || candidate.rights.status !== "KNOWN" || candidate.fieldStates.contentHash !== "VALUE" || !candidate.contentHash || !HASH.test(candidate.contentHash)) reason = "RIGHTS_OR_SOURCE_IDENTITY_UNKNOWN";
     else if (Number(candidate.incrementalCostUsd ?? candidate.costUsd ?? candidate.rights.incrementalCostUsd ?? 0) !== 0) reason = "NONZERO_AUDIO_COST";
     else if (typed.get("rights")?.evidenceRef?.sha256 !== sha(candidate.rights)) reason = "RIGHTS_CANDIDATE_MISMATCH";
@@ -133,6 +137,7 @@ export function discoverAudioOptions({requirements = [], candidates = [], checks
       requirementId: result.requirementId,
       sourceHash: candidate.contentHash.toLowerCase(),
       rightsReceipt:rightsReceiptHash,
+      sourceClassId: sourceClass.sourceClassId,
       provenance: {
         providerId: candidate.providerId,
         providerRecordId: candidate.providerItemId,
@@ -160,6 +165,7 @@ function readFrozenAudioPolicy(context){
   if(digest!==ref.sha256)throw Object.assign(new Error("current audio policy bytes differ from the P00-frozen hash"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
   let document;try{document=JSON.parse(bytes.toString("utf8"));}catch{throw Object.assign(new Error("P00-frozen audio policy is malformed JSON"),{code:"POLICY_BLOCK",errorClass:"policy-rights"});}
   const errors=validateJsonSchema(document,AUDIO_POLICY_SCHEMA);if(errors.length)throw Object.assign(new Error(`P00-frozen audio policy is invalid: ${errors.join("; ")}`),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
+  const semantic=validateAudioPolicySemantics({audioPolicy:document,registry:loadAudioSourceClassRegistry().registry});if(!semantic.ok)throw Object.assign(new Error(`P00-frozen audio policy is invalid: ${semantic.errors.join("; ")}`),{code:"POLICY_BLOCK",errorClass:"policy-rights"});
   return {document,sha256:digest};
 }
 
@@ -168,6 +174,7 @@ export function derivePAudioCueInputs({allocation,alignment,optionSet,selection,
   const hash=`sha256:${audioPolicy?.sha256||""}`;
   if(!HASH.test(audioPolicy?.sha256||"")||optionSet?.audioPolicyHash!==hash||selection?.audioPolicyHash!==hash)throw Object.assign(new Error("P09 option set or selection does not bind the current P00 audio policy"),{code:"POLICY_BLOCK"});
   const policyErrors=validateJsonSchema(audioPolicy.document,AUDIO_POLICY_SCHEMA);if(policyErrors.length)throw Object.assign(new Error(`P09 audio policy is invalid: ${policyErrors.join("; ")}`),{code:"POLICY_BLOCK"});
+  const registry=loadAudioSourceClassRegistry().registry,semantic=validateAudioPolicySemantics({audioPolicy:audioPolicy.document,registry});if(!semantic.ok)throw Object.assign(new Error(`P09 audio policy is invalid: ${semantic.errors.join("; ")}`),{code:"POLICY_BLOCK"});
   if(!Array.isArray(optionSet.requirements)||!Array.isArray(optionSet.options)||!Array.isArray(selection.selections))throw new TypeError("P09 audio requirements, options and selections are required");
   const requirements=optionSet.requirements, keys=row=>`${row.kind}\0${row.requirementId}`;
   const required=new Set();for(const row of requirements){if(!["music","sfx"].includes(row.kind)||!row.requirementId||!row.beatId||required.has(keys(row)))throw new TypeError("P09 requirements contain a foreign or duplicate kind/requirement");required.add(keys(row));}
@@ -176,11 +183,11 @@ export function derivePAudioCueInputs({allocation,alignment,optionSet,selection,
   if(selections.size!==required.size)throw new TypeError("P09 selection does not cover every declared requirement");
   const audioOptions=[],silencePolicies=[];
   for(const requirement of requirements){const k=keys(requirement),pick=selections.get(k),matches=(rows.get(k)||[]).filter(option=>option.candidateId===pick.candidateId);
-    if(pick.candidateId!==null){if(matches.length!==1||pick.silenceReason!==null)throw new TypeError("P09 selected option is missing, duplicated, or misbound");audioOptions.push(matches[0]);}
-    else {if(pick.silenceReason==null)throw new TypeError("P09 silence selection requires its approved reason");const approved=(audioPolicy.document.allowedSilenceReasons[requirement.kind]||[]).filter(row=>row.kind===requirement.kind&&row.requirementId===requirement.requirementId&&row.reason===pick.silenceReason);if(approved.length!==1)throw Object.assign(new Error("P09 silence reason is not exactly approved for this requirement"),{code:"POLICY_BLOCK"});silencePolicies.push({...approved[0]});}
+    if(pick.candidateId!==null){if(matches.length!==1||pick.silenceReason!==null)throw new TypeError("P09 selected option is missing, duplicated, or misbound");const cls=classifyAudioSource({registry,audioPolicy:audioPolicy.document,providerId:String(matches[0].provenance?.providerId||""),kind:requirement.kind,license:matches[0].provenance?.license});if(!cls.ok||cls.sourceClassId!==matches[0].sourceClassId)throw Object.assign(new Error(`P09 selected option ${matches[0].optionId} is outside the approved audio source classes (${cls.code||"source class mismatch"})`),{code:"POLICY_BLOCK"});audioOptions.push(matches[0]);}
+    else {if(pick.silenceReason==null)throw new TypeError("P09 silence selection requires its approved reason");const approved=silenceReasonApproved({audioPolicy:audioPolicy.document,kind:requirement.kind,requirementId:requirement.requirementId,reason:pick.silenceReason});if(!approved)throw Object.assign(new Error("P09 silence reason is not exactly approved for this requirement"),{code:"POLICY_BLOCK"});silencePolicies.push({...approved});}
   }
   const selectedMusic=requirements.filter(row=>row.kind==="music"&&selections.get(keys(row)).candidateId!==null),byChapter=new Map();for(const row of selectedMusic){if(!row.chapterId)throw new TypeError("selected chapter bed requirement lacks chapterId");byChapter.set(row.chapterId,(byChapter.get(row.chapterId)||0)+1);}
-  for(const [chapterId,count] of byChapter){const limit=audioPolicy.document.bedDensityByChapter[chapterId];if(!Number.isInteger(limit)||count>limit)throw Object.assign(new Error(`P09 selected music bed density exceeds approved chapter limit for ${chapterId}`),{code:"POLICY_BLOCK"});}
+  for(const [chapterId,count] of byChapter){const limit=bedDensityLimit({audioPolicy:audioPolicy.document,chapterId});if(!Number.isInteger(limit)||count>limit)throw Object.assign(new Error(`P09 selected music bed density exceeds approved chapter limit for ${chapterId}`),{code:"POLICY_BLOCK"});}
   const selectedSfx=requirements.filter(row=>row.kind==="sfx"&&selections.get(keys(row)).candidateId!==null),duration=Number(alignment?.audio?.durationMs||Math.max(0,...(alignment?.words||[]).map(row=>row.endMs))),limit=Math.floor(audioPolicy.document.sfxDensityLimitPerMinute*duration/60000);if(selectedSfx.length>limit)throw Object.assign(new Error("P09 selected SFX density exceeds the approved per-minute limit"),{code:"POLICY_BLOCK"});
   return {allocation,audioOptions,wordAlignment:alignment,silencePolicies,requirements};
 }
@@ -261,7 +268,7 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
   const auditionByCandidate=new Map(auditions.map(row=>[row.candidateId,row]));
   for(const option of options)if(!auditionByCandidate.has(option.candidateId)||auditionByCandidate.get(option.candidateId).decision!=="PASS")throw Object.assign(new Error(`audio option ${option.optionId} is not backed by a current passing audition`),{code:"QA_BLOCK"});
   const available = planned.map(item => {const beat=item.beat||allocation.beats.find(row=>row.beatId===(item.beatId||item.requirementId)||(row.opportunityIds||[]).includes(item.requirementId));if(!beat)throw new TypeError(`audio requirement ${item.requirementId} has no allocation beat`);return {...item,beat,options:options.filter(option=>option.kind===item.kind&&(option.requirementId===item.requirementId||option.requirementId===beat.beatId||beat.opportunityIds?.includes(option.requirementId)))};});
-  const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\"}]}. Do not invent IDs. Use null only when the supplied approved silence reasons permit it.";
+  const systemText = "Select at most one supplied audio option for each kind and requirement. Return strict JSON only: {\"selections\":[{\"kind\",\"requirementId\",\"optionId\",\"silenceReason\"}]}. Do not invent IDs. Use optionId null only when the supplied approved silence reasons permit it, and then set silenceReason to one of the approved reasons for that requirement.";
   const userText=JSON.stringify({allocation,options,auditions:auditions.map(row=>({candidateId:row.candidateId,audioHash:row.audioHash,windowHash:row.windowHash,window:row.window,summary:row.observation.summary,scorecard:row.observation.scorecard,decision:row.decision})),available:available.map(row=>({kind:row.kind,requirementId:row.requirementId,options:row.options.map(option=>option.optionId)})),approvedSilenceReasons});
   const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);const request={task:"p09-audio-selection",...(!managedEditorial?{provider:"claude-local",model:"claude-opus-5-5"}:{}),systemText,userText,jsonMode:true,requestedOutputTokens:2000,reasoningEffort:"high"};
@@ -278,8 +285,10 @@ export async function selectPAudioOptions({allocation, options, opusClient, appr
     if (picks.length !== 1) throw new TypeError(`audio selection has missing or duplicate ${row.kind} decision for ${row.requirementId}`);
     const pick = picks[0];
     if (pick.optionId == null) {
-      const silence = approvedSilenceReasons.find(item => item?.kind === row.kind && item?.requirementId === row.requirementId && typeof item.reason === "string" && item.reason.trim());
-      if (!silence) throw new TypeError(`no-option ${row.kind} silence lacks an approved policy reason for ${row.requirementId}`);
+      const approved = approvedSilenceReasons.filter(item => item?.kind === row.kind && item?.requirementId === row.requirementId && typeof item.reason === "string" && item.reason.trim());
+      if (!approved.length) throw new TypeError(`no-option ${row.kind} silence lacks an approved policy reason for ${row.requirementId}`);
+      const silence = typeof pick.silenceReason === "string" ? approved.find(item => item.reason === pick.silenceReason) : approved.length === 1 ? approved[0] : null;
+      if (!silence) throw new TypeError(`audio selection must name one approved silence reason for ${row.requirementId}`);
       selections.push({kind: row.kind, requirementId: row.requirementId, candidateId: null, silenceReason: silence.reason});
     } else {
       const selected = row.options.find(option => option.optionId === pick.optionId);
@@ -389,7 +398,7 @@ export async function produceP09(context){
   if(typeof pairResolver!=="function")try{const api=await import("./lib/p_candidate_evidence.mjs");pairResolver=api.resolvePCheckedCandidate;pairValidator=api.validatePCheckedPair;}catch(error){throw Object.assign(new Error("P09 requires W365B's checked-pair resolver before audio selection"),{code:"MISSING_FIELD",cause:error});}
   if(typeof pairResolver!=="function")throw Object.assign(new Error("P09 checked-pair resolver is not callable"),{code:"MISSING_FIELD"});
   const audioPolicy=readFrozenAudioPolicy(context);
-  const silencePolicies=[...(audioPolicy.allowedSilenceReasons?.music||[]).map(row=>({...row,kind:"music"})),...(audioPolicy.allowedSilenceReasons?.sfx||[]).map(row=>({...row,kind:"sfx"}))];
+  const exactSilence=[...audioPolicy.document.allowedSilenceReasons.music,...audioPolicy.document.allowedSilenceReasons.sfx].filter(row=>row.requirementId!==SILENCE_WILDCARD);
   const requirementMap=new Map(), checkedPairs=[],pairAsset=new Map(),auditions=[];
   const materialByCandidate=new Map(materialization.assets.map(row=>[row.candidateId,row]));
   for(const candidate of candidates.filter(row=>["music","sfx"].includes(row.mediaType))){
@@ -403,10 +412,10 @@ export async function produceP09(context){
       const checkedCandidate=resolved.candidate||pair.candidate||candidate,checkedCheck=resolved.check||pair.check||check,asset=resolved.materialization?.asset||resolved.materialization||boundAsset;
       if(asset.candidateId!==candidate.candidateId||asset.sourceHash!==checkedCandidate.contentHash||asset.rightsReceiptHash!==boundAsset.rightsReceiptHash)throw Object.assign(new Error(`P09 checked pair does not retain P06's reviewed source/rights receipt for ${candidate.candidateId}`),{code:"RIGHTS_BLOCK"});
       checkedPairs.push({candidate:checkedCandidate,check:checkedCheck,checkContext,requirement,materialization:asset,verified:true});pairAsset.set(`${candidate.candidateId}\0${check.requirementId}`,asset);
-      const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId});
+      const beat=allocation.beats.find(row=>row.beatId===check.requirementId||(row.opportunityIds||[]).includes(check.requirementId));if(!beat)continue;const kind=candidate.mediaType==="music"?"music":"sfx",id=`${kind}\0${check.requirementId}`;requirementMap.set(id,{kind,requirementId:check.requirementId,beatId:beat.beatId,levelDb:kind==="music"?audioPolicy.document.bedGainDb:audioPolicy.document.sfxGainDb});
     }
   }
-  for(const silence of silencePolicies){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
+  for(const silence of exactSilence){const beat=allocation.beats.find(row=>row.beatId===silence.requirementId||(row.opportunityIds||[]).includes(silence.requirementId));if(beat){const id=`${silence.kind}\0${silence.requirementId}`;requirementMap.set(id,{kind:silence.kind,requirementId:silence.requirementId,beatId:beat.beatId});}}
   const chapters=alignment.chapters||[];
   for(const chapter of chapters){
     const beat=allocation.beats.find(row=>row.wordStartMs<chapter.endMs&&row.wordEndMs>chapter.startMs)||allocation.beats.find(row=>row.beatId===chapter.chapterId);
@@ -418,8 +427,9 @@ export async function produceP09(context){
   }
   const beatOrder=new Map(allocation.beats.map(row=>[row.beatId,row.wordStartMs]));
   const requirements=[...requirementMap.values()].sort((a,b)=>(beatOrder.get(a.beatId)||0)-(beatOrder.get(b.beatId)||0)||a.kind.localeCompare(b.kind)||a.requirementId.localeCompare(b.requirementId));
+  const silencePolicies=requirements.flatMap(row=>approvedSilenceRows({audioPolicy:audioPolicy.document,kind:row.kind,requirementId:row.requirementId}));
   const uniqueCandidates=[...new Map(checkedPairs.map(row=>[row.candidate.candidateId,row.candidate])).values()];
-  const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs});
+  const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs,audioPolicy:audioPolicy.document});
   const options=discovered.options;
   for(const candidate of uniqueCandidates.filter(row=>options.some(option=>option.candidateId===row.candidateId))){
     const asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(pair=>pair.candidate.candidateId===candidate.candidateId&&pair.requirement.opportunityId===row.opportunityId));

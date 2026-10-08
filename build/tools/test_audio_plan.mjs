@@ -26,22 +26,25 @@ const checkFor = (item, {rights = "PASS", technical = "PASS", relevance = "PASS"
   luna: {score: 1, coverage: 1, matchedTerms: ["fixture"]}, geminiObservationRef: null, geminiStatus: "UNKNOWN", opusAdjudicationReceipt: null, decision,
 });
 
+const fixtureRegistry={schemaVersion:"AudioSourceClassRegistryV1",policy:{rule:"fixture",maxIncrementalCostUsd:0},classes:[{id:"fixture-audio",displayName:"Fixture audio",kinds:["music","sfx"],providerIds:[FIXTURE_PROVIDER_ID],acquisition:"owned-library",licenses:null,cost:{costClass:"owned",incrementalCostUsd:0,budget:null},useStatus:"APPROVED_USE",blockedReason:null,useAuthority:null,evidence:"fixture"},{id:"suno-ai33-ambience",displayName:"Fixture Suno",kinds:["music"],providerIds:["ai33"],acquisition:"generated",licenses:null,cost:{costClass:"prepaid-credits",incrementalCostUsd:0,budget:{unit:"ai33-credits",maxPerEpisode:1}},useStatus:"BLOCKED",blockedReason:"fixture blocked",useAuthority:null,evidence:"fixture"}]};
+const policyArgs={audioPolicy:{sourceClasses:["fixture-audio","suno-ai33-ambience"]},sourceClassRegistry:fixtureRegistry};
+
 const music = candidate("music-option", "music"), sfx = candidate("sfx-option", "sfx");
 const pending = candidate("pending-option", "music"), unknownRights = candidate("unknown-rights", "music", {rights: {status: "UNKNOWN", license: null, statement: null, evidenceUri: null}, fieldStates: { ...candidate("throwaway", "music").fieldStates, rights: "UNKNOWN"}});
 const rejected = candidate("rejected-option", "sfx"), unqualified = candidate("unqualified-option", "music", {providerId: "ai33"});
 const candidates = [music, sfx, pending, unknownRights, rejected, unqualified];
 const checks = [checkFor(music), checkFor(sfx), checkFor(pending, {technical: "UNKNOWN"}), checkFor(unknownRights, {rights: "UNKNOWN"}), checkFor(rejected, {relevance: "REJECT", decision: "REJECT"}), checkFor(unqualified)];
 for (const check of checks) assert.deepEqual(validateCandidateCheck(check), []);
-const discovery = discoverAudioOptions({requirements: [requirement, {requirementId: "beat-b", kind: "sfx"}], candidates, checks});
+const discovery = discoverAudioOptions({requirements: [requirement, {requirementId: "beat-b", kind: "sfx"}], candidates, checks, ...policyArgs});
 assert.equal(discovery.options.length, 2);
 assert(discovery.options.some(row => row.kind === "music" && row.sourceHash === music.contentHash && /^[a-f0-9]{64}$/.test(row.rightsReceipt)));
 assert(discovery.options.some(row => row.kind === "sfx" && row.sourceHash === sfx.contentHash && /^[a-f0-9]{64}$/.test(row.rightsReceipt)));
 assert.deepEqual(discovery.exclusions.map(row => row.reason), ["TECHNICAL_UNKNOWN", "RELEVANCE_REJECT", "RIGHTS_UNKNOWN", "AUDIO_ROUTE_UNQUALIFIED"]);
 const rightsMismatch = checkFor(music); rightsMismatch.checks.find(row => row.type === "rights").evidenceRef.sha256 = hash("other rights");
-assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [rightsMismatch]}).exclusions[0].reason, "RIGHTS_CANDIDATE_MISMATCH");
+assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [rightsMismatch], ...policyArgs}).exclusions[0].reason, "RIGHTS_CANDIDATE_MISMATCH");
 const candidateMismatch = checkFor(music); candidateMismatch.candidateHash = hash("different candidate");
-assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [candidateMismatch]}).exclusions[0].reason, "CHECKS_STALE_CANDIDATE");
-assert.equal(discovery.options.find(row => row.candidateId === music.candidateId).rightsReceipt, discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [checkFor(music)]}).options[0].rightsReceipt, "rights receipt is deterministic");
+assert.equal(discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [candidateMismatch], ...policyArgs}).exclusions[0].reason, "CHECKS_STALE_CANDIDATE");
+assert.equal(discovery.options.find(row => row.candidateId === music.candidateId).rightsReceipt, discoverAudioOptions({requirements: [requirement], candidates: [music], checks: [checkFor(music)], ...policyArgs}).options[0].rightsReceipt, "rights receipt is deterministic");
 
 const allocation = {allocationId: "allocation-fixture", beats: [{beatId: "beat-a", wordStartMs: 100, wordEndMs: 400, opportunityIds: ["beat-a"]}, {beatId: "beat-b", wordStartMs: 500, wordEndMs: 800, opportunityIds: ["beat-b"]}]};
 const audioOptions = discovery.options;

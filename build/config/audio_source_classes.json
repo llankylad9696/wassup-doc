@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "AudioSourceClassRegistryV1",
+  "policy": {
+    "rule": "plan/ONE_SHOT_BUILD/DECISIONS.md Audio row and Adaptive sourcing (HARD RULE), user audio policy approval 2026-10-08",
+    "maxIncrementalCostUsd": 0
+  },
+  "classes": [
+    {
+      "id": "suno-ai33-ambience",
+      "displayName": "Suno instrumental ambience beds generated via AI33",
+      "kinds": ["music"],
+      "providerIds": ["ai33", "ai33-suno", "suno"],
+      "acquisition": "generated",
+      "licenses": null,
+      "cost": {"costClass": "prepaid-credits", "incrementalCostUsd": 0, "budget": {"unit": "ai33-credits", "maxPerEpisode": 60000}},
+      "useStatus": "BLOCKED",
+      "blockedReason": "every AI33 generation consumes prepaid credits; zero incremental cost needs a recorded user authority (DECISIONS.md Audio row; W441 director step)",
+      "useAuthority": null,
+      "evidence": "DECISIONS.md Audio row 2026-09-23; plan/orders/W441/AI33_DOCS_FACTS_20261008.md (credits endpoint, example credit_cost 3600)"
+    },
+    {
+      "id": "owned-sfx-kit",
+      "displayName": "Channel-owned reviewed SFX kit",
+      "kinds": ["sfx"],
+      "providerIds": ["owned-library"],
+      "acquisition": "owned-library",
+      "licenses": null,
+      "cost": {"costClass": "owned", "incrementalCostUsd": 0, "budget": null},
+      "useStatus": "APPROVED_USE",
+      "blockedReason": null,
+      "useAuthority": null,
+      "evidence": "user audio policy approval 2026-10-08; owned rights basis is lib/rights_licenses.mjs owned-library"
+    },
+    {
+      "id": "hyperframes-sfx",
+      "displayName": "HyperFrames catalog SFX",
+      "kinds": ["sfx"],
+      "providerIds": ["hyperframes"],
+      "acquisition": "catalog",
+      "licenses": null,
+      "cost": {"costClass": "free", "incrementalCostUsd": 0, "budget": null},
+      "useStatus": "BLOCKED",
+      "blockedReason": "no SFX entry is adopted in build/config/hyperframes_catalog_adopted.json and no P09 catalog adapter exists (W441 follow-up)",
+      "useAuthority": null,
+      "evidence": "user audio policy approval 2026-10-08"
+    },
+    {
+      "id": "openverse-cc0-cc-by",
+      "displayName": "Openverse audio, CC0 or CC BY only",
+      "kinds": ["sfx"],
+      "providerIds": ["openverse"],
+      "acquisition": "search",
+      "licenses": ["cc0", "cc-by"],
+      "cost": {"costClass": "free", "incrementalCostUsd": 0, "budget": null},
+      "useStatus": "APPROVED_USE",
+      "blockedReason": null,
+      "useAuthority": null,
+      "evidence": "user audio policy approval 2026-10-08; openverse is a qualified keyless provider route"
+    },
+    {
+      "id": "freesound-sfx",
+      "displayName": "Freesound, sound effects only, CC0 or CC BY only",
+      "kinds": ["sfx"],
+      "providerIds": ["freesound"],
+      "acquisition": "search",
+      "licenses": ["cc0", "cc-by"],
+      "cost": {"costClass": "free", "incrementalCostUsd": 0, "budget": null},
+      "useStatus": "APPROVED_USE",
+      "blockedReason": null,
+      "useAuthority": null,
+      "evidence": "user 2026-10-08 sha256 391999559b71aa5792eb06ff019311ae48ec70e67ce5f136abd8362550ac5e97: Freesound for SFX only, nothing else"
+    }
+  ]
+}

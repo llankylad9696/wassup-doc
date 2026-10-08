@@ -40,7 +40,7 @@
         "approvedAt": "2026-10-03",
         "contentHash": "9f17dc0fecb2ef15cb0ab4f220acfde961a58d6dace7c2a8094b4d4d844517c5"
       },
-      "profileHash": "cf210360eed019b8cf273311a456f0c58be81d0db35d7cdb837a97788b8e5b82",
+      "profileHash": "2051f531557af44b4abe369450613a714e4f8001abd8d1044ee270abd48ddf43",
       "registrySnapshotHash": "267d320f150512d6168ca77b22ca56df49984aeb1731660af964e3a29bd12956",
       "qualificationRefs": [
         "0ca7e40df0efb5098a64f24bbedef52ac758716220afb0b0fed816a55a897edc",
@@ -361,7 +361,12 @@
           "qualificationRequired": false
         }
       ],
-      "forbiddenRules": []
+      "forbiddenRules": [],
+      "audioPolicyRef": {
+        "path": "build/config/titanic_works_audio_policy.json",
+        "sha256": "4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8"
+      },
+      "audioPolicyHash": "sha256:4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8"
     }
   }
 }

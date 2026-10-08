@@ -10,6 +10,7 @@ import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_adapters.mjs";
 import {resolvePDataValues} from "./lib/p_data_values.mjs";
+import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -175,9 +176,9 @@ function generationDecision(requirement) {
   };
 }
 
-function sourceKind(requirement, candidateId, providerId) {
+function sourceKind(requirement, candidateId, providerId, mediaType) {
   if (providerId === "hyperframes") return "hyperframes";
-  if (/audio|music|sfx|freesound/i.test(providerId)) return "audio";
+  if (["audio", "music", "sfx"].includes(mediaType)) return "audio";
   const kinds = (requirement.dataRefs || []).map(row => row.kind);
   if (kinds.includes("model3d")) return "model3d";
   if (kinds.includes("coordinates")) return "map";
@@ -201,6 +202,7 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
   const dataSources = [];
   const dataSourceKeys = new Set();
   const capabilitySnapshotHash = digest(capabilitySnapshot);
+  let audioRegistry = null;
   for (const {row, candidateId, query} of candidates) {
     if (query.status !== "completed") continue;
     const requirement = reqById.get(row.requirementId);
@@ -209,8 +211,8 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
     const treatmentIds = matchedKinds.length
       ? [...new Set(matchedKinds.flatMap(kind => treatmentsFor(requirement, capabilitySnapshot, kind)))]
       : treatmentsFor(requirement, capabilitySnapshot, "media-candidate");
-    const kind = sourceKind(requirement, candidateId, row.providerId);
     const candidateRecord=fullRecords.get(`${row.providerId}\0${candidateId}`);
+    const kind = sourceKind(requirement, candidateId, row.providerId, candidateRecord?.mediaType);
     const dataSourceHash = digest({runId: row.runId, requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey, candidateId, kind,contentHash:candidateRecord?.contentHash||null,requestHash:candidateRecord?.requestHash||null,rawRecordHash:candidateRecord?.provenance?.rawRecordHash||null});
     if (matchedKinds.length) {
       const sourceKey = `${row.requirementId}\0${dataSourceHash}`;
@@ -225,7 +227,7 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
     for (const treatmentId of treatmentIds) {
       const optionId = `motion-v1-${digest({runId: row.runId, requirementId: row.requirementId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey, candidateId, treatmentId}).slice(0, 32)}`;
       const audioOption = kind === "audio"
-        ? {kind: row.providerId.toLowerCase().includes("sfx") ? "sfx" : "music", candidateId, sourceHash: dataSourceHash}
+        ? {kind: audioKindForCandidate({registry: (audioRegistry ??= loadAudioSourceClassRegistry().registry), providerId: row.providerId, mediaType: candidateRecord?.mediaType}), candidateId, sourceHash: dataSourceHash}
         : {kind: "none", candidateId: null, sourceHash: null};
       optionsByRequirement.get(row.requirementId).push({
         optionId, providerId: row.providerId, queryVariantId: row.queryVariantId, pageKey: row.pageKey,

@@ -32,25 +32,26 @@ const requirements = [
 const queryLedger = [];
 const candidateLedger = [];
 const candidateRecords=[];
-function fullCandidate(providerId,candidateId,contentHash=hash(`${providerId}:${candidateId}:payload`)){
-  const h=hash(`${providerId}:${candidateId}`);const row={schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType:"image",sourceUrl:`https://media.example.test/${candidateId}`,directUrl:`https://media.example.test/${candidateId}.jpg`,thumbnailUrl:null,
-    rights:{status:"KNOWN",license:"cc-by",statement:"fixture rights",evidenceUri:"https://media.example.test/rights"},technical:{mimeType:"image/jpeg",codec:null,bytes:100,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},
+function fullCandidate(providerId,candidateId,contentHash=hash(`${providerId}:${candidateId}:payload`),mediaType="image"){
+  const h=hash(`${providerId}:${candidateId}`),audio=mediaType==="audio";const row={schemaVersion:"2.0.0",candidateId,providerId,providerItemId:candidateId,mediaType,sourceUrl:`https://media.example.test/${candidateId}`,directUrl:`https://media.example.test/${candidateId}.${audio?"mp3":"jpg"}`,thumbnailUrl:null,
+    rights:{status:"KNOWN",license:"cc-by",statement:"fixture rights",evidenceUri:"https://media.example.test/rights"},technical:audio?{mimeType:"audio/mpeg",codec:"mp3",bytes:100,width:null,height:null,durationMs:4000,frameRate:null,colorSpace:null,audioChannels:2}:{mimeType:"image/jpeg",codec:null,bytes:100,width:100,height:100,durationMs:null,frameRate:null,colorSpace:null,audioChannels:null},
     relevance:{queryTerms:["dam"],matchedTerms:["dam"],coverage:1,score:90,warning:false},contentHash,requestHash:h,
-    fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:"NOT_APPLICABLE",bytes:"VALUE",width:"VALUE",height:"VALUE",durationMs:"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:"NOT_APPLICABLE",contentHash:"VALUE"},
+    fieldStates:{mediaType:"VALUE",sourceUrl:"VALUE",directUrl:"VALUE",thumbnailUrl:"ABSENT",rights:"VALUE",mimeType:"VALUE",codec:audio?"VALUE":"NOT_APPLICABLE",bytes:"VALUE",width:audio?"NOT_APPLICABLE":"VALUE",height:audio?"NOT_APPLICABLE":"VALUE",durationMs:audio?"VALUE":"NOT_APPLICABLE",frameRate:"NOT_APPLICABLE",colorSpace:"NOT_APPLICABLE",audioChannels:audio?"VALUE":"NOT_APPLICABLE",contentHash:"VALUE"},
     provenance:{contractHash:hash("contract"),requestHash:h,rawRecordHash:h,queryVariantId:`${providerId}-variant`,retrievedAt:"2026-10-03T00:00:00.000Z"}};
   row.transferRecipe={providerId:row.providerId,providerItemId:row.providerItemId,recordUri:row.sourceUrl,adapterHash:hash("fixture-transfer-adapter-v1"),contractHash:row.provenance.contractHash,sourceKind:row.mediaType,renditionPolicy:"provider-default",providerMetadata:{}};
   assert.deepEqual(validateCandidateV2(row),[]); return row;
 }
-function page(requirementId, providerId, candidateId, status = "completed", errors = []) {
+function page(requirementId, providerId, candidateId, status = "completed", errors = [], mediaType = "image") {
   const queryVariantId = `${requirementId}-${providerId}-query`;
   const pageKey = `page-v1-${hash(`${requirementId}:${providerId}`)}`;
   const row = {runId, requirementId, providerId, queryVariantId, pageKey, cursor: null, rawResponseHash: hash(`${providerId}:response`), status, attempt: 1, nextCursor: null, candidateIds: candidateId ? [candidateId] : [], errors};
   queryLedger.push(row);
-  if (candidateId) {candidateLedger.push({...row});candidateRecords.push(fullCandidate(providerId,candidateId));}
+  if (candidateId) {candidateLedger.push({...row});candidateRecords.push(fullCandidate(providerId,candidateId,hash(`${providerId}:${candidateId}:payload`),mediaType));}
 }
 page("hoover-map", "protomaps", "hoover-map-candidate");
 page("hoover-3d", "model3d-catalog", "hoover-model-candidate");
-page("hoover-audio", "archive-audio", "hoover-audio-candidate");
+page("hoover-audio", "freesound", "hoover-audio-candidate", "completed", [], "audio");
+page("hoover-audio", "archive-audio", "hoover-archive-image-candidate");
 page("hoover-evidence", "nara", "hoover-document-candidate");
 page("hoover-action", "nara", "hoover-action-candidate");
 page("hoover-residual", "openverse", "hoover-context-candidate");
@@ -62,7 +63,8 @@ const byRequirement = new Map(result.motionOptionLedgers.map(row => [row.require
 assert.equal(byRequirement.get("hoover-map").options[0].providerId, "protomaps", "map requirement routes through the map provider frontier");
 assert.equal(byRequirement.get("hoover-map").options[0].treatmentId, "map-route");
 assert.equal(byRequirement.get("hoover-3d").options[0].treatmentId, "object-3d", "3D discovery retains treatment capability identity");
-assert.equal(byRequirement.get("hoover-audio").options[0].audioOption.kind, "music", "audio discovery emits a typed audio option");
+assert.equal(byRequirement.get("hoover-audio").options.find(row => row.candidateId === "hoover-audio-candidate").audioOption.kind, "sfx", "Freesound audio is typed sfx from the source-class registry");
+assert.equal(byRequirement.get("hoover-audio").options.find(row => row.candidateId === "hoover-archive-image-candidate").audioOption.kind, "none", "a provider id containing audio no longer types an image as audio");
 assert.equal(byRequirement.get("hoover-evidence").options[0].generationEligibility.eligible, false, "evidence requirements cannot be generated");
 assert.equal(byRequirement.get("hoover-action").options[0].generationEligibility.eligible, false, "action requirements cannot be generated");
 assert.equal(byRequirement.get("hoover-residual").options[0].generationEligibility.eligible, true, "policy-eligible narrative residuals are marked for later generation");

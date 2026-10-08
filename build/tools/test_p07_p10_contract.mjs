@@ -9,10 +9,10 @@ import {buildOverlayOptions} from "./p07_allocate.mjs";
 const fixtureEpisode=assertFixtureEpisode(`EP${900+(process.pid%100)}`);
 void fixtureEpisode;
 
-const policy={schemaVersion:"PAudioPolicyV1",policyId:"fixture-audio-policy",locale:"en-GB",sourceClasses:["owned","licensed"],allowedSilenceReasons:{music:[{kind:"music",requirementId:"chapter:one",reason:"approved quiet chapter"}],sfx:[]},bedDensityByChapter:{one:1},sfxDensityLimitPerMinute:2,narrationGainDb:0,bedGainDb:-20,sfxGainDb:-14,duckingDb:-12,maxIncrementalCostUsd:0,userAuthorityHash:"a".repeat(64)};
+const policy={schemaVersion:"PAudioPolicyV1",policyId:"fixture-audio-policy",locale:"en-GB",sourceClasses:["owned-sfx-kit"],allowedSilenceReasons:{music:[{kind:"music",requirementId:"chapter:one",reason:"approved quiet chapter"}],sfx:[]},bedDensityByChapter:{one:1},sfxDensityLimitPerMinute:2,narrationGainDb:0,bedGainDb:-20,sfxGainDb:-14,duckingDb:-12,maxIncrementalCostUsd:0,userAuthorityHash:"a".repeat(64)};
 const policyHash=crypto.createHash("sha256").update(JSON.stringify(policy)).digest("hex");
 const requirements=[{kind:"music",requirementId:"chapter:one",beatId:"beat-one"},{kind:"sfx",requirementId:"event-one",beatId:"beat-one"}];
-const option={optionId:"sfx-option",kind:"sfx",requirementId:"event-one",candidateId:"candidate-one",sourceHash:"b".repeat(64),rightsReceipt:"c".repeat(64)};
+const option={optionId:"sfx-option",kind:"sfx",requirementId:"event-one",candidateId:"candidate-one",sourceHash:"b".repeat(64),rightsReceipt:"c".repeat(64),sourceClassId:"owned-sfx-kit",provenance:{providerId:"owned-library",providerRecordId:"owned-record-one",sourcePageUrl:"https://fixture.invalid/owned",license:"owned",rightsUri:"https://fixture.invalid/rights",credit:"Fixture owned kit",queryVariantId:"owned-query"}};
 
 test("P07 consumes exact P06 overlay lineage",()=>{
   const source=fs.readFileSync("build/tools/p07_allocate.mjs","utf8");

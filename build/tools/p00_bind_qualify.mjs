@@ -4,6 +4,10 @@ import {pathToFileURL} from "node:url";
 import {runPStage} from "./lib/p_stage_runtime.mjs";
 import {adaptS01S08RetainedBoundary,adaptP00Readiness} from "./lib/p_retained_adapters.mjs";
 import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
+import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+import {loadAudioSourceClassRegistry,validateAudioPolicySemantics} from "./lib/audio_source_classes.mjs";
+
+const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(new URL("../schemas/PAudioPolicyV1.schema.json",import.meta.url),"utf8"));
 
 function bindApprovedAudioPolicy({root,profile,policy}){
   const hasRef=Object.hasOwn(profile||{},"audioPolicyRef");
@@ -14,6 +18,7 @@ function bindApprovedAudioPolicy({root,profile,policy}){
   const bytes=fs.readFileSync(real),actual=sha256Hex(bytes).slice("sha256:".length);if(actual!==ref.sha256)throw Object.assign(new Error("P00 approved audio policy bytes do not match audioPolicyRef"),{code:"STALE_CHECKPOINT"});
   let value;try{value=JSON.parse(bytes.toString("utf8"));}catch{throw Object.assign(new Error("P00 approved audio policy JSON is malformed"),{code:"SCHEMA_MISMATCH"});}
   if(!value||typeof value!=="object"||Array.isArray(value)||value.schemaVersion!=="PAudioPolicyV1")throw Object.assign(new Error("P00 approved audio policy must be PAudioPolicyV1"),{code:"SCHEMA_MISMATCH"});
+  const schemaErrors=validateJsonSchema(value,AUDIO_POLICY_SCHEMA),semantic=validateAudioPolicySemantics({audioPolicy:value,registry:loadAudioSourceClassRegistry().registry});if(schemaErrors.length||!semantic.ok)throw Object.assign(new Error(`P00 approved audio policy is invalid: ${[...schemaErrors,...semantic.errors].join("; ")}`),{code:"SCHEMA_MISMATCH"});
   if(policy?.audioPolicyRef?.path!==ref.path||policy?.audioPolicyRef?.sha256!==ref.sha256||policy?.audioPolicyHash!==`sha256:${actual}`)throw Object.assign(new Error("P00 frozen policy does not match the approved profile audio policy reference"),{code:"STALE_CHECKPOINT"});
 }
 

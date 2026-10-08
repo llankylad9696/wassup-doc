@@ -581,6 +581,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/treatment_qa_profiles.json",
   "build/config/vo_master_policy.json",
   "build/config/audio_event_policy.json",
+  "build/config/audio_source_classes.json",
+  "build/config/titanic_works_audio_policy.json",
   "build/config/free_first_routing.json",
   "build/config/retention_policy.json",
   "build/config/section_sound_policy.json",
