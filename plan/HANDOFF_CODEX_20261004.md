@@ -1664,3 +1664,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      packages W418(P1)..W425(P8), freeze cross-package interfaces both sides,
      Draft disposition for W420 (apply the P3 patch into .worktrees/W420 before
      lane_build W420). Then re-dispatch lane_build W418..W423. EP001 NOT READY.
+158. UPDATE (2026-10-08, Claude director): Second dispatch W418-W423:
+     W420 (P04-P06) MERGED 070939a; W423 (Codex bounded-response admission)
+     MERGED 4a4d9f7. W419 ready but misparsed (bold ready line) -> lane_build
+     fixed (4e9ec40: tolerant parse + LANE_BUILD_VERIFY_ONLY=1); director
+     verification running. W421 implemented; Luna flagged two follow-ups
+     (P08 widened-pick independent review route needs routing config, W423-owned
+     file; P09 blocks until user approves audio policy) -> accepted for
+     verification (plan/orders/W421/W421.director-note.md), verify-only running.
+     W418/W422 scope blockers fixed by director amendments (6e11413:
+     stage_input_fingerprint.mjs for adoptedEngineTreeHash; ChapterRenderManifestV1
+     gains expectedDurationMs) and re-dispatched on fresh worktrees.
+     FOLLOW-UP to schedule in W424 or a small order: P08 widened-pick review route
+     in build/config/llm_routing.json. EP001 NOT READY.
