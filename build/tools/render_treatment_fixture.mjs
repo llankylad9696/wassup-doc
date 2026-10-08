@@ -265,12 +265,14 @@ async function makeSyntheticImages() {
 }
 
 export function calloutFixtureSpec() {
-  return { width: 1920, height: 1080, subject: { cx: 680, cy: 500, r: 170, strokeWidth: 24, fill: '#FF3B81' }, target: { x: 498/1920, y: 318/1080, w: 364/1920, h: 364/1080 } };
+  return { width: 1920, height: 1080, subject: { cx: 680, cy: 500, r: 170, strokeWidth: 24, fill: '#FF3B81' },
+    // Source-image text sits inside every variant's zoomed camera window so a camera crop never presents it half-cut.
+    sourceDetail: { x: 950, y: 440, w: 400, h: 100 }, target: { x: 498/1920, y: 318/1080, w: 364/1920, h: 364/1080 } };
 }
 
 export function calloutFixtureSvg() {
   const s = calloutFixtureSpec();
-  return `<svg width="${s.width}" height="${s.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/><circle cx="${s.subject.cx}" cy="${s.subject.cy}" r="${s.subject.r}" fill="${s.subject.fill}" stroke="#F8F4EA" stroke-width="${s.subject.strokeWidth}"/><rect x="1110" y="420" width="590" height="120" rx="24" fill="#071A33" opacity=".92"/><text x="1150" y="495" fill="#F8F4EA" font-size="54" font-family="Arial" font-weight="700">SOURCE DETAIL</text><rect x="6" y="6" width="1908" height="1068" fill="none" stroke="#00FF00" stroke-width="12"/></svg>`;
+  return `<svg width="${s.width}" height="${s.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/><circle cx="${s.subject.cx}" cy="${s.subject.cy}" r="${s.subject.r}" fill="${s.subject.fill}" stroke="#F8F4EA" stroke-width="${s.subject.strokeWidth}"/><rect x="${s.sourceDetail.x}" y="${s.sourceDetail.y}" width="${s.sourceDetail.w}" height="${s.sourceDetail.h}" rx="22" fill="#071A33" opacity=".92"/><text x="${s.sourceDetail.x + 26}" y="${s.sourceDetail.y + 64}" fill="#F8F4EA" font-size="40" font-family="Arial" font-weight="700">SOURCE DETAIL</text><rect x="6" y="6" width="1908" height="1068" fill="none" stroke="#00FF00" stroke-width="12"/></svg>`;
 }
 
 export function choroplethFixtureCameras() {
