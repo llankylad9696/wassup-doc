@@ -3,9 +3,9 @@
   "providerId": "nara",
   "probeType": "live",
   "endpointLabel": "catalog.archives.gov",
-  "contractHash": "148027a014a6b99a5ae9df72d8f3c4f914c6f77b03388341efdbadc7af2696ed",
-  "requestHash": "4a5a8d0c62cd1af54638fb7d0f2cabf834ae17b0fe3c562d82d6ecaba801b4a5",
-  "responseHash": "a11b70fcf539e14bf60b7499888720d2843f521809b235fc5744d9a4133d004c",
+  "contractHash": "3ffe8b048921be4f81fb276fa206a553bab937e39758759752f4b10f8036c00e",
+  "requestHash": "2c1a58bd773cbcfd5208116f44f6b366719650c1ea9e586b6bb89a59296048b8",
+  "responseHash": "e1cdcf364800c1448b3d39d32cc967caf72c20762123b5be3b7b6896dda58689",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -177,5 +177,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-08T14:39:53.617Z"
+  "recordedAt": "2026-10-08T15:11:17.740Z"
 }

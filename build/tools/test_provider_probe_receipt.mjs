@@ -91,7 +91,7 @@ const emptyArchive=runFixtureProbe({providerId:"internet-archive",contract:loadP
 assert.equal(emptyArchive.verdict,"FAIL");
 assert.equal(emptyArchive.error.code,"NO_COVERAGE");
 await assert.rejects(
-  () => searchProvider("internet-archive", "ordinary production query", {env: {}}),
+  () => searchProvider("loc", "ordinary production query", {env: {}}),
   error => error.code === "CAPABILITY_UNAVAILABLE",
   "ordinary provider search must remain blocked while its route is unqualified",
 );

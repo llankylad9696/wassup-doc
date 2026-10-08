@@ -360,7 +360,7 @@
       ]
     },
     "internet-archive": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://archive.org/advancedsearch.php",
         "https://archive.org/developers/metadata-schema/",
@@ -482,7 +482,7 @@
       ]
     },
     "nara": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://www.archives.gov/research/catalog/help/api",
         "https://www.archives.gov/research/catalog/help/api-getting-started",
