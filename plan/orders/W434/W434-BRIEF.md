@@ -1,0 +1,35 @@
+# W434 brief - adaptive data sourcing (director design input; schematic not yet written)
+
+User HARD RULE 2026-10-08 (DECISIONS.md "Adaptive sourcing"): every stage sources from ALL registered sources
+relevant to the need (data kind, beat/storyboard context, era/place, channel niche), adapting per
+episode/channel; new sources register by capability, never one hard-wired source. Coordinates: Wikidata first.
+
+## Why now
+plan/tools/rehearse_ep001_real.mjs (EP001 retained data, offline) reaches P06 and stops on 5 essential map
+requirements (dataRefs coordinates + source-claim; treatments globe-corridor/map-locator/map-route): the P-era
+has no source that turns a place into coordinates. Charts/comparisons are already covered by retained evidence
+(inventory_summary evidenceFedTreatments, 513f947). model3d requirements will hit the same wall.
+
+## Existing, proven pieces to carry forward (do not rebuild)
+- build/tools/lib/geodata_adapters.mjs: resolveWikidataPlace (wbsearchentities + wbgetentities P625,
+  disambiguateWikidataCandidates, withProviderDispatch rate policy), Natural Earth layers, rights constants.
+- build/tools/lib/geodata_acquisition.mjs prepareGeodataForBeat; geodata_bundle.mjs (S-era callers).
+- build/config/provider_contracts.json geodataProviders: wikidata, natural-earth, ncei-access, protomaps.
+- Media provider selection is already capability based: p_provider_requests.mjs selectPProviderRoutes.
+
+## Design to specify in the schematic
+1. build/config/data_source_registry.json: sources declared by data kind (coordinates, region-geometry,
+   numeric-series, paired-states, entity, model3d, ...), cost class (free only, evidenced), rate policy,
+   contract ref, relevance hints (scope/era/geography/niche). Internal "retained-evidence" source included.
+   Governance: gate_integrity tier + configCoverage + config-governance rule.
+2. lib/data_source_router.mjs: selectDataSources({requirement, dataKind, channelProfile}) ranks every
+   registered source for the kind by relevance; resolveDataKind tries them in rank order, records each
+   attempt (no silent fallback), returns typed values with provenance/rights.
+3. P04: for each requirement data kind not evidence-fed, call the router; emit data-source candidates and a new
+   value artifact (e.g. role "data-values", DataValueSetV1: dataSourceHash -> {kind, value, provenance,
+   rights}); update EXECUTION_MAP role list/gates (architecture bijection test).
+4. P06 inventory_summary dataCoverage: covered when every non-evidence-fed kind has a resolved data value.
+5. P10/P11: map treatments read coordinates from the P04 data-values artifact (hash-bound), not a cache.
+6. Offline tests with recorded Wikidata responses; rehearsal fixture gains recorded geocode responses.
+7. Audit every other stage for single hard-wired sources (fact sweep can be a Luna read-only task) and
+   list follow-ups; the rule applies project-wide.
