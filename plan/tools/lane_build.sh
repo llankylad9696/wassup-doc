@@ -54,7 +54,8 @@ write_order() { # $1 = order path, $2 = extra text file (may be empty)
   } > "$1"
 }
 
-order="$d/$id-BUILD.md"; write_order "$order" ""
+# LANE_BUILD_FAILURES=<file>: director-run failures from the previous verification, handed to Luna as a fix round.
+order="$d/$id-BUILD.md"; write_order "$order" "${LANE_BUILD_FAILURES:-}"
 git add "$order" >/dev/null 2>&1; git commit -qm "plan: $id build order from W307 schematic" -- "$order" >/dev/null 2>&1
 res="$d/$id.verify0.txt"; : > "$res"
 # LANE_BUILD_VERIFY_ONLY=1: the worktree already holds Luna's ready implementation (its report says READY-TO-SHIP: yes);
