@@ -30,7 +30,7 @@ export async function produceP05(context){
   const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
   const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});
-  const observationSet=set(context.episode,context.runId,"observations",observations),reviewSet=set(context.episode,context.runId,"reviews",reviews);
+  const observationSet=set(context.episode,context.runId,"pairObservations",observations),reviewSet=set(context.episode,context.runId,"pairReviews",reviews);
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks`;
   return {outputs:[
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:{...candidateSet,items:candidateSet.items.map(row=>measuredCandidates.get(row.candidateId)||row)},schema:"PipelineArtifactSetV1"},

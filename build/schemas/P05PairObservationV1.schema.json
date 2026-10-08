@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P05PairObservationV1.schema.json",
+  "title": "P05PairObservationV1",
+  "description": "P05 measured observation of one checked candidate/requirement pair.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "observationId",
+    "candidateId",
+    "requirementId",
+    "sourceContentSha256",
+    "pairViewSha256",
+    "measuredTechnical",
+    "relevance",
+    "scoredBy",
+    "relevanceReceiptHash"
+  ],
+  "properties": {
+    "observationId": {
+      "type": "string",
+      "pattern": "^p05-observation-[a-f0-9]{64}$"
+    },
+    "candidateId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirementId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceContentSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "pairViewSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "measuredTechnical": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "relevance": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "scoredBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relevanceReceiptHash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

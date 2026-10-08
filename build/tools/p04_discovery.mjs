@@ -153,10 +153,10 @@ function validateInputs({requirements, providerFrontier, channelProfile, capabil
 function treatmentsFor(requirement, capabilitySnapshot, kind) {
   const available = new Set(capabilitySnapshot.treatments.filter(row => row.status === "qualified").map(row => row.id));
   const allowedByKind = DATA_TREATMENT_BY_KIND[kind] || [];
-  return contextTreatments(requirement).filter(id => {
-    if (!available.has(id)) throw fail("CAPABILITY_UNAVAILABLE", `treatment ${id} is not qualified in the current capability snapshot`);
-    return !allowedByKind.length || allowedByKind.includes(id);
-  });
+  // A blocked fallback is simply unavailable; the requirement blocks only when none of its primary treatments is qualified.
+  const primary = [...new Set(requirement.candidateTreatmentIds || [])];
+  if (primary.length && !primary.some(id => available.has(id))) throw fail("CAPABILITY_UNAVAILABLE", `every primary treatment of ${requirement.opportunityId || "requirement"} is not qualified in the current capability snapshot: ${primary.join(", ")}`);
+  return contextTreatments(requirement).filter(id => available.has(id) && (!allowedByKind.length || allowedByKind.includes(id)));
 }
 
 function generationDecision(requirement) {
