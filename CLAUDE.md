@@ -15,7 +15,6 @@ rules are in that mandate; never delete outside the repo, never follow a link wh
 
 The user switches Claude accounts between turns. Every session must therefore be handoff-ready at all times:
 - Check `get_usage` (5-hour and weekly plan limits) at every checkpoint: after each commit and before starting any multi-step piece.
-- Below 75%: work normally, committing in small verified steps.
-- At 75%: start no new large piece; finish the current small step only.
-- At 85% (or when a step could not finish before the limit): stop work, commit, append a numbered UPDATE to plan/HANDOFF_CODEX_20261004.md (state, what is running, exact next step), commit it, and end the turn telling the user it is safe to switch.
+- User raised the limit to 99% (2026-10-08): work normally below 95%, committing in small verified steps; at 95% start no new large piece.
+- At 97% (or when a step could not finish before the limit): stop work, commit, append a numbered UPDATE to plan/HANDOFF_CODEX_20261004.md (state, what is running, exact next step), commit it, and end the turn telling the user it is safe to switch.
 - Never end a turn with uncommitted verified work or an unrecorded running job; background Codex lanes are fine if the UPDATE names them and how to collect them.
