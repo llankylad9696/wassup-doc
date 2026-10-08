@@ -20,6 +20,19 @@ STRICT SCOPE: change ONLY the files listed on the schematic Files: lines; any ot
 Do not change test expectations, fixtures, pinned hashes, assertions, package scripts, routes or docs unless the
 schematic names that exact change. Do not tidy or "improve" anything else. Follow the instructions literally.
 
+## Failures from the director run (fix these)
+Director correction (2026-10-08): your stop condition did NOT occur; this is a false blocker. Proceed.
+- materializePSource (lib/p_media_adapters.mjs:156) calls createProductionMediaServices({context}).materializeCandidate,
+  which is materialize() in lib/p_production_media_services.mjs:28. materialize() has NO stageId check (read lines
+  28-80): it validates candidate/runId, media kind, rights, workspace, then reads/downloads bytes.
+- The P05/P06-only guard ("candidate relevance is not registered for this actual stage", p_media_adapters.mjs:215) is
+  inside adaptS13S15CandidateChecks, and p05Relevance (p_production_media_services.mjs:98-100) is likewise P05/P06-only.
+  W441 calls NEITHER: section 2 checkPAudioCandidates calls materializePSource directly and computes candidate.relevance
+  by case-insensitive token match, then runCandidateChecks. Do not call adaptS13S15CandidateChecks or p05Relevance.
+- Tests inject context.services.materializeCandidate (materializePSource honours a custom materializer at line 158), so
+  no network is needed.
+Implement the schematic as written and run its Acceptance lines.
+
 ## Original order (context)
 # W441 brief - P09 audio sourcing (director, 2026-10-08)
 
