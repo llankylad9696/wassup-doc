@@ -1764,3 +1764,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      media library has no rights sidecars (unusable until rights declared);
      Titanic Works profile fallback "callout" is BLOCKED in qualification.
      No lanes running. EP001 NOT READY.
+164. UPDATE (2026-10-08 ~14:30 SAST, Claude director, stopped at 75% quota):
+     User asked for maximum parallel work. NEXT (dispatch BOTH Codex lanes in
+     parallel, disjoint files): W434 lane A = data-source registry + router +
+     Wikidata/Nominatim coordinates (spec from plan/orders/W434/W434-BRIEF.md);
+     W435 lane B = re-qualify the 19 INELIGIBLE media providers (same brief,
+     W435 section: costPolicy unknown/evidenceRef null blocks the live probe;
+     LoC/NARA/IA are the priority for EP001), then director network steps
+     (refresh_provider_docs, provider_probe --live, promote PASS). Meanwhile
+     the director writes W436 (P04 data-values artifact + P06 coverage + P10 map
+     binding) and extends the EP001 rehearsal past P06. User also asked to
+     connect useful free keyed sources: .env key NAMES are listed in the brief
+     (values never read); keyed providers mostly already registered.
+     EP001 NOT READY.

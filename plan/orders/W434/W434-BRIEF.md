@@ -51,3 +51,27 @@ each with official docs, rights class, rate policy and a live probe before enabl
 - Excluded: non-commercial-only collections (e.g. BBC Sound Effects RemArc licence).
 Routing stays relevance-ranked per requirement: a named-landmark coordinate asks Wikidata then Nominatim; a
 reservoir-level chart asks USBR RISE / USGS before World Bank; a 1930s worker photo asks LoC/NARA/IA/Wikimedia.
+
+## W435 (parallel lane B) - re-qualify the 19 INELIGIBLE media providers (backlog W361, never done)
+Only 7 providers can be used today (wikimedia, commons-agency, openverse, unsplash, nasa, nasa-svs, usgs-3dep).
+LoC, NARA, Internet Archive, Pixabay, Pexels, Smithsonian, DPLA, Europeana, NOAA, USGS, Freesound, NASA-3D,
+Poly Haven, Klipy, Logo.dev, Brandfetch, YouTube, Trove are INELIGIBLE. Director diagnosis 2026-10-08:
+`node build/tools/provider_probe.mjs --live --provider loc` -> CAPABILITY_UNAVAILABLE because
+provider_probe.mjs liveRequestError -> providerHasReviewedFreeRoute fails: contract.costPolicy is
+{billingClass:"unknown", incrementalCostUsd:null, evidenceRef:null} for loc, smithsonian, dpla, noaa-photo, usgs,
+trove, pexels, pixabay, freesound, logo-dev, klipy (and docs audit lacks docsUrls/sourceHashes for several).
+Fix per provider (never remove): costPolicy {billingClass:"free", incrementalCostUsd:0, currency:"USD",
+evidenceRef:<official free-terms/API-docs URL>}, provider_docs_audit.json entry with docsUrls containing that
+URL and the queryLimitEvidence URL, status "needs-live-probe"; queryLimitEvidence reviewed (documented or
+not-documented with evidenceRef). Then DIRECTOR (network): node build/tools/refresh_provider_docs.mjs (hashes),
+node build/tools/provider_probe.mjs --live, promote PASS routes to QUALIFIED, extend hardEligible in
+build/tools/test_w360_committed_provider_eligibility.mjs. Keys for every keyed one already exist in .env.
+
+## Keys present in .env (names only, values never read): relevant free keyed sources
+Already used/registered: PEXELS, PIXABAY, UNSPLASH, NARA, DPLA, EUROPEANA, FREESOUND, KLIPY, LOGODEV, BRANDFETCH,
+IA (Internet Archive), PROTOMAPS, WIKIMEDIA (OAuth), DATA_GOV (Smithsonian via api.data.gov), GEMINI pool.
+Candidates to connect: DATA_GOV_API_KEY also unlocks other api.data.gov services (e.g. NREL energy data,
+FDA, Census-adjacent) for numeric series; TWELVELABS_API_KEY (video understanding/search: check free tier, could
+serve P05/P12 video relevance review); NVIDIA_API_KEY / Openrouter_API_KEY (free model tiers; OmniRoute rule:
+free tier only, ask user before integrating). Missing keys worth getting (free): Flickr Commons, Sketchfab
+(downloadable CC 3D), GeoNames (username).
