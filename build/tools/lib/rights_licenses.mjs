@@ -41,6 +41,7 @@ export function validateFairUseAdmission(admission, {candidateId, requirementId 
 export function isSupportedLicense(license, {providerId = null, fairUseAdmission = null, candidateId = null} = {}) {
   const value = String(license || "").toLowerCase();
   return supported.has(value) || (providerId === "owned-library" && value === "owned")
+    || (providerId === "ai33" && value === "generated-user-authorized")
     || (isFallbackRightsBasis(value) && validateFairUseAdmission(fairUseAdmission, {candidateId}).ok);
 }
 

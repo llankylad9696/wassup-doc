@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tqp.invalid/schemas/PAudioSourcingLedgerV1.schema.json",
+  "title": "PAudioSourcingLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "audioPolicyHash", "registryHash", "demands", "ledgerHash"],
+  "properties": {
+    "schemaVersion": {"const": "PAudioSourcingLedgerV1"},
+    "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"},
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "audioPolicyHash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "registryHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "demands": {"type": "array", "items": {"$ref": "#/$defs/demand"}},
+    "ledgerHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "$defs": {
+    "attempt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["classId", "status", "code", "candidateIds", "creditCost", "message"],
+      "properties": {
+        "classId": {"type": "string", "minLength": 1},
+        "status": {"enum": ["resolved", "failed", "skipped"]},
+        "code": {"type": ["string", "null"], "enum": [null, "NO_ADAPTER", "CLASS_BLOCKED", "CLASS_NOT_APPROVED", "KIND_FORBIDDEN", "EMPTY_LIBRARY", "NO_RESULTS", "LICENSE_FILTERED", "TRANSPORT_FAILURE", "RATE_LIMIT", "QUOTA_EXHAUSTED", "AUTHORITY_MISSING", "PROVIDER_SHAPE_ERROR", "PROMPT_UNSAFE"]},
+        "candidateIds": {"type": "array", "items": {"type": "string"}},
+        "creditCost": {"type": ["integer", "null"], "minimum": 0},
+        "message": {"type": ["string", "null"], "maxLength": 500}
+      }
+    },
+    "demand": {
+      "type": "object", "additionalProperties": false,
+      "required": ["demandId", "kind", "chapterId", "beatId", "wordStartMs", "wordEndMs", "query", "attempts"],
+      "properties": {
+        "demandId": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["music", "sfx"]},
+        "chapterId": {"type": ["string", "null"]},
+        "beatId": {"type": ["string", "null"]},
+        "wordStartMs": {"type": "integer", "minimum": 0},
+        "wordEndMs": {"type": "integer", "minimum": 0},
+        "query": {"type": "string", "minLength": 1, "maxLength": 200},
+        "attempts": {"type": "array", "items": {"$ref": "#/$defs/attempt"}}
+      }
+    }
+  }
+}

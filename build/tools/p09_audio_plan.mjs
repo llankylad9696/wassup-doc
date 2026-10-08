@@ -18,6 +18,7 @@ import {renameWithRetry} from "./lib/files.mjs";
 import {validateGeminiPAudioAuditionEvidence} from "./lib/gemini_p_audio_audition.mjs";
 import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./lib/gemini_p_audio_qualification.mjs";
 import {SILENCE_WILDCARD,approvedSilenceRows,bedDensityLimit,classifyAudioSource,loadAudioSourceClassRegistry,silenceReasonApproved,validateAudioPolicySemantics,validateAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
+import {deriveAudioDemands,sourcePAudioCandidates,checkPAudioCandidates} from "./lib/p_audio_sourcing.mjs";
 
 const SCHEMAS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../schemas");
 const CUE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "AudioCuePlanV1.schema.json"), "utf8"));
@@ -398,6 +399,7 @@ export async function produceP09(context){
   if(typeof pairResolver!=="function")try{const api=await import("./lib/p_candidate_evidence.mjs");pairResolver=api.resolvePCheckedCandidate;pairValidator=api.validatePCheckedPair;}catch(error){throw Object.assign(new Error("P09 requires W365B's checked-pair resolver before audio selection"),{code:"MISSING_FIELD",cause:error});}
   if(typeof pairResolver!=="function")throw Object.assign(new Error("P09 checked-pair resolver is not callable"),{code:"MISSING_FIELD"});
   const audioPolicy=readFrozenAudioPolicy(context);
+  const {registry:audioRegistry,registryHash:audioRegistryHash}=loadAudioSourceClassRegistry();
   const exactSilence=[...audioPolicy.document.allowedSilenceReasons.music,...audioPolicy.document.allowedSilenceReasons.sfx].filter(row=>row.requirementId!==SILENCE_WILDCARD);
   const requirementMap=new Map(), checkedPairs=[],pairAsset=new Map(),auditions=[];
   const materialByCandidate=new Map(materialization.assets.map(row=>[row.candidateId,row]));
@@ -426,13 +428,18 @@ export async function produceP09(context){
     if(beat){const id=`sfx\0${requirement.opportunityId}`;requirementMap.set(id,{kind:"sfx",requirementId:requirement.opportunityId,beatId:beat.beatId,levelDb:audioPolicy.document.sfxGainDb});}
   }
   const beatOrder=new Map(allocation.beats.map(row=>[row.beatId,row.wordStartMs]));
+  const audioDemands=deriveAudioDemands({allocation,alignment,opportunities:visualRequirements,audioPolicy:audioPolicy.document});
+  for(const demand of audioDemands){const key=`${demand.kind}\0${demand.demandId}`,existing=requirementMap.get(key);requirementMap.set(key,{...(existing||{}),kind:demand.kind,requirementId:demand.demandId,beatId:demand.beatId,chapterId:demand.chapterId||existing?.chapterId||null,wordStartMs:demand.wordStartMs,wordEndMs:demand.wordEndMs,levelDb:demand.kind==="music"?audioPolicy.document.bedGainDb:audioPolicy.document.sfxGainDb});}
   const requirements=[...requirementMap.values()].sort((a,b)=>(beatOrder.get(a.beatId)||0)-(beatOrder.get(b.beatId)||0)||a.kind.localeCompare(b.kind)||a.requirementId.localeCompare(b.requirementId));
+  const sourced=await sourcePAudioCandidates({context,demands:audioDemands,registry:audioRegistry,registryHash:audioRegistryHash,audioPolicy:audioPolicy.document,audioPolicyHash:`sha256:${audioPolicy.sha256}`,transports:context.services?.audioSourceTransports||{}});
+  const sourcedPairs=await checkPAudioCandidates({context,demands:sourced.ledger.demands,candidates:sourced.candidates});
+  for(const pair of sourcedPairs){checkedPairs.push(pair);pairAsset.set(`${pair.candidate.candidateId}\0${pair.requirement.opportunityId}`,pair.materialization.asset);materialByCandidate.set(pair.candidate.candidateId,pair.materialization.asset);}
   const silencePolicies=requirements.flatMap(row=>approvedSilenceRows({audioPolicy:audioPolicy.document,kind:row.kind,requirementId:row.requirementId}));
   const uniqueCandidates=[...new Map(checkedPairs.map(row=>[row.candidate.candidateId,row.candidate])).values()];
   const discovered=discoverAudioOptions({requirements,candidates:uniqueCandidates,checks:checkedPairs.map(row=>row.check),checkedPairs,audioPolicy:audioPolicy.document});
   const options=discovered.options;
   for(const candidate of uniqueCandidates.filter(row=>options.some(option=>option.candidateId===row.candidateId))){
-    const asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(pair=>pair.candidate.candidateId===candidate.candidateId&&pair.requirement.opportunityId===row.opportunityId));
+    const pair=checkedPairs.find(row=>row.candidate.candidateId===candidate.candidateId),asset=materialByCandidate.get(candidate.candidateId),requirement=visualRequirements.find(row=>checkedPairs.some(candidatePair=>candidatePair.candidate.candidateId===candidate.candidateId&&candidatePair.requirement.opportunityId===row.opportunityId))||pair?.requirement;
     if(!asset||!requirement)throw Object.assign(new Error(`P09 audio audition binding is incomplete for ${candidate.candidateId}`),{code:"STALE_CHECKPOINT"});
     const checkpoint=audioAuditionCheckpoint({context,candidate,asset,requirement,audioPolicy});let audition=checkpoint.audition;
     if(!audition){audition=await auditionPAudioCandidate({context,candidate,asset,requirement,audioPolicy,measurement:context.services?.audioMeasurements?.[candidate.candidateId]||null});persistAudioAuditionCheckpoint(checkpoint,audition);}
@@ -463,7 +470,7 @@ export async function produceP09(context){
   if(review.verdict!=="PASS")throw Object.assign(new Error("P09 independent review rejected the audio plans"),{code:"QA_BLOCK"});
   const selectedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:materialized};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/audio`;
-  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:optionSet,schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:selectionArtifact,schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},...selectedAuditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV2"}))],workUnits:[]};
+  return {outputs:[{role:"options",relativePath:`${base}/options.json`,payload:optionSet,schema:"PAudioOptionSetV1"},{role:"selection",relativePath:`${base}/selection.json`,payload:selectionArtifact,schema:"PAudioSelectionV1"},{role:"music",relativePath:`${base}/music.json`,payload:music,schema:"MusicPlanV2"},{role:"sfx",relativePath:`${base}/sfx.json`,payload:sfx,schema:"SfxPlanV2"},{role:"review",relativePath:`${base}/review.json`,payload:review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:selectedAssets,schema:"AssetMaterializationManifestV1"},{role:"sourcing",relativePath:`${base}/sourcing.json`,payload:sourced.ledger,schema:"PAudioSourcingLedgerV1"},...selectedAuditions.map(row=>({role:`audition:${row.candidateId}`,relativePath:`${base}/auditions/${pHash({candidateId:row.candidateId,windowHash:row.windowHash}).slice(0,32)}.json`,payload:row,schema:"PAudioAuditionV2"}))],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P09",argv,produce:produceP09});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
