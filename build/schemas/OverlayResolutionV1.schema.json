@@ -41,6 +41,32 @@
     },
     "opusDecisionReceipt": {
       "$ref": "#/$defs/opusDecisionReceipt"
+    },
+    "partResolutions": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "chapterId",
+          "resolutionId",
+          "opusDecisionReceipt"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolutionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "opusDecisionReceipt": {
+            "$ref": "#/$defs/opusDecisionReceipt"
+          }
+        }
+      }
     }
   },
   "$defs": {

@@ -248,6 +248,11 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
 }
 
 /** Validate schema, exact option lineage, current hashes, tracking, density, cooldown and readability. */
+/** Deterministic identity of a resolution merged from per-chapter Opus parts. */
+export function mergedOverlayResolutionId(partResolutionIds) {
+  return `overlay-v1-merged-${sha256(JSON.stringify(partResolutionIds)).slice(0, 24)}`;
+}
+const receiptResolutionId = receipt => `overlay-v1-${receipt.requestId.replace(/[^a-zA-Z0-9-]/g, "-")}`;
 export function validateOverlayResolution(value, context = {}) {
   const errors = validateJsonSchema(value, OVERLAY_SCHEMA).map(error => `schema: ${error}`);
   let prepared;
@@ -293,7 +298,12 @@ export function validateOverlayResolution(value, context = {}) {
     }
   }
   if (receipt?.decisionHash !== hashValue({selectedOptionIds: ids})) errors.push("Opus decision hash does not match the resolved option IDs");
-  if (text(receipt?.requestId) && value.resolutionId !== `overlay-v1-${receipt.requestId.replace(/[^a-zA-Z0-9-]/g, "-")}`) errors.push("resolutionId does not match its Opus request receipt");
+  const parts = value.partResolutions;
+  if (parts !== undefined) {
+    // A merged resolution binds every chapter part to its own Opus request; the top-level receipt is the first part's.
+    if (!Array.isArray(parts) || parts.length < 2 || parts.some(part => !text(part?.opusDecisionReceipt?.requestId) || part.resolutionId !== receiptResolutionId(part.opusDecisionReceipt)) || new Set(parts.map(part => part?.chapterId)).size !== parts.length) errors.push("merged resolution parts do not bind their Opus request receipts");
+    else if (value.resolutionId !== mergedOverlayResolutionId(parts.map(part => part.resolutionId)) || !sameValue(receipt, parts[0].opusDecisionReceipt)) errors.push("merged resolutionId does not bind its part receipts");
+  } else if (text(receipt?.requestId) && value.resolutionId !== receiptResolutionId(receipt)) errors.push("resolutionId does not match its Opus request receipt");
   for (const row of rows) if (Number.isInteger(row?.density) && row.density !== maxDensityFor(row, rows)) errors.push(`overlay ${row.optionId} density is not the deterministic overlap count`);
   const policy = validateOverlayDensityReadability(rows, {wordAlignment: context.wordAlignment});
   errors.push(...policy.errors);

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {allocateBaseAndSignature,validateStoryboardAllocation} from "./p07_base_allocation.mjs";
-import {resolveOverlays,validateOverlayResolution} from "./p07_overlay_resolution.mjs";
+import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId} from "./p07_overlay_resolution.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {pathToFileURL} from "node:url";
@@ -54,7 +54,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const groups=chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment});
     const parts=[];
     for(const group of groups){
-      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),part=await allocateBaseAndSignature({inventory,opportunities:inputOps,wordAlignment,opusClient:baseClient,opusBudget});
+      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),part=await allocateBaseAndSignature({episodeId,inventory,opportunities:inputOps,wordAlignment,opusClient:baseClient,opusBudget});
       const partHash=renderGraphHash({input:baseInputHash,chapterId:group.chapterId,allocation:part});
       const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});
       parts.push({chapterId:group.chapterId,allocation:part,review,inputHash:partHash});
@@ -75,7 +75,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const groups=chapterGroups({allocation,opportunities:opportunities.map(row=>({...row,wordStartMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordStartMs,wordEndMs:allocation.beats.find(beat=>beat.beatId===row.beatId)?.wordEndMs})),wordAlignment}),parts=[];
     for(const group of groups){const ids=new Set(group.beats.map(row=>row.beatId)),options=overlayOptions.filter(row=>ids.has(row.beatId));if(!options.length)continue;const part=await resolveOverlays({baseAllocation:allocation,options,wordAlignment,opusClient:overlayClient}),partHash=renderGraphHash({input:overlayInputHash,chapterId:group.chapterId,overlays:part});const review=validIndependentReview(await reviewOverlays({allocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});parts.push({chapterId:group.chapterId,overlays:part,review,inputHash:partHash});}
     if(!parts.length){const part=await resolveOverlays({baseAllocation:allocation,options:[],wordAlignment,opusClient:overlayClient}),partHash=renderGraphHash({input:overlayInputHash,chapterId:"empty",overlays:part}),review=validIndependentReview(await reviewOverlays({allocation,overlays:part,episodeId,runId,scope:"P07_OVERLAY",inputHash:partHash,chapterId:"empty"}),{context,episodeId,runId,scope:"P07_OVERLAY",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});parts.push({chapterId:"empty",overlays:part,review,inputHash:partHash});}
-    overlays={...parts[0].overlays,resolutionId:`overlay-v1-${renderGraphHash(parts.map(row=>row.overlays.resolutionId)).slice(0,24)}`,overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId))};
+    overlays=parts.length===1?parts[0].overlays:{...parts[0].overlays,resolutionId:mergedOverlayResolutionId(parts.map(row=>row.overlays.resolutionId)),overlays:parts.flatMap(row=>row.overlays.overlays).sort((a,b)=>a.optionId.localeCompare(b.optionId)),partResolutions:parts.map(row=>({chapterId:row.chapterId,resolutionId:row.overlays.resolutionId,opusDecisionReceipt:row.overlays.opusDecisionReceipt}))};
     const checked=validateOverlayResolution(overlays,{baseAllocation:allocation,options:overlayOptions,wordAlignment});if(!checked.valid)throw new TypeError(`P07 merged overlay resolution rejected: ${checked.errors.join("; ")}`);
     overlayCheckpoint={overlays,reviews:parts};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:overlayInputHash,payload:overlayCheckpoint,payloadHash:renderGraphHash(overlayCheckpoint)});
   }

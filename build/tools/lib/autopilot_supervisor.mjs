@@ -7686,7 +7686,8 @@ export class AutopilotSupervisor {
           const stderr=redactSecretText(String(result?.stderr||result?.error?.message||""),{root:this.root}).slice(-1200),
             processExitedWithoutResult=!stageResult,
             code=stageResult?.error?.code||(processExitedWithoutResult?"STAGE_PROCESS_EXITED_WITHOUT_RESULT":null),
-            action=stageResult?.error?.action||(processExitedWithoutResult?"PAUSE_CHECKPOINT":null),
+            // A crashed stage process pauses; a launcher that never started (engine-not-ready) hands off, and a successful exit without a result is a contract failure.
+            action=stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
             reason=redactSecretText(String(stageResult?.error?.message||stderr||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
             deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
           if(processExitedWithoutResult){
