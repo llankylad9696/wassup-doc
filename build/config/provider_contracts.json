@@ -1053,10 +1053,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://www.loc.gov/apis/json-and-yaml/"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -1416,10 +1416,8 @@
       "contract": {
         "providerId": "smithsonian",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 96,
@@ -1443,7 +1441,8 @@
             "document",
             "model3d"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "userTermsPattern": "^((.*?)) AND "
         },
         "response": {
           "itemsPath": "candidates",
@@ -1684,10 +1683,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://api.data.gov/"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -1705,7 +1704,7 @@
           "maxRequests": 2,
           "maxResponseBytes": 262144,
           "deadlineMs": 30000,
-          "pageSize": 1,
+          "pageSize": 10,
           "allowedEndpoints": [
             "https://api.si.edu/openaccess/api/v1.0/search"
           ]
@@ -4607,10 +4606,8 @@
       "contract": {
         "providerId": "pixabay",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": 100,
         "effectiveMaxQueryChars": 80,
@@ -4876,16 +4873,16 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://pixabay.com/api/docs/"
         },
         "queryLimitEvidence": {
           "status": "documented",
           "evidenceRef": "https://pixabay.com/api/docs/",
-          "sourceSha256": "c23eac8896006ec656d4edbe8747a15a1c2949f1bea58f5b643380a818302790",
-          "reviewedAt": "2026-10-04T14:32:00Z",
+          "sourceSha256": "db1336b72b4dce90294d39934949f61bf6f74e0902172fc6c3c9c4e61c1989d5",
+          "reviewedAt": "2026-10-08T15:42:11Z",
           "statement": "Pixabay API documentation states q is limited to one hundred characters.",
           "unit": "characters"
         },
@@ -7063,10 +7060,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://www.logo.dev/pricing"
         },
         "queryLimitEvidence": {
           "status": "not-documented",

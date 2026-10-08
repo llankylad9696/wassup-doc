@@ -182,7 +182,8 @@
         "MARCXML: official 30 requests/minute; a block lasts 72 hours and any request during a block resets its countdown",
         "search with at=results,pagination, c sized to need and <=100, fa facets, and dates; do not deep-page beyond result 100000",
         "use result image_url and tile.loc.gov IIIF/full-resolution storage URLs; do not request every result's item detail",
-        "429 or challenge is a typed cooldown; refuse all requests to that class until its recorded until time"
+        "429 or challenge is a typed cooldown; refuse all requests to that class until its recorded until time",
+        "W435 2026-10-08: loc.gov JSON/YAML API docs (\"Access and Limitations\"): the API is accessible to the public with no API key or authentication required; rate limits enforced."
       ],
       "docsUrls": [
         "https://www.loc.gov/apis/json-and-yaml/",
@@ -211,13 +212,6 @@
       },
       "sourceHashes": [
         {
-          "url": "https://www.loc.gov/apis/json-and-yaml/",
-          "kind": "documentation",
-          "sha256": "a61f7d2362e1afd4f4dd7e38a059a13b931c84cc9c4ce59e20102721cc182f05",
-          "status": "fetched",
-          "fetchedAt": "2026-10-04T14:32:00Z"
-        },
-        {
           "url": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/",
           "kind": "documentation",
           "sha256": "dd8806afb3b67cc1b3b11923b9c9c7de04ed363268f185fe0930fdba5e6a10f7",
@@ -230,6 +224,13 @@
           "sha256": "8547cf258e7cf5eff4d749f3156099ab90b38c4c30a932771f0a5e2dc733d58d",
           "status": "fetched",
           "fetchedAt": "2026-10-04T14:22:00Z"
+        },
+        {
+          "url": "https://www.loc.gov/apis/json-and-yaml/",
+          "kind": "documentation",
+          "sha256": "75d4111686c3d7750e81370aaaf49fbd381a0b76dacda33fdf1690804ff97652",
+          "status": "fetched",
+          "fetchedAt": "2026-10-08T15:42:03Z"
         }
       ],
       "cooldown": {
@@ -302,7 +303,7 @@
       ]
     },
     "smithsonian": {
-      "status": "blocked",
+      "status": "healthy",
       "docs": [
         "https://www.si.edu/openaccess",
         "https://www.si.edu/openaccess/faq",
@@ -313,12 +314,15 @@
         "rows/start pagination",
         "online_media content URL",
         "only explicit CC0 is unrestricted",
-        "api.data.gov DEMO_KEY = 30 req/hr, registered key = 1000 req/hr (2026-07-17 doc check)"
+        "api.data.gov DEMO_KEY = 30 req/hr, registered key = 1000 req/hr (2026-07-17 doc check)",
+        "W435 2026-10-08: api.data.gov (Smithsonian Open Access key host) describes itself as a free API service for sharing government data with the public; developer manual documents default 1,000 requests/hour per key, DEMO_KEY 30/hour 50/day. si.edu Open Access pages still return HTTP 403 to automated fetch."
       ],
       "docsUrls": [
         "https://www.si.edu/openaccess",
         "https://www.si.edu/openaccess/faq",
-        "https://edan.si.edu/openaccess/apidocs/"
+        "https://edan.si.edu/openaccess/apidocs/",
+        "https://api.data.gov/",
+        "https://api.data.gov/docs/developer-manual/"
       ],
       "specUrl": null,
       "specSha256": null,
@@ -356,6 +360,20 @@
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
+        },
+        {
+          "url": "https://api.data.gov/",
+          "kind": "documentation",
+          "sha256": "3e13c75ecf01e05e35f7f3830b247fdb928d7b3782b96c6e52360a2f45f1791d",
+          "status": "fetched",
+          "fetchedAt": "2026-10-08T15:42:10Z"
+        },
+        {
+          "url": "https://api.data.gov/docs/developer-manual/",
+          "kind": "documentation",
+          "sha256": "c09641f25041d3c81f39988262f0fef407a166eb9210fbecf04d803afadc0c62",
+          "status": "fetched",
+          "fetchedAt": "2026-10-08T15:42:10Z"
         }
       ]
     },
@@ -452,7 +470,8 @@
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
+        "W435 2026-10-08 cost review: BLOCKED - no official statement that the API is free was found. https://pro.dp.la/developers/policies (\"Limitations on Use\", \"Revocation\") says DPLA will not ordinarily restrict or rate-limit API use and https://pro.dp.la/developers/api-basics says only that a key must be requested; neither states cost. pro.dp.la returns HTTP 403 to the default fetch (200 only with a browser user-agent)."
       ],
       "canary": {
         "request": {
@@ -616,7 +635,8 @@
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "challenge-no-documented-alternative",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
+        "W435 2026-10-08 cost review: BLOCKED - official docs not fetchable: https://www.photolib.noaa.gov/ and https://photolib.noaa.gov/About redirect to https://www.noaa.gov/digital-library which returns HTTP 403 (405 with a browser user-agent); no hashable free-terms page. The photolib search canary host now redirects to noaa.gov."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -663,7 +683,8 @@
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "challenge-no-documented-alternative",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
+        "W435 2026-10-08 cost review: BLOCKED - https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services (\"Programmatic Use of ScienceBase\") documents ?format=json REST access but does not state cost; https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits covers public-domain rights, not API cost. usgs.gov returns HTTP 403 to the default fetch (200 only with a browser user-agent)."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -688,7 +709,7 @@
       ]
     },
     "trove": {
-      "status": "needs-review",
+      "status": "blocked",
       "docs": [
         "https://trove.nla.gov.au/about/create-something/using-api"
       ],
@@ -709,7 +730,8 @@
       "verifiedAt": "2026-10-04T14:22:00Z",
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "provider-blocked-bot-challenge",
+        "W435 2026-10-08 cost review: BLOCKED - non-commercial only (per search-indexed text of the official pages; the pages themselves are Anubis-blocked to this host and must be confirmed in a browser): Trove API terms are titled \"Trove API Terms of Use (non-commercial)\" (https://trove.nla.gov.au/about/create-something/using-api/trove-api-terms-use) and https://trove.nla.gov.au/about/create-something/using-the-api/what-is-the-trove-api says commercial use needs explicit permission (review levels 3/4 in https://trove.nla.gov.au/about/create-something/using-api). The trove.nla.gov.au docs return an Anubis bot challenge to automated fetch, so the existing sha256 for using-api is of a challenge page, not the docs."
       ],
       "canary": {
         "enabled": false,
@@ -816,7 +838,9 @@
       "statusUrl": null,
       "verifiedAt": "2026-10-04T14:22:00Z",
       "verifiedBy": "W360A documentation fetch",
-      "knownBlocks": [],
+      "knownBlocks": [
+        "W435 2026-10-08 cost review: BLOCKED - not free for commercial use: https://freesound.org/help/tos_api/ section 3 \"Freesound API Call Limitations and financial conditions\": terms for commercial use of the API are negotiated case by case with UPF, free (non-paying) access licences may get new economic conditions, and UPF may charge in future."
+      ],
       "canary": {
         "request": {
           "method": "GET",
@@ -1070,7 +1094,8 @@
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
+        "W435 2026-10-08 cost review: BLOCKED - https://www.pexels.com/api/, https://www.pexels.com/api/documentation/ and help.pexels.com return Cloudflare HTTP 403 to automated fetch (also with a browser user-agent), so no fetched sha256 of the free-terms page can be recorded."
       ],
       "canary": {
         "request": {
@@ -1100,7 +1125,7 @@
       ]
     },
     "pixabay": {
-      "status": "blocked",
+      "status": "healthy",
       "docs": [
         "https://pixabay.com/api/docs/"
       ],
@@ -1111,7 +1136,8 @@
         "large video may be absent so resolve medium",
         "retain Pixabay provenance",
         "keyword-only relevance ranking with a thin library for narrow queries can surface an unrelated top hit that only shares a generic word with the query -- see relevanceWarning guard added 2026-07-17 (EP021 finding)",
-        "requests are keyed to the API key, not IP; exceeding returns 429 \"API rate limit exceeded\" (2026-07-17 doc check)"
+        "requests are keyed to the API key, not IP; exceeding returns 429 \"API rate limit exceeded\" (2026-07-17 doc check)",
+        "W435 2026-10-08: Pixabay API docs state attribution is the one thing requested in return for free API usage; default 100 requests per 60 seconds; q max 100 characters."
       ],
       "docsUrls": [
         "https://pixabay.com/api/docs/"
@@ -1147,9 +1173,9 @@
         {
           "url": "https://pixabay.com/api/docs/",
           "kind": "documentation",
-          "sha256": "c23eac8896006ec656d4edbe8747a15a1c2949f1bea58f5b643380a818302790",
+          "sha256": "db1336b72b4dce90294d39934949f61bf6f74e0902172fc6c3c9c4e61c1989d5",
           "status": "fetched",
-          "fetchedAt": "2026-10-04T14:22:00Z"
+          "fetchedAt": "2026-10-08T15:42:11Z"
         }
       ]
     },
@@ -1218,7 +1244,7 @@
       ]
     },
     "logo-dev": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.logo.dev/docs/brand-search/introduction",
         "https://www.logo.dev/docs/platform/api-keys",
@@ -1230,7 +1256,8 @@
         "publishable key for image CDN",
         "strategy=match for known brand",
         "exact domain review",
-        "fallback=404"
+        "fallback=404",
+        "W435 2026-10-08: Logo.dev pricing: Community plan is free with no credit card (500K Logo CDN requests/month hard cap, API/MCP access, 100 API requests/min, 500 search requests/min, monthly API credits that are not purchasable on this plan; 402 when exhausted); commercial projects must keep a visible link back to Logo.dev."
       ],
       "docsUrls": [
         "https://www.logo.dev/docs/brand-search/introduction",
@@ -1269,9 +1296,9 @@
         {
           "url": "https://www.logo.dev/pricing",
           "kind": "documentation",
-          "sha256": "03b44e0d84058da150dce5ccb840fa82763ac3c6b82a2f09e58d2fd12b871fd9",
+          "sha256": "8804594f929a975f641de321ee5739333f8e27de1f4d2cc632b0bd6b887d3ffc",
           "status": "fetched",
-          "fetchedAt": "2026-10-04T14:22:00Z"
+          "fetchedAt": "2026-10-08T15:42:11Z"
         }
       ]
     },
@@ -1375,7 +1402,8 @@
       "verifiedAt": "2026-10-04T14:22:00Z",
       "verifiedBy": "W360A documentation fetch",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "provider-blocked-bot-challenge",
+        "W435 2026-10-08 cost review: BLOCKED - no official pricing or free-use statement found: https://klipy.com/developers (FAQ) documents test key 100 calls/hour and production key unlimited after a Partner Panel request, Ads API optional; https://docs.klipy.com/gifs-api has no cost terms. Free-of-charge claims seen only on third-party sites."
       ],
       "canary": {
         "request": {

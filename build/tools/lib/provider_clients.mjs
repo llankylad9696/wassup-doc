@@ -551,7 +551,7 @@ async function europeana(query, {limit, mediaType, env, nativeQuery, qualificati
 async function smithsonian(query, {limit, env, mediaType = "image", nativeQuery}) {
   const key = credential(env, "DATA_GOV_API_KEY");
   if (!key) throw new Error("DATA_GOV_API_KEY missing");
-  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:nativeQuery?.params?.q||query, rows:Math.min(limit, 100), api_key:key}));
+  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:nativeQuery?.params?.q||(mediaType === "image" ? `${query} AND online_media_type:"Images"` : query), rows:Math.min(limit, 100), api_key:key}));
   const candidates = (data.response?.rows || []).flatMap(row => {
     if (mediaType === "model3d") {
       const model = mapSmithsonianModel3d(row, query);
@@ -560,18 +560,23 @@ async function smithsonian(query, {limit, env, mediaType = "image", nativeQuery}
     if (mediaType !== "image") return [];
     const content = row.content || {};
     const media = content.descriptiveNonRepeating?.online_media?.media || [];
-    const openMedia = media.find(item => item.content && !/restricted/i.test(`${item.usage || ""} ${item.rights || ""}`));
+    // usage is an object ({access:"CC0"}) in current Open Access records; read its access text.
+    const usageText = item => typeof item?.usage === "object" && item.usage ? String(item.usage.access || "") : String(item?.usage || "");
+    const openMedia = media.find(item => item.content && item.type === "Images" && !/restricted/i.test(`${usageText(item)} ${item.rights || ""}`));
     if (!openMedia) return [];
     const freetext = content.freetext || {};
     const indexed = content.indexedStructured || {};
-    const rights = `${openMedia.usage || ""} ${openMedia.rights || ""} ${content.descriptiveNonRepeating?.metadata_usage?.access || ""}`.trim();
+    const rights = `${usageText(openMedia)} ${openMedia.rights || ""} ${content.descriptiveNonRepeating?.metadata_usage?.access || ""}`.trim();
+    const master = (openMedia.resources || []).filter(item => Number(item.width) > 0 && Number(item.height) > 0).sort((a, b) => b.width * b.height - a.width * a.height)[0];
     const isCc0 = /\bcc0\b|creative commons zero/i.test(rights);
     return [candidate("smithsonian", query, {
       providerId:row.id, title:row.title, description:first(freetext.notes)?.content, mediaType:"image",
       previewUrl:openMedia.thumbnail || openMedia.content, downloadUrl:openMedia.content,
-      recordUrl:content.descriptiveNonRepeating?.record_link || `https://www.si.edu/object/${row.url || row.id}`,
+      // record_link is an http:// n2t.net ARK; the resolver serves the same ARK over https.
+      recordUrl:String(content.descriptiveNonRepeating?.record_link || "").replace(/^http:\/\/n2t\.net\//i, "https://n2t.net/") || `https://www.si.edu/object/${row.url || row.id}`,
       creator:first(freetext.name)?.content, date:first(indexed.date), rawRights:rights,
-      license:isCc0 ? "cc0" : "review-required", rightsStatus:isCc0 ? "machine-recognized" : "review-required"
+      license:isCc0 ? "cc0" : "review-required", rightsStatus:isCc0 ? "machine-recognized" : "review-required",
+      width:master ? Number(master.width) : null, height:master ? Number(master.height) : null
     })];
   });
   return providerResult(candidates,{totalAvailable:data.response?.rowCount ?? candidates.length,responseShape:"response.rows[] + response.rowCount; model3d filters explicit CC0 glTF/GLB/STL media"});
@@ -1007,7 +1012,7 @@ async function logoDev(query,{limit,mediaType,env,nativeQuery,qualificationProbe
   const data=await requestJsonImpl(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
   if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
   const eligible=qualificationProbe?data.filter(item=>String(item.name||"").trim().toLowerCase()==String(query).trim().toLowerCase()||String(item.domain||"").trim().toLowerCase()==`${String(query).trim().toLowerCase()}.com`).slice(0,1):data.slice(0,Math.min(limit,30));
-   const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){const head=await requestJsonImpl(imageUrl,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});technicalEvidence={mimeType:head.headers.get("content-type"),bytes:Number(head.headers.get("content-length"))||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,...technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
+   const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){/* img.logo.dev answers HEAD with 404; verify the image with a bounded GET. */const response=await httpRequest(imageUrl,{method:"GET",headers:{accept:"image/*"}});const mimeType=response.headers.get("content-type")||"";if(!/^image\//i.test(mimeType)){await response.body?.cancel();throw Object.assign(new Error("Logo.dev image service did not return an image"),{code:"PROVIDER_SHAPE_ERROR"});}technicalEvidence={mimeType,bytes:(await response.arrayBuffer()).byteLength||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,...technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
   return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
 }
 
