@@ -5,6 +5,7 @@ import {sha256} from "./provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
 import {validatePCheckedPair} from "./p_candidate_evidence.mjs";
+import {isSupportedLicense} from "./rights_licenses.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS = path.resolve(HERE, "../../schemas");
@@ -12,7 +13,6 @@ const CHECK_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "CandidateChe
 const REJECTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "RejectionLedgerV2.schema.json"), "utf8"));
 const UNCERTAINTY_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "UncertaintyLedgerV1.schema.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
-const LICENSES = new Set(["public-domain", "cc0", "cc-by", "cc-by-sa", "free-to-use", "no-known-restrictions", "pd-usgov"]);
 
 function evidence(kind, value, source = "candidate") {
   return {kind, sha256: sha256(value), source};
@@ -76,7 +76,7 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
     const rights = candidate.rights;
     const expiry = rights.expiresAt || rights.expiryDate || rights.validUntil;
     const expired = expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now());
-    const rightsStatus = candidate.fieldStates.rights === "VALUE" && rights.status === "KNOWN" && LICENSES.has(String(rights.license || "").toLowerCase()) && Boolean(rights.statement || rights.evidenceUri) && !expired ? "PASS"
+    const rightsStatus = candidate.fieldStates.rights === "VALUE" && rights.status === "KNOWN" && isSupportedLicense(rights.license, {providerId: candidate.providerId}) && Boolean(rights.statement || rights.evidenceUri) && !expired ? "PASS"
       : rights.status === "INVALID" || candidate.fieldStates.rights === "INVALID" || expired ? "INVALID" : "REJECT";
     checks.push(check("rights", rightsStatus, rightsStatus === "PASS" ? "known, supported rights basis and evidence are current" : expired ? "rights evidence is expired or has an invalid expiry" : "rights are unknown, synthetic, unsupported, or lack evidence", rights));
 

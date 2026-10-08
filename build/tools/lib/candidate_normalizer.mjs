@@ -6,11 +6,12 @@ import {contractHash, sha256, validateProviderContract} from "./provider_contrac
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {redactSensitiveText} from "./http.mjs";
+import {SUPPORTED_LICENSES} from "./rights_licenses.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CANDIDATE_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateV2.schema.json"), "utf8"));
 const SHA256 = /^[a-f0-9]{64}$/i;
-const KNOWN_LICENSES = new Set(["public-domain", "cc0", "cc-by", "cc-by-sa", "free-to-use", "no-known-restrictions", "pd-usgov"]);
+const KNOWN_LICENSES = new Set(SUPPORTED_LICENSES);
 const MEDIA_TYPES_WITH_DURATION = new Set(["video", "open-video", "audio", "music", "sfx"]);
 const MEDIA_TYPES_WITH_DIMENSIONS = new Set(["video", "image", "still", "map", "document", "diagram", "open-photo", "open-video"]);
 const MEDIA_TYPES_WITH_CODEC = new Set(["video", "open-video", "audio", "music", "sfx"]);

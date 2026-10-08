@@ -10,6 +10,7 @@ import {createGeminiPAudioAuditionServices} from "./gemini_p_audio_audition.mjs"
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
 import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
+import {isSupportedLicense} from "./rights_licenses.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -25,7 +26,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const mediaKind=kindOf(candidate.mediaType);
   if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
   const expiry=candidate.rights?.expiresAt||candidate.rights?.expiryDate||candidate.rights?.validUntil;
-  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!(new Set(["public-domain","cc0","cc-by","cc-by-sa","free-to-use","no-known-restrictions","pd-usgov"]).has(String(candidate.rights?.license||"").toLowerCase())||candidate.providerId==="owned-library"&&String(candidate.rights?.license||"").toLowerCase()==="owned")||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS","candidate requires current supported rights evidence before materialization");
+  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!isSupportedLicense(candidate.rights?.license,{providerId:candidate.providerId})||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS","candidate requires current supported rights evidence before materialization");
   const suppliedRights=rightsReceipt?.rights||rightsReceipt;
   if(!suppliedRights||["status","license","statement","evidenceUri"].some(key=>suppliedRights[key]!==candidate.rights[key]))throw fail("STALE_CHECKPOINT","materialization rights receipt does not match the normalized candidate");
   const root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",runId);
