@@ -57,10 +57,12 @@ write_order() { # $1 = order path, $2 = extra text file (may be empty)
 order="$d/$id-BUILD.md"; write_order "$order" ""
 git add "$order" >/dev/null 2>&1; git commit -qm "plan: $id build order from W307 schematic" -- "$order" >/dev/null 2>&1
 res="$d/$id.verify0.txt"; : > "$res"
-if run_luna "$order"; then dispatch_rc=0; else dispatch_rc=$?; fi
+# LANE_BUILD_VERIFY_ONLY=1: the worktree already holds Luna's ready implementation (its report says READY-TO-SHIP: yes);
+# skip re-dispatch and run director verification only (2026-10-08: a bold-formatted ready line was misread as not ready).
+if [ "${LANE_BUILD_VERIFY_ONLY:-0}" = 1 ]; then dispatch_rc=0; elif run_luna "$order"; then dispatch_rc=0; else dispatch_rc=$?; fi
 report_ready=0
 if [ -s "$report" ]; then
-  report_final="$(tail -n 1 "$report")"
+  report_final="$(grep -v '^[[:space:]]*$' "$report" | tail -n 1 | tr -d '*`' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
   [ "$report_final" = "$id-READY-TO-SHIP: yes" ] && report_ready=1
 else
   report_final="(report absent)"
