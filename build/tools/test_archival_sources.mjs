@@ -59,10 +59,10 @@ const wikimedia = await searchProvider("wikimedia", recordedArchiveAdapters.wiki
 assert.equal(wikimedia.candidates.length > 0, true, "reviewed not-documented query-limit evidence permits the qualified Wikimedia route");
 assert.ok(wikimediaTransportCalls.length > 0, "Wikimedia qualification uses the injected offline transport");
 
-await assert.rejects(() => searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
+const europeana = await searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
   limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async () => recordedArchiveAdapters.europeana.search,
-}), error => error.code === "CAPABILITY_UNAVAILABLE",
-"the provider-contract index requires a documented query-character ceiling before routing Europeana");
+});
+assert.equal(europeana.candidates.length > 0, true, "reviewed not-documented query-limit evidence permits the live-qualified Europeana route");
 const recordedCommonsAgency = await searchCommonsAgency(recordedArchiveAdapters.commonsAgency.query, {
   limit: 3, agency: "NOAA", env: {DOCUMENTARY_USER_AGENT: "W209 fixture"},
   requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.commonsAgency.search : recordedArchiveAdapters.commonsAgency.info,

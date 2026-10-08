@@ -164,6 +164,18 @@ function polyFormat(row, info = {}) {
   return declared || fromUrl || null;
 }
 
+/** Byte size Poly Haven's files API declares for the selected download URL (measured technical evidence). */
+function polyFileSize(row, info = {}, url = "") {
+  let size = null;
+  const walk = value => {
+    if (size !== null || !value || typeof value !== "object") return;
+    if (value.url === url && Number.isFinite(Number(value.size)) && Number(value.size) > 0) { size = Number(value.size); return; }
+    Object.values(value).forEach(walk);
+  };
+  walk(info.files || row.files || {});
+  return size;
+}
+
 function polySourceUrl(row, info = {}) {
   if (row.sourceUrl || row.downloadUrl) return row.sourceUrl || row.downloadUrl;
   const files = info.files || row.files || {};
@@ -301,6 +313,7 @@ export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requ
       title: text(info?.name) || id,
       description: text(info?.description) || "3D model from Poly Haven",
       sourceUrl: polySourceUrl(row, info),
+      sizeBytes: polyFileSize(row, info, polySourceUrl(row, info)),
       recordUrl: `https://polyhaven.com/a/${encodeURIComponent(id)}`,
       format: polyFormat(row, info),
       polygonCount: info?.polycount,

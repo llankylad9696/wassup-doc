@@ -1101,10 +1101,8 @@
       "contract": {
         "providerId": "europeana",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 96,
@@ -1388,12 +1386,13 @@
           "queryKind": "keyword",
           "mediaType": "image",
           "options": {},
-          "maxRequests": 1,
+          "maxRequests": 2,
           "maxResponseBytes": 262144,
           "deadlineMs": 30000,
           "pageSize": 1,
           "allowedEndpoints": [
-            "https://api.europeana.eu/record/v2/search.json"
+            "https://api.europeana.eu/record/v2/search.json",
+            "https://api.europeana.eu/record/v2/"
           ]
         }
       }
@@ -6488,10 +6487,8 @@
       "contract": {
         "providerId": "polyhaven",
         "contractVersion": "ProviderContractV2",
-        "routeState": "INELIGIBLE",
-        "ineligibleReasons": [
-          "provider documentation does not declare a maximum query character count"
-        ],
+        "routeState": "QUALIFIED",
+        "ineligibleReasons": [],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 48,

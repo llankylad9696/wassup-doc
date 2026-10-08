@@ -240,7 +240,7 @@
       }
     },
     "europeana": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812/Search+API+Documentation",
         "https://europeana.atlassian.net/wiki/spaces/EF/pages/2462351393/Accessing+the+APIs",
@@ -970,7 +970,7 @@
       ]
     },
     "polyhaven": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://api.polyhaven.com/api-docs/swagger.json",
         "https://api.polyhaven.com/llms.txt",

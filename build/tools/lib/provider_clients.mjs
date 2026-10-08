@@ -511,7 +511,7 @@ async function loc(query, {limit, mediaType, nativeQuery}) {
   return providerResult(candidates,{totalAvailable:data.pagination?.total ?? candidates.length,next:data.pagination?.next || null,responseShape:"search results[] + pagination; per-item resources[]"});
 }
 
-async function europeana(query, {limit, mediaType, env, nativeQuery, requestJson: request = requestJson}) {
+async function europeana(query, {limit, mediaType, env, nativeQuery, qualificationProbe = false, requestJson: request = requestJson}) {
   const key = credential(env, "EUROPEANA_API_KEY");
   if (!key) throw new Error("EUROPEANA_API_KEY missing");
   // Europeana's free-text query requires every supplied term. Keep the named subject anchor and
@@ -538,6 +538,13 @@ async function europeana(query, {limit, mediaType, env, nativeQuery, requestJson
       creator:first(item.dcCreator), date:first(item.year), rawRights:rights
     })];
   });
+  // Search results carry no file facts; the Record API webResource for edmIsShownBy declares MIME, bytes and size.
+  if (qualificationProbe && candidates.length) {
+    const top = candidates[0];
+    const record = await request(`https://api.europeana.eu/record/v2${top.providerId}.json`, {headers:{"X-Api-Key":key,"accept":"application/json"}});
+    const resource = (record?.object?.aggregations || []).flatMap(row => row.webResources || []).find(row => row.about === top.downloadUrl);
+    if (resource) top.technicalEvidence = {...top.technicalEvidence, mimeType:resource.ebucoreHasMimeType ?? null, bytes:Number(resource.ebucoreFileByteSize) || null, width:Number(resource.ebucoreWidth) || null, height:Number(resource.ebucoreHeight) || null};
+  }
   return providerResult(candidates,{totalAvailable:data.totalResults ?? candidates.length,next:data.nextCursor || null,responseShape:"items[] + totalResults + nextCursor"});
 }
 
