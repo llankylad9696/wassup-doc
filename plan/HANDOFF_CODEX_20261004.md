@@ -1700,3 +1700,23 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      account (verified: different account id). W424 re-dispatched on it.
      Check accounts with a hashed account-id compare of each auth.json, never
      print tokens. EP001 NOT READY.
+161. UPDATE (2026-10-08 afternoon, Claude director): MERGED W424 (release,
+     packet, supervisor, migration guard, deletion safety; 66f5e97) with director
+     fixes (retire archival limited to .tmp evidence; S-era shadow tools deferred
+     to deletion). User rulings recorded in plan/ONE_SHOT_BUILD/DECISIONS.md:
+     thumbnails auto-generated via Codex image (3 A/B variants from measured
+     outliers, no hand-off); MODEL ROLES: Luna = bulk reads/extraction/rubric
+     scoring/exact directed fixes only; every decision and review verdict =
+     Opus/Astra/Sol; Opus = storyboard + motion-graphics/treatment decisions.
+     Stale audit done: plan/ONE_SHOT_BUILD/STALE_AUDIT.md (design regressions
+     fixed in STATUS/REPORT/W422; follow-up packages W428 delivery_integrity,
+     W429 on-screen CREDIT overlay, W430 Agent.Space removal + observer models,
+     W431 stale deletion (143 files), W432 protected re-pin purge (needs user
+     approval: AGENTS.md etc. are HARDCODED), W433 split S engine import out of
+     P runtime). RUNNING: W426 Luna build; W427 redesign (review verdicts to
+     Opus/Astra/Sol). W425 waits for W426 merge then verify-only rebase.
+     W426 fixes still needed after its build: image model must be "latest
+     available" not hard-coded gpt-image-2; no "no logos/watermarks" prompt
+     constraint; P12 must read the P00-frozen profile, not
+     build/intelligence/channel_profile.json; rename adaptS07S08Readiness.
+     EP001 NOT READY.
