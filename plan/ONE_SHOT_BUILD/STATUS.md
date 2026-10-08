@@ -12,8 +12,8 @@ last numbered UPDATE in plan/HANDOFF_CODEX_20261004.md.
 4. NEXT  W426 (P12 runtime, auto thumbnails, P00 readiness, P07-P10 tests) building; W427 (review verdicts to Opus/Astra/Sol, P08 route, offline harness) redesigning; then W425 verify, W428 delivery_integrity, W429 CREDIT overlay, W430 Agent.Space removal + observer models, W431 stale deletion, W432 protected re-pin purge (user approval), W433 split S engine import. Then integrated suite on main (all ~360 test files green).
 5.       Offline P00-P13 harness on real-shaped EP001 inputs -> fix all failures in one batch.
 6.       Live evidence (zero cost, director-run): Codex P01 canary, provider protected-context qualification,
-         P09 audio qualification, P12 actual-media qualification, measured competitor packaging research, NanoBanana
-         thumbnail prompts (.md) -> user generates thumbnails.
+         P09 audio qualification, P12 actual-media qualification, measured competitor packaging research; P12 auto-generates
+         3 Codex-image thumbnails from measured outlier patterns (no user hand-off).
 7.       ONE batched user request (REPORT.md s17): lineage manifest approval, audio policy, music/SFX source,
          thumbnails, retained-text corrections.
 8.       FULL LIVE DRESS REHEARSAL on a scratch copy of the channel, P00-P13, real providers, --gpu render;
