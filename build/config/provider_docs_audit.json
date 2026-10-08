@@ -1434,7 +1434,7 @@
       ]
     },
     "youtube": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://github.com/yt-dlp/yt-dlp",
         "https://developers.google.com/youtube/terms/developer-policies"

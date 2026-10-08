@@ -3,8 +3,8 @@
   "providerId": "youtube",
   "probeType": "live",
   "endpointLabel": "local-command",
-  "contractHash": "409d248b3fde84db6cc687dbfa41cca5e23154dd371016fabfdc5e54db34caaa",
-  "requestHash": "b90af0fc2b963a34409d6589cae6a84418c90f03ea83c5183f2a420fa7831153",
+  "contractHash": "9d61cbb60ae7339a12056e40db7b27ac19398b8b964c4ca5d1cf9a86e0c8b86a",
+  "requestHash": "6bba560de5d7845bc9c986bff9b1b56fbe690aafddd0f371a1cfc83630e6fe1c",
   "responseHash": "efed9c20bb664d6eba387c51af9d24c490d20ac394340b17a81e150b80ead632",
   "observedPaths": [
     "candidates.0.duration",
@@ -160,5 +160,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-08T17:35:18.303Z"
+  "recordedAt": "2026-10-08T18:33:07.617Z"
 }
