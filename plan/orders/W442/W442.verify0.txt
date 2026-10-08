@@ -1,1 +1,31 @@
-[DISPATCH] exit=0 report-final=W442-READY-TO-SHIP: no
+[DISPATCH] exit=0 report-final=W442-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --test build/tools/test_shot_splitting.mjs :: ℹ pass 9 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5259.1584 
+[0] node --test build/tools/test_p03_requirements.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 683.927 
+[0] node --test build/tools/test_p02_p03_roundtrip.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 757.0481 
+[0] node --test build/tools/test_p03_p06_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1536.9618 
+[0] node --test build/tools/test_w358_p00_p03_real.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5962.7927 
+[0] node --test build/tools/test_channel_standards.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 413.6956 
+[0] node --test build/tools/test_p07_base_allocation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 863.6841 
+[0] node --test build/tools/test_p07_overlay.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 155.9226 
+[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 711.8156 
+[0] node --test build/tools/test_p08_gap_resolution.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 696.0875 
+[0] node --test build/tools/test_audio_plan.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 752.2223 
+[0] node --test build/tools/test_p09_production_audio_binding.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 650.8698 
+[0] node --test build/tools/test_render_graph_compile.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 891.6107 
+[0] node --test build/tools/test_p11_render_route.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 859.4029 
+[0] node --test build/tools/test_p12_supplier_contract.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 929.8426 
+[0] node --test build/tools/test_p12_frozen_profile.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 641.5177 
+[0] node --test build/tools/test_fair_use_fallback.mjs :: ℹ pass 17 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 776.0337 
+[0] node --test build/tools/test_treatment_fallback.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 363.1878 
+[0] node --test build/tools/test_treatment_ranking.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 529.6116 
+[0] node --test build/tools/test_p_audio_sourcing.mjs :: ℹ pass 4 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 745.6162 
+[0] node --test build/tools/test_p_gate_roundtrip.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1196.2626 
+[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 981.3398 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1750.2229 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (138 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1144 engine source files checked undefined-identifier scan: PASS 
