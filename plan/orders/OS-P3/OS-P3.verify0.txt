@@ -1,0 +1,4 @@
+[DISPATCH] exit=0 report-final=OS-P3-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":false,"code":"LANE_DEPENDENCY_PREPARATION_BLOCKED","reason":"real dependency preparation failed; inspect directory containment, links and required modules"}
+[ENV] real lane dependencies could not be prepared; operator action required

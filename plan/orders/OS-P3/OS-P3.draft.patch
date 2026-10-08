@@ -1,0 +1,415 @@
+diff --git a/build/schemas/POverlayOptionSetV1.schema.json b/build/schemas/POverlayOptionSetV1.schema.json
+new file mode 100644
+index 0000000..a22c11d
+--- /dev/null
++++ b/build/schemas/POverlayOptionSetV1.schema.json
+@@ -0,0 +1,32 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "POverlayOptionSetV1.schema.json",
++  "title": "POverlayOptionSetV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schemaVersion", "episodeId", "runId", "items"],
++  "properties": {
++    "schemaVersion": {"const": "POverlayOptionSetV1"},
++    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
++    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
++    "items": {
++      "type": "array",
++      "items": {
++        "type": "object",
++        "additionalProperties": false,
++        "required": ["optionId", "requirementId", "kind", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef"],
++        "properties": {
++          "optionId": {"type": "string", "minLength": 1},
++          "requirementId": {"type": "string", "minLength": 1},
++          "kind": {"enum": ["data", "motion"]},
++          "sourceRef": {"type": "string", "minLength": 1},
++          "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++          "pairViewSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++          "rightsRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++          "materializationRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++          "checkRef": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
++        }
++      }
++    }
++  }
++}
+diff --git a/build/tools/lib/p_candidate_evidence.mjs b/build/tools/lib/p_candidate_evidence.mjs
+index 16cea5d..7272d59 100644
+--- a/build/tools/lib/p_candidate_evidence.mjs
++++ b/build/tools/lib/p_candidate_evidence.mjs
+@@ -11,14 +11,18 @@ export function buildPCheckedPair({candidate,requirement,check,checkContext,mate
+   if(!candidate?.candidateId||!requirement?.opportunityId||!check||check.candidateId!==candidate.candidateId||check.requirementId!==requirement.opportunityId)throw fail("checked pair must bind one current candidate and requirement","MISSING_FIELD");
+   const source=sourceView(candidate), sourceHash=hash(source), requirementHash=hash(requirement), contextHash=hash(checkContext||null);
+   const technical=materialization?.probe||check.checks?.find(row=>row.type==="technical")?.evidenceRef||null;
+-  const pairView={sourceHash,contentHash:candidate.contentHash,requirementHash,technicalHash:hash(technical),previewHash:materialization?.preview?.previewSha256||null,score:candidate.relevance||null,contextHash,rubricVersion,promptVersion,modelVersion,routeVersion,observationHash:observation?hash(observation):null,adjudicationHash:adjudicationReceipt?hash(adjudicationReceipt):null};
+-  const value={schemaVersion:"PCheckedPairV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,source,sourceHash,contentHash:candidate.contentHash,requirementHash,technical,preview:materialization?.preview||null,score:candidate.relevance||null,check:structuredClone(check),checkContext:structuredClone(checkContext)||null,observation:observation?structuredClone(observation):null,adjudicationReceipt:adjudicationReceipt?structuredClone(adjudicationReceipt):null,versions:{rubric:rubricVersion,prompt:promptVersion,model:modelVersion,route:routeVersion},candidateHash:hash(pairView)};
++  const sourceContentSha256=materialization?.sourceHash||materialization?.pcCandidate?.contentSha256||candidate.contentHash;
++  if(!/^[a-f0-9]{64}$/.test(String(sourceContentSha256||"")))throw fail("checked pair must bind materialized source bytes","MISSING_FIELD");
++  const pairView={sourceHash,sourceContentSha256,contentHash:candidate.contentHash,requirementHash,technicalHash:hash(technical),previewHash:materialization?.preview?.previewSha256||null,score:candidate.relevance||null,contextHash,rubricVersion,promptVersion,modelVersion,routeVersion,observationHash:observation?hash(observation):null,adjudicationHash:adjudicationReceipt?hash(adjudicationReceipt):null};
++  const pairViewSha256=hash(pairView);
++  const value={schemaVersion:"PCheckedPairV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,source,sourceHash,sourceContentSha256,contentHash:candidate.contentHash,requirementHash,technical,preview:materialization?.preview||null,score:candidate.relevance||null,check:structuredClone(check),checkContext:structuredClone(checkContext)||null,observation:observation?structuredClone(observation):null,adjudicationReceipt:adjudicationReceipt?structuredClone(adjudicationReceipt):null,versions:{rubric:rubricVersion,prompt:promptVersion,model:modelVersion,route:routeVersion},candidateHash:pairViewSha256,pairViewSha256};
+   const errors=validatePCheckedPair(value);if(!errors.ok)throw fail(`PCheckedPairV1 is invalid: ${errors.errors.join("; ")}`,"SCHEMA_MISMATCH");return value;
+ }
+ 
+ export function validatePCheckedPair(value){
+   const errors=[];if(!value||value.schemaVersion!=="PCheckedPairV1")errors.push("schemaVersion must be PCheckedPairV1");
+-  for(const key of ["sourceHash","contentHash","requirementHash","candidateHash"])if(!/^[a-f0-9]{64}$/.test(String(value?.[key]||"")))errors.push(`${key} must be a SHA-256 hash`);
++  for(const key of ["sourceHash","sourceContentSha256","contentHash","requirementHash","candidateHash","pairViewSha256"])if(!/^[a-f0-9]{64}$/.test(String(value?.[key]||"")))errors.push(`${key} must be a SHA-256 hash`);
++  if(value?.candidateHash!==value?.pairViewSha256)errors.push("pair view identity aliases differ");
+   if(value?.sourceHash&&value.sourceHash!==hash(value.source))errors.push("source identity hash is stale");
+   if(!value?.candidateId||value?.source?.candidateId!==value?.candidateId)errors.push("source identity must bind candidateId");
+   if(value?.source?.contentHash!==value?.contentHash)errors.push("source content hash differs from immutable content identity");
+@@ -26,7 +30,7 @@ export function validatePCheckedPair(value){
+   if(!value?.requirementId||!value?.checkContext||!value?.check)errors.push("requirement, check, and pair-specific checkContext are required");
+   if(value?.check?.candidateId!==value?.candidateId||value?.check?.requirementId!==value?.requirementId)errors.push("check does not bind this pair");
+   if(value?.preview&&(!/^[a-f0-9]{64}$/.test(String(value.preview.previewSha256||""))||value.preview.originalContentSha256===value.preview.previewSha256))errors.push("preview must bind a distinct measured derivative hash");
+-  if(!errors.length){const view={sourceHash:value.sourceHash,contentHash:value.contentHash,requirementHash:value.requirementHash,technicalHash:hash(value.technical),previewHash:value.preview?.previewSha256||null,score:value.score||null,contextHash:hash(value.checkContext),rubricVersion:value.versions?.rubric??null,promptVersion:value.versions?.prompt??null,modelVersion:value.versions?.model??null,routeVersion:value.versions?.route??null,observationHash:value.observation?hash(value.observation):null,adjudicationHash:value.adjudicationReceipt?hash(value.adjudicationReceipt):null};if(hash(view)!==value.candidateHash)errors.push("canonical checked-pair hash is stale");}
++  if(!errors.length){const view={sourceHash:value.sourceHash,sourceContentSha256:value.sourceContentSha256,contentHash:value.contentHash,requirementHash:value.requirementHash,technicalHash:hash(value.technical),previewHash:value.preview?.previewSha256||null,score:value.score||null,contextHash:hash(value.checkContext),rubricVersion:value.versions?.rubric??null,promptVersion:value.versions?.prompt??null,modelVersion:value.versions?.model??null,routeVersion:value.versions?.route??null,observationHash:value.observation?hash(value.observation):null,adjudicationHash:value.adjudicationReceipt?hash(value.adjudicationReceipt):null};if(hash(view)!==value.candidateHash)errors.push("canonical checked-pair hash is stale");}
+   return {ok:errors.length===0,errors};
+ }
+ 
+diff --git a/build/tools/lib/p_inventory_recovery.mjs b/build/tools/lib/p_inventory_recovery.mjs
+index 05f2183..6a9b72e 100644
+--- a/build/tools/lib/p_inventory_recovery.mjs
++++ b/build/tools/lib/p_inventory_recovery.mjs
+@@ -124,10 +124,11 @@ export async function recoverProductionPInventory(request={}){
+   const p04get=role=>{const row=p04Receipt.outputs?.find(item=>item.role===role);if(!row)throw fail("STALE_CHECKPOINT",`P04 ${role} artifact is missing`);return JSON.parse(fs.readFileSync(path.resolve(context.root,row.path),"utf8"));};
+   const queryLedger=p04get("query-ledger").items,candidateLedger=p04get("candidate-ledger").items,p04Candidates=p04get("candidates").items,p04Options=p04get("motion-options").items;
+   const recomputedFrontierHash=crypto.createHash("sha256").update(JSON.stringify({runId:context.runId,queryLedger,candidateLedger,candidates:p04Candidates})).digest("hex");if(recomputedFrontierHash!==frontierHash)throw fail("STALE_CHECKPOINT","P06 recovery frontier hash does not bind current P04 artifacts");
+-  if(!qualification.eligibleProviderIds.length||!qualification.qualificationBinding)return gaps.map(()=>({disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"CAPABILITY_UNAVAILABLE",action:"STOP",message:"current W401 provider qualification is unavailable",retryable:false}}));
++  if(!qualification.eligibleProviderIds.length||!qualification.qualificationBinding)return gaps.map(gap=>({gapId:gap.opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"CAPABILITY_UNAVAILABLE",action:"STOP",message:"current W401 provider qualification is unavailable",retryable:false}}));
+   const adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episode});
+   const results=[];
+-  for(const requirement of [...gaps].sort((a,b)=>String(a.opportunityId).localeCompare(String(b.opportunityId)))){
++  const orderedGaps=[...gaps].sort((a,b)=>String(a.opportunityId).localeCompare(String(b.opportunityId)));
++  for(const requirement of orderedGaps){
+     const resume=resumeRecovery.find(row=>row.requirementId===requirement.opportunityId)?.pending||null;
+     const protectedContext=contextFor(requirement),protectedContextHash=sha(protectedContext),source=eligibleSources({context,requirement,p05,protectedContextHash});
+     const contextRow=protectedGapContexts.find(row=>row.requirementId===requirement.opportunityId);if(!contextRow||contextRow.protectedContextHash!==protectedContextHash||sha(contextRow.protectedContext)!==protectedContextHash)throw fail("STALE_CHECKPOINT","P06 protected gap context binding is stale");
+@@ -162,13 +163,13 @@ export async function recoverProductionPInventory(request={}){
+       if(!valid.ok)throw fail("SCHEMA_MISMATCH",`engine recovery decision failed validation: ${valid.errors.join("; ")}`);
+       const discovery=await (await import("./p_media_adapters.mjs")).adaptS12ProviderFrontier({context,requirements:[requirement],queries:[item.resultVariant]});
+       if(discovery.frontier?.status==="deferred"||discovery.frontier?.status==="running"){const query=discovery.frontier.queryLedger?.find(row=>row.status==="deferred"||row.status==="running");deferred=query?.errors?.at(-1)||{code:"TRANSPORT_FAILURE",message:"provider recovery frontier deferred"};break;}
+-      const {discoverMotionOptions}=await import("../p04_discovery.mjs"),options=discoverMotionOptions({requirements:[requirement],providerFrontier:discovery.frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot}).motionOptionLedgers[0]?.options||[];
+-      produced.push({decision,candidates:discovery.frontier?.candidateRecords||[],motionOptions:options,variant:item.resultVariant,sourceCheckedPairs:sourcePairs,sourceRelevanceReceipts:sourceReceipts,adapterFingerprint,protectedContextQualificationHash:protectedQualification?sha(protectedQualification):sha(null),priorVariant:item.prior,resultVariant:item.resultVariant});
++      const {discoverMotionOptions}=await import("../p04_discovery.mjs"),discovered=discoverMotionOptions({requirements:[requirement],providerFrontier:discovery.frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),options=discovered.motionOptionLedgers[0]?.options||[];
++      produced.push({decision,candidates:discovery.frontier?.candidateRecords||[],motionOptionLedgers:discovered.motionOptionLedgers,dataSources:discovered.dataSourceLedger.sources,variant:item.resultVariant,sourceCheckedPairs:sourcePairs,sourceRelevanceReceipts:sourceReceipts,adapterFingerprint,protectedContextQualificationHash:protectedQualification?sha(protectedQualification):sha(null),priorVariant:item.prior,resultVariant:item.resultVariant});
+     }
+     if(deferred){results.push({disposition:"DEFERRED",variantKeys:produced.map(row=>row.variant.canonicalKey),pendingVariants:variants.map(row=>({priorVariant:row.prior,resultVariant:row.resultVariant})),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:deferred.code||"TRANSPORT_FAILURE",action:"DEFER",message:String(deferred.message||"provider recovery deferred"),retryable:true,nextEligibleAt:deferred.nextEligibleAt||null}});continue;}
+-    const allCandidates=produced.flatMap(row=>row.candidates),allOptions=produced.flatMap(row=>row.motionOptions),first=produced[0];
++    const allCandidates=produced.flatMap(row=>row.candidates),first=produced[0];
+     if(!allCandidates.length){results.push({disposition:"BLOCKED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[p04ReceiptHash,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first?{schemaVersion:"PRecoveryDecisionV1",...first.decision}:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"approved synonym frontier produced no candidates",retryable:false}});continue;}
+-    results.push({disposition:"RESOLVED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first.decision,decisions:produced.map(row=>row.decision),decisionEvidence:produced.map(row=>({sourceCheckedPairs:row.sourceCheckedPairs,sourceRelevanceReceipts:row.sourceRelevanceReceipts,adapterFingerprint:row.adapterFingerprint,protectedContextQualificationHash:row.protectedContextQualificationHash,priorVariant:row.priorVariant,resultVariant:row.resultVariant})),candidates:allCandidates,motionOptions:allOptions,protectedGapContexts});
++    results.push({disposition:"RESOLVED",variantKeys:produced.map(row=>row.variant.canonicalKey),inputManifestHashes:[`sha256:${p04ReceiptHash}`,...p05.manifestHashes],outputManifestHashes:[],actualDecisionReceipt:first.decision,decisions:produced.map(row=>row.decision),decisionEvidence:produced.map(row=>({sourceCheckedPairs:row.sourceCheckedPairs,sourceRelevanceReceipts:row.sourceRelevanceReceipts,adapterFingerprint:row.adapterFingerprint,protectedContextQualificationHash:row.protectedContextQualificationHash,priorVariant:row.priorVariant,resultVariant:row.resultVariant})),candidates:allCandidates,motionOptions:produced.flatMap(row=>row.motionOptionLedgers||[]),dataSources:produced.flatMap(row=>row.dataSources||[]),protectedGapContexts});
+   }
+-  return results;
++  return results.map((row,index)=>({...row,gapId:orderedGaps[index].opportunityId,dataSources:row.dataSources||[]}));
+ }
+diff --git a/build/tools/lib/p_media_adapters.mjs b/build/tools/lib/p_media_adapters.mjs
+index a0f9725..bc348c1 100644
+--- a/build/tools/lib/p_media_adapters.mjs
++++ b/build/tools/lib/p_media_adapters.mjs
+@@ -14,6 +14,7 @@ import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
+ import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
+ import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
+ import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
++import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
+ 
+ const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+@@ -94,6 +95,8 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
+       const requestOptions={requirement,providerId,contract,protectedContext,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode};
+       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
+       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
++      const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds}).selected;
++      if(!selected.some(row=>row.providerId===providerId))continue;
+       if(structuredContext){
+         const capability=protectedContextByProvider[providerId];
+         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
+@@ -102,8 +105,8 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
+       try{
+         const built=buildQueryVariants(requestOptions);
+         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
+-        if(supplied.length){for(const variant of supplied){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});providerVariants.push(variant);}}
+-        else if(queries.length===0)providerVariants.push(...built);
++        const variants=supplied.length?supplied:queries.length===0?built:[];
++        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+       }
+       catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
+     }
+@@ -127,6 +130,7 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
+   const mediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[kind]||kind;
+   if (["video","image","audio"].includes(mediaKind)) {
+     const probe=probeMediaTechnical({file,contract});
++    if(probe.status==="PASS"&&["video","image"].includes(mediaKind)&&(!Number.isSafeInteger(probe.measured?.width)||probe.measured.width<1||!Number.isSafeInteger(probe.measured?.height)||probe.measured.height<1))return {...probe,status:"UNKNOWN",reason:"media probe did not measure positive frame geometry"};
+     if(probe.status!=="PASS"||mediaKind!=="audio")return probe;
+     const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../.."),bundled=path.join(root,"node_modules","ffprobe-static","bin",process.platform,process.arch,`ffprobe${process.platform==="win32"?".exe":""}`),binary=process.env.FFPROBE_PATH||(fs.existsSync(bundled)?bundled:"ffprobe");
+     const extra=spawnSync(binary,["-v","error","-show_entries","stream=sample_rate,channels,codec_name:format=duration,size","-of","json",path.resolve(file)],{encoding:"utf8",timeout:30000,shell:false});
+@@ -183,6 +187,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
+   const expiry=candidate?.rights?.expiresAt||candidate?.rights?.expiryDate||candidate?.rights?.validUntil;
+   if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now())){
+     const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"rights admission blocked media transfer and model review",evidenceRef:null},observation});
++    if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||"")))check.checkedPair=buildPCheckedPair({candidate,requirement,check,checkContext,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex")});
+     return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
+   }
+   const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement});
+diff --git a/build/tools/lib/p_production_media_services.mjs b/build/tools/lib/p_production_media_services.mjs
+index eed891f..112b099 100644
+--- a/build/tools/lib/p_production_media_services.mjs
++++ b/build/tools/lib/p_production_media_services.mjs
+@@ -8,6 +8,8 @@ import {validateLunaReceipt} from "./p_luna_routes.mjs";
+ import {createPRouteClients} from "./p_route_clients.mjs";
+ import {createGeminiPAudioAuditionServices} from "./gemini_p_audio_audition.mjs";
+ import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
++import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
++import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
+ 
+ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+ const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
+@@ -52,8 +54,14 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
+     if(!qualifyProviderRoutes({context}).eligibleProviderIds.includes(candidate.providerId))throw fail("CAPABILITY_UNAVAILABLE","provider route lost docs, probe, registration, enabled status, or zero-cost qualification");
+     const {loadProviderContract,contractHash}=await import("./provider_contracts.mjs");
+     if(contractHash(loadProviderContract(root,candidate.providerId))!==candidate.provenance?.contractHash)throw fail("STALE_CHECKPOINT","candidate provider contract hash is stale");
+-    if(fs.existsSync(file))bytes=fs.readFileSync(file);
+-    else{const {download}=await import("./http.mjs");await download(candidate.directUrl,file,{expectedKind:mediaKind});bytes=fs.readFileSync(file);}
++    const {readAdoptedProviderQualification}=await import("./provider_qualification_release.mjs");
++    const adopted=readAdoptedProviderQualification({root,episodeId:context.episode});
++    const qualification=adopted.snapshot.rows.find(row=>row.providerId===candidate.providerId);
++    const contract=loadProviderContract(root,candidate.providerId);
++    if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
++    const {download}=await import("./http.mjs");
++    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers})}});
++    bytes=fs.readFileSync(file);
+   }
+   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
+   const contentSha256=sha(bytes);
+@@ -61,7 +69,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
+   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
+   else fs.writeFileSync(file,bytes,{flag:"wx"});
+   const relativePath=path.relative(root,file).replaceAll("\\","/");
+-  const providerContract={};
++  const providerContract=candidate.providerId==="owned-library"?{}:loadProviderContract(root,candidate.providerId);
+   const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
+   const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
+   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
+@@ -89,8 +97,9 @@ export function createProductionMediaServices({context}={}){
+       const evidence={candidate,candidateHash:sha(candidate),requirement,requirementHash:sha(requirement),rubric,rubricHash:sha(rubric),...(protectedContext?{protectedContext,protectedContextHash:sha(protectedContext)}:{})};
+       const userText=JSON.stringify(canonical(evidence));
+       let response;
++      const responseJsonSchema={type:"object",additionalProperties:false,required:["candidateHash","requirementHash","score","coverage","matchedTerms","queryTerms","warning",...(protectedContext?.mode==="structured"?["protectedContextAssessment"]:[])],properties:{candidateHash:{type:"string",const:evidence.candidateHash},requirementHash:{type:"string",const:evidence.requirementHash},score:{type:"number",minimum:0,maximum:100},coverage:{type:"number",minimum:0,maximum:1},matchedTerms:{type:"array",maxItems:64,items:{type:"string",maxLength:160}},queryTerms:{type:"array",maxItems:64,items:{type:"string",maxLength:160}},warning:{type:"boolean"},...(protectedContext?.mode==="structured"?{protectedContextAssessment:{type:"object",additionalProperties:false,required:["candidateHash","requirementHash","protectedContextHash","entities","places","eras","exclusions"],properties:{candidateHash:{type:"string",const:evidence.candidateHash},requirementHash:{type:"string",const:evidence.requirementHash},protectedContextHash:{type:"string",const:sha(protectedContext)},entities:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},places:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},eras:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}},exclusions:{type:"array",maxItems:64,items:{type:"object",additionalProperties:false,required:["term","verdict","evidence"],properties:{term:{type:"string",maxLength:160},verdict:{enum:["SATISFIED","VIOLATED","UNKNOWN"]},evidence:{type:"string",maxLength:500}}}}}}}:{})}};
+       const systemText=`Score only the supplied candidate against the frozen requirement and rubric. Return strict JSON with candidateHash, requirementHash, score, coverage, matchedTerms, warning, and queryTerms.${protectedContext?.mode==="structured"?" Include protectedContextAssessment with one verdict/evidence row for each exact entity, place, era, and exclusion term, in supplied order; do not infer unobserved media facts.":""} Do not accept or select media.`;
+-      try{if(typeof invoke==="function")response=await invoke({task:taskName,userText,evidence,context:routeContext});else response=await routes.lunaClient.call(taskName,{systemText,userText,jsonMode:true,requestedOutputTokens:routes.getTaskSpec(taskName).maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
++      try{if(typeof invoke==="function")response=await invoke({task:taskName,userText,evidence,responseJsonSchema,context:routeContext});else response=await routes.lunaClient.call(taskName,{systemText,userText,jsonMode:true,responseJsonSchema,requestedOutputTokens:routes.getTaskSpec(taskName).maxTokens,logicalUnitId:`${evidence.candidateHash}:${evidence.requirementHash}`});}catch(error){return {status:"UNKNOWN",reason:`Luna relevance route unavailable: ${error.code||"provider-error"}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"TRANSPORT_FAILURE",errorClass:error.errorClass||null};}
+       const author=response?.authoredBy||{},receipt=response?.routeEvidence;let value;try{if(typeof response?.text!=="string")throw Object.assign(new Error("relevance response has no authenticated model text"),{code:"PROVIDER_SHAPE_ERROR"});value=parsePModelJson(response,{root:context.root,taskName}).value;}catch(error){return {status:"UNKNOWN",reason:`Luna relevance completion invalid: ${error.errorClass||error.code}; ${String(error.message||"").slice(0,240)}`,cause:error.code||"SCHEMA_MISMATCH",errorClass:error.errorClass||null};}
+       const receiptCheck=validateLunaReceipt(receipt,{context,taskName,policyHash:context.policy?.productionLunaTransport?.policyHash});
+       if(!receiptCheck.ok||!receipt.requestId||
+diff --git a/build/tools/lib/provider_clients.mjs b/build/tools/lib/provider_clients.mjs
+index 3cbb6e4..b6d67ed 100644
+--- a/build/tools/lib/provider_clients.mjs
++++ b/build/tools/lib/provider_clients.mjs
+@@ -1449,7 +1449,10 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
+     cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
+     root, episodeId,
+   };
+-  const variant = protectedContextQualificationVariant || (qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput));
++  const suppliedRaw=options?.queryVariant;
++  const supplied=suppliedRaw&&typeof suppliedRaw==="object"?Object.fromEntries(Object.entries(suppliedRaw).filter(([key])=>key!=="resolvedRequest")):suppliedRaw;
++  const variant = protectedContextQualificationVariant || (supplied ? supplied : qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput));
++  if(supplied&&(!protectedContextQualificationVariant&&(supplied.providerId!==providerId||supplied.requirementId!==String(options?.requirementId||options?.item?.id||"provider-search")||supplied.contractHash!==contractHash(contract))))throw new ContractError("STALE_CHECKPOINT","supplied P04 query variant is not bound to the current provider request",{providerId});
+   const errors = validateQueryVariant(variant).errors;
+   if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
+   return {contract, variant};
+diff --git a/build/tools/p05_checks.mjs b/build/tools/p05_checks.mjs
+index e9b661c..fb6b5c3 100644
+--- a/build/tools/p05_checks.mjs
++++ b/build/tools/p05_checks.mjs
+@@ -15,18 +15,22 @@ export async function produceP05(context){
+   const requirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
+   const reqById=new Map(requirements.map(row=>[row.opportunityId,row]));const candidateById=new Map(candidateSet.items.map(row=>[row.candidateId,row]));
+   const pairs=new Map();for(const ledger of optionSet.items)for(const option of ledger.options){const key=`${option.candidateId}\0${ledger.requirementId}`;pairs.set(key,{candidate:candidateById.get(option.candidateId),requirement:reqById.get(ledger.requirementId)});}
+-  const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[];
++  const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[],observations=[],reviews=[];
+   const sourceMaterializations=structuredClone(readPArtifact({context,stageId:"P04",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
+   for(const pair of pairs.values()){
+     if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
+     const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot});
+     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
+     let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);
++    const checkedPair=reviewed.check.checkedPair;if(!checkedPair?.sourceContentSha256||!checkedPair?.pairViewSha256)throw Object.assign(new Error("P05 attempted pair lacks source-content and pair-view identities"),{code:"SCHEMA_MISMATCH"});
++    const observation={observationId:`p05-observation-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,measuredTechnical:reviewed.check.checks.find(row=>row.type==="technical")||null,relevance:reviewed.check.checkedPair.score||null,scoredBy:reviewed.relevanceReceipt?.envelope?.selectedModel||"local-candidate-checks",relevanceReceiptHash:reviewed.relevanceReceipt?sha(reviewed.relevanceReceipt):null};
++    const reviewerReceipt={reviewId:`p05-review-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,checkHash:sha(reviewed.check),reviewerId:"p05-rubric-checks-v1",decision:reviewed.check.decision,recordedAt:new Date().toISOString()};
++    observations.push(observation);reviews.push(reviewerReceipt);
+   }
+   const candidateHash=sha(candidateSet.items),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
+   const rejections=buildRejectionLedger({checks,candidateHash,requirementHash,generatedAt});
+   const uncertainties=buildUncertaintyLedger({checks,candidateHash,requirementHash,generatedAt});
+-  const observations=set(context.episode,context.runId,"observations",[]),reviews=set(context.episode,context.runId,"reviews",[]);
++  const observationSet=set(context.episode,context.runId,"observations",observations),reviewSet=set(context.episode,context.runId,"reviews",reviews);
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks`;
+   return {outputs:[
+     {role:"candidates",relativePath:`${base}/candidates.json`,payload:{...candidateSet,items:candidateSet.items.map(row=>measuredCandidates.get(row.candidateId)||row)},schema:"PipelineArtifactSetV1"},
+@@ -35,8 +39,8 @@ export async function produceP05(context){
+     {role:"check-contexts",relativePath:`${base}/check_contexts.json`,payload:set(context.episode,context.runId,"checkContexts",contexts),schema:"PipelineArtifactSetV1"},
+     {role:"rejections",relativePath:`${base}/rejections.json`,payload:rejections,schema:"RejectionLedgerV2"},
+     {role:"uncertainties",relativePath:`${base}/uncertainties.json`,payload:uncertainties,schema:"UncertaintyLedgerV1"},
+-    {role:"observations",relativePath:`${base}/observations.json`,payload:observations,schema:"PipelineArtifactSetV1"},
+-    {role:"review-receipts",relativePath:`${base}/review_receipts.json`,payload:reviews,schema:"PipelineArtifactSetV1"},
++    {role:"observations",relativePath:`${base}/observations.json`,payload:observationSet,schema:"PipelineArtifactSetV1"},
++    {role:"review-receipts",relativePath:`${base}/review_receipts.json`,payload:reviewSet,schema:"PipelineArtifactSetV1"},
+     {role:"luna-call-receipts",relativePath:`${base}/luna_call_receipts.json`,payload:{schemaVersion:"PLunaReceiptSetV1",episodeId:context.episode,runId:context.runId,calls:lunaCalls},schema:"PLunaReceiptSetV1"},
+     {role:"source-materializations",relativePath:`${base}/source_materializations.json`,payload:sourceMaterializations,schema:"AssetMaterializationManifestV1"},
+   ],workUnits:[]};
+diff --git a/build/tools/p06_inventory_gate.mjs b/build/tools/p06_inventory_gate.mjs
+index f3da51a..8dfdc6e 100644
+--- a/build/tools/p06_inventory_gate.mjs
++++ b/build/tools/p06_inventory_gate.mjs
+@@ -12,6 +12,9 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
+ 
+ const sha=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
++const overlaySchema=JSON.parse(fs.readFileSync(new URL("../schemas/POverlayOptionSetV1.schema.json",import.meta.url),"utf8"));
++export function validatePOverlayOptionSet(value){const errors=validateJsonSchema(value,overlaySchema);if(!errors.length){const optionIds=value.items.map(row=>row.optionId),sourceRefs=value.items.map(row=>row.sourceRef);if(new Set(optionIds).size!==optionIds.length)errors.push("optionId values must be unique");if(new Set(sourceRefs).size!==sourceRefs.length)errors.push("sourceRef values must be unique");}return {ok:errors.length===0,errors};}
++export function indexPRecoveryResultsByGap(gaps,results){if(!Array.isArray(gaps)||!Array.isArray(results)||results.length!==gaps.length)throw Object.assign(new Error("P06 recovery result count differs from current gaps"),{code:"SCHEMA_MISMATCH"});const byGap=new Map();for(const row of results){if(typeof row?.gapId!=="string"||!gaps.some(gap=>gap.opportunityId===row.gapId)||byGap.has(row.gapId))throw Object.assign(new Error("P06 recovery results must uniquely bind current gapId values"),{code:"SCHEMA_MISMATCH"});byGap.set(row.gapId,row);}if(byGap.size!==gaps.length)throw Object.assign(new Error("P06 recovery omitted a current gapId"),{code:"SCHEMA_MISMATCH"});return byGap;}
+ function mergeMaterialization(assets,incoming){const rows=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of rows)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting content, rights, or recipe identity`),{code:"STALE_CHECKPOINT"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
+ function mergeCandidate(candidates,incoming){const prior=candidates.find(row=>row.candidateId===incoming.candidateId);if(!prior){candidates.push(incoming);return;}if(prior.contentHash!==incoming.contentHash||sha(prior.rights)!==sha(incoming.rights)||prior.providerId!==incoming.providerId||prior.providerItemId!==incoming.providerItemId)throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes or rights across P06 recovery`),{code:"STALE_CHECKPOINT"});}
+ function currentP05Evidence(context) {
+@@ -49,6 +52,17 @@ function currentP05Evidence(context) {
+     ].sort(),
+   };
+ }
++
++/** Build the pair-checked options contract consumed by P07. */
++export function buildPOverlayOptionSet({motionOptionLedgers,dataSourceLedger,checks,materializations,requirements}={}){
++  if(!Array.isArray(motionOptionLedgers)||!Array.isArray(dataSourceLedger?.sources)||!Array.isArray(checks)||!Array.isArray(materializations?.assets)||!Array.isArray(requirements))throw Object.assign(new Error("POverlayOptionSetV1 inputs are incomplete"),{code:"MISSING_FIELD"});
++  const episodeId=materializations.episodeId,runId=materializations.runId;
++  if(!/^EP\d{3}$/.test(String(episodeId||""))||!/^run-v1-[a-f0-9]{64}$/.test(String(runId||""))||motionOptionLedgers.some(row=>row.runId!==runId)||dataSourceLedger.runId!==runId)throw Object.assign(new Error("POverlayOptionSetV1 current episode/run identity is stale"),{code:"STALE_CHECKPOINT"});
++  const requirementById=new Map(requirements.map(row=>[row.opportunityId,row])),checkByPair=new Map(checks.map(row=>[`${row.requirementId}\0${row.candidateId}`,row])),assetByCandidate=new Map(materializations.assets.map(row=>[row.candidateId,row])),dataByHash=new Map(dataSourceLedger.sources.filter(row=>row.candidateId).map(row=>[row.dataSourceHash,row]));
++  const items=[],optionIds=new Set(),sourceRefs=new Set();
++  for(const ledger of motionOptionLedgers){if(ledger.runId!==runId||!Array.isArray(ledger.options))throw Object.assign(new Error("P04 motion option ledger is stale or malformed"),{code:"STALE_CHECKPOINT"});const requirement=requirementById.get(ledger.requirementId);if(!requirement)throw Object.assign(new Error("P04 option references a missing current requirement"),{code:"STALE_CHECKPOINT"});for(const option of ledger.options){const check=checkByPair.get(`${ledger.requirementId}\0${option.candidateId}`),pair=check?.checkedPair,asset=assetByCandidate.get(option.candidateId);if(!check||check.decision!=="ELIGIBLE_FOR_EDITORIAL_REVIEW"||!pair||pair.candidateId!==option.candidateId||pair.requirementId!==ledger.requirementId||!asset||asset.sourceHash!==pair.sourceContentSha256)continue;const rights=check.checks?.find(row=>row.type==="rights"&&row.status==="PASS");if(!rights?.evidenceRef?.sha256)continue;const isData=(requirement.dataRefs||[]).length>0,source=dataByHash.get(option.dataSourceHash);if(isData&&(!source||source.requirementId!==ledger.requirementId||source.candidateId!==option.candidateId))continue;const sourceRef=`source-v1-${sha({p04OptionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,sourceContentSha256:pair.sourceContentSha256})}`,optionId=option.optionId;if(optionIds.has(optionId)||sourceRefs.has(sourceRef))throw Object.assign(new Error("POverlayOptionSetV1 option and source identities must be unique"),{code:"SCHEMA_MISMATCH"});optionIds.add(optionId);sourceRefs.add(sourceRef);items.push({optionId,requirementId:ledger.requirementId,kind:isData?"data":"motion",sourceRef,sourceContentSha256:pair.sourceContentSha256,pairViewSha256:pair.pairViewSha256,rightsRef:rights.evidenceRef.sha256,materializationRef:sha(asset),checkRef:pair.pairViewSha256});}}
++  const value={schemaVersion:"POverlayOptionSetV1",episodeId,runId,items};const valid=validatePOverlayOptionSet(value);if(!valid.ok)throw Object.assign(new Error(`POverlayOptionSetV1 is invalid: ${valid.errors.join("; ")}`),{code:"SCHEMA_MISMATCH"});return value;
++}
+ function currentQualification(context){try{return readAdoptedProviderQualification({root:context.root,episodeId:context.episode});}catch{return null;}}
+ export async function produceP06(context){
+   const candidatesArtifact=readPArtifact({context,stageId:"P05",role:"candidates",schema:"PipelineArtifactSetV1"});
+@@ -61,23 +75,28 @@ export async function produceP06(context){
+   const p04Candidates=readPArtifact({context,stageId:"P04",role:"candidate-ledger",schema:"PipelineArtifactSetV1"}).items;
+   const frontierHash=sha({runId:context.runId,queryLedger:p04Queries,candidateLedger:p04Candidates,candidates:readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"}).items});
+   let candidates=[...candidatesArtifact.items],checks=[...checksArtifact.items],checkContexts=[...contextsArtifact.items],options=structuredClone(optionsArtifact.items);
+-  const recoveryEntries=[],lunaCalls=[];const currentEvidence={...currentP05Evidence(context),qualification:currentQualification(context)};let summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts});let matrix=buildCoverageMatrix(summary);let gate=validateInventoryGate({summary,coverageMatrix:matrix});
++  const recoveryEntries=[],lunaCalls=[],recoveredDataSources=[];const currentEvidence={...currentP05Evidence(context),qualification:currentQualification(context)};let summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts});let matrix=buildCoverageMatrix(summary);let gate=validateInventoryGate({summary,coverageMatrix:matrix});
+   for(let round=1;gate.status!=="PASS"&&round<=context.policy.maxWideningRounds;round++){
+     const gaps=summary.terminalGap.map(row=>opportunities.find(op=>op.opportunityId===row.opportunityId)).filter(Boolean);if(!gaps.length)break;
+-    const recovered=await recoverPInventory({context,gaps,round,frontierHash,currentEvidence});recoveryEntries.push(...recovered.entries);
+-    if(recovered.results?.length){for(let index=0;index<recovered.results.length;index++){const row=recovered.results[index],requirement=gaps[index];if(!requirement)throw Object.assign(new Error("P06 recovery result does not bind a current requirement"),{code:"SCHEMA_MISMATCH"});if(row.disposition==="DEFERRED")continue;const cached=row.checkpointResult,checkStart=checks.length;let checkedCandidates=[];if(cached){for(const item of cached.candidates||[])mergeCandidate(candidates,item);checks.push(...(cached.checks||[]));for(const item of cached.checkContexts||[])if(!checkContexts.some(ctx=>ctx.requirement.opportunityId===item.requirement.opportunityId&&ctx.contextHash===item.contextHash))checkContexts.push(item);for(const asset of cached.materializations||[])mergeMaterialization(material.assets,asset);if(cached.options)options=mergeOptions(options,cached.options);checkedCandidates=cached.candidates||[];}else{for(const candidate of row.candidates||[]){const prior=checks.find(item=>item.candidateId===candidate.candidateId&&item.requirementId===requirement.opportunityId&&item.candidateHash===sha(candidate)&&item.requirementHash===sha(requirement)&&item.checkedPair?.sourceHash&&item.checkedPair?.contentHash===candidate.contentHash&&item.checkedPair?.requirementHash===sha(requirement));if(prior){checkedCandidates.push(candidate);continue;}const reviewed=await adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot:context.capabilitySnapshot});const checked=reviewed.checkedCandidate||candidate;mergeCandidate(candidates,checked);reviewed.check.candidateHash=sha(checked);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(reviewed.materialization?.asset)mergeMaterialization(material.assets,reviewed.materialization.asset);if(!checkContexts.some(item=>item.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&item.contextHash===reviewed.checkContext.contextHash))checkContexts.push(reviewed.checkContext);if(reviewed.check.checks.some(item=>item.status==="UNKNOWN"&&item.type==="technical"))throw Object.assign(new Error("recovered candidate lacks bounded technical evidence"),{code:"AUTH_UNAVAILABLE"});checkedCandidates.push(checked);}}for(const asset of row.materializations||[])mergeMaterialization(material.assets,asset);if(row.materialization)mergeMaterialization(material.assets,row.materialization.asset||row.materialization);if(row.motionOptions)options=mergeOptions(options,row.motionOptions);if(!cached)recovered.persistGapResult?.(requirement.opportunityId,{candidates:checkedCandidates,checks:checks.slice(checkStart),checkContexts:checkContexts.filter(item=>item.requirement.opportunityId===requirement.opportunityId),materializations:material.assets.filter(item=>checkedCandidates.some(candidate=>candidate.candidateId===item.candidateId)),options:row.motionOptions||[],frontierHash,nextRound:round+1});}}
++    const suppliedRecovery=context.services?.p06GapRecovery;const recoveryContext={...context,services:{...context.services,p06GapRecovery:async request=>{let rows;if(typeof suppliedRecovery==="function")rows=await suppliedRecovery(request);else{const {createProductionMediaServices}=await import("./lib/p_production_media_services.mjs");rows=await createProductionMediaServices({context}).p06GapRecovery({...request,context});}const byGap=indexPRecoveryResultsByGap(request.gaps,rows);return request.gaps.map(gap=>byGap.get(gap.opportunityId));}}};
++    const recovered=await recoverPInventory({context:recoveryContext,gaps,round,frontierHash,currentEvidence});recoveryEntries.push(...recovered.entries);
++    if(recovered.results?.length){const byGap=indexPRecoveryResultsByGap(gaps,recovered.results);for(const requirement of gaps){const row=byGap.get(requirement.opportunityId);if(row.disposition==="DEFERRED")continue;recoveredDataSources.push(...(row.dataSources||[]));const cached=row.checkpointResult,checkStart=checks.length;let checkedCandidates=[];if(cached){for(const item of cached.candidates||[])mergeCandidate(candidates,item);checks.push(...(cached.checks||[]));for(const item of cached.checkContexts||[])if(!checkContexts.some(ctx=>ctx.requirement.opportunityId===item.requirement.opportunityId&&ctx.contextHash===item.contextHash))checkContexts.push(item);for(const asset of cached.materializations||[])mergeMaterialization(material.assets,asset);if(cached.options)options=mergeOptions(options,cached.options);checkedCandidates=cached.candidates||[];}else{for(const candidate of row.candidates||[]){const prior=checks.find(item=>item.candidateId===candidate.candidateId&&item.requirementId===requirement.opportunityId&&item.candidateHash===sha(candidate)&&item.checkedPair?.sourceHash&&item.checkedPair?.contentHash===candidate.contentHash&&item.checkedPair?.requirementHash===sha(requirement));if(prior){checkedCandidates.push(candidate);continue;}const reviewed=await adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot:context.capabilitySnapshot});const checked=reviewed.checkedCandidate||candidate;mergeCandidate(candidates,checked);reviewed.check.candidateHash=sha(checked);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(reviewed.materialization?.asset)mergeMaterialization(material.assets,reviewed.materialization.asset);if(!checkContexts.some(item=>item.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&item.contextHash===reviewed.checkContext.contextHash))checkContexts.push(reviewed.checkContext);if(reviewed.check.checks.some(item=>item.status==="UNKNOWN"&&item.type==="technical"))throw Object.assign(new Error("recovered candidate lacks bounded technical evidence"),{code:"AUTH_UNAVAILABLE"});checkedCandidates.push(checked);}}for(const asset of row.materializations||[])mergeMaterialization(material.assets,asset);if(row.materialization)mergeMaterialization(material.assets,row.materialization.asset||row.materialization);if(row.motionOptions)options=mergeOptions(options,row.motionOptions);if(!cached)recovered.persistGapResult?.(requirement.opportunityId,{candidates:checkedCandidates,checks:checks.slice(checkStart),checkContexts:checkContexts.filter(item=>item.requirement.opportunityId===requirement.opportunityId),materializations:material.assets.filter(item=>checkedCandidates.some(candidate=>candidate.candidateId===item.candidateId)),options:row.motionOptions||[],frontierHash,nextRound:round+1});}}
+     if(recovered.status==="DEFERRED")throw Object.assign(new Error("P06 transport or decision route is deferred; semantic widening round was not consumed"),{code:"AUTH_UNAVAILABLE"});
+     summary=buildInventorySummary({candidates,checks,opportunities,capabilitySnapshot:context.capabilitySnapshot,checkContexts});matrix=buildCoverageMatrix(summary);gate=validateInventoryGate({summary,coverageMatrix:matrix});
+     if(gate.status!=="PASS"&&round===context.policy.maxWideningRounds)break;
+   }
+   if(gate.status!=="PASS")throw Object.assign(new Error(`P06 essential inventory is blocked: ${gate.errors.join("; ")}`),{code:"COVERAGE_BLOCK"});
+   const recovery={schemaVersion:"PRecoveryLedgerV1",episodeId:context.episode,runId:context.runId,entries:recoveryEntries};
++  const dataSourceLedger=readPArtifact({context,stageId:"P04",role:"data-sources",schema:"DataSourceLedgerV1"});
++  for(const source of recoveredDataSources)if(!dataSourceLedger.sources.some(row=>row.dataSourceHash===source.dataSourceHash&&row.requirementId===source.requirementId))dataSourceLedger.sources.push(source);
++  const overlayOptions=buildPOverlayOptionSet({motionOptionLedgers:options,dataSourceLedger,checks,materializations:material,requirements:opportunities});
+   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/inventory`;
+   return {outputs:[
+     {role:"inventory-summary",relativePath:`${base}/summary.json`,payload:summary,schema:"InventorySummaryV1"},
+     {role:"coverage-matrix",relativePath:`${base}/coverage.json`,payload:matrix,schema:"CoverageMatrixV1"},
+     {role:"inventory-gate",relativePath:`${base}/gate.json`,payload:gate,schema:"InventoryGateV1"},
+     {role:"recovery",relativePath:`${base}/recovery.json`,payload:recovery,schema:"PRecoveryLedgerV1"},
++    {role:"overlay-options",relativePath:`${base}/overlay_options.json`,payload:overlayOptions,schema:"POverlayOptionSetV1"},
+     {role:"candidates",relativePath:`${base}/candidates.json`,payload:set(context.episode,context.runId,"candidates",candidates),schema:"PipelineArtifactSetV1"},
+     {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",checks),schema:"PipelineArtifactSetV1"},
+     {role:"check-contexts",relativePath:`${base}/check_contexts.json`,payload:set(context.episode,context.runId,"checkContexts",checkContexts),schema:"PipelineArtifactSetV1"},
+diff --git a/build/tools/test_p03_p06_pipeline.mjs b/build/tools/test_p03_p06_pipeline.mjs
+index c0cef37..08b3a15 100644
+--- a/build/tools/test_p03_p06_pipeline.mjs
++++ b/build/tools/test_p03_p06_pipeline.mjs
+@@ -76,7 +76,7 @@ try{
+   const rubric={minimumScore:1,minimumCoverage:0,observationRequired:false};
+   context.services.candidateChecks=({candidate:current,requirement,capabilitySnapshot:capabilities})=>{checksRun++;const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:null});const check=runCandidateChecks({candidate:current,requirement,checkContext,capabilitySnapshot:capabilities,mediaProbe:{status:"PASS",measured:{width:1920,height:1080,fileSha256:hash("candidate-bytes")},evidenceRef:{kind:"media-probe",sha256:hash("candidate-bytes"),source:"fixture-local-file"}}});return {check,checkContext};};
+   const recoveredOption={optionId:`motion-v1-${hash("recovery-option").slice(0,32)}`,providerId:"test-provider",queryVariantId:"recovery-query",pageKey:`page-v1-${hash("recovery-page")}`,candidateId:candidate.candidateId,treatmentId:"still-motion",dataSourceHash:null,audioOption:{kind:"none",candidateId:null,sourceHash:null},generationEligibility:{eligible:false,reason:"POLICY_NOT_ELIGIBLE"},capabilitySnapshotHash:hash(capabilitySnapshot)};
+-  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
++  context.services.p06GapRecovery=async({gaps,round})=>{recoveryCalls++;assert.equal(round,1);assert.equal(gaps.length,1);return [{gapId:gaps[0].opportunityId,disposition:"BLOCKED",variantKeys:[],inputManifestHashes:[],outputManifestHashes:[],actualDecisionReceipt:null,error:{schemaVersion:"CommonErrorV1",code:"COVERAGE_BLOCK",action:"STOP",message:"fixture has no authenticated current P05/P04 recovery evidence",retryable:false}}];};
+   for (const stageId of ["P04", "P05"]) {
+     const receiptPath = path.join(paths.receipts, `${stageId}.json`);
+     const originalBytes = fs.readFileSync(receiptPath);
+@@ -104,7 +104,7 @@ try{
+   assert.deepEqual(["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`)))),priorReceiptHashes,"recovery retains earlier stage receipt hashes");
+   assert.deepEqual(trace,["P03","P04","P05","P06"]);
+ 
+-  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async()=>[{disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
++  const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
+   const deferredEvidence = {
+     p05ReceiptHash: crypto.createHash("sha256")
+       .update(fs.readFileSync(path.join(paths.receipts, "P05.json")))
+@@ -139,7 +139,7 @@ try{
+   const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${protectedContextHash}`,producerVersion:"p06-recovery-v1",inputHashes});
+   assert.equal(deferredStore.readCheckpoint(workUnitId).semanticRounds,0,"transport deferral consumes zero semantic rounds");
+ 
+-  const boundedContext={...context,services:{p06GapRecovery:async()=>[{disposition:"BLOCKED"}]}};
++  const boundedContext={...context,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"BLOCKED"}]}};
+   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);
+   assert.deepEqual(trace,["P03","P04","P05","P06"],"P stages do not invoke S package entrypoints");
+   console.log("P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call.");
+diff --git a/build/tools/test_p04_p06_contract.mjs b/build/tools/test_p04_p06_contract.mjs
+new file mode 100644
+index 0000000..5dbd44c
+--- /dev/null
++++ b/build/tools/test_p04_p06_contract.mjs
+@@ -0,0 +1,34 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {FIXTURE_RANGE_LABEL,assertFixtureEpisode} from "./lib/fixture_episode.mjs";
++import {buildPOverlayOptionSet,indexPRecoveryResultsByGap,validatePOverlayOptionSet} from "./p06_inventory_gate.mjs";
++
++const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0],"exercise the P04-P06 overlay contract");
++const hash="a".repeat(64);
++
++test("P06 overlay option schema binds motion and data lineage with pair hashes",()=>{
++  const value={schemaVersion:"POverlayOptionSetV1",episodeId:fixtureEpisode,runId:`run-v1-${hash}`,items:[{optionId:"option-a",requirementId:"requirement-a",kind:"motion",sourceRef:"source-a",sourceContentSha256:hash,pairViewSha256:hash,rightsRef:hash,materializationRef:hash,checkRef:hash},{optionId:"option-b",requirementId:"requirement-b",kind:"data",sourceRef:"source-b",sourceContentSha256:"b".repeat(64),pairViewSha256:"c".repeat(64),rightsRef:"d".repeat(64),materializationRef:"e".repeat(64),checkRef:"f".repeat(64)}]};
++  assert.equal(validatePOverlayOptionSet(value).ok,true);
++  assert.equal(validatePOverlayOptionSet({...value,items:[value.items[0],{...value.items[1],sourceRef:value.items[0].sourceRef}]}).ok,false);
++  const schema=JSON.parse(fs.readFileSync(new URL("../schemas/POverlayOptionSetV1.schema.json",import.meta.url),"utf8"));
++  assert.equal(schema.additionalProperties,false);
++  assert.ok(schema.properties.items.items.required.includes("pairViewSha256"));
++});
++
++test("P06 overlay set includes checked data and motion source lineage",()=>{
++  const runId=`run-v1-${hash}`,requirements=[{opportunityId:"motion-requirement",dataRefs:[]},{opportunityId:"data-requirement",dataRefs:[{kind:"numeric-series"}]}];
++  const candidateIds=["motion-candidate","data-candidate"],sourceHashes=["1".repeat(64),"2".repeat(64)],pairHashes=["3".repeat(64),"4".repeat(64)],dataHash="5".repeat(64);
++  const checks=candidateIds.map((candidateId,index)=>({candidateId,requirementId:requirements[index].opportunityId,decision:"ELIGIBLE_FOR_EDITORIAL_REVIEW",checkedPair:{candidateId,requirementId:requirements[index].opportunityId,sourceContentSha256:sourceHashes[index],pairViewSha256:pairHashes[index]},checks:[{type:"rights",status:"PASS",evidenceRef:{sha256:"6".repeat(64)}}]}));
++  const value=buildPOverlayOptionSet({motionOptionLedgers:[{runId,requirementId:"motion-requirement",options:[{optionId:"motion-option",candidateId:candidateIds[0],treatmentId:"still-motion",dataSourceHash:null}]},{runId,requirementId:"data-requirement",options:[{optionId:"data-option",candidateId:candidateIds[1],treatmentId:"chart",dataSourceHash:dataHash}]}],dataSourceLedger:{runId,sources:[{requirementId:"data-requirement",candidateId:candidateIds[1],dataSourceHash:dataHash}]},checks,materializations:{episodeId:fixtureEpisode,runId,assets:candidateIds.map((candidateId,index)=>({candidateId,sourceHash:sourceHashes[index],kind:"image"}))},requirements});
++  assert.deepEqual(value.items.map(row=>row.kind).sort(),["data","motion"]);
++  assert.deepEqual(value.items.map(row=>row.pairViewSha256).sort(),pairHashes.sort());
++});
++
++test("P06 recovery results map by gapId when returned in a different order",()=>{
++  const gaps=[{opportunityId:"gap-first"},{opportunityId:"gap-second"}],results=[{gapId:"gap-second",disposition:"RESOLVED"},{gapId:"gap-first",disposition:"BLOCKED"}];
++  const indexed=indexPRecoveryResultsByGap(gaps,results);
++  assert.equal(indexed.get("gap-first").disposition,"BLOCKED");
++  assert.equal(indexed.get("gap-second").disposition,"RESOLVED");
++  assert.throws(()=>indexPRecoveryResultsByGap(gaps,[results[0],{...results[1],gapId:"foreign-gap"}]),/gapId/);
++});
+diff --git a/build/tools/test_w365_provider_requests.mjs b/build/tools/test_w365_provider_requests.mjs
+index a102b32..57dfa57 100644
+--- a/build/tools/test_w365_provider_requests.mjs
++++ b/build/tools/test_w365_provider_requests.mjs
+@@ -98,9 +98,10 @@ try {
+     if (String(url).includes("images-api.nasa.gov/search")) return {collection: {items: [{href: "https://images-assets.nasa.gov/image/ABC/manifest.json", data: [{nasa_id: "ABC", title: "Bridge construction", description: "Recorded fixture result", center: "NASA"}], links: [{render: "image", href: "https://images-assets.nasa.gov/image/ABC~thumb.jpg"}]}], metadata: {total_hits: 1}}};
+     return ["https://images-assets.nasa.gov/image/ABC~thumb.jpg", "https://images-assets.nasa.gov/image/ABC~orig.jpg"];
+   };
+-  const nasaRun = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${"e".repeat(64)}`, reuseIdentity: hash("nasa reuse"), requirements: [nasaReqOne, nasaReqTwo], queries: [{queryVariant: nasaVariantOne, resolvedRequest: nasaRequestOne}, {queryVariant: nasaVariantTwo, resolvedRequest: nasaRequestTwo}], providers: {nasa: {adapterFingerprint: providerAdapterFingerprint("nasa"), corpusFingerprint: null, requestJson: nasaHttp}}});
++  const nasaRun = await runDiscoveryFrontier({root: testRoot, runId: `run-v1-${"e".repeat(64)}`, reuseIdentity: hash("nasa reuse"), requirements: [nasaReqOne, nasaReqTwo], queries: [{queryVariant: nasaVariantOne, resolvedRequest: nasaRequestOne}, {queryVariant: nasaVariantTwo, resolvedRequest: nasaRequestTwo}], providers: {nasa: {adapterFingerprint:providerAdapterFingerprint("nasa"),corpusFingerprint:null,searchPage:({query,options})=>searchProviderPage("nasa",query,{...options,root:ROOT,requestJson:nasaHttp})}}});
+   assert.equal(nasaCalls.length, 2, "one NASA search plus one exact item-manifest lookup");
+   assert.match(nasaCalls[0], /media_type=image/); assert.match(nasaCalls[0], /page_size=8/);
++  assert.ok(nasaCalls.some(url => url === "https://images-assets.nasa.gov/image/ABC/manifest.json"), "the deduplicated NASA record performs its exact item-manifest lookup");
+   assert.ok(nasaCalls.some(url => /~orig\.jpg/.test(url)) === false, "URL-array manifest is consumed without fetching the derivative URL");
+   assert.equal(nasaRun.candidateLedger.length, 2, "NASA's one normalized record yields both requirement edges");
+   assert.equal(nasaRun.candidateRecords[0].directUrl, "https://images-assets.nasa.gov/image/ABC~orig.jpg", "NASA original rendition preference is retained");
