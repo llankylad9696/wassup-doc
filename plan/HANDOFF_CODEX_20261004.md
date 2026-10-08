@@ -1692,3 +1692,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      then integrated validation. Lessons: never retire a worktree while a shell
      cwd is inside it; lane_build stages changes, so save patches with
      `git diff --cached HEAD`. EP001 NOT READY.
+160. UPDATE (2026-10-08 12:40, Claude director): Codex accounts fixed. Finding:
+     ~/.codex and ~/.codex-b were BOTH logged into the same ChatGPT account, so
+     "Codex B" never added quota; plus lane.sh falsely marked accounts exhausted
+     when a lane log merely contained the words "usage limit" (fixed 4e64457:
+     only `^ERROR:` CLI lines count). User re-logged ~/.codex-b into a second
+     account (verified: different account id). W424 re-dispatched on it.
+     Check accounts with a hashed account-id compare of each auth.json, never
+     print tokens. EP001 NOT READY.
