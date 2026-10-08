@@ -75,3 +75,10 @@ FDA, Census-adjacent) for numeric series; TWELVELABS_API_KEY (video understandin
 serve P05/P12 video relevance review); NVIDIA_API_KEY / Openrouter_API_KEY (free model tiers; OmniRoute rule:
 free tier only, ask user before integrating). Missing keys worth getting (free): Flickr Commons, Sketchfab
 (downloadable CC 3D), GeoNames (username).
+
+## W437 - fair-use transformative excerpt fallback (user ruling 2026-10-08, DECISIONS.md "Fair-use excerpts")
+credited_excerpt_policy.json allowedRightsBasis gains "fair-use-transformative-excerpt" (no legal review id);
+discovery.automatedYouTubeAudiovisualDownload true for that basis only; caps unchanged (6/12/2%). Rights gates
+(lib/rights_licenses.mjs, candidate checks, materializer) admit it ONLY when the P06 coverage for that requirement
+has no open-licence candidate (fallback), and P07/P10 must attach CREDIT overlay, strip audio, enforce caps and
+record commentaryPurpose/claimSupported. youtube provider route needs a safe live probe (currently CAPABILITY_UNAVAILABLE).
