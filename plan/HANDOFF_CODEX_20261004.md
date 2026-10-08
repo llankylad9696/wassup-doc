@@ -1979,3 +1979,28 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      channel project mirror. Pending user answers: YouTube promotion edit; fresh profile
      approval statement; removal of stale worktrees under .claude/worktrees.
      EP001 NOT READY.
+173. UPDATE (2026-10-08 ~20:45 SAST, Claude director, account quota exhausted; SAFE TO SWITCH):
+     USER RULINGS 2026-10-08 (exact words): "You can add the yt promotion. Fresh approval is
+     given for titanic works. And yes any worktrees that can be removed should be".
+     DONE: YouTube promoted (afc96fb): routeState QUALIFIED, docs audit healthy, hardEligible
+     + youtube, receipt re-recorded after the contract edit (receipt binds contractHash), test PASS.
+     NOT DONE: provider qualification release regen - export_provider_qualification.mjs needs
+     explicit source/target-root/output args (read its usage). Stale docs_audit youtube rules
+     (9 s / 300 s) still to update to policy (6 s / 7200 s).
+     FRESH PROFILE APPROVAL: user approved the W439-migrated titanic-works profile (statement
+     "Fresh approval is given for titanic works.", 2026-10-08). TODO next account: write it into
+     channel_profiles.json userApproval {statement, approvedAt, contentHash =
+     approvalContentHash(statement, approvedAt)}, recompute profileHash, update the profileHash
+     pins (test_audio_source_classes.mjs line 65 and any other literal pin: grep the old hash
+     ecd65a40...), mirror to ../channels/titanic-works, include in the batched re-pin.
+     WORKTREES: removed merged lanes .worktrees/W434,W437,W439,W440,W441,W442 and integrated
+     agent worktrees (a040, a8fa, a47e, adb4, ab5b) + their branches (link scan 0 first).
+     KEPT: channels/titanic-works; .claude/worktrees/agent-aef4e33ef13addbdc (treatment
+     requalification agent, may still be running / have commits); agent-a57a126b08f8a23fb (locked,
+     contains links - inspect, never delete through links); .worktrees/ENG-rel, EP001-readiness,
+     main-baseline (baselines); .worktrees/W383 (1 dirty) and W425 (9 dirty) - unknown uncommitted
+     work, review before removing.
+     EXACT NEXT STEPS: (1) collect treatment-requal branch `git log codex/astra..worktree-agent-
+     aef4e33ef13addbdc`; (2) fresh approval write-in (above); (3) ONE batched delegated re-pin per
+     update 172; (4) W444/W445 specs; (5) PAudioPolicyV1 + profile wiring; (6) qualification
+     release regen. EP001 NOT READY.
