@@ -42,6 +42,7 @@ function isData(opportunity) {
   const kind = opportunityKind(opportunity);
   return kind === "data" || (!["base", "signature", "overlay"].includes(kind) && Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
 }
+const EVIDENCE_FED_DATA_KINDS = new Set(["numeric-series", "paired-states", "entity", "source-claim"]);
 function isRequired(opportunity) { return ["MANDATORY", "REQUIRED"].includes(String(opportunity?.requiredness ?? "").toUpperCase()); }
 function required(opportunity) { return opportunity?.requiredness === "essential" || isRequired(opportunity); }
 
@@ -157,10 +158,22 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     });
     return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
   };
+  // A data requirement whose every data kind is carried by retained evidence (claims, sources, entities) is fed by
+  // that evidence: a qualified designed treatment (chart, comparison, diagram) renders it without a media candidate.
+  const evidenceFedTreatments = op => {
+    const refs = Array.isArray(op.dataRefs) ? op.dataRefs : [];
+    if (!refs.length || !refs.every(ref => EVIDENCE_FED_DATA_KINDS.has(ref?.kind) && Array.isArray(ref.refIds) && ref.refIds.length)) return [];
+    const kinds = new Set(refs.map(ref => ref.kind));
+    return (op.candidateTreatmentIds || []).filter(treatmentId => {
+      const row = capabilities?.get(treatmentId);
+      return row?.status === "qualified" && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.length && treatmentDataSatisfied(row, kinds);
+    });
+  };
   const baseCoverage = coverage(op => opportunityKind(op) === "base" || !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
   const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const overlayCoverage = coverage(isOverlay, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
   const dataCoverage = coverage(isData, (op, rows) => {
+    if (evidenceFedTreatments(op).length) return true;
     const wanted = new Set((op.dataRefs || []).map(ref => ref?.candidateId).filter(id));
     return wanted.size > 0 && rows.some(row => wanted.has(row.candidateId));
   });
@@ -172,6 +185,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
     const qualified = treatmentIds.filter(treatmentId => capabilities?.get(treatmentId)?.status === "qualified" &&
       entries.some(entry => entry.treatmentOptions.includes(treatmentId)));
     const hasData = dataCoverage.opportunities.find(row => row.opportunityId === op.opportunityId)?.status === "COVERED";
+    if (isData(op) && evidenceFedTreatments(op).length) return [];
     if (entries.length && (!treatmentIds.length || qualified.length) &&
       (!isSignature(op) && !isOverlay(op) || qualified.length) && (!isData(op) || hasData)) return [];
     const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";
