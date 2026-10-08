@@ -33,3 +33,21 @@ has no source that turns a place into coordinates. Charts/comparisons are alread
 6. Offline tests with recorded Wikidata responses; rehearsal fixture gains recorded geocode responses.
 7. Audit every other stage for single hard-wired sources (fact sweep can be a Luna read-only task) and
    list follow-ups; the rule applies project-wide.
+
+## Source inventory (user 2026-10-08: include every relevant free / keyless source; verify each live before enabling)
+Verified already in place: provider fit by content class (sourcing_query_planner.providerFitsContentClass: historical
+beats never go to stock sites; NASA only for space/earth-science intent) and provider-native query syntax
+(provider_clients.mjs / providers/archival_sources.mjs: NARA productionDate ranges, Internet Archive Lucene
+mediatype/date, Wikimedia srnamespace=6 + filetype/incategory, LoC endpoint per media, stock short terms).
+To register by capability (data_source_registry for data; provider_registry + contracts + profiles for media),
+each with official docs, rights class, rate policy and a live probe before enabling (never remove a provider):
+- Coordinates/places: Wikidata P625 (exists, wire first); OpenStreetMap Nominatim (keyless, 1 req/s, ODbL credit).
+- Measured numeric series: USBR RISE (Lake Mead / reservoir levels, keyless); USGS Water Services (keyless);
+  World Bank API (keyless); Eurostat / OECD SDMX (keyless) for non-US channels.
+- Museum media, CC0/open access, keyless: Metropolitan Museum Open Access API; Art Institute of Chicago API;
+  Cleveland Museum of Art Open Access; Wellcome Collection Catalogue API.
+- Keyed but free (ask user for keys only if wanted): Smithsonian (api.data.gov), Europeana, DPLA, Flickr Commons,
+  Sketchfab downloadable CC models, GeoNames.
+- Excluded: non-commercial-only collections (e.g. BBC Sound Effects RemArc licence).
+Routing stays relevance-ranked per requirement: a named-landmark coordinate asks Wikidata then Nominatim; a
+reservoir-level chart asks USBR RISE / USGS before World Bank; a 1930s worker photo asks LoC/NARA/IA/Wikimedia.
