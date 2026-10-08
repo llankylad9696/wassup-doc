@@ -1886,3 +1886,22 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      NEXT: review/merge schematics; dispatch W437 after W434 merge; then W440, W442,
      W439 by file-conflict order; write PAudioPolicyV1 file + profile wiring per W440.
      EP001 NOT READY.
+169. UPDATE (2026-10-08 ~19:20 SAST, Claude director, quota 5h 2% / weekly 13%):
+     DONE since 168: W434 merged (831a9f3), W440 merged (d40ad46). W439 adaptive-treatments
+     schematic + W437 amendment A1/A2 committed (6f6714a); W439 follow-up F1 (render/QA
+     fallback walk) renumbered W440 -> W443 (W440 is the audio order). Uncommitted LoC
+     DEFERRED receipt reverted (LoC stays BLOCKED, Cloudflare). Stale Claude worktrees
+     .claude/worktrees/agent-a040e876658dadfb2 and agent-a8fa0bfd0ced7e17b are integrated
+     and safe to remove (removal was permission-denied this session).
+     RUNNING (collect in this order):
+     - W437 Luna lane: `plan/tools/lane_build.sh W437 codex` (log
+       plan/orders/W437/lane_build.out; result W437.MERGED or W437.BLOCKED + verify0.txt).
+       After merge: GPU in-point pixel proof + live Gemma window observation (W437
+       "Director post-merge (A1)"), re-pin HARDCODED gates, provider qualification release.
+     - Claude background agents (own worktree branches under .claude/worktrees):
+       W442 sub-beat shot splitting schematic (runs after W439, shares P03);
+       treatment requalification of the 7 BLOCKED treatments (no HARDCODED edits;
+       reports re-pins needed). If lost, rerun from these briefs.
+     NEXT: after W437 merge dispatch W439 (shares 5 files with W437), then W442, W443
+     spec; write PAudioPolicyV1 file + profile wiring per W440; map tile/font bundle (F1).
+     EP001 NOT READY.
