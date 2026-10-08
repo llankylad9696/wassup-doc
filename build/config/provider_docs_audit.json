@@ -1276,7 +1276,7 @@
       ]
     },
     "brandfetch": {
-      "status": "needs-live-probe",
+      "status": "healthy",
       "docs": [
         "https://docs.brandfetch.com/reference/brand-api",
         "https://docs.brandfetch.com/guides/query-brand-api-logos",

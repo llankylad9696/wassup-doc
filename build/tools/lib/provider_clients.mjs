@@ -1000,7 +1000,7 @@ async function logoDev(query,{limit,mediaType,env,nativeQuery,qualificationProbe
   const data=await requestJsonImpl(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
   if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
   const eligible=qualificationProbe?data.filter(item=>String(item.name||"").trim().toLowerCase()==String(query).trim().toLowerCase()||String(item.domain||"").trim().toLowerCase()==`${String(query).trim().toLowerCase()}.com`).slice(0,1):data.slice(0,Math.min(limit,30));
-   const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){const head=await requestJsonImpl(imageUrl,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});technicalEvidence={mimeType:head.headers.get("content-type"),bytes:Number(head.headers.get("content-length"))||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
+   const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){const head=await requestJsonImpl(imageUrl,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});technicalEvidence={mimeType:head.headers.get("content-type"),bytes:Number(head.headers.get("content-length"))||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,...technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
   return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
 }
 
@@ -1017,9 +1017,11 @@ async function brandfetch(query,{mediaType,env,item,nativeQuery,qualificationPro
   if(!exact)return providerResult([],{totalAvailable:records.length,responseShape:"Brand Search result array; no exact returned domain"});
   const cdn=`https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}?c=${encodeURIComponent(clientId)}`;
   let head={};
-  if(qualificationProbe){const response=await request(cdn,{method:"HEAD",redirect:"error",headers:{accept:"image/*"}});head={contentType:response.headers.get("content-type"),contentLength:Number(response.headers.get("content-length"))||null};}
-  const imageUrl=String(exact.icon||exact.logo||exact.image||cdn);
-  const row=candidate("brandfetch",query,{providerId:String(exact.brandId||exact.id||domain),title:String(exact.name||domain),description:String(exact.description||""),mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:String(exact.name||domain),technicalEvidence:{mimeType:head.contentType,bytes:head.contentLength},rawRights:"Brandfetch Brand Search/Logo API terms; exact brand identity and editorial use require review",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${exact.name||domain} via Brandfetch`});
+  // Logo CDN: HEAD answers 404 and requests without a User-Agent are redirected to the hotlinking guidelines, so verify with a bounded GET.
+  if(qualificationProbe){const response=await httpRequest(cdn,{method:"GET",headers:{accept:"image/*","user-agent":credential(env,"DOCUMENTARY_USER_AGENT")||"TQP-hyper-media-pipeline/1.0 (automated media sourcing)"}});const contentType=response.headers.get("content-type")||"";if(!/^image\//i.test(contentType)){await response.body?.cancel();throw Object.assign(new Error("Brandfetch Logo CDN did not return an image"),{code:"PROVIDER_SHAPE_ERROR"});}const bytes=(await response.arrayBuffer()).byteLength;head={contentType,contentLength:bytes||null};}
+  // The documented Logo API link is the asset we verify and return.
+  const imageUrl=cdn;
+  const row=candidate("brandfetch",query,{providerId:String(exact.brandId||exact.id||domain),title:String(exact.name||domain),description:String(exact.description||""),mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:String(exact.name||domain),mimeType:head.contentType??null,bytes:head.contentLength??null,rawRights:"Brandfetch Brand Search/Logo API terms; exact brand identity and editorial use require review",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${exact.name||domain} via Brandfetch`});
   return providerResult([row],{totalAvailable:records.length,responseShape:"Brand Search result array exact domain; Logo API metadata from bounded HEAD"});
 }
 
@@ -1438,7 +1440,7 @@ function providerQueryVariant(providerId, query, options, queryKind, qualificati
   const validation = validateProviderContract(contract);
   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
   const filters = {...(options?.contractFilters || options?.filters || {})};
-  if (options?.mediaType && !Object.hasOwn(filters, "mediaType") && (contract.filters.supported.includes("mediaType") || providerId !== "usgs-3dep")) filters.mediaType = options.mediaType;
+  if (options?.mediaType && !Object.hasOwn(filters, "mediaType") && contract.filters.supported.includes("mediaType")) filters.mediaType = options.mediaType;
   const variantInput = {
     contract,
     query,

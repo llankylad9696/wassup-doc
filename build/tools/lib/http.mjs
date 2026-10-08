@@ -22,7 +22,7 @@ dns.setDefaultResultOrder("ipv4first");
 // a slow-but-progressing one does not.
 setGlobalDispatcher(new Agent({headersTimeout: 900_000, bodyTimeout: 900_000}));
 
-const SECRET_QUERY_KEYS = /^(?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)$/i;
+const SECRET_QUERY_KEYS = /^(?:c|api[_-]?key|key|token|api[_-]?token|access[_-]?(?:key|token)|client[_-]?(?:id|secret)|wskey)$/i;
 
 // Every provider we call (archive.org's "Bots, LLMs, and Automated Access" docs are explicit
 // about this; most others at least document it as best practice) expects automated/AI-agent
