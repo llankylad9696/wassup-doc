@@ -128,7 +128,9 @@ agent_space_unavailable() {
 # Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
 # route everything through agent space for all things sol Luna Astra").
 codex_quota_exhausted() {
-  tail -n "+${codex_log_from:-1}" "$log" | grep -aqiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key"
+  # Only Codex CLI error lines count (2026-10-08: a lane that read lane.sh echoed this very pattern into its log and
+  # falsely marked a healthy account exhausted).
+  tail -n "+${codex_log_from:-1}" "$log" | grep -aqiE "^ERROR: .*(usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key)"
 }
 # Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
 agent_space_transient() {
