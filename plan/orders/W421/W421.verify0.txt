@@ -1,1 +1,9 @@
-[DISPATCH] exit=0 report-final=W421-READY-TO-SHIP: no
+[DISPATCH] exit=0 report-final=W421-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --test build/tools/test_p07_p11_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3546.0443 
+[0] node --test build/tools/test_p08_gap_resolution.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1247.5719 
+[0] node --test build/tools/test_p09_production_audio_binding.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 761.0837 
+[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 706.1185 
+[0] node --test build/tools/test_audio_timeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3688.0519 
+[0] node --test build/tools/test_sfx_autoplace.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 716.2325 
