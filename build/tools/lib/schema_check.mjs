@@ -20,6 +20,7 @@
 // enforced. Any keyword outside SUPPORTED_KEYWORDS is a hard error naming the offender, so the
 // failure lands on whoever wrote the schema instead of silently on whoever trusted it.
 import { isDeepStrictEqual } from "node:util";
+import fs from "node:fs";
 
 // Assertions actually implemented. Adding one here without implementing it below reintroduces
 // precisely the silent-no-op this design exists to prevent.
@@ -81,6 +82,19 @@ function inspectSchema(schema, pointer = "(root)") {
   return errors;
 }
 
+// A bare schema name ("PLunaRouteEvidenceV1" or "X.schema.json") refers to the standalone file in build/schemas,
+// so composite schemas reuse one definition instead of embedding a copy that drifts.
+const siblingCache = new Map();
+function resolveSiblingSchema(ref) {
+  const match = typeof ref === "string" ? /^([A-Za-z][A-Za-z0-9_]*)(?:.schema.json)?$/.exec(ref) : null;
+  if (!match) return null;
+  if (!siblingCache.has(match[1])) {
+    const file = new URL(`../../schemas/${match[1]}.schema.json`, import.meta.url);
+    siblingCache.set(match[1], fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);
+  }
+  return siblingCache.get(match[1]);
+}
+
 function resolveLocalRef(rootSchema, ref) {
   if (typeof ref !== "string" || !ref.startsWith("#/")) return null;
   let current = rootSchema;
@@ -109,9 +123,10 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
 
   if (schema.$ref !== undefined) {
-    const target = resolveLocalRef(effectiveRoot, schema.$ref);
+    const sibling = resolveSiblingSchema(schema.$ref);
+    const target = sibling || resolveLocalRef(effectiveRoot, schema.$ref);
     if (!target) return [`${at}: unsupported or unresolved local schema reference ${JSON.stringify(schema.$ref)}`];
-    errors.push(...validate(value, target, pointer, effectiveRoot));
+    errors.push(...validate(value, target, pointer, sibling || effectiveRoot));
   }
 
   if (schema.type !== undefined) {

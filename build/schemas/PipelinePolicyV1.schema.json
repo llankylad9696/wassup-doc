@@ -71,13 +71,25 @@
     "audioPolicyRef": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "sha256"],
+      "required": [
+        "path",
+        "sha256"
+      ],
       "properties": {
-        "path": { "type": "string", "minLength": 1 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
-    "audioPolicyHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "audioPolicyHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
     "productionLunaTransport": {
       "type": "object",
       "additionalProperties": false,
@@ -107,7 +119,7 @@
               "const": [
                 "p01-context-extract",
                 "p05-relevance",
-              "p06-relevance",
+                "p06-relevance",
                 "p07-independent-review",
                 "p08-independent-review",
                 "p09-independent-review",
@@ -303,6 +315,30 @@
         "policyHash": {
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "relevanceRubric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimumScore",
+        "minimumCoverage",
+        "observationRequired"
+      ],
+      "properties": {
+        "minimumScore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minimumCoverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "observationRequired": {
+          "type": "boolean"
         }
       }
     }

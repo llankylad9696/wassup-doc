@@ -184,7 +184,7 @@ export async function materializePSource({context,candidate,requirement}={}) {
 export async function adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot,observation=null,mediaProbe=null}={}) {
   const custom=context?.services?.candidateChecks;
   if(typeof custom==="function")return custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe});
-  const rubric=context.profile?.relevanceRubric||requirement.relevanceRubric;
+  const rubric=context.policy?.relevanceRubric||context.profile?.relevanceRubric||requirement.relevanceRubric;
   const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
   const expiry=candidate?.rights?.expiresAt||candidate?.rights?.expiryDate||candidate?.rights?.validUntil;
   if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now())){
