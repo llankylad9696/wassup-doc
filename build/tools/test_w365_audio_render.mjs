@@ -23,7 +23,10 @@ try{
   const voiceHash=hash(fs.readFileSync(path.join(root,voicePath))),cue={cueId:"cue-a",kind:"music",assetId:"asset-audio",sourceHash:audioHash,timelineStartMs:400,timelineEndMs:2400,sourceOffsetMs:250,gainDb:-12,fadeInMs:150,fadeOutMs:250,automation:[]};
   const chapterInput={schemaVersion:"PChapterInputV1",episodeId:episode,runId,chapterId:"chapter-a",presentationStartMs:0,presentationEndMs:3000,narration:{path:voicePath,sha256:voiceHash,sourceStartMs:500,durationMs:3000},assets:[],overlays:[],audioCues:[cue]};
   const audioManifest={assets:[{assetId:"asset-audio",candidateId:candidate.candidateId,path:cuePath,sourceHash:audioHash,rightsReceiptHash:asset.rightsReceiptHash,kind:"audio"}]};
-  const audioPlan=buildPChapterAudioPlan({chapterInput,assetManifest:audioManifest,root});
+  // Chapter audio reads only the P00-frozen user-approved audio policy.
+  const policyRel="build/config/fixture_audio_policy.json",policyBytes=Buffer.from(JSON.stringify({schemaVersion:"PAudioPolicyV1",policyId:"fixture-audio-policy",locale:"en-GB",sourceClasses:["owned","licensed"],allowedSilenceReasons:{music:[],sfx:[]},bedDensityByChapter:{"chapter-a":1},sfxDensityLimitPerMinute:2,narrationGainDb:0,bedGainDb:-20,sfxGainDb:-14,duckingDb:-12,maxIncrementalCostUsd:0,userAuthorityHash:"a".repeat(64)}));
+  fs.writeFileSync(path.join(root,policyRel),policyBytes);const policyHash=hash(policyBytes),audioContext={policy:{audioPolicyRef:{path:policyRel,sha256:policyHash},audioPolicyHash:`sha256:${policyHash}`}};
+  const audioPlan=buildPChapterAudioPlan({context:audioContext,chapterInput,assetManifest:audioManifest,root});
   assert(audioPlan.filterComplex.includes("atrim=start=0.500000:duration=3.000000"),"narration source offset and bounded chapter duration are explicit");
   assert(audioPlan.filterComplex.includes("atrim=start=0.250000:duration=2.000000"),"cue source trim is explicit");
   assert(audioPlan.filterComplex.includes("afade=t=in")&&audioPlan.filterComplex.includes("afade=t=out"),"cue fades are applied in the audio graph");
