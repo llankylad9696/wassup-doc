@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 import {isFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {createRunConfig} from "./lib/stage_input_fingerprint.mjs";
+import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {writePArtifact} from "./lib/p_stage_runtime.mjs";
 import {produceP00} from "./p00_bind_qualify.mjs";
@@ -137,7 +138,12 @@ try {
   const lunaRouting=read(temp,"build/config/llm_routing.json"),lunaPolicyCheck=validateProductionLunaPolicy(lunaRouting);assert.equal(lunaPolicyCheck.ok,true);policy.productionLunaTransport={group:lunaPolicyCheck.group,taskSpecs:lunaPolicyCheck.taskSpecs,policyHash:lunaPolicyHash(lunaPolicyCheck)};
   const {loadDeliveryProfile} = await import("./lib/delivery_profiles.mjs");
   const delivery = loadDeliveryProfile(temp, channel.deliveryProfileId || null);
-  const runConfig = createRunConfig({episodeId:episode,channelId:channel.slug,engineCommit,profileHash:`sha256:${profile.profileHash}`,policyHash:hashCanonical(policy),capabilitySnapshotHash:hashCanonical(capabilitySnapshot),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:`sha256:${digest(fs.readFileSync(path.join(temp,"build/config/provider_contracts.json")))}`},inputHashes:runInputHashes,reasoningEffort:"medium"});
+  // A temp copy is not a git checkout, so bind the adopted tree the way an adopted release does.
+  const adoptedEngineTreeHash = computeEngineTreeHash(here).hash;
+  fs.mkdirSync(path.join(temp,"build/runtime"),{recursive:true});
+  fs.writeFileSync(path.join(temp,"build/runtime/engine_release_adoption.json"),`${JSON.stringify({engineTreeHash:adoptedEngineTreeHash},null,2)}
+`);
+  const runConfig = createRunConfig({episodeId:episode,channelId:channel.slug,engineCommit,adoptedEngineTreeHash,profileHash:`sha256:${profile.profileHash}`,policyHash:hashCanonical(policy),capabilitySnapshotHash:hashCanonical(capabilitySnapshot),deliveryProfileHash:`sha256:${delivery.sha256}`,providerContractHashes:{contracts:`sha256:${digest(fs.readFileSync(path.join(temp,"build/config/provider_contracts.json")))}`},inputHashes:runInputHashes,reasoningEffort:"medium"});
   const runId = runConfig.runId;
   const paths = {base:path.join(temp,"build/runtime/pipeline",episode),run:path.join(temp,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(temp,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(temp,"build/runtime/pipeline",episode,"runs",runId,"attempt")};
   fs.mkdirSync(paths.run,{recursive:true}); fs.mkdirSync(paths.receipts,{recursive:true});
@@ -160,34 +166,15 @@ try {
   assert.equal(bound.profile.profileId,profileId);
   assert.equal(bound.contextHash.length,64);
 
-  const beatDocument = read(temp,`scripts/${episode}/beats.json`);
-  const sourceDocument = read(temp,`scripts/${episode}/sources.json`);
-  const claimRows = sourceDocument.claims.map(row=>({claimId:row.id,text:row.claim,sourceRefIds:row.sourceIds||[]}));
-  const sourceRefs = sourceDocument.sources.map(row=>({sourceRefId:row.id,url:row.url,title:row.title,accessedAt:row.accessedAt}));
-  const labels = (rows,fallback) => rows?.length ? rows : [fallback];
-  const keyed = (prefix,label) => `${prefix}-${digest(Buffer.from(String(label).toLowerCase())).slice(0,12)}`;
-  const entityMap=new Map(),dateMap=new Map(),placeMap=new Map(),actionMap=new Map();
-  const typedRows = (map,rows,prefix,make,fallback) => labels(rows,fallback).map(label=>{
-    const key=String(label), id=keyed(prefix,key); if(!map.has(id))map.set(id,make(id,key)); return id;
-  });
-  const beatContext=beatDocument.beats.map(beat=>{
-    const anchors=beat.anchors||{};
-    const entityIds=typedRows(entityMap,[...(anchors.orgs||[]),...(anchors.people||[]),...(anchors.objects||[])],"entity",(entityId,name)=>({entityId,name,type:"other",conflictsWith:[]}),"Hoover Dam");
-    const dateIds=typedRows(dateMap,anchors.dates,"date",(dateId,label)=>{const years=[...String(label).matchAll(/(?:18|19|20)\d{2}/g)].map(x=>Number(x[0]));return {dateId,label,startYear:years[0]||1931,endYear:years.at(-1)||years[0]||1936};},"Hoover Dam construction era");
-    const placeIds=typedRows(placeMap,anchors.places,"place",(placeId,label)=>({placeId,label}),"Hoover Dam");
-    const actionIds=typedRows(actionMap,anchors.actions,"action",(actionId,label)=>({actionId,label}),"build and operate the dam");
-    const claimIds=(beat.claimIds||[]).filter(id=>claimRows.some(row=>row.claimId===id));
-    const sourceRefIds=(beat.sourceIds||[]).filter(id=>sourceRefs.some(row=>row.sourceRefId===id));
-    return {beatId:beat.id,claimIds,entityIds,dateIds,placeIds,actionIds,sourceRefIds,negativeContextIds:["retained-evidence-boundary"]};
-  });
-  const negativeContext=[{negativeContextId:"retained-evidence-boundary",mustAvoid:["details absent from retained narration and cited sources"]}];
-  const extraction={claims:claimRows,entities:[...entityMap.values()],aliases:[],dates:[...dateMap.values()],places:[...placeMap.values()],actions:[...actionMap.values()],sourceRefs,negativeContext,beatContext,ambiguities:[]};
-  context.stageId="P01";context.services.lunaClient={getTaskSpec:task=>task==="p01-context-extract"?{maxTokens:16000}:null,call:async(task,input)=>{const text=JSON.stringify(extraction);return{text,routeEvidence:makeLunaReceipt({context,taskName:task,accountId:"codex-b",transport:"codex-session",requestId:"p01-fixture-request",responseId:"p01-fixture-response",text,requestedOutputTokens:input.requestedOutputTokens})};}};
+  // Recorded per-chapter P01 responses: retained claim/source bindings only; typed context comes from the S06 anchors.
+  const anchored={status:"NOT_APPLICABLE",reason:"retained S06 anchors bind this field"};
+  const chapterResponse=chapterRequest=>({chapterId:chapterRequest.chapter.chapterId,beats:chapterRequest.beats.map(beat=>({beatId:beat.id,claimIds:beat.claimIds||[],entityIds:anchored,dateIds:anchored,placeIds:anchored,actionIds:anchored,sourceRefIds:beat.sourceIds||[],negativeContextIds:anchored}))});
+  context.stageId="P01";context.services.lunaClient={getTaskSpec:task=>task==="p01-context-extract"?{maxTokens:16000}:null,call:async(task,input)=>{const request=JSON.parse(input.userText),chapterRequest=request.chapter?request:JSON.parse(request.request);const text=JSON.stringify(chapterResponse(chapterRequest));return{text,routeEvidence:makeLunaReceipt({context,taskName:task,accountId:"codex-b",transport:"codex-session",requestId:"p01-fixture-request",responseId:"p01-fixture-response",text,requestedOutputTokens:input.requestedOutputTokens})};}};
   context.services.opusClient={call:async()=>{throw new Error("unexpected editorial adjudication in deterministic rehearsal");}};
 
   const p01 = await produceP01(context);
   const p01Rows = await persist("P01",p01.outputs);
-  assert.equal(validatePxx.P01({context,outputs:p01Rows,phase:"post"}).ok,true);
+  { const gate=validatePxx.P01({context,outputs:p01Rows,phase:"post"}); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate)); }
   const changedDuration = {...transcript,audioDurationMs:transcript.audioDurationMs+1};
   fs.writeFileSync(path.join(temp,transcriptRelative),JSON.stringify(changedDuration));
   await assert.rejects(()=>produceP02(context),error=>error.code==="NARRATION_ALIGNMENT_AUDIO_MISMATCH");
@@ -206,6 +193,7 @@ try {
   const opportunities=p03Rows.find(row=>row.role==="opportunities").payload.items;
   assert.equal(scriptPackage.chapters.length,8);
   assert.equal(scriptPackage.beats.length,50);
+  assert.ok(scriptPackage.entities.length>0&&scriptPackage.beats.every(beat=>beat.entityIds.every(id=>scriptPackage.entities.some(row=>row.entityId===id))),"typed context rows are projected from retained S06 anchors");
   assert.equal(alignment.words.length,2961);
   assert.equal(bindingArtifact.chapterWordSpans.length,8);
   assert.equal(bindingArtifact.beatWordSpans.length,50);

@@ -133,6 +133,10 @@
             "onExhausted": {
               "const": "PAUSE_CHECKPOINT"
             },
+            "boundedContextCeilingTokens": {
+              "type": "integer",
+              "minimum": 1
+            },
             "outputAdmissionClass": {
               "enum": [
                 "native-reservation-v1",
