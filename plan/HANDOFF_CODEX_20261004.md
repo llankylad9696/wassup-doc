@@ -1720,3 +1720,22 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      constraint; P12 must read the P00-frozen profile, not
      build/intelligence/channel_profile.json; rename adaptS07S08Readiness.
      EP001 NOT READY.
+162. UPDATE (2026-10-08 evening, Claude director): W426 Luna build returned
+     NOT READY (no test_p07_p10_execution.mjs; P12 supplier test gaps); its
+     uncommitted work sits in .worktrees/W426 (based 56d9c0b, also edits
+     p_retained_adapters.mjs -> 3-way apply onto main). Before finishing W426,
+     fixed cross-package bugs on main that would have broken live EP001:
+     18d35d0/27753d3 P01 (claims/sources from retained sources doc; S06 anchors
+     -> deterministic typed context + nearest-beat inheritance; per-chapter
+     receipt gate; PipelinePolicyV1 ceiling); d3576bb USER RULING: structural
+     zero-charge proof for Luna (lib/codex_subscription_evidence.mjs; W423
+     billing statement + canary superseded; see DECISIONS.md); b691e69 P07
+     (run episodeId; merged overlay partResolutions) + supervisor dispatch
+     classification. test_w358 real P00-P03 rehearsal PASSES on main.
+     Still failing on main: test_w365_audio_render (needs P00-frozen audio
+     policy - P09 audio policy awaits user approval), test_w365_candidate_evidence
+     (materialized source bytes). NEXT: those two; then finish W426 (apply
+     worktree diff to main, write test_p07_p10_execution.mjs + P12 tests;
+     161 fixes: image model from generated_image_profile, no logo/watermark
+     constraint, P12 reads P00-frozen profile, rename adaptS07S08Readiness);
+     then W427, W425 verify-only, integrated validation. EP001 NOT READY.
