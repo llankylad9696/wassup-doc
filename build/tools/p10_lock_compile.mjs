@@ -7,6 +7,7 @@ import {renameWithRetry} from "./lib/files.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
 import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
 import {allocationNeedsDataValues,bindAllocationDataValues} from "./lib/p_data_values.mjs";
+import {enforceFairUseCaps,excerptCreditsForGraph,excerptWindowsForGraph} from "./lib/fair_use_fallback.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -138,10 +139,15 @@ export async function produceP10(context){
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
+  const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+  enforceFairUseCaps({root:context.root,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,alignment});
+  const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
+  const excerptWindows=excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy});
   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
-  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:combinedAssets,allocation:boundAllocation,overlays,audio});
+  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:combinedAssets,allocation:boundAllocation,overlays,audio,excerptCredits,excerptWindows});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
   return {outputs:[{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"}],workUnits:[]};
 }

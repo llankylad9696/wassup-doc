@@ -7,6 +7,7 @@ import {renderGraphHash} from "./render_graph.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
 import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
+import {loadFairUsePolicy,sourceCreditCss,sourceCreditHtml} from "./fair_use_fallback.mjs";
 
 const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const HASH=/^[a-f0-9]{64}$/i;
@@ -104,6 +105,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   const width=Number(context.deliveryProfile?.profile?.video?.width),height=Number(context.deliveryProfile?.profile?.video?.height);
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw new TypeError("bound delivery profile canvas is invalid");
   const timeline=[],supportingAssets=[], styles=[], clips=[];
+  if((chapterInput.assets||[]).some(row=>row.credit))styles.push(sourceCreditCss({width,height,policy:loadFairUsePolicy(root).policy}));
   if(!chapterAudio||!HASH.test(chapterAudio.sha256||"")||!chapterAudio.receipt||chapterAudio.receipt.outputHash!==chapterAudio.sha256)throw new TypeError("current measured chapter mix and receipt are required");
   const mixFile=projectFile(root,chapterAudio.path);if(hashFile(mixFile)!==chapterAudio.sha256)throw new TypeError("chapter mix bytes differ from its receipt");
   const narration=chapterInput.narration, narrationBound=projectFile(root,narration.path);
@@ -112,8 +114,8 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   timeline.push({id:`chapter-mix-${chapterInput.chapterId}`,kind:"audio",startMs:0,durationMs:chapterAudio.receipt.durationMs,sourceOffsetMs:0,gainDb:0,sourceHash:chapterAudio.sha256,receiptHash:crypto.createHash("sha256").update(JSON.stringify(chapterAudio.receipt)).digest("hex")});
   clips.push(`<audio class="clip" data-role="chapter-audio-mix" data-start="0" data-duration="${(chapterAudio.receipt.durationMs/1000).toFixed(3)}" data-media-start="0" data-volume="1" data-track-index="0" src="${escape(mixRel)}"></audio>`);
   for(const node of renderGraph.nodes){
-    const declaredAsset=declared.get(node.assetId);
-    const start=Math.max(declaredAsset?.timelineStartMs??node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(declaredAsset?.timelineEndMs??node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
+    const declaredAsset=declared.get(node.assetId),nodeWindow=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId),windowBound=Number.isInteger(nodeWindow?.sourceOffsetMs);
+    const start=Math.max(windowBound?node.wordStartMs:(declaredAsset?.timelineStartMs??node.wordStartMs),chapterInput.presentationStartMs),end=Math.min(windowBound?node.wordEndMs:(declaredAsset?.timelineEndMs??node.wordEndMs),chapterInput.presentationEndMs);if(end<=start)continue;
     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;
     const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/");let html="";
     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
@@ -127,11 +129,15 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
     }else if(["video","image"].includes(kind)){
       const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs}),loaded=await loadTreatmentRenderer(root,treatment);
       const fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId},params:node.treatmentParameters||{},context:{node,asset,chapter:chapterInput,sourcePath:rel,sourceHash:node.sourceHash,sourceGrade:asset.sourceGrade||asset.geometry||null}});
-      const source=kind==="video"?`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`:`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
-      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div></div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
+      const windowRow=nodeWindow,hasWindow=kind==="video"&&Number.isInteger(windowRow?.sourceOffsetMs);
+      const nodeStart=Math.max(node.wordStartMs,chapterInput.presentationStartMs),nodeEnd=Math.min(node.wordEndMs,chapterInput.presentationEndMs),mediaStartMs=hasWindow?windowRow.sourceOffsetMs+(nodeStart-node.wordStartMs):Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0);
+      const source=kind==="video"?(hasWindow?`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
+      const credit=kind==="video"&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
+      html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
       if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
-    timeline.push({id:node.nodeId,kind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:Number(asset.sourceOffsetMs||0)});
+    const overlayInput=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId);
+    timeline.push({id:node.nodeId,kind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:kind==="video"&&Number.isInteger(overlayInput?.sourceOffsetMs)?overlayInput.sourceOffsetMs+(start-node.wordStartMs):Number(asset.sourceOffsetMs||0)});
     clips.push(`<div class="clip" data-node-id="${escape(node.nodeId)}" data-start="${((start-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}">${html}</div>`);
   }
   const dirRel=`videos/${ep}/chapters/${chapterInput.chapterId}`,dir=projectFile(root,dirRel);fs.mkdirSync(dir,{recursive:true});

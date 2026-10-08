@@ -84,6 +84,12 @@
         "null"
       ]
     },
+    "excerptWindow": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
     "versions": {
       "type": "object",
       "additionalProperties": false,

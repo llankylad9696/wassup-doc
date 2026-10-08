@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {probePSourceTechnical} from "./p_media_adapters.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
@@ -10,7 +11,8 @@ import {createGeminiPAudioAuditionServices} from "./gemini_p_audio_audition.mjs"
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
 import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
-import {isSupportedLicense} from "./rights_licenses.mjs";
+import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from "./rights_licenses.mjs";
+import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -23,12 +25,13 @@ function rightsReceiptHash(candidate,receipt){
   return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
 }
 
-async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId}){
+async function materialize({context,candidate,expectedMediaKind,rightsReceipt,runId,requirement,fairUseAdmission=null}){
   if(!candidate||!candidate.candidateId||!runId||runId!==context.runId)throw fail("MISSING_FIELD","candidate and current run identity are required");
   const mediaKind=kindOf(candidate.mediaType);
   if(mediaKind!==expectedMediaKind||!new Set(["video","image","audio","data","designed"]).has(mediaKind))throw fail("TECHNICAL_REJECT","candidate media kind does not match the requested kind");
   const expiry=candidate.rights?.expiresAt||candidate.rights?.expiryDate||candidate.rights?.validUntil;
-  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!isSupportedLicense(candidate.rights?.license,{providerId:candidate.providerId})||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS","candidate requires current supported rights evidence before materialization");
+  const fallback=isFallbackRightsBasis(candidate.rights?.license),fairPolicy=fallback?loadFairUsePolicy(context.root):null;
+  if(candidate.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||!isSupportedLicense(candidate.rights?.license,{providerId:candidate.providerId,fairUseAdmission,candidateId:candidate.candidateId})||fallback&&!validateFairUseAdmission(fairUseAdmission,{candidateId:candidate.candidateId,requirementId:requirement?.opportunityId,candidateRights:candidate.rights,policySha256:fairPolicy.sha256}).ok||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now()))throw fail("UNKNOWN_RIGHTS",fallback?"fair-use fallback candidate requires a current admission for this requirement":"candidate requires current supported rights evidence before materialization");
   const suppliedRights=rightsReceipt?.rights||rightsReceipt;
   if(!suppliedRights||["status","license","statement","evidenceUri"].some(key=>suppliedRights[key]!==candidate.rights[key]))throw fail("STALE_CHECKPOINT","materialization rights receipt does not match the normalized candidate");
   const root=path.resolve(context.root),workspace=path.resolve(root,"videos",context.episode,"_work",runId);
@@ -63,7 +66,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
     const contract=loadProviderContract(root,candidate.providerId);
     if(!qualification||qualification.status!=="qualified"||qualification.contractHash!==contractHash(contract))throw fail("CAPABILITY_UNAVAILABLE","current adopted provider qualification is required for transfer");
     const {download}=await import("./http.mjs");
-    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers})}});
+    const fb=fallback?fairPolicy.policy.fallbackRightsBasis[candidate.rights.license]:null,P=Number(fb?.maximumPreviewSeconds),H=Number(fb?.maximumHeight),S=Number(fb?.maximumSourceDurationSec),durationSec=Math.floor(Number(candidate.technical?.durationMs||0)/1000);
+    await materializePProviderTransfer({context:{root,contract,qualification:{providerId:candidate.providerId,status:"QUALIFIED",contractHash:qualification.contractHash}},candidate,purpose:"editorial-check",destination:file,limits:{maxBytes:Number(contract.technical?.maxBytes)||100*1024*1024,maxDurationMs:Number(context.policy?.transferTimeoutMs)||120000,...(fallback&&candidate.providerId==="youtube"?{startSec:0,endSec:Math.max(1,Math.min(P,durationSec||P)),maxClipSec:P,maxHeight:Math.min(H,Number(candidate.technical?.height||H)),maxSourceDurationSec:S}:{})},services:{download:async(url,destination,options)=>download(url,destination,{maxBytes:options.maxBytes,timeoutMs:options.timeoutMs,headers:options.headers}),spawn:async(file,args,options)=>{const r=spawnSync(file,args,{shell:false,windowsHide:true,encoding:"utf8",timeout:options.timeout,maxBuffer:options.maxBuffer});return {status:r.status,stdout:r.stdout,error:r.error||null};}}});
     bytes=fs.readFileSync(file);
   }
   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);

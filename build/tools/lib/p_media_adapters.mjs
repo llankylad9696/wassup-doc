@@ -15,6 +15,8 @@ import {readAdoptedProviderQualification} from "./provider_qualification_release
 import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
+import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
+import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -151,7 +153,7 @@ export function probePSourceTechnical({file,kind,contract={},qualification=null,
 }
 
 /** Resolve bytes only into the current run's transient episode workspace and bind their source recipe. */
-export async function materializePSource({context,candidate,requirement}={}) {
+export async function materializePSource({context,candidate,requirement,fairUseAdmission=null}={}) {
   if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri)return {status:"INVALID",reason:"candidate has no supported current rights evidence",asset:null,file:null,qualification:null};
   const customMaterializer=context?.services?.materializeCandidate;
   let materializer=customMaterializer;
@@ -162,7 +164,7 @@ export async function materializePSource({context,candidate,requirement}={}) {
   const expectedMediaKind=({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate?.mediaType]||candidate?.mediaType;
   let resolved;
   try{
-    resolved=await materializer({context,candidate,requirement,purpose:requirement?.purpose||"editorial-check",expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
+    resolved=await materializer({context,candidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind,rightsReceipt:candidate?.rights,runId:context.runId});
     if(resolved?.schemaVersion==="PCandidateMaterializationV1")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256,qualification:null};
     else if(typeof resolved?.file!=="string"&&typeof resolved?.relativePath==="string")resolved={...resolved,file:path.resolve(context.root,resolved.relativePath),sourceHash:resolved.contentSha256};
   }catch(error){if(error?.code==="AUTH_UNAVAILABLE")return {status:"UNKNOWN",reason:error.message,asset:null,file:null,qualification:null};throw error;}
@@ -183,17 +185,22 @@ export async function materializePSource({context,candidate,requirement}={}) {
 
 const MIME_BY_CODEC=Object.freeze({png:"image/png",mjpeg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",h264:"video/mp4",hevc:"video/mp4",vp9:"video/webm",av1:"video/mp4",mp3:"audio/mpeg",aac:"audio/aac",flac:"audio/flac",vorbis:"audio/ogg",opus:"audio/ogg",pcm_s16le:"audio/wav",pcm_s24le:"audio/wav"});
 const MIME_BY_EXTENSION=Object.freeze({".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",".mp4":"video/mp4",".mov":"video/quicktime",".webm":"video/webm",".mkv":"video/x-matroska",".mp3":"audio/mpeg",".wav":"audio/wav",".m4a":"audio/mp4",".ogg":"audio/ogg",".flac":"audio/flac"});
-export async function adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot,observation=null,mediaProbe=null}={}) {
+export async function adaptS13S15CandidateChecks({context,candidate,requirement,capabilitySnapshot,observation=null,mediaProbe=null,fairUseAdmission=null,fairUseDenialReason=null}={}) {
   const custom=context?.services?.candidateChecks;
-  if(typeof custom==="function")return custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe});
+  const customResult=typeof custom==="function"?await custom({context,candidate,requirement,capabilitySnapshot,observation,mediaProbe,fairUseAdmission,fairUseDenialReason}):null;
   const rubric=context.policy?.relevanceRubric||context.profile?.relevanceRubric||requirement.relevanceRubric;
   const checkContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:requirement.adjudicationReceipt||null});
+  if(isFallbackRightsBasis(candidate?.rights?.license)&&!validateFairUseAdmission(fairUseAdmission,{candidateId:candidate.candidateId,requirementId:requirement.opportunityId,candidateRights:candidate.rights}).ok){
+    const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"REJECT",reason:"fair-use fallback was not admitted; media transfer skipped",evidenceRef:null},observation,fairUseAdmission:null});
+    return {check,checkContext,materialization:{status:"INVALID",reason:fairUseDenialReason||"fair-use fallback not admitted",asset:null,file:null},checkedCandidate:candidate,adjudication:null,fairUseDenied:true};
+  }
+  if(customResult)return customResult;
   const expiry=candidate?.rights?.expiresAt||candidate?.rights?.expiryDate||candidate?.rights?.validUntil;
   if(candidate?.rights?.status!=="KNOWN"||!candidate.rights.evidenceUri||expiry&&(!Number.isFinite(Date.parse(expiry))||Date.parse(expiry)<=Date.now())){
     const check=runCandidateChecks({candidate,requirement,checkContext,capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:"rights admission blocked media transfer and model review",evidenceRef:null},observation});
     return {check,checkContext,materialization:{status:"INVALID",reason:"candidate rights are unknown or expired",asset:null,file:null},checkedCandidate:candidate,adjudication:null};
   }
-  const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement});
+  const materialization=mediaProbe?null:await materializePSource({context,candidate,requirement,fairUseAdmission});
   const probe=mediaProbe||materialization?.probe||probePSourceTechnical({file:null,kind:candidate.mediaType,contract:{}});
   const measured=probe?.measured||{};
   // The probe reports a codec, not a MIME type; derive it from the measured codec or the materialized file.
@@ -216,24 +223,28 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   }
   const relevanceValue=relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null};
   const scoredCandidate={...technicalCandidate,relevance:{queryTerms:relevanceValue.queryTerms||[],matchedTerms:relevanceValue.matchedTerms||[],coverage:relevanceValue.coverage??null,score:relevanceValue.score??null,warning:relevanceValue.warning===true}};
-  const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation});
+  let windowResult={window:null,reason:"fair-use preview was not materialized and probed; no excerpt window"};
+  if(isFallbackRightsBasis(candidate?.rights?.license)&&materialization?.status==="MATERIALIZED"&&probe?.status==="PASS")windowResult=await observeFairUseExcerptWindow({context,candidate:scoredCandidate,requirement,admission:fairUseAdmission,materialization,probe});
+  if(materialization)materialization.excerptWindow=windowResult.window;
+  const fairUseArgs=isFallbackRightsBasis(candidate?.rights?.license)?{fairUseAdmission,fairUseWindow:windowResult.window,fairUseWindowReason:windowResult.reason||null}:{};
+  const initial=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext,capabilitySnapshot,mediaProbe:probe,observation,...fairUseArgs});
   if(protectedContext?.mode==="structured"){
     const row=initial.checks.find(item=>item.type==="relevance");
     if(!assessmentCheck?.ok||!assessmentCheck.satisfied){const violated=assessmentCheck?.ok&&["entities","places","eras","exclusions"].some(key=>assessment?.[key]?.some(item=>item.verdict==="VIOLATED"));if(row){row.status=violated?"REJECT":"UNKNOWN";row.reason=violated?"protected-context assessment reports a violated required term":"protected-context assessment is missing, unknown, or malformed";row.evidenceRef={kind:"protected-context-assessment",sha256:crypto.createHash("sha256").update(JSON.stringify(assessment||null)).digest("hex"),source:"authenticated-luna-response"};}if(stageId==="P06")initial.decision="REJECT";}
   }
   if(materialization?.status==="MATERIALIZED"){
-    const bound=await services.materializeCandidate({context,candidate:scoredCandidate,requirement,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});/* asset rights are candidate+bytes scoped so one source can serve many requirements; the pair binding lives in PCheckedPairV1 */
+    const bound=await services.materializeCandidate({context,candidate:scoredCandidate,requirement,fairUseAdmission,purpose:requirement?.purpose||"editorial-check",expectedMediaKind:({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"})[candidate.mediaType]||candidate.mediaType,rightsReceipt:candidate.rights,runId:context.runId});/* asset rights are candidate+bytes scoped so one source can serve many requirements; the pair binding lives in PCheckedPairV1 */
     materialization.asset.rightsReceiptHash=bound.rightsReceiptHash;
     materialization.asset.recipe.parametersHash=bound.recipeHash;
     materialization.pcCandidate=bound;
   }
   let adjudication=null;
-  const bindPair=(check,ctx)=>{check.checkedPair=buildPCheckedPair({candidate:scoredCandidate,requirement,check,checkContext:ctx,materialization,observation,adjudicationReceipt:check.opusAdjudicationReceipt,routeVersion:relevance.routeVersion||null,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex"),modelVersion:relevance.authoredBy?.model||null});return check;};
+  const bindPair=(check,ctx)=>{check.checkedPair=buildPCheckedPair({candidate:scoredCandidate,requirement,check,checkContext:ctx,materialization,observation,adjudicationReceipt:check.opusAdjudicationReceipt,routeVersion:relevance.routeVersion||null,rubricVersion:crypto.createHash("sha256").update(JSON.stringify(rubric||null)).digest("hex"),modelVersion:relevance.authoredBy?.model||null,excerptWindow:windowResult.window});return check;};
   if(stageId==="P05"&&initial.checks.some(row=>row.type==="relevance"&&row.status==="UNKNOWN"))adjudication=await services.p05Adjudicate({candidate:scoredCandidate,requirement,evidence:{checkContextHash:checkContext.contextHash,relevance:relevance.reason||relevance.value||null}});
   if(adjudication?.status==="VALUE"){
     const receipt={receiptId:`p05-opus-${adjudication.requestId}`,sha256:sha256({candidateHash:sha256(scoredCandidate),requirementHash:sha256(requirement),verdict:adjudication.value,requestId:adjudication.requestId,authoredBy:adjudication.authoredBy})};
     const adjudicatedContext=buildCandidateCheckContext({requirement,rubric,adjudicationReceipt:receipt});
-    const checked=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation});
+    const checked=runCandidateChecks({candidate:scoredCandidate,requirement,checkContext:adjudicatedContext,capabilitySnapshot,mediaProbe:probe,observation,...fairUseArgs});
     const result=bindPair(checked,adjudicatedContext);if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,checkContext:adjudicatedContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};
   }
   const result=bindPair(initial,checkContext);if(protectedContext?.mode==="structured"&&assessment)result.checkedPair.protectedContextAssessment=assessment;return {check:result,checkContext,materialization,checkedCandidate:scoredCandidate,adjudication,relevanceReceipt:relevance.relevanceReceipt?{...relevance.relevanceReceipt,candidateHash:`sha256:${relevance.relevanceReceipt.candidateHash}`,requirementHash:`sha256:${relevance.relevanceReceipt.requirementHash}`}:null};

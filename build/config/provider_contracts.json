@@ -7723,7 +7723,7 @@
       "responseShape": "flat-playlist search entries -> duration filter -> thumbnail face-check -> per-video dump-json detail",
       "pagination": "not applicable; searchCount over-fetch then filter",
       "directMedia": "webpage_url resolved and trimmed via yt-dlp + extractVideoSegments at strip time; never the raw full video",
-      "rightsPolicy": "transformative-commentary-use only; requires face-check pass (thumbnail and clip window), narration commentary, and the on-screen credit overlay per build/config/youtube_transformative_policy.json",
+      "rightsPolicy": "fair-use-transformative-excerpt automatic fallback per build/config/credited_excerpt_policy.json: admitted only when no open-licence candidate covers the requirement; 6 s per excerpt, 12 s per source per episode, 2% of runtime; video-only download, source audio stripped, lower-left CREDIT; cc-by when the uploader marked the video Creative Commons Attribution",
       "contract": {
         "providerId": "youtube",
         "contractVersion": "ProviderContractV2",
@@ -7921,7 +7921,7 @@
           "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
         },
         "rights": {
-          "policy": "transformative-commentary-use only; requires face-check pass (thumbnail and clip window), narration commentary, and the on-screen credit overlay per build/config/youtube_transformative_policy.json",
+          "policy": "fair-use-transformative-excerpt automatic fallback per build/config/credited_excerpt_policy.json: admitted only when no open-licence candidate covers the requirement; 6 s per excerpt, 12 s per source per episode, 2% of runtime; video-only download, source audio stripped, lower-left CREDIT; cc-by when the uploader marked the video Creative Commons Attribution",
           "evidencePaths": [
             "rightsEvidence",
             "rightsStatement",

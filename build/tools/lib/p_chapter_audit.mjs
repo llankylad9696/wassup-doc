@@ -17,14 +17,17 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   const html=fs.readFileSync(index,"utf8"),timeline=JSON.parse(fs.readFileSync(timelineFile,"utf8")),items=timeline.items;
   const expected=renderGraph.nodes.filter(row=>row.kind==="visual"&&row.wordStartMs<chapterInput.presentationEndMs&&row.wordEndMs>chapterInput.presentationStartMs).map(row=>row.nodeId);
   const actual=[...html.matchAll(/data-node-id="([^"]+)"/g)].map(row=>row[1]);
+  const offsetRows=(chapterInput.overlays||[]).filter(row=>Number.isInteger(row.sourceOffsetMs)&&Math.max(row.wordStartMs,chapterInput.presentationStartMs)<Math.min(row.wordEndMs,chapterInput.presentationEndMs));
+  const sourceOffsetsValid=offsetRows.every(row=>{const start=html.indexOf(`data-node-id="${row.nodeId}"`);if(start<0)return false;const next=html.indexOf('<div class="clip"',start+1),slice=html.slice(start,next<0?undefined:next),mediaStart=row.sourceOffsetMs+(Math.max(row.wordStartMs,chapterInput.presentationStartMs)-row.wordStartMs);return slice.includes(`data-media-start="${(mediaStart/1000).toFixed(3)}"`);});
   const checks={
     structure:html.includes(`data-composition-id="p11-${context.episode}-${chapterInput.chapterId}"`)&&html.includes("<main")&&html.includes("</main>"),
     sequence:JSON.stringify(actual)===JSON.stringify(expected)&&items.every((row,index)=>!index||row.startMs>=items[index-1].startMs),
     text:!/<script\b[^>]*>\s*(?:undefined|null|\[object Object\])/i.test(html)&&!html.includes("NaN"),
     layout:/data-width="\d+"/.test(html)&&/data-height="\d+"/.test(html)&&/overflow:hidden/.test(html)&&(!expected.length||/data-safe-zone="true"/.test(html)),
-    content:expected.every(id=>html.includes(`data-node-id="${id}"`))&&chapterInput.overlays.every(row=>html.includes(row.treatmentId)),
+    content:expected.every(id=>html.includes(`data-node-id="${id}"`))&&chapterInput.overlays.every(row=>html.includes(row.treatmentId))&&(chapterInput.assets||[]).filter(row=>row.credit&&Math.max(row.timelineStartMs,chapterInput.presentationStartMs)<Math.min(row.timelineEndMs,chapterInput.presentationEndMs)).every(row=>html.includes(`data-credit-for="${row.assetId}"`)),
     media:items.some(row=>row.kind==="audio"&&row.id===`chapter-mix-${chapterInput.chapterId}`)&&items.every(row=>Number.isInteger(row.startMs)&&Number.isInteger(row.durationMs)&&row.durationMs>=0),
   };
+  checks.media=checks.media&&sourceOffsetsValid&&!new RegExp('<video\\b(?![^>]*\\bmuted\\b)[^>]*>','i').test(html);
   if(hyperframesCheck?.status!=="PASS")findings.push(`pinned HyperFrames check failed: ${hyperframesCheck?.errors?.join("; ")||"status not PASS"}`);
   for(const name of checkNames)if(!checks[name])findings.push(`${name} audit failed`);
   const rows=checkNames.map(id=>({id,status:checks[id]&&hyperframesCheck?.status==="PASS"?"PASS":"FAIL"}));

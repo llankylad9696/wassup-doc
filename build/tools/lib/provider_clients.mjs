@@ -21,6 +21,7 @@ import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCa
 import {ContractError, buildQueryVariant, canonicalJson, contractHash, QUERY_VARIANT_VERSION, sha256, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
 import {admitProtectedContext, validateProtectedWireRequest} from "./provider_protected_context.mjs";
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
+import {youtubeRightsFor} from "./rights_licenses.mjs";
 import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
 import {queryTermsForLimit} from "./provider_query_terms.mjs";
 import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
@@ -1084,11 +1085,13 @@ let resolvedYtDlp = null;
 function resolveYtDlp({qualificationOnly = false} = {}) {
   if (resolvedYtDlp) return resolvedYtDlp;
   if(process.env.YT_DLP_PATH&&fs.existsSync(process.env.YT_DLP_PATH))return resolvedYtDlp={cmd:process.env.YT_DLP_PATH,pre:[]};
-  if(qualificationOnly)return {cmd:process.env.YT_DLP_PYTHON||"python",pre:["-m","yt_dlp"]};
   const bare = spawnSync("yt-dlp", ["--version"], {shell:false, windowsHide:true, encoding:"utf8"});
-  resolvedYtDlp = bare.status === 0 ? {cmd:"yt-dlp", pre:[]} : {cmd:"python", pre:["-m", "yt_dlp"]};
+  resolvedYtDlp = bare.status === 0 ? {cmd:"yt-dlp", pre:[]} : {cmd:process.env.YT_DLP_PYTHON||"python", pre:["-m", "yt_dlp"]};
   return resolvedYtDlp;
 }
+
+export const YOUTUBE_QUALIFICATION_FIELDS="%(.{id,webpage_url,title,license,duration,uploader,uploader_id,channel,channel_id,thumbnail,width,height,vcodec,ext})j";
+export function youtubeQualificationArguments(query){return ["--ignore-config","--no-cache-dir","--skip-download","--no-playlist","--playlist-end","1","--print",YOUTUBE_QUALIFICATION_FIELDS,"--no-warnings","--socket-timeout","10","--retries","0","--extractor-retries","0",`ytsearch1:${query}`];}
 
 /** Resolve the retained YouTube adapter's executable and argument prefix for transfer callers. */
 export function resolveProjectYoutubeExecutable({qualificationOnly = false} = {}) {
@@ -1099,7 +1102,7 @@ export function resolveProjectYoutubeExecutable({qualificationOnly = false} = {}
 function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificationOnly = false} = {}) {
   const {cmd, pre} = resolveYtDlp({qualificationOnly});
   return new Promise((resolve, reject) => {
-    const invocation = qualificationOnly ? [...pre, "--skip-download", "--no-playlist", "--playlist-end", "1", "--dump-single-json", "--no-warnings", "--socket-timeout", "10", "--retries", "0", ...args] : [...pre, "--ignore-config", "--sleep-requests", "1", "--retries", "0", "--extractor-retries", "0", ...args, "--no-warnings"];
+    const invocation = qualificationOnly ? [...pre, ...args] : [...pre, "--ignore-config", "--sleep-requests", "1", "--retries", "0", "--extractor-retries", "0", ...args, "--no-warnings"];
     const child = spawn(cmd, invocation, {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
     let stdout = "", stderr = "", settled = false;
     const finish = (error, value) => {
@@ -1116,8 +1119,8 @@ function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificati
     child.stdout.on("data", chunk => { try { stdout = append(stdout, chunk); } catch (error) { child.kill(); finish(error); } });
     child.stderr.on("data", chunk => { try { stderr = append(stderr, chunk); } catch (error) { child.kill(); finish(error); } });
     child.on("error", error => {
-      if (qualificationOnly && ["ENOENT", "EPERM", "EACCES"].includes(String(error?.code || ""))) {
-        const unavailable = new Error("yt-dlp qualification process is unavailable");
+      if (qualificationOnly) {
+        const unavailable = new Error(`yt-dlp executable unavailable (${String(error?.code || "UNKNOWN")})`);
         unavailable.code = "CAPABILITY_UNAVAILABLE";
         return finish(unavailable);
       }
@@ -1125,12 +1128,14 @@ function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificati
     });
     child.on("close", status => {
       if (status !== 0) {
-        const error = new Error(qualificationOnly ? "yt-dlp metadata qualification command failed" : `yt-dlp failed (status=${status}): ${stderr.slice(0,200) || "unknown error"}`);
+        const diagnostic=String(stderr.trim().split(/\r?\n/).at(-1)||"unknown error").replace(/https?:\/\/\S+/gi,"<url>").slice(0,120);
+        const error = new Error(qualificationOnly ? `yt-dlp metadata qualification failed (status ${status}): ${diagnostic}` : `yt-dlp failed (status=${status}): ${diagnostic}`);
         if (/sign in to confirm|not a bot|http error 429|too many requests|\b429\b/i.test(stderr)) error.code = "YOUTUBE_COOLDOWN";
+        else if (qualificationOnly) error.code = "TRANSPORT_FAILURE";
         return finish(error);
       }
       try {
-        const rows = qualificationOnly ? [JSON.parse(stdout.trim())] : stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+        const rows = qualificationOnly ? [JSON.parse(stdout.trim().split(/\r?\n/).filter(Boolean)[0])] : stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
         finish(null, qualificationOnly ? {rows, rawStdout:stdout} : rows);
       }
       catch (error) { finish(error); }
@@ -1147,13 +1152,11 @@ function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificati
 async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualificationProbe=false, requestDeadlineMs=30000}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
   if (qualificationProbe) {
-    const captured=await ytDlpJson([`ytsearch1:${query}`], {timeoutMs:Math.min(30000,Number(requestDeadlineMs)||30000),maxOutputBytes:256*1024,qualificationOnly:true});
-    const rows=captured.rows.flatMap(row=>Array.isArray(row?.entries)?row.entries.slice(0,1):[row]);
-    const video=rows.find(row=>row&&typeof row==="object"&&row.id&&row.webpage_url&&typeof row.license==="string"&&row.license.trim()&&Number.isFinite(Number(row.duration))&&Array.isArray(row.formats));
-    if(!video)throw Object.assign(new Error("yt-dlp metadata omitted video identity, license, duration, or formats"),{code:"TECHNICAL_REJECT"});
-    const format=video.formats.find(row=>Number.isInteger(Number(row.width))&&Number(row.width)>0&&Number.isInteger(Number(row.height))&&Number(row.height)>0&&row.vcodec!=="none")||video.formats.find(row=>Number.isInteger(Number(row.width))&&Number(row.width)>0&&Number.isInteger(Number(row.height))&&Number(row.height)>0);
-    if(!format)throw Object.assign(new Error("yt-dlp metadata has no measured video dimensions"),{code:"TECHNICAL_REJECT"});
-    const row=candidate("youtube",query,{providerId:String(video.id),title:video.title||video.id,description:video.description||"",mediaType:"video",previewUrl:"",downloadUrl:String(video.webpage_url),recordUrl:String(video.webpage_url),creator:String(video.uploader||video.channel||""),duration:Number(video.duration)*1000,width:Number(format.width),height:Number(format.height),rawRights:`yt-dlp extracted license: ${video.license}; YouTube terms apply; transformative use requires independent review`,license:String(video.license),rightsStatus:"review-required",technicalEvidence:{width:Number(format.width),height:Number(format.height),durationMs:Number(video.duration)*1000,mimeType:format.ext?`video/${format.ext}`:null}});
+    const captured=await ytDlpJson(youtubeQualificationArguments(query), {timeoutMs:Math.min(30000,Number(requestDeadlineMs)||30000),maxOutputBytes:256*1024,qualificationOnly:true});
+    const video=captured.rows.find(row=>row&&typeof row==="object"&&row.id&&row.webpage_url&&Number.isFinite(Number(row.duration))&&Number(row.duration)>0&&Number.isInteger(Number(row.width))&&Number(row.width)>0&&Number.isInteger(Number(row.height))&&Number(row.height)>0);
+    if(!video)throw Object.assign(new Error("yt-dlp metadata omitted video identity, URL, duration, or dimensions"),{code:"TECHNICAL_REJECT"});
+    const rights=youtubeRightsFor({license:video.license,channel:video.channel,uploader:video.uploader,uploaderId:video.uploader_id,channelId:video.channel_id,webpageUrl:String(video.webpage_url)});
+    const row=candidate("youtube",query,{providerId:String(video.id),title:video.title||video.id,description:"",mediaType:"video",previewUrl:video.thumbnail||"",downloadUrl:String(video.webpage_url),recordUrl:String(video.webpage_url),creator:String(video.channel||video.uploader||""),duration:Number(video.duration),durationMs:Number(video.duration)*1000,width:Number(video.width),height:Number(video.height),mimeType:video.ext?`video/${video.ext}`:null,codec:video.vcodec&&video.vcodec!=="none"?video.vcodec:null,...rights});
     const output=providerResult([row],{totalAvailable:1,responseShape:"yt-dlp metadata-only ytsearch1 result with observed license, uploader, duration and measured format"});
     output.rawResponseHash=crypto.createHash("sha256").update(captured.rawStdout).digest("hex");
     return output;
@@ -1303,15 +1306,16 @@ async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualifi
       width: Number(video.width || 0) || null,
       height: Number(video.height || 0) || null,
       isVertical: isVertical(video),
-      rawRights: "Transformative commentary use over a short YouTube excerpt; own script/edit/analysis layered over the source, credited on-screen throughout.",
-      license: "transformative-commentary-use",
-      rightsStatus: "review-required",
+      ...youtubeRightsFor({license:video.license,channel:video.channel,uploader:video.uploader,uploaderId:video.uploader_id,channelId:video.channel_id,webpageUrl:video.webpage_url||`https://www.youtube.com/watch?v=${video.id}`}),
+      durationMs:Number(video.duration||0)*1000||null,
+      mimeType:video.ext?`video/${video.ext}`:null,
+      codec:video.vcodec&&video.vcodec!=="none"?video.vcodec:null,
       youtubePolicyStrategy: policy.strategyId,
       maximumExcerptSeconds: Number(policy.maximumClipSeconds),
       maximumEpisodeRuntimeShare: Number(policy.maximumEpisodeRuntimeShare),
-      sourceAudioDefault: hasSotIntent ? "original-audio-for-isolation" : policy.sourceAudioDefault,
+      sourceAudioDefault: "strip-always",
       channelYoutubeAudioDefault: policy.sourceAudioDefault,
-      isolateSourceAudio: hasSotIntent,
+      isolateSourceAudio: false,
       faceCheckPurpose: purpose,
       presenterScreening: {result:"checked-thumbnail-and-metadata",rejectedPresenters:presenterRejected.length,signals:policy.faceCheck.presenterHeuristic?.titleChannelSignals||[]},
       providerMetadata: {
@@ -1532,9 +1536,10 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
   const readPath = (object, pathName) => String(pathName || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
   const sourceCandidates = result && typeof result === "object" ? readPath(result, contract.response.itemsPath) : null;
   if (!result || typeof result !== "object" || !Array.isArray(sourceCandidates)) throw new ProviderShapeError(providerId, `provider adapter response is missing ${contract.response.itemsPath}`);
-  const allowedEnvelope = new Set(["candidates", "totalAvailable", "next", "responseShape", "geodataArtifacts", "diagnostics", "facets", "textSearch", "queryVariant", "contractHash", "paginationContract", "contractErrors", "quarantinedCandidates"]);
+  const allowedEnvelope = new Set(["candidates", "totalAvailable", "next", "responseShape", "geodataArtifacts", "diagnostics", "facets", "textSearch", "queryVariant", "contractHash", "paginationContract", "contractErrors", "quarantinedCandidates", "rawResponseHash"]);
   const unknownEnvelopeFields = Object.keys(result).filter(key => !allowedEnvelope.has(key));
   if (unknownEnvelopeFields.length) throw new ProviderShapeError(providerId, "adapter envelope contains fields outside its declared response contract", {unknownFields: unknownEnvelopeFields.sort()});
+  if(result.rawResponseHash!==undefined&&!/^[a-f0-9]{64}$/.test(String(result.rawResponseHash)))throw new ProviderShapeError(providerId,"adapter envelope rawResponseHash is malformed");
   const totalAvailable = Number(readPath(result, contract.response.totalPath) ?? sourceCandidates.length);
   if (!Number.isFinite(totalAvailable) || totalAvailable < 0) throw new ProviderShapeError(providerId, "provider response has an invalid totalAvailable value");
   const cursor = readPath(result, contract.response.cursorPath) ?? null;

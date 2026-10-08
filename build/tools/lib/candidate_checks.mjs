@@ -5,7 +5,8 @@ import {sha256} from "./provider_contracts.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {validateCandidateV2} from "./candidate_normalizer.mjs";
 import {validatePCheckedPair} from "./p_candidate_evidence.mjs";
-import {isSupportedLicense} from "./rights_licenses.mjs";
+import {isSupportedLicense, isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
+import {validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {treatmentDataSatisfied} from "./treatment_data.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +60,7 @@ export function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
 }
 
 /** Independent deterministic candidate checks; this never makes an editorial selection. */
-export function runCandidateChecks({candidate, requirement, checkContext, capabilitySnapshot, mediaProbe, observation} = {}) {
+export function runCandidateChecks({candidate, requirement, checkContext, capabilitySnapshot, mediaProbe, observation, fairUseAdmission = null, fairUseWindow = null, fairUseWindowReason = null} = {}) {
   const candidateHash = sha256(candidate ?? null);
   const requirementHash = sha256(requirement ?? null);
   const frozenContext = checkContext || buildCandidateCheckContext({requirement, rubric: requirement?.relevanceRubric, adjudicationReceipt: requirement?.opusAdjudicationReceipt || null});
@@ -77,9 +78,14 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
     const rights = candidate.rights;
     const expiry = rights.expiresAt || rights.expiryDate || rights.validUntil;
     const expired = expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now());
-    const rightsStatus = candidate.fieldStates.rights === "VALUE" && rights.status === "KNOWN" && isSupportedLicense(rights.license, {providerId: candidate.providerId}) && Boolean(rights.statement || rights.evidenceUri) && !expired ? "PASS"
+    const fallback = isFallbackRightsBasis(rights.license);
+    const admissionValid = !fallback || validateFairUseAdmission(fairUseAdmission, {candidateId: candidate.candidateId, requirementId, candidateRights: rights}).ok;
+    const windowResult = fallback && admissionValid ? validateFairUseExcerptWindow(fairUseWindow, {candidateId: candidate.candidateId, requirementId, admissionHash: fairUseAdmission.admissionHash, sourceContentSha256: candidate.contentHash || null, spanMs: fairUseAdmission.requirementSpanMs, minimumScore: frozenContext.rubric?.minimumScore, maximumPreviewMs: 60000}) : {ok: !fallback, errors: []};
+    const rightsStatus = candidate.fieldStates.rights === "VALUE" && rights.status === "KNOWN" && isSupportedLicense(rights.license, {providerId: candidate.providerId, fairUseAdmission, candidateId: candidate.candidateId}) && Boolean(rights.statement || rights.evidenceUri) && !expired && admissionValid && windowResult.ok ? "PASS"
       : rights.status === "INVALID" || candidate.fieldStates.rights === "INVALID" || expired ? "INVALID" : "REJECT";
-    checks.push(check("rights", rightsStatus, rightsStatus === "PASS" ? "known, supported rights basis and evidence are current" : expired ? "rights evidence is expired or has an invalid expiry" : "rights are unknown, synthetic, unsupported, or lack evidence", rights));
+    const rightsValue = rightsStatus === "PASS" && fallback ? {...rights, fairUseAdmissionHash: fairUseAdmission.admissionHash, fairUseWindowHash: fairUseWindow.windowHash} : rights;
+    const rightsReason = rightsStatus === "PASS" ? "known, supported rights basis and evidence are current" : fallback && !admissionValid ? "fair-use fallback is not admitted for this requirement" : fallback && !windowResult.ok ? `fair-use excerpt window is missing or invalid: ${fairUseWindowReason || windowResult.errors[0]}` : expired ? "rights evidence is expired or has an invalid expiry" : "rights are unknown, synthetic, unsupported, or lack evidence";
+    checks.push(check("rights", rightsStatus, rightsReason, rightsValue));
 
     const measured = mediaProbe?.measured;
     const technicalState = mediaProbe?.status === "PASS" && measured && (measured.fileSha256 || mediaProbe.evidenceRef?.sha256) ? "PASS"

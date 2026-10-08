@@ -9,6 +9,8 @@ import {writeCreditsDocuments} from "./clip_credits.mjs";
 import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
 import {auditEpisodeStandards, resolveChannelStandardsPath} from "./channel_standards.mjs";
 import {validateClipUseDecision} from "./clip_use_decision.mjs";
+import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
+import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
@@ -129,22 +131,23 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const alignmentOutput = (()=>{const receiptFile=path.resolve(context.paths?.receipts||path.join(root,"build/runtime/pipeline",episode,"receipts"),"P02.json");if(!receiptFile.startsWith(`${path.resolve(root)}${path.sep}`)||!fs.existsSync(receiptFile))fail("MISSING_FIELD","P12 narration alignment receipt is missing");const receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8")),rows=receipt.outputs?.filter(row=>row.role==="narration-alignment")||[];if(rows.length!==1)fail("MISSING_FIELD","P12 narration alignment receipt output is missing or ambiguous");const file=hashBoundFile(root,rows[0].path);return {path:rows[0].path,sha256:file.sha256};})();
   const mergedChecks=mergeRows([...checks.items||[],...read(context,"P06","checks","PipelineArtifactSetV1").items||[]],row=>`${row.candidateId}\0${row.requirementId}`,"P12 checked rows");
   const mergedCandidates=mergeRows([...checkedCandidates.items||[],...read(context,"P06","candidates","PipelineArtifactSetV1").items||[]],row=>row.candidateId,"P12 candidates");
+  const opportunities=read(context,"P03","opportunities","PipelineArtifactSetV1").items;
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
-    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script}), chapterAudit, chapterReview, independentReview};
+    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,root}), chapterAudit, chapterReview, independentReview};
 }
 
 function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}
 
-export function buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks, candidates, sourceMaterializations, scriptPackage}) {
+export function buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks, candidates, sourceMaterializations, scriptPackage,opportunities=[],root=null}) {
   const censusRows = census.allocations || [], materialized = new Map((sourceMaterializations.assets || []).map(row => [row.candidateId, row]));
   const selected = new Map((selectedAssets.assets || []).map(row => [row.candidateId, row])), checkByPair = new Map(), candidateById = new Map();
   for(const row of candidates||[]){if(!row?.candidateId)fail("SCHEMA_MISMATCH","P12 candidate row lacks candidateId");if(candidateById.has(row.candidateId)){if(JSON.stringify(candidateById.get(row.candidateId))!==JSON.stringify(row))fail("SCHEMA_MISMATCH","P12 candidate rows contain differing duplicates");continue;}candidateById.set(row.candidateId,row);}
   for (const check of checks || []) { const key = `${check.candidateId}\0${check.requirementId}`; if (!check.candidateId || !check.requirementId) fail("SCHEMA_MISMATCH", "P12 checked source record lacks candidate/requirement identity"); if(checkByPair.has(key)){if(JSON.stringify(checkByPair.get(key))!==JSON.stringify(check))fail("SCHEMA_MISMATCH","P12 checked source duplicates differ");continue;} checkByPair.set(key, check); }
   for(const [id,row] of candidateById){if(!id)fail("SCHEMA_MISMATCH","P12 candidate lacks identity");void row;}
-  const beatById=new Map((scriptPackage?.beats||[]).map(row=>[row.beatId,row]));
+  const beatById=new Map((scriptPackage?.beats||[]).map(row=>[row.beatId,row])),opportunityById=new Map(opportunities.map(row=>[row.opportunityId,row]));
   const records = [];
   const uses = [];
   for (const row of allocation.beats || []) for (const requirementId of row.opportunityIds || []) uses.push({row, candidateId: row.candidateId, requirementId, beatId: row.beatId});
@@ -155,12 +158,19 @@ export function buildP12ClipUseRecords({allocation, overlays, census, selectedAs
     const rights = check?.checks?.find(row => row.type === "rights" && row.status === "PASS");
     const censusMatches = censusRows.filter(row => row.candidateId === candidateId && (row.requirementId === requirementId || row.allocationId === requirementId || row.beatId === use.beatId));
     if (!source || !selectedSource || !candidate || !rights?.evidenceRef?.sha256 || censusMatches.length !== 1 || !selectedSource.rightsReceiptHash || source.sourceHash !== selectedSource.sourceHash) fail("MISSING_FIELD", `P12 cannot uniquely join current checked rights and materialization for ${candidateId}/${requirementId}`);
-    const license=String(candidate.rights?.license||"").toLowerCase(),basis={"public-domain":"public-domain",cc0:"public-domain","no-known-restrictions":"public-domain","pd-usgov":"federal-work","cc-by":"open-license","cc-by-sa":"open-license","free-to-use":"licensed"}[license];
+    const license=String(candidate.rights?.license||"").toLowerCase(),basis={"public-domain":"public-domain",cc0:"public-domain","no-known-restrictions":"public-domain","pd-usgov":"federal-work","cc-by":"open-license","cc-by-sa":"open-license","free-to-use":"licensed","fair-use-transformative-excerpt":"fair-use-assessed"}[license];
     if(!basis)fail("RIGHTS_REJECT",`P12 has no clip-use rights basis for license ${license}`);
     const rightsEvidence=[candidate.rights?.statement,candidate.rights?.evidenceUri].filter(Boolean).join(" ");if(!rightsEvidence)fail("RIGHTS_REJECT","P12 selected source has no rights statement or evidence URI");
     const timing=use.row.wordStartMs!==undefined&&use.row.wordEndMs!==undefined?{startSec:use.row.wordStartMs/1000,endSec:use.row.wordEndMs/1000}:null;
     if(!timing||!Number.isInteger(use.row.wordStartMs)||!Number.isInteger(use.row.wordEndMs))fail("MISSING_FIELD","P12 selected use lacks integer word timing");
-    const record={schemaVersion:1,id:`${candidateId}/${requirementId}`,candidateId,requirementId,beatId:use.beatId,rightsBasis:basis,rightsEvidence,rightsEvidenceBinding:{checkHash:digest(JSON.stringify(check)),rightsEvidenceRef:rights.evidenceRef,census:censusMatches[0],rightsReceiptHash:selectedSource.rightsReceiptHash},mediaType:candidate.mediaType,decision:candidate.mediaType==="video"?"use-muted":"use",reasons:[],sourceAudioRetained:false,credit:{text:`CREDIT: ${candidate.providerId}`,position:"bottom-left",attributionIsPermission:false},source:{provider:candidate.providerId,owner:candidate.providerId,title:candidate.providerItemId,url:candidate.sourceUrl,startSec:0,endSec:Number.isFinite(candidate.technical?.durationMs)?candidate.technical.durationMs/1000:null},localMedia:{file:selectedSource.path,sha256:selectedSource.sourceHash},used:{beatId:use.beatId,requirementId,startSec:timing.startSec,endSec:timing.endSec}};
+    const record={schemaVersion:1,id:`${candidateId}/${requirementId}`,candidateId,requirementId,beatId:use.beatId,rightsBasis:basis,rightsEvidence,rightsEvidenceBinding:{checkHash:digest(JSON.stringify(check)),rightsEvidenceRef:rights.evidenceRef,census:censusMatches[0],rightsReceiptHash:selectedSource.rightsReceiptHash},mediaType:candidate.mediaType,decision:candidate.mediaType==="video"?"use-muted":"use",reasons:[],sourceAudioRetained:false,credit:{text:sourceCreditText(candidate),position:"bottom-left",attributionIsPermission:false},source:{provider:candidate.providerId,owner:candidate.providerId,title:candidate.providerItemId,url:candidate.sourceUrl,startSec:0,endSec:Number.isFinite(candidate.technical?.durationMs)?candidate.technical.durationMs/1000:null},localMedia:{file:selectedSource.path,sha256:selectedSource.sourceHash},used:{beatId:use.beatId,requirementId,startSec:timing.startSec,endSec:timing.endSec}};
+    if(license==="fair-use-transformative-excerpt"){
+      const requirement=opportunityById.get(requirementId),usedMs=use.row.wordEndMs-use.row.wordStartMs,window=check.checkedPair?.excerptWindow,{policy}=loadFairUsePolicy(root);
+      const valid=validateFairUseExcerptWindow(window,{candidateId,requirementId,admissionHash:window?.admissionHash,sourceContentSha256:selectedSource.sourceHash,spanMs:window?.spanMs,minimumScore:window?.minimumScore,maximumPreviewMs:policy.fallbackRightsBasis[license].maximumPreviewSeconds*1000});
+      if(!valid.ok)fail("MISSING_FIELD",`P12 fair-use record ${candidateId}/${requirementId} has no valid excerpt window`);
+      const fields=buildFairUseClipFields({root,candidate,requirement,scriptPackage,usedMs,window}),sourceOwner=parseYoutubeRightsStatement(candidate.rights?.statement||candidate.rights?.rawRights)?.sourceName||candidate.providerId;
+      Object.assign(record,fields);record.source.owner=sourceOwner;record.source.startSec=window.sourceStartMs/1000;record.source.endSec=(window.sourceStartMs+usedMs)/1000;
+    }
     if(beatById.get(use.beatId)?.narration)record.narrationQuote=beatById.get(use.beatId).narration;
     try{validateClipUseDecision(record);}catch(error){fail("SCHEMA_MISMATCH",`P12 clip-use decision is invalid: ${error.message}`);}records.push(record);
   }

@@ -1,10 +1,14 @@
 {
   "schemaVersion": 1,
-  "purpose": "Permit the short, visibly credited third-party proof/demo grammar observed in the downloaded reference videos without turning YouTube into an automated download source or treating a watermark as rights clearance.",
+  "purpose": "Permit short, visibly credited third-party excerpts: owned, licensed, public-domain and legal-reviewed bases, plus the automatic fair-use transformative excerpt fallback (user ruling 2026-10-08) used only where no open-licence candidate covers a requirement. A watermark or credit is never rights clearance.",
   "discovery": {
     "youtubeDataApiMetadataOnly": true,
     "automatedYouTubeAudiovisualDownload": false,
-    "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies"
+    "officialPolicy": "https://developers.google.com/youtube/terms/developer-policies",
+    "automatedYouTubeAudiovisualDownloadByRightsBasis": {
+      "fair-use-transformative-excerpt": true
+    },
+    "downloadTool": "yt-dlp"
   },
   "maximumClipSeconds": 6,
   "maximumTotalSecondsPerSourcePerEpisode": 12,
@@ -15,12 +19,27 @@
     "creator-permission",
     "licensed",
     "public-domain",
-    "legal-reviewed-editorial-excerpt"
+    "legal-reviewed-editorial-excerpt",
+    "fair-use-transformative-excerpt"
   ],
   "rightsBasisRequiringLegalReviewId": [
     "legal-reviewed-editorial-excerpt"
   ],
   "rightsBasisAllowedToRetainAudio": [],
+  "fallbackRightsBasis": {
+    "fair-use-transformative-excerpt": {
+      "admission": "no-open-licence-candidate-for-requirement",
+      "mediaTypes": ["video", "open-video"],
+      "legalReviewIdRequired": false,
+      "sourceAudio": "strip-always",
+      "creditOverlayRequired": true,
+      "requiredRecordFields": ["commentaryPurpose", "claimSupported"],
+      "maximumPreviewSeconds": 60,
+      "maximumSourceDurationSec": 7200,
+      "maximumHeight": 1080,
+      "decision": "user ruling 2026-10-08, plan/ONE_SHOT_BUILD/DECISIONS.md Fair-use excerpts"
+    }
+  },
   "requiredFields": [
     "episode",
     "id",
@@ -60,6 +79,7 @@
     "The narration must comment on, analyze, compare, or contextualize the excerpt.",
     "Use a non-contiguous source interval only once per claim and never loop it.",
     "A visible credit is attribution, not permission or an automated fair-use determination.",
-    "If no compliant local source and rights record exists, skip this lane and use licensed, open, owned, or designed evidence."
+    "If no compliant local source and rights record exists, skip this lane and use licensed, open, owned, or designed evidence.",
+    "Fair-use transformative excerpts are an automatic fallback only: admitted for a requirement only when no open-licence candidate covers it, always with narration commentary, the lower-left credit and stripped source audio."
   ]
 }

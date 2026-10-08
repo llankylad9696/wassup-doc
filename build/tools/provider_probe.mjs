@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {contractHash, sha256} from "./lib/provider_contracts.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {loadEnv} from "./lib/env.mjs";
-import {searchProviderQualificationProbe} from "./lib/provider_clients.mjs";
+import {searchProviderQualificationProbe,resolveProjectYoutubeExecutable,youtubeQualificationArguments} from "./lib/provider_clients.mjs";
 import {withFetchLimit} from "./lib/http.mjs";
 import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {queryTermsForLimit} from "./lib/provider_query_terms.mjs";
@@ -280,7 +280,9 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
   if (!SAFE_ID.test(String(providerId || "")) || contract?.providerId !== providerId) throw new TypeError("providerId and matching contract are required");
   const preflightError = liveRequestError(providerId, contract, env || {});
   if (preflightError) return result({providerId, contract, probeType: "live", request: contract.request, errorCode: preflightError, errorMessage: safeErrorMessage(preflightError)});
-  const requestDescriptor = {method: contract.request.method, endpoint: contract.request.endpoint};
+  const yt = providerId === "youtube" ? resolveProjectYoutubeExecutable({qualificationOnly:true}) : null;
+  const ytArgs = providerId === "youtube" ? youtubeQualificationArguments(contract.qualificationProbe?.query) : null;
+  const requestDescriptor = providerId === "youtube" ? {executable:path.basename(yt.command),arguments:[...yt.argsPrefix,...ytArgs]} : {method: contract.request.method, endpoint: contract.request.endpoint};
   let responseBytes = null;
   let responseStatus = null;
   const exchanges = [];
@@ -323,7 +325,7 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
       },
     }, () => searchProviderQualificationProbe({providerId, contract, env, requestDeadlineMs: probe.deadlineMs}));
     const responseHash = exchanges.length === 1 ? exchanges[0].response.sha256 : exchanges.length ? sha256(exchanges.map(row => ({sequence: row.sequence, method: row.method, endpointLabel: safeEndpointLabel(row.endpoint), status: row.response?.status, responseSha256: row.response?.sha256}))) : adapterResult.rawResponseHash || sha256(adapterResult);
-    const requestHash = exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body!==undefined?{body}:{}), contractHash: contractHash(contract)}))) : sha256({providerId,contractHash:contractHash(contract),probe:contract.qualificationProbe,executable:path.basename(process.env.YT_DLP_PATH || process.env.YT_DLP_PYTHON || "python"),arguments:[...(process.env.YT_DLP_PATH?[]:["-m","yt_dlp"]),"--skip-download","--no-playlist","--playlist-end","1","--dump-single-json","--no-warnings","--socket-timeout","10","--retries","0",`ytsearch1:${contract.qualificationProbe.query}`]});
+    const requestHash = exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body!==undefined?{body}:{}), contractHash: contractHash(contract)}))) : sha256({providerId,contractHash:contractHash(contract),probe:contract.qualificationProbe,executable:path.basename(yt.command),arguments:[...yt.argsPrefix,...ytArgs]});
     return result({
       providerId,
       contract,
@@ -360,7 +362,7 @@ export async function runLiveProbe({providerId, contract, env = process.env} = {
       responseHashOverride: responseHash,
       requestHashOverride: exchanges.length ? sha256(exchanges.map(({sequence, method, endpoint, params, body}) => ({sequence, method, endpoint, params, ...(body !== undefined ? {body} : {}), contractHash: contractHash(contract)}))) : null,
       errorCode: code,
-      errorMessage: safeErrorMessage(code),
+      errorMessage: providerId === "youtube" && ["CAPABILITY_UNAVAILABLE","TRANSPORT_FAILURE"].includes(code) ? String(error?.message||safeErrorMessage(code)).slice(0,180) : safeErrorMessage(code),
     });
   }
 }

@@ -3117,7 +3117,33 @@
           "kind": "test",
           "file": "build/tools/test_clip_use_decision.mjs",
           "symbol": "source audio is stripped"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/p_chapter_audit.mjs",
+          "symbol": "data-credit-for"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_fair_use_fallback.mjs",
+          "symbol": "P10 binds a lower-left CREDIT to every third-party video"
         }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "fair-use-transformative-excerpt-fallback",
+      "statement": "HARD RULE (user ruling 2026-10-08): the fair-use-transformative-excerpt rights basis is an automatic fallback admitted for a requirement only when no open-licence candidate covers it; caps 6 s per excerpt, 12 s per source per episode, 2% of runtime; credited lower-left, source audio stripped, commentaryPurpose and claimSupported recorded; the excerpt in-point is the rule-chosen window inside the bounded preview, never assumed to be 0.",
+      "source": "build/config/credited_excerpt_policy.json: \"admission\": \"no-open-licence-candidate-for-requirement\"",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/fair_use_fallback.mjs", "symbol": "buildFairUseAdmission"},
+        {"kind": "validator", "file": "build/tools/lib/rights_licenses.mjs", "symbol": "validateFairUseAdmission"},
+        {"kind": "gate", "file": "build/tools/p06_inventory_gate.mjs", "symbol": "applyFairUseFallbackFilter"},
+        {"kind": "gate", "file": "build/tools/p10_lock_compile.mjs", "symbol": "enforceFairUseCaps"},
+        {"kind": "validator", "file": "build/tools/lib/fair_use_fallback.mjs", "symbol": "validateFairUseExcerptWindow"},
+        {"kind": "gate", "file": "build/tools/p10_lock_compile.mjs", "symbol": "excerptWindowsForGraph"},
+        {"kind": "test", "file": "build/tools/test_fair_use_fallback.mjs", "symbol": "fair-use fallback is denied when an open-licence candidate covers the requirement"},
+        {"kind": "test", "file": "build/tools/test_fair_use_fallback.mjs", "symbol": "excerpt window is chosen by the fixed rule, not at 0"}
       ],
       "status": "enforced"
     },
