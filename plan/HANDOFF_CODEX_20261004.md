@@ -1956,3 +1956,26 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      ~90 s/chapter) -> PAudioPolicyV1 + profile wiring. User questions pending: YouTube
      promotion edit, fresh profile approval statement, stale worktree removal.
      EP001 NOT READY.
+172. UPDATE (2026-10-08 ~20:35 SAST, Claude director, STOPPING at 5h 93% / weekly 24%;
+     safe to switch accounts):
+     MERGED: W442 (368d654) sub-beat shot splitting (P03 splits beats > measured p75 shot
+     length into word-snapped shots; P07 batches editorial calls at 16 units; P08-P12 shot-aware).
+     Director amendment A1 (059b4d9): W439's test_treatment_fallback fixture nodes gain
+     wordStartMs:0 (fallback join now keys on it). All of W434/W437/W439/W440/W441/W442 are
+     merged; every lane passed acceptance + global guards.
+     RUNNING: Claude background agent - treatment requalification of the 7 BLOCKED treatments
+     (branch worktree-agent-aef4e33ef13addbdc). If this session ended, inspect that branch:
+     `git log codex/astra..worktree-agent-aef4e33ef13addbdc`; review and cherry-pick; its
+     report should also say which treatment P10 assigns to fair-use video nodes (W444 input).
+     EXACT NEXT STEP: ONE batched delegated re-pin (delegation build-b420689f..., scope
+     protected-gate-repin) covering HARDCODED changes of W437/W439/W440/W441/W442:
+     credited_excerpt_policy.json, channel_profiles.json, treatment_fit_policy.json,
+     p_stage_gates.mjs, p_stage_runtime.mjs, gate_integrity.mjs, rule_registry.json,
+     lib/channel_standards.mjs. Route: build/tools/CLAUDE.md
+     (`PRODUCTION_AGENT=agent npm.cmd run mode -- --reapprove-gates --episode <EP> --validation-evidence
+     <json> --reason "..."`); build validation evidence from a full preship suite run first.
+     Then: W439 step 5 (INDEX.md section), W442 director steps (rehearsal counts, one GPU
+     chapter check of inter-shot gaps), spec W444 + W445, PAudioPolicyV1 + profile wiring,
+     channel project mirror. Pending user answers: YouTube promotion edit; fresh profile
+     approval statement; removal of stale worktrees under .claude/worktrees.
+     EP001 NOT READY.
