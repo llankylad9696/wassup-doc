@@ -12,6 +12,7 @@ import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {deriveTreatmentOpportunities, deriveVisualRequirementSet, validateRequirementDerivationReceipt} from "./p03_requirements.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
+import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 
 const schemaDir = fileURLToPath(new URL("../schemas/", import.meta.url));
 const readSchema = name => JSON.parse(fs.readFileSync(path.join(schemaDir, name), "utf8"));
@@ -72,10 +73,11 @@ const snapshot = {
     rendererDependencies: [], fallbackTreatmentIds: [],
   })).concat([{id:"base-treatment",status:"qualified",qualificationRefs:[qualification],requiredDataKinds:[],rendererDependencies:[],fallbackTreatmentIds:[]}]).sort((a,b)=>a.id.localeCompare(b.id)),
 };
+const fitCatalog = fitCatalogFromRows({registryHash: snapshot.registryHash, policy: loadTreatmentFitPolicy().policy, rows: [{id: "base-treatment", status: "qualified", family: "still-camera", serves: ["base"], requiredDataKinds: []}, {id: "designed-scene", status: "qualified", family: "designed-scene", serves: ["designed-scene"], requiredDataKinds: ["entity", "source-claim"]}, {id: "still-motion", status: "qualified", family: "still-camera", serves: ["still"], requiredDataKinds: ["entity", "source-claim"]}]});
 const rule = {
   ruleId: "essential-named-entity", scope: "trigger",
   trigger: {event: "named-entity", requiredFields: ["entity", "era", "place", "action", "claim", "source", "negativeContext"]},
-  treatmentFamily: "contextual", candidateTreatmentIds: ["still-motion"], fallbackTreatmentIds: ["designed-scene"],
+  treatmentFamily: "contextual", preferredTreatmentIds: ["designed-scene", "still-motion"],
   minCount: 1, maxCount: null, minSpacingMs: 0, maxSpacingMs: null, minDurationMs: 800, cooldownGroup: "context",
   requiredDataKinds: ["entity", "source-claim"], evidenceRefs: ["evidence-fixture"], mustBeMeaningful: true, qualificationRequired: true,
 };
@@ -86,14 +88,15 @@ const profile = {
   competitorEvidenceRefs: ["evidence-fixture"], userApproval: {statement: "Approved fixture profile", approvedAt: "2026-10-03", contentHash: ""}, profileHash: "",
   registrySnapshotHash: hashTreatmentRegistrySnapshot(snapshot), qualificationRefs: [qualification],
   rightsPolicy: {default: "commercial-editorial-cleared", unknownRights: "BLOCK"},
-  fallbackPolicy: {maxDepth: 2, allowCrossFamily: false, terminalAction: "BLOCKED"},
+  fallbackPolicy: {maxDepth: 2, allowCrossFamily: true, terminalAction: "BLOCKED"},
   globalLimits: {maxSimultaneousTreatments: 2, maxOverlayCountPerMinute: 4, defaultMinSpacingMs: 1000},
+  treatmentStyle: {familyWeights: {}},
   essentialRules: [rule], optionalRules: [optionalRule], forbiddenRules: [],
 };
 profile.userApproval.contentHash = approvalContentHash(profile.userApproval.statement, profile.userApproval.approvedAt);
 profile.profileHash = profileHash(profile);
 
-const set = deriveVisualRequirementSet({scriptPackage, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot});
+const set = deriveVisualRequirementSet({fitCatalog, scriptPackage, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot});
 assert.equal(set.episodeId, episode);
 assert.equal(set.requirements.length, 3, "every beat receives a base requirement even when profile rules are sparse");
 const base = set.requirements.find(row => row.kind === "base");
@@ -120,8 +123,8 @@ assert.deepEqual(validateJsonSchema(base, readSchema("VisualRequirementV1.schema
 
 const opportunities = deriveTreatmentOpportunities({requirements: set.requirements, narrationAlignment: alignment, capabilitySnapshot: snapshot});
 assert.equal(opportunities.length, 3);
-assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).candidateTreatmentIds, ["still-motion"]);
-assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).fallbackTreatmentIds, ["designed-scene"]);
+assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).candidateTreatmentIds, ["designed-scene", "still-motion"], "rule candidates are derived from capability fit, not copied from the profile");
+assert.deepEqual(opportunities.find(row => row.ruleId === rule.ruleId).fallbackTreatmentIds, ["designed-scene", "still-motion"], "the legacy fallback field equals the derived candidates");
 assert.equal(opportunities[0].status, "DERIVED", "derivation does not accept or allocate a treatment");
 assert.deepEqual(validateJsonSchema(opportunities[0], readSchema("TreatmentOpportunityV2.schema.json")), []);
 assert.equal(opportunities.find(row=>row.kind==="base").evidenceRequired,true);
@@ -132,12 +135,12 @@ assert.equal(planningCoverage.complete,true);
 assert.equal(planningCoverage.beatIds[0],scriptPackage.beats[0].beatId,"evidence/action/named flags survive the planning adapter unchanged");
 
 const sparseProfile=structuredClone(profile);sparseProfile.essentialRules=[];sparseProfile.optionalRules=[];sparseProfile.profileHash=profileHash(sparseProfile);
-const sparse=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
+const sparse=deriveVisualRequirementSet({fitCatalog,scriptPackage,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
 assert.equal(sparse.requirements.filter(row=>row.kind==="base").length,scriptPackage.beats.length,"sparse profiles still plan a primary visual for every base beat");
 assert.equal(sparse.requirements.every(row=>row.requiredness==="essential"),true);
 
 const nonfactual=structuredClone(scriptPackage);nonfactual.beats[0].claimIds=[];nonfactual.beats[0].sourceRefIds=[];nonfactual.claims=[];nonfactual.sourceRefs=[];
-const nonfactualSet=deriveVisualRequirementSet({scriptPackage:nonfactual,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
+const nonfactualSet=deriveVisualRequirementSet({fitCatalog,scriptPackage:nonfactual,narrationAlignment:alignment,channelProfile:sparseProfile,capabilitySnapshot:snapshot});
 assert.equal(nonfactualSet.requirements[0].evidenceRequired,false,"a base visual with no factual claim needs no invented citation");
 assert.deepEqual(nonfactualSet.requirements[0].dataRefs,[]);
 const mismatchedInterval=structuredClone(set.requirements[0]);mismatchedInterval.timing.endMs++;
@@ -146,26 +149,26 @@ assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedInterval
 const changedProfile = structuredClone(profile);
 changedProfile.essentialRules[0].minCount = 2;
 changedProfile.profileHash = profileHash(changedProfile);
-const changedSet = deriveVisualRequirementSet({scriptPackage, narrationAlignment: alignment, channelProfile: changedProfile, capabilitySnapshot: snapshot});
+const changedSet = deriveVisualRequirementSet({fitCatalog, scriptPackage, narrationAlignment: alignment, channelProfile: changedProfile, capabilitySnapshot: snapshot});
 assert.notEqual(changedSet.receipt.inputFingerprint, set.receipt.inputFingerprint, "receipt binds profile inputs as well as word alignment");
 
 const noEntity = structuredClone(scriptPackage);
 noEntity.beats[0].entityIds = [];
 assert(validateScriptPackage(noEntity).errors.some(error => error.code === "KEYWORD_ONLY_CONTEXT"));
-assert.throws(() => deriveVisualRequirementSet({scriptPackage: noEntity, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
+assert.throws(() => deriveVisualRequirementSet({fitCatalog, scriptPackage: noEntity, narrationAlignment: alignment, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
 
 const missingSpan = structuredClone(alignment);
 missingSpan.words[1].text = "engineers";
-assert.throws(() => deriveVisualRequirementSet({scriptPackage, narrationAlignment: missingSpan, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "MISSING_FIELD");
+assert.throws(() => deriveVisualRequirementSet({fitCatalog, scriptPackage, narrationAlignment: missingSpan, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "MISSING_FIELD");
 
 const unknownTreatment = structuredClone(profile);
-unknownTreatment.essentialRules[0].candidateTreatmentIds = ["unregistered-treatment"];
+unknownTreatment.essentialRules[0].preferredTreatmentIds = ["unregistered-treatment"];
 unknownTreatment.profileHash = profileHash(unknownTreatment);
-assert.throws(() => deriveVisualRequirementSet({scriptPackage, narrationAlignment: alignment, channelProfile: unknownTreatment, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
+assert.throws(() => deriveVisualRequirementSet({fitCatalog, scriptPackage, narrationAlignment: alignment, channelProfile: unknownTreatment, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
 
 const invalidTiming = structuredClone(alignment);
 invalidTiming.words[1].endMs = invalidTiming.words[1].startMs;
-assert.throws(() => deriveVisualRequirementSet({scriptPackage, narrationAlignment: invalidTiming, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
+assert.throws(() => deriveVisualRequirementSet({fitCatalog, scriptPackage, narrationAlignment: invalidTiming, channelProfile: profile, capabilitySnapshot: snapshot}), error => error.code === "SCHEMA_MISMATCH");
 
 const untyped = structuredClone(set.requirements[0]);
 untyped.dataRefs[0] = {refIds: ["construction-workers"]};
@@ -174,5 +177,12 @@ assert(validateJsonSchema(untyped, readSchema("VisualRequirementV1.schema.json")
 const badReceipt = structuredClone(set.receipt);
 badReceipt.wordFrontier.lastWordId = "w-999999";
 assert.equal(validateRequirementDerivationReceipt(badReceipt).valid, false);
+
+assert.deepEqual(base.candidateTreatmentIds, ["base-treatment"]);
+assert.throws(() => deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot}), error => error.code === "MISSING_FIELD");
+const staleCatalog=fitCatalogFromRows({registryHash:"0".repeat(64),policy:loadTreatmentFitPolicy().policy,rows:[{id:"base-treatment",status:"qualified",family:"still-camera",serves:["base"],requiredDataKinds:[]},{id:"designed-scene",status:"qualified",family:"designed-scene",serves:["designed-scene"],requiredDataKinds:["entity","source-claim"]},{id:"still-motion",status:"qualified",family:"still-camera",serves:["still"],requiredDataKinds:["entity","source-claim"]}]});
+assert.throws(() => deriveVisualRequirementSet({fitCatalog:staleCatalog,scriptPackage,narrationAlignment:alignment,channelProfile:profile,capabilitySnapshot:snapshot}), error => error.code === "STALE_CHECKPOINT");
+const mismatchedFallback=structuredClone(set.requirements[0]);mismatchedFallback.fallbackTreatmentIds=["designed-scene"];
+assert.throws(()=>deriveTreatmentOpportunities({requirements:[mismatchedFallback],narrationAlignment:alignment,capabilitySnapshot:snapshot}),error=>error.code==="SCHEMA_MISMATCH");
 
 console.log("test_p03_requirements: PASS (typed context, protected Hoover query, word timing, qualified treatments, and receipt)");

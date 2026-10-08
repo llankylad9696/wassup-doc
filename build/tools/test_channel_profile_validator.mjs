@@ -75,9 +75,10 @@ const forbiddenProposal = structuredClone(proposal);
 forbiddenProposal.visualSignature.forbiddenRules.push({ruleId: "forbid-still-motion", scope: "trigger", trigger: {event: "named_entity", requiredFields: ["entity"]}, treatmentFamily: "annotation", treatmentIds: ["still-motion"], evidenceRefs: proposal.evidenceRefs, reason: "Fixture forbidden overlap"});
 assert.throws(() => approveChannelProfile({proposal: forbiddenProposal, userApproval: approval(), registrySnapshot: current}), error => error.code === "FORBIDDEN_OVERLAP");
 
-const deepFallback = structuredClone(proposal);
-deepFallback.visualSignature.essentialRules[0].fallbackTreatmentIds = ["callout", "still-motion", "callout"];
-assert.throws(() => approveChannelProfile({proposal: deepFallback, userApproval: approval(), registrySnapshot: current}), error => error.code === "FALLBACK_DEPTH" || error.code === "INVALID_PROPOSAL" || error.code === "INVALID_PROFILE");
+assert(profile.essentialRules.every(rule => !("candidateTreatmentIds" in rule) && !("fallbackTreatmentIds" in rule)), "approved rules carry no fixed candidate or fallback lists");
+assert.deepEqual(profile.essentialRules[0].preferredTreatmentIds, [...new Set([...proposal.visualSignature.essentialRules[0].candidateTreatmentIds, ...proposal.visualSignature.essentialRules[0].fallbackTreatmentIds])].sort(), "proposal candidates and fallbacks become non-exclusive preferences");
+assert.deepEqual(profile.fallbackPolicy, {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: "BLOCKED"});
+assert.deepEqual(profile.treatmentStyle, {familyWeights: {}});
 
 const temporaryRoot = makeTestTempDir("channel-profile-validator-");
 try {

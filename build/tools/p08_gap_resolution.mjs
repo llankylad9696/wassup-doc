@@ -14,6 +14,7 @@ import {createPRouteClients} from "./lib/p_route_clients.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
+import {engineFallbackChain,rankedTreatmentIdsFor} from "./lib/treatment_ranking.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -249,7 +250,7 @@ export async function produceP08(context){
       const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
       p08Review=await reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"}),lunaClient:route.lunaClient});
       if(p08Review.verdict==="FAIL")throw Object.assign(new Error(`P08 widened pick failed independent review: ${p08Review.findings.join("; ")}`),{code:"QA_BLOCK",errorClass:"creative-quality"});
-      allocation=applyReviewedWidenedPicks({allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"})});
+      allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"})});
     }
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
@@ -288,15 +289,15 @@ export async function reviewP08WidenedPicks({context,allocation,resolutions,sour
   const errors=validateJsonSchema(review,REVIEW_SCHEMA);if(errors.length)throw Object.assign(new Error(`P08 independent review failed schema validation: ${errors.join("; ")}`),{code:"QA_BLOCK"});return review;
 }
 
-export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations}={}){
+export function applyReviewedWidenedPicks({allocation,resolutions,opportunities,alignment,inventorySummary,sourceMaterializations,treatmentRanking=null}={}){
   const beats=[...(allocation?.beats||[])],added=[];
   for(const row of (resolutions||[]).filter(item=>item.terminalCode==="RESOLVED")){
     if(row.selectedFallbackId||row.selectedGeneratedResidualId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} selected an unsupported fallback or generated residual`),{code:"COVERAGE_BLOCK"});
     const candidateId=row.selectedCandidateId,material=(sourceMaterializations?.assets||[]).find(asset=>asset.candidateId===candidateId);if(!material)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks P06 checked materialization; reopen P05/P06 with the widened variant`),{code:"COVERAGE_BLOCK"});
     const requirement=row.originalRequirement,beatId=requirement.beatId,opportunityId=requirement.opportunityId||requirement.requirementId;if(beats.some(beat=>beat.beatId===beatId))throw Object.assign(new Error(`P08 widened pick ${row.gapId} duplicates an allocated beat`),{code:"QA_BLOCK"});
-    const usable=(inventorySummary?.usable||[]).find(item=>item.opportunityId===opportunityId&&item.candidateId===candidateId),treatmentId=(requirement.candidateTreatmentIds||[]).find(id=>usable?.treatmentOptions?.includes(id));if(!treatmentId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} has no P06 usable treatment`),{code:"COVERAGE_BLOCK"});
+    const usable=(inventorySummary?.usable||[]).find(item=>item.opportunityId===opportunityId&&item.candidateId===candidateId),treatmentId=(treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId}):(requirement.candidateTreatmentIds||[])).find(id=>usable?.treatmentOptions?.includes(id));if(!treatmentId)throw Object.assign(new Error(`P08 widened pick ${row.gapId} has no P06 usable treatment`),{code:"COVERAGE_BLOCK"});
     const ids=requirement.sourceSpan?.wordIds||[],words=new Map((alignment?.words||[]).map(word=>[word.wordId,word])),first=words.get(ids[0]),last=words.get(ids.at(-1));if(!first||!last)throw Object.assign(new Error(`P08 widened pick ${row.gapId} lacks current word alignment`),{code:"COVERAGE_BLOCK"});
-    added.push({beatId,wordStartMs:first.startMs,wordEndMs:last.endMs,candidateId,treatmentId,opportunityIds:[opportunityId],rationale:`P08 reviewed widened pick for ${row.gapId}`,fallbackChain:[],parameterOptions:[],opusDecisionReceipt:row.opusDecisionReceipt});
+    added.push({beatId,wordStartMs:first.startMs,wordEndMs:last.endMs,candidateId,treatmentId,opportunityIds:[opportunityId],rationale:`P08 reviewed widened pick for ${row.gapId}`,fallbackChain:treatmentRanking?engineFallbackChain({ranking:treatmentRanking,opportunityIds:[opportunityId],options:(usable?.treatmentOptions||[]).map(id=>({candidateId,treatmentId:id})),selected:{treatmentId,candidateId}}):[],parameterOptions:[],opusDecisionReceipt:row.opusDecisionReceipt});
   }
   const revised={...allocation,allocationId:`${allocation.allocationId}+p08-${hash(JSON.stringify(added)).slice(0,12)}`,beats:[...beats,...added].sort((a,b)=>a.wordStartMs-b.wordStartMs)};
   const errors=[];if(revised.schemaVersion!=="StoryboardAllocationV1"||!/^EP\d{3}$/.test(revised.episodeId||"")||typeof revised.allocationId!=="string"||!revised.allocationId||!Array.isArray(revised.beats)||!revised.beats.length||!revised.opusDecisionReceipt)errors.push("allocation identity or required fields are invalid");

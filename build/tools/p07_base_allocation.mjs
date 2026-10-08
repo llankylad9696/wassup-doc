@@ -3,6 +3,7 @@ import { subjectBboxForShot } from "./lib/adaptive_contract.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
+import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/treatment_ranking.mjs";
 
 const TASK = "p07-base-allocation";
 const MODEL = "claude-opus-5-5";
@@ -62,6 +63,9 @@ function validateContext(value, context) {
   for (const opportunity of ops) {
     for (const pair of availableForOpportunity(context.inventory, opportunity, cap)) candidateTreatmentPairs.add(`${opportunity.opportunityId}\0${pair.candidateId}\0${pair.treatmentId}`);
   }
+  const ranking = context.treatmentRanking || null;
+  if (ranking) { const rankingCheck = validateTreatmentRanking(ranking); if (!rankingCheck.ok) errors.push(...rankingCheck.errors.map(issue => `treatment ranking: ${issue}`)); }
+  const beatOptions = ids => [...candidateTreatmentPairs].map(key => key.split("\0")).filter(([opportunityId]) => ids.includes(opportunityId)).map(([, candidateId, treatmentId]) => ({candidateId, treatmentId}));
   let words;
   try { words = alignmentMap(context.wordAlignment); } catch (error) { errors.push(error.message); words = new Map(); }
   const rows = value?.beats;
@@ -95,6 +99,12 @@ function validateContext(value, context) {
     if (!text(row.rationale)) errors.push(`${label}.rationale is required`);
     if (!validDecisionReceipt(row.opusDecisionReceipt,"p07-base-allocation")) errors.push(`${label} requires its policy-validated editorial decision and budget receipt`);
     if (!Array.isArray(row.fallbackChain) || row.fallbackChain.some(item => !exactKeys(item, ["treatmentId", "candidateId"]) || !text(item.treatmentId) || !text(item.candidateId) || !row.opportunityIds?.every(id => candidateTreatmentPairs.has(`${id}\0${item.candidateId}\0${item.treatmentId}`)))) errors.push(`${label}.fallbackChain contains a stale or unqualified option`);
+    if (ranking && Array.isArray(row.opportunityIds)) {
+      if (ranking.episodeId !== value?.episodeId) errors.push(`${label} treatment ranking belongs to another episode`);
+      const options = beatOptions(row.opportunityIds);
+      if (!beatShortlist({ranking, opportunityIds: row.opportunityIds, options}).some(item => item.treatmentId === row.treatmentId)) errors.push(`${label} selects a treatment outside the ranked shortlist`);
+      if (JSON.stringify(row.fallbackChain) !== JSON.stringify(engineFallbackChain({ranking, opportunityIds: row.opportunityIds, options, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}))) errors.push(`${label}.fallbackChain differs from the engine ranking`);
+    }
     if (!Array.isArray(row.parameterOptions) || row.parameterOptions.some(item => !exactKeys(item, ["name", "value"]) || !text(item.name))) errors.push(`${label}.parameterOptions must be an array of named values`);
   }
   for (const op of ops) {
@@ -127,7 +137,7 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget, treatmentRanking = null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
@@ -160,6 +170,12 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     group.wordEndMs = Math.max(...aligned.map(word => word.endMs));
     group.options = [...group.options.values()];
     if (!group.options.length) throw new TypeError(`beat ${group.beatId} has no qualified enumerated candidate/treatment option`);
+    group.allOptions = group.options;
+    if (treatmentRanking) {
+      const shortlist = beatShortlist({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: group.options});
+      group.options = group.options.filter(option => shortlist.some(item => item.treatmentId === option.treatmentId)).map(option => ({...option, treatmentRank: shortlist.find(item => item.treatmentId === option.treatmentId).rank}));
+      if (!group.options.length) throw new TypeError(`beat ${group.beatId} has no ranked shortlist option`);
+    }
   }
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
@@ -171,6 +187,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
+    ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
   ].join("\n");
   const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:wordAlignment,options:compactOptions});
   let response;
@@ -204,13 +221,13 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
-      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: row.fallbackChain || [], parameterOptions, opusDecisionReceipt: beatReceipt};
+      treatmentId: row.treatmentId, opportunityIds: row.opportunityIds, rationale: row.rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: group.allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
   });
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: episodeId || opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,
     allocationId: `alloc-v1-${requestId.slice(4)}`, beats,
     opusDecisionReceipt: {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
-  const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot});
+  const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot, treatmentRanking});
   if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);
   return allocation;
 }

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TreatmentFallbackReceiptV1.schema.json",
+  "title": "TreatmentFallbackReceiptV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "allocationId", "rows", "receiptHash"],
+  "properties": {"schemaVersion": {"const": "TreatmentFallbackReceiptV1"}, "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"}, "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"}, "allocationId": {"type": "string", "minLength": 1}, "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}, "receiptHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+  "$defs": {
+    "source": {"enum": ["selected", "ranked-fallback", "safety-net"]},
+    "attempt": {"type": "object", "additionalProperties": false, "required": ["treatmentId", "candidateId", "source", "outcome", "code", "reason"], "properties": {"treatmentId": {"type": "string", "minLength": 1}, "candidateId": {"type": "string", "minLength": 1}, "source": {"$ref": "#/$defs/source"}, "outcome": {"enum": ["PASS", "FAILED"]}, "code": {"enum": [null, "TREATMENT_UNQUALIFIED", "TREATMENT_UNREGISTERED", "DATA_BINDING_FAILED", "PARAMS_INVALID"]}, "reason": {"type": ["string", "null"], "maxLength": 500}}},
+    "row": {"type": "object", "additionalProperties": false, "required": ["beatId", "opportunityIds", "attempts", "final", "safetyNetReason"], "properties": {"beatId": {"type": "string", "minLength": 1}, "opportunityIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "attempts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/attempt"}}, "final": {"type": "object", "additionalProperties": false, "required": ["treatmentId", "candidateId", "source"], "properties": {"treatmentId": {"type": "string", "minLength": 1}, "candidateId": {"type": "string", "minLength": 1}, "source": {"$ref": "#/$defs/source"}}}, "safetyNetReason": {"type": ["string", "null"], "minLength": 1, "maxLength": 500}}}
+  }
+}

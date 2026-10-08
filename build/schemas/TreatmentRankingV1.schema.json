@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TreatmentRankingV1.schema.json",
+  "title": "TreatmentRankingV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "channelId", "profileHash", "policyHash", "catalogHash", "inventoryHash", "shortlistSize", "fallbackDepth", "noveltySnapshot", "rows", "rankingHash"],
+  "properties": {
+    "schemaVersion": {"const": "TreatmentRankingV1"},
+    "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"},
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "channelId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "profileHash": {"$ref": "#/$defs/hash"}, "policyHash": {"$ref": "#/$defs/hash"}, "catalogHash": {"$ref": "#/$defs/hash"}, "inventoryHash": {"$ref": "#/$defs/hash"},
+    "shortlistSize": {"type": "integer", "minimum": 2, "maximum": 8}, "fallbackDepth": {"type": "integer", "minimum": 0, "maximum": 4},
+    "noveltySnapshot": {"$ref": "#/$defs/noveltySnapshot"}, "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}, "rankingHash": {"$ref": "#/$defs/hash"}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "usage": {"type": "object", "additionalProperties": false, "required": ["treatmentId", "count"], "properties": {"treatmentId": {"type": "string", "minLength": 1}, "count": {"type": "integer", "minimum": 1}}},
+    "record": {"type": "object", "additionalProperties": false, "required": ["episodeId", "status", "retentionReceiptPath", "retentionReceiptHash", "recordPath", "recordHash", "usage"], "properties": {"episodeId": {"type": "string", "pattern": "^EP\\d{3}$"}, "status": {"enum": ["RECORDED", "NO_RECORD"]}, "retentionReceiptPath": {"type": "string", "minLength": 1}, "retentionReceiptHash": {"$ref": "#/$defs/hash"}, "recordPath": {"type": ["string", "null"], "minLength": 1}, "recordHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}, "usage": {"type": "array", "items": {"$ref": "#/$defs/usage"}}}},
+    "noveltySnapshot": {"type": "object", "additionalProperties": false, "required": ["schemaVersion", "channelId", "episodeId", "runId", "window", "records", "snapshotHash"], "properties": {"schemaVersion": {"const": "NoveltySnapshotV1"}, "channelId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"}, "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"}, "window": {"type": "integer", "minimum": 1, "maximum": 10}, "records": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/record"}}, "snapshotHash": {"$ref": "#/$defs/hash"}}},
+    "entry": {"type": "object", "additionalProperties": false, "required": ["treatmentId", "family", "rank", "available", "fit", "dataFit", "roleFit", "intentFit", "style", "preferred", "novelty", "withinUses", "familyUses", "crossUses", "score"], "properties": {"treatmentId": {"type": "string", "minLength": 1}, "family": {"type": "string", "minLength": 1}, "rank": {"type": "integer", "minimum": 1}, "available": {"type": "boolean"}, "fit": {"type": "integer", "minimum": 0, "maximum": 100}, "dataFit": {"type": "integer", "minimum": 0}, "roleFit": {"type": "integer", "minimum": 0}, "intentFit": {"type": "integer", "minimum": 0}, "style": {"type": "integer", "minimum": 0}, "preferred": {"type": "boolean"}, "novelty": {"type": "integer", "minimum": 0}, "withinUses": {"type": "integer", "minimum": 0}, "familyUses": {"type": "integer", "minimum": 0}, "crossUses": {"type": "integer", "minimum": 0}, "score": {"type": "integer"}}},
+    "row": {"type": "object", "additionalProperties": false, "required": ["opportunityId", "beatId", "kind", "startMs", "exploration", "provisionalTreatmentId", "ranked"], "properties": {"opportunityId": {"type": "string", "minLength": 1}, "beatId": {"type": "string", "minLength": 1}, "kind": {"enum": ["base", "signature", "overlay", "data"]}, "startMs": {"type": "integer", "minimum": 0}, "exploration": {"type": "object", "additionalProperties": false, "required": ["draw", "explored", "treatmentId"], "properties": {"draw": {"type": "number", "minimum": 0, "maximum": 1}, "explored": {"type": "boolean"}, "treatmentId": {"type": ["string", "null"], "minLength": 1}}}, "provisionalTreatmentId": {"type": ["string", "null"], "minLength": 1}, "ranked": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}}}}
+  }
+}

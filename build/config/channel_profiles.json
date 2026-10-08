@@ -40,7 +40,7 @@
         "approvedAt": "2026-10-03",
         "contentHash": "9f17dc0fecb2ef15cb0ab4f220acfde961a58d6dace7c2a8094b4d4d844517c5"
       },
-      "profileHash": "2051f531557af44b4abe369450613a714e4f8001abd8d1044ee270abd48ddf43",
+      "profileHash": "ecd65a40982a933fd670fce1f49d16340d4553edd7f50df29f020d8ae8748307",
       "registrySnapshotHash": "267d320f150512d6168ca77b22ca56df49984aeb1731660af964e3a29bd12956",
       "qualificationRefs": [
         "0ca7e40df0efb5098a64f24bbedef52ac758716220afb0b0fed816a55a897edc",
@@ -66,13 +66,16 @@
       },
       "fallbackPolicy": {
         "maxDepth": 2,
-        "allowCrossFamily": false,
+        "allowCrossFamily": true,
         "terminalAction": "BLOCKED"
       },
       "globalLimits": {
         "maxSimultaneousTreatments": 1,
         "maxOverlayCountPerMinute": 12,
         "defaultMinSpacingMs": 18000
+      },
+      "treatmentStyle": {
+        "familyWeights": {}
       },
       "essentialRules": [
         {
@@ -85,13 +88,11 @@
             ]
           },
           "treatmentFamily": "3d-cutaway",
-          "candidateTreatmentIds": [
-            "designed-scene",
-            "object-3d"
-          ],
-          "fallbackTreatmentIds": [
+          "preferredTreatmentIds": [
             "camera-rig-depth-stack",
-            "diagram"
+            "designed-scene",
+            "diagram",
+            "object-3d"
           ],
           "minCount": 1,
           "maxCount": 3,
@@ -121,10 +122,8 @@
             ]
           },
           "treatmentFamily": "before-after",
-          "candidateTreatmentIds": [
-            "before-after-wipe"
-          ],
-          "fallbackTreatmentIds": [
+          "preferredTreatmentIds": [
+            "before-after-wipe",
             "comparison"
           ],
           "minCount": 1,
@@ -156,12 +155,9 @@
             ]
           },
           "treatmentFamily": "data-viz",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
             "animated-bar-chart",
             "chart",
-            "stat-callout"
-          ],
-          "fallbackTreatmentIds": [
             "stat-callout"
           ],
           "minCount": 1,
@@ -193,11 +189,8 @@
             ]
           },
           "treatmentFamily": "data-viz",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
             "count-up",
-            "stat-callout"
-          ],
-          "fallbackTreatmentIds": [
             "stat-callout"
           ],
           "minCount": 1,
@@ -229,13 +222,10 @@
             ]
           },
           "treatmentFamily": "map",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
             "globe-corridor",
             "map-locator",
             "map-route"
-          ],
-          "fallbackTreatmentIds": [
-            "map-locator"
           ],
           "minCount": 1,
           "maxCount": 3,
@@ -265,13 +255,10 @@
             ]
           },
           "treatmentFamily": "map",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
             "globe-corridor",
             "map-locator",
             "map-route"
-          ],
-          "fallbackTreatmentIds": [
-            "map-locator"
           ],
           "minCount": 1,
           "maxCount": 3,
@@ -301,11 +288,9 @@
             ]
           },
           "treatmentFamily": "tracked-annotation",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
+            "callout",
             "tracked-annotation"
-          ],
-          "fallbackTreatmentIds": [
-            "callout"
           ],
           "minCount": 1,
           "maxCount": 3,
@@ -336,12 +321,10 @@
             ]
           },
           "treatmentFamily": "camera-movement",
-          "candidateTreatmentIds": [
+          "preferredTreatmentIds": [
             "parallax-zoom",
             "pull-back-reveal",
-            "push-in"
-          ],
-          "fallbackTreatmentIds": [
+            "push-in",
             "still-motion"
           ],
           "minCount": 1,

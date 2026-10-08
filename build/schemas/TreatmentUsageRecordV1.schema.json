@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TreatmentUsageRecordV1.schema.json",
+  "title": "TreatmentUsageRecordV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "channelId", "episodeId", "runId", "graphHash", "usage", "recordHash"],
+  "properties": {"schemaVersion": {"const": "TreatmentUsageRecordV1"}, "channelId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"}, "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"}, "graphHash": {"type": "string", "minLength": 1}, "usage": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["treatmentId", "family", "count"], "properties": {"treatmentId": {"type": "string", "minLength": 1}, "family": {"type": "string", "minLength": 1}, "count": {"type": "integer", "minimum": 1}}}}, "recordHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+}

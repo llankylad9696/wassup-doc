@@ -9,7 +9,7 @@ import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
 import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
-import {treatmentDataSatisfied} from "./lib/treatment_data.mjs";
+import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
@@ -270,25 +270,19 @@ function validateRule(rule, requiredness, treatmentById) {
   if (!Array.isArray(rule.requiredDataKinds) || rule.requiredDataKinds.some(kind => !DATA_KINDS.has(kind)) || new Set(rule.requiredDataKinds).size !== rule.requiredDataKinds.length) {
     throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} has an unknown or duplicate data kind`);
   }
-  for (const [field, ids] of [["candidateTreatmentIds", rule.candidateTreatmentIds], ["fallbackTreatmentIds", rule.fallbackTreatmentIds]]) {
-    if (!Array.isArray(ids) || !ids.length || ids.some(id => !text(id)) || new Set(ids).size !== ids.length) {
-      throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} has invalid ${field}`);
-    }
-    for (const id of ids) {
-      const treatment = treatmentById.get(id);
-      if (!treatment) throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} references unknown treatment ID ${id}`);
-      if (treatment.status === "qualified" && !treatment.qualificationRefs.length) throw fail("SCHEMA_MISMATCH", `Qualified treatment ID ${id} has no qualification evidence`);
-      if (treatment.status !== "qualified") continue;
-      for (const requiredKind of treatment.requiredDataKinds) {
-        if (!rule.requiredDataKinds.includes(requiredKind)) {
-          throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} omits required data kind ${requiredKind} for treatment ${id}`);
-        }
-      }
+  const preferred = rule.preferredTreatmentIds;
+  if (!Array.isArray(preferred) || preferred.some(id => !text(id)) || new Set(preferred).size !== preferred.length) {
+    throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} has invalid preferredTreatmentIds`);
+  }
+  for (const id of preferred) {
+    const treatment = treatmentById.get(id);
+    if (!treatment) throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} references unknown treatment ID ${id}`);
+    if (treatment.status !== "qualified") continue;
+    for (const requiredKind of treatment.requiredDataKinds) {
+      if (!rule.requiredDataKinds.includes(requiredKind)) throw fail("SCHEMA_MISMATCH", `Profile rule ${rule.ruleId} omits required data kind ${requiredKind} for treatment ${id}`);
     }
   }
-  // Approval records the channel's intended treatment IDs. A later capability snapshot may
-  // mark one blocked; retain that disposition in the snapshot and let capability-aware stages
-  // decide availability without rewriting the approved profile's intent here.
+  // Preferences are non-exclusive (W439): candidates are derived from capability fit at derivation time.
   return {requiredness, ruleId: rule.ruleId, rule};
 }
 
@@ -360,8 +354,9 @@ function buildIndices(scriptPackage) {
 }
 
 /** Derive word-bound, typed requirements from the approved profile and ScriptPackageV2 fields. */
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot} = {}) {
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog} = {}) {
   const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
+  assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
   const scriptChapters = scriptPackage.chapters;
   const alignedChapters = narrationAlignment.chapters;
   if (scriptChapters.length !== alignedChapters.length) {
@@ -404,21 +399,30 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
     sourceSpan.wordIds = wordIds;
     sourceSpan.startMs = firstWord.startMs;
     sourceSpan.endMs = lastWord.endMs;
-    const baseChoices = baseTreatmentsForBeat({channelProfile, treatmentById, context});
+    const baseDataRefs=beat.claimIds.length>0?[{kind:"source-claim",refIds:dataRefIds("source-claim",beat,chapter.chapterId,context)}]:[];
+    const baseChoices=deriveCandidateTreatmentIds({opportunity:{ruleId:`base:${beat.beatId}`,kind:"base",trigger:{event:"primary-visual",requiredFields:[]},dataRefs:baseDataRefs},rule:null,profile:channelProfile,catalog:fitCatalog});
+    if(!baseChoices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");
     const baseOpportunityId = `opp-${hashValue({episodeId: scriptPackage.episodeId, beatId: beat.beatId, ruleId: `base:${beat.beatId}`, kind: "base"}).slice(0, 24)}`;
     const factual = beat.claimIds.length > 0;
     const baseRequirement = {
       schemaVersion:"1.0.0",opportunityId:baseOpportunityId,ruleId:`base:${beat.beatId}`,beatId:beat.beatId,chapterId:chapter.chapterId,
       sourceSpan,trigger:{event:"primary-visual",requiredFields:[]},purpose:beat.purpose||"Maintain a primary visual for this narrated beat",context,
-      dataRefs:factual?[{kind:"source-claim",refIds:dataRefIds("source-claim",beat,chapter.chapterId,context)}]:[],requiredness:"essential",kind:"base",
+      dataRefs:baseDataRefs,requiredness:"essential",kind:"base",
       evidenceRequired:factual,actionRequired:beat.actionIds.length>0,namedEntityRequired:beat.entityIds.length>0,
-      candidateTreatmentIds:baseChoices,fallbackTreatmentIds:baseChoices,
+      candidateTreatmentIds:baseChoices,fallbackTreatmentIds:[...baseChoices],
       timing:{startWordId:firstWord.wordId,endWordId:lastWord.wordId,startMs:firstWord.startMs,endMs:lastWord.endMs,durationMs:lastWord.endMs-firstWord.startMs},
       inventoryQuery:{protectedContext:protectedQueryContext(context),negativeContext:unique(context.negativeContext.flatMap(row=>row.mustAvoid)).sort(lexical)},status:"DERIVED",
     };
     requireSchema(baseRequirement, REQUIREMENT_SCHEMA, "VisualRequirementV1"); requirements.push(baseRequirement);
   for (const {rule, requiredness} of validatedRules) {
       if (!ruleFieldsPresent(rule.trigger.requiredFields, context, sourceSpan, chapter.chapterId, beat, scriptPackage)) continue;
+      const ruleKind = opportunityKindForRule(rule);
+      const ruleDataRefs = rule.requiredDataKinds.map(kind => ({kind, refIds: dataRefIds(kind, beat, chapter.chapterId, context)}));
+      const ruleChoices = deriveCandidateTreatmentIds({opportunity: {ruleId: rule.ruleId, kind: ruleKind, trigger: rule.trigger, dataRefs: ruleDataRefs}, rule, profile: channelProfile, catalog: fitCatalog});
+      if (!ruleChoices.length) {
+        if (requiredness === "essential") throw fail("CAPABILITY_UNAVAILABLE", `no qualified treatment fits essential rule ${rule.ruleId} on beat ${beat.beatId}`);
+        continue;
+      }
       const inventoryQuery = {
         protectedContext: protectedQueryContext(context),
         negativeContext: unique(context.negativeContext.flatMap(row => row.mustAvoid)).sort(lexical),
@@ -434,14 +438,14 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
         trigger: {event: rule.trigger.event, requiredFields: [...rule.trigger.requiredFields]},
         purpose: rule.trigger.event,
         context,
-        dataRefs: rule.requiredDataKinds.map(kind => ({kind, refIds: dataRefIds(kind, beat, chapter.chapterId, context)})),
+        dataRefs: ruleDataRefs,
         requiredness,
-        kind:rule.kind||(rule.requiredDataKinds.includes("source-claim")?"data":rule.treatmentFamily==="overlay"?"overlay":"signature"),
+        kind:ruleKind,
         evidenceRequired:beat.claimIds.length>0||rule.requiredDataKinds.includes("source-claim"),
         actionRequired:beat.actionIds.length>0||rule.trigger.requiredFields.includes("action"),
         namedEntityRequired:beat.entityIds.length>0||rule.trigger.requiredFields.includes("entity"),
-        candidateTreatmentIds: [...rule.candidateTreatmentIds],
-        fallbackTreatmentIds: [...rule.fallbackTreatmentIds],
+        candidateTreatmentIds: ruleChoices,
+        fallbackTreatmentIds: [...ruleChoices],
         timing: {
           startWordId: firstWord.wordId,
           endWordId: lastWord.wordId,
@@ -477,21 +481,6 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   };
   requireSchema(set, REQUIREMENT_SET_SCHEMA, "VisualRequirementSetV1");
   return set;
-}
-
-function baseTreatmentsForBeat({channelProfile,treatmentById,context}) {
-  const forbidden=new Set((channelProfile.forbiddenRules||[]).flatMap(rule=>rule.candidateTreatmentIds||[]));
-  const availableKinds=new Set([
-    ...(context.entities.length?["entity","model3d"]:[]),
-    ...(context.claims.length&&context.sources.length?["source-claim","numeric-series"]:[]),
-    ...(context.claims.length&&context.actions.length?["paired-states"]:[]),
-    ...(context.claims.length&&context.places.length?["coordinates"]:[]),
-    "media-candidate","chapter-boundary",
-  ]);
-  const choices=unique([...treatmentById.keys(),...(channelProfile.essentialRules||[]),...(channelProfile.optionalRules||[])].flatMap(row=>typeof row==="string"?row:[...(row.candidateTreatmentIds||[]),...(row.fallbackTreatmentIds||[])])).filter(id=>{
-    const treatment=treatmentById.get(id);return treatment&&treatment.status!=="deprecated"&&!forbidden.has(id)&&treatmentDataSatisfied(treatment,availableKinds);
-  }).sort(lexical);
-  if(!choices.length)throw fail("CAPABILITY_UNAVAILABLE","no qualified profile treatment is available for a primary beat visual");return choices;
 }
 
 function assertCurrentTiming(requirement, narrationAlignment, byWordId, baseIntervals = new Map()) {
@@ -540,9 +529,13 @@ export function deriveTreatmentOpportunities({requirements, narrationAlignment, 
     if (seenIds.has(requirement.opportunityId)) throw fail("SCHEMA_MISMATCH", `Requirements repeat opportunity ID ${requirement.opportunityId}`);
     seenIds.add(requirement.opportunityId);
     assertCurrentTiming(requirement, narrationAlignment, byWordId, baseIntervals);
-    for (const id of [...requirement.candidateTreatmentIds, ...requirement.fallbackTreatmentIds]) {
+    if (JSON.stringify(requirement.fallbackTreatmentIds) !== JSON.stringify(requirement.candidateTreatmentIds)) {
+      throw fail("SCHEMA_MISMATCH", `Requirement ${requirement.opportunityId} carries a fallback list that differs from its derived candidates`);
+    }
+    for (const id of requirement.candidateTreatmentIds) {
       const row = treatmentById.get(id);
       if (!row) throw fail("SCHEMA_MISMATCH", `Requirement ${requirement.opportunityId} references unknown treatment ID ${id}`);
+      if (row.status !== "qualified") throw fail("STALE_CHECKPOINT", `Requirement ${requirement.opportunityId} candidate ${id} is not qualified in the current capability snapshot`);
     }
     const opportunity = {
       schemaVersion: "2.0.0",
@@ -600,7 +593,7 @@ export async function produceP03(context){
   const binding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
   if(binding.beatWordSpans.length!==scriptPackage.beats.length)throw Object.assign(new Error("P02 bound spans do not cover every retained beat"),{code:"COVERAGE_BLOCK"});
   Object.defineProperty(alignment,"__retainedBeatWordSpans",{value:new Map(binding.beatWordSpans.map(row=>[row.beatId,row])),enumerable:false});
-  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context)});
   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
   if(!coverage.complete||coverage.beatIds.length!==scriptPackage.beats.length)throw Object.assign(new Error("base visual requirement coverage is incomplete"),{code:"COVERAGE_BLOCK"});

@@ -18,6 +18,17 @@ export function profileHash(profile) {
   return digest(payload);
 }
 
+/** W439: fixed candidate/fallback rule lists -> preferences (one migration for the config and retained legacy copies). */
+export function migrateAdaptiveTreatmentProfile(profile) {
+  const migrate = rule => !Array.isArray(rule.candidateTreatmentIds) ? rule : Object.fromEntries(Object.entries(rule).flatMap(([key, value]) =>
+    key === "candidateTreatmentIds" ? [["preferredTreatmentIds", [...new Set([...rule.candidateTreatmentIds, ...(rule.fallbackTreatmentIds || [])])].sort()]] :
+    key === "fallbackTreatmentIds" ? [] : [[key, value]]));
+  const next = {...profile, essentialRules: profile.essentialRules.map(migrate), optionalRules: profile.optionalRules.map(migrate),
+    fallbackPolicy: {...profile.fallbackPolicy, allowCrossFamily: true}};
+  if (next.treatmentStyle) return next;
+  return Object.fromEntries(Object.entries(next).flatMap(([key, value]) => key === "globalLimits" ? [[key, value], ["treatmentStyle", {familyWeights: {}}]] : [[key, value]]));
+}
+
 export function approvalContentHash(statement, approvedAt) {
   return crypto.createHash("sha256").update(JSON.stringify({approvedAt, statement}), "utf8").digest("hex");
 }
@@ -41,7 +52,7 @@ function registryRows(snapshot) {
 function allRuleTreatments(profile) {
   const rows = [];
   for (const [group, rules] of [["essentialRules", profile.essentialRules], ["optionalRules", profile.optionalRules]]) {
-    for (const [index, rule] of (rules || []).entries()) rows.push({group, index, rule, ids: [...(rule.candidateTreatmentIds || []), ...(rule.fallbackTreatmentIds || [])]});
+    for (const [index, rule] of (rules || []).entries()) rows.push({group, index, rule, ids: [...(rule.preferredTreatmentIds || [])]});
   }
   return rows;
 }
@@ -85,13 +96,15 @@ function semanticErrors(profile, context) {
       if (isEssential) mandatoryIds.add(id);
     }
     if (isEssential) {
-      if (!rule.fallbackTreatmentIds.length) errors.push(error(`${base}/fallbackTreatmentIds`, "MISSING_FALLBACK", "Every essential rule requires an executable fallback"));
-      if (rule.fallbackTreatmentIds.length > 2) errors.push(error(`${base}/fallbackTreatmentIds`, "FALLBACK_DEPTH", "Fallback chain exceeds the approved depth"));
-      const families = [rule.treatmentFamily, ...ids.map(id => rows.get(id)?.family).filter(Boolean)];
-      if (new Set(families).size > 1) errors.push(error(`${base}/fallbackTreatmentIds`, "FALLBACK_FAMILY_MISMATCH", "Essential treatment and fallback must remain in one treatment family"));
       const suppliedKinds = new Set(rule.requiredDataKinds || []);
       for (const id of ids) for (const kind of rows.get(id)?.requiredDataKinds || []) {
-        if (!suppliedKinds.has(kind)) errors.push(error(`${base}/requiredDataKinds`, "UNSUPPORTED_DATA_KIND", `Essential treatment ${id} requires unavailable data kind ${kind}`));
+        if (!suppliedKinds.has(kind)) errors.push(error(`${base}/requiredDataKinds`, "UNSUPPORTED_DATA_KIND", `Essential preferred treatment ${id} requires unavailable data kind ${kind}`));
+      }
+      if (rule.qualificationRequired === true) {
+        const forbiddenIds = new Set((profile.forbiddenRules || []).flatMap(row => row.treatmentIds || []));
+        const supplied = new Set([...(rule.requiredDataKinds || []), "media-candidate"]);
+        const satisfiable = [...rows.values()].some(row => row.status === "qualified" && Array.isArray(row.requiredDataKinds) && !forbiddenIds.has(row.id) && row.requiredDataKinds.every(kind => supplied.has(kind)));
+        if (!satisfiable) errors.push(error(base, "ESSENTIAL_RULE_UNSATISFIABLE", "No qualified treatment in the capability snapshot can be fed by this essential rule's data kinds"));
       }
     }
   }
@@ -134,9 +147,10 @@ export function approveChannelProfile({proposal, userApproval, registrySnapshot}
   if (!registrySnapshot || proposal.registrySnapshotHash !== hashTreatmentRegistrySnapshot(registrySnapshot)) throw Object.assign(new Error("Proposal registry snapshot is stale"), {code: "REGISTRY_SNAPSHOT_MISMATCH"});
   const rows = registryRows(registrySnapshot);
   if (!rows) throw Object.assign(new Error("Capability snapshot is malformed"), {code: "INVALID_REGISTRY"});
-  const essentialRules = proposal.visualSignature.essentialRules || [];
-  const optionalRules = proposal.visualSignature.optionalRules || [];
   const forbiddenRules = proposal.visualSignature.forbiddenRules || [];
+  const adaptRule = ({candidateTreatmentIds = [], fallbackTreatmentIds = [], ...rule}) => ({...rule, preferredTreatmentIds: [...new Set([...candidateTreatmentIds, ...fallbackTreatmentIds])].sort()});
+  const essentialRules = (proposal.visualSignature.essentialRules || []).map(adaptRule);
+  const optionalRules = (proposal.visualSignature.optionalRules || []).map(adaptRule);
   const qualificationRefs = [...new Set(allRuleTreatments({essentialRules, optionalRules}).flatMap(({ids}) => ids.flatMap(id => rows.get(id)?.qualificationRefs || [])))].sort(lexical);
   const profile = {
     schemaVersion: "ChannelProfileV2", profileId: proposal.channelId, version: 2, status: "APPROVED",
@@ -144,8 +158,9 @@ export function approveChannelProfile({proposal, userApproval, registrySnapshot}
     competitorEvidenceRefs: [...proposal.evidenceRefs], userApproval: approval, profileHash: "",
     registrySnapshotHash: proposal.registrySnapshotHash, qualificationRefs,
     rightsPolicy: {default: "commercial-editorial-cleared", unknownRights: "BLOCK"},
-    fallbackPolicy: proposal.fallbackPolicy,
+    fallbackPolicy: {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: proposal.fallbackPolicy.terminalAction},
     globalLimits: proposal.visualSignature.globalLimits,
+    treatmentStyle: {familyWeights: {}},
     essentialRules, optionalRules, forbiddenRules,
   };
   profile.profileHash = profileHash(profile);

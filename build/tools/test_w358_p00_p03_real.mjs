@@ -21,7 +21,7 @@ import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
 import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
 import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
-import {profileHash} from "./lib/channel_profile_validator.mjs";
+import {migrateAdaptiveTreatmentProfile, profileHash} from "./lib/channel_profile_validator.mjs";
 import {canonicalizeForHash} from "./lib/stage_input_fingerprint.mjs";
 import {validateProductionLunaPolicy,lunaPolicyHash} from "./lib/p_luna_routes.mjs";
 import {makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
@@ -104,7 +104,7 @@ try {
   const registry = loadTreatmentRegistry(temp);
   const qualifications = loadTreatmentQualifications({root:temp, registry});
   const capabilitySnapshot = buildCapabilitySnapshot({registry, qualifications, engineCommit, profileId, qualificationInputsHash:qualificationInputsHash(temp)});
-  const profile = profileConfig.profiles[profileId];
+  const profile = migrateAdaptiveTreatmentProfile(profileConfig.profiles[profileId]);
   const approvalBefore = structuredClone(profile.userApproval);
   profile.registrySnapshotHash = hashTreatmentRegistrySnapshot(capabilitySnapshot);
   profile.profileHash = profileHash(profile);

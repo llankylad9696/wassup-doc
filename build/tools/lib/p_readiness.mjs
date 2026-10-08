@@ -16,6 +16,7 @@ import {loadDeliveryProfile} from "./delivery_profiles.mjs";
 import {adaptS01S08RetainedBoundary} from "./p_retained_adapters.mjs";
 import {scriptAuthoringPaths} from "../validate_script_package.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
+import {buildTreatmentFitCatalog,ruleCandidateTreatmentIds} from "./treatment_ranking.mjs";
 import {loadTreatmentQualifications,qualificationInputsHash} from "./qualification_identity.mjs";
 import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
 import {qualifyProviderRoutes} from "./p_media_adapters.mjs";
@@ -106,8 +107,9 @@ function redactData(value){if(typeof value==="string")return redactSecretText(va
 
 function defaultFamilyCheck(id,ctx){if(id==="treatment:essential"){
   let profile=null,registry=null,snapshot=null,snapshotValid=false;const essential=new Set();
-  try{const channel=loadJson(ctx.root,"build/channel_project.json").value;profile=resolveApprovedProfile({root:ctx.root,profileId:channel.profileId||channel.channelProfileId}).profile;for(const rule of profile.essentialRules||[])if(rule.qualificationRequired)for(const tid of rule.candidateTreatmentIds||[])essential.add(tid);}catch{}
+  try{const channel=loadJson(ctx.root,"build/channel_project.json").value;profile=resolveApprovedProfile({root:ctx.root,profileId:channel.profileId||channel.channelProfileId}).profile;}catch{}
   try{registry=loadTreatmentRegistry(ctx.root);const qualifications=loadTreatmentQualifications({root:ctx.root,registry}),input={registry,qualifications,engineCommit:ctx.head,profileId:profile?.id,qualificationInputsHash:qualificationInputsHash(ctx.root)};snapshot=buildCapabilitySnapshot(input);validateCapabilitySnapshot(snapshot,input);snapshotValid=true;}catch{}
+  if(profile&&snapshotValid){try{const fitCatalog=buildTreatmentFitCatalog({root:ctx.root,capabilitySnapshot:snapshot});for(const rule of profile.essentialRules||[])if(rule.qualificationRequired){const ids=ruleCandidateTreatmentIds({rule,profile,catalog:fitCatalog});if(ids.length)for(const tid of ids)essential.add(tid);else essential.add(`unfit-rule:${rule.ruleId}`);}}catch{snapshotValid=false;}}
   const treatmentIds=new Set([...(registry?.treatments||[]).map(t=>t.id),...essential]);
   if(!treatmentIds.size)return [row("treatment:essential",["P03","P10","P11"],"UNKNOWN","TREATMENT_VALIDATION_UNAVAILABLE","Essential treatment requirements could not be read.")];
   return [...treatmentIds].sort().map(tid=>{const required=essential.has(tid),qualified=snapshotValid&&snapshot?.treatments.some(t=>t.id===tid&&t.status==="qualified");const status=qualified?"PASS":snapshotValid?(required?"FAIL":"UNKNOWN"):"UNKNOWN";return row(`treatment:${tid}`, ["P03","P10","P11"],status,qualified?"TREATMENT_QUALIFIED":required?(snapshotValid?"TREATMENT_UNQUALIFIED":"TREATMENT_VALIDATION_UNAVAILABLE"):"OPTIONAL_TREATMENT_UNQUALIFIED",qualified?"Treatment qualification is current.":required?(snapshotValid?"Essential treatment lacks a current qualification.":"Essential treatment qualification could not be validated."):"Optional treatment is not currently qualified.",{required});});}

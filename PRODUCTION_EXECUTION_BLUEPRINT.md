@@ -9,14 +9,14 @@
 | P00 | bind-qualify | — | Binds the claimed job, retained inputs, approved profile, capability snapshot, policy, and immutable run identity. |
 | P01 | retained-script-evidence | P00 | Adapts the retained script and evidence without rewriting narration or prose. |
 | P02 | narration-word-alignment | P01 | Validates retained transcript/audio and produces current word alignment; phoneme alignment is not used. |
-| P03 | requirements | P02 | Derives complete primary visual requirements and treatment opportunities from script context and word timing. |
+| P03 | requirements | P02 | Derives complete primary visual requirements and treatment opportunities from script context and word timing; every qualified treatment that fits an opportunity's data and context is a candidate. |
 | P04 | discovery | P03 | Searches eligible providers, persists resumable pages plus full normalized candidate records, and resolves routed data values (coordinates) from the data source registry. |
 | P05 | candidate-checks | P04 | Checks rights, technical suitability, relevance, and bounded observations for each candidate and requirement. |
 | P06 | inventory-gate | P05 | Builds base/signature/data/overlay coverage and performs bounded resource recovery for essential gaps. |
-| P07 | allocation-overlays | P06 | Makes and independently reviews word-timed base allocations and tracked overlays. |
+| P07 | allocation-overlays | P06 | Ranks fitting treatments per beat (fit, channel style, novelty, seeded exploration), then makes and independently reviews word-timed base allocations and tracked overlays from the ranked shortlist. |
 | P08 | selected-gap-closure | P07 | Materializes selected assets, resolves optional gaps, and verifies current source rights and coverage. |
 | P09 | audio-plan | P08 | Selects reviewed music/SFX options and builds word-timed cue plans or policy-approved silence. |
-| P10 | lock-compile | P09 | Locks decisions, validates asset closure, compiles the render graph, and serializes chapter inputs. |
+| P10 | lock-compile | P09 | Locks decisions, walks the recorded ranked fallback chain for treatments that fail validation, validates asset closure, compiles the render graph, records treatment usage, and serializes chapter inputs. |
 | P11 | render-chapters | P10 | Emits graph-native chapter compositions, audits them, and renders with GPU. |
 | P12 | qa-assembly-delivery | P11 | Independently reviews chapter/final media, performs guarded local assembly, and verifies delivery artifacts. |
 | P13 | finalize-close | P12 | Finalizes from current verification, purges declared transient media, records tombstones, and closes the job. |

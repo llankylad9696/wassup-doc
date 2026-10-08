@@ -21,6 +21,7 @@ import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const episode=assertFixtureEpisode(`EP${String(900+(process.pid%100)).padStart(3,"0")}`);
@@ -29,9 +30,9 @@ const runId=`run-v1-${hash(`W309B:${episode}:${process.pid}`)}`;
 const jobId=`fixture-${process.pid}`;
 const paths={base:path.join(root,"build/runtime/pipeline",episode),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(root,"attempt")};
 const capabilitySnapshot={schemaVersion:"CapabilitySnapshotV1",registryHash:hash("registry"),engineCommit:"c".repeat(40),profileId:"fixture-profile",treatments:[{id:"still-motion",status:"qualified",qualificationRefs:[hash("qualification")],requiredDataKinds:[],rendererDependencies:[],fallbackTreatmentIds:[]}]};
-const profile={schemaVersion:"ChannelProfileV2",profileId:capabilitySnapshot.profileId,version:2,status:"APPROVED",proposalId:"proposal-fixture",channelId:"fixture-channel",evidencePackageId:"evidence-fixture",competitorEvidenceRefs:["evidence-fixture"],userApproval:{statement:"Approved synthetic pipeline fixture",approvedAt:"2026-10-03",contentHash:""},profileHash:"",registrySnapshotHash:hashTreatmentRegistrySnapshot(capabilitySnapshot),qualificationRefs:[hash("qualification")],rightsPolicy:{default:"commercial-editorial-cleared",unknownRights:"BLOCK"},fallbackPolicy:{maxDepth:2,allowCrossFamily:false,terminalAction:"BLOCKED"},globalLimits:{maxSimultaneousTreatments:1,maxOverlayCountPerMinute:1,defaultMinSpacingMs:1000},essentialRules:[],optionalRules:[],forbiddenRules:[]};
+const profile={schemaVersion:"ChannelProfileV2",profileId:capabilitySnapshot.profileId,version:2,status:"APPROVED",proposalId:"proposal-fixture",channelId:"fixture-channel",evidencePackageId:"evidence-fixture",competitorEvidenceRefs:["evidence-fixture"],userApproval:{statement:"Approved synthetic pipeline fixture",approvedAt:"2026-10-03",contentHash:""},profileHash:"",registrySnapshotHash:hashTreatmentRegistrySnapshot(capabilitySnapshot),qualificationRefs:[hash("qualification")],rightsPolicy:{default:"commercial-editorial-cleared",unknownRights:"BLOCK"},fallbackPolicy:{maxDepth:2,allowCrossFamily:true,terminalAction:"BLOCKED"},globalLimits:{maxSimultaneousTreatments:1,maxOverlayCountPerMinute:1,defaultMinSpacingMs:1000},treatmentStyle:{familyWeights:{}},essentialRules:[],optionalRules:[],forbiddenRules:[]};
 profile.userApproval.contentHash=approvalContentHash(profile.userApproval.statement,profile.userApproval.approvedAt);profile.profileHash=profileHash(profile);
-const context={root,episode,jobId,runId,stageRunId:`test-${process.pid}`,paths,profile,capabilitySnapshot,policy:{maxWideningRounds:2},runConfig:{inputHashes:{}},checkpointStore:openCheckpointStore({root,runId}),services:{}};
+const context={root,episode,jobId,runId,stageRunId:`test-${process.pid}`,paths,profile,capabilitySnapshot,policy:{maxWideningRounds:2},runConfig:{inputHashes:{}},checkpointStore:openCheckpointStore({root,runId}),services:{treatmentFitCatalog:fitCatalogFromRows({registryHash:capabilitySnapshot.registryHash,policy:loadTreatmentFitPolicy().policy,rows:[{id:"still-motion",status:"qualified",family:"still-camera",serves:["still"],requiredDataKinds:[]}]})}};
 const writeStage=async(stageId,outputs)=>{
   const normalized=[];
   for(const output of outputs){const row=await writePArtifact({context:{...context,stageId},...output});const {manifest,...plain}=row;normalized.push(plain);}

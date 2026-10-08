@@ -17,16 +17,11 @@ const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOp
 const DATA_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "DataSourceLedgerV1.schema.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
 const TERMINAL_QUERY_STATES = new Set(["completed", "terminal", "deferred"]);
-const DATA_TREATMENT_BY_KIND = Object.freeze({
-  coordinates: ["map-locator", "map-route", "map-choropleth", "globe-corridor"],
-  entity: ["diagram", "comparison"],
-  "numeric-series": ["chart", "stat-callout", "timeline"],
-  "paired-states": ["comparison", "diagram"],
-  "media-candidate": [],
-  model3d: ["object-3d"],
-  "source-claim": ["source-document", "still-motion"],
-  "chapter-boundary": ["chapter-title", "designed-scene"],
-});
+// Data-kind treatment sets derive from capability metadata (W439, DECISIONS.md "Adaptive treatments"), never hand lists.
+function treatmentsRequiringKind(capabilitySnapshot, kind) {
+  if (kind === "media-candidate") return [];
+  return capabilitySnapshot.treatments.filter(row => row.status === "qualified" && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.includes(kind)).map(row => row.id).sort();
+}
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
 const fail = (code, message) => Object.assign(new Error(message), {code});
@@ -154,7 +149,7 @@ function validateInputs({requirements, providerFrontier, channelProfile, capabil
 
 function treatmentsFor(requirement, capabilitySnapshot, kind) {
   const available = new Set(capabilitySnapshot.treatments.filter(row => row.status === "qualified").map(row => row.id));
-  const allowedByKind = DATA_TREATMENT_BY_KIND[kind] || [];
+  const allowedByKind = treatmentsRequiringKind(capabilitySnapshot, kind);
   // A blocked fallback is simply unavailable; the requirement blocks only when none of its primary treatments is qualified.
   const primary = [...new Set(requirement.candidateTreatmentIds || [])];
   if (primary.length && !primary.some(id => available.has(id))) throw fail("CAPABILITY_UNAVAILABLE", `every primary treatment of ${requirement.opportunityId || "requirement"} is not qualified in the current capability snapshot: ${primary.join(", ")}`);
@@ -207,7 +202,7 @@ export function discoverMotionOptions({requirements, providerFrontier, channelPr
     if (query.status !== "completed") continue;
     const requirement = reqById.get(row.requirementId);
     const kinds = [...new Set((requirement.dataRefs || []).map(ref => ref.kind))];
-    const matchedKinds = kinds.filter(kind => DATA_TREATMENT_BY_KIND[kind]?.length);
+    const matchedKinds = kinds.filter(kind => treatmentsRequiringKind(capabilitySnapshot, kind).length);
     const treatmentIds = matchedKinds.length
       ? [...new Set(matchedKinds.flatMap(kind => treatmentsFor(requirement, capabilitySnapshot, kind)))]
       : treatmentsFor(requirement, capabilitySnapshot, "media-candidate");
