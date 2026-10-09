@@ -2166,3 +2166,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      USER 2026-10-09: option (b) - no separate dress rehearsal; EP001 runs for real on the channel, fix + resume from
      checkpoint (DECISIONS "Build process"). W451D lane RUNNING (plan/orders/W451D/lane_build.out). W452 (delete S-era
      code) queued for after EP001 ships.
+186. UPDATE (2026-10-09, Claude director) - ALL INSTANCES/ACCOUNTS READ THIS:
+     USER: Agent.Space is back until ~2026-10-11 (DECISIONS row "Agent.Space (until ~2026-10-11)"; probe OK for
+     gpt-6-astra, gpt-6-sol, gpt-6.1-sol, gpt-6-luna). Use Astra/Sol for architects/reviews and LANE_ROUTE=agent-space
+     as a third Luna lane pool next to Codex A/B. USER: reuse-everywhere HARD RULE (DECISIONS row "Reuse everywhere
+     (W454)"); option (b): EP001 real run is the rehearsal (fix + resume from checkpoint).
+     State: W446-W451D merged. Bootstrap runs 8-12 failed preship on load/race/timeout test defects, each fixed
+     (pool timeout rerun, release-train 15-min bound, Gemini lock EPERM contention, pool-slice deadline headroom).
+     RUNNING: bootstrap run 13 (plan/orders/W449/bootstrap_run13.out) -> expect rc=10 -> USER approval;
+     W454A lane (test reuse across trees; plan/orders/W454A/lane_build.out); W453 architect (Claude worktree agent,
+     release-train/fixture test speed); W454B1/B4/B5/B6 schematics being written by the Claude W454 architect agent
+     (B1 = keep the EP001 run across engine adoptions; critical for option b). If agents died after a switch:
+     re-dispatch from plan/orders/W453/W453-ORDER.md and plan/orders/W270/SCHEMATICS/W454B.astra.md (prefer Astra on
+     Agent.Space via ask_astra/lane.sh). Queued after EP001: W452 (delete S-era code).
