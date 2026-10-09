@@ -62,6 +62,9 @@ export const GATE_FILES_HARDCODED = [
   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
   "build/tools/lib/p_stage_gates.mjs",
   "build/tools/lib/p_stage_runtime.mjs",
+  "build/tools/lib/p_engine_rebind_ledger.mjs",
+  "build/tools/lib/p_engine_rebind.mjs",
+  "build/tools/test_p_engine_rebind.mjs",
   "build/tools/lib/p_editorial_options.mjs",
   "build/tools/lib/p_editorial_session.mjs",
   "build/tools/p_editorial_session.mjs",
