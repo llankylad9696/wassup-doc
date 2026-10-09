@@ -2209,3 +2209,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      plan/orders/W453/W453-ORDER.md; then run the B8 director step 3 test (test_engine_release_train) after W453.
      Protected re-pins pending at release adopt: p_stage_runtime, p_recovery_resolver, engine_release,
      verify_project_hardening.
+189. UPDATE (2026-10-09 18:55, Claude director): Final B3 design written by Opus (080e72c): B3b is withdrawn (B8 delivered
+     it); B3a is split into W454B3A (helper + Luna, now) -> W454B3B (Opus) and W454B3C (Gemini) in parallel after B3A ->
+     W454B3D2 (receipt/resolver) after B7 + B3A. lane_build.sh now waits for any running bootstrap/ship_release before
+     merging (61a2447).
+     RUNNING: bootstrap run 15 (plan/orders/W449/bootstrap_run15.out); W454B7 lane (agent-space,
+     plan/orders/W454B7/lane_build.out); W454B3A lane (codex, plan/orders/W454B3A/lane_build.out). Lanes auto-merge
+     only after the bootstrap exits. W453 (profiles a heavy test) waits until the bootstrap is done.
