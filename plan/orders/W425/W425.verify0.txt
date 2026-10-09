@@ -1,12 +1,12 @@
 [DISPATCH] exit=0 report-final=W425-READY-TO-SHIP: yes
 auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
-[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 165048.3486 
-[0] node --test build/tools/test_provider_qualification_lineage.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 14385.015 
-[1] node --test build/tools/test_provider_qualification_migration_root.mjs ::     code: 'ERR_ASSERTION',     actual: 'import fs from "node:fs";\nimport path from "node:path";\nimport {execFileSync} from "node:child_process";\nimport {computeEngineTreeHash} from "./engine_tree.mjs";\nimport {canonicalQualificationBytes,exactDigest,qualificationDomainDigest,resolveQualificationTarget} from "./provider_qualification_release.mjs";\n\nconst DOMAIN="wassup-doc:provider-qualification-migration-root:v1";\nconst ANCHOR_PREFIX=Buffer.from("wassup-doc:provider-qualification-anchor:v1\\n");\nconst CACHE_RELATIVE="build/runtime/provider_qualification_migration_root.json";\nconst fai
-[0] node --test build/tools/test_production_mode_migration_root.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 229.7628 
-[0] node --test build/tools/test_engine_release_train.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 534324.8839 
-[1] node --test plan/tools/test_qualification_migration_cli.mjs ::     signal: null,     output: [ null, '', "From C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W425\\.tmp\\t\\migration-cli-Gj4p60\\engine\n * [new tag]         engine-release-72db118003ebb4a4dfba89357d6988886a8cd9ab1f9e202a309b934d98b26ffd-51545d680258bab5a282b3c293b166b9f2ac60954b45938811801b0a747df370 -> engine-release-72db118003ebb4a4dfba89357d6988886a8cd9ab1f9e202a309b934d98b26ffd-51545d680258bab5a282b3c293b166b9f2ac60954b45938811801b0a747df370\nerror: cannot lock ref 'refs/tags/engine-release-72db118003ebb4a4dfba89357d6988886a8cd9ab1f9e202a309b934d98b26ffd-51545d680258bab5
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 63056.7049 
+[0] node --test build/tools/test_provider_qualification_lineage.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3740.9306 
+[0] node --test build/tools/test_provider_qualification_migration_root.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 23066.8328 
+[0] node --test build/tools/test_production_mode_migration_root.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 83.7932 
+[0] node --test build/tools/test_engine_release_train.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 341632.2842 
+[0] node --test plan/tools/test_qualification_migration_cli.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5324.6062 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (138 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
