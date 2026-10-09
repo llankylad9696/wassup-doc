@@ -10,6 +10,7 @@ import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
 import {canonicalTestEnvironment, getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
+import {RELEASE_CANDIDATE_PATHS} from "./lib/preship_untracked_guard.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -76,7 +77,9 @@ function repositoryStatus() {
 // build/gate_manifest.json is pin state (verified separately by gate integrity), not source: gated
 // wrappers auto-re-pin AUTO-tier files into it right before a release-adoption replay. It alone may
 // be dirty at start; every other path must be clean, and per-test mutation checks still cover it.
-const initialRepositoryStatus = repositoryStatus().split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json").join("\n");
+// The untracked release-candidate projection (ship_release.sh writes it before preship) is exempt through the same list
+// the preship untracked guard uses; only as untracked ("??"), never as a modified tracked file.
+const initialRepositoryStatus = repositoryStatus().split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !(line.startsWith("?? ") && RELEASE_CANDIDATE_PATHS.includes(line.slice(3).trim()))).join("\n");
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
 function runOne(name, round = null) {
