@@ -43,7 +43,7 @@ try {
   {
     const releaseReuseRoot = path.join(root, "preship-release-reuse");
     const reuseTest = "build/tools/test_preship_release_reuse.mjs";
-    const treeA = "a".repeat(64), treeB = "b".repeat(64);
+    const treeA = "a".repeat(64), treeB = "b".repeat(64), treeC = "c".repeat(64);
     write(path.relative(root, path.join(releaseReuseRoot, "build/config/affected_tests.json")), JSON.stringify({schemaVersion: 1,
       mappings: [{path: "build/tools/producer.mjs", tests: [reuseTest]}]}));
     write(path.relative(root, path.join(releaseReuseRoot, "build/tools/producer.mjs")), "export const value = 1;\n");
@@ -80,9 +80,15 @@ try {
         "the same-tree release does not execute the test again");
       process.env.TEST_PLAN_CANDIDATE_TREE_HASH = treeB;
       const changed = runAffectedTests(releaseReuseRoot, [reuseTest], {status: () => "", stdio: "pipe"});
-      assert.equal(changed[0].reused, undefined, "a changed tree cannot reuse the preship result");
-      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 2,
-        "the changed-tree test executes again");
+      assert.equal(changed[0].reused, "traced-inputs", "an unchanged traced input set is reused on a new tree (W454A)");
+      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 1,
+        "an unchanged traced input set does not execute again");
+      fs.appendFileSync(path.join(releaseReuseRoot, "build/tools/producer.mjs"), "export const more = 2;\n");
+      git("add", "-A"); git("commit", "-m", "change mapped producer");
+      process.env.TEST_PLAN_CANDIDATE_TREE_HASH = treeC;
+      const remapped = runAffectedTests(releaseReuseRoot, [reuseTest], {status: () => "", stdio: "pipe"});
+      assert.equal(remapped[0].reused, undefined, "a changed mapped path re-runs the test");
+      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 2);
     } finally {
       if (previousCandidate === undefined) delete process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
       else process.env.TEST_PLAN_CANDIDATE_TREE_HASH = previousCandidate;
@@ -135,10 +141,11 @@ try {
   write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [{path: "build/tools/producer.mjs", tests: [identityTest]}]}));
   const mappedTree = "5".repeat(64);
   const mappedIdentity = canonicalTestInputIdentity(root, identityTest, {candidateTreeHash: mappedTree});
-  assert.equal(mappedIdentity.cacheScope, "candidate", "override-mapped tests bind their cache to the exact candidate tree");
+  assert.equal(mappedIdentity.cacheScope, "input-closure", "override-mapped tests add the mapped path to their input closure (W454A)");
+  assert.ok(mappedIdentity.fileHashes.some(row => row.path === "build/tools/producer.mjs") === fs.existsSync(path.join(root, "build/tools/producer.mjs")), "the mapped path is part of the closure when it exists");
   recordCanonicalTestResult(root, identityTest, {candidateTreeHash: mappedTree, sourceCommit, status: "passed", outputSha256: "e".repeat(64), sourceIsolation: true});
-  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: "6".repeat(64), allowBaseline: true}), null,
-    "candidate-bound tests cannot inherit baseline passes");
+  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: "6".repeat(64)})?.reused, "input-closure",
+    "an identity-equal isolated pass is reused on another tree");
 
   // A preship checkout and ENG-rel share Git's common directory, so only exact candidate+input identities cross over.
   {

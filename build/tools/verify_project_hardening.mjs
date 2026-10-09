@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {canonicalTestEnvironment, getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
+import {canonicalTestEnvironment, collectTestTrace, getCanonicalTestCache, recordCanonicalTestResults, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {RELEASE_CANDIDATE_PATHS} from "./lib/preship_untracked_guard.mjs";
@@ -85,7 +85,7 @@ if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean r
 function runOne(name, round = null) {
   const canonicalName = name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name;
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
-  const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
+  const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName)), allowCrossTree: !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
   if (cached) {
     console.log(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}`);
     console.log(`PASS ${name}`);
@@ -95,15 +95,17 @@ function runOne(name, round = null) {
   const startedAt = new Date().toISOString();
   const started = performance.now();
   const command = hardeningTestCommand(name, file);
+  const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV);
   const result = spawnSync(command[0], command.slice(1), {
     cwd: ROOT,
-    env: TEST_CHILD_ENV,
+    env: launch.env,
     stdio: "pipe",
     timeout: timeoutFor(name),
     killSignal: "SIGTERM",
   });
   const seconds = (performance.now() - started) / 1000;
   const endedAt = new Date().toISOString();
+  const trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: result.pid});
   const label = round == null ? name : `${name}#${round}`;
   const afterStatus = repositoryStatus();
   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
@@ -115,7 +117,7 @@ function runOne(name, round = null) {
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
-    status: "passed", outputSha256, durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true});
+    status: "passed", outputSha256, durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
   return {
     name,
     round,
@@ -128,6 +130,7 @@ function runOne(name, round = null) {
     outputSha256,
     startedAt,
     endedAt,
+    trace,
   };
 }
 
@@ -144,29 +147,31 @@ function runOneAsync(name) {
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
   const started = performance.now();
   return new Promise(resolve => {
-    const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
+    const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName)), allowCrossTree: !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
     if (cached) {
       process.stdout.write(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}\nPASS ${name}\n`);
       resolve({name, round: null, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached});
       return;
     }
     const command = hardeningTestCommand(name, file);
+    const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV);
     const startedAt = new Date().toISOString();
-    const child = spawn(command[0], command.slice(1), {cwd: ROOT, env: TEST_CHILD_ENV, windowsHide: true, shell: false});
+    const child = spawn(command[0], command.slice(1), {cwd: ROOT, env: launch.env, windowsHide: true, shell: false});
     let output = "", timedOut = false;
     child.stdout.on("data", chunk => { output += chunk; });
     child.stderr.on("data", chunk => { output += chunk; });
     const timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutFor(name));
     child.on("close", (code, signal) => {
       clearTimeout(timer);
+      const trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid});
       const seconds = (performance.now() - started) / 1000, status = timedOut ? 1 : Number.isInteger(code) ? code : 1;
       const endedAt = new Date().toISOString();
       process.stdout.write(output);
       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
-      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt});
+      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt, trace});
     });
-    child.on("error", error => { clearTimeout(timer); resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null}); });
+    child.on("error", error => { clearTimeout(timer); collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid}); resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null}); });
   });
 }
 async function runAllParallel(names) {
@@ -199,7 +204,7 @@ ${batchStatus}`);
   for (const row of rows) if (row.status === 0 && !row.reused && row.outputSha256) {
     const canonicalName = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name;
     pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, status: "passed",
-      outputSha256: row.outputSha256, durationMs: row.seconds * 1000, startedAt: row.startedAt, endedAt: row.endedAt, sourceIsolation: true});
+      outputSha256: row.outputSha256, durationMs: row.seconds * 1000, startedAt: row.startedAt, endedAt: row.endedAt, sourceIsolation: true, trace: row.trace || null});
   }
   return rows;
 }
@@ -245,7 +250,8 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
   console.log(`${row.seconds.toFixed(2)}s ${row.name}${row.round == null ? "" : `#${row.round}`}`);
 }
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
-if (repositoryStatus() === initialRepositoryStatus) recordCanonicalTestResults(ROOT, pendingCanonicalResults);
+const recordedRows = repositoryStatus() === initialRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
+{ const scope = new Map(recordedRows.map(row => [row.test, row.cacheScope])); console.log(`HARDENING_CACHE_SCOPES ${summarizeTestCacheScopes(results.map(row => { const name = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name; return {cacheScope: row.cacheRecord?.cacheScope || scope.get(name) || null, reused: row.reused || null}; }))}`); }
 if (failures.length) {
   console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}${row.mutation ? ":SOURCE_MUTATION" : ""}`).join(",")}`);
   process.exit(1);

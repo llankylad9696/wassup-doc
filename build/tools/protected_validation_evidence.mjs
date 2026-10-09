@@ -227,7 +227,7 @@ export function validateProtectedValidationEvidence(evidence, {
           !SHA256.test(String(identity.identitySha256 || "")) || !Array.isArray(identity.command) ||
           !identity.runtime || typeof identity.runtime.node !== "string" || typeof identity.runtime.platform !== "string" ||
           typeof identity.runtime.arch !== "string" || typeof identity.runtime.executable !== "string" ||
-          !["input-closure", "candidate"].includes(identity.cacheScope)) throw new Error("canonical test plan input identity is malformed for " + row.test);
+          !["input-closure", "candidate", "traced"].includes(identity.cacheScope)) throw new Error("canonical test plan input identity is malformed for " + row.test);
       const closureRows = identity.inputPaths.map(inputPath => {
         const inputHash = inputByPath.get(inputPath);
         if (!inputHash) throw new Error("canonical test plan omits " + inputPath + ", an input to " + row.test);
@@ -249,11 +249,14 @@ export function validateProtectedValidationEvidence(evidence, {
       if (resultSha !== row.resultSha256) throw new Error("canonical test plan result hash is invalid for " + row.test);
       if (row.sourceEngineTreeHash === plan.candidateEngineTreeHash) {
         if (row.execution !== "executed" || row.reusedResult != null) throw new Error("current-candidate test result has invalid reuse evidence for " + row.test);
-      } else if (row.execution !== "reused" || row.reusedResult?.engineTreeHash !== row.sourceEngineTreeHash ||
-          row.status !== "passed" ||
-          row.reusedResult?.resultSha256 !== row.resultSha256 || !SHA256.test(String(row.reusedResult?.planSha256 || "")) ||
-          !/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(row.reusedResult?.tagName || ""))) {
-        throw new Error("reused test result is not bound to a prior annotated release for " + row.test);
+      } else {
+        const reused = row.reusedResult;
+        const isolated = reused?.kind === "isolated-record" && identity.cacheScope !== "candidate" && reused.sourceCommit === row.sourceCommit;
+        const released = reused?.kind === undefined && SHA256.test(String(reused?.planSha256 || "")) && /^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(reused?.tagName || ""));
+        if (row.execution !== "reused" || row.status !== "passed" || reused?.engineTreeHash !== row.sourceEngineTreeHash ||
+            reused?.resultSha256 !== row.resultSha256 || !(isolated || released)) {
+          throw new Error("reused test result is not bound to a prior annotated release or an identity-equal isolated record for " + row.test);
+        }
       }
       seenTests.add(row.test);
     }
