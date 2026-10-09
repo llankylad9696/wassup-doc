@@ -27,7 +27,7 @@ assert.throws(()=>validateGeminiActualMediaRequest({...request,promptQuestions:[
 assert.throws(()=>validateGeminiActualMediaRequest({...request,promptQuestions:[{...request.promptQuestions[0],mediaIds:["frame-1","frame-1"]},request.promptQuestions[1],request.promptQuestions[2]]}));
 const observer=createGeminiActualMediaObserver({root});
 assert.equal(observer.adapterId,"gemini-generate-content-image-audio-v1");
-assert.equal(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA.properties.mayAccept.const,false);
+assert.equal(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA.properties.mayAccept.type,"boolean"); // Gemini rejects const; mayAccept===false is enforced locally
 assert.equal((await observer.observe({...request,producer:{...request.producer,requestId:request.requestId}})).code,"PROVENANCE_INVALID","same producer request identity is rejected before qualification or dispatch");
 
 const priorGeminiEnv=new Map(),prevAgent=process.env.PRODUCTION_AGENT,oldFetch=globalThis.fetch;

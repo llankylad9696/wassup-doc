@@ -369,7 +369,9 @@ export function createGeminiAdmission({stateDir, config = null, clock = Date, lo
       const prior = state.reservations[idempotencyId];
       if (prior) {
         if (prior.paramsHash !== inputHash) throw new IdempotencyConflictError("requestId was previously used with different Gemini parameters", {requestId: idempotencyId, model});
-        return {persist: false, value: {...prior.public, idempotent: true}};
+        // Rows store no "public" field; returning prior.public dropped reservationId and every reused requestId then
+        // failed with "Gemini reservation does not exist" (2026-10-10 live actual-media qualification).
+        return {persist: false, value: {...publicReservation(prior), idempotent: true}};
       }
       const choiceRows = [];
       const list = Array.isArray(candidates) ? candidates : [];

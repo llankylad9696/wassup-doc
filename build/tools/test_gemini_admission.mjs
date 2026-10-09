@@ -37,6 +37,8 @@ const keys = [1,2,3].map(n=>({projectId:`project-${n}`,keyFingerprint:`fingerpri
 const a=createGeminiAdmission({root,stateDir,config,clock});
 for(let n=0;n<2;n++) a.reserve({requestId:`rpm-${n}`,task:"review",model:"gemma-test",candidates:keys.slice(0,1),inputTokens:10,maxOutputTokens:10});
 const repeated=a.reserve({requestId:"rpm-0",task:"review",model:"gemma-test",candidates:keys.slice(0,1),inputTokens:10,maxOutputTokens:10}); assert.equal(repeated.idempotent,true);
+// An idempotent replay must return a dispatchable reservation (2026-10-10: it dropped reservationId).
+assert.match(String(repeated.reservationId||""),/^[0-9a-f-]{36}$/); assert.equal(repeated.requestId,"rpm-0"); a.markDispatched({reservationId:repeated.reservationId});
 assert.throws(()=>a.reserve({requestId:"rpm-0",task:"review",model:"gemma-test",candidates:keys.slice(0,1),inputTokens:11,maxOutputTokens:10}),IdempotencyConflictError);
 assert.throws(()=>a.reserve({requestId:"rpm-block",task:"review",model:"gemma-test",candidates:keys.slice(0,1),inputTokens:1,maxOutputTokens:1}),RpmExceededError);
 assert.throws(()=>a.reserve({requestId:"tpm-block",task:"review",model:"gemma-test",candidates:keys.slice(1),inputTokens:80,maxOutputTokens:20}),TpmExceededError);

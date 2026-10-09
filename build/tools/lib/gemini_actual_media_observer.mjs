@@ -20,11 +20,14 @@ export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {
   type: "object", additionalProperties: false,
   required: ["schemaVersion", "requestId", "itemId", "observations", "verdict", "findings", "mayAccept"],
   properties: {
-    schemaVersion: {type:"integer", enum:[1]}, requestId: {type:"string", minLength:1, maxLength:160}, itemId: {type:"string", minLength:1, maxLength:160},
-    observations: {type:"array", minItems:1, maxItems:32, items:{type:"object", additionalProperties:false, required:["questionId","mediaIds","answer"], properties:{questionId:{type:"string", minLength:1, maxLength:160},mediaIds:{type:"array", minItems:1, maxItems:17, items:{type:"string", minLength:1, maxLength:160}},answer:{type:"string", minLength:1, maxLength:4096}}}},
+    // Wire subset for Gemini structured output: no const or string minLength/maxLength (ai.google.dev keyword list), and no
+    // maxItems (gemini-3-flash-preview returns 400 INVALID_ARGUMENT for it; live keyword bisection 2026-10-10);
+    // exact values, array caps and string lengths are enforced by the local response validation below.
+    schemaVersion: {type:"integer", enum:[1]}, requestId: {type:"string"}, itemId: {type:"string"},
+    observations: {type:"array", minItems:1, items:{type:"object", additionalProperties:false, required:["questionId","mediaIds","answer"], properties:{questionId:{type:"string"},mediaIds:{type:"array", minItems:1, items:{type:"string"}},answer:{type:"string"}}}},
     verdict: {type:"string", enum:["PASS","FAIL","UNCERTAIN"]},
-    findings: {type:"array", maxItems:64, items:{type:"object", additionalProperties:false, required:["code","severity","mediaIds","detail"], properties:{code:{type:"string", minLength:1, maxLength:80},severity:{type:"string", enum:["info","warning","error"]},mediaIds:{type:"array", maxItems:17, items:{type:"string", minLength:1, maxLength:160}},detail:{type:"string", maxLength:4096}}}},
-    mayAccept: {const:false},
+    findings: {type:"array", items:{type:"object", additionalProperties:false, required:["code","severity","mediaIds","detail"], properties:{code:{type:"string"},severity:{type:"string", enum:["info","warning","error"]},mediaIds:{type:"array", items:{type:"string"}},detail:{type:"string"}}}},
+    mayAccept: {type:"boolean"},
   },
 };
 

@@ -38,7 +38,7 @@ const P_EDITORIAL_ROUTE_TASKS = new Set(["p07-base-allocation", "p07-overlay-res
 const GEMINI_ACTUAL_MEDIA_TASK = "gemini-actual-media-observer";
 const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
 const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
-const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "8138b7592b4d08c7c4450d7b74ce0ba9045ab3fb5ba5f816f7704d36fd96d9d6";
+const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e";
 const GEMINI_P_AUDIO_TASKS = new Set(["gemini-p-audio-observer", "gemini-p-audio-reviewer"]);
 const MODEL_CALL_REUSE_HASH = /^sha256:[a-f0-9]{64}$/;
 let cacheWriteCount = 0;
@@ -1312,7 +1312,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
         try { quotaMetric = JSON.parse(error.responseBody).error?.details?.find(item => item?.metadata?.quota_metric)?.metadata?.quota_metric || null; } catch { /* provider body is never persisted raw */ }
         sharedAdmission.record429({reservationId: admissionReservation.reservationId, status: Number(error.status), quotaMetric, quotaScope: "model", retryAfterMs: error.retryAfterMs ?? null, retryAfterRaw: error.retryAfter || null, providerRequestId: error.providerRequestId || null});
       } else {
-        sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "uncertain"});
+        // Never let admission bookkeeping replace the provider/transport error being handled (2026-10-10: a missing
+        // reservation masked the real Gemini failure as "Gemini reservation does not exist").
+        try { sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "uncertain"}); }
+        catch (bookkeepingError) { error.admissionBookkeepingError = String(bookkeepingError?.message || bookkeepingError); }
       }
       if (reserved) releaseReservation(reserved);
       lastError = error;
@@ -1466,7 +1469,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // response, which would corrupt every jsonMode caller's JSON.parse -- exactly the failure mode the
   // responseMimeType fix above was chasing, just from a different cause. Skip thought parts.
   const answerParts = (candidate?.content?.parts || []).filter(p => !p.thought);
-  if (strictMedia && (!answerParts.length || answerParts.some(p => typeof p.text !== "string" || Object.keys(p).some(k => !["text", "thought"].includes(k))))) throw strictMediaError("invalid-completion", "strict-media response contains non-text or tool parts", "INVALID_COMPLETION");
+  // Gemini 3 generateContent may attach thoughtSignature metadata to any part, including the final text part
+  // (ai.google.dev/gemini-api/docs/thinking, "Thought signatures"); it is metadata, not a tool or media part.
+  if (strictMedia && (!answerParts.length || answerParts.some(p => typeof p.text !== "string" || Object.keys(p).some(k => !["text", "thought", "thoughtSignature"].includes(k))))) throw strictMediaError("invalid-completion", "strict-media response contains non-text or tool parts", "INVALID_COMPLETION");
   const text = answerParts.map(p => p.text || "").join("").trim();
   if (strictMedia) { try { JSON.parse(text); } catch { throw strictMediaError("invalid-completion", "strict-media completion is not strict JSON", "INVALID_COMPLETION"); } }
   const usage = json.usageMetadata || {};
