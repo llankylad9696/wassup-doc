@@ -2143,3 +2143,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      statement; Q3 provider_registry ai33 enabled:false + AI33 spend authorization; Q4 tts_ai33.mjs still runs the S-era
      full preflight. Gap: published input revisions are not adopted (autopilot.mjs:54) -> follow-up W451C (architect).
      AI33 word timestamps: docs/openapi need auth (401 even with key); unverified; offer a one-call probe.
+184. UPDATE (2026-10-09, Claude director): USER answered W451 Qs (verbatim in DECISIONS row "W451 follow-ups (user
+     statement)"): static treatments declared (bdcc64f), AI33 re-enabled (b9d3f6f; health-check good), supplied narration
+     may be re-read in the channel's locked voice, director recommendations adopted. W451A + W451B MERGED.
+     RUNNING: W450A verify-only (plan/orders/W450A/verify_only_1.out); W451C architect agent (Claude worktree; order
+     plan/orders/W451C/W451C-ORDER.md; if dead after a switch, re-dispatch from that order). Next: W450A merge ->
+     bootstrap rerun -> rc=10 -> USER approval; W450B; W451C(/D); W451A director step 4 (rule after W450B); re-pin
+     HARDCODED audit_final_media.mjs + lib/final_media_audit.mjs at release adopt.
