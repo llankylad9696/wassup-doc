@@ -2073,3 +2073,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      NEXT: review/merge each schematic -> dispatch `lane_build.sh W449 codex` then W446; after W449 merges run the
      bootstrap runbook to the manifest-digest stop and ask the USER for the exact approval. Then go/no-go refresh
      (UPDATE 176 user asks). EP001 NOT READY.
+179. UPDATE (2026-10-09, Claude director): W447 MERGED (2dfa153; block was harness auto_tier_targets re-tiering an
+     observational file, fixed 96ca022). W449 schematic merged (2bbb0a3; adds --genesis export, ship_release.sh
+     --genesis-release, bootstrap runbook that STOPS at exit 10 with MANIFEST_DIGEST + APPROVAL_STATEMENT for the user;
+     found extra blockers: export line 23 refuses on migration root; ledger dirties channel; W287 receipts stale ->
+     runbook exit 11 unless --refresh-receipts). RUNNING: `lane_build.sh W449 codex` (plan/orders/W449/lane_build.out);
+     W446 architect agent. Open user decisions (W449 follow-ups): per-episode migration roots; 4 h qualification expiry
+     for long episodes; SHIP_ALLOW_IDLE for the run-2 supervisor probe.
