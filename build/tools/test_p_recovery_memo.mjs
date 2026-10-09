@@ -5,9 +5,13 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
+import {testTimeoutMs} from "./lib/test_timeouts.mjs";
+
 const entry=fileURLToPath(import.meta.url),projectRoot=process.cwd(),mockFlag="--experimental-test-module-mocks";
+// Child bounds follow the harness budget for this test (bootstrap run 19: a fixed 120 s timed out under suite load).
+const CHILD_TIMEOUT_MS=Math.max(60000,testTimeoutMs("test_p_recovery_memo.mjs")-10000);
 const runOwnTestChild=()=>{
-  const result=spawnSync(process.execPath,[mockFlag,"--test",entry],{cwd:projectRoot,env:{...process.env},encoding:"utf8",shell:false,windowsHide:true,timeout:120000,maxBuffer:8*1024*1024});
+  const result=spawnSync(process.execPath,[mockFlag,"--test",entry],{cwd:projectRoot,env:{...process.env},encoding:"utf8",shell:false,windowsHide:true,timeout:CHILD_TIMEOUT_MS,maxBuffer:8*1024*1024});
   const output=String(result.stdout||"").slice(0,32768),errors=String(result.stderr||"").slice(0,32768);
   if(output)process.stdout.write(output);if(errors)process.stderr.write(errors);
   if(result.error)process.stderr.write(`${result.error.code||"CHILD_ERROR"}: ${result.error.message}\n`);
@@ -300,14 +304,14 @@ if(!process.execArgv.includes(mockFlag)){
   });
 
   test("the real-gate child covers P04 registry and opportunity references",()=>{
-    const result=spawnSync(process.execPath,[mockFlag,entry],{cwd:projectRoot,env:{...process.env,W454B7_REAL_P04_REGRESSION:"1"},encoding:"utf8",shell:false,windowsHide:true,timeout:60000,maxBuffer:2*1024*1024});
+    const result=spawnSync(process.execPath,[mockFlag,entry],{cwd:projectRoot,env:{...process.env,W454B7_REAL_P04_REGRESSION:"1"},encoding:"utf8",shell:false,windowsHide:true,timeout:CHILD_TIMEOUT_MS,maxBuffer:2*1024*1024});
     if(result.error?.code==="EPERM")return;
     assert.equal(result.status,0,`${result.stderr||""}${result.stdout||""}`);
   });
 
   test("a fresh process has an empty memo",()=>{
     const root=makeFixture("fresh-process",{through:4});resolve(root,{at:50000});
-    const result=spawnSync(process.execPath,[mockFlag,entry],{cwd:projectRoot,env:{...process.env,W454B7_CHILD_PROBE:"1",W454B7_PROBE_ROOT:root},encoding:"utf8",shell:false,windowsHide:true,timeout:60000,maxBuffer:1024*1024});
+    const result=spawnSync(process.execPath,[mockFlag,entry],{cwd:projectRoot,env:{...process.env,W454B7_CHILD_PROBE:"1",W454B7_PROBE_ROOT:root},encoding:"utf8",shell:false,windowsHide:true,timeout:CHILD_TIMEOUT_MS,maxBuffer:1024*1024});
     if(result.error?.code==="EPERM")return;
     assert.equal(result.status,0,`${result.stderr||""}${result.stdout||""}`);assert.match(result.stdout,/"P04":1/);
   });
