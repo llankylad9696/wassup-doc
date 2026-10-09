@@ -1,0 +1,16 @@
+[ship 13:34:12] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 13:34:19] publish W103 media-flow gate
+[ship 13:34:41] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 13:34:43] preship check
+VALIDATION_RECORDED preship identity=a574273c91a954bfe4cc839b0be46f945975a22026a7443a58e5c13508efa3e5
+[ship 13:53:12] preship completed
+[ship 13:53:12] engine:release at cab1968
+  ok   library hash-prefix identity matches a blocked full artifact hash
+  ok   frontier prefers a known-distinct candidate over a higher-ranked blocked alias
+  ok   an unrelievable conflict exhausts its bounds and stops with an explicit blocked status
+HARDENING_SUMMARY mode=all executions=373 passed=373 failed=0 timedOut=0 skippedLive=0 totalSeconds=3695.80
+HARDENING_SUMMARY mode=stress executions=50 passed=50 failed=0 timedOut=0 skippedLive=0 totalSeconds=347.95
+[ship 14:17:39] release FAILED
+BOOTSTRAP_FAILED step=genesis-release exit=1
+BOOTSTRAP_EXIT=1
