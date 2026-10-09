@@ -215,6 +215,56 @@ function deriveModelCalls(payloads,root){const found=new Map(),seenReviews=new S
 // Work-unit dependency identity is the previous stage's output content, not its receipt bytes: a re-run that
 // reproduces identical outputs (new timestamps) keeps completed downstream units reusable; changed outputs still go stale.
 function previousReceiptIdentity(file) {const receipt=json(file); return sha256Hex(JSON.stringify({stageId:receipt.stageId,runId:receipt.runId,outputs:(receipt.outputs||[]).map(o=>({role:o.role,sha256:o.sha256})).sort((a,b)=>a.role.localeCompare(b.role))}));}
+export function pStageReceiptContentIdentity(receipt) {
+  if (!receipt || !/^P(?:0[0-9]|1[0-3])$/.test(receipt.stageId) ||
+      !Array.isArray(receipt.outputs) || !receipt.outputs.length)
+    throw new TypeError("stage content identity requires a stage and nonempty outputs");
+  const roles = new Set();
+  const outputs = receipt.outputs.map(row => {
+    if (!row || typeof row.role !== "string" || !row.role.trim() || roles.has(row.role) ||
+        typeof row.sha256 !== "string" || !/^sha256:[0-9a-f]{64}$/.test(row.sha256))
+      throw new TypeError("stage content identity has invalid or duplicate output roles/hashes");
+    roles.add(row.role);
+    return {role: row.role, sha256: row.sha256};
+  }).sort((a, b) => a.role < b.role ? -1 : a.role > b.role ? 1 : 0);
+  return sha256Hex(canonicalizeForHash({stageId: receipt.stageId, outputs}));
+}
+
+// Caller independently validates receipt bytes, outputs, owner and gates.
+export function pStageDependencyErrors({receipt, previousReceipt, previousReceiptHash,
+  requireReceiptHash = false} = {}) {
+  if (receipt?.stageId === "P00")
+    return Array.isArray(receipt.dependencies) && receipt.dependencies.length === 0 ? [] :
+      ["P00 must not have dependencies"];
+  if (!/^P(?:0[1-9]|1[0-3])$/.test(String(receipt?.stageId || "")))
+    return ["stage dependency stage identity is invalid"];
+  const id = `P${String(Number(receipt.stageId.slice(1)) - 1).padStart(2, "0")}`;
+  if (!previousReceipt || previousReceipt.stageId !== id ||
+      previousReceipt.episodeId !== receipt.episodeId || previousReceipt.jobId !== receipt.jobId ||
+      previousReceipt.runId !== receipt.runId)
+    return ["stage dependency predecessor identity is missing or stale"];
+  if (!Array.isArray(receipt.dependencies) || receipt.dependencies.length !== 1)
+    return ["stage must bind exactly one immediate predecessor"];
+  const dependency = receipt.dependencies[0];
+  if (!dependency || dependency.stageId !== id ||
+      dependency.receiptPath !== `build/runtime/pipeline/${receipt.episodeId}/receipts/${id}.json` ||
+      typeof dependency.receiptHash !== "string" || !/^sha256:[0-9a-f]{64}$/.test(dependency.receiptHash) ||
+      typeof previousReceiptHash !== "string" || !/^sha256:[0-9a-f]{64}$/.test(previousReceiptHash))
+    return ["stage dependency binding is malformed"];
+  if (Object.hasOwn(dependency, "contentIdentity")) {
+    if (typeof dependency.contentIdentity !== "string" || !/^sha256:[0-9a-f]{64}$/.test(dependency.contentIdentity))
+      return ["stage dependency content identity is malformed"];
+    try {
+      if (dependency.contentIdentity !== pStageReceiptContentIdentity(previousReceipt))
+        return ["stage dependency content identity is stale"];
+    } catch { return ["stage dependency content identity cannot be verified"]; }
+  } else if (dependency.receiptHash !== previousReceiptHash) {
+    return ["stage dependency receipt hash is stale"];
+  }
+  if (requireReceiptHash && dependency.receiptHash !== previousReceiptHash)
+    return ["closed stage dependency receipt hash is stale"];
+  return [];
+}
 export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
   if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
   const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return previousReceiptIdentity(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateArtifactPayload(payload,schemaName);if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
@@ -235,7 +285,7 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
   for(const output of outputs) { const row=output.manifest?output:await writePArtifact({context,...output}); const payload=json(contained(context.root,row.path));const payloadErrors=validateArtifactPayload(payload,row.payloadSchema);if(payloadErrors.length)throw new Error(`artifact ${row.role} failed ${row.payloadSchema} validation: ${payloadErrors.join("; ")}`);const manifest=json(contained(context.root,row.manifestPath)),verified=validateArtifactManifest(manifest); if(!verified.ok||manifest.contentHash!==row.sha256||manifest.payloadSchema?.name!==row.payloadSchema||hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash) throw new Error("artifact failed post-write validation"); const {manifest:_manifest,...plain}=row; normalized.push(plain); }
   const handler=validatePxx[context.stageId];if(handler){const gateOutputs=normalized.map(row=>({...row,payload:json(contained(context.root,row.path))}));const gateContext=buildPGateContext({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:context.stageId,stageRunId:context.stageRunId,phase:"post",context,outputs:gateOutputs});const gate=await handler({context:gateContext,outputs:gateOutputs,phase:"post"});if(!gate.ok){const capabilityBlock=gate.errors.some(message=>String(message).startsWith("CAPABILITY_BLOCK:"));throw Object.assign(new Error(`post-stage gate failed: ${gate.errors.join("; ")}`),{code:capabilityBlock?"CAPABILITY_BLOCK":"SCHEMA_MISMATCH",action:capabilityBlock?"BLOCK_RUN":undefined,retryable:false});}context._gateValidationHash=sha256Hex(canonicalizeForHash({stageId:context.stageId,outputs:normalized,errors:gate.errors}));}
   const deps=[];
-  if(context.stageId!=="P00") {const id=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"resume"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f)});}
+  if(context.stageId!=="P00") {const id=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`,f=path.join(context.paths.receipts,`${id}.json`); if(!fs.existsSync(f)) throw new Error(`missing prerequisite receipt ${id}`);const prior=json(f),check=await validatePStageReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:id,receipt:prior,phase:"resume"});if(!check.ok)throw new Error(`invalid prerequisite receipt ${id}: ${check.errors.join("; ")}`);deps.push({stageId:id,receiptPath:path.relative(context.root,f).replaceAll("\\","/"),receiptHash:hashFile(f),contentIdentity:pStageReceiptContentIdentity(prior)});}
   const inputHashes=Object.fromEntries(Object.entries(context.runConfig.inputHashes||{})); const now=new Date().toISOString();
   for(const unit of workUnits) {const workUnitId=typeof unit==="string"?unit:unit.workUnitId; const cp=context.checkpointStore.readCheckpoint(workUnitId); if(!cp) throw new Error("work unit checkpoint must be opened before commit"); const manifestHash=normalized.find(x=>x.role===(typeof unit==="string"?null:unit.outputRole))?.manifestHash||(typeof unit==="string"?null:unit.outputManifestHash)||cp.outputManifestHash; if(!manifestHash)throw new Error("work unit must bind an output manifest hash");if(cp.status==="completed"&&cp.outputManifestHash!==manifestHash){const error=new Error("STALE_CHECKPOINT: completed work unit output manifest changed");error.code="STALE_CHECKPOINT";throw error;}if(cp.status!=="completed")context.checkpointStore.completeCheckpoint(workUnitId,manifestHash); const entry={schemaVersion:"ArtifactJournalEntryV1",journalEntryId:`${workUnitId}:${cp.attempt}:completed`,workUnitId,inputHashes:cp.inputHashes,outputManifestHash:manifestHash,status:"completed",attempt:cp.attempt,recoveryAction:"none",startedAt:cp.startedAt||now,completedAt:now}; appendArtifactJournalEntry({root:context.root,entry});}
   const validationHash=context._gateValidationHash||sha256Hex(canonicalizeForHash({stageId:context.stageId,runId:context.runId,outputs:normalized,dependencies:deps}));
@@ -248,6 +298,18 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
 export async function validatePStageReceipt({root,episode,jobId,runId,stageId,receipt,phase="post"}={}) {
   const errors=validateSchema(receipt,schema("PipelineStageReceiptV1"));
   if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stageId) errors.push("receipt identity mismatch");
+  if(stageId==="P00") errors.push(...pStageDependencyErrors({receipt}));
+  else if(/^P(?:0[1-9]|1[0-3])$/.test(String(stageId||""))){
+    const previousId=`P${String(Number(stageId.slice(1))-1).padStart(2,"0")}`;
+    try {
+      const predecessorFile=contained(root,`build/runtime/pipeline/${episode}/receipts/${previousId}.json`);
+      const predecessorBytes=fs.readFileSync(predecessorFile),previousReceipt=JSON.parse(predecessorBytes.toString("utf8"));
+      errors.push(...validateSchema(previousReceipt,schema("PipelineStageReceiptV1")));
+      if(previousReceipt?.stageId!==previousId||previousReceipt?.episodeId!==episode||previousReceipt?.jobId!==jobId||previousReceipt?.runId!==runId)
+        errors.push("stage dependency predecessor identity is missing or stale");
+      errors.push(...pStageDependencyErrors({receipt,previousReceipt,previousReceiptHash:sha256Hex(predecessorBytes),requireReceiptHash:stageId==="P13"}));
+    } catch(error) { errors.push(`stage dependency predecessor is missing or invalid: ${error.message}`); }
+  } else errors.push(...pStageDependencyErrors({receipt}));
   const gateOutputs=[];
   for(const o of receipt?.outputs||[])try{
     if(hashFile(contained(root,o.path))!==o.sha256)errors.push(`output hash mismatch:${o.role}`);
