@@ -2080,3 +2080,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      runbook exit 11 unless --refresh-receipts). RUNNING: `lane_build.sh W449 codex` (plan/orders/W449/lane_build.out);
      W446 architect agent. Open user decisions (W449 follow-ups): per-episode migration roots; 4 h qualification expiry
      for long episodes; SHIP_ALLOW_IDLE for the run-2 supervisor probe.
+180. UPDATE (2026-10-09, Claude director): user decisions recorded (DECISIONS rows Lineage per channel / Revalidation
+     validate-once 7-day ceiling / Provider availability non-blocking / Ship probes engine-owned; order W450).
+     W449 MERGED (e6862a1; block was a test indexOf-on-clone bug, fixed by director). RUNNING: bootstrap runbook
+     `plan/tools/bootstrap_qualification_lineage.sh titanic-works EP001` (log plan/orders/W449/bootstrap_run1.out);
+     expected stop rc=10 with MANIFEST_DIGEST + APPROVAL_STATEMENT -> show the USER, record only their verbatim reply via
+     the helper's record-approval, then rerun the runbook (receipts stale -> rc 11 unless --refresh-receipts).
+     Architect agents running: W446 (render quality), W450 (revalidation; dispatch lane only after W449 - done).
