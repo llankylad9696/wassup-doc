@@ -1,0 +1,18 @@
+[DISPATCH] exit=0 report-final=W449-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[1] node --test build/tools/test_provider_qualification_genesis.mjs ::     code: 'ERR_ASSERTION',     actual: true,     expected: false,     operator: 'strictEqual',     diff: 'simple'   } 
+[0] node --test plan/tools/test_bootstrap_qualification_lineage.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 463.0213 
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 60601.7697 
+[0] node --test build/tools/test_provider_qualification_lineage.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3354.7487 
+[0] node --test build/tools/test_provider_qualification_migration_root.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 23036.8211 
+[0] node --test plan/tools/test_qualification_migration_cli.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 5141.6501 
+[0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3757.5465 
+[0] node build/tools/test_autopilot_drain.mjs :: autopilot drain: PASS (stop claiming, wait for package boundary, terminate descendants after drain) 
+[0] node build/tools/test_director_tooling_scope.mjs :: test_director_tooling_scope: PASS (379 test sources scanned) 
+[1] node build/tools/test_provider_qualification_genesis.mjs ::     code: 'ERR_ASSERTION',     actual: true,     expected: false,     operator: 'strictEqual',     diff: 'simple'   } 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (139 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1151 engine source files checked undefined-identifier scan: PASS 
