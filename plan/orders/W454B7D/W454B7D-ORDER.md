@@ -1,4 +1,5 @@
 # W454B7D - architect (Astra) for W454B7 (director, 2026-10-09)
+nKind: architecture
 
 You are the ARCHITECT, not the implementer. Read plan/orders/W270/SCHEMATICS/W454B.astra.md (inventory row and design
 rules for B7), plan/orders/W454/W454-ORDER.md, plan/ONE_SHOT_BUILD/DECISIONS.md rows "Reuse everywhere (W454)" and
