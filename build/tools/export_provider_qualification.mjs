@@ -6,23 +6,59 @@ import {fileURLToPath} from "node:url";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {validateQualificationReceiptEvidence} from "./lib/provider_qualification_evidence.mjs";
 import {contractHash,validateProviderContract} from "./lib/provider_contracts.mjs";
-import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
+import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification, readQualificationLineage} from "./lib/provider_qualification_release.mjs";
 import {providerAdapterFingerprint} from "./lib/provider_clients.mjs";
 import {validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const args = process.argv.slice(2);
 const value = key => { const i=args.indexOf(key); return i<0?null:args[i+1]; };
-export function exportProviderQualification({root=process.cwd(),engineRoot=root,sourceRoot,sourceReceipts,targetRoot,targetSlug,targetEpisode,predecessorFile=null,outputFile}={}) {
-  if(!sourceRoot||!sourceReceipts||!targetSlug||!/^EP\d{3}$/.test(targetEpisode||"")||!targetRoot||!outputFile) throw new Error("explicit source, registered target root and output are required");
+export const GENESIS_PREDECESSOR = Object.freeze({generation: null, digest: null, adoptionDigest: null});
+export function assertQualificationLineageAbsent({root, target} = {}) {
+  try { readQualificationLineage({root, target}); }
+  catch (error) { if (error?.code === "QUALIFICATION_LINEAGE_MIGRATION_REQUIRED") return true; throw error; }
+  throw Object.assign(new Error("qualification lineage already exists for this target; genesis export is refused"), {code: "QUALIFICATION_GENESIS_REFUSED"});
+}
+export function validateGenesisProjection(snapshot, {target} = {}) {
+  const errors = [];
+  const check = validateProviderQualificationSnapshot(snapshot, {target, allowExpired: true});
+  if (!check.ok) {
+    errors.push(`genesis projection fails snapshot validation: ${check.errors.join("; ")}`);
+    return {ok: false, errors};
+  }
+  if (snapshot.schemaVersion !== 3) errors.push("genesis projection schemaVersion must be 3");
+  if (snapshot.generation !== 0) errors.push("genesis projection generation must be 0");
+  const predecessor = snapshot.predecessor;
+  if (!predecessor || Object.keys(predecessor).length !== 3 || predecessor.generation !== null || predecessor.digest !== null || predecessor.adoptionDigest !== null) errors.push("genesis projection predecessor must be null");
+  const ids = (Array.isArray(snapshot.rows) ? snapshot.rows : []).filter(row => row?.status === "qualified").map(row => row.providerId).sort();
+  if (ids.length) errors.push(`genesis projection must not qualify any provider: ${ids.join(", ")}`);
+  return {ok: errors.length === 0, errors};
+}
+export function exportProviderQualification({root=process.cwd(),engineRoot=root,sourceRoot,sourceReceipts,targetRoot,targetSlug,targetEpisode,predecessorFile=null,outputFile,genesis=false}={}) {
+  if(!sourceRoot||(!genesis&&!sourceReceipts)||!targetSlug||!/^EP\d{3}$/.test(targetEpisode||"")||!targetRoot||!outputFile) throw new Error("explicit source, registered target root and output are required");
   if(path.resolve(outputFile)!==path.resolve(root,"build/audit/provider_qualification_release.json"))throw new Error("qualification output must be the canonical release projection path");
+  if(genesis&&predecessorFile)throw Object.assign(new Error("genesis export takes no predecessor file"),{code:"QUALIFICATION_GENESIS_REFUSED"});
   fs.rmSync(outputFile,{force:true});
-  const resolved=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode}),prior=readQualificationPredecessor({root:resolved.root,target:resolved.target});
+  const resolved=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
+  const read=file=>{const bytes=fs.readFileSync(file);return {value:JSON.parse(bytes.toString("utf8")),bytes};};
+  if(genesis){
+    assertQualificationLineageAbsent({root:resolved.root,target:resolved.target});
+    const policy=loadQualificationPolicy(root),registryFile=path.join(sourceRoot,"build/config/provider_registry.json"),contractsFile=path.join(sourceRoot,"build/config/provider_contracts.json"),docsFile=path.join(sourceRoot,"build/config/provider_docs_audit.json"),registrySource=read(registryFile),contractsSource=read(contractsFile),docsSource=read(docsFile),registry=registrySource.value,contracts=contractsSource.value,docs=docsSource.value;
+    const inventory=inventoryBindings(registry,contracts),rows=inventory.map(binding=>binding.contractHash===null?{providerId:binding.providerId,status:"unqualified",contractHash:null,reason:"contract-unavailable"}:{providerId:binding.providerId,status:"unqualified",contractHash:binding.contractHash,reason:"unqualified"});
+    for(const [file,expected] of [[registryFile,sha(registrySource.bytes)],[contractsFile,sha(contractsSource.bytes)],[docsFile,sha(docsSource.bytes)]])if(sha(fs.readFileSync(file))!==expected)throw new Error("director W287 source changed during qualification export; retry from a coherent snapshot");
+    const now=Date.now(),snapshot={schemaVersion:3,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{...GENESIS_PREDECESSOR},inventoryHash:sha(Buffer.from(JSON.stringify(inventory))),sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify([])))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
+    const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));
+    const result=validateGenesisProjection(snapshot,{target:resolved.target});if(!result.ok)throw Object.assign(new Error(result.errors.join("; ")),{code:"QUALIFICATION_GENESIS_INVALID"});
+    assertQualificationLineageAbsent({root:resolved.root,target:resolved.target});
+    const again=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
+    if(again.registryIdentityDigest!==resolved.registryIdentityDigest)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
+    const bytes=snapshotBytes(snapshot),tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);return snapshot;
+  }
+  const prior=readQualificationPredecessor({root:resolved.root,target:resolved.target});
   if(prior.registryIdentityDigest&&prior.registryIdentityDigest!==resolved.registryIdentityDigest)throw Object.assign(new Error("qualification target registry identity changed"),{code:"QUALIFICATION_CONFLICT"});
   if(predecessorFile){const allowed=path.resolve(resolved.root,"build/runtime/engine_release_adoption.json");if(path.resolve(predecessorFile)!==allowed)throw new Error("external predecessor paths are not qualification authority");if(fs.existsSync(allowed)){const cache=JSON.parse(fs.readFileSync(allowed,"utf8"));if(cache.acceptedIdentityDigest!==prior.adoptionDigest||cache.qualificationBinding?.projectionDigest!==prior.digest||cache.highestAcceptedQualificationGeneration!==prior.generation)throw Object.assign(new Error("runtime adoption cache differs from authenticated qualification lineage"),{code:"QUALIFICATION_LINEAGE_CORRUPT"});}}
-  readAdoptedProviderQualification({root:resolved.root,episodeId:targetEpisode});
+  if(prior.identity!==null)readAdoptedProviderQualification({root:resolved.root,episodeId:targetEpisode});
   const initialAnchor=prior.anchorOid,initialRegistry=resolved.registryIdentityDigest;
-  const read=file=>{const bytes=fs.readFileSync(file);return {value:JSON.parse(bytes.toString("utf8")),bytes};};
   const policy=loadQualificationPolicy(root),registryFile=path.join(sourceRoot,"build/config/provider_registry.json"),contractsFile=path.join(sourceRoot,"build/config/provider_contracts.json"),docsFile=path.join(sourceRoot,"build/config/provider_docs_audit.json"),registrySource=read(registryFile),contractsSource=read(contractsFile),docsSource=read(docsFile),registry=registrySource.value,contracts=contractsSource.value,docs=docsSource.value;
   const now=Date.now();
   const inventory=inventoryBindings(registry,contracts),rows=[],receiptByteHashes=[];
@@ -67,4 +103,4 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   if(latest.anchorOid!==initialAnchor||again.registryIdentityDigest!==initialRegistry)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
   const tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);return snapshot;
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))try{exportProviderQualification({root:process.cwd(),engineRoot:value("--engine-root"),sourceRoot:value("--source-root"),sourceReceipts:value("--source-receipts"),targetRoot:value("--target-root"),targetSlug:value("--target-slug"),targetEpisode:value("--target-episode"),predecessorFile:value("--predecessor"),outputFile:value("--output")});}catch(error){console.error(`qualification export refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))try{if(args.includes("--genesis")&&args[args.indexOf("--genesis")+1]&&!args[args.indexOf("--genesis")+1].startsWith("--"))throw Object.assign(new Error("genesis flag takes no value"),{code:"QUALIFICATION_GENESIS_REFUSED"});exportProviderQualification({root:process.cwd(),engineRoot:value("--engine-root"),sourceRoot:value("--source-root"),sourceReceipts:value("--source-receipts"),targetRoot:value("--target-root"),targetSlug:value("--target-slug"),targetEpisode:value("--target-episode"),predecessorFile:value("--predecessor"),genesis:args.includes("--genesis"),outputFile:value("--output")});}catch(error){console.error(`qualification export refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;}

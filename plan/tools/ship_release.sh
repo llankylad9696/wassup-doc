@@ -4,9 +4,10 @@
 #   tested commit and annotate-tag it there (main may advance meanwhile; main also gets the evidence file)
 #   -> channel_sync --release from the tagged commit -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
-# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--then-invalidate-s12 "reason"]
+# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--then-invalidate-s12 "reason"] [--genesis-release]
 #   An existing annotated release tag for the current engine and qualification projection is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
+#   --genesis-release: W449 bootstrap only - for a target with NO qualification lineage, export the generation-0 projection (zero qualified providers), release and tag it, then stop (no autopilot stop, sync or adopt).
 set -euo pipefail
 # Run from a private snapshot: bash reads a script incrementally, so editing this file while a ship runs corrupted
 # the running ship (2026-09-26). The snapshot makes mid-run edits harmless; SHIP_ROOT keeps paths anchored.
@@ -17,7 +18,7 @@ if [ -z "${SHIP_SNAPSHOT:-}" ]; then
 fi
 trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; only_restart=0; rehearse=0; replace_rehearsal_scratch=0
+restart=1; only_restart=0; rehearse=0; replace_rehearsal_scratch=0; genesis=0
 invalidate_s12_reason=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -26,6 +27,7 @@ while [ "$#" -gt 0 ]; do
     --replace-rehearsal-scratch) replace_rehearsal_scratch=1; shift ;;
     --reuse-release) shift ;;
     --restart-only) only_restart=1; shift ;;
+    --genesis-release) genesis=1; shift ;;
     --then-invalidate-s12)
       [ "$#" -ge 2 ] && [ -n "${2//[[:space:]]/}" ] && [[ "$2" != --* ]] || { echo "--then-invalidate-s12 requires a non-empty reason value" >&2; exit 2; }
       invalidate_s12_reason="$2"; shift 2 ;;
@@ -34,6 +36,7 @@ while [ "$#" -gt 0 ]; do
 done
 [ "$only_restart" = 0 ] || [ -z "$invalidate_s12_reason" ] || { echo "--then-invalidate-s12 requires a normal release ship" >&2; exit 2; }
 [ "$replace_rehearsal_scratch" = 0 ] || [ "$rehearse" = 1 ] || { echo "--replace-rehearsal-scratch requires --rehearse" >&2; exit 2; }
+[ "$genesis" = 0 ] || { [ "$only_restart" = 0 ] && [ "$rehearse" = 0 ] && [ -z "$invalidate_s12_reason" ]; } || { echo "--genesis-release cannot be combined with --restart-only, --rehearse or --then-invalidate-s12" >&2; exit 2; }
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
@@ -65,8 +68,11 @@ NODE
 channel="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; import {resolveQualificationTarget} from "./build/tools/lib/provider_qualification_release.mjs"; const engineRoot=process.argv[1],slug=process.argv[2],episode=process.argv[3],row=channelBySlug(readRegistry(engineRoot),slug); console.log(resolveQualificationTarget({engineRoot,targetRoot:row.root,targetSlug:slug,targetEpisode:episode}).root)' "$root" "$slug" "$episode")"
 channel_branch="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; const row=channelBySlug(readRegistry(process.argv[1]),process.argv[2]); if(!row.branch)process.exit(2); console.log(row.branch)' "$root" "$slug")"
 [ "$channel_branch" = "channel/$slug" ] || { echo "registered channel branch $channel_branch does not match the canonical channel/$slug branch" >&2; exit 8; }
-if [ "$only_restart" = 0 ]; then
+if [ "$only_restart" = 0 ] && [ "$genesis" = 0 ]; then
   (cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
+fi
+if [ "$genesis" = 1 ]; then
+  (cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {assertQualificationLineageAbsent} from "./build/tools/export_provider_qualification.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); assertQualificationLineageAbsent({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "genesis release refused: qualification lineage already exists or is inconsistent for $slug $episode" >&2; exit 8; }
 fi
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
@@ -149,8 +155,9 @@ fi
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 # Export only the digest-bound qualification projection into the release overlay. Raw W287 receipts
 # remain in the director checkout and are read only by the exporter.
-say "export W287 provider qualification snapshot"
-(cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" --output build/audit/provider_qualification_release.json)
+genesis_export=()
+if [ "$genesis" = 1 ]; then genesis_export=(--genesis); say "export generation-0 genesis qualification projection (zero qualified providers)"; else say "export W287 provider qualification snapshot"; fi
+(cd "$rel" && node build/tools/export_provider_qualification.mjs --engine-root "$root" --source-root "$root" --source-receipts "$root/plan/orders/W287/receipts" --target-root "$channel" --target-slug "$slug" --target-episode "$episode" ${genesis_export[@]+"${genesis_export[@]}"} --output build/audit/provider_qualification_release.json)
 exported_tree="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$exported_tree" = "$hash" ] || { say "qualification export changed engine identity unexpectedly"; exit 8; }
 projection_path="build/audit/provider_qualification_release.json"
@@ -184,9 +191,11 @@ else
   # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
   # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
   # The probe runs candidate code/config from ENG-rel against channel job state; a pre-sync config shape cannot mask or crash candidate behavior.
+  if [ "$genesis" = 0 ]; then
   probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" --candidate-engine-tree-hash "$hash" 2>&1 || echo "probe-error: candidate-engine supervisor probe failed")"; say "$(echo "$probe" | tr '\n' ' ' | cut -c1-300)"
   if echo "$probe" | grep -Fq "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
   if echo "$probe" | grep -Fq "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
+  fi
   say "engine:release at ${head:0:7}"
   # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
   TQP_SHIP_PARENT_PID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"; export TQP_SHIP_PARENT_PID
@@ -212,6 +221,11 @@ else
   fi
 fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }
+if [ "$genesis" = 1 ]; then
+  say "genesis release $tag is tagged; no autopilot stop, sync or adopt (next: migration-root plan and user approval)"
+  echo "GENESIS_RELEASE_TAG=$tag"
+  exit 0
+fi
 say "stopping autopilot for $slug"
 stop_autopilot
 # A safely drained package can still leave a dead-owner lock. The sync sweep clears dead-owner locks only after
@@ -252,6 +266,8 @@ else
 fi
 # The manifest references its validation evidence by hash; an uncommitted evidence file failed the next preflight.
 git -C "$channel" add -f build/gate_manifest.json build/gate_evidence
+lineage_ledger="research/channel/provider-qualification/$episode/lineage.jsonl"
+if [ -f "$channel/$lineage_ledger" ]; then git -C "$channel" add -f -- "$lineage_ledger"; fi
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"
 if [ -n "$invalidate_s12_reason" ]; then
