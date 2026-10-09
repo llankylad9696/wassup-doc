@@ -3297,6 +3297,18 @@
         {"kind":"test","file":"plan/tools/test_ship_validate_once.mjs","symbol":"ship release reuses preship, records passes and has no idle escape"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "render-oracle-static-exemption",
+      "statement": "A freeze run beyond the frozen delivery-profile limit is exempt only while every visible render-graph node over the run belongs to a treatment the treatment registry declares intentionally static (staticHold), bound to the P00-frozen registry bytes; exempt runs are recorded in the oracle report and the final-media audit, and an unevaluable mapping exempts nothing.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Render QA (W446): P11 black >0.05 s / freeze >1 s limits kept, with treatments declared intentionally static exempt",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/render_oracle.mjs","symbol":"classifyStaticFreezeRun"},
+        {"kind":"guard","file":"build/tools/lib/render_oracle.mjs","symbol":"treatment registry differs from the P00-frozen registry"},
+        {"kind":"guard","file":"build/tools/lib/final_media_audit.mjs","symbol":"exemptFreezeRuns"},
+        {"kind":"test","file":"build/tools/test_render_oracle_static.mjs","symbol":"exempt only when every visible node is declared static and covers the run"}
+      ],
+      "status": "enforced"
     }
   ]
 }
