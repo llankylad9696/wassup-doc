@@ -2275,3 +2275,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      RUNNING: bootstrap run 26 (plan/orders/W449/bootstrap_run26.out) -> successor release, sync, adopt, gen 1.
      On success: start EP001 real run (option b). CLASS FIX CANDIDATE: preship should replay the critical suite in a
      channel-shaped checkout so adopt-only failures surface before the 30-min release.
+199. UPDATE (2026-10-09 23:10, Claude director): Run 26 passed preship/release (5274121)/sync; adopt replay passed every
+     test but REFUSED on the critical ledger digest (41 release rows vs 64 replay rows: a fresh release-train run echoed
+     23 nested PASS rows that its cached release run never printed). Fixed e34d6fb: hardening indents echoed child
+     output, ledger counts only column-0 rows (guard in test_build_delegation). RUNNING: bootstrap run 27
+     (plan/orders/W449/bootstrap_run27.out; started via nohup-style subshell, check BOOTSTRAP_EXIT= in that file).
+     On success: start EP001 real run (option b).
