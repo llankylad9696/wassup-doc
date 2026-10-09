@@ -130,7 +130,8 @@ rel_status="$(git -C "$rel" status --porcelain=v1 --untracked-files=all 2>/dev/n
 if [ "$rel_head" = "$head" ] && [ -z "$rel_status" ]; then
   say "reusing clean release worktree at ${head:0:7}"
 else
-  git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
+  # reset --hard, not checkout -- .: a failed earlier ship can leave the projection/evidence staged (run 16 preship refused).
+  git -C "$rel" reset -q --hard ; git -C "$rel" clean -fdq build/releases
   git -C "$rel" checkout -q --detach "$head"
 fi
 if [ -f "$root/.codex/control-packet.runtime.json" ]; then
@@ -232,7 +233,7 @@ stop_autopilot
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
   say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
 fi
-git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
+git -C "$rel" reset -q --hard ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
 say "sync $slug to $tag"
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
