@@ -1,0 +1,34 @@
+[ship 13:12:10] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 13:12:15] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 13:12:16] publish W103 media-flow gate
+[ship 13:12:42] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 13:12:44] preship check
+PASS build/tools/test_fixture.mjs 1ms
+PASS build/tools/test_fixture.mjs 1ms
+FAILED_TESTS=src/test_fixture.mjs
+FAILED_TESTS=src/test_fixture.mjs
+test_engine_release_train: PASS (content-addressed reuse, stress gating, release tag sync, runtime isolation, affected tests)
+PASS test_engine_release_train.mjs 476.16s
+
+HARDENING_TIMINGS_SLOWEST_FIRST
+476.16s test_engine_release_train.mjs
+192.33s test_provider_qualification_genesis.mjs
+123.20s test_provider_qualification_release.mjs
+116.59s test_provider_revalidation.mjs
+65.05s test_provider_qualification_migration_root.mjs
+54.38s test_w358_p04_p06_real.mjs
+43.95s test_p_supervisor.mjs
+43.32s test_pool_slice_stream.mjs
+28.40s test_stage_timing.mjs
+27.85s test_auto_repair_runner.mjs
+22.07s test_job_revision.mjs
+21.91s test_retention_thumbnail.mjs
+20.35s test_sot_phase_b.mjs
+19.91s test_treatment_chart.mjs
+18.09s test_stage_input_fingerprint.mjs
+HARDENING_SUMMARY mode=all executions=373 passed=367 failed=6 timedOut=1 skippedLive=0 totalSeconds=3671.67
+FAILED_TESTS=test_affected_tests_pool.mjs,test_artifact_dag.mjs,test_autopilot_supervisor_p_stage.mjs,test_run_config.mjs,test_provider_qualification_genesis.mjs:TIMEOUT,test_w358_lifecycle_real.mjs
+[ship 13:29:35] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7

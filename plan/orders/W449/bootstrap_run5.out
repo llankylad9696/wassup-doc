@@ -1,0 +1,34 @@
+[ship 13:00:52] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 13:01:04] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 13:01:06] publish W103 media-flow gate
+[ship 13:01:40] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 13:01:42] preship check
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_flow_contract.test.mjs outputBytes=519
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=704
+PASS engine/tests/publish_media_flow_gate.test.mjs outputBytes=1001
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1563
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1508
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1008
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1634
+PASS plan/tools/test_stale_state.mjs outputBytes=119
+AFFECTED_TESTS_SUMMARY passed=81 failed=0
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/verify_project_hardening.mjs:80
+if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
+                                   ^
+
+Error: hardening suite requires a clean repository before execution:
+?? build/audit/provider_qualification_release.json
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/verify_project_hardening.mjs:80:36
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0
+[ship 13:11:13] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7

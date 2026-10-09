@@ -22,7 +22,7 @@ test("crashed P stage parks unchanged inputs and persists redacted stderr",()=>{
     assert.match(stderr,/\[REDACTED\]/);
     assert.doesNotMatch(stderr,/fixture-secret-value/);
     assert.match(source,/STAGE_PROCESS_EXITED_WITHOUT_RESULT/);
-    assert.match(source,/action=stageResult\?\.error\?\.action\|\|\(processExitedWithoutResult\?"PAUSE_CHECKPOINT"/);
+    assert.match(source,/action=stageResult\?\.error\?\.action\|\|\(processExitedWithoutResult&&result\?\.ok!==true&&result\?\.classification!=="engine-not-ready"\?"PAUSE_CHECKPOINT"/);
     assert.match(source,/stderr:stderr\|\|null/);
   }finally{removeTempDirSafe(root);}
 });

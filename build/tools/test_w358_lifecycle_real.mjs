@@ -63,11 +63,14 @@ if(fs.existsSync(realJob)){
     copyMetadataTree(path.join(realRoot,"build","episode_cursor.json"),path.join(scratch,"build","episode_cursor.json"));
     copyMetadataTree(path.join(realRoot,"videos",realEpisode,"build"),path.join(scratch,"videos",realEpisode,"build"));
     fs.copyFileSync(path.resolve("production/EXECUTION_MAP.json"),path.join(scratch,"production","EXECUTION_MAP.json"));
+    // Once the real job has migrated to the P pipeline, legacy migration planning must refuse it (and the legacy rehearsal ends).
+    if(sourceJob.pipelineId==="p00-p13-v1"){await assert.rejects(()=>planLegacyMigration({root:scratch,episode:realEpisode,jobDir:"production/jobs/titanic-works-v1"}),/already uses the P pipeline/);}else{
     const realPlan=await planLegacyMigration({root:scratch,episode:realEpisode,jobDir:"production/jobs/titanic-works-v1"});
     assert.equal(realPlan.episodeId,realEpisode);assert.equal(realPlan.jobId,sourceJob.jobId);
     assert(realPlan.files.some(row=>row.path===`production/jobs/titanic-works-v1/job.json`),"the real job identity is included in migration planning");
     assert(realPlan.files.some(row=>row.path==="build/stage_journal.json"),"the real stage journal participates in migration planning when present");
     const priorBoundary=path.join(realRoot,"build","intake",`retained_boundary_${realEpisode}.json`);if(fs.existsSync(priorBoundary)){const boundaryHash=hash(fs.readFileSync(priorBoundary));assert.match(boundaryHash,/^sha256:[0-9a-f]{64}$/);}
+    }
   }finally{removeTempDirSafe(scratch);}
 }else console.log("W358 real-data rehearsal unavailable in this checkout; fixture lifecycle coverage passed");
 

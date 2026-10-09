@@ -10,6 +10,7 @@ const input = {
   episodeId: "fixture-episode",
   channelId: "fixture-channel",
   engineCommit: "0123456789abcdef0123456789abcdef01234567",
+  adoptedEngineTreeHash: "d".repeat(64),
   profileHash: HASH_A,
   policyHash: HASH_B,
   capabilitySnapshotHash: HASH_C,
@@ -26,7 +27,7 @@ assert.match(config.runId, /^run-v1-[0-9a-f]{64}$/);
 assert.equal(config.runId, computeRunId(input));
 assert.deepEqual(validate(config, schema), []);
 assert.deepEqual(Object.keys(config).sort(), [
-  "capabilitySnapshotHash", "channelId", "deliveryProfileHash", "engineCommit", "episodeId", "inputHashes",
+  "adoptedEngineTreeHash", "capabilitySnapshotHash", "channelId", "deliveryProfileHash", "engineCommit", "episodeId", "inputHashes",
   "policyHash", "profileHash", "providerContractHashes", "reasoningEffort", "runId", "schemaVersion",
 ].sort());
 

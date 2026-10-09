@@ -33,14 +33,20 @@ export const HOTFIX_FRESH_TESTS = Object.freeze([
 // git-heavy = builds git worktrees/channels (channel_init or `worktree add`); these time out in the shared pool
 // under lane load (test_channel_init_portability: 94 s alone, >180 s pooled, 2026-09-28). The pool guard in
 // test_affected_tests_pool.mjs scans every test source and fails if one of those is left "general".
-export const GIT_HEAVY_SOURCE_PATTERN = /channel_init\.mjs|["']worktree["']\s*,\s*["']add["']|worktree add/u;
+// fixtures/adopted_provider_channel.mjs clones the engine repo twice and commits/tags in both (54-190 s per test, 2026-10-09).
+export const GIT_HEAVY_SOURCE_PATTERN = /channel_init\.mjs|["']worktree["']\s*,\s*["']add["']|worktree add|adopted_provider_channel\.mjs/u;
 const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-files per creative-reuse identity (W200); timed out in the shared release pool
   "test_auto_repair_runner.mjs": "git-heavy",
   "test_channel_init_portability.mjs": "git-heavy",
   "test_channel_projects.mjs": "git-heavy",
+  "test_engine_release_train.mjs": "git-heavy",
   "test_hyperframes_catalog.mjs": "git-heavy",
   "test_niche_presets.mjs": "git-heavy",
+  "test_provider_qualification_genesis.mjs": "git-heavy",
+  "test_provider_qualification_release.mjs": "git-heavy",
+  "test_provider_revalidation.mjs": "git-heavy",
   "test_release_marker.mjs": "git-heavy",
+  "test_w358_p04_p06_real.mjs": "git-heavy",
 });
 
 export function hardeningTestArguments(name) {

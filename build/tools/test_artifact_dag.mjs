@@ -10,6 +10,7 @@ const runInput = {
   episodeId: "fixture-episode",
   channelId: "fixture-channel",
   engineCommit: "0123456789abcdef0123456789abcdef01234567",
+  adoptedEngineTreeHash: "d".repeat(64),
   profileHash: HASH_A,
   policyHash: HASH_B,
   capabilitySnapshotHash: HASH_C,
