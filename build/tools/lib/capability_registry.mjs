@@ -174,6 +174,8 @@ function registryProjection(registry) {
     // Default enablement and hold notes are lifecycle state set by publication, like status.
     delete treatment.enabledByDefault;
     delete treatment.hold;
+    // staticHold is render-QA policy (W451A): it changes no rendered byte; P00 binds the raw registry bytes instead.
+    delete treatment.staticHold;
   }
   return projection;
 }

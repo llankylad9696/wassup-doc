@@ -77,7 +77,7 @@ export function validateCurrentAssetClosure({root = process.cwd(), episode, medi
   return {ok: errors.length === 0, errors, chapterCount: chapters.length, manifestPath: relative, manifestSha256: sha256File(manifestFile)};
 }
 
-export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], freezeRuns = [], vfrFraction = null, cadence = null, audioMetrics, finalWatchthrough = null} = {}) {
+export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], freezeRuns = [], freezeRunSpans = null, staticFreezeSpans = [], vfrFraction = null, cadence = null, audioMetrics, finalWatchthrough = null} = {}) {
   const errors = [], profileResult = inspectProfileProbe(probe, profile);
   errors.push(...profileResult.issues);
   if (vfrFraction === null || vfrFraction === undefined || !Number.isFinite(Number(vfrFraction))) errors.push("frame-cadence analyzer returned no measurable result");
@@ -85,8 +85,22 @@ export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], f
   if (!cadence || cadence.ok !== true) errors.push(...(cadence?.issues?.length ? cadence.issues : ["video packet presentation timestamps are missing or irregular"]));
   const blackLimit = Number(profile.quality.maximumBlackRunSeconds);
   for (const duration of blackRuns) if (Number(duration) > blackLimit + 0.001) errors.push(`black frame run is too long (${Number(duration).toFixed(3)}s)`);
-  const freezeLimit = Number(profile.quality.maximumFreezeRunSeconds);
-  for (const duration of freezeRuns) if (Number(duration) > freezeLimit + 0.001) errors.push(`freeze run is too long (${Number(duration).toFixed(3)}s)`);
+  const freezeLimit = Number(profile.quality.maximumFreezeRunSeconds), exemptFreezeRuns = [];
+  let effectiveFreezeRuns = freezeRuns;
+  if (Array.isArray(freezeRunSpans)) {
+    const tolerance = 2 / Number(profile.video.frameRate);
+    if (!(tolerance > 0) || !Array.isArray(staticFreezeSpans) || staticFreezeSpans.some(row => !Number.isFinite(Number(row?.startSeconds)) || !(Number(row?.durationSeconds) > 0))) errors.push("static freeze exemption evidence is malformed");
+    else {
+      effectiveFreezeRuns = [];
+      for (const run of freezeRunSpans) {
+        const start = Number(run?.startSeconds), duration = Number(run?.durationSeconds);
+        if (!Number.isFinite(start) || !Number.isFinite(duration)) { errors.push("freeze run measurement is malformed"); continue; }
+        const covered = staticFreezeSpans.some(row => start >= Number(row.startSeconds) - tolerance && start + duration <= Number(row.startSeconds) + Number(row.durationSeconds) + tolerance);
+        if (covered && duration > freezeLimit + 0.001) exemptFreezeRuns.push({startSeconds: start, durationSeconds: duration}); else effectiveFreezeRuns.push(duration);
+      }
+    }
+  }
+  for (const duration of effectiveFreezeRuns) if (Number(duration) > freezeLimit + 0.001) errors.push(`freeze run is too long (${Number(duration).toFixed(3)}s)`);
   if (!audioMetrics || audioMetrics.clipping !== false || !Number.isFinite(Number(audioMetrics.truePeakDbtp))) errors.push("final-file clipping analysis is missing or detected clipping");
   const watchRows = finalWatchthrough?.review?.verdicts;
   if (!Array.isArray(watchRows) || !watchRows.length || watchRows.some(row => row.verdict !== "PASS" || row.narrationVisualMatch !== true || row.textOverflow !== false)) errors.push("composited-pixel text overflow review is missing or failed");
@@ -101,7 +115,8 @@ export function validateFinalMediaDiagnostics({profile, probe, blackRuns = [], f
     },
     cadence: {constantFrameRate: cadence?.ok === true && Number(vfrFraction) === 0, vfrFraction: Number(vfrFraction), frameCount: Number(profileResult.video?.nb_read_frames || 0), frameRate: Number(profile.video.frameRate), packetFrameCount: cadence?.frameCount ?? null, expectedFrameCount: cadence?.expectedFrameCount ?? null, droppedIntervals: cadence?.droppedIntervals || [], duplicateIntervals: cadence?.duplicateIntervals || []},
     blackRunsSeconds: blackRuns,
-    freezeRunsSeconds: freezeRuns,
+    freezeRunsSeconds: effectiveFreezeRuns,
+    exemptFreezeRuns,
     avDriftSeconds: profileResult.audio && profileResult.video ? Math.abs(Number(profileResult.audio.duration || 0) - Number(profileResult.video.duration || 0)) : null,
     audioMetrics,
     textOverflow: finalWatchthrough ? {status: watchRows?.every(row => row.textOverflow === false) ? "PASS" : "FAIL", source: "independent-review-of-sampled-composited-final-frames", sampleCount: watchRows?.length || 0, finalSha256: finalWatchthrough.pass?.finalSha256 || null, reviewSha256: finalWatchthrough.reviewSha256 || null} : null,

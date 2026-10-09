@@ -2,9 +2,13 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AUDIO_QA_TARGETS,measureRenderedAudio} from "./audio_qa.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
+import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 
 export const RENDER_ORACLE_LIMITS = Object.freeze({silenceNoiseDb: -60, maxSilenceRunSeconds: 2.5});
 export const RENDER_ORACLE_CODES = Object.freeze(["RENDER_ORACLE_BLACK", "RENDER_ORACLE_FREEZE", "RENDER_ORACLE_SILENCE", "RENDER_ORACLE_LOUDNESS", "RENDER_ORACLE_TRUE_PEAK", "RENDER_ORACLE_CLIPPING"]);
+export const STATIC_HOLD_CODE = "RENDER_ORACLE_FREEZE_STATIC";
+const NON_VISUAL_NODE_KINDS = new Set(["audio", "music", "sfx"]);
+const NOT_NEEDED = Object.freeze({status: "not-needed", reason: null, registrySha256: null});
 
 export function parseDetectorRuns(stderr, kind, durationSeconds = null){
   if(!["black","freeze","silence"].includes(kind))throw new TypeError(`unsupported detector kind: ${kind}`);
@@ -12,6 +16,62 @@ export function parseDetectorRuns(stderr, kind, durationSeconds = null){
   for(const match of String(stderr||"").matchAll(pattern)){if(match[1]==="start")open=Number(match[2]);else{values.push(Number(match[2]));open=null;}}
   if(open!==null&&Number.isFinite(Number(durationSeconds)))values.push(Number(Math.max(0,Number(durationSeconds)-open).toFixed(3)));
   return values.filter(Number.isFinite);
+}
+
+export function parseDetectorRunSpans(stderr, kind, durationSeconds = null){
+  if(!["black","freeze","silence"].includes(kind))throw new TypeError(`unsupported detector kind: ${kind}`);
+  const spans=[];let open=null;const pattern=new RegExp(`${kind}_(start|duration):\\s*(-?[0-9]+(?:\\.[0-9]+)?)`,"g");
+  for(const match of String(stderr||"").matchAll(pattern)){if(match[1]==="start")open=Number(match[2]);else{spans.push({startSeconds:open,durationSeconds:Number(match[2])});open=null;}}
+  if(open!==null&&Number.isFinite(Number(durationSeconds)))spans.push({startSeconds:open,durationSeconds:Number(Math.max(0,Number(durationSeconds)-open).toFixed(3))});
+  return spans.filter(row=>Number.isFinite(row.startSeconds)&&Number.isFinite(row.durationSeconds));
+}
+
+export function staticHoldDeclarations(registry){
+  if(!registry||!Array.isArray(registry.treatments))throw Object.assign(new TypeError("static hold declarations require a treatment registry"),{code:"SCHEMA_MISMATCH"});
+  const declared=new Map();
+  for(const treatment of registry.treatments){
+    if(treatment?.staticHold===undefined)continue;
+    const value=treatment.staticHold;
+    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).join(",")!=="reason"||typeof value.reason!=="string"||value.reason.trim().length<12)
+      throw Object.assign(new TypeError(`treatment ${treatment?.id} staticHold must be exactly {reason} with a stated reason of at least 12 characters`),{code:"SCHEMA_MISMATCH"});
+    declared.set(treatment.id,value.reason.trim());
+  }
+  return declared;
+}
+
+export function resolveStaticSpanEvidence({root,runConfig,renderGraph,chapterInputs,chapterDurationsMs=null,frameRate,loadRegistry=loadTreatmentRegistry}={}){
+  const fps=Number(frameRate);if(!(fps>0))throw new TypeError("static span evidence requires the delivery frame rate");
+  if(!Array.isArray(renderGraph?.nodes)||!Array.isArray(chapterInputs)||!chapterInputs.length)throw new TypeError("static span evidence requires the render graph and ordered chapter inputs");
+  if(chapterDurationsMs!==null&&(!Array.isArray(chapterDurationsMs)||chapterDurationsMs.length!==chapterInputs.length||chapterDurationsMs.some(value=>!Number.isInteger(value)||value<=0)))throw new TypeError("static span evidence chapter durations do not match the chapter inputs");
+  const registry=loadRegistry(root),frozen=runConfig?.inputHashes?.["build/config/treatment_registry.json"];
+  if(typeof frozen!=="string")throw new Error("treatment registry hash is not frozen in the P00 run config");
+  if(frozen!==`sha256:${registry.sha256}`)throw new Error("treatment registry differs from the P00-frozen registry");
+  const declared=staticHoldDeclarations(registry),visibleNodes=[];let offsetMs=0;
+  chapterInputs.forEach((chapter,index)=>{
+    const presStart=chapter?.presentationStartMs,presEnd=chapter?.presentationEndMs;
+    if(!Number.isInteger(presStart)||!Number.isInteger(presEnd)||presEnd<=presStart)throw new TypeError(`chapter ${chapter?.chapterId} has no presentation interval`);
+    for(const node of renderGraph.nodes){
+      if(NON_VISUAL_NODE_KINDS.has(node?.kind))continue;
+      const start=Math.max(Number(node?.wordStartMs),presStart),end=Math.min(Number(node?.wordEndMs),presEnd);
+      if(!Number.isFinite(start)||!Number.isFinite(end))throw new TypeError(`render graph node ${node?.nodeId} has no word timing`);
+      if(!(end>start))continue;
+      if(typeof node.treatmentId!=="string"||!node.treatmentId)throw new TypeError(`render graph node ${node.nodeId} has no treatment id`);
+      visibleNodes.push({nodeId:node.nodeId,treatmentId:node.treatmentId,startSeconds:(offsetMs+start-presStart)/1000,endSeconds:(offsetMs+end-presStart)/1000,static:declared.has(node.treatmentId),reason:declared.get(node.treatmentId)??null});
+    }
+    offsetMs+=chapterDurationsMs===null?presEnd-presStart:chapterDurationsMs[index];
+  });
+  return {status:"resolved",registrySha256:registry.sha256,toleranceSeconds:2/fps,visibleNodes};
+}
+
+export function classifyStaticFreezeRun({run,evidence}={}){
+  const tol=Number(evidence?.toleranceSeconds),innerStart=Number(run?.startSeconds)+tol,innerEnd=Number(run?.startSeconds)+Number(run?.durationSeconds)-tol;
+  if(!(tol>0)||!Array.isArray(evidence?.visibleNodes)||!Number.isFinite(innerStart)||!Number.isFinite(innerEnd)||!(innerEnd>innerStart))return null;
+  const overlapping=evidence.visibleNodes.filter(node=>node.startSeconds<innerEnd&&node.endSeconds>innerStart);
+  if(!overlapping.length||overlapping.some(node=>node.static!==true))return null;
+  let cursor=innerStart;
+  for(const node of [...overlapping].sort((a,b)=>a.startSeconds-b.startSeconds)){if(node.startSeconds>cursor+0.001)return null;cursor=Math.max(cursor,node.endSeconds);}
+  if(cursor<innerEnd-0.001)return null;
+  return {code:STATIC_HOLD_CODE,startSeconds:run.startSeconds,durationSeconds:run.durationSeconds,nodeIds:overlapping.map(node=>node.nodeId),treatmentIds:[...new Set(overlapping.map(node=>node.treatmentId))],reasons:[...new Set(overlapping.map(node=>node.reason))]};
 }
 
 export function measureRenderOracle({file,profile,durationSeconds,ffmpegPath,spawn=spawnSync,measureAudio=measureRenderedAudio}={}){
@@ -23,24 +83,33 @@ export function measureRenderOracle({file,profile,durationSeconds,ffmpegPath,spa
   if(silence?.error||silence?.status!==0)throw Object.assign(new Error(`render oracle silence analysis failed for ${path.basename(file)}`),{code:"RENDER_FAILURE"});
   let audio;try{audio=measureAudio(file,{ffmpegPath});}catch(error){if(error?.code!=="audio-qa-measurement-missing")throw error;audio={integratedLufs:null,truePeakDbtp:null,clipping:false};}
   const finiteOrNull=value=>value!==null&&Number.isFinite(Number(value))?Number(value):null;
-  return {schemaVersion:"RenderOracleMeasurementV1",file:path.basename(file),durationSeconds:Number(durationSeconds),blackRunsSeconds:parseDetectorRuns(video.stderr,"black",durationSeconds),freezeRunsSeconds:parseDetectorRuns(video.stderr,"freeze",durationSeconds),silenceRunsSeconds:parseDetectorRuns(silence.stderr,"silence",durationSeconds),integratedLufs:finiteOrNull(audio.integratedLufs),truePeakDbtp:finiteOrNull(audio.truePeakDbtp),clipping:audio.clipping===true};
+  return {schemaVersion:"RenderOracleMeasurementV1",file:path.basename(file),durationSeconds:Number(durationSeconds),blackRunsSeconds:parseDetectorRuns(video.stderr,"black",durationSeconds),freezeRunsSeconds:parseDetectorRuns(video.stderr,"freeze",durationSeconds),freezeRunSpans:parseDetectorRunSpans(video.stderr,"freeze",durationSeconds),silenceRunsSeconds:parseDetectorRuns(silence.stderr,"silence",durationSeconds),integratedLufs:finiteOrNull(audio.integratedLufs),truePeakDbtp:finiteOrNull(audio.truePeakDbtp),clipping:audio.clipping===true};
 }
 
-export function evaluateRenderOracle({measurement,profile,scope}={}){
+export function evaluateRenderOracle({measurement,profile,scope,staticSpanResolver=null}={}){
   if(!["chapter","final"].includes(scope))throw new TypeError(`render oracle scope must be chapter or final: ${scope}`);
   if(measurement?.schemaVersion!=="RenderOracleMeasurementV1"||!profile?.quality||typeof profile.quality!=="object")throw new TypeError("render oracle evaluation requires a measurement and a delivery profile");
   const q=profile.quality,findings=[];
   for(const b of measurement.blackRunsSeconds||[])if(b>Number(q.maximumBlackRunSeconds)+0.001)findings.push({code:"RENDER_ORACLE_BLACK",message:`black run ${b.toFixed(3)} s exceeds ${q.maximumBlackRunSeconds} s`});
-  for(const f of measurement.freezeRunsSeconds||[])if(f>Number(q.maximumFreezeRunSeconds)+0.001)findings.push({code:"RENDER_ORACLE_FREEZE",message:`freeze run ${f.toFixed(3)} s exceeds ${q.maximumFreezeRunSeconds} s`});
+  const freezeRuns=measurement.freezeRunsSeconds||[],freezeLimit=Number(q.maximumFreezeRunSeconds)+0.001,longFreezes=freezeRuns.map((f,index)=>({f,index})).filter(row=>row.f>freezeLimit),exemptions=[];
+  let staticSpans=NOT_NEEDED,evidence=null;
+  if(longFreezes.length){
+    const spans=measurement.freezeRunSpans;
+    if(!Array.isArray(spans)||spans.length!==freezeRuns.length||spans.some((row,i)=>!Number.isFinite(row?.startSeconds)||Math.abs(Number(row?.durationSeconds)-Number(freezeRuns[i]))>0.001))staticSpans={status:"unavailable",reason:"freeze run start times are missing from the measurement",registrySha256:null};
+    else if(typeof staticSpanResolver!=="function")staticSpans={status:"unavailable",reason:"no static span resolver was supplied",registrySha256:null};
+    else{try{evidence=staticSpanResolver();if(evidence?.status!=="resolved"||!Array.isArray(evidence.visibleNodes)||!(evidence.toleranceSeconds>0))throw new Error("static span resolver returned malformed evidence");staticSpans={status:"resolved",reason:null,registrySha256:evidence.registrySha256??null};}
+      catch(error){evidence=null;staticSpans={status:"unavailable",reason:String(error?.message||error),registrySha256:null};}}
+  }
+  for(const {f,index} of longFreezes){const exempt=evidence?classifyStaticFreezeRun({run:measurement.freezeRunSpans[index],evidence}):null;if(exempt)exemptions.push(exempt);else findings.push({code:"RENDER_ORACLE_FREEZE",message:`freeze run ${f.toFixed(3)} s exceeds ${q.maximumFreezeRunSeconds} s`});}
   for(const s of measurement.silenceRunsSeconds||[])if(s>=RENDER_ORACLE_LIMITS.maxSilenceRunSeconds)findings.push({code:"RENDER_ORACLE_SILENCE",message:`near-silence run ${s.toFixed(3)} s below ${RENDER_ORACLE_LIMITS.silenceNoiseDb} dBFS reaches the ${RENDER_ORACLE_LIMITS.maxSilenceRunSeconds} s limit`});
   const i=measurement.integratedLufs;if(!Number.isFinite(i))findings.push({code:"RENDER_ORACLE_LOUDNESS",message:"integrated loudness is not measurable"});else if(Math.abs(i-AUDIO_QA_TARGETS.integratedLufs)>AUDIO_QA_TARGETS.toleranceLu)findings.push({code:"RENDER_ORACLE_LOUDNESS",message:`integrated loudness ${i} LUFS is outside ${AUDIO_QA_TARGETS.integratedLufs} +/-${AUDIO_QA_TARGETS.toleranceLu} LU`});
   const tp=measurement.truePeakDbtp;if(!Number.isFinite(tp))findings.push({code:"RENDER_ORACLE_TRUE_PEAK",message:"true peak is not measurable"});else if(tp>AUDIO_QA_TARGETS.truePeakDbtp+0.001)findings.push({code:"RENDER_ORACLE_TRUE_PEAK",message:`true peak ${tp} dBTP exceeds ${AUDIO_QA_TARGETS.truePeakDbtp} dBTP`});
   if(measurement.clipping===true)findings.push({code:"RENDER_ORACLE_CLIPPING",message:"audio clips at 0 dBFS"});
-  return {schemaVersion:"RenderOracleReportV1",scope,ok:findings.length===0,skipped:null,findings,metrics:measurement};
+  return {schemaVersion:"RenderOracleReportV1",scope,ok:findings.length===0,skipped:null,findings,exemptions,staticSpans,metrics:measurement};
 }
 
-export function runChapterRenderOracle({file,renderResult=null,durationSeconds,profile,ffmpegPath=null,spawn=spawnSync,measureAudio=measureRenderedAudio}={}){
-  if(renderResult&&renderResult.real===false&&renderResult.gpu!==true)return {schemaVersion:"RenderOracleReportV1",scope:"chapter",ok:true,skipped:"stub-render",findings:[],metrics:null};
+export function runChapterRenderOracle({file,renderResult=null,durationSeconds,profile,ffmpegPath=null,spawn=spawnSync,measureAudio=measureRenderedAudio,staticSpanResolver=null}={}){
+  if(renderResult&&renderResult.real===false&&renderResult.gpu!==true)return {schemaVersion:"RenderOracleReportV1",scope:"chapter",ok:true,skipped:"stub-render",findings:[],exemptions:[],staticSpans:NOT_NEEDED,metrics:null};
   const binary=ffmpegPath||resolveHyperframesBinaries().ffmpegPath;
-  return evaluateRenderOracle({measurement:measureRenderOracle({file,profile,durationSeconds,ffmpegPath:binary,spawn,measureAudio}),profile,scope:"chapter"});
+  return evaluateRenderOracle({measurement:measureRenderOracle({file,profile,durationSeconds,ffmpegPath:binary,spawn,measureAudio}),profile,scope:"chapter",staticSpanResolver});
 }

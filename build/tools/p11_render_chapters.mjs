@@ -20,7 +20,7 @@ import {mixPChapterAudio} from "./lib/p_chapter_audio.mjs";
 import {auditPChapterComposition,auditPChapterOutput} from "./lib/p_chapter_audit.mjs";
 import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {renderGraphNeedsDataValues,verifyDataValueBindings} from "./lib/p_data_values.mjs";
-import {runChapterRenderOracle} from "./lib/render_oracle.mjs";
+import {resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_oracle.mjs";
 
 const HASH = /^[a-f0-9]{64}$/;
 const safeEpisode = value => {
@@ -169,7 +169,7 @@ export async function produceP11(context){
     return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint};
   }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
   const oracles=[];
-  for(let i=0;i<children.length;i++)oracles.push(await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${children[i].chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile}));
+  for(let i=0;i<children.length;i++)oracles.push(await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${children[i].chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[children[i]],frameRate:context.deliveryProfile.profile.video.frameRate})}));
   const postAudits=[];
   for(let i=0;i<children.length;i++)postAudits.push(auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput:children[i],composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:children[i].presentationEndMs-children[i].presentationStartMs,spawn:context.services?.probeChild||spawnSync,oracle:oracles[i]}));
   const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:crypto.createHash("sha256").update(JSON.stringify(compositions.map(row=>({chapterId:row.chapterId,inputHash:row.inputHash,html:row.html.sha256,timeline:row.timeline.sha256})))).digest("hex"),chapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings)};

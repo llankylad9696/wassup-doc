@@ -11,6 +11,7 @@ import {analyzeFramePresentationTimes, build1440UploadMasterArgs, loadDeliveryPr
 import {FINAL_WATCHTHROUGH_PASS, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./lib/final_watchthrough.mjs";
 import {validateConcatAssetClosure, validateFinalMediaDiagnostics, validateUploadMaster} from "./lib/final_media_audit.mjs";
 import {fileURLToPath} from "node:url";
+import {parseDetectorRunSpans} from "./lib/render_oracle.mjs";
 
 const require = createRequire(import.meta.url);
 export function auditFinalMedia({root = process.cwd(), episode, env = process.env, log = null} = {}) {
@@ -56,8 +57,20 @@ const diagnostics = run(ffmpeg, [
 ], "final-file black/freeze/cadence analysis");
 const vfr = diagnostics.stderr.match(/VFR:\s*([0-9]+(?:\.[0-9]+)?)/);
 const blackRuns = parseDetectedRuns(diagnostics.stderr, "black"), freezeRuns = parseDetectedRuns(diagnostics.stderr, "freeze");
+let freezeRunSpans = null, staticFreezeSpans = [];
+if (basePass.renderOracle !== undefined) {
+  const ref = basePass.renderOracle;
+  if (!ref || typeof ref.path !== "string" || !/^[a-f0-9]{64}$/.test(String(ref.sha256 || ""))) throw new Error("final render oracle reference is malformed");
+  const oracleFile = safeProjectFile(root, ref.path, "final render oracle report");
+  if (sha256File(oracleFile) !== ref.sha256) throw new Error("final render oracle report changed after P12 assembly");
+  const oracle = readJson(oracleFile);
+  if (oracle.schemaVersion !== "RenderOracleReportV1" || oracle.scope !== "final" || oracle.ok !== true || oracle.subjectSha256 !== finalSha256 || !Array.isArray(oracle.exemptions)) throw new Error("final render oracle report is stale or not bound to the current assembled master");
+  staticFreezeSpans = oracle.exemptions.map(row => ({startSeconds: Number(row?.startSeconds), durationSeconds: Number(row?.durationSeconds)}));
+  if (staticFreezeSpans.some(row => !Number.isFinite(row.startSeconds) || !(row.durationSeconds > 0))) throw new Error("final render oracle static exemptions are malformed");
+  if (staticFreezeSpans.length) freezeRunSpans = parseDetectorRunSpans(diagnostics.stderr, "freeze", Number(finalProbe.format?.duration || 0));
+}
 const audioMetrics = validateAudioMetrics(measureRenderedAudio(finalFile, {ffmpegPath: ffmpeg}));
-const finalQa = validateFinalMediaDiagnostics({profile, probe: finalProbe, blackRuns, freezeRuns, vfrFraction: vfr ? Number(vfr[1]) : null, cadence, audioMetrics, finalWatchthrough: watchthrough});
+const finalQa = validateFinalMediaDiagnostics({profile, probe: finalProbe, blackRuns, freezeRuns, freezeRunSpans, staticFreezeSpans, vfrFraction: vfr ? Number(vfr[1]) : null, cadence, audioMetrics, finalWatchthrough: watchthrough});
 if (!finalQa.ok) throw new Error(`final-file QA failed closed: ${finalQa.errors.join("; ")}`);
 if (Math.abs(finalQa.probe.format?.duration ? Number(finalQa.probe.format.duration) - Number(basePass.durationSeconds) : 0) > 0.75) throw new Error("profile-conformant final duration differs from the S25 locked render duration");
 

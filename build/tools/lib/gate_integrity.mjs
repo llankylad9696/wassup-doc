@@ -943,6 +943,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/p13_finalize.mjs",
   "build/tools/lib/p_delivery_adapters.mjs",
   "build/tools/test_p11_render_route.mjs",
+  "build/tools/test_render_oracle_static.mjs",
   "build/tools/test_p12_p13_pipeline.mjs",
   "build/tools/qualify_gemini_live.mjs",
   "build/tools/qualify_gemini_flash_temporal.mjs",
