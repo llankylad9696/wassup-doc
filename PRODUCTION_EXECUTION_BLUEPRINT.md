@@ -29,6 +29,8 @@ P00 freezes the approved profile, policies, route eligibility, and retained epis
 
 Engine adoption mid-episode keeps the run (W454B1, DECISIONS "Reuse everywhere"): when only the engine commit differs from the P00 freeze, the supervisor rebinds the run and reopens only stages whose recorded engine inputs changed (earlier stages stay valid); any other freeze difference or an unrecorded/uncertain input re-freezes as before. Reopened state is archived under the run, never deleted.
 
+Stage dependencies are content-bound on active resume (W454B2): a receipt records the predecessor's receiptHash plus a contentIdentity over its output roles and hashes. If a valid predecessor is re-run and produces identical outputs, the next stage stays reusable; changed outputs, or an invalid predecessor, make it stale. Receipts without contentIdentity fall back to exact receiptHash comparison, and closed-run P13 recovery still requires the exact P12 receiptHash. B2 does not restore archived stages across an engine adoption.
+
 Fetched and generated episode bytes are transient run assets. The durable media library contains metadata, hashes, rights evidence, and re-fetch recipes only. P13 retains the delivered final MP4 and small JSON evidence, purges declared candidates/previews/strips/selected media/audio stems/chapter renders/transient upload masters, and records actual purge evidence. It does not publish or upload to a platform.
 
 ## Operator route
