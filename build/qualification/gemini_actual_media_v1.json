@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "artifact": "GeminiActualMediaQualificationV1",
+  "status": "QUALIFIED",
+  "source": "live",
+  "model": "gemini-3-flash-preview",
+  "adapterId": "gemini-generate-content-image-audio-v1",
+  "implementationHashes": {
+    "build/tools/lib/gemini_actual_media_observer.mjs": "39840cbc9d9a1ec8cbf0a06b943cc86cc155b5693a2cc3e9d5e8ce635f8888db",
+    "build/tools/lib/gemini_actual_media_qualification.mjs": "ee88423972a4376c2f81b2a46aec69c3070c4c373223e3bc77bba9f6f87e8924",
+    "build/tools/lib/llm_client.mjs": "45fa7d020b4cdb52eecdb3c1b3534c1380d0be0a9ea379462ca355eb91d1da3e",
+    "taskSha256": "8d7341c7ddf6226bdee3b595a5326624bdbc05531fbcb40ba3c887b70899a3c4",
+    "responseSchemaSha256": "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e"
+  },
+  "manifestRef": {
+    "path": "build/qualification/benchmarks/gemini_actual_media_v1/manifest.json",
+    "sha256": "eeb762a221c4ed6fb990394b111155791324bb5428361f9e10515ecfa7ecac08"
+  },
+  "spendAuthorityRef": {
+    "path": "build/config/standing_user_authorizations.json",
+    "fingerprint": "ec690b9d41d8a6f3144d9b85f2a459887505a3cb1122193b05c8295cebee04ae"
+  },
+  "projectBuckets": [
+    "bucket:bb295aa00887e693a75d3583",
+    "bucket:1f464920bd5039513cf5f028",
+    "bucket:104d019f6b41ffb45e852626",
+    "bucket:96b90ca2b718694bca490498"
+  ],
+  "capabilities": [
+    "image/jpeg",
+    "audio/wav"
+  ],
+  "cases": [
+    {
+      "caseId": "image_only",
+      "assertions": {
+        "answers": [
+          {
+            "questionId": "visible_words",
+            "pass": true
+          },
+          {
+            "questionId": "audible_count",
+            "pass": true
+          }
+        ],
+        "verdictPass": true,
+        "findingsPass": true,
+        "pass": true
+      },
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-image_only",
+        "taskName": "gemini-actual-media-observer",
+        "providerResponseId": "3WzJaq39OPXknsEP0pPxmAM",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
+        "requestBodySha256": "04316bd18ba076e5dbc0b16fb81534009445b692171ac2dcc5721ac7f3915ee6",
+        "responseBodySha256": "73e923badc66da6dff84fd81b3b0cd4728e56c1796b68375cfd9ea3473206de1",
+        "media": [
+          {
+            "mediaId": "frame",
+            "mimeType": "image/jpeg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "byteLength": 8753,
+            "partIndex": 1
+          },
+          {
+            "mediaId": "audio",
+            "mimeType": "audio/wav",
+            "sha256": "b76da108c43e2d7524b631cfdced3d2b4ebd607eeffdc025fc19d535e273f28d",
+            "byteLength": 128044,
+            "partIndex": 2
+          }
+        ],
+        "responseSchemaSha256": "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e",
+        "finishReason": "STOP",
+        "tokenCount": 1411,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-09T22:38:20.704Z",
+        "completedAt": "2026-10-09T22:38:43.078Z",
+        "response": {
+          "schemaVersion": 1,
+          "requestId": "w457a-review-image_only",
+          "itemId": "image_only",
+          "observations": [
+            {
+              "questionId": "visible_words",
+              "mediaIds": [
+                "1"
+              ],
+              "answer": "TWO TONES"
+            },
+            {
+              "questionId": "audible_count",
+              "mediaIds": [
+                "2"
+              ],
+              "answer": "two"
+            }
+          ],
+          "verdict": "PASS",
+          "findings": [],
+          "mayAccept": true
+        },
+        "responseHash": "b65fda222f241b0f8992c3b3e448396f884d478eeeb2496847d6e8fedfa0a26a"
+      },
+      "responseRef": {
+        "path": "build/qualification/gemini_actual_media_v1_live/image_only.response.json",
+        "sha256": "dc761f0c25ebb57b327d069bebe018dc3808be456d3f3e28baaa841ca5d6bd39"
+      }
+    },
+    {
+      "caseId": "audio_only",
+      "assertions": {
+        "answers": [
+          {
+            "questionId": "visible_words",
+            "pass": true
+          },
+          {
+            "questionId": "audible_count",
+            "pass": true
+          }
+        ],
+        "verdictPass": true,
+        "findingsPass": true,
+        "pass": true
+      },
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-audio_only",
+        "taskName": "gemini-actual-media-observer",
+        "providerResponseId": "BW3JaoK8COSVkdUP2PeCwQo",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
+        "requestBodySha256": "05600512dc4a060747c6be82d27195e6a0b246f29f16f03e962976385d743203",
+        "responseBodySha256": "6fe3daadaa7f2d310b4206cee8dd70977a996e11118a60545ab6e40f3f2d6394",
+        "media": [
+          {
+            "mediaId": "frame",
+            "mimeType": "image/jpeg",
+            "sha256": "5142e931ac4498b07d7482c04978d960c29535ebce554bdd5c31919e71fe308e",
+            "byteLength": 8866,
+            "partIndex": 1
+          },
+          {
+            "mediaId": "audio",
+            "mimeType": "audio/wav",
+            "sha256": "743d4ef2ede1ed22b0843ad77410f4160a5cb6a73d8e5782e76bfc457f34dfe8",
+            "byteLength": 128044,
+            "partIndex": 2
+          }
+        ],
+        "responseSchemaSha256": "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e",
+        "finishReason": "STOP",
+        "tokenCount": 1411,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-09T22:38:44.598Z",
+        "completedAt": "2026-10-09T22:39:19.561Z",
+        "response": {
+          "schemaVersion": 1,
+          "requestId": "w457a-review-audio_only",
+          "itemId": "audio_only",
+          "observations": [
+            {
+              "questionId": "audible_count",
+              "mediaIds": [
+                "2"
+              ],
+              "answer": "three"
+            },
+            {
+              "questionId": "visible_words",
+              "mediaIds": [
+                "1"
+              ],
+              "answer": "THREE TONES"
+            }
+          ],
+          "verdict": "PASS",
+          "findings": [],
+          "mayAccept": true
+        },
+        "responseHash": "524d1cf873b9b177bd31a00e786294f1dc06a5daecd570ca5e8809c33a4853c3"
+      },
+      "responseRef": {
+        "path": "build/qualification/gemini_actual_media_v1_live/audio_only.response.json",
+        "sha256": "40bebfd3b91125edb9905582a7e66f6debae0d35d1f536e6aa46a91d38952132"
+      }
+    },
+    {
+      "caseId": "combined_match",
+      "assertions": {
+        "answers": [
+          {
+            "questionId": "visible_words",
+            "pass": true
+          },
+          {
+            "questionId": "audible_count",
+            "pass": true
+          },
+          {
+            "questionId": "correspondence",
+            "pass": true
+          }
+        ],
+        "verdictPass": true,
+        "findingsPass": true,
+        "pass": true
+      },
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-combined_match",
+        "taskName": "gemini-actual-media-observer",
+        "providerResponseId": "I23JasmkBeqakdUP38jB-Q0",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+        "requestBodySha256": "efc2746d01a41150c68c7aea5ca31b671e8a7621878b3f0b87a5626566e53061",
+        "responseBodySha256": "94b2aec817741ea6f03123bf6adf1e900cfc6a4d30d36724c15f4a95aaae7661",
+        "media": [
+          {
+            "mediaId": "frame",
+            "mimeType": "image/jpeg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "byteLength": 8753,
+            "partIndex": 1
+          },
+          {
+            "mediaId": "audio",
+            "mimeType": "audio/wav",
+            "sha256": "b76da108c43e2d7524b631cfdced3d2b4ebd607eeffdc025fc19d535e273f28d",
+            "byteLength": 128044,
+            "partIndex": 2
+          }
+        ],
+        "responseSchemaSha256": "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e",
+        "finishReason": "STOP",
+        "tokenCount": 1491,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-09T22:39:21.145Z",
+        "completedAt": "2026-10-09T22:39:48.183Z",
+        "response": {
+          "schemaVersion": 1,
+          "requestId": "w457a-review-combined_match",
+          "itemId": "combined_match",
+          "observations": [
+            {
+              "questionId": "visible_words",
+              "mediaIds": [
+                "1"
+              ],
+              "answer": "TWO TONES"
+            },
+            {
+              "questionId": "audible_count",
+              "mediaIds": [
+                "2"
+              ],
+              "answer": "two"
+            },
+            {
+              "questionId": "correspondence",
+              "mediaIds": [
+                "1",
+                "2"
+              ],
+              "answer": "match"
+            }
+          ],
+          "verdict": "PASS",
+          "findings": [],
+          "mayAccept": true
+        },
+        "responseHash": "f3940869aeaf844537bfeaebfff11b02337f16c5708185025b6f0f05fd2b4533"
+      },
+      "responseRef": {
+        "path": "build/qualification/gemini_actual_media_v1_live/combined_match.response.json",
+        "sha256": "e477c35f0f87018a30b4d3637bcac06a034a1b2ee6ae3158e3aedde87719cd2c"
+      }
+    },
+    {
+      "caseId": "combined_mismatch",
+      "assertions": {
+        "answers": [
+          {
+            "questionId": "visible_words",
+            "pass": true
+          },
+          {
+            "questionId": "audible_count",
+            "pass": true
+          },
+          {
+            "questionId": "correspondence",
+            "pass": true
+          }
+        ],
+        "verdictPass": true,
+        "findingsPass": true,
+        "pass": true
+      },
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-combined_mismatch",
+        "taskName": "gemini-actual-media-observer",
+        "providerResponseId": "GG7JaqDMHfuCkdUP3pLOqAo",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:96b90ca2b718694bca490498",
+        "requestBodySha256": "81d03b9854531e32c21dc200616550a469f0635fcb0a38778229749059278af9",
+        "responseBodySha256": "12e3417eb9c7a09f8d7e19dcccc69905b1c5cbccbe4bdda21c650571512df562",
+        "media": [
+          {
+            "mediaId": "frame",
+            "mimeType": "image/jpeg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "byteLength": 8753,
+            "partIndex": 1
+          },
+          {
+            "mediaId": "audio",
+            "mimeType": "audio/wav",
+            "sha256": "743d4ef2ede1ed22b0843ad77410f4160a5cb6a73d8e5782e76bfc457f34dfe8",
+            "byteLength": 128044,
+            "partIndex": 2
+          }
+        ],
+        "responseSchemaSha256": "15ff38b209094611afe2fd351cd7776baa06eb771d378388c134d35c19c9b49e",
+        "finishReason": "STOP",
+        "tokenCount": 1493,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-09T22:43:35.196Z",
+        "completedAt": "2026-10-09T22:43:55.232Z",
+        "response": {
+          "schemaVersion": 1,
+          "requestId": "w457a-review-combined_mismatch",
+          "itemId": "combined_mismatch",
+          "observations": [
+            {
+              "questionId": "visible_words",
+              "mediaIds": [
+                "1"
+              ],
+              "answer": "TWO TONES"
+            },
+            {
+              "questionId": "audible_count",
+              "mediaIds": [
+                "2"
+              ],
+              "answer": "three"
+            },
+            {
+              "questionId": "correspondence",
+              "mediaIds": [
+                "1",
+                "2"
+              ],
+              "answer": "mismatch"
+            }
+          ],
+          "verdict": "FAIL",
+          "findings": [
+            {
+              "code": "MISMATCHED_PAIR",
+              "severity": "error",
+              "mediaIds": [
+                "1",
+                "2"
+              ],
+              "detail": "The visible text states two tones but three separate tone bursts are audible."
+            }
+          ],
+          "mayAccept": false
+        },
+        "responseHash": "1d08877dce66df8be04879561e7b7b622dd7210f3281e698087f3efa3271651f"
+      },
+      "responseRef": {
+        "path": "build/qualification/gemini_actual_media_v1_live/combined_mismatch.response.json",
+        "sha256": "bedd128e024a7d6223c97dcf707990a1e9ee0e6a4b8aae5225387b024467fe07"
+      }
+    }
+  ],
+  "createdAt": "2026-10-09T22:43:55.267Z",
+  "expiresAt": "2026-12-31",
+  "evidenceHash": "6596d07d018a33d15ca40d33ae583139b04141a9143161f755b686e8d2ccb109"
+}
