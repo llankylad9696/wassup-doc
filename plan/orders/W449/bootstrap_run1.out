@@ -1,0 +1,19 @@
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 10:55:42] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 10:55:54] publish W103 media-flow gate
+[ship 10:56:23] export generation-0 genesis qualification projection (zero qualified providers)
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 10:56:28] preship check
+preship: 1 untracked engine path(s) must be archived, removed when disposable, or explicitly added to .gitignore:
+  build/audit/provider_qualification_release.json
+preship: declared gitignored runtime locations: .codex/control-packet.runtime.json, .tmp/**, archive/untracked-leftovers-*/**, build/runtime/**, build/stage_journal.json, build/STAGE_STATUS.md, build/episode_cursor.json, build/production_mode.json, production/jobs/**, production/reservations/**, production/completed/**
+[ship 10:56:28] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+rc=7

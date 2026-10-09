@@ -1,0 +1,41 @@
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 11:00:37] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 11:00:44] publish W103 media-flow gate
+[ship 11:01:13] export generation-0 genesis qualification projection (zero qualified providers)
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 11:01:17] preship check
+      at Test.run (node:internal/test_runner/test:1306:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:897:18)
+      at Test.postRun (node:internal/test_runner/test:1447:19)
+      at Test.run (node:internal/test_runner/test:1372:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:897:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'build/tools/pool_shadow_compare.mjs', 'build/tools/board/board_state.mjs', 'build/tools/board/board_server.mjs', 'build/tools/test_board.mjs' ],
+    expected: [ 'build/tools/pool_shadow_compare.mjs' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+FAIL engine/tests/pool_shadow_telemetry.test.mjs outputBytes=2032
+PASS engine/tests/publish_media_flow_gate.test.mjs outputBytes=1000
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1565
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1508
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1008
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1631
+PASS plan/tools/test_stale_state.mjs outputBytes=119
+AFFECTED_TESTS_SUMMARY passed=73 failed=4
+test:affected: one or more affected tests failed
+[ship 11:09:42] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+rc=7
