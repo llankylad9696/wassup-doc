@@ -195,10 +195,11 @@ function channelSearchCachePolicy(providerId) {
 
 // This is the single binding point between search-cache identity and S12's provider reuse identity:
 // the exact executable provider fingerprint (plus provider policy) is part of every cache key.
-function channelSearchIdentity(providerId, descriptor, options) {
+function channelSearchIdentity(providerId, descriptor, options, contract) {
   const adapterFingerprint = crypto.createHash("sha256").update(`${providerAdapterFingerprint(providerId)}\0${providerConfigFingerprint(providerId)}`).digest("hex");
   return channelSearchCacheIdentity({providerId, adapterFingerprint, normalizedQuery: descriptor.normalizedQuery, mediaType: options.mediaType || "", filters: {
     queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
+    contractSha256: crypto.createHash("sha256").update(JSON.stringify(canonicalize(contract ?? null))).digest("hex"),
     ...options,
   }});
 }
@@ -1673,7 +1674,7 @@ async function searchProviderInternal(providerId, query, options, {qualification
   // are fixture seams and must never read or write a live-provider cache entry.
   const channelPolicy = !qualificationProbe && providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
   const channelRoot = fs.existsSync(path.join(process.cwd(), "build", "channel_project.json"));
-  const cacheIdentity = channelPolicy && channelRoot ? channelSearchIdentity(providerId, descriptor, normalizedOptions) : null;
+  const cacheIdentity = channelPolicy && channelRoot ? channelSearchIdentity(providerId, descriptor, normalizedOptions, contract) : null;
   const channelCached = cacheIdentity ? readChannelSearchCache({root: process.cwd(), identity: cacheIdentity, ...channelPolicy}) : {hit: false, result: null};
   const cacheFile = !qualificationProbe && !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
   const cached = channelCached.hit ? channelCached.result : cacheFile ? readProviderCache(cacheFile) : null;

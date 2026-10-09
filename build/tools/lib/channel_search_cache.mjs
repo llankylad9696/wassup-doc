@@ -1,12 +1,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {VALIDATE_ONCE_CEILING_MS} from "./validate_once_policy.mjs";
 
 const CACHE_RELATIVE = path.join("build", "runtime", "provider-search-cache");
 const MAX_ENTRY_BYTES = 1_000_000;
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 const MAX_EVICTION_SCANS = 2_000;
-const DEFAULT_TTLS = Object.freeze({archive: 30 * 24 * 60 * 60 * 1000, stock: 6 * 60 * 60 * 1000, default: 24 * 60 * 60 * 1000});
+// W454B5: identity-bound reuse up to the validate-once ceiling (DECISIONS "Revalidation"); archives keep 30 days.
+const DEFAULT_TTLS = Object.freeze({archive: 30 * 24 * 60 * 60 * 1000, stock: VALIDATE_ONCE_CEILING_MS, default: VALIDATE_ONCE_CEILING_MS});
 const OMIT_KEYS = new Set(["requestJson", "env", "telemetry", "signal", "abortSignal", "requestDeadlineMs", "cache", "cacheRoot"]);
 
 function canonical(value) {
@@ -118,6 +120,7 @@ export function readChannelSearchCache({root = process.cwd(), identity, provider
 
 export function writeChannelSearchCache({root = process.cwd(), identity, result, providerClass = "default", ttlByClass, now = Date.now(), maxBytes = MAX_TOTAL_BYTES} = {}) {
   const file = channelSearchCacheFile({root, identity});
+  if (!cacheableSearchResult(result)) return {stored: false, reason: "not-cacheable-result"};
   if (!file || !safeJson(result)) return {stored: false, reason: "not-channel-or-non-metadata"};
   const ttlMs = providerTtl(providerClass, ttlByClass);
   if (ttlMs === 0) return {stored: false, reason: "disabled"};
@@ -135,6 +138,10 @@ export function writeChannelSearchCache({root = process.cwd(), identity, result,
     try { fs.unlinkSync(temporary); } catch { /* rename consumed the temp file */ }
   }
   return {stored: true, eviction: evictToBudget(dir, {maxBytes})};
+}
+
+export function cacheableSearchResult(result) {
+  return Boolean(result) && typeof result === "object" && !Array.isArray(result) && !("error" in result) && result.ok !== false && result.partial !== true && result.truncated !== true && result.rateLimited !== true;
 }
 
 export function channelSearchCacheIdentity({providerId, adapterFingerprint, normalizedQuery, filters = {}, mediaType = ""} = {}) {

@@ -22,7 +22,8 @@ const ANCHOR_PREFIX=Buffer.from("wassup-doc:provider-qualification-anchor:v1\n")
 const LEDGER_RELATIVE=target=>`research/channel/provider-qualification/${target.episodeId}/lineage.jsonl`;
 const ANCHOR_REF=target=>`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`;
 const exactKeys=(value,keys)=>!!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).sort().join("\0")===[...keys].sort().join("\0");
-export const VALIDATE_ONCE_CEILING_MS=604800000;
+import {VALIDATE_ONCE_CEILING_MS} from "./validate_once_policy.mjs";
+export {VALIDATE_ONCE_CEILING_MS};
 export const QUALIFICATION_LEGACY_MAX_AGE_MS=14400000;
 export const RECEIPT_IDENTITY_SUFFIX=".live.identity.json";
 const LINEAGE_BASE="research/channel/provider-qualification";
