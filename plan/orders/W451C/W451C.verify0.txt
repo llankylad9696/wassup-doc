@@ -1,0 +1,37 @@
+[DISPATCH] exit=0 report-final=W451C-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --check build/tools/lib/narration_reread.mjs :: 
+[0] node --check build/tools/lib/narration_profile.mjs :: 
+[0] node --check build/tools/lib/episode_intake.mjs :: 
+[0] node --check build/tools/lib/p_input_revision.mjs :: 
+[0] node --check build/tools/autopilot.mjs :: 
+[0] node --check build/tools/lib/autopilot_supervisor.mjs :: 
+[0] node --check build/tools/lib/p_retained_adapters.mjs :: 
+[0] node --check build/tools/lib/render_oracle.mjs :: 
+[0] node --check build/tools/lib/gate_integrity.mjs :: 
+[0] node -e "const a=require('./build/config/narration_reread_authority.json');if(require('crypto').createHash('sha256').update(a.userStatement,'utf8').digest('hex')!==a.userStatementSha256)process.exit(1)" :: 
+[0] node --test build/tools/test_narration_reread.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 8968.0462 
+[0] node build/tools/test_narration_reread.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2371.635 
+[0] node --test build/tools/test_p_input_revision.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 798.7174 
+[0] node build/tools/test_p_input_revision.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 269.2309 
+[0] node --test build/tools/test_render_oracle_static.mjs :: ℹ pass 9 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 696.4458 
+[0] node --test build/tools/test_p02_narration_qa.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 585.4958 
+[0] node --test build/tools/test_narration_alignment.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 334.8931 
+[0] node --test build/tools/test_p02_p03_roundtrip.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 679.3192 
+[0] node --test build/tools/test_job_revision.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 20172.9582 
+[0] node build/tools/test_episode_intake.mjs :: SYMLINK ESCAPE TEST SKIPPED: Windows symlink privilege unavailable EPISODE INTAKE TEST PASS 
+[0] node build/tools/test_p_retained_boundary.mjs :: P retained boundary contract tests passed 
+[0] node build/tools/test_p01_chapter_projection.mjs :: test_p01_chapter_projection: PASS 
+[0] node build/tools/test_spoken_text.mjs :: test_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary) 
+[0] node build/tools/test_treatment_registry.mjs :: test_treatment_registry: PASS (62 treatments; generic=14, space=15, landmark=14; three distinct looks) 
+[0] node build/tools/test_capability_registry.mjs :: test_capability_registry: passed 
+[0] node build/tools/test_p_supervisor.mjs :: PASS G12g eligibility expiration and unknown reset never broaden recovery PASS G12h persistent watcher delays PASS G10j typed package failures PASS G08d launch error identity PASS G11c quota interruption and transport classification test_p_supervisor: PASS (12 safety groups) 
+[0] node build/tools/test_w87_runtime_write_inventory.mjs :: test_w87_runtime_write_inventory: PASS (49 owner targets plus 40 stage evidence paths runtime-classified; approved inputs remain persistent) 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1532.4326 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (146 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (146 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1165 engine source files checked undefined-identifier scan: PASS 
