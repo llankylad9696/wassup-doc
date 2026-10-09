@@ -28,6 +28,14 @@ const commitFiles = (root, message = "fixture") => {
   git(root, ["add", "-A"]);
   git(root, ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", message]);
 };
+// W424 sweeps mutate only a registered engine or channel root: the fixture engine lives at <parent>/engine with its
+// sibling <parent>/channels/registry.json declaring it, exactly like the real layout.
+const registeredEngineFixture = prefix => {
+  const root = path.join(fixture(prefix), "engine");
+  fs.mkdirSync(root, {recursive: true});
+  write(path.dirname(root), "channels/registry.json", {schemaVersion: 1, engine: {root, branch: "codex/astra"}, channels: {}});
+  return root;
+};
 const addEnginePolicy = root => write(root, "build/config/engine_tree_policy.json", {
   schemaVersion: 1,
   channelOwnedPaths: [],
@@ -39,7 +47,7 @@ const writeIgnore = root => write(root, ".gitignore", [
 ].join("\n"));
 
 function testStaleClassesAndArchive() {
-  const root = fixture("workspace-hygiene-sweep-");
+  const root = registeredEngineFixture("workspace-hygiene-sweep-");
   initRepo(root);
   writeIgnore(root);
   addEnginePolicy(root);
@@ -93,7 +101,7 @@ function testStaleClassesAndArchive() {
 }
 
 function testCacheRefusesJunctions() {
-  const root = fixture("workspace-hygiene-reparse-");
+  const root = registeredEngineFixture("workspace-hygiene-reparse-");
   initRepo(root);
   writeIgnore(root);
   addEnginePolicy(root);
@@ -119,10 +127,9 @@ function testGitInventoryFailureFailsClosed() {
   writeIgnore(root);
   addEnginePolicy(root);
   const scratch = write(root, "debug.log", "do not move without a trusted tracked-path inventory");
-  const result = runStaleStateSweep({root, now: new Date("2026-09-28T12:00:00.000Z")});
-  assert.equal(result.ok, false, "a deep sweep reports incomplete Git inventory as a failure");
+  // W424: a root Git cannot resolve is refused before any inventory or mutation (fail closed by throwing).
+  assert.throws(() => runStaleStateSweep({root, now: new Date("2026-09-28T12:00:00.000Z")}), /requires the exact root of a Git repository\/worktree/, "a sweep refuses an unusable Git inventory");
   assert(fs.existsSync(scratch), "failed tracked-path enumeration cannot archive a possibly tracked file");
-  assert(result.actions.some(row => row.ruleId === "workspace-inventory" && row.action === "retained-error"));
 }
 
 function testPreshipListsOnlyVisibleUntrackedFiles() {
@@ -137,6 +144,11 @@ function testPreshipListsOnlyVisibleUntrackedFiles() {
   write(root, ".codex/control-packet.runtime.json", {runtime: true});
   write(root, "archive/untracked-leftovers-20260928/debug.log", "archived");
   assert.deepEqual(checkPreshipUntracked(root).paths, [], "declared ignored runtime files do not block preship");
+  write(root, "build/audit/provider_qualification_release.json", "{}");
+  assert.deepEqual(checkPreshipUntracked(root).paths, [], "the release candidate projection does not block preship");
+  write(root, "build/audit/other_candidate.json", "{}");
+  assert.deepEqual(checkPreshipUntracked(root).paths, ["build/audit/other_candidate.json"], "only the exact candidate path is exempt");
+  fs.rmSync(path.join(root, "build/audit/other_candidate.json"));
   write(root, "forgotten-prototype.bin", "leftover");
   const report = checkPreshipUntracked(root);
   assert.equal(report.ok, false);
@@ -149,7 +161,7 @@ function testPreshipListsOnlyVisibleUntrackedFiles() {
 
 function testPacketRuntimeSidecar() {
   runEngineOnly(process.cwd(), "test_workspace_hygiene.mjs packet sync and lane/release assertions", () => {
-  const root = fixture("workspace-hygiene-packet-");
+  const root = registeredEngineFixture("workspace-hygiene-packet-");
   initRepo(root);
   writeIgnore(root);
   const packet = {

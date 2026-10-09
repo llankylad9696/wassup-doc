@@ -16,6 +16,11 @@ export const DECLARED_IGNORED_RUNTIME_PATHS = Object.freeze([
   "production/completed/**",
 ]);
 
+// The release candidate projection is written by ship_release.sh before preship and is excluded from engine-tree identity;
+// engine_release.mjs (QUALIFICATION_CANDIDATE_PATH) already accepts it untracked. Only this exact path is exempt
+// (2026-10-09: the first W449 genesis release failed preship on it; every non-genesis ship would have too).
+export const RELEASE_CANDIDATE_PATHS = Object.freeze(["build/audit/provider_qualification_release.json"]);
+
 export function listPreshipUntracked(root = process.cwd()) {
   const base = path.resolve(root);
   const raw = execFileSync("git", ["-C", base, "ls-files", "--others", "--exclude-standard", "-z"], {
@@ -25,7 +30,7 @@ export function listPreshipUntracked(root = process.cwd()) {
 }
 
 export function checkPreshipUntracked(root = process.cwd()) {
-  const paths = listPreshipUntracked(root);
+  const paths = listPreshipUntracked(root).filter(relative => !RELEASE_CANDIDATE_PATHS.includes(relative));
   return {ok: paths.length === 0, paths, declaredIgnoredRuntimePaths: [...DECLARED_IGNORED_RUNTIME_PATHS]};
 }
 
