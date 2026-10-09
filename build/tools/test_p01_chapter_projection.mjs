@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {adaptS06ScriptPackage,projectRetainedScriptGraph} from "./lib/p_retained_adapters.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -35,6 +37,10 @@ assert(extracted.beatContext[1].entityIds.status==="NOT_APPLICABLE"&&extracted.b
 assert.equal(extracted.extractionReceipt.chapterReceipts[0].semanticRepairs.length,1);
 await adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"a".repeat(64)},retained:{scriptText:"The workers entered the site. They moved the stone.",beats,claims,sources,anchors,lunaClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}});
 assert.equal(calls,3,"content-keyed completed chapter checkpoints are reused");
+const carried=await adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"d".repeat(64)},retained:{scriptText:"The workers entered the site. They moved the stone.",beats,claims,sources,anchors,lunaClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}});
+assert.equal(calls,3,"a new run carries forward content-keyed completed chapter checkpoints from an earlier run (W451C)");
+assert.deepEqual(carried.beatContext.map(row=>row.beatId),["opening","result"]);
+fs.rmSync(path.join(root,"build","runtime","pipeline",String(episode),"runs"),{recursive:true,force:true});
 let failedCalls=0;const oversizedClient={getTaskSpec:()=>({maxTokens:900}),call:async(_task,request)=>{failedCalls++;const body=JSON.parse(request.userText),chapter=body.chapter||JSON.parse(body.request).chapter;return {text:JSON.stringify({chapterId:chapter.chapterId,beats:[{beatId:chapter.beatIds[0],claimIds:Array(25).fill("claim-a"),entityIds:[],dateIds:[],placeIds:[],actionIds:[],sourceRefIds:[],negativeContextIds:[]}]}),provider:"fixture-local",model:"gpt-6-luna",routeEvidence:{provider:"fixture-local",selectedModel:"gpt-6-luna",usage:{available:false}}};}};
 await assert.rejects(()=>adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"b".repeat(64)},retained:{scriptText:"The workers entered the site. They moved the stone.",beats,claims,sources,anchors,lunaClient:oversizedClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}}),error=>error.code==="SCHEMA_MISMATCH"&&error.semanticRepairs?.length===2);
 assert.equal(failedCalls,3,"an oversized chapter receives at most two semantic repairs before it blocks");

@@ -56,6 +56,11 @@ function atomicJson(file,value,validator) {
   } catch (error) { if(temp)try{fs.rmSync(temp,{force:true});}catch{} throw error; }
 }
 export function writeValidatedCurrentInputBinding(root,binding) { atomicJson(path.join(root,CURRENT_INPUT_BINDING),binding,validateCurrentInputBinding); }
+export function writeValidatedIntakeRecord(root, record) {
+  const episode = String(record?.episode || "").toUpperCase();
+  if (!/^EP\d{3,}$/.test(episode)) throw new Error("intake record is malformed or untrusted");
+  atomicJson(path.join(root, "build", "intake", `${episode}.json`), record, validateIntakeRecord);
+}
 export function readCurrentInputBinding(root) { const file=path.join(root,CURRENT_INPUT_BINDING); return fs.existsSync(file) ? validateCurrentInputBinding(readJson(file)) : null; }
 function ownerEvidence(root,jobId) {
   const matches=[];

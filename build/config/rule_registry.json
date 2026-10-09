@@ -41,6 +41,7 @@
       "tier": "HARDCODED"
     },
     { "file": "build/config/audio_source_classes.json", "tier": "HARDCODED" },
+    { "file": "build/config/narration_reread_authority.json", "tier": "HARDCODED" },
     { "file": "build/config/titanic_works_audio_policy.json", "tier": "HARDCODED" },
     {
       "file": "build/config/autonomous_recovery.json",
@@ -3309,6 +3310,7 @@
         {"kind":"test","file":"build/tools/test_render_oracle_static.mjs","symbol":"exempt only when every visible node is declared static and covers the run"}
       ],
       "status": "enforced"
-    }
+    },
+    {"id":"config-governance-narration-reread-authority","statement":"build/config/narration_reread_authority.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.","source":"build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_reread_authority.json: \"kind\": \"NarrationRereadAuthorityV1\",","enforcement":[{"kind":"gate","file":"build/tools/lib/gate_integrity.mjs","symbol":"GATE_FILES_HARDCODED"},{"kind":"validator","file":"build/tools/lib/narration_reread.mjs","symbol":"narration_reread_authority.json"},{"kind":"test","file":"build/tools/test_rule_registry.mjs","symbol":"assertConfigTierCoverage"}],"status":"enforced","configTier":"HARDCODED"}
   ]
 }

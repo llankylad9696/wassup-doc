@@ -5,6 +5,7 @@ import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 
 export const RENDER_ORACLE_LIMITS = Object.freeze({silenceNoiseDb: -60, maxSilenceRunSeconds: 2.5});
+export const STATIC_HOLD_LIMITS = Object.freeze({maxDeclaredHoldSeconds: 10});
 export const RENDER_ORACLE_CODES = Object.freeze(["RENDER_ORACLE_BLACK", "RENDER_ORACLE_FREEZE", "RENDER_ORACLE_SILENCE", "RENDER_ORACLE_LOUDNESS", "RENDER_ORACLE_TRUE_PEAK", "RENDER_ORACLE_CLIPPING"]);
 export const STATIC_HOLD_CODE = "RENDER_ORACLE_FREEZE_STATIC";
 const NON_VISUAL_NODE_KINDS = new Set(["audio", "music", "sfx"]);
@@ -32,9 +33,9 @@ export function staticHoldDeclarations(registry){
   for(const treatment of registry.treatments){
     if(treatment?.staticHold===undefined)continue;
     const value=treatment.staticHold;
-    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).join(",")!=="reason"||typeof value.reason!=="string"||value.reason.trim().length<12)
-      throw Object.assign(new TypeError(`treatment ${treatment?.id} staticHold must be exactly {reason} with a stated reason of at least 12 characters`),{code:"SCHEMA_MISMATCH"});
-    declared.set(treatment.id,value.reason.trim());
+    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).sort().join(",")!=="maxHoldSeconds,reason"||typeof value.reason!=="string"||value.reason.trim().length<12||!Number.isFinite(value.maxHoldSeconds)||value.maxHoldSeconds<=0||value.maxHoldSeconds>STATIC_HOLD_LIMITS.maxDeclaredHoldSeconds)
+      throw Object.assign(new TypeError(`treatment ${treatment?.id} staticHold must be exactly {reason, maxHoldSeconds} with a stated reason of at least 12 characters and 0 < maxHoldSeconds <= 10`),{code:"SCHEMA_MISMATCH"});
+    declared.set(treatment.id,{reason:value.reason.trim(),maxHoldSeconds:value.maxHoldSeconds});
   }
   return declared;
 }
@@ -56,7 +57,7 @@ export function resolveStaticSpanEvidence({root,runConfig,renderGraph,chapterInp
       if(!Number.isFinite(start)||!Number.isFinite(end))throw new TypeError(`render graph node ${node?.nodeId} has no word timing`);
       if(!(end>start))continue;
       if(typeof node.treatmentId!=="string"||!node.treatmentId)throw new TypeError(`render graph node ${node.nodeId} has no treatment id`);
-      visibleNodes.push({nodeId:node.nodeId,treatmentId:node.treatmentId,startSeconds:(offsetMs+start-presStart)/1000,endSeconds:(offsetMs+end-presStart)/1000,static:declared.has(node.treatmentId),reason:declared.get(node.treatmentId)??null});
+      visibleNodes.push({nodeId:node.nodeId,treatmentId:node.treatmentId,startSeconds:(offsetMs+start-presStart)/1000,endSeconds:(offsetMs+end-presStart)/1000,static:declared.has(node.treatmentId),reason:declared.get(node.treatmentId)?.reason??null,maxHoldSeconds:declared.get(node.treatmentId)?.maxHoldSeconds??null});
     }
     offsetMs+=chapterDurationsMs===null?presEnd-presStart:chapterDurationsMs[index];
   });
@@ -71,6 +72,11 @@ export function classifyStaticFreezeRun({run,evidence}={}){
   let cursor=innerStart;
   for(const node of [...overlapping].sort((a,b)=>a.startSeconds-b.startSeconds)){if(node.startSeconds>cursor+0.001)return null;cursor=Math.max(cursor,node.endSeconds);}
   if(cursor<innerEnd-0.001)return null;
+  const runStart=Number(run.startSeconds),runEnd=runStart+Number(run.durationSeconds);
+  for(const node of [...overlapping].sort((a,b)=>a.startSeconds-b.startSeconds)){
+    const held=Math.min(node.endSeconds,runEnd)-Math.max(node.startSeconds,runStart),cap=Number(node.maxHoldSeconds);
+    if(!(cap>0)||held>cap+tol)return {code:"RENDER_ORACLE_FREEZE",capExceeded:true,treatmentId:node.treatmentId,nodeId:node.nodeId,heldSeconds:Number(held.toFixed(3)),maxHoldSeconds:cap>0?cap:null};
+  }
   return {code:STATIC_HOLD_CODE,startSeconds:run.startSeconds,durationSeconds:run.durationSeconds,nodeIds:overlapping.map(node=>node.nodeId),treatmentIds:[...new Set(overlapping.map(node=>node.treatmentId))],reasons:[...new Set(overlapping.map(node=>node.reason))]};
 }
 
@@ -100,7 +106,7 @@ export function evaluateRenderOracle({measurement,profile,scope,staticSpanResolv
     else{try{evidence=staticSpanResolver();if(evidence?.status!=="resolved"||!Array.isArray(evidence.visibleNodes)||!(evidence.toleranceSeconds>0))throw new Error("static span resolver returned malformed evidence");staticSpans={status:"resolved",reason:null,registrySha256:evidence.registrySha256??null};}
       catch(error){evidence=null;staticSpans={status:"unavailable",reason:String(error?.message||error),registrySha256:null};}}
   }
-  for(const {f,index} of longFreezes){const exempt=evidence?classifyStaticFreezeRun({run:measurement.freezeRunSpans[index],evidence}):null;if(exempt)exemptions.push(exempt);else findings.push({code:"RENDER_ORACLE_FREEZE",message:`freeze run ${f.toFixed(3)} s exceeds ${q.maximumFreezeRunSeconds} s`});}
+  for(const {f,index} of longFreezes){const exempt=evidence?classifyStaticFreezeRun({run:measurement.freezeRunSpans[index],evidence}):null;if(exempt?.code===STATIC_HOLD_CODE)exemptions.push(exempt);else findings.push({code:"RENDER_ORACLE_FREEZE",message:exempt?.capExceeded?`freeze run ${f.toFixed(3)} s holds static treatment ${exempt.treatmentId} for ${exempt.heldSeconds.toFixed(3)} s, above its declared maximum ${exempt.maxHoldSeconds===null?"(undeclared)":`${exempt.maxHoldSeconds} s`}`:`freeze run ${f.toFixed(3)} s exceeds ${q.maximumFreezeRunSeconds} s`});}
   for(const s of measurement.silenceRunsSeconds||[])if(s>=RENDER_ORACLE_LIMITS.maxSilenceRunSeconds)findings.push({code:"RENDER_ORACLE_SILENCE",message:`near-silence run ${s.toFixed(3)} s below ${RENDER_ORACLE_LIMITS.silenceNoiseDb} dBFS reaches the ${RENDER_ORACLE_LIMITS.maxSilenceRunSeconds} s limit`});
   const i=measurement.integratedLufs;if(!Number.isFinite(i))findings.push({code:"RENDER_ORACLE_LOUDNESS",message:"integrated loudness is not measurable"});else if(Math.abs(i-AUDIO_QA_TARGETS.integratedLufs)>AUDIO_QA_TARGETS.toleranceLu)findings.push({code:"RENDER_ORACLE_LOUDNESS",message:`integrated loudness ${i} LUFS is outside ${AUDIO_QA_TARGETS.integratedLufs} +/-${AUDIO_QA_TARGETS.toleranceLu} LU`});
   const tp=measurement.truePeakDbtp;if(!Number.isFinite(tp))findings.push({code:"RENDER_ORACLE_TRUE_PEAK",message:"true peak is not measurable"});else if(tp>AUDIO_QA_TARGETS.truePeakDbtp+0.001)findings.push({code:"RENDER_ORACLE_TRUE_PEAK",message:`true peak ${tp} dBTP exceeds ${AUDIO_QA_TARGETS.truePeakDbtp} dBTP`});

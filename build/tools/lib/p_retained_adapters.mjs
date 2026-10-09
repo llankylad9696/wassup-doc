@@ -4,7 +4,7 @@ import path from "node:path";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {readCurrentInputBinding} from "./episode_intake.mjs";
 import {scriptAuthoringPaths} from "../validate_script_package.mjs";
-import {requireAi33NarrationProfile} from "./narration_profile.mjs";
+import {requireAi33NarrationProfile,normalizeLegacyAi33Selection} from "./narration_profile.mjs";
 import {createPRouteClients} from "./p_route_clients.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
@@ -24,7 +24,7 @@ export function adaptS01S08RetainedBoundary({context,inventory=[]}={}) {
   if(!fs.existsSync(audioPath)||hash(audioPath).slice(7)!==binding.audio.sha256)throw new Error("retained audio bytes differ from the current intake binding");
   if(!fs.existsSync(scriptPath)||hash(scriptPath).slice(7)!==binding.script.sha256)throw new Error("retained script bytes differ from the current intake binding");
   add("S05","audio",path.join(root,"assets","TH_Converted.mp3"),true,"audio-bytes"); add("S05","audio-metadata",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"AudioMetadataV1"); add("S05","transcript",path.join(root,"videos",episode,"build","transcript","audio.json"),true,"RetainedTranscript");
-  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile)){const voice=JSON.parse(fs.readFileSync(voiceFile,"utf8"));if(voice.selectionSource==null&&voice.selectedBy==="user"){voice.selectionSource="user";voice.selectionEvidence=voice.selectionEvidence??{selectedBy:voice.selectedBy,voiceId:voice.voiceId};}requireAi33NarrationProfile(voice);}
+  const voiceFile=path.join(root,"build","config","narration_profile.json");add("S05","narration-profile",voiceFile,true,"Ai33NarrationProfile");if(fs.existsSync(voiceFile))requireAi33NarrationProfile(normalizeLegacyAi33Selection(JSON.parse(fs.readFileSync(voiceFile,"utf8"))));
   let paths; try{paths=scriptAuthoringPaths({root,episode});}catch{paths={legacyInputs:[]};}
   for(const rel of paths.legacyInputs||[]) add("S06",`script-${path.basename(rel)}`,path.join(root,rel),true,"script-authoring");
   for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add("S06",`script-${name}`,path.join(root,"scripts",episode,name),true,"script-authoring");
@@ -116,6 +116,20 @@ export function projectRetainedAnchors(beats=[]) {
   }
   return {entities:[...rows.entities.values()],dates:[...rows.dates.values()],places:[...rows.places.values()],actions:[...rows.actions.values()],byBeat};
 }
+export function findCarriedP01Checkpoint({root, episode, runId, fileName, chapterKey, chapterId, valueHashOf, validResponse} = {}) {
+  const runs = path.join(root, "build", "runtime", "pipeline", String(episode), "runs");
+  let names = [];
+  try { names = fs.readdirSync(runs, {withFileTypes: true}).filter(entry => entry.isDirectory() && entry.name !== runId).map(entry => entry.name).sort(); } catch { return null; }
+  for (const name of names) {
+    const file = path.join(runs, name, "p01-context-checkpoints", fileName);
+    let record;
+    try { if (!fs.lstatSync(file).isFile()) continue; record = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    if (record?.schemaVersion !== "P01ChapterCheckpointV1" || record.status !== "completed" || record.chapterKey !== chapterKey || record.chapterId !== chapterId || record.valueHash !== valueHashOf(record.value) || !validResponse(record.value)) continue;
+    const {carriedFromRunId: _previous, ...rest} = record;
+    return {...rest, carriedFromRunId: name};
+  }
+  return null;
+}
 export async function extractRetainedContext({context,script,evidence,lunaClient,opusClient}={}) {
   if(typeof script!=="string"||!script.trim()||!evidence||typeof evidence!=="object")throw new Error("P01 requires retained script and source evidence");
   const clients=lunaClient&&opusClient?{lunaClient,opusClient,getTaskSpec:lunaClient.getTaskSpec}:createPRouteClients({context});
@@ -140,6 +154,7 @@ export async function extractRetainedContext({context,script,evidence,lunaClient
     let checkpoint=null;if(checkpointFile&&fs.existsSync(checkpointFile)){try{checkpoint=JSON.parse(fs.readFileSync(checkpointFile,"utf8"));}catch{throw Object.assign(new Error("P01 chapter checkpoint is malformed"),{code:"STALE_CHECKPOINT"});}if(checkpoint.chapterKey!==chapterKey||checkpoint.chapterId!==chapter.chapterId||checkpoint.status==="completed"&&checkpoint.valueHash!==contentHash(checkpoint.value))throw Object.assign(new Error("P01 chapter checkpoint identity is stale"),{code:"STALE_CHECKPOINT"});if(checkpoint.status==="terminal")throw Object.assign(new Error(`P01 chapter ${chapter.chapterId} exhausted two semantic repairs`),{code:"SCHEMA_MISMATCH",semanticRepairs:checkpoint.semanticRepairs});}
     const saveCheckpoint=record=>{if(!checkpointFile)return;fs.mkdirSync(path.dirname(checkpointFile),{recursive:true});const temp=`${checkpointFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(record)}\n`,{flag:"w"});fs.renameSync(temp,checkpointFile);};
     const validResponse=value=>{const ids=value?.beats?.map(row=>row?.beatId);const boundedField=(item,key)=>Array.isArray(item)?item.length<=24&&item.every(entry=>typeof entry==="string"&&allowedIds[key].includes(entry)):item?.status==="NOT_APPLICABLE"&&typeof item.reason==="string"&&item.reason.trim().length>0&&item.reason.length<=240;return value?.chapterId===chapter.chapterId&&Array.isArray(value.beats)&&value.beats.length===expectedIds.length&&new Set(ids).size===expectedIds.length&&expectedIds.every(id=>ids.includes(id))&&value.beats.every(row=>Object.keys(row).every(key=>key==="beatId"||["claimIds","entityIds","dateIds","placeIds","actionIds","sourceRefIds","negativeContextIds"].includes(key))&&["claimIds","entityIds","dateIds","placeIds","actionIds","sourceRefIds","negativeContextIds"].every(key=>boundedField(row[key],key)));};
+    if(!checkpoint&&checkpointFile){const carried=findCarriedP01Checkpoint({root:context.root,episode:context.episode,runId:context.runId,fileName:path.basename(checkpointFile),chapterKey,chapterId:chapter.chapterId,valueHashOf:contentHash,validResponse});if(carried){checkpoint=carried;saveCheckpoint(carried);}}
     let parsed=checkpoint?.status==="completed"?{value:checkpoint.value,rawResponseHash:checkpoint.rawResponseHash,receipt:checkpoint.receipt}:null;const repairs=checkpoint?.semanticRepairs||[];let lastSemanticError=repairs.at(-1)?.error||null,accepted=Boolean(parsed&&validResponse(parsed.value));if(parsed&&!accepted)throw Object.assign(new Error("P01 chapter checkpoint response violates its bound schema"),{code:"STALE_CHECKPOINT"});
     for(let attempt=repairs.length;!accepted&&attempt<3;attempt++){
       const requestText=attempt===0?userText:JSON.stringify({repairOf:chapter.chapterId,attempt,reason:lastSemanticError,requiredBeatIds:expectedIds,previousResponse:parsed?.value||null,request:userText});

@@ -96,8 +96,16 @@ class FixtureSupervisor extends AutopilotSupervisor {
 const supervisor = (root, options = {}) => new FixtureSupervisor({root, executor: {}, reasoningAdapter: {},
   gitHead: () => "a".repeat(40), getEngineTreeHash: () => "b".repeat(64), ...options});
 const noLegacy = sup => {
-  for (const method of ["executeWorkflow", "normalizeFailedStageOnDisk", "adoptPublishedRevision", "inspectSideLaneBoundary", "runTerminalReviewQualityRecovery"])
+  for (const method of ["executeWorkflow", "normalizeFailedStageOnDisk", "inspectSideLaneBoundary", "runTerminalReviewQualityRecovery"])
     sup[method] = () => assert.fail(`P dispatch reached legacy ${method}`);
+  // W451C: adoptPublishedRevision is P-aware (P jobs adopt through the P retained-input binding); it must never take
+  // the legacy S04 path for a P job.
+  const adopt = sup.adoptPublishedRevision.bind(sup);
+  sup.adoptPublishedRevision = args => {
+    const result = adopt(args);
+    assert.doesNotMatch(String(result?.reason || ""), /S04/, "P adoption never consults legacy S04 intake");
+    return result;
+  };
   return sup;
 };
 let failures = 0;

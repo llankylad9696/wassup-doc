@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 const text = value => String(value ?? "").trim();
 
 export function validateAi33NarrationProfile(profile) {
@@ -15,4 +18,17 @@ export function requireAi33NarrationProfile(profile) {
   const result = validateAi33NarrationProfile(profile);
   if (!result.ok) throw new Error(`AI33 narration profile refused: ${result.errors.join("; ")}`);
   return profile;
+}
+
+export function normalizeLegacyAi33Selection(profile) {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) return profile;
+  if (profile.selectionSource == null && profile.selectedBy === "user") return {...profile, selectionSource: "user", selectionEvidence: profile.selectionEvidence ?? {selectedBy: profile.selectedBy, voiceId: profile.voiceId}};
+  return profile;
+}
+
+export function loadLockedAi33NarrationProfile(root = process.cwd()) {
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "narration_profile.json"), "utf8")); }
+  catch (error) { throw new Error(`AI33 narration profile refused: build/config/narration_profile.json is unreadable (${error.message})`); }
+  return requireAi33NarrationProfile(normalizeLegacyAi33Selection(raw));
 }

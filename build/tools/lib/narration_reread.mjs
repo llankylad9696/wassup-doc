@@ -4,37 +4,58 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {createRequire} from "node:module";
 import {readCurrentInputBinding} from "./episode_intake.mjs";
-import {requireAi33NarrationProfile} from "./narration_profile.mjs";
+import {loadLockedAi33NarrationProfile} from "./narration_profile.mjs";
+import {loadVoMasterPolicy, measureVoMasterAudio} from "./vo_master.mjs";
 import {spokenScriptParagraphs} from "./script_spoken_content.mjs";
 import {adaptRetainedS05} from "./narration_alignment.mjs";
 import {probeDurationMs, probeAudioSampleRateHz} from "./media_duration.mjs";
 import {publishJobRevision} from "./job_revision.mjs";
 
 const require = createRequire(import.meta.url);
-export const NARRATION_REREAD_LIMITS = Object.freeze({maxAttempts: 2, trimThresholdDb: -50});
-export const NARRATION_REREAD_REASONS = Object.freeze(["narration-not-engine-tts", "narration-provenance-mismatch", "narration-profile-unavailable", "narration-voice-mismatch", "beat-paragraph-mapping-unavailable", "no-measurable-paragraph-pause", "transcript-language-unavailable", "tts-failed", "reread-voice-mismatch", "splice-failed", "transcription-failed", "verification-failed", "attempts-exhausted", "revision-publish-failed"]);
+export const NARRATION_REREAD_LIMITS = Object.freeze({maxAttempts: 2, trimThresholdDb: -50, maxAutomaticRevisions: 2, maxLoudnessGainDb: 12, loudnessToleranceLu: 1});
+export const REREAD_REVISION_REASON_PREFIX = "W451 automatic AI33 re-read";
+export const NARRATION_REREAD_AUTHORITY_FILE = "build/config/narration_reread_authority.json";
+export const NARRATION_REREAD_REASONS = Object.freeze(["narration-not-engine-tts", "narration-provenance-mismatch", "narration-profile-unavailable", "narration-voice-mismatch", "beat-paragraph-mapping-unavailable", "no-measurable-paragraph-pause", "transcript-language-unavailable", "tts-failed", "reread-voice-mismatch", "splice-failed", "transcription-failed", "verification-failed", "attempts-exhausted", "revision-publish-failed", "supplied-narration-reread-unauthorized", "automatic-revision-limit", "loudness-match-failed"]);
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const sec = ms => (Number(ms) / 1000).toFixed(3);
 const rereadError = (reason, message) => Object.assign(new Error(message), {rereadReason: reason});
 const SPAWN = {shell: false, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024};
 
-export function resolveRereadEligibility({root, episode, readBinding = readCurrentInputBinding, loadProfile = r => requireAi33NarrationProfile(JSON.parse(fs.readFileSync(path.join(r, "build", "config", "narration_profile.json"), "utf8"))), probeDuration = probeDurationMs} = {}) {
+export function loadNarrationRereadAuthority(root) {
+  const value = JSON.parse(fs.readFileSync(path.join(root, NARRATION_REREAD_AUTHORITY_FILE), "utf8"));
+  const keys = ["schemaVersion","kind","id","authorizedBy","authorizedAt","source","userStatement","userStatementSha256","scope","provider","voiceSource","allowSuppliedNarration","maxAttemptsPerRun","maxAutomaticRevisionsPerJob"];
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).sort().join(",") !== [...keys].sort().join(",")
+    || value.schemaVersion !== 1 || value.kind !== "NarrationRereadAuthorityV1" || value.authorizedBy !== "user" || value.provider !== "ai33"
+    || typeof value.userStatement !== "string" || !value.userStatement.trim() || sha256(Buffer.from(value.userStatement, "utf8")) !== value.userStatementSha256
+    || typeof value.allowSuppliedNarration !== "boolean" || value.maxAttemptsPerRun !== NARRATION_REREAD_LIMITS.maxAttempts || value.maxAutomaticRevisionsPerJob !== NARRATION_REREAD_LIMITS.maxAutomaticRevisions)
+    throw new Error("narration re-read authority record is malformed or does not match its verbatim statement");
+  return value;
+}
+
+export function resolveRereadEligibility({root, episode, readBinding = readCurrentInputBinding, loadProfile = r => loadLockedAi33NarrationProfile(r), loadAuthority = loadNarrationRereadAuthority, probeDuration = probeDurationMs} = {}) {
   try {
     const intake = JSON.parse(fs.readFileSync(path.join(root, "build", "intake", `${episode}.json`), "utf8"));
     const original = intake.inputs?.audio?.originalPath;
     let readableSource = false;
     try { readableSource = path.isAbsolute(String(original || "")) && fs.statSync(original).isFile(); } catch {}
     if (!readableSource) return {eligible: false, reason: "narration-not-engine-tts", message: "the retained narration has no readable source file"};
-    const manifestFile = `${original}.manifest.json`;
-    if (!fs.existsSync(manifestFile)) return {eligible: false, reason: "narration-not-engine-tts", message: "the retained narration was supplied without an engine AI33 manifest"};
     const sourceSha = sha256(fs.readFileSync(original)), binding = readBinding(root);
     if (!binding || binding.episode !== episode || binding.audio?.sha256 !== sourceSha || intake.inputs.audio.sha256 !== sourceSha) return {eligible: false, reason: "narration-provenance-mismatch", message: "the retained narration bytes differ from the intake binding"};
+    const manifestFile = `${original}.manifest.json`;
+    if (!fs.existsSync(manifestFile)) {
+      let authority;
+      try { authority = loadAuthority(root); } catch (error) { return {eligible: false, reason: "supplied-narration-reread-unauthorized", message: String(error?.message || error)}; }
+      if (authority.allowSuppliedNarration !== true) return {eligible: false, reason: "supplied-narration-reread-unauthorized", message: "the recorded authority does not allow re-reading supplied narration"};
+      let profile;
+      try { profile = loadProfile(root); } catch (error) { return {eligible: false, reason: "narration-profile-unavailable", message: String(error?.message || error)}; }
+      return {eligible: true, basis: "supplied-locked-voice", voiceId: profile.voiceId, sourceSha256: sourceSha, currentAudio: path.join(root, binding.audio.path), manifestFile: null, authority: {id: authority.id, source: authority.source, userStatementSha256: authority.userStatementSha256}};
+    }
     const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")), duration = probeDuration(original);
     if (manifest.schemaVersion !== 3 || manifest.provider !== "ai33-elevenlabs-v3" || manifest.dialogue !== false || typeof manifest.voiceId !== "string" || !manifest.voiceId.trim() || path.basename(String(manifest.file || "")) !== path.basename(original) || !Number.isFinite(Number(manifest.duration)) || Math.abs(Number(manifest.duration) * 1000 - duration) > 50) return {eligible: false, reason: "narration-provenance-mismatch", message: "the AI33 manifest does not describe the retained narration bytes"};
     let profile;
     try { profile = loadProfile(root); } catch (error) { return {eligible: false, reason: "narration-profile-unavailable", message: String(error?.message || error)}; }
     if (profile.voiceId !== manifest.voiceId) return {eligible: false, reason: "narration-voice-mismatch", message: "the locked narration profile voice differs from the voice that read the retained narration"};
-    return {eligible: true, voiceId: profile.voiceId, sourceSha256: sourceSha, currentAudio: path.join(root, binding.audio.path), manifestFile};
+    return {eligible: true, basis: "engine-tts", authority: null, voiceId: profile.voiceId, sourceSha256: sourceSha, currentAudio: path.join(root, binding.audio.path), manifestFile};
   } catch (error) {
     return {eligible: false, reason: "narration-provenance-mismatch", message: String(error?.message || error)};
   }
@@ -104,6 +125,24 @@ export function spliceRereadAudio({ffmpegPath, sourceFile, durationMs, groups, p
   return {file: outFile, sha256: sha256(fs.readFileSync(outFile)), args};
 }
 
+export function matchRereadLoudness({ffmpegPath, referenceFile, partFile, outFile, sampleRateHz, policy, measure = measureVoMasterAudio, spawn = spawnSync}) {
+  const limiter = policy?.filters?.limiter;
+  if (![limiter?.limitDbtp, limiter?.attackMs, limiter?.releaseMs].every(Number.isFinite)) throw rereadError("loudness-match-failed", "the VO master limiter policy is unavailable");
+  let referenceLufs, partLufs;
+  try { referenceLufs = measure(referenceFile, {ffmpegPath, policy}).integratedLufs; partLufs = measure(partFile, {ffmpegPath, policy}).integratedLufs; }
+  catch (error) { throw rereadError("loudness-match-failed", `loudness measurement failed: ${String(error?.message || error).slice(-300)}`); }
+  if (!Number.isFinite(referenceLufs) || !Number.isFinite(partLufs)) throw rereadError("loudness-match-failed", "integrated loudness is not measurable");
+  const gainDb = Number((referenceLufs - partLufs).toFixed(2));
+  if (Math.abs(gainDb) > NARRATION_REREAD_LIMITS.maxLoudnessGainDb) throw rereadError("loudness-match-failed", `the re-read needs ${gainDb} dB to match the narration (limit ${NARRATION_REREAD_LIMITS.maxLoudnessGainDb} dB)`);
+  const filter = `volume=${gainDb}dB,alimiter=limit=${(10 ** (Number(limiter.limitDbtp) / 20)).toFixed(6)}:attack=${limiter.attackMs}:release=${limiter.releaseMs}:level=0`;
+  const result = spawn(ffmpegPath, ["-hide_banner", "-nostats", "-y", "-i", partFile, "-af", filter, "-c:a", "libmp3lame", "-q:a", "2", "-ar", String(sampleRateHz), outFile], {...SPAWN, timeout: 600000});
+  if (result?.error || result?.status !== 0 || !fs.existsSync(outFile)) throw rereadError("loudness-match-failed", `loudness match failed: ${String(result?.stderr || result?.error?.message || "").slice(-600)}`);
+  let matchedLufs;
+  try { matchedLufs = measure(outFile, {ffmpegPath, policy}).integratedLufs; } catch (error) { throw rereadError("loudness-match-failed", `matched loudness measurement failed: ${String(error?.message || error).slice(-300)}`); }
+  if (!(Math.abs(matchedLufs - referenceLufs) <= NARRATION_REREAD_LIMITS.loudnessToleranceLu)) throw rereadError("loudness-match-failed", `the matched re-read is ${matchedLufs} LUFS against ${referenceLufs} LUFS`);
+  return {file: outFile, sha256: sha256(fs.readFileSync(outFile)), referenceLufs, partLufs, gainDb, matchedLufs};
+}
+
 export function defaultRereadServices(root) {
   return {
     synth({textFile, outFile}) {
@@ -120,6 +159,8 @@ export function defaultRereadServices(root) {
     publish: publishJobRevision,
     ffmpegPath: () => require("ffmpeg-static"),
     probeDuration: probeDurationMs,
+    matchLoudness: matchRereadLoudness,
+    voMasterPolicy: () => loadVoMasterPolicy(root),
     probeSampleRate: probeAudioSampleRateHz,
     probeChannels(file) {
       const ffprobe = require("ffprobe-static").path;
@@ -135,13 +176,16 @@ export function defaultRereadServices(root) {
 export async function rereadMismatchedParagraphs({context, scriptPackage, retained, error, comparableWords, mapBeatSpans, services = {}} = {}) {
   const reportRel = `build/runtime/pipeline/${context.episode}/runs/${context.runId}/narration_reread.json`, workRel = `build/runtime/pipeline/${context.episode}/runs/${context.runId}/narration_reread`, reportFile = path.join(context.root, reportRel);
   if (fs.existsSync(reportFile)) { try { const memo = JSON.parse(fs.readFileSync(reportFile, "utf8")); if (memo.schemaVersion === "NarrationRereadReportV1") return memo; } catch {} }
-  const report = {schemaVersion: "NarrationRereadReportV1", episodeId: context.episode, runId: context.runId, status: null, reason: null, message: null, voiceId: null, sourceAudioSha256: retained.audio.sha256, maxAttempts: NARRATION_REREAD_LIMITS.maxAttempts, attempts: [], paragraphCount: 0, revision: null};
+  const report = {schemaVersion: "NarrationRereadReportV1", episodeId: context.episode, runId: context.runId, status: null, reason: null, message: null, voiceId: null, sourceAudioSha256: retained.audio.sha256, maxAttempts: NARRATION_REREAD_LIMITS.maxAttempts, attempts: [], paragraphCount: 0, revision: null, basis: null, authority: null, automaticRevisionCount: 0};
   const write = () => { fs.mkdirSync(path.dirname(reportFile), {recursive: true}); fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`); return report; };
   try {
     const s = {...defaultRereadServices(context.root), ...services};
     const el = s.eligibility({root: context.root, episode: context.episode});
     if (!el.eligible) { report.status = "BLOCKED"; report.reason = el.reason; report.message = el.message; return write(); }
     report.voiceId = el.voiceId;
+    report.basis = el.basis || "engine-tts"; report.authority = el.authority || null;
+    const priorJob = JSON.parse(fs.readFileSync(path.join(context.jobDir, "job.json"), "utf8")), priorAutomatic = (priorJob.state?.revisionLedger || []).filter(row => String(row?.reason || "").startsWith(REREAD_REVISION_REASON_PREFIX)).length; report.automaticRevisionCount = priorAutomatic;
+    if (priorAutomatic >= NARRATION_REREAD_LIMITS.maxAutomaticRevisions) throw rereadError("automatic-revision-limit", `this job already adopted ${priorAutomatic} automatic re-read revision(s); the limit is ${NARRATION_REREAD_LIMITS.maxAutomaticRevisions}`);
     const language = retained.transcript?.language;
     if (typeof language !== "string" || !language.trim()) throw rereadError("transcript-language-unavailable", "the retained transcript records no language");
     const tiling = assignBeatsToParagraphs({scriptPackage, comparableWords}), reread = new Set();
@@ -154,13 +198,14 @@ export async function rereadMismatchedParagraphs({context, scriptPackage, retain
         fs.writeFileSync(textFile, `${group.text}\n`);
         const manifest = await s.synth({textFile, outFile: partFile});
         if (manifest?.voiceId !== el.voiceId || manifest?.provider !== "ai33-elevenlabs-v3") throw rereadError("reread-voice-mismatch", "the AI33 re-read did not use the locked narration voice");
-        group.partFile = partFile; group.partSha256 = sha256(fs.readFileSync(partFile)); group.paragraphIndexes.forEach(i => reread.add(i));
+        const matched = s.matchLoudness({ffmpegPath: typeof s.ffmpegPath === "function" ? s.ffmpegPath() : s.ffmpegPath, referenceFile: state.file, partFile, outFile: path.join(dir, `group-${index + 1}.matched.mp3`), sampleRateHz: s.probeSampleRate(state.file), policy: s.voMasterPolicy(), spawn: s.spawn || spawnSync});
+        group.partFile = matched.file; group.partSha256 = matched.sha256; group.loudness = {referenceLufs: matched.referenceLufs, partLufs: matched.partLufs, gainDb: matched.gainDb, matchedLufs: matched.matchedLufs}; group.paragraphIndexes.forEach(i => reread.add(i));
       }
       const candidate = spliceRereadAudio({ffmpegPath: typeof s.ffmpegPath === "function" ? s.ffmpegPath() : s.ffmpegPath, sourceFile: state.file, durationMs: state.durationMs, groups, pauseMs, sampleRateHz: s.probeSampleRate(state.file), channels: s.probeChannels(state.file), outFile: path.join(dir, "candidate.mp3"), spawn: s.spawn || spawnSync});
       const {file: transcriptFile, doc} = await s.transcribe({audioFile: candidate.file, outputDir: path.join(dir, "transcript"), language});
       if (doc.engine !== "assemblyai-v2" || doc.audioSha256 !== candidate.sha256) throw rereadError("transcription-failed", "the AssemblyAI transcript is not bound to the candidate narration");
       const durationMs = s.probeDuration(candidate.file), preliminary = adaptRetainedS05({transcript: doc, audio: {sha256: candidate.sha256, durationMs, sampleRateHz: s.probeSampleRate(candidate.file)}, chapters: [], episodeId: context.episode, engineCommit: context.runConfig.engineCommit});
-      const row = {attempt, pauseMs, groups: groups.map(g => ({paragraphIndexes: g.paragraphIndexes.map(i => i + 1), beatIds: g.beatIds, regionStartMs: g.regionStartMs, regionEndMs: g.regionEndMs, partSha256: g.partSha256})), candidateSha256: candidate.sha256, transcriptSha256: sha256(fs.readFileSync(transcriptFile)), residualMismatches: []};
+      const row = {attempt, pauseMs, groups: groups.map(g => ({paragraphIndexes: g.paragraphIndexes.map(i => i + 1), beatIds: g.beatIds, regionStartMs: g.regionStartMs, regionEndMs: g.regionEndMs, partSha256: g.partSha256, loudness: g.loudness})), candidateSha256: candidate.sha256, transcriptSha256: sha256(fs.readFileSync(transcriptFile)), residualMismatches: []};
       try { mapBeatSpans(scriptPackage, preliminary); report.attempts.push(row); verified = {candidate, transcriptFile}; break; }
       catch (verifyError) {
         if (!Array.isArray(verifyError?.narrationMismatches)) { report.attempts.push(row); throw rereadError("verification-failed", String(verifyError?.message || verifyError)); }
@@ -170,9 +215,9 @@ export async function rereadMismatchedParagraphs({context, scriptPackage, retain
     }
     if (!verified) throw rereadError("attempts-exhausted", `narration still differs from the script after ${NARRATION_REREAD_LIMITS.maxAttempts} AI33 re-read attempt(s)`);
     const job = JSON.parse(fs.readFileSync(path.join(context.jobDir, "job.json"), "utf8")), revision = Number(job.revision || 0) + 1, paragraphs = [...reread].sort((a, b) => a - b).map(i => i + 1);
-    const reason = `W451 automatic AI33 re-read of script paragraph(s) ${paragraphs.join(", ")} after a P02 narration/script mismatch; verified by AssemblyAI with no mismatched beat`;
+    const reason = `${REREAD_REVISION_REASON_PREFIX} of script paragraph(s) ${paragraphs.join(", ")} after a P02 narration/script mismatch; verified by AssemblyAI with no mismatched beat`;
     let published;
-    try { published = s.publish({root: context.root, jobId: context.jobId, episode: context.episode, revision, reason, audio: verified.candidate.file, script: path.join(context.jobDir, job.inputs.script), transcript: verified.transcriptFile, structure: job.inputs.structure ? path.join(context.jobDir, job.inputs.structure) : null}); }
+    try { published = s.publish({root: context.root, jobId: context.jobId, episode: context.episode, revision, reason, audio: verified.candidate.file, script: path.join(context.jobDir, job.inputs.script), transcript: verified.transcriptFile, structure: job.inputs.structure ? path.join(context.jobDir, job.inputs.structure) : null, sot: job.inputs.sot ? path.join(context.jobDir, job.inputs.sot) : null}); }
     catch (error) { throw rereadError("revision-publish-failed", String(error?.message || error)); }
     report.status = "PUBLISHED"; report.paragraphCount = paragraphs.length; report.revision = {number: revision, directory: published.directory, alignmentScore: published.validation?.alignment?.score ?? null};
   } catch (error) {

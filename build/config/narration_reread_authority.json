@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "NarrationRereadAuthorityV1",
+  "id": "w451-narration-reread-locked-voice-20261009",
+  "authorizedBy": "user",
+  "authorizedAt": "2026-10-09",
+  "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row W451 follow-ups (user statement)",
+  "userStatement": "use the proposed static treatments and anything else recommended or needed for other channels or episodes, do what is needed on point 2. re-enable AI33 and spend as is needed. Do what is recommeneded and necessary for episdoe to episode project to project channel to channel work",
+  "userStatementSha256": "d0f26c49e15709f4091ee2097b4d444eb3e356a88cd8ce362561c9671fd2a7cf",
+  "scope": "all channels, episodes and projects",
+  "provider": "ai33",
+  "voiceSource": "channel build/config/narration_profile.json voiceId (locked, user-selected)",
+  "allowSuppliedNarration": true,
+  "maxAttemptsPerRun": 2,
+  "maxAutomaticRevisionsPerJob": 2
+}

@@ -25,6 +25,7 @@ import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
 import {isPipelineMap,pipelineStartup,resolvePipelineBoundary} from "./lib/p_pipeline_supervisor.mjs";
 import {loadExecutionMap} from "./execution_map.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
+import {bindPAudioRevision} from "./lib/p_input_revision.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
   const episode=job.episode;
@@ -41,17 +42,14 @@ export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=c
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal,doctorIdentity=channelDoctorIdentity,arbitrateEpisode=resolveEpisodeAuthority}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
 const runPackage=(script,argv,step,extraEnv={})=>{
- const providerPreflight=["preflight","providers","media:preflight","media:preflight:s08","media:preflight:s12-refresh","media:preflight:s14-refresh"].includes(script),
-   invocationId=providerPreflight||script==="history:candidates"?crypto.randomUUID():null,
-   result=npmLauncher.run({packageScript:script,argv,env:{...extraEnv, ...(invocationId?{PREFLIGHT_INVOCATION_ID:invocationId}:{})}}),
-   failure=packageFailure(result,script,step,{root,invocationId});
- if(script==="history:candidates"&&invocationId)try{fs.rmSync(path.join(root,"build","runtime","media_preflight_failures",`${invocationId}.json`),{force:true});}catch{}
+ const result=npmLauncher.run({packageScript:script,argv,env:{...extraEnv}}),
+   failure=packageFailure(result,script,step,{root,invocationId:null});
  return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};
 };
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
    reviseIntake: ({jobDir,job,revision}) => {
-     if(job?.pipelineId==="p00-p13-v1")return {ok:false,classification:"episode-repairable",error:"P input revision requires a newly validated retained-input binding"};
+     if(job?.pipelineId==="p00-p13-v1"){try{return bindPAudioRevision({root,jobDir,job,revision});}catch(error){return {ok:false,classification:"episode-repairable",error:`P input revision binding refused: ${error.message}`};}}
      const inputs=job.state?.pendingRevision?.inputs;if(!inputs)return {ok:false,error:"supervisor revision checkpoint has no published inputs"};
      const revisionRoot=path.join(jobDir,"revisions",`r${revision}`),source=relative=>relative?path.join(revisionRoot,relative):null,sourceRelative=relative=>relative?path.relative(jobDir,source(relative)).replaceAll("\\","/"):null;
      const args=[job.episode,"--audio",source(inputs.audio),"--script",source(inputs.script),"--transcript",source(inputs.transcript),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",sourceRelative(inputs.audio),"--supervisor-source-script",sourceRelative(inputs.script),"--supervisor-source-transcript",sourceRelative(inputs.transcript),"--supervisor-revision","--supervisor-revision-number",String(revision),"--replace","--engine-identity",fileHash(path.join(root,"build","gate_manifest.json"))||"unavailable"];

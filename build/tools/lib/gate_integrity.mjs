@@ -576,6 +576,7 @@ export const GATE_FILES_HARDCODED = [
   // may invoke). Gate DATA that nothing pins is a gate that can be silently weakened.
   "build/config/music_scoring_policy.json",
   "build/config/narration_profile.json",
+  "build/config/narration_reread_authority.json",
   "build/config/skill_routing.json",
   "build/config/ambience_policy.json",
   "build/config/creative_contract_defaults.json",
@@ -753,6 +754,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/p02_narration_alignment.mjs",
   "build/tools/lib/narration_reread.mjs",
   "build/tools/test_narration_reread.mjs",
+  "build/tools/lib/p_input_revision.mjs",
+  "build/tools/test_p_input_revision.mjs",
   "build/tools/migrate_p_pipeline.mjs",
   // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
   // transition is a real-world observation). HARDCODED pinning made every legitimate transition a gate
