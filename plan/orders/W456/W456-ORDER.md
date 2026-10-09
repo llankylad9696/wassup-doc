@@ -1,5 +1,5 @@
 # W456 reuse enforced at every step (director, 2026-10-09)
-nKind: architecture
+Kind: architecture
 
 Authority: DECISIONS row "Reuse enforced at every step (W456)" (user verbatim, two statements). W454 built reuse
 paths; nothing measured whether they hit. Evidence: bootstrap runs 24-27 reused 0 of ~130 cacheable tests because a
