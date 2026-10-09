@@ -11,7 +11,7 @@ import {attachProviderPreflightFlowIdentity,buildProviderCoverageBinding,compute
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
-import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
+import {makeScopedHealthStamp,parseProviderScope,selectProviderScope,providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
 import {isBotChallengeResponse} from "./lib/providers/archival_sources.mjs";
 import {capabilityFingerprint,capabilityLeasePolicy,getOrProbeProviderLease} from "./lib/capability_lease.mjs";
 import {fallbackProviderEntries,relevantProviders as resolveRelevantProviders} from "./lib/sourcing_policy.mjs";
@@ -112,6 +112,8 @@ if(!keysOnly&&!scoped){
     }
   }catch{reuse=false;}
   if(reuse){
+    const identity=providerPreflightReuseIdentity({root:ROOT,step:"provider-preflight",providerId:"all",route:essentialIds,adapter:"preflight-media-sources-v1",inputs:{planSha256:planFileSha256,priorCandidatesSha256,stamp:{registrySha256:existing.registrySha256,contractsSha256:existing.contractsSha256,providerDocsAuditSha256:existing.providerDocsAuditSha256}}});
+    recordProviderReuse({root:ROOT,identity,outcome:"ran"});
     console.log(`MEDIA SOURCE PREFLIGHT: reusing valid stamp (expires ${existing.expiresAt}) -- registry/contracts/docs-audit/plan/candidates unchanged and every essential provider already passed live. Delete build/media_preflight_pass.json to force a fresh re-probe.`);
     process.exit(0);
   }
@@ -252,6 +254,8 @@ const probeOne=async(provider)=>{
     if(lease.status==="reused"||lease.status==="probed")probe={ok:true,shape:lease.result.shape||null,error:null,leaseStatus:lease.status,leaseExpiresAt:lease.expiresAt};
     else if(lease.status==="deferred")probe={ok:false,shape:null,error:lease.result.error,code:"provider-deferred",deferClass:lease.result.deferClass,eligibleAt:lease.result.eligibleAt,leaseStatus:lease.reused?"deferred-reused":"deferred-cached",leaseExpiresAt:lease.expiresAt};
     else probe={ok:false,shape:null,error:lease.result?.error||"provider probe failed",code:lease.result?.code||null,leaseStatus:"unavailable"};
+    const identity=providerPreflightReuseIdentity({root:ROOT,step:"provider-probe",providerId:provider.id,credentialFingerprint:providerLeaseFingerprint(provider),route:provider.route,adapter:probes[provider.id]?.toString?.()||null,validatorFiles:["build/tools/preflight_media_sources.mjs","build/tools/lib/capability_lease.mjs"],inputs:{scope:scoped?"scoped":"required",providerContract:contracts.providers[provider.id]||null}});
+    recordProviderReuse({root:ROOT,identity,outcome:probe.ok?"ran":"miss",missReason:probe.deferClass?"deferred-or-error":"probe-failed"});
   }
   return {provider,missing,probe};
 };

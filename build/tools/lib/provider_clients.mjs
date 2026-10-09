@@ -197,10 +197,18 @@ function channelSearchCachePolicy(providerId) {
 // the exact executable provider fingerprint (plus provider policy) is part of every cache key.
 function channelSearchIdentity(providerId, descriptor, options, contract) {
   const adapterFingerprint = crypto.createHash("sha256").update(`${providerAdapterFingerprint(providerId)}\0${providerConfigFingerprint(providerId)}`).digest("hex");
+  let credentialFingerprint = null;
+  try {
+    const registry = JSON.parse(fs.readFileSync(path.join(process.cwd(),"build/config/provider_registry.json"),"utf8"));
+    const providers = registry.providers, provider = Array.isArray(providers) ? providers.find(row=>row?.id===providerId) : providers?.[providerId];
+    const credentials = Object.fromEntries((provider?.keys||[]).map(key=>[String(key),credential(process.env,String(key))?crypto.createHash("sha256").update(credential(process.env,String(key))).digest("hex"):null]));
+    credentialFingerprint = crypto.createHash("sha256").update(JSON.stringify({providerId,credentials})).digest("hex");
+  } catch { /* absent registry forces a distinct incomplete identity and preflight still blocks use */ }
+  const stableOptions = Object.fromEntries(Object.entries(options).filter(([key])=>!new Set(["runId","episodeId","episode","requirementId","queryVariantId","attempt","retryOrder","pageOrder","outputOrder"]).has(key)));
   return channelSearchCacheIdentity({providerId, adapterFingerprint, normalizedQuery: descriptor.normalizedQuery, mediaType: options.mediaType || "", filters: {
     queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
     contractSha256: crypto.createHash("sha256").update(JSON.stringify(canonicalize(contract ?? null))).digest("hex"),
-    ...options,
+    credentialFingerprint, ...stableOptions,
   }});
 }
 

@@ -21,6 +21,8 @@ import {credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveS
 import {mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
 import {assertProductionModeMatchesEpisode, resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
+import {currentProviderCredentialFingerprints} from "./lib/provider_qualification_release.mjs";
 
 const ROOT = process.cwd();
 const results = [];
@@ -426,4 +428,7 @@ if (!fail && !finalProduction) {
     throw new Error("production-preflight dependencies changed during checks; refusing to lease stale results");
   writeCapabilityLease(ROOT, "production-preflight", preflightFingerprint, {status: "PASS", preflightResult}, preflightLeaseTtl, preflightNow);
 }
+let credentialIdentity=null;try{credentialIdentity=crypto.createHash("sha256").update(JSON.stringify([...currentProviderCredentialFingerprints({root:ROOT}).entries()].sort())).digest("hex");}catch{}
+const providerReuse=providerPreflightReuseIdentity({root:ROOT,step:"production-preflight",providerId:episodeAuthority.episode||"engine",credentialFingerprint:credentialIdentity,route:finalProduction?"final-production":"startup",adapter:"preflight-v2",validatorFiles:["build/tools/preflight.mjs","build/tools/lib/capability_lease.mjs","build/tools/lib/provider_essentiality.mjs"],inputs:{status:preflightResult.status,checks:preflightResult.checks,productionModeSha256,episode:episodeAuthority.episode}});
+recordProviderReuse({root:ROOT,identity:providerReuse,outcome:preflightResult.status==="PASS"?"ran":"miss",missReason:preflightResult.status==="DEFERRED"?"deferred":"preflight-failed"});
 process.exit(startupProviderDeferred?75:fail ? 1 : 0);

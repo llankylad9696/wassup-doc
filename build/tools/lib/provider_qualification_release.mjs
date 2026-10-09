@@ -23,6 +23,7 @@ const LEDGER_RELATIVE=target=>`research/channel/provider-qualification/${target.
 const ANCHOR_REF=target=>`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`;
 const exactKeys=(value,keys)=>!!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).sort().join("\0")===[...keys].sort().join("\0");
 import {VALIDATE_ONCE_CEILING_MS} from "./validate_once_policy.mjs";
+import {appendReuseLedgerRow, readReuseLedger, reuseComponentDigests, reuseIdentitySha256} from "./reuse_ledger.mjs";
 export {VALIDATE_ONCE_CEILING_MS};
 export const QUALIFICATION_LEGACY_MAX_AGE_MS=14400000;
 export const RECEIPT_IDENTITY_SUFFIX=".live.identity.json";
@@ -193,6 +194,21 @@ export function receiptReuseWindow({receiptsDir,providerId,receiptBytes,receipt,
   if(!exactKeys(identity,["schemaVersion","kind","providerId","receiptSha256","credentialFingerprint","recordedAt"])||identity.schemaVersion!==1||identity.kind!=="ProviderReceiptIdentityV1"||identity.providerId!==providerId||!Buffer.isBuffer(receiptBytes)||identity.receiptSha256!==exactDigest(receiptBytes)||!hash(identity.credentialFingerprint)||identity.recordedAt!==receipt?.recordedAt)return legacy("identity-mismatch");
   if(identity.credentialFingerprint!==currentCredentialFingerprint)return {maxAgeMs:0,credentialFingerprint:null,reason:"credential-changed"};
   return {maxAgeMs:VALIDATE_ONCE_CEILING_MS,credentialFingerprint:identity.credentialFingerprint,reason:"identity-current"};
+}
+
+/** Record a release-adoption replay only after the caller has revalidated all current authority. */
+export function recordAdoptionReplayReuse({root,releaseTag,engineTreeHash,qualificationProjectionDigest,targetChannel,targetEpisode,adoptionManifest,command,validatedEvidence=false}={}) {
+  const validHash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  if (!root || !releaseTag || !validHash(engineTreeHash) || !validHash(qualificationProjectionDigest) || !targetChannel || !/^EP\d{3}$/.test(targetEpisode || "") || !Array.isArray(command) || command.some(value => typeof value !== "string") || typeof validatedEvidence !== "boolean") throw fail("QUALIFICATION_INVALID", "adoption replay identity is incomplete");
+  const manifestIdentity=adoptionManifest&&typeof adoptionManifest==="object"?Object.fromEntries(Object.entries(adoptionManifest).filter(([key])=>!new Set(["adoptedAt","anchorOid"]).has(key))):adoptionManifest;
+  const components = reuseComponentDigests({releaseTag,engineTreeHash,qualificationProjectionDigest,targetChannel,targetEpisode,adoptionManifest:manifestIdentity,command});
+  const identitySha256 = reuseIdentitySha256(components), ledgerPath = path.join(root,"build/runtime/reuse_ledger.jsonl"), unitId = `${targetChannel}-${targetEpisode}`;
+  let previous = [];
+  try { previous = readReuseLedger({ledgerPath}); } catch { previous = []; }
+  const prior = [...previous].reverse().find(row => row.step === "adopt-replay" && row.unitId === unitId && row.identitySha256 === identitySha256 && ["ran","hit"].includes(row.outcome));
+  const outcome = validatedEvidence ? (prior ? "hit" : "ran") : "miss";
+  appendReuseLedgerRow({ledgerPath,row:{step:"adopt-replay",unitId,identitySha256,outcome,missReason:outcome === "miss" ? "no-record" : null,componentDigests:components}});
+  return {identitySha256,outcome,missReason:outcome === "miss" ? "no-record" : null};
 }
 export function qualificationRowMaxAgeMs(row){return hash(row?.credentialFingerprint)?VALIDATE_ONCE_CEILING_MS:QUALIFICATION_LEGACY_MAX_AGE_MS;}
 export function qualifiedRowUsable({row,now=Date.now(),currentCredentialFingerprint=null}={}){

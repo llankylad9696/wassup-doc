@@ -9,6 +9,7 @@ import {contractHash,validateProviderContract} from "./lib/provider_contracts.mj
 import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification, readQualificationLineage, currentProviderCredentialFingerprints, receiptReuseWindow, RECEIPT_IDENTITY_SUFFIX, VALIDATE_ONCE_CEILING_MS} from "./lib/provider_qualification_release.mjs";
 import {providerAdapterFingerprint} from "./lib/provider_clients.mjs";
 import {validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const args = process.argv.slice(2);
@@ -52,7 +53,8 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
     assertQualificationLineageAbsent({root:resolved.root,target:resolved.target});
     const again=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
     if(again.registryIdentityDigest!==resolved.registryIdentityDigest)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
-    const bytes=snapshotBytes(snapshot),tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);return snapshot;
+    const bytes=snapshotBytes(snapshot),tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);
+    const reuse=providerPreflightReuseIdentity({root,step:"qualification-export",providerId:`${targetSlug}-${targetEpisode}`,credentialFingerprint:sha(JSON.stringify([...currentProviderCredentialFingerprints({root:sourceRoot,registry}).entries()].sort())),route:"qualification-export",adapter:"export-provider-qualification-v1",validatorFiles:["build/tools/export_provider_qualification.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{genesis:true,target:resolved.target,engineTreeHash:snapshot.validatorEngineTreeHash,registryHash:snapshot.sourceHashes.registry,contractsHash:snapshot.sourceHashes.contracts,docsHash:snapshot.sourceHashes.docs,policyHash:snapshot.policyHash}});recordProviderReuse({root,identity:reuse,outcome:"ran"});return snapshot;
   }
   const prior=readQualificationPredecessor({root:resolved.root,target:resolved.target});
   if(prior.registryIdentityDigest&&prior.registryIdentityDigest!==resolved.registryIdentityDigest)throw Object.assign(new Error("qualification target registry identity changed"),{code:"QUALIFICATION_CONFLICT"});
@@ -85,6 +87,9 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
     const observation=Date.parse(receipt?.recordedAt||receipt?.probedAt||receipt?.createdAt);
     const valid=docsCurrent&&validation.ok&&contractValidation.ok&&receipt?.probeType==="live"&&receipt?.verdict==="PASS"&&contract?.routeState==="QUALIFIED"&&contract.costPolicy?.billingClass==="free"&&contract.costPolicy?.incrementalCostUsd===0&&contract.costPolicy?.currency==="USD"&&!!contract.costPolicy?.evidenceRef&&Number.isFinite(observation)&&observation<=now;
     const age=valid?now-observation:Infinity;
+    const expired=valid&&age>=reuse.maxAgeMs;
+    const receiptReuse=providerPreflightReuseIdentity({root,step:expired?"provider-qualification:refused:expired":"provider-qualification-receipt",providerId,credentialFingerprint:fingerprints.get(providerId)||null,route:contract?.routeState||null,adapter:adapterFingerprint,validatorFiles:["build/tools/export_provider_qualification.mjs","build/tools/lib/provider_qualification_evidence.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{receiptHash:sourceHash,contractHash:binding.contractHash,docsHash:sha(docsSource.bytes),policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json")))}});
+    recordProviderReuse({root,identity:receiptReuse,outcome:expired?"refused":valid?"ran":"miss",missReason:"qualification-evidence-invalid"});
     if(valid&&age<reuse.maxAgeMs){
       const cap=receiptEvidence.capability;
       const protectedContext=cap.ok&&receipt.protectedContextQualification?.probeType==="live"&&receipt.protectedContextQualification?.verdict==="PASS"?receipt.protectedContextQualification:null;
@@ -105,6 +110,7 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));
   const bytes=snapshotBytes(snapshot),latest=readQualificationPredecessor({root:resolved.root,target:resolved.target}),again=resolveQualificationTarget({engineRoot,targetRoot,targetSlug,targetEpisode});
   if(latest.anchorOid!==initialAnchor||again.registryIdentityDigest!==initialRegistry)throw Object.assign(new Error("qualification target lineage or registry changed during export"),{code:"QUALIFICATION_CONFLICT"});
-  const tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);return snapshot;
+  const tmp=`${outputFile}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(outputFile),{recursive:true});fs.writeFileSync(tmp,bytes,{flag:"wx"});fs.renameSync(tmp,outputFile);
+  const reuse=providerPreflightReuseIdentity({root,step:"qualification-export",providerId:`${targetSlug}-${targetEpisode}`,credentialFingerprint:sha(JSON.stringify([...fingerprints].sort())),route:"qualification-export",adapter:"export-provider-qualification-v1",validatorFiles:["build/tools/export_provider_qualification.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{target:resolved.target,engineTreeHash:snapshot.validatorEngineTreeHash,registryHash:snapshot.sourceHashes.registry,contractsHash:snapshot.sourceHashes.contracts,docsHash:snapshot.sourceHashes.docs,policyHash:snapshot.policyHash,receiptsHash:snapshot.sourceHashes.receipts}});recordProviderReuse({root,identity:reuse,outcome:"ran"});return snapshot;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))try{if(args.includes("--genesis")&&args[args.indexOf("--genesis")+1]&&!args[args.indexOf("--genesis")+1].startsWith("--"))throw Object.assign(new Error("genesis flag takes no value"),{code:"QUALIFICATION_GENESIS_REFUSED"});exportProviderQualification({root:process.cwd(),engineRoot:value("--engine-root"),sourceRoot:value("--source-root"),sourceReceipts:value("--source-receipts"),targetRoot:value("--target-root"),targetSlug:value("--target-slug"),targetEpisode:value("--target-episode"),predecessorFile:value("--predecessor"),genesis:args.includes("--genesis"),outputFile:value("--output")});}catch(error){console.error(`qualification export refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;}

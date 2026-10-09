@@ -11,6 +11,7 @@ import {withFetchLimit} from "./lib/http.mjs";
 import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {queryTermsForLimit} from "./lib/provider_query_terms.mjs";
 import {providerCredentialFingerprint, receiptIdentityFor, RECEIPT_IDENTITY_SUFFIX} from "./lib/provider_qualification_release.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RECEIPT_SCHEMA_VERSION = "1.0.0";
@@ -399,6 +400,10 @@ export function writeProviderQualificationReceipt({root = ROOT, receipt} = {}) {
   fs.writeFileSync(temp, `${JSON.stringify(safe, null, 2)}\n`, {flag: "wx"});
   try { fs.renameSync(temp, file); }
   catch (error) { try { fs.rmSync(temp, {force: true}); } catch { /* Best effort cleanup. */ } throw error; }
+  let credentialFingerprint=null;
+  try { const registry=JSON.parse(fs.readFileSync(path.join(root,"build/config/provider_registry.json"),"utf8")); const provider=registry.providers.find(row=>row.id===safe.providerId); credentialFingerprint=providerCredentialFingerprint({provider,env:{...loadEnv(root),...process.env}}); } catch {}
+  const reuse=providerPreflightReuseIdentity({root,step:"provider-qualification",providerId:safe.providerId,credentialFingerprint,route:safe.endpointLabel,adapter:"provider-probe-v1",validatorFiles:["build/tools/provider_probe.mjs","build/tools/lib/provider_contracts.mjs"],inputs:{contractHash:safe.contractHash,requestHash:safe.requestHash,probeType:safe.probeType}});
+  recordProviderReuse({root,identity:reuse,outcome:safe.verdict==="PASS"&&safe.error===null?"ran":"miss",missReason:"probe-error-or-deferred"});
   return file;
 }
 

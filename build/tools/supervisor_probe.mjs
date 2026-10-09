@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 import {AutopilotSupervisor, readPolicy} from "./lib/autopilot_supervisor.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {readQualificationLineage, VALIDATE_ONCE_CEILING_MS} from "./lib/provider_qualification_release.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
 
 const args = process.argv.slice(2);
 const value = name => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : null; };
@@ -53,6 +54,9 @@ export function probeSupervisor({channelRoot = process.cwd(), candidateEngineRoo
     rows.push({...row, ...classifyProbeRow({row, job, now})});
   }
   const idle = rows.filter(row => row.readiness === "idle"), waiting = rows.filter(row => row.readiness === "waiting");
+  let channelSlug="unknown";try{channelSlug=JSON.parse(fs.readFileSync(path.join(channel,"build/channel_project.json"),"utf8")).slug||channelSlug;}catch{}
+  const probeIdentity=providerPreflightReuseIdentity({root:candidate,step:"supervisor-probe",providerId:channelSlug,route:"candidate-release",adapter:"supervisor-probe-v1",validatorFiles:["build/tools/supervisor_probe.mjs","build/tools/lib/autopilot_supervisor.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{candidateEngineTreeHash:treeHash,lineage:probeLineageState(channel),jobs:[...rows].sort((a,b)=>String(a.folder).localeCompare(String(b.folder)))}});
+  recordProviderReuse({root:candidate,identity:probeIdentity,outcome:"ran"});
   return {candidateEngineRoot: candidate, candidateEngineTreeHash: treeHash, lineage: probeLineageState(channel), rows, idle, waiting};
 }
 

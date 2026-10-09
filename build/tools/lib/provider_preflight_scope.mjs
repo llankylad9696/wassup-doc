@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
 import {SOURCE_QUERY_CONTRACTS} from "./source_query_contract.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import {appendReuseLedgerRow, readReuseLedger, reuseComponentDigests, reuseIdentitySha256, summarizeReuseLedger} from "./reuse_ledger.mjs";
 
 /**
  * The only supported provider-scoped media preflight is the bounded ITEM10
@@ -29,6 +32,31 @@ export function canonicalJson(value) {
 
 export function hashCanonical(value) {
   return crypto.createHash("sha256").update(canonicalJson(value)).digest("hex");
+}
+
+export function providerPreflightReuseIdentity({root=process.cwd(),step,providerId="all",credentialFingerprint=null,route=null,adapter=null,validatorFiles=[],inputs={}}={}) {
+  if (typeof step !== "string" || !step || typeof providerId !== "string" || !providerId) throw new TypeError("provider reuse identity requires a step and provider id");
+  const files = ["build/config/provider_registry.json","build/config/provider_contracts.json","build/config/provider_docs_audit.json","build/config/provider_qualification_policy.json",...validatorFiles];
+  const digests = Object.fromEntries([...new Set(files)].sort().map(relative=>{
+    const parts=relative.split("/");let cursor=path.resolve(root);
+    for(let index=0;index<parts.length;index++){cursor=path.join(cursor,parts[index]);try{const stat=fs.lstatSync(cursor);if(stat.isSymbolicLink()||(index<parts.length-1&&!stat.isDirectory()))throw new Error("provider reuse identity input is unsafe");}catch(error){if(error.code!=="ENOENT")throw error;break;}}
+    const file=path.join(root,...parts);
+    let digest=null;try{const stat=fs.lstatSync(file);if(stat.isSymbolicLink()||!stat.isFile())throw new Error("provider reuse identity input is unsafe");digest=crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");}catch(error){if(error.code!=="ENOENT")throw error;}
+    return [relative,digest];
+  }));
+  const components = reuseComponentDigests({contractsAndPolicy:digests,route,adapter,keyFingerprint:credentialFingerprint,inputs});
+  return {step,providerId,components,identitySha256:reuseIdentitySha256(components)};
+}
+
+export function recordProviderReuse({root=process.cwd(),identity,outcome="ran",missReason=null}={}) {
+  if (!identity?.step || !identity?.providerId || !identity?.identitySha256 || !identity?.components) throw new TypeError("provider reuse record requires a complete identity");
+  const ledgerPath=path.join(root,"build/runtime/reuse_ledger.jsonl"),unitId=identity.providerId;
+  let rows=[];try{rows=readReuseLedger({ledgerPath});}catch{}
+  const prior=[...rows].reverse().find(row=>row.step===identity.step&&row.unitId===unitId&&row.identitySha256===identity.identitySha256&&["ran","hit"].includes(row.outcome));
+  const actualOutcome=outcome==="ran"&&prior?"hit":outcome;
+  appendReuseLedgerRow({ledgerPath,row:{step:identity.step,unitId,identitySha256:identity.identitySha256,outcome:actualOutcome,missReason:actualOutcome==="miss"?(missReason||"no-record"):null,componentDigests:identity.components}});
+  const current=readReuseLedger({ledgerPath});
+  return {outcome:actualOutcome,identitySha256:identity.identitySha256,hitRates:summarizeReuseLedger(current).steps};
 }
 
 /**

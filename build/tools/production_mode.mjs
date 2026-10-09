@@ -20,6 +20,7 @@ import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthor
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
 import {acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,commitQualificationAcceptance,exactDigest,qualificationBinding as bindQualification,readQualificationLineage,resolveQualificationTarget} from "./lib/provider_qualification_release.mjs";
+import {recordAdoptionReplayReuse} from "./lib/provider_qualification_release.mjs";
 
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -87,6 +88,7 @@ if (argv.includes("--adopt-release")) {
       const accepted=commitQualificationAcceptance({root:ROOT,target,candidate,releaseEvidence:{releaseIdentityHash:evidence.releaseIdentityHash,tag:evidence.tagName,peeledCommit:releaseProvenance.tagCommit,evidencePath:evidence.releaseFile,projectionPath:"build/audit/provider_qualification_release.json"},expectedAnchorOid:lineage.anchorOid});
       const next={schemaVersion:2,engineTreeHash,sourceCommit:evidence.sourceCommit,releaseIdentityHash:evidence.releaseIdentityHash,releaseFile:evidence.releaseFile,episode,adoptedAt:new Date().toISOString(),qualificationBinding:evidence.qualificationBinding,highestAcceptedQualificationGeneration:candidate.generation,acceptedIdentityDigest:accepted.acceptedIdentityDigest||identityDigest,anchorOid:accepted.anchorOid};
       const temp=`${adoptionPath}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(adoptionPath),{recursive:true});fs.writeFileSync(temp,`${JSON.stringify(next,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,adoptionPath);
+      recordAdoptionReplayReuse({root:ROOT,releaseTag:evidence.tagName,engineTreeHash,qualificationProjectionDigest:evidence.qualificationBinding.projectionDigest,targetChannel:channelProject.slug,targetEpisode:episode,adoptionManifest:next,command:["node","build/tools/production_mode.mjs",...argv],validatedEvidence:true});
       fs.closeSync(qualificationLockFd);qualificationLockFd=null;fs.unlinkSync(qualificationLockPath);qualificationLockPath=null;
       return accepted;
     };

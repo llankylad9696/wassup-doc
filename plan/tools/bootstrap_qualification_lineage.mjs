@@ -2,11 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {execFileSync} from "node:child_process";
+import crypto from "node:crypto";
 import {readRegistry, channelBySlug} from "../../build/tools/lib/channel_projects.mjs";
 import {currentProviderCredentialFingerprints, exactDigest, readQualificationLineage, receiptReuseWindow, resolveQualificationLineageLocation, resolveQualificationTarget, VALIDATE_ONCE_CEILING_MS} from "../../build/tools/lib/provider_qualification_release.mjs";
 import {planQualificationMigrationRoot, commitQualificationMigrationRoot, verifyQualificationMigrationRoot, validateMigrationRootAuthorization} from "../../build/tools/lib/provider_qualification_migration_root.mjs";
 import {validateGenesisProjection} from "../../build/tools/export_provider_qualification.mjs";
 import {recordMigrationRootAuthorization} from "./record_qualification_migration_authorization.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "../../build/tools/lib/provider_preflight_scope.mjs";
 
 export const PROJECTION_RELATIVE = "build/audit/provider_qualification_release.json";
 export const DUAL_TAG = /^engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/;
@@ -153,7 +155,11 @@ export function parseArgs(argv) {
 export function main(argv = process.argv.slice(2), {stdout = process.stdout} = {}) {
   const {command, options} = parseArgs(argv), engineRoot = path.resolve(options["--engine-root"]);
   if (command === "receipts") {
-    const ids = freshReceipts({receiptsDir: path.join(engineRoot, "plan/orders/W287/receipts"), currentFingerprints: currentProviderCredentialFingerprints({root: engineRoot})});
+    const fingerprints=currentProviderCredentialFingerprints({root:engineRoot});
+    const receiptsDir=path.join(engineRoot,"plan/orders/W287/receipts");
+    const ids = freshReceipts({receiptsDir, currentFingerprints:fingerprints});
+    const reuse=providerPreflightReuseIdentity({root:engineRoot,step:"qualification-receipts",providerId:"all",credentialFingerprint:crypto.createHash("sha256").update(JSON.stringify([...fingerprints].sort())).digest("hex"),route:"bootstrap-qualification-lineage",adapter:"fresh-receipts-v1",validatorFiles:["plan/tools/bootstrap_qualification_lineage.mjs","build/tools/lib/provider_qualification_release.mjs"],inputs:{ids,receiptHashes:ids.map(id=>{const file=path.join(receiptsDir,`${id}.live.receipt.json`);return [id,fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null];})}});
+    recordProviderReuse({root:engineRoot,identity:reuse,outcome:"ran"});
     stdout.write(`FRESH_RECEIPTS ${ids.length} ${ids.join(",") || "-"}\n`); return ids;
   }
   const slug = options["--channel"], episode = options["--episode"], resolved = resolveChannel({engineRoot, slug, episode});

@@ -10,6 +10,7 @@ import {providerAdapterFingerprint, providerCorpusFingerprint, searchProviderPag
 import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
 import {admitProtectedContext} from "./provider_protected_context.mjs";
+import {credential, loadEnv} from "./env.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const QUERY_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/QueryLedgerV2.schema.json"), "utf8"));
@@ -159,6 +160,8 @@ function protectedAdmissionIdentity(frontier,query){
 
 function pageIdentity(frontier, query, cursor, adapter) {
   const requirement = frontier.requirements.get(query.requirementId);
+  const contract = loadFrontierContract(frontier, query.providerId);
+  const credentialFingerprint = providerCredentialIdentity(frontier, query.providerId, adapter.configured);
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
     ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
     : adapter.corpusFingerprint ?? "remote-corpus-unenumerable";
@@ -166,20 +169,16 @@ function pageIdentity(frontier, query, cursor, adapter) {
     requirement: hashPrefixed(requirement),
     query: hashPrefixed(query.canonicalKey),
     providerAdapter: `sha256:${adapter.adapterFingerprint}`,
+    credential: `sha256:${credentialFingerprint}`,
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
     ...(query.resolvedRequest?.requestKey ? {transportRequest: `sha256:${sha256(query.resolvedRequest.requestKey)}`} : {}),
-    providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
+    providerContract: `sha256:${providerContractHash(contract)}`,
+    cursor: hashPrefixed(cursor),
+    filters: hashPrefixed(query.filters || {}),
     ...(query.protectedContext?.mode==="structured"?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
   };
-  const pageKey = `${PAGE_PREFIX}${sha256({
-    runId: frontier.runId,
-    requirementId: query.requirementId,
-    providerId: query.providerId,
-    queryVariantId: query.variantId,
-    cursor,
-    inputHashes,
-  })}`;
+  const pageKey = providerPageReuseKey({requirementId:query.requirementId,providerId:query.providerId,query:query.canonicalKey,filters:query.filters||{},cursor,contractHash:providerContractHash(contract),credentialFingerprint,inputHashes});
   const workUnitId = computeWorkUnitKey({
     runId: frontier.runId,
     stageId: "P04",
@@ -189,6 +188,26 @@ function pageIdentity(frontier, query, cursor, adapter) {
     inputHashes,
   });
   return {pageKey, workUnitId, inputHashes};
+}
+
+export function providerPageReuseKey({requirementId,providerId,query,filters={},cursor=null,contractHash,credentialFingerprint,inputHashes}={}) {
+  if (!requirementId || !providerId || typeof query !== "string" || !HASH.test(String(contractHash||"")) || !HASH.test(String(credentialFingerprint||"")) || !inputHashes || typeof inputHashes !== "object") throw new TypeError("provider page reuse identity is incomplete");
+  return `${PAGE_PREFIX}${sha256({requirementId,providerId,query,filters,cursor,contractHash,credentialFingerprint,inputHashes})}`;
+}
+
+function providerCredentialIdentity(frontier, providerId, configured) {
+  if (typeof configured?.credentialFingerprint === "string" && HASH.test(configured.credentialFingerprint)) return configured.credentialFingerprint.toLowerCase();
+  let keys = [];
+  try {
+    const file = path.join(frontier.root, "build/config/provider_registry.json");
+    const registry = JSON.parse(fs.readFileSync(file, "utf8"));
+    const provider = registry.providers?.find?.(row => row?.id === providerId) || registry.providers?.[providerId];
+    keys = Array.isArray(provider?.keys) ? provider.keys : [];
+  } catch { /* missing registry fails closed through an empty credential identity */ }
+  let fileEnv = {};
+  try { fileEnv = loadEnv(frontier.root); } catch {}
+  const values = Object.fromEntries(keys.map(key => [String(key), crypto.createHash("sha256").update(String(credential({...fileEnv, ...process.env}, String(key)) || "")).digest("hex")]));
+  return sha256({providerId, keys: [...keys].sort(), values});
 }
 
 function circuitWorkUnit(frontier, providerId) {

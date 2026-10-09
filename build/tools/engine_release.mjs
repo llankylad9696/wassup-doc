@@ -14,6 +14,7 @@ import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
+import {appendReuseLedgerRow, readReuseLedger, reuseComponentDigests, reuseIdentitySha256, summarizeReuseLedger} from "./lib/reuse_ledger.mjs";
 
 function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -168,6 +169,13 @@ const COMPARISON_MAX_TREE_BYTES = 64 * 1024 * 1024;
 const COMPARISON_MAX_BLOB_BYTES = 32 * 1024 * 1024;
 const COMPARISON_MAX_PROJECTION_ENTRIES = 4096;
 const COMPARISON_TEST_PLAN_TREE_ENV = "TEST_PLAN_CANDIDATE_TREE_HASH";
+
+function comparisonReuseLedgerPath(root) {
+  const runtimeFile=path.join(root,"build/runtime/reuse_ledger.jsonl");
+  let ignoresRuntime=false;
+  try { ignoresRuntime=/^\s*(?:\/)?build\/runtime\/(?:\*|\*\/\*|)$|^\s*\/build\/runtime\/\s*$/m.test(fs.readFileSync(path.join(root,".gitignore"),"utf8")); } catch {}
+  return ignoresRuntime?runtimeFile:path.join(path.dirname(releaseMarkerPath(root)),"comparison_reuse_ledger.jsonl");
+}
 
 function canonicalEqual(left, right) {
   try { return stableStringify(left) === stableStringify(right); } catch { return false; }
@@ -445,6 +453,19 @@ export function findComparisonPasses(root, comparison, tests, {now = Date.now()}
       /* use-time identity uncertainty is a miss */
     }
   }
+  const projectionFile = path.join(root, "build/audit/provider_qualification_release.json");
+  const projectionDigest = fs.existsSync(projectionFile) ? crypto.createHash("sha256").update(fs.readFileSync(projectionFile)).digest("hex") : null;
+  for (const test of [...requested].sort()) {
+    const matching = eligible.find(row => row.test === test);
+    const components = reuseComponentDigests({sourceCommit: commit, sourceTree: baseHash, qualificationProjection: projectionDigest,
+      testInputClosure: matching ? {scope: matching.cacheScope, closure: matching.inputClosureSha256, identity: matching.identitySha256} : {scope: "missing"},
+      commandRuntime: matching ? {command: matching.command, runtime: matching.runtime} : {available: false}, policy: {maxAgeMs: VALIDATE_ONCE_CEILING_MS}});
+    appendReuseLedgerRow({ledgerPath: comparisonReuseLedgerPath(root), row: {
+      step: "release-comparison-baseline", unitId: `test-${crypto.createHash("sha256").update(test).digest("hex")}`,
+      identitySha256: reuseIdentitySha256(components), outcome: hits.has(test) ? "hit" : "miss",
+      missReason: hits.has(test) ? null : "baseline-not-current", componentDigests: components,
+    }});
+  }
   return hits;
 }
 
@@ -606,7 +627,32 @@ function validateReusableRelease(root, file, expectedTreeHash) {
 function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselineCache = false, hotfixMode = false} = {}) {
   const startedAt = new Date().toISOString();
   const started = Date.now();
-  appendReleaseLedger(root, {step: `suite:${mode}`, status: "started"});
+  const sourceCommit = git(root, ["rev-parse", "HEAD"]).stdout;
+  const qualificationProjection = fs.existsSync(path.join(root, "build/audit/provider_qualification_release.json"))
+    ? crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "build/audit/provider_qualification_release.json"))).digest("hex") : null;
+  const suiteIdentityParts = {
+    source: {commit: sourceCommit, tree: candidateTreeHash},
+    qualificationProjection,
+    testInputClosure: {suite: mode, args, testCatalog: fs.existsSync(path.join(root, "build/tools/lib/hardening_test_catalog.mjs")) ? crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "build/tools/lib/hardening_test_catalog.mjs"))).digest("hex") : null},
+    commandRuntime: {command: process.execPath, args: ["build/tools/verify_project_hardening.mjs", ...args], node: process.version, platform: process.platform, arch: process.arch, ci: process.env.CI || "1", baselineCache: allowBaselineCache, hotfixMode},
+    policy: fs.existsSync(path.join(root, "build/config/engine_release_policy.json")) ? crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"))).digest("hex") : null,
+  };
+  const {components:suiteComponents,identitySha256:suiteIdentity}=releaseSuiteReuseIdentity(suiteIdentityParts);
+  const suiteUnitId=`source-${sourceCommit.slice(0,16)}-${mode}`;
+  try {
+    const previous=readReuseLedger({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl")});
+    const hit=[...previous].reverse().some(row=>row.step===`release-suite:${mode}`&&row.unitId===suiteUnitId&&row.identitySha256===suiteIdentity&&["ran","hit"].includes(row.outcome));
+    if(hit){
+      const releaseRows=fs.readFileSync(path.join(root,"build/runtime/engine_release_ledger.jsonl"),"utf8").split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
+      const complete=[...releaseRows].reverse().find(row=>row.step===`suite:${mode}`&&row.reuseIdentitySha256===suiteIdentity&&row.status==="passed");
+      if(complete){
+        appendReuseLedgerRow({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
+        appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused"});
+        return {...complete,execution:"reused"};
+      }
+    }
+  } catch { /* malformed or incomplete prior evidence is a cache miss */ }
+  appendReleaseLedger(root, {step: `suite:${mode}`, status: "started",reuseIdentitySha256:suiteIdentity});
   const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: root,
     env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1", TEST_PLAN_CANDIDATE_TREE_HASH: candidateTreeHash,
@@ -631,8 +677,17 @@ function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselin
   const passed = !result.error && result.status === 0;
   const outputEvidence = protectedSuiteOutputEvidence(combined);
   const row = {mode, status: passed ? "passed" : "failed", failed: passed ? 0 : Math.max(1, failedTests.length), failedTests, ...outputEvidence, exitCode: result.status ?? null, error: result.error?.message || null, output: combined.slice(-12000), startedAt, durationMs: Date.now() - started};
-  appendReleaseLedger(root, {step: `suite:${mode}`, ...row});
+  appendReuseLedgerRow({ledgerPath: path.join(root, "build/runtime/reuse_ledger.jsonl"), row: {
+    step: `release-suite:${mode}`, unitId: suiteUnitId,
+    identitySha256: suiteIdentity, outcome: "ran", missReason: null, componentDigests: suiteComponents,
+  }});
+  appendReleaseLedger(root, {step: `suite:${mode}`, reuseIdentitySha256:suiteIdentity, ...row});
   return row;
+}
+
+export function releaseSuiteReuseIdentity(parts) {
+  const components = reuseComponentDigests(parts);
+  return {components,identitySha256:reuseIdentitySha256(components)};
 }
 
 function timedReleaseStep(root, timingRoot, timingEpisode, releaseId, step, operation) {
@@ -746,11 +801,31 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   const seededBaselineResults = previous?.evidence ? seedCanonicalTestCache(root, previous.evidence) : 0;
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
-  appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles});
-  const targetedResults = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "affected", () => runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"}));
+  const affectedIdentity=releaseSuiteReuseIdentity({source:{commit:head,tree:tree.hash},qualificationProjection:qualificationBinding.projectionDigest,
+    testInputClosure:{tests:[...affected.tests].sort(),unmapped:[...affected.unmappedFiles].sort()},commandRuntime:{command:"runAffectedTests",node:process.version,platform:process.platform,arch:process.arch},policy:crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"build/config/engine_release_policy.json"))).digest("hex")});
+  const affectedUnitId=`source-${head.slice(0,16)}-affected`;
+  let targetedResults=null;
+  try {
+    const prior=readReuseLedger({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl")});
+    if(prior.some(row=>row.step==="release-suite:affected"&&row.unitId===affectedUnitId&&row.identitySha256===affectedIdentity.identitySha256&&["ran","hit"].includes(row.outcome))){
+      const rows=fs.readFileSync(path.join(root,"build/runtime/engine_release_ledger.jsonl"),"utf8").split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
+      const complete=[...rows].reverse().find(row=>row.step==="validation:affected-tests"&&row.reuseIdentitySha256===affectedIdentity.identitySha256&&row.status==="passed"&&Array.isArray(row.results));
+      if(complete)targetedResults=complete.results;
+    }
+  }catch{}
+  if(targetedResults){
+    appendReuseLedgerRow({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:"release-suite:affected",unitId:affectedUnitId,identitySha256:affectedIdentity.identitySha256,outcome:"hit",missReason:null,componentDigests:affectedIdentity.components}});
+    appendReleaseLedger(root,{step:"validation:affected-tests",status:"passed",tests:affected.tests,unmappedEnginePaths:affected.unmappedFiles,reuseIdentitySha256:affectedIdentity.identitySha256,execution:"reused",results:targetedResults});
+  }else{
+    appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles,reuseIdentitySha256:affectedIdentity.identitySha256});
+    targetedResults = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "affected", () => runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"}));
+    const targetStatus=targetedResults.some(row=>row.status==="failed")?"completed-with-failures":"passed";
+    appendReuseLedgerRow({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:"release-suite:affected",unitId:affectedUnitId,identitySha256:affectedIdentity.identitySha256,outcome:"ran",missReason:null,componentDigests:affectedIdentity.components}});
+    appendReleaseLedger(root, {step:"validation:affected-tests",status:targetStatus,tests:affected.tests,unmappedEnginePaths:affected.unmappedFiles,reuseIdentitySha256:affectedIdentity.identitySha256,results:targetedResults});
+  }
   const targetedFailures = targetedResults.filter(row => row.status === "failed");
   const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
-  appendReleaseLedger(root, {step: "validation:affected-tests", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test)});
+  appendReleaseLedger(root, {step: "validation:affected-classification", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test),reuseIdentitySha256:affectedIdentity.identitySha256});
   qualificationCandidateStatus(root, qualificationProjectionBytes);
 
   const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
@@ -853,6 +928,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     queuedRepairOrders,
     suites,
     testPlanSha256: testPlan?.planSha256 || null,
+    reuseHitRates: (()=>{try{return summarizeReuseLedger(readReuseLedger({ledgerPath:path.join(root,"build/runtime/reuse_ledger.jsonl")})).steps;}catch{return {};}})(),
     blockingReasons,
   };
   if (blockingReasons.length) {

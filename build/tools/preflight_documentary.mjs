@@ -5,6 +5,7 @@ import {spawnSync} from "node:child_process";
 import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {validateArchitecture} from "./validate_architecture.mjs";
+import {providerPreflightReuseIdentity,recordProviderReuse} from "./lib/provider_preflight_scope.mjs";
 
 const ROOT=process.cwd(),providersOnly=process.argv.includes("--providers-only"),diagnostic=process.argv.includes("--diagnostic");
 if(!diagnostic)verifyGateIntegrity("preflight_documentary.mjs");
@@ -21,6 +22,8 @@ if(diagnostic){
 if(diagnostic){console.error(`DIAGNOSTIC ONLY: architecture=${architecture.files}; connectivity and gate integrity were deliberately not proven. This mode can never authorize production.`);process.exitCode=2;}
 else{
   const probe=spawnSync(process.execPath,[path.join(ROOT,"build","tools","preflight_media_sources.mjs")],{cwd:ROOT,stdio:"inherit",shell:false,env:process.env,windowsHide:true});
+  const reuse=providerPreflightReuseIdentity({root:ROOT,step:"documentary-preflight",providerId:"all",route:"documentary-preflight-v1",adapter:"preflight-media-sources",validatorFiles:["build/tools/preflight_documentary.mjs","build/tools/validate_architecture.mjs"],inputs:{providersOnly,diagnostic,mediaResult:fs.existsSync(path.join(ROOT,"build/media_preflight_pass.json"))?fs.readFileSync(path.join(ROOT,"build/media_preflight_pass.json")):null,probeStatus:probe.status}});
+  recordProviderReuse({root:ROOT,identity:reuse,outcome:probe.status===0?"ran":"miss",missReason:"provider-preflight-failed"});
   // Messages are niche-neutral (2026-08-06): this preflight is the generic production readiness
   // check every channel runs, so "Documentary provider preflight failed" was simply wrong text on a
   // true-crime or finance episode. (The FILE name is still niche-flavoured; renaming it touches the
