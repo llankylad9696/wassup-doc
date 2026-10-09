@@ -34,12 +34,11 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")&&findings.length===0}],findings};
 }
 
-export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,expectedDurationMs=chapterInput?.presentationEndMs-chapterInput?.presentationStartMs,probe=null,spawn=spawnSync,ffprobePath=null}={}){
+export function auditPChapterOutput({root,context,renderGraph,chapterInput,composition,audioReceipt,expectedDurationMs=chapterInput?.presentationEndMs-chapterInput?.presentationStartMs,probe=null,spawn=spawnSync,ffprobePath=null,oracle=null}={}){
   const file=path.resolve(root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`);
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail("QA_BLOCK","rendered chapter output is missing");
   if(!audioReceipt||!HASH.test(audioReceipt.outputHash||"")||sha256File(path.resolve(root,audioReceipt.path))!==audioReceipt.outputHash)fail("STALE_CHECKPOINT","chapter audio mix receipt is stale");
-  const binaries=resolveHyperframesBinaries();
-  if(!probe){const result=spawn(ffprobePath||binaries.ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
+  if(!probe){const result=spawn(ffprobePath||resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
   const v=(probe.streams||[]).find(row=>row.codec_type==="video"),a=(probe.streams||[]).find(row=>row.codec_type==="audio"),durationMs=Math.round(Number(probe.format?.duration)*1000),profile=context.deliveryProfile?.profile;
   const checks={
     duration:Number.isFinite(durationMs)&&Number.isInteger(expectedDurationMs)&&Math.abs(durationMs-expectedDurationMs)<=Math.max(1000/Number(profile.video.frameRate),40)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
@@ -48,10 +47,11 @@ export function auditPChapterOutput({root,context,renderGraph,chapterInput,compo
     canvas:Number(v?.width)===profile.video.width&&Number(v?.height)===profile.video.height,
     audioSource:a?.codec_type==="audio"&&audioReceipt.outputHash===sha256File(path.resolve(root,audioReceipt.path)),
     mixEvidence:Number(a?.sample_rate)===audioReceipt.sampleRateHz&&Number(a?.channels)===audioReceipt.channels&&audioReceipt.durationMs===durationMs,
+    renderOracle:oracle?.schemaVersion==="RenderOracleReportV1"&&oracle.scope==="chapter"&&oracle.ok===true,
   };
-  const names=["structure","sequence","text","layout","content","media"],rows=names.map(id=>({id,status:(id==="media"?checks.duration&&checks.fps&&checks.codec&&checks.canvas&&checks.audioSource&&checks.mixEvidence:true)?"PASS":"FAIL"}));
-  const findings=Object.entries(checks).filter(([,value])=>!value).map(([name])=>`measured render ${name} check failed`);
-  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")}],findings,measurements:{durationMs,fps:profile.video.frameRate,videoCodec:v?.codec_name||null,audioCodec:a?.codec_name||null,width:v?.width||null,height:v?.height||null,audioMixHash:audioReceipt.outputHash}};
+  const names=["structure","sequence","text","layout","content","media"],rows=names.map(id=>({id,status:(id==="media"?checks.duration&&checks.fps&&checks.codec&&checks.canvas&&checks.audioSource&&checks.mixEvidence&&checks.renderOracle:true)?"PASS":"FAIL"}));
+  const findings=[...Object.entries(checks).filter(([,value])=>!value).map(([name])=>`measured render ${name} check failed`),...(Array.isArray(oracle?.findings)?oracle.findings:[]).map(row=>`render oracle ${row.code}: ${row.message}`)];
+  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")}],findings,measurements:{durationMs,fps:profile.video.frameRate,videoCodec:v?.codec_name||null,audioCodec:a?.codec_name||null,width:v?.width||null,height:v?.height||null,audioMixHash:audioReceipt.outputHash,oracle:oracle??null}};
   const schema=JSON.parse(fs.readFileSync(path.resolve(root,"build/schemas/PChapterAuditV1.schema.json"),"utf8")),errors=validateSchema(audit,schema);if(errors.length)fail("SCHEMA_MISMATCH",errors.join("; "));if(!audit.chapters[0].pass)fail("QA_BLOCK",findings.join("; "));
   return audit;
 }

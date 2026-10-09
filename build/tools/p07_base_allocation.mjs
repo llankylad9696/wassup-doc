@@ -5,6 +5,7 @@ import path from "node:path";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
+import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
 
 const TASK = "p07-base-allocation";
 const MODEL = "claude-opus-5-5";
@@ -143,7 +144,7 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget, treatmentRanking = null} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
@@ -186,7 +187,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
-  const managedEditorial=Boolean(opusClient?.managedEditorialBudget);const budgetReceipt = managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget, estimatedUsd);
+  const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
   const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
@@ -196,13 +197,17 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
+    ...(variety ? [VARIETY_PROMPT_TEXT] : []),
   ].join("\n");
-  const userText = JSON.stringify({episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions});
+  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
+  const decide=async({attempt=0,repair=null}={})=>{
+  const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
+  const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);
   let response;
   try {
     const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
     const request={task:TASK,...(!managedEditorial?{provider:PROVIDER,model:MODEL,budgetReservation:{...budgetReceipt,estimatedUsd}}:{}),systemText,userText,jsonMode:true,requestedOutputTokens:4000,reasoningEffort:"high"};
-    if(typeof opusClient==="function")request.requestId=requestId;
+    if(typeof opusClient==="function")request.requestId=attempt?`${requestId}-r${attempt}`:requestId;
     response = await call(request);
   } catch (error) {
     throw Object.assign(new Error(`P07a editorial allocation deferred: ${error.message}`), {code:error.code||error.errorClass||"AUTH_UNAVAILABLE",cause:error,action:error.action||"PAUSE_CHECKPOINT"});
@@ -237,5 +242,15 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot, treatmentRanking});
   if (!checked.ok) throw new TypeError(`Opus allocation rejected: ${checked.errors.join("; ")}`);
+  return allocation;
+  };
+  let allocation=await decide();
+  if(!variety)return allocation;
+  const alternatives=new Map(compactOptions.map(group=>[`${group.beatId}@${group.wordStartMs}`,group.options.map(option=>({candidateId:option.candidateId,treatmentId:option.treatmentId}))]));
+  const evaluate=value=>evaluateStoryboardVariety({rows:value.beats,priorRows:variety.priorRows||[],chapters:variety.chapters||[],profile:variety.profile,signatureOpportunityIds:variety.signatureOpportunityIds||[],fairUseCandidateIds:variety.fairUseCandidateIds||[],alternatives});
+  let evaluation=evaluate(allocation);if(evaluation.ok)return allocation;
+  allocation=await decide({attempt:1,repair:{instruction:varietyRepairText(evaluation.violations),violations:evaluation.violations,previousBeats:allocation.beats.map(({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale})=>({beatId,wordStartMs,candidateId,treatmentId,opportunityIds,parameterOptions,rationale}))}});
+  evaluation=evaluate(allocation);
+  if(!evaluation.ok)throw Object.assign(new Error(`P07 storyboard variety rejected after one repair: ${evaluation.violations.map(row=>`${row.code} ${row.unitKeys.join(",")}`).join("; ")}`),{code:"QA_BLOCK",violations:evaluation.violations});
   return allocation;
 }

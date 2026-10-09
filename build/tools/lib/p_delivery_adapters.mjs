@@ -25,6 +25,7 @@ import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepa
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
+import {evaluateRenderOracle,measureRenderOracle} from "./render_oracle.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -472,6 +473,10 @@ function guardedP12Concat({context, args, scope} = {}) {
       audioAttestation.outputSha256 !== finalHash || audioAttestation.additionalCueMixApplied !== false || audioAttestation.continuity !== "byte-identical-chapter-owned-audio") {
     throw Object.assign(new Error("P12 chapter-owned audio attestation does not bind this exact assembled final and run"), {code: "STALE_CHECKPOINT"});
   }
+  const oracleProfile = loadDeliveryProfile(root).profile;
+  const finalOracle = evaluateRenderOracle({measurement: measureRenderOracle({file: safeFile(root, finalPath), profile: oracleProfile, durationSeconds: duration, ffmpegPath: ffmpegPath()}), profile: oracleProfile, scope: "final"});
+  writeJson(root, `build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/render_oracle.json`, finalOracle);
+  if (!finalOracle.ok) throw Object.assign(new Error(`P12 final render oracle failed: ${finalOracle.findings.map(row => `${row.code}: ${row.message}`).join("; ")}`), {code: "QA_BLOCK"});
   const chapterAudio = entries.map(row => ({path: row.file, sha256: row.sha256}));
   const basePass = {episode, runId: context.stageRunId, final: finalPath, finalSha256: finalHash, durationSeconds: duration,
     concatManifest: concatRelative, concatManifestSha256: projectSha(root, concatRelative),

@@ -14,6 +14,9 @@ import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {loadNoveltySnapshot,rankEpisodeTreatments,rankedTreatmentIdsFor,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
+import {buildVarietyProfile} from "./lib/storyboard_variety.mjs";
+import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});}
@@ -54,10 +57,10 @@ export function batchAllocationGroups(groups){
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
-export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,context}={}){
+export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,context}={}){
   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
   const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot,treatmentRanking};
-  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,...(treatmentRanking?{rankingHash:treatmentRanking.rankingHash}:{}),...(editorialPolicyHash?{editorialPolicyHash}:{})});
+  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,...(treatmentRanking?{rankingHash:treatmentRanking.rankingHash}:{}),...(editorialPolicyHash?{editorialPolicyHash}:{}),...(variety?{varietyProfileHash:variety.profile.profileHash,fairUseCandidateIds:variety.fairUseCandidateIds}:{})});
   const baseFile=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/base.checkpoint.json");
   let allocationCheckpoint=readCheckpoint(baseFile,{kind:"P07_BASE",inputHash:baseInputHash,episodeId,runId});
   let allocation=allocationCheckpoint?.allocation;
@@ -69,7 +72,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const groups=batchAllocationGroups(chapterGroups({allocation:{beats:[]},opportunities:boundedOpportunities,wordAlignment}));
     const parts=[];
     for(const group of groups){
-      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),part=await allocateBaseAndSignature({episodeId,inventory,opportunities:inputOps,wordAlignment,opusClient:baseClient,opusBudget,treatmentRanking});
+      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),part=await allocateBaseAndSignature({episodeId,inventory,opportunities:inputOps,wordAlignment,opusClient:baseClient,opusBudget,treatmentRanking,variety:variety?{...variety,chapters:wordAlignment.chapters||[],priorRows:parts.flatMap(row=>row.allocation.beats)}:null});
       const partHash=renderGraphHash({input:baseInputHash,chapterId:group.chapterId,allocation:part});
       const review=validIndependentReview(await reviewAllocation({allocation:part,episodeId,runId,scope:"P07_BASE",inputHash:partHash,chapterId:group.chapterId}),{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(part.opusDecisionReceipt),inputHash:partHash});
       parts.push({chapterId:group.chapterId,allocation:part,review,inputHash:partHash});
@@ -135,6 +138,8 @@ export async function produceP07(context){
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const inventory={...inv,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot};
   const fitCatalog=treatmentFitCatalogFor(context),noveltySnapshot=loadNoveltySnapshot({root:context.root,channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,policy:fitCatalog.policy}),treatmentRanking=rankEpisodeTreatments({episodeId:context.episode,runId:context.runId,opportunities:requirements,inventory:inv,profile:context.profile,catalog:fitCatalog,noveltySnapshot});
+  const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking});
   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
@@ -147,7 +152,7 @@ export async function produceP07(context){
     if(JSON.stringify([...(decision.beatIds||[])].sort())!==JSON.stringify(beatIds)||JSON.stringify([...(decision.overlayOptionIds||[])].sort())!==JSON.stringify(overlayOptionIds))throw Object.assign(new Error("P07 reviewer did not attest complete exact beat and overlay option coverage"),{code:"QA_BLOCK"});
     const producer=editorialProducerIdentity(payload.opusDecisionReceipt);return {episodeId:context.episode,runId:context.runId,scope,producerIdentity:producer,reviewerIdentity:{provider:receipt.provider,model:receipt.selectedModel,sessionId:receipt.sessionId,requestId:receipt.requestId,accountId:receipt.accountId,transport:receipt.transport},route:{provider:receipt.provider,model:receipt.selectedModel,reasoningEffort:receipt.reasoningEffort,accountId:receipt.accountId,transport:receipt.transport},routeEvidence:receipt,inputHashes:{allocation:`sha256:${inputHash}`},observedMediaHashes:[],findings:decision.findings||[],verdict:decision.verdict,requestId:receipt.requestId,responseId:receipt.responseId,usage:receipt.usage||{},reviewedAt:receipt.completedAt};
   };
-  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
+  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements,wordAlignment:alignment,overlayOptions,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
   const baseHash=renderGraphHash(allocation),overlayHash=renderGraphHash(overlays);
   const allReviews=[...allocationCheckpoint.reviews,...overlayCheckpoint.reviews],first=allReviews[0]?.review;if(!first)throw Object.assign(new Error("P07 chapter review aggregate is empty"),{code:"QA_BLOCK"});

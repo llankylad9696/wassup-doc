@@ -17,7 +17,7 @@ const isNumericLiteral = value => /^\d+(?:\.\d+)?$/u.test(value);
 const isYearJoiner = (tokens,index) => [19,20].includes(NUMBER_WORDS.get(tokens[index-3]?.value))
   && NUMBER_WORDS.get(tokens[index-2]?.value)>=20 && NUMBER_WORDS.get(tokens[index-2]?.value)<100
   && NUMBER_WORDS.get(tokens[index-1]?.value)<10 && [19,20].includes(NUMBER_WORDS.get(tokens[index+1]?.value));
-function comparableWords(rows) {
+export function comparableWords(rows) {
   const raw = rows.flatMap((row, rowIndex) => wordsOf(String(row.text || "")
     .replace(/\$([\d,]+(?:\.\d{1,2})?)/gu, (_match, amount) => `${amount}${/\b(?:million|billion|trillion)\b/iu.test(String(rows[rowIndex + 1]?.text || "")) ? "" : " dollars"}`)
     .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety) (zero|one|two|three|four|five|six|seven|eight|nine) point (zero|one|two|three|four|five|six|seven|eight|nine)\b/giu, (_match, tens, units, fraction) => `${NUMBER_WORDS.get(tens.toLowerCase()) + NUMBER_WORDS.get(units.toLowerCase())}.${NUMBER_WORDS.get(fraction.toLowerCase())}`)
@@ -86,34 +86,46 @@ function audioChannels(bytes) {
   }
   return null;
 }
-function mapBeatSpans(pkg, alignment) {
+function matchBeatAt(byText,expected,start){
+  let inputIndex=start,expectedIndex=0;
+  while(inputIndex<byText.length&&expectedIndex<expected.length){
+    if(sameNarrationWord(byText[inputIndex].value,expected[expectedIndex])){inputIndex++;expectedIndex++;continue;}
+    const value=byText[inputIndex].value;
+    if(expected[expectedIndex]==="dollars"&&isNumberToken(expected[expectedIndex-1]||"")){expectedIndex++;continue;}
+    if(["a","an","the"].includes(value)&&(byText[inputIndex+1]?.value===value||value===expected[expectedIndex-1])){inputIndex++;continue;}
+    break;
+  }
+  return {inputIndex,expectedIndex};
+}
+export function mapBeatSpans(pkg, alignment) {
   const byText=comparableWords(alignment.words);
-  const spans=[]; let cursor=0;
+  const spans=[],mismatches=[];let cursor=0;
   for (const beat of pkg.beats) {
     const expected=comparableWords([{text:beat.narration}]).map(row=>row.value);
     if (!expected.length) throw Object.assign(new Error(`beat ${beat.beatId} has no matchable narration words`),{code:"MISSING_FIELD"});
-    let found=-1,foundEnd=-1;
+    let found=-1,foundEnd=-1,best={matched:-1,inputIndex:-1};
     for(let start=0;start<byText.length;start++) {
       if(byText[start].startIndex<cursor) continue;
-      let inputIndex=start, expectedIndex=0;
-      while(inputIndex<byText.length&&expectedIndex<expected.length) {
-        if(sameNarrationWord(byText[inputIndex].value,expected[expectedIndex])) {inputIndex++;expectedIndex++;continue;}
-        const value=byText[inputIndex].value;
-        if(expected[expectedIndex]==="dollars"&&isNumberToken(expected[expectedIndex-1]||"")) {expectedIndex++;continue;}
-        if(["a","an","the"].includes(value)&&(byText[inputIndex+1]?.value===value||value===expected[expectedIndex-1])) {inputIndex++;continue;}
-        break;
-      }
-      if(expectedIndex===expected.length){found=start;foundEnd=inputIndex-1;break;}
+      const match=matchBeatAt(byText,expected,start);
+      if(match.expectedIndex===expected.length){found=start;foundEnd=match.inputIndex-1;break;}
+      if(match.expectedIndex>best.matched)best={matched:match.expectedIndex,inputIndex:match.inputIndex};
     }
-    if(found<0) throw Object.assign(new Error(`meaningful beat ${beat.beatId} has no ordered narration word mapping`),{code:"COVERAGE_BLOCK"});
+    if(found<0){const heard=best.inputIndex>=0?byText[best.inputIndex]:undefined,index=Math.max(0,best.matched);mismatches.push({beatId:beat.beatId,expectedWordIndex:index,expectedWord:expected[index]??null,heardWord:heard?.value??null,heardAtMs:heard?alignment.words[heard.startIndex].startMs:null,narration:String(beat.narration??"")});continue;}
     const start=alignment.words[byText[found].startIndex],end=alignment.words[byText[foundEnd].endIndex];
     spans.push({beatId:beat.beatId,startWordId:start.wordId,endWordId:end.wordId,startMs:start.startMs,endMs:end.endMs});
     cursor=byText[foundEnd].endIndex+1;
   }
+  if(mismatches.length){const first=mismatches[0];throw Object.assign(new Error(`P02 narration differs from the script (no ordered narration word mapping) in ${mismatches.length} beat(s); first: beat ${first.beatId} script word ${first.expectedWordIndex+1} "${first.expectedWord}" was heard as ${first.heardWord===null?"nothing":`"${first.heardWord}"`}${first.heardAtMs===null?"":` at ${first.heardAtMs} ms`}`),{code:"COVERAGE_BLOCK",narrationMismatches:mismatches});}
   const assigned=new Set();for(const span of spans){const start=Number(span.startWordId.slice(2))-1,end=Number(span.endWordId.slice(2))-1;for(let index=start;index<=end;index++)assigned.add(index);}
   const unassignedWordRanges=[];for(let index=0;index<alignment.words.length;){if(assigned.has(index)){index++;continue;}const start=index;while(index+1<alignment.words.length&&!assigned.has(index+1))index++;const end=index;unassignedWordRanges.push({startWordId:alignment.words[start].wordId,endWordId:alignment.words[end].wordId,count:end-start+1});index++;}
   if(unassignedWordRanges.length)throw Object.assign(new Error(`P02 narration alignment contains unassigned transcript word ranges: ${JSON.stringify(unassignedWordRanges)}`),{code:"COVERAGE_BLOCK",unassignedWordRanges});
   return spans;
+}
+export function writeNarrationQaReport({root,episode,runId,audioSha256,mismatches}={}){
+  const relative=`build/runtime/pipeline/${episode}/runs/${runId}/narration_qa.json`,file=path.join(root,relative);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,`${JSON.stringify({schemaVersion:"NarrationQaReportV1",episodeId:episode,runId,status:"MISMATCH",audioSha256,mismatchCount:mismatches.length,mismatches},null,2)}\n`);
+  return relative;
 }
 function deriveChapterSpans(pkg, beatWordSpans) {
   const byBeat=new Map(beatWordSpans.map(row=>[row.beatId,row]));
@@ -128,7 +140,10 @@ export async function produceP02(context){
   const retained=readRetainedS05({root:context.root,episode:context.episode});
   const scriptPackage=JSON.parse(fs.readFileSync(path.join(context.root,"scripts",context.episode,"script_package.v2.json"),"utf8"));
   const preliminary=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters:[],episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
-  const beatWordSpans=mapBeatSpans(scriptPackage,preliminary),chapterWordSpans=deriveChapterSpans(scriptPackage,beatWordSpans);
+  let beatWordSpans;
+  try{beatWordSpans=mapBeatSpans(scriptPackage,preliminary);}
+  catch(error){if(Array.isArray(error?.narrationMismatches))writeNarrationQaReport({root:context.root,episode:context.episode,runId:context.runId,audioSha256:retained.audio.sha256,mismatches:error.narrationMismatches});throw error;}
+  const chapterWordSpans=deriveChapterSpans(scriptPackage,beatWordSpans);
   const chapters=chapterWordSpans.map(({chapterId,startMs,endMs,startWordId,endWordId})=>({chapterId,startMs,endMs,startWordId,endWordId}));
   const artifact=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters,episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
   const validation=validateNarrationAlignment(artifact,{episodeId:context.episode,expectedAudioHash:retained.audio.sha256});if(!validation.valid)throw new Error(`retained alignment invalid: ${validation.errors.join("; ")}`);
