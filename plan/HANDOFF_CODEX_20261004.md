@@ -2266,3 +2266,12 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      merging, not only the schematic Acceptance lines; each escaped regression costs a 16-min preship.
      Provider follow-ups (fix, never remove): dpla, freesound, klipy, noaa-photo, pexels, usgs CAPABILITY_UNAVAILABLE;
      logo-dev PROVIDER_SHAPE_ERROR; loc TRANSPORT_FAILURE (run 23 probe table).
+198. UPDATE (2026-10-09 22:25, Claude director): 454f4f6 landed the class fix: lane_build runs affected tests on the
+     lane commit before merging (LANE_BUILD_SKIP_AFFECTED=1 only for the W999 fixture) and waits on the per-repo
+     .tmp/ship_release.active marker. Run 25: preship + release a0ab24d (engine 4be666e0...) + sync passed; ADOPT
+     REFUSED: protected critical replay in the channel checkout failed (a) provider admission tests not accepting
+     QUALIFICATION_LINEAGE_MIGRATION_REQUIRED (correct fail-closed refusal at generation zero) and (b) W424's
+     release-train assertion loading the real affected map in a channel (no plan/ tests). Fixed 5274121.
+     RUNNING: bootstrap run 26 (plan/orders/W449/bootstrap_run26.out) -> successor release, sync, adopt, gen 1.
+     On success: start EP001 real run (option b). CLASS FIX CANDIDATE: preship should replay the critical suite in a
+     channel-shaped checkout so adopt-only failures surface before the 30-min release.
