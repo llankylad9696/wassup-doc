@@ -1,23 +1,23 @@
 [DISPATCH] exit=0 report-final=W446-READY-TO-SHIP: yes
 auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
-[1] node --test build/tools/test_render_oracle.mjs ::   Error: ENOENT: no such file or directory, open 'C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W446\build\p11_render_chapters.mjs'     errno: -4058,     code: 'ENOENT',     syscall: 'open',     path: 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W446\\build\\p11_render_chapters.mjs'   } 
-[1] node --test build/tools/test_chapter_audio_master.mjs ::     code: 'ERR_ASSERTION',     actual: 4294967294,     expected: 0,     operator: 'strictEqual',     diff: 'simple'   } 
-[0] node --test build/tools/test_storyboard_variety.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 6792.3934 
-[0] node --test build/tools/test_p02_narration_qa.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 540.9092 
-[0] node --test build/tools/test_w365_audio_render.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 709.4559 
-[0] node --test build/tools/test_p07_base_allocation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 637.3528 
-[0] node --test build/tools/test_p07_overlay.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 156.2268 
-[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 683.3723 
-[0] node --test build/tools/test_p07_p11_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 724.8242 
-[0] node --test build/tools/test_p02_p03_roundtrip.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 836.5961 
-[0] node --test build/tools/test_narration_alignment.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 372.1386 
-[0] node --test build/tools/test_p11_render_route.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 988.7614 
-[0] node --test build/tools/test_p12_p13_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1117.1538 
-[0] node --test build/tools/test_p12_supplier_contract.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 953.5514 
-[0] node --test build/tools/test_audio_plan.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 763.8891 
-[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2122.1743 
-[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1315.23 
+[0] node --test build/tools/test_render_oracle.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 49721.1106 
+[0] node --test build/tools/test_chapter_audio_master.mjs :: ℹ pass 4 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2649.9753 
+[0] node --test build/tools/test_storyboard_variety.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 6894.0237 
+[0] node --test build/tools/test_p02_narration_qa.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 786.1713 
+[0] node --test build/tools/test_w365_audio_render.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 856.0126 
+[0] node --test build/tools/test_p07_base_allocation.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 769.3765 
+[0] node --test build/tools/test_p07_overlay.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 160.3515 
+[0] node --test build/tools/test_p07_p10_contract.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 658.645 
+[0] node --test build/tools/test_p07_p11_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 813.6735 
+[0] node --test build/tools/test_p02_p03_roundtrip.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 933.1637 
+[0] node --test build/tools/test_narration_alignment.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 456.5211 
+[0] node --test build/tools/test_p11_render_route.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1256.3336 
+[0] node --test build/tools/test_p12_p13_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1081.5696 
+[0] node --test build/tools/test_p12_supplier_contract.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1019.3428 
+[0] node --test build/tools/test_audio_plan.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 709.6882 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2207.809 
+[0] node --test build/tools/test_rule_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 815.4294 
 [0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
 [0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
 [0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (139 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 

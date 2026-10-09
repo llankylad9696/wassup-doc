@@ -1,0 +1,13 @@
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 11:21:11] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 11:21:20] publish W103 media-flow gate
+[ship 11:22:05] export generation-0 genesis qualification projection (zero qualified providers)
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+fatal: Needed a single revision
+fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
+[ship 11:22:15] preship check
