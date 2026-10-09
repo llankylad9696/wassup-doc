@@ -1,0 +1,31 @@
+[DISPATCH] exit=0 report-final=W456C-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[first rc=0] node --check build/tools/lib/p_stage_runtime.mjs :: 
+[first rc=0] node --check build/tools/lib/p_recovery_resolver.mjs :: 
+[first rc=0] node --check build/tools/lib/p_stage_gates.mjs :: 
+[first rc=0] node --test build/tools/test_p_stage_reuse_ledger.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 4671.0768 
+[first rc=0] node --test build/tools/test_p_early_cutoff_reuse.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 700.1018 
+[first rc=0] node --test build/tools/test_p_recovery_ledger_regression.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 626.5856 
+[first rc=0] node build/tools/test_p_supervisor.mjs :: PASS G12g eligibility expiration and unknown reset never broaden recovery PASS G12h persistent watcher delays PASS G10j typed package failures PASS G08d launch error identity PASS G11c quota interruption and transport classification test_p_supervisor: PASS (12 safety groups) 
+[first rc=0] node build/tools/test_p_readiness.mjs :: ℹ pass 17 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 6749.316 
+[first rc=0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[first rc=0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[first rc=0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[first rc=0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[first rc=0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1188 engine source files checked undefined-identifier scan: PASS 
+[second rc=0] node --check build/tools/lib/p_stage_runtime.mjs :: 
+[second rc=0] node --check build/tools/lib/p_recovery_resolver.mjs :: 
+[second rc=0] node --check build/tools/lib/p_stage_gates.mjs :: 
+[second rc=0] node --test build/tools/test_p_stage_reuse_ledger.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1173.3958 
+[second rc=0] node --test build/tools/test_p_early_cutoff_reuse.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 608.2706 
+[second rc=0] node --test build/tools/test_p_recovery_ledger_regression.mjs :: ℹ pass 2 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 605.0748 
+[second rc=0] node build/tools/test_p_supervisor.mjs :: PASS G12g eligibility expiration and unknown reset never broaden recovery PASS G12h persistent watcher delays PASS G10j typed package failures PASS G08d launch error identity PASS G11c quota interruption and transport classification test_p_supervisor: PASS (12 safety groups) 
+[second rc=0] node build/tools/test_p_readiness.mjs :: ℹ pass 17 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 7231.3015 
+[second rc=0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[second rc=0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[second rc=0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[second rc=0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[second rc=0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1188 engine source files checked undefined-identifier scan: PASS 
+[REUSE_REGRESSION] lane schematic, scope, command, guard, or commit identity drifted
+REUSE_LEDGER_SUMMARY {"total":121,"steps":{"lane-acceptance":{"total":121,"hit":0,"miss":0,"ran":121,"refused":0,"hitRate":0}}}
