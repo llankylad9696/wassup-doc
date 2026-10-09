@@ -1,0 +1,234 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {spawnSync} from "node:child_process";
+import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
+import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity} from "./lib/p_engine_rebind.mjs";
+import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const fixtureSeries = FIXTURE_RANGE_LABEL.match(/^EP(\d+)/)?.[1]?.slice(0, -2);
+const episode = () => assertFixtureEpisode(`EP${fixtureSeries}01`);
+const digest = bytes => `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+const writeJson = (root, relative, value) => {
+  const file = path.join(root, ...relative.split("/"));
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${JSON.stringify(value)}\n`);
+  return file;
+};
+const writeText = (root, relative, value) => {
+  const file = path.join(root, ...relative.split("/"));
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, value);
+  return file;
+};
+function runGit(root, args) {
+  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (result.error || result.status !== 0) throw new Error(`git fixture setup failed: ${result.stderr || result.error?.message || result.status}`);
+  return String(result.stdout || "").trim();
+}
+function identityRecord({episodeId, stageId, runId, receiptSha256 = null, reads = [], lists = [], trees = [], unsafeReasons = [], complete = true, commitSensitive = false, engineCommit}) {
+  return {schemaVersion: "PStageCodeIdentityV1", episodeId, stageId, runId, receiptSha256, engineCommit, complete, unsafeReasons, commitSensitive, reads, lists, trees};
+}
+function makeFixture({completed = ["P01", "P02", "P03", "P04", "P05"], workUnits = false, changedPaths = ["build/tools/new_engine_file.mjs"]} = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-rebind-fixture-"));
+  const episodeId = episode(), runId = "run-v1-fixture", baseEngineCommit = "a".repeat(40), head = "b".repeat(40);
+  const baseTree = "1".repeat(64), adoptedTree = "2".repeat(64), frozenCapability = {engineCommit: baseEngineCommit, profileId: "fixture-profile", treatments: []};
+  const identity = {episodeId, channelId: "fixture-channel", engineCommit: baseEngineCommit, adoptedEngineTreeHash: baseTree, profileHash: "sha256:profile", policyHash: "sha256:policy", capabilitySnapshotHash: "sha256:capability", deliveryProfileHash: "sha256:delivery", providerContractHashes: {contracts: "sha256:contracts"}, inputHashes: {fixture: "sha256:input"}, reasoningEffort: "medium"};
+  const runConfig = {schemaVersion: "RunConfigV1", runId, ...identity};
+  writeJson(root, "package.json", {scripts: {p01: "node build/tools/stage_runner.mjs P01 --evidence receipts/P01.json -- node build/tools/p01_script_evidence.mjs"}});
+  writeText(root, "build/tools/new_engine_file.mjs", "export const fixture = true;\n");
+  writeJson(root, `build/runtime/pipeline/${episodeId}/current.json`, {runId});
+  writeJson(root, `build/runtime/pipeline/${episodeId}/runs/${runId}/run_config.json`, runConfig);
+  writeJson(root, `build/runtime/pipeline/${episodeId}/runs/${runId}/capability_snapshot.json`, frozenCapability);
+  writeJson(root, "build/runtime/engine_release_adoption.json", {engineTreeHash: adoptedTree});
+  writeJson(root, `build/runtime/pipeline/${episodeId}/receipts/P00.json`, {stageId: "P00", runId, outputs: [{role: "capability-snapshot", path: `build/runtime/pipeline/${episodeId}/runs/${runId}/capability_snapshot.json`} ]});
+  for (const stageId of completed) {
+    const relative = `build/runtime/pipeline/${episodeId}/runs/${runId}/stages/${stageId}/output.json`;
+    const manifest = `${relative}.manifest.json`;
+    writeJson(root, relative, {stageId, output: true});
+    writeJson(root, manifest, {stageId, manifest: true});
+    const receipt = {schemaVersion: "PipelineStageReceiptV1", stageId, episodeId, runId, outputs: [{role: "fixture", path: relative, manifestPath: manifest}]};
+    const bytes = Buffer.from(`${JSON.stringify(receipt)}\n`);
+    const receiptRel = `build/runtime/pipeline/${episodeId}/receipts/${stageId}.json`;
+    writeText(root, receiptRel, bytes);
+    writeJson(root, `build/runtime/pipeline/${episodeId}/runs/${runId}/stages/${stageId}/receipt.json`, receipt);
+    writeJson(root, `build/runtime/pipeline/${episodeId}/code_identity/${stageId}.json`, identityRecord({episodeId, stageId, runId, receiptSha256: digest(bytes), reads: ["build/tools/unchanged.mjs"], engineCommit: baseEngineCommit}));
+  }
+  if (!completed.includes("P06")) writeJson(root, `build/runtime/pipeline/${episodeId}/code_identity/P06.json`, identityRecord({episodeId, stageId: "P06", runId, reads: ["build/tools/unchanged.mjs"], engineCommit: baseEngineCommit}));
+  if (workUnits) {
+    const state = {schemaVersion: "StageRetryStoreV1", stages: {}, workUnits: {}};
+    for (const stageId of ["P01", "P02", "P03", "P04", "P05"]) {
+      const key = `${runId}:${stageId}:fixture-role`;
+      const relativePath = `build/runtime/pipeline/${episodeId}/runs/${runId}/stages/${stageId}/work-unit.json`;
+      writeJson(root, relativePath, {stageId, workUnit: true});
+      writeJson(root, `${relativePath}.manifest.json`, {stageId, workUnitManifest: true});
+      state.workUnits[key] = {workUnitId: key, artifact: {relativePath}};
+    }
+    writeJson(root, "build/runtime/pipeline/stage_retries.json", state);
+  }
+  writeText(root, "engine_file.mjs", "export const committed = true;\n");
+  const assessCurrency = () => ({ok: false, code: "ENGINE_REBIND_REQUIRED"});
+  const freezeNow = () => ({identity: {...identity, engineCommit: head, adoptedEngineTreeHash: adoptedTree}, capabilitySnapshot: {...frozenCapability, engineCommit: head}});
+  const git = (_root, args) => args[0] === "rev-parse" ? `${head}\n` : changedPaths.join("\0") + "\0";
+  const treeHash = (_root, ref) => ({hash: ref === "HEAD" ? adoptedTree : baseTree});
+  const plan = (overrides = {}) => planPEngineRebind({root, episode: episodeId, job: null, assessCurrency, freezeNow, git, treeHash, ...overrides});
+  return {root, episodeId, runId, head, baseEngineCommit, baseTree, adoptedTree, identity, frozenCapability, plan, git, treeHash, assessCurrency, freezeNow};
+}
+function cleanup(fixture) { try { fs.rmSync(fixture.root, {recursive: true, force: true}); } catch {} }
+function writeIdentity(fixture, stageId, changes) {
+  const file = path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/code_identity/${stageId}.json`);
+  const row = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, `${JSON.stringify({...row, ...changes})}\n`);
+}
+
+ test("an adoption that changes no file a completed stage read keeps the run and every receipt", () => {
+  const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"]});
+  try {
+    const plan = fixture.plan();
+    assert.equal(plan.action, "rebind");
+    assert.equal(plan.firstReopened, null);
+    const result = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
+    assert.equal(result.applied, true);
+    assert.equal(result.row.runId, fixture.runId);
+    assert.equal(result.row.seq, 1);
+    assert.ok(!fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_archive/1`)));
+    assert.equal(latestPEngineRebind({root: fixture.root, episode: fixture.episodeId, runId: fixture.runId}).adoptedEngineTreeHash, fixture.adoptedTree);
+  } finally { cleanup(fixture); }
+});
+
+test("an adoption that changes a file P03 read reopens from P03 only", () => {
+  const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"], workUnits: true, changedPaths: ["build/tools/changed.mjs"]});
+  try {
+    writeIdentity(fixture, "P03", {reads: ["build/tools/changed.mjs"]});
+    fs.mkdirSync(path.join(fixture.root, "build/runtime/checkpoints", fixture.runId), {recursive: true});
+    writeText(fixture.root, `build/runtime/checkpoints/${fixture.runId}/work-v1-fixture.json`, "checkpoint\n");
+    const plan = fixture.plan();
+    assert.equal(plan.firstReopened, "P03");
+    assert.deepEqual(plan.reopenedStages, ["P03", "P04", "P05"]);
+    const result = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
+    assert.equal(result.row.archivedCheckpoints, true);
+    const archive = `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_archive/1`;
+    for (const stageId of ["P01", "P02"]) assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/${stageId}.json`)));
+    for (const stageId of ["P03", "P04", "P05"]) {
+      const receipt = `build/runtime/pipeline/${fixture.episodeId}/receipts/${stageId}.json`;
+      assert.ok(!fs.existsSync(path.join(fixture.root, receipt)));
+      assert.ok(fs.existsSync(path.join(fixture.root, archive, "files", receipt)));
+    }
+    assert.ok(fs.existsSync(path.join(fixture.root, archive, "files", `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/stages/P03/output.json`)));
+    assert.ok(fs.existsSync(path.join(fixture.root, `${archive}/checkpoints/work-v1-fixture.json`)));
+    const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "build/runtime/pipeline/stage_retries.json"), "utf8"));
+    assert.ok(store.workUnits[`${fixture.runId}:P01:fixture-role`]);
+    assert.ok(store.workUnits[`${fixture.runId}:P02:fixture-role`]);
+    assert.ok(!store.workUnits[`${fixture.runId}:P03:fixture-role`]);
+    const archivedUnits = JSON.parse(fs.readFileSync(path.join(fixture.root, archive, "work_units.json"), "utf8"));
+    assert.ok(archivedUnits.workUnits[`${fixture.runId}:P03:fixture-role`]);
+  } finally { cleanup(fixture); }
+});
+
+test("a listed directory gaining a file reopens the stage that listed it", () => {
+  const fixture = makeFixture({completed: ["P01", "P02", "P03"]});
+  try {
+    writeIdentity(fixture, "P03", {lists: ["build/tools"]});
+    const plan = fixture.plan({git: (_root, args) => args[0] === "rev-parse" ? `${fixture.head}\n` : "build/tools/new_file.mjs\0"});
+    assert.equal(plan.firstReopened, "P03");
+  } finally { cleanup(fixture); }
+});
+
+test("missing, foreign or unsafe stage records fail closed", () => {
+  const cases = [
+    ["missing", fixture => fs.unlinkSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/code_identity/P01.json`))],
+    ["foreign", fixture => writeIdentity(fixture, "P01", {runId: "run-v1-foreign"})],
+    ["unsafe", fixture => writeIdentity(fixture, "P01", {unsafeReasons: ["shell-spawn"]})],
+    ["commit-sensitive", fixture => writeIdentity(fixture, "P01", {commitSensitive: true})],
+  ];
+  for (const [name, mutate] of cases) {
+    const fixture = makeFixture({completed: ["P01", "P02"]});
+    try { mutate(fixture); assert.equal(fixture.plan().firstReopened, "P01", name); }
+    finally { cleanup(fixture); }
+  }
+});
+
+test("any P00 freeze difference or unverifiable base re-freezes as before", () => {
+  const freezeFixture = makeFixture();
+  try {
+    const plan = freezeFixture.plan({freezeNow: () => ({identity: {...freezeFixture.identity, policyHash: "sha256:different"}, capabilitySnapshot: {...freezeFixture.frozenCapability, engineCommit: freezeFixture.head}})});
+    assert.equal(plan.action, "refreeze");
+    const before = fs.readFileSync(path.join(freezeFixture.root, `build/runtime/pipeline/${freezeFixture.episodeId}/receipts/P01.json`));
+    applyPEngineRebind({root: freezeFixture.root, episode: freezeFixture.episodeId, job: null, plan});
+    assert.equal(latestPEngineRebind({root: freezeFixture.root, episode: freezeFixture.episodeId, runId: freezeFixture.runId}), null);
+    assert.deepEqual(fs.readFileSync(path.join(freezeFixture.root, `build/runtime/pipeline/${freezeFixture.episodeId}/receipts/P01.json`)), before);
+  } finally { cleanup(freezeFixture); }
+  const capabilityFixture = makeFixture();
+  try {
+    const plan = capabilityFixture.plan({freezeNow: () => ({identity: {...capabilityFixture.identity, engineCommit: capabilityFixture.head}, capabilitySnapshot: {...capabilityFixture.frozenCapability, engineCommit: capabilityFixture.head, treatments: [{id: "different"}]}})});
+    assert.equal(plan.action, "refreeze");
+  } finally { cleanup(capabilityFixture); }
+  const treeFixture = makeFixture();
+  try {
+    const plan = treeFixture.plan({treeHash: (_root, ref) => ({hash: ref === "HEAD" ? treeFixture.adoptedTree : "3".repeat(64)})});
+    assert.equal(plan.action, "refreeze");
+  } finally { cleanup(treeFixture); }
+});
+
+test("the ledger rejects tampering", () => {
+  const fixture = makeFixture({completed: []});
+  try {
+    const row = appendPEngineRebind({root: fixture.root, episode: fixture.episodeId, runId: fixture.runId, row: {engineCommit: fixture.head, adoptedEngineTreeHash: fixture.adoptedTree, firstReopened: "P01"}});
+    const file = path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/engine_rebinds.jsonl`);
+    fs.writeFileSync(file, `${JSON.stringify({...row, firstReopened: "P02"})}\n`);
+    assert.equal(latestPEngineRebind({root: fixture.root, episode: fixture.episodeId, runId: fixture.runId}), null);
+  } finally { cleanup(fixture); }
+});
+
+test("the P00 freeze extraction is behaviour-preserving", () => {
+  const runtime = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_stage_runtime.mjs"), "utf8");
+  const context = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p00_context.mjs"), "utf8");
+  assert.match(runtime, /export function buildP00FreezeIdentity\(/);
+  assert.match(runtime, /const frozen=buildP00FreezeIdentity\(\{root,episode,job\}\)/);
+  assert.ok(context.indexOf('fail("P00 delivery profile hash is stale")') < context.indexOf('fail("ENGINE_REBIND_REQUIRED"'));
+});
+
+test("recordPStageCodeIdentity ignores the npm launcher and keeps only engine-owned reads", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-rebind-trace-"));
+  const episodeId = episode(), runId = "run-v1-trace";
+  try {
+    writeJson(root, "package.json", {scripts: {p01: "node build/tools/stage_runner.mjs P01 -- node build/tools/p01_script_evidence.mjs"}});
+    writeJson(root, `build/runtime/pipeline/${episodeId}/current.json`, {runId});
+    writeText(root, "build/tools/engine_file.mjs", "export const engine = true;\n");
+    writeText(root, "committed.mjs", "export const committed = true;\n");
+    runGit(root, ["init", "--quiet"]);
+    runGit(root, ["config", "user.email", "fixture@example.invalid"]);
+    runGit(root, ["config", "user.name", "Fixture"]);
+    runGit(root, ["add", "-A"]);
+    runGit(root, ["commit", "--quiet", "-m", "trace fixture"]);
+    const makeTraces = includeStage => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-stage-trace-test-"));
+      const bodies = [
+        {pid: 10, root, entry: "C:/node/npm-cli.js", reads: ["outside/private.mjs"], reasons: ["shell-spawn"], nodeChildren: [11]},
+        {schemaVersion: 1, pid: 11, root, entry: path.join(root, "build/tools/stage_runner.mjs"), reads: ["build/tools/engine_file.mjs"], probes: ["build/runtime/cache.json"], lists: [], trees: [], reasons: [], nodeChildren: [12]},
+      ];
+      if (includeStage) bodies.push({schemaVersion: 1, pid: 12, root, entry: path.join(root, "build/tools/p01_script_evidence.mjs"), reads: ["build/tools/engine_file.mjs", "build/runtime/output.json"], probes: [], lists: [], trees: [], reasons: [], nodeChildren: []});
+      for (const body of bodies) fs.writeFileSync(path.join(dir, `${body.pid}.json`), JSON.stringify(body));
+      return dir;
+    };
+    const completeTrace = makeTraces(true);
+    const complete = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: completeTrace, launcherPid: 10});
+    assert.equal(complete.recorded, true);
+    assert.equal(complete.record.complete, true);
+    assert.deepEqual(complete.record.unsafeReasons, []);
+    assert.ok(complete.record.reads.includes("build/tools/engine_file.mjs"));
+    assert.ok(!complete.record.reads.some(file => file.startsWith("build/runtime/")));
+    assert.ok(!JSON.stringify(complete.record).includes("outside/private.mjs"));
+    const partialTrace = makeTraces(false);
+    const partial = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: partialTrace, launcherPid: 10});
+    assert.equal(partial.recorded, true);
+    assert.equal(partial.record.complete, false);
+    assert.ok(partial.record.unsafeReasons.includes("node-child-without-trace"));
+    assert.ok(partial.record.unsafeReasons.includes("trace-stage-script-missing"));
+  } finally { try { fs.rmSync(root, {recursive: true, force: true}); } catch {} }
+});

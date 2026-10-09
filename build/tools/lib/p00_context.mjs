@@ -9,6 +9,7 @@ import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -99,12 +100,13 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
   if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
+  if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
+  if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
   let adoptedTreeHash;const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json");
   if(fs.existsSync(adoptionFile)){const adoption=readJson(adoptionFile,"engine release adoption");adoptedTreeHash=adoption.engineTreeHash;}
   else adoptedTreeHash=computeEngineTreeHash(root).hash;
-  if(runConfig.adoptedEngineTreeHash!==adoptedTreeHash)fail("STALE_CHECKPOINT","P00 adopted engine tree identity changed");
-  if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
-  if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
+  if(runConfig.adoptedEngineTreeHash!==adoptedTreeHash&&latestPEngineRebind({root,episode,runId})?.adoptedEngineTreeHash!==adoptedTreeHash)
+    fail("ENGINE_REBIND_REQUIRED","P00 adopted engine tree identity changed; the supervisor must rebind the run or P00 re-freezes it");
   const context = {runConfig, profile:selected.profile, capabilitySnapshot, policy, deliveryProfile, retainedBoundary, inputHashes, profileHash:selected.profileHash};
   context.contextHash = stableHash(context);
   const contextSchema=readJson(path.join(root,"build","schemas","P00RunContextV1.schema.json"),"P00RunContextV1 schema");

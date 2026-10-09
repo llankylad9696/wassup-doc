@@ -42,7 +42,7 @@ function install(root, dir) {
     try {
       original.mkdirSync(dir, {recursive: true});
       const sorted = set => [...set].sort();
-      original.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, reads: sorted(state.reads), probes: sorted(state.probes),
+      original.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, ppid: process.ppid, root, entry: typeof process.argv[1] === "string" ? process.argv[1] : null, reads: sorted(state.reads), probes: sorted(state.probes),
         lists: sorted(state.lists), trees: sorted(state.trees), tools: [...state.tools.values()].sort((a, b) => a.name.localeCompare(b.name)),
         outsideCount: state.outside.size, outside: sorted(state.outside).slice(0, 20), reasons: sorted(state.reasons), nodeChildren: sorted(state.nodeChildren)}));
     } catch {}

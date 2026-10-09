@@ -56,6 +56,7 @@ import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journa
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
 import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineStageResults,runPStageBoundary,completePJob,inspectPBoundary,invalidatePDependents} from "./p_pipeline_supervisor.mjs";
+import {applyPEngineRebind, pStageTraceLaunch, recordPStageCodeIdentity} from "./p_engine_rebind.mjs";
 import {inspectPAudioRevisionState} from "./p_input_revision.mjs";
 import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
@@ -7638,6 +7639,7 @@ export class AutopilotSupervisor {
         const pRevision=this.adoptPublishedRevision({dir,job,policy});
         if(!pRevision.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:pRevision.reason,revision:pRevision.revision||null};}
         if(pRevision.adopted)job=json(path.join(dir,"job.json"));
+        if(!dryRun){try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before */}}
         const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
         if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
         if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
@@ -7670,7 +7672,8 @@ export class AutopilotSupervisor {
         if(autopilotDrainRequested(this.root,this.processId)) return {status:"drain-requested"};
         const invocation=pipelineStageCommand({root:this.root,stage:selected.boundary,job});
         const priorResults=new Set(listPipelineStageResults({root:this.root,episode:job.episode}));
-        const result=this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{}});
+        const traceLaunch=pStageTraceLaunch({root:this.root});
+        const result=this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{...traceLaunch.env}});
         const newResults=listPipelineStageResults({root:this.root,episode:job.episode}).filter(file=>!priorResults.has(file));
         let stageResult=null;
         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
@@ -7687,6 +7690,7 @@ export class AutopilotSupervisor {
               checked.recovery.states.find(row=>row.id===selected.boundary.id)?.state===RecoveryState.COMPLETED_VALID;
           } catch { validResult=false; }
         }
+        try{recordPStageCodeIdentity({root:this.root,episode:job.episode,stageId:selected.boundary.id,traceDir:traceLaunch.traceDir,launcherPid:result?.pid??null});}catch{/* a missing record is treated as affected */}
         if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
           const stderr=redactSecretText(String(result?.stderr||result?.error?.message||""),{root:this.root}).slice(-1200),
             processExitedWithoutResult=!stageResult,
