@@ -2115,3 +2115,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      USER Q pending answer: AI33 native transcript - check the AI33 API docs for word timestamps; note a TTS-side
      transcript echoes the input text, so it cannot detect misreads; keep the independent AssemblyAI diff for QA,
      use AI33 timestamps only if they can replace alignment timing.
+182. UPDATE (2026-10-09, Claude director): W450 schematic merged (split W450A then W450B; orders created under
+     plan/orders/W450A|B). NOT dispatched yet. Order of work after the switch: (1) finish the 4 preship fixes from
+     UPDATE 181 and re-run the bootstrap to the rc=10 approval stop (EP001 approval stays valid under W450A: EP001's
+     root becomes the channel root); (2) `lane_build.sh W450A codex`, then W450B; re-pin of HARDCODED files happens
+     at release adopt. W450B also fixes a real blocker: P04 preflight still reads the dead S08 stamp
+     build/media_preflight_pass.json (expired 2026-10-04) - real P04 cannot pass its gate today.
+     Open W450 questions for the USER: EP002 reusing EP001's adopted qualification without a new ship (director
+     recommends yes); history check scoped to channel branch (needed for shared worktrees); credential fingerprint
+     from channel env only vs env+process (director recommends channel env + process, fail closed); retire the W103
+     per-ship republish and dead S08 clock paths in a follow-up (recommend yes).
