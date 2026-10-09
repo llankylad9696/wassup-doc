@@ -85,6 +85,11 @@ const startRepositoryStatus = repositoryStatus();
 const initialRepositoryStatus = startRepositoryStatus.split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !isReleaseCandidateStatusLine(line)).join("\n");
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
+// Child output is indented so only this runner's own column-0 PASS/FAIL rows form the protected
+// output ledger; a test that runs a nested hardening suite must not add rows (fresh vs reused).
+function indentChildOutput(output) {
+  return String(output).replace(/^(?=.)/gm, "  ").replace(/([^\n])$/, "$1\n");
+}
 function runOne(name, round = null) {
   const canonicalName = name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name;
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
@@ -114,7 +119,7 @@ function runOne(name, round = null) {
   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
   const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
-  if (output) process.stdout.write(output);
+  if (output) process.stdout.write(indentChildOutput(output));
   const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
   const timedOut = result.error?.code === "ETIMEDOUT";
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
@@ -169,7 +174,7 @@ function runOneAsync(name) {
       const trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid});
       const seconds = (performance.now() - started) / 1000, status = timedOut ? 1 : Number.isInteger(code) ? code : 1;
       const endedAt = new Date().toISOString();
-      process.stdout.write(output);
+      process.stdout.write(indentChildOutput(output));
       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
       resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt, trace});

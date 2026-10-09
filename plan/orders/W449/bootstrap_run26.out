@@ -1,0 +1,20 @@
+[bootstrap 22:16:16] migration-root ledger already committed
+FRESH_RECEIPTS 16 brandfetch,commons-agency,europeana,internet-archive,nara,nasa,nasa-3d,nasa-svs,openverse,pixabay,polyhaven,smithsonian,unsplash,usgs-3dep,wikimedia,youtube
+[ship 22:16:17] ship preflight
+ship preflight: READY (24224 channel JSON files checked)
+[ship 22:16:29] export W287 provider qualification snapshot
+[ship 22:16:31] preship check
+VALIDATION_RECORDED preship identity=29f6aac1e4fca42ac1f4d038a94cfc4546bc5db3824ecab0d755cd3aae705379
+[ship 22:43:11] preship completed
+[ship 22:43:13] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=migration-root (fresh lineage: migration root only; this release adopts generation 1) 
+[ship 22:43:13] engine:release at 5274121
+[ship 22:48:01] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=286 cleaned=0 classes=maintenance-evidence:27,provider-watch-evidence:15,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:285 report=build/runtime/ship_reports/2026-10-09T20-48-01-551Z-ship-before-autopilot-stop-7400-710d811f-ad8b-4c92-aa9b-015afdc4efd8.json
+{"status":"stopped","supervisorPid":null,"requestId":"4c53739a-f220-4abb-bf20-f9a0377211c2","stageOwners":[],"descendantsStopped":false,"reason":"no-live-supervisor-or-stage-owner"}
+stale-state phase=ship-after-autopilot-stop inspected=3 cleaned=0 classes=service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1 actions=report-only:1,retain:2 report=build/runtime/ship_reports/2026-10-09T20-48-09-109Z-ship-after-autopilot-stop-9396-f65affe9-c42d-4b3f-ba64-45af8c5a16a3.json
+[ship 22:48:10] sync titanic-works to engine-release-fe94324e8d6da7c761e60654e399d0b50d29da369bcbd18d710fe11da21eaac2-c8b1f1e073f67b83933caff5d03df99d87d35ef80f83ed55f95e6014253cc2dd
+synced-overlay: titanic-works 27613ff59d4619fff2caf8c67eec0c289b91ca50 (engine 723d6729573ca8e4b75d156a04e724844d840ac8) — engine release overlaid
+REFUSED: protected critical suite output digest does not match the release evidence
+[ship 22:57:37] adopt FAILED (exit 1)
+BOOTSTRAP_FAILED step=successor-release exit=1
+BOOTSTRAP_EXIT=1

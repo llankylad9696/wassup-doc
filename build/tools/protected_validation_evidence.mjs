@@ -21,9 +21,10 @@ export function sha256(value) {
 
 export function protectedSuiteOutputEvidence(output) {
   const rows = String(output || "").split(/\r?\n/).flatMap(line => {
-    // Only the hardening runner's per-test-file rows ("PASS name.mjs[#n] [1.23s]", fresh or cached) count;
-    // tests may print their own PASS sub-check lines ("PASS G01 ...").
-    const match = line.trim().match(/^(PASS|FAIL)\s+(\S+\.m?js(?:#\d+)?)(?:\s|$)/);
+    // Only the hardening runner's per-test-file rows ("PASS name.mjs[#n] [1.23s]", fresh or cached) count.
+    // They are the only column-0 rows: the runner indents echoed child output, so sub-check lines
+    // ("PASS G01 ...") and nested-suite rows never enter the ledger.
+    const match = line.trimEnd().match(/^(PASS|FAIL)\s+(\S+\.m?js(?:#\d+)?)(?:\s|$)/);
     return match ? [{status: match[1], test: match[2]}] : [];
   });
   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};

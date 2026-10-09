@@ -12,6 +12,11 @@ import {protectedSuiteOutputEvidence, sha256} from "./protected_validation_evide
 // A test's own "PASS G01 ..." sub-check lines never change the runner ledger digest.
 assert.deepEqual(protectedSuiteOutputEvidence("PASS a.mjs 0.10s\nPASS G01 admission and pure dry-run\nFAIL b.mjs 2.00s timeout=5ms\nPASS c.mjs#2\n").outputRows,
   [{status: "PASS", test: "a.mjs"}, {status: "FAIL", test: "b.mjs"}, {status: "PASS", test: "c.mjs#2"}]);
+// Echoed child output is indented by the runner; a nested suite's rows must not change the ledger
+// (run 26 adoption: a fresh release-train run added 23 nested rows its cached release run lacked).
+assert.deepEqual(protectedSuiteOutputEvidence("  PASS build/tools/test_fixture.mjs\n  ok\nPASS a.mjs 1.00s\r\n").outputRows, [{status: "PASS", test: "a.mjs"}]);
+const hardeningRunner = fs.readFileSync(new URL("./verify_project_hardening.mjs", import.meta.url), "utf8");
+assert.equal(hardeningRunner.match(/process\.stdout\.write\(indentChildOutput\(output\)\)/g)?.length, 2, "both hardening paths indent echoed child output");
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const git = (cwd, ...args) => {
