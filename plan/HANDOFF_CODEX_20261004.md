@@ -2229,3 +2229,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      tighten from EP001's timing ledger. RUNNING: bootstrap run 17 (plan/orders/W449/bootstrap_run17.out), W454B7 lane.
      TODO while awaiting approval: full node build/tools/test_engine_release_train.mjs (~8 min) to confirm W455 does not
      break it before the successor release.
+192. UPDATE (2026-10-09 19:50, Claude director): Run 17 preship: test_stale_state asserted the old reset line (fixed
+     5926f02). Run 18: preship + release PASS, then verify_projection_bytes failed (absolute evidence path for git show
+     + 7.6 MB evidence overflowed spawnSync's 1 MB buffer); fixed 81948aa and verified against run 18's staged state.
+     81948aa also restores LF endings (director Python edits had written CRLF) and registers B7/B3A files.
+     W454B7 MERGED 627f3cc (director test fix; plan/orders/W454B7/W454B7.director.md).
+     RUNNING: bootstrap run 19 (plan/orders/W449/bootstrap_run19.out). NEXT: rc=10 -> USER approval; then dispatch
+     W454B3B + W454B3C + W454B3D2 (B7 and B3A are merged); W453; full test_engine_release_train run.
