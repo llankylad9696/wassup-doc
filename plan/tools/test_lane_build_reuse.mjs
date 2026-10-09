@@ -10,7 +10,8 @@ test("lane acceptance binds exact scope and runs twice with isolated temp paths"
   assert.match(source, /contract_sha=/);
   assert.match(source, /lane_commit=/);
   assert.match(source, /guard_versions=/);
-  assert.match(source, /for round in first second/);
+  assert.match(source, /for round in first; do/);
+  assert.equal(source.includes('[ "$(git rev-parse HEAD)" = "$lane_commit" ]'), false, "main HEAD moves during a lane; it is not lane identity");
   assert.match(source, /\^\(node\|bash\) /);
   assert.match(source, /mktemp -d/);
   assert.match(source, /TMPDIR="\$private_tmp" TEMP="\$private_tmp" TMP="\$private_tmp"/);

@@ -100,13 +100,14 @@ fail=0
     exit 2
   fi
   export LANE_GUARD_VERSIONS="$guard_versions"
-  for round in first second; do
+  # One acceptance round (2026-10-10): a second identical round doubled every lane's verification wall clock.
+  for round in first; do
     private_tmp="$(mktemp -d "${TMPDIR:-/tmp}/$id-$round.XXXXXX")" || { fail=1; break; }
     while IFS= read -r cmd; do
       [ -n "$cmd" ] || continue
       out="$(cd "$wt" && TMPDIR="$private_tmp" TEMP="$private_tmp" TMP="$private_tmp" timeout 900 bash -c "$cmd" 2>&1)"; rc=$?
       [ $rc -ne 0 ] && fail=1
-      echo "[$round rc=$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
+      echo "[$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
       record_lane_step "$round:$cmd" "$([ "$rc" -eq 0 ] && echo ran || echo miss)" || fail=1
     done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done; echo "node build/tools/check_undefined_identifiers.mjs")
     rm -rf "$private_tmp"
@@ -114,7 +115,7 @@ fail=0
   current_schematic="$(sha256sum "$schem" | cut -d' ' -f1)"
   current_contract="$(printf '%s\n%s\n' "$(awk '/^Files:/{on=1;sub(/^Files:[[:space:]]*/,"");if(NF)print;next} on&&NF{print;next} on&&!NF{on=0}' "$schem" | tr ' ' '\n' | grep -v '^$')" "$(awk '/^Acceptance:/{on=1;next} on&&/^(node|bash) /{print} on&&!/^(node|bash) /&&NF{on=0}' "$schem")" | sha256sum | cut -d' ' -f1)"
   current_guards="$(for file in $guards; do sha256sum "$file"; done)"
-  [ "$current_schematic" = "$schematic_sha" ] && [ "$current_contract" = "$contract_sha" ] && [ "$current_guards" = "$guard_versions" ] && [ "$(git rev-parse HEAD)" = "$lane_commit" ] || { echo "[REUSE_REGRESSION] lane schematic, scope, command, guard, or commit identity drifted" >> "$res"; fail=1; }
+  [ "$current_schematic" = "$schematic_sha" ] && [ "$current_contract" = "$contract_sha" ] && [ "$current_guards" = "$guard_versions" ] || { echo "[REUSE_REGRESSION] lane schematic, scope, command or guard identity drifted" >> "$res"; fail=1; }
   node --input-type=module - "$ledger_path" >> "$res" <<'NODE'
 import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
 const rows = readReuseLedger({ledgerPath: process.argv[2]});

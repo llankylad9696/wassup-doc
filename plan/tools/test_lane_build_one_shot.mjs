@@ -54,6 +54,8 @@ printf 'stub completed\\n%s-READY-TO-SHIP: yes\\n' "$id" > "$report"
   put("plan/tools/prepare_lane_dependencies.mjs", "process.exit(0);\n");
   put("plan/tools/auto_tier_targets.mjs", "process.exit(0);\n");
   put("build/tools/check_undefined_identifiers.mjs", "process.exit(process.env.LANE_TEST_GUARD_FAIL ? 1 : 0);\n");
+  // lane_build records acceptance rows through the real reuse ledger (W456A); copy it and its local imports.
+  for (const lib of ["reuse_ledger.mjs", "reuse_identity.mjs", "env.mjs"]) put(`build/tools/lib/${lib}`, fs.readFileSync(path.join(checkout, "build/tools/lib", lib)));
   for (const guard of [
     "test_architecture_regressions.mjs",
     "test_execution_blueprint.mjs",
