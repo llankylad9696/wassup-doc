@@ -2216,3 +2216,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      RUNNING: bootstrap run 15 (plan/orders/W449/bootstrap_run15.out); W454B7 lane (agent-space,
      plan/orders/W454B7/lane_build.out); W454B3A lane (codex, plan/orders/W454B3A/lane_build.out). Lanes auto-merge
      only after the bootstrap exits. W453 (profiles a heavy test) waits until the bootstrap is done.
+190. UPDATE (2026-10-09 18:55, Claude director): Bootstrap run 15: preship PASS (17 min), engine:release PASS, then
+     ship_release verify_projection_bytes read the projection relative to the main checkout -> ENOENT (latent; never
+     reached before). Fixed 4234663 (runs inside the release worktree). W454B3A MERGED bf34322 (director fix: generic
+     non-reusable-result refusal; see plan/orders/W454B3A/W454B3A.director.md). RUNNING: bootstrap run 16
+     (plan/orders/W449/bootstrap_run16.out), W454B7 lane (agent-space; waits for the bootstrap before merging).
+     NEXT after the bootstrap: register model_call_reuse.mjs + test_model_call_reuse.mjs HARDCODED (director step);
+     dispatch W454B3B + W454B3C in parallel; W454B3D2 after B7; W453 architect.
