@@ -10,6 +10,7 @@ import {searchProviderQualificationProbe,resolveProjectYoutubeExecutable,youtube
 import {withFetchLimit} from "./lib/http.mjs";
 import {collectQualificationEvidence, validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
 import {queryTermsForLimit} from "./lib/provider_query_terms.mjs";
+import {providerCredentialFingerprint, receiptIdentityFor, RECEIPT_IDENTITY_SUFFIX} from "./lib/provider_qualification_release.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const RECEIPT_SCHEMA_VERSION = "1.0.0";
@@ -401,6 +402,16 @@ export function writeProviderQualificationReceipt({root = ROOT, receipt} = {}) {
   return file;
 }
 
+export function writeProviderReceiptIdentity({receiptFile, provider, env} = {}) {
+  const receiptBytes = fs.readFileSync(receiptFile), receipt = JSON.parse(receiptBytes.toString("utf8"));
+  if (receipt.probeType !== "live") return null;
+  const identity = receiptIdentityFor({providerId: receipt.providerId, receiptBytes, receipt, credentialFingerprint: providerCredentialFingerprint({provider, env})});
+  const file = path.join(path.dirname(receiptFile), `${receipt.providerId}${RECEIPT_IDENTITY_SUFFIX}`), temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(identity, null, 2)}\n`, {flag: "wx"});
+  try { fs.renameSync(temp, file); } catch (error) { try { fs.rmSync(temp, {force: true}); } catch {} throw error; }
+  return file;
+}
+
 async function runLiveMatrix(providerFilter = null) {
   const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
   const contracts = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_contracts.json"), "utf8"));
@@ -411,7 +422,8 @@ async function runLiveMatrix(providerFilter = null) {
   for (const providerId of liveProviderIds.filter(id => !providerFilter || id === providerFilter)) {
     const contract = contracts.providers[providerId]?.contract;
     const receipt = await runLiveProbe({providerId, contract, env});
-    writeProviderQualificationReceipt({root: ROOT, receipt});
+    const receiptFile = writeProviderQualificationReceipt({root: ROOT, receipt});
+    writeProviderReceiptIdentity({receiptFile, provider: registry.providers.find(row => row.id === providerId), env});
     process.stdout.write(`${providerId}\t${receipt.verdict}\t${receipt.error?.code || "OK"}\n`);
   }
 }

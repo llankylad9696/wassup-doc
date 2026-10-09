@@ -2305,7 +2305,7 @@
     },
     {
       "id": "config-policy-provider-qualification-policy",
-      "statement": "Provider qualification policy preserves the complete W287 validation boundary, full-inventory replacement, original-observation expiry and fixture exclusion.",
+      "statement": "Provider qualification policy preserves the complete W287 validation boundary, full-inventory replacement, original-observation expiry (4 h for receipts without identity, 7-day identity-bound ceiling) and fixture exclusion.",
       "source": "build/config/provider_qualification_policy.json: \"maximumAgeSeconds\": 14400,",
       "enforcement": [
         {"kind":"validator","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"provider_qualification_policy.json"},
@@ -3239,6 +3239,64 @@
         "build/tools/lib/media_pool_adapter.mjs",
         "build/tools/fetch_history_media.mjs"
       ]
+    },
+    {
+      "id": "qualification-lineage-once-per-channel",
+      "statement": "A channel has exactly one provider-qualification lineage, rooted by one user-approved migration root; later episodes of the channel inherit it without a new approval and a second root for the channel is refused.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Lineage (user 2026-10-09): generation-zero migration root once per channel with a user approval of the exact manifest; later episodes of the same channel inherit it with no new approval.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"resolveQualificationLineageLocation"},
+        {"kind":"gate","file":"build/tools/lib/provider_qualification_migration_root.mjs","symbol":"later episodes inherit it without a new migration root"},
+        {"kind":"test","file":"build/tools/test_provider_qualification_genesis.mjs","symbol":"later episodes inherit the channel lineage without a new migration root"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "validate-once-identity-bound-reuse",
+      "statement": "Provider qualification, receipt reuse and preship passes stay valid while their identity is unchanged, up to a 7-day hard ceiling; there is no clock-based re-verification inside an episode, and only a changed identity or a failure re-checks the affected provider or check.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Revalidation (user 2026-10-09): validate once, reuse until inputs change or something fails; hard ceiling 7 days.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"VALIDATE_ONCE_CEILING_MS"},
+        {"kind":"gate","file":"build/tools/export_provider_qualification.mjs","symbol":"receiptReuseWindow("},
+        {"kind":"gate","file":"plan/tools/ship_validation_record.mjs","symbol":"checkValidation"},
+        {"kind":"test","file":"build/tools/test_validate_once_lineage.mjs","symbol":"snapshot validation applies the identity-bound ceiling only to fingerprinted rows"},
+        {"kind":"test","file":"plan/tools/test_ship_validate_once.mjs","symbol":"preship pass is reused only while its identity and ceiling hold"},
+        {"kind":"test","file":"build/tools/test_provider_revalidation.mjs","symbol":"exporter reuses identity-current receipts for seven days and refuses changed credentials"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "credential-fingerprint-is-a-digest",
+      "statement": "Provider credential identity is persisted only as a domain-separated SHA-256 digest of per-key value digests; no credential value or per-key digest is printed or persisted.",
+      "source": "AGENTS.md: HARD RULE: Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/provider_qualification_release.mjs","symbol":"providerCredentialFingerprint"},
+        {"kind":"test","file":"build/tools/test_validate_once_lineage.mjs","symbol":"credential fingerprint is a non-reversible digest of every named key"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "non-essential-provider-unavailability-degrades",
+      "statement": "A provider page deferred for a non-essential requirement, or for a requirement another capable source already covered, degrades routing and stays recorded in the query ledger; only an essential requirement without a usable alternative waits or blocks.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Provider availability (user 2026-10-09): a provider that is not essential for the beat/stage being unavailable never blocks; only an essential capability with no capable alternative blocks.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/lib/p_provider_requests.mjs","symbol":"classifyDeferredDiscovery"},
+        {"kind":"gate","file":"build/tools/p04_discovery.mjs","symbol":"resolveDeferredFrontier"},
+        {"kind":"gate","file":"build/tools/lib/p_stage_gates.mjs","symbol":"p04DeferredPageErrors"},
+        {"kind":"test","file":"build/tools/test_p04_provider_degrade.mjs","symbol":"the P04 gate re-derives degradation and refuses unsafe deferrals"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "ship-probe-readiness-is-engine-owned",
+      "statement": "The ship supervisor probe classifies jobs as claimable, completed, waiting on typed eligibility or idle and reports the qualification lineage state; only idle jobs stop a ship and no operator flag overrides it.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md row Ship probes (director 2026-10-09, user delegated): the probe recognises a fresh-lineage state as ready; no blanket SHIP_ALLOW_IDLE.",
+      "enforcement": [
+        {"kind":"gate","file":"build/tools/supervisor_probe.mjs","symbol":"classifyProbeRow"},
+        {"kind":"guard","file":"plan/tools/ship_release.sh","symbol":"grep -Fq \"would stay idle\"; then"},
+        {"kind":"test","file":"plan/tools/test_ship_validate_once.mjs","symbol":"ship release reuses preship, records passes and has no idle escape"}
+      ],
+      "status": "enforced"
     }
   ]
 }

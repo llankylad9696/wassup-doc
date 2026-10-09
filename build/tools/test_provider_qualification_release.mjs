@@ -204,7 +204,7 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   assert.equal(validateProviderQualificationSnapshot(candidate,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
   assert.equal(validateQualificationInventory(candidate,registry,contracts),true);
   assert.equal(candidate.generation,predecessor.generation+1);
-  assert.equal(candidate.schemaVersion,3,"new exporter emits the v3 projection");
+  assert.equal(candidate.schemaVersion,4,"new exporter emits the v4 identity-bound projection");
   assert.ok(candidate.rows.filter(row=>row.status==="qualified").every(row=>Object.hasOwn(row,"protectedContext")),"qualified v3 rows explicitly carry null when no capability is authorized");
   assert.deepEqual(candidate.predecessor,{generation:predecessor.generation,digest:predecessor.digest,adoptionDigest:predecessor.adoptionDigest});
   const unavailableIds=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];

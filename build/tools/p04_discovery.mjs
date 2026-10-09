@@ -11,6 +11,7 @@ import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_adapters.mjs";
 import {resolvePDataValues} from "./lib/p_data_values.mjs";
 import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
+import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -25,6 +26,20 @@ function treatmentsRequiringKind(capabilitySnapshot, kind) {
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
 const fail = (code, message) => Object.assign(new Error(message), {code});
+
+export function resolveDeferredFrontier({frontier, requirements = []} = {}) {
+  const classified = classifyDeferredDiscovery({requirements, queryLedger: frontier?.queryLedger || [], candidateLedger: frontier?.candidateLedger || []});
+  const firstUnfinished = () => (frontier?.queryLedger || []).find(item => ["running", "deferred"].includes(item.status)) || null;
+  if (frontier?.status === "running") return {action: "throw", row: classified.running[0]?.row || firstUnfinished(), degraded: []};
+  if (frontier?.status !== "deferred") return {action: "continue", row: null, degraded: []};
+  if (classified.running.length || classified.blocking.length || !classified.degradable.length) return {action: "throw", row: (classified.running[0] || classified.blocking[0])?.row || firstUnfinished(), degraded: []};
+  return {action: "continue", row: null, degraded: classified.degradable};
+}
+export function deferredForUncovered({degraded = [], uncovered = []} = {}) {
+  const ids = new Set(uncovered.map(row => row.opportunityId ?? row.requirementId));
+  return degraded.find(entry => ids.has(entry.requirementId)) || null;
+}
+const deferralError = row => { const cause = row?.errors?.at(-1) || {}; return Object.assign(new Error(cause.message || "provider frontier has unfinished work"), {code: cause.code || "TRANSPORT_FAILURE", nextEligibleAt: cause.nextEligibleAt || undefined}); };
 
 /** Execute the resumable provider/query/page discovery frontier. */
 export function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root, runId, reuseIdentity, now} = {}) {
@@ -274,11 +289,12 @@ export async function produceP04(context){
   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
   const productionFrontier=typeof context.services?.providerFrontier!=="function";
   if(productionFrontier&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
-  if(["running","deferred"].includes(frontier.status)){const row=frontier.queryLedger.find(item=>["running","deferred"].includes(item.status));const cause=row?.errors?.at(-1)||{};throw Object.assign(new Error(cause.message||"provider frontier has unfinished work"),{code:cause.code||"TRANSPORT_FAILURE",nextEligibleAt:cause.nextEligibleAt||undefined});}
+  const deferral=resolveDeferredFrontier({frontier,requirements:opportunities.items});if(deferral.action==="throw")throw deferralError(deferral.row);
   if(productionFrontier&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
   const discovered=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
   const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
   const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
+  const waitFor=deferredForUncovered({degraded:deferral.degraded,uncovered});if(waitFor)throw deferralError(waitFor.row);
   if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
   const dataValues=await resolvePDataValues({opportunities:opportunities.items,episodeId:context.episode,runId:context.runId,channelProfile:context.profile,registryRoot:context.root,root:context.root,transport:context.services?.dataSourceTransport||null});
   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;

@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {validateQualificationReceiptEvidence} from "./lib/provider_qualification_evidence.mjs";
 import {contractHash,validateProviderContract} from "./lib/provider_contracts.mjs";
-import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification, readQualificationLineage} from "./lib/provider_qualification_release.mjs";
+import {inventoryBindings, loadQualificationPolicy, makeQualificationSuccessor, snapshotBytes, validateProviderQualificationSnapshot, resolveQualificationTarget, readQualificationPredecessor, readAdoptedProviderQualification, readQualificationLineage, currentProviderCredentialFingerprints, receiptReuseWindow, RECEIPT_IDENTITY_SUFFIX, VALIDATE_ONCE_CEILING_MS} from "./lib/provider_qualification_release.mjs";
 import {providerAdapterFingerprint} from "./lib/provider_clients.mjs";
 import {validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 
@@ -61,12 +61,15 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   const initialAnchor=prior.anchorOid,initialRegistry=resolved.registryIdentityDigest;
   const policy=loadQualificationPolicy(root),registryFile=path.join(sourceRoot,"build/config/provider_registry.json"),contractsFile=path.join(sourceRoot,"build/config/provider_contracts.json"),docsFile=path.join(sourceRoot,"build/config/provider_docs_audit.json"),registrySource=read(registryFile),contractsSource=read(contractsFile),docsSource=read(docsFile),registry=registrySource.value,contracts=contractsSource.value,docs=docsSource.value;
   const now=Date.now();
+  const fingerprints=currentProviderCredentialFingerprints({root:sourceRoot,registry}),identityByteHashes=[];
   const inventory=inventoryBindings(registry,contracts),rows=[],receiptByteHashes=[];
   for(const binding of inventory){
     const providerId=binding.providerId,contract=contracts.providers?.[providerId]?.contract,audit=docs.providers?.[providerId];
     const receiptPath=path.join(sourceReceipts,`${providerId}.live.receipt.json`);let receipt=null,receiptBytes=null,receiptStatus=fs.existsSync(receiptPath)?"invalid":"absent";
     if(!fs.existsSync(receiptPath))receiptByteHashes.push({providerId,hash:null});
     try{receiptBytes=fs.readFileSync(receiptPath);receiptByteHashes.push({providerId,hash:sha(receiptBytes)});receipt=JSON.parse(receiptBytes.toString("utf8"));receiptStatus="present";}catch{}
+    const identityFile=path.join(sourceReceipts,`${providerId}${RECEIPT_IDENTITY_SUFFIX}`);identityByteHashes.push({file:identityFile,hash:fs.existsSync(identityFile)?sha(fs.readFileSync(identityFile)):null});
+    const reuse=receiptBytes&&receipt?receiptReuseWindow({receiptsDir:sourceReceipts,providerId,receiptBytes,receipt,currentCredentialFingerprint:fingerprints.get(providerId)??null}):{maxAgeMs:policy.maximumAgeSeconds*1000,credentialFingerprint:null,reason:"identity-absent"};
     const source=receipt;
     const sourceHash=receiptBytes&&sha(receiptBytes);
     if(binding.contractHash===null){rows.push({providerId,status:"unqualified",contractHash:null,reason:"contract-unavailable"});continue;}
@@ -82,10 +85,10 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
     const observation=Date.parse(receipt?.recordedAt||receipt?.probedAt||receipt?.createdAt);
     const valid=docsCurrent&&validation.ok&&contractValidation.ok&&receipt?.probeType==="live"&&receipt?.verdict==="PASS"&&contract?.routeState==="QUALIFIED"&&contract.costPolicy?.billingClass==="free"&&contract.costPolicy?.incrementalCostUsd===0&&contract.costPolicy?.currency==="USD"&&!!contract.costPolicy?.evidenceRef&&Number.isFinite(observation)&&observation<=now;
     const age=valid?now-observation:Infinity;
-    if(valid&&age<policy.maximumAgeSeconds*1000){
+    if(valid&&age<reuse.maxAgeMs){
       const cap=receiptEvidence.capability;
       const protectedContext=cap.ok&&receipt.protectedContextQualification?.probeType==="live"&&receipt.protectedContextQualification?.verdict==="PASS"?receipt.protectedContextQualification:null;
-      rows.push({providerId,status:"qualified",contractHash:binding.contractHash,receiptHash:sourceHash,docsHash:auditHash,requestHash:receipt.requestHash,responseHash:receipt.responseHash,observedAt:new Date(observation).toISOString(),expiresAt:new Date(observation+policy.maximumAgeSeconds*1000).toISOString(),protectedContext});
+      rows.push({providerId,status:"qualified",contractHash:binding.contractHash,receiptHash:sourceHash,docsHash:auditHash,requestHash:receipt.requestHash,responseHash:receipt.responseHash,observedAt:new Date(observation).toISOString(),expiresAt:new Date(observation+(reuse.credentialFingerprint?VALIDATE_ONCE_CEILING_MS:policy.maximumAgeSeconds*1000)).toISOString(),protectedContext,credentialFingerprint:reuse.credentialFingerprint});
     }else{
       const missing=receiptStatus==="absent",expired=valid,sourceIncomplete=!docsCurrent;
       rows.push({providerId,status:missing?"absent":expired?"stale":sourceIncomplete?"invalid":validation.ok?"unqualified":"invalid",contractHash:binding.contractHash,reason:missing?"missing":expired?"expired":sourceIncomplete?"source-incomplete":validation.ok?"unqualified":"invalid"});
@@ -95,7 +98,8 @@ export function exportProviderQualification({root=process.cwd(),engineRoot=root,
   receiptByteHashes.sort((a,b)=>a.providerId.localeCompare(b.providerId));
   for(const [file,expected] of [[registryFile,sha(registrySource.bytes)],[contractsFile,sha(contractsSource.bytes)],[docsFile,sha(docsSource.bytes)]]) if(sha(fs.readFileSync(file))!==expected) throw new Error("director W287 source changed during qualification export; retry from a coherent snapshot");
   for(const {providerId,hash} of receiptByteHashes){const file=path.join(sourceReceipts,`${providerId}.live.receipt.json`);if(hash===null?fs.existsSync(file):!fs.existsSync(file)||sha(fs.readFileSync(file))!==hash)throw new Error("director W287 receipt changed during qualification export; retry from a coherent snapshot");}
-  const base={schemaVersion:3,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{generation:null,digest:null,adoptionDigest:null},inventoryHash,sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify(receiptByteHashes)))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
+  for(const {file,hash} of identityByteHashes)if(hash===null?fs.existsSync(file):!fs.existsSync(file)||sha(fs.readFileSync(file))!==hash)throw new Error("director W287 receipt identity changed during qualification export; retry from a coherent snapshot");
+  const base={schemaVersion:4,sourceKind:"W287",target:resolved.target,generation:0,predecessor:{generation:null,digest:null,adoptionDigest:null},inventoryHash,sourceHashes:{registry:sha(registrySource.bytes),contracts:sha(contractsSource.bytes),docs:sha(docsSource.bytes),receipts:sha(Buffer.from(JSON.stringify(receiptByteHashes)))},policyHash:sha(fs.readFileSync(path.join(root,"build/config/provider_qualification_policy.json"))),validatorEngineTreeHash:computeEngineTreeHash(root).hash,issuedAt:new Date(now).toISOString(),rows};
   const predecessor={generation:prior.generation,digest:prior.digest,adoptionDigest:prior.adoptionDigest};
   const snapshot=makeQualificationSuccessor({snapshot:base,predecessor,target:base.target});
   const check=validateProviderQualificationSnapshot(snapshot,{now,allowExpired:true});if(!check.ok)throw new Error(check.errors.join("; "));

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
+import {readAdoptedProviderQualification, protectedContextValidUntil} from "./provider_qualification_release.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {validateQueryVariant,widenQueryVariant} from "./query_builder.mjs";
 const canonicalJson=value=>Array.isArray(value)?value.map(canonicalJson):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalJson(value[key])])):value;
@@ -68,7 +68,7 @@ export function validateProtectedContextQualification(value,expected={}){
 export function admitProtectedContext({root,episodeId,contract,variant,now=Date.now()}={}){
   const baseline=readAdoptedProviderQualification({root,episodeId,now});
   const row=baseline.snapshot.rows.find(item=>item.providerId===contract?.providerId);
-  if(row?.status!=="qualified"||row.contractHash!==hashContract(contract)||Date.parse(row.expiresAt)<=Number(now))throw fail("CAPABILITY_UNAVAILABLE","baseline provider qualification is not current");
+  if(row?.status!=="qualified"||row.contractHash!==hashContract(contract)||!(baseline.eligibleProviderIds||[]).includes(contract?.providerId))throw fail("CAPABILITY_UNAVAILABLE","baseline provider qualification is not current");
   const capability=baseline.protectedContextByProvider?.[contract.providerId];
   const adapterFingerprint=expectedAdapterFingerprint(root,contract.providerId);if(!adapterFingerprint)throw fail("CAPABILITY_UNAVAILABLE","current executable adapter fingerprint is unavailable");
   const validation=validateProtectedContextQualification(capability,{providerId:contract.providerId,contractHash:hashContract(contract),adapterFingerprint,contract,production:true,now});
@@ -80,7 +80,7 @@ export function admitProtectedContext({root,episodeId,contract,variant,now=Date.
   const ctx=variant.protectedContext;
   if(PROTECTED_CONTEXT_PROFILE_V1.anchors.some(key=>!ctx[key]?.length||ctx[key].some(term=>!variant.query.includes(term))))throw fail("CAPABILITY_UNAVAILABLE","query omits a protected anchor");
   if(JSON.stringify(ctx.exclusions)!==JSON.stringify(variant.negativeContext)||new Set(ctx.exclusions).size!==ctx.exclusions.length)throw fail("CAPABILITY_UNAVAILABLE","protected exclusions changed");
-  const observed=Date.parse(capability.observedAt),expiry=Math.min(Date.parse(row.expiresAt),observed+14400000);
+  const expiry=protectedContextValidUntil({row,capability});
   if(!Number.isFinite(expiry)||Number(now)>=expiry)throw fail("CAPABILITY_UNAVAILABLE","protected-context qualification expired");
   return{qualificationIdentityDigest:baseline.acceptedIdentityDigest||baseline.binding?.projectionDigest,capabilityDigest:digest(capability),contractHash:hashContract(contract),adapterFingerprint:capability.adapterFingerprint,profileHash:capability.profileHash,expiresAt:new Date(expiry).toISOString()};
 }

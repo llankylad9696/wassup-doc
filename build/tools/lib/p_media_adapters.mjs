@@ -60,18 +60,29 @@ export function qualifyProviderRoutes({context}={}){
   const mediaTiers=new Set(["historical-api","open-media-api","stock-api","logo-api","youtube-transformative","geodata-api"]);
   const allProviderIds=registry.providers.filter(row=>row.id!=="fixture-local"&&row.enabled===true&&mediaTiers.has(row.tier)).map(row=>row.id).sort();
   let adopted;
-  try{adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode});}catch(error){return {allProviderIds,eligibleProviderIds:[],qualificationError:`qualification-evidence-stale: ${error.message}`};}
+  try{adopted=readAdoptedProviderQualification({root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode});}catch(error){return {allProviderIds,eligibleProviderIds:[],qualificationError:`qualification-evidence-stale: ${error.message}`,ineligibleProviderReasons:{},issuedAt:null};}
   const releasedRows=new Map(adopted.snapshot.rows.map(row=>[row.providerId,row]));
+  const usable=new Set(adopted.eligibleProviderIds||[]);
   const eligibleProviderIds=[];
   for(const providerId of allProviderIds){
     const contract=contractDoc.providers?.[providerId]?.contract;
     if(!contract||contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||contract.costPolicy?.currency!=="USD"||!contract.costPolicy?.evidenceRef)continue;
     if(!validateProviderContract(contract).ok)continue;
     const row=releasedRows.get(providerId);
-    if(row?.status!=="qualified"||row.contractHash!==contractHash(contract)||Date.now()>=Date.parse(row.expiresAt))continue;
+    if(row?.status!=="qualified"||row.contractHash!==contractHash(contract)||!usable.has(providerId))continue;
     eligibleProviderIds.push(providerId);
   }
-  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding,protectedContextByProvider:adopted.protectedContextByProvider||{}};
+  return {allProviderIds,eligibleProviderIds,qualificationBinding:adopted.binding,protectedContextByProvider:adopted.protectedContextByProvider||{},ineligibleProviderReasons:adopted.ineligibleProviderReasons||{},issuedAt:adopted.issuedAt||null};
+}
+
+export function pProviderPreflightFromQualification({qualification, providerIds = [], registry, contractDoc} = {}) {
+  const eligible = new Set(qualification?.eligibleProviderIds || []), reasons = qualification?.ineligibleProviderReasons || {}, error = qualification?.qualificationError || null;
+  const providers = providerIds.map(providerId => {
+    const contract = contractDoc?.providers?.[providerId]?.contract, provider = registry?.providers?.find(row => row.id === providerId), ok = eligible.has(providerId);
+    const routeState = ["QUALIFIED", "INELIGIBLE", "DISABLED"].includes(contract?.routeState) ? contract.routeState : contract ? "INELIGIBLE" : "DISABLED";
+    return {providerId, enabled: provider?.enabled === true, routeState, status: ok ? "eligible" : "policy-ineligible", reason: ok ? "" : String(reasons[providerId] || error || "provider-not-qualified")};
+  });
+  return {schemaVersion: "ProviderPreflightV1", current: !error, providers, checkedAt: qualification?.issuedAt || "1970-01-01T00:00:00.000Z"};
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
@@ -120,7 +131,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
     providers[providerId] = (query, options) => searchProviderPage(providerId, query, options);
   }
   const providerIds = allProviderIds;
-  const providerPreflight = await adaptS08ProviderPreflight({context,providerIds});
+  const providerPreflight = typeof context?.services?.providerPreflight === "function" ? await context.services.providerPreflight({context, providerIds}) : pProviderPreflightFromQualification({qualification, providerIds, registry, contractDoc});
   if(typeof run==="function"){
     const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders});
     return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
