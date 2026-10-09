@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "smithsonian",
+  "receiptSha256": "b8c64f64def153c4dc41e96939c9c17d98bf0190e5423ce4e283c023bb8bd27d",
+  "credentialFingerprint": "07e4cb6821bee39dc47923de760d883c665ed7fc5314a3192fe5fbe20f2b2634",
+  "recordedAt": "2026-10-09T18:53:13.831Z"
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "openverse",
+  "receiptSha256": "e0320b4a315906b621cb70e6cf75f5431a26d3203e8fe16c9505df314d31940a",
+  "credentialFingerprint": "5d9c1d8e3d1fee84f0de55c555afff064772214dd11a166d3825c4b34d9049a7",
+  "recordedAt": "2026-10-09T18:53:09.167Z"
+}

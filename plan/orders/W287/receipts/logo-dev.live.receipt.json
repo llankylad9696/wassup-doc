@@ -3,9 +3,9 @@
   "providerId": "logo-dev",
   "probeType": "live",
   "endpointLabel": "api.logo.dev",
-  "contractHash": "3b2a20966f35ecc105733e06c081891e26c4f803450c1dc86145ec70a484bab1",
-  "requestHash": "8818a63ef9e47a8e44518c7b74b6b27093aa2f8af8812658275610f036f78be3",
-  "responseHash": null,
+  "contractHash": "60efe9d84c5ed779171b13e784871efbae5713152d6de39d1a934529adae9228",
+  "requestHash": "e0cd9c061ce32e1eac56ce8a4550e7f7a2fd56308d78fa708d5cbe8c0c3ee024",
+  "responseHash": "1fb8ac7e8f056dadb4ccf3c1f62d8c9edf30d2c6047420ab4fe329f911261b68",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -18,8 +18,8 @@
   "technicalEvidencePaths": [],
   "verdict": "FAIL",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
   },
-  "recordedAt": "2026-10-04T15:28:35.951Z"
+  "recordedAt": "2026-10-09T18:52:55.227Z"
 }

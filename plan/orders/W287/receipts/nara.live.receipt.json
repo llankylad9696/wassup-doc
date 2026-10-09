@@ -5,7 +5,7 @@
   "endpointLabel": "catalog.archives.gov",
   "contractHash": "3ffe8b048921be4f81fb276fa206a553bab937e39758759752f4b10f8036c00e",
   "requestHash": "2c1a58bd773cbcfd5208116f44f6b366719650c1ea9e586b6bb89a59296048b8",
-  "responseHash": "e1cdcf364800c1448b3d39d32cc967caf72c20762123b5be3b7b6896dda58689",
+  "responseHash": "7507229edd8eefd8244dc89dc98f80e8128b2061a5e80301444b5962a089a20c",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -177,5 +177,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-08T15:11:17.740Z"
+  "recordedAt": "2026-10-09T18:52:56.584Z"
 }

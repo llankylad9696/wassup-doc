@@ -1,0 +1,33 @@
+[ship 20:05:28] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 20:05:35] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 20:05:37] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 20:05:40] preship check
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31755.1901
+PASS test_w358_p04_p06_real.mjs 32.53s
+
+HARDENING_TIMINGS_SLOWEST_FIRST
+230.60s test_provider_qualification_genesis.mjs
+183.29s test_p_recovery_memo.mjs
+90.23s test_provider_qualification_release.mjs
+55.55s test_provider_qualification_migration_root.mjs
+48.53s test_provider_revalidation.mjs
+40.49s test_engine_release_comparison_reuse.mjs
+37.79s test_engine_release_generated_orders.mjs
+32.53s test_w358_p04_p06_real.mjs
+24.77s test_retention_thumbnail.mjs
+24.73s test_w248b_scale_risks.mjs
+24.62s test_p_readiness.mjs
+22.36s test_resume_anytime.mjs
+19.55s engine/tests/test_w07_d_storyboard_audio_bridge.mjs
+19.35s test_streaming_json.mjs
+19.11s test_p_luna_routes.mjs
+HARDENING_SUMMARY mode=all executions=382 passed=381 failed=1 timedOut=0 skippedLive=0 totalSeconds=3511.38
+HARDENING_CACHE_SCOPES traced=309 input-closure=0 candidate=72 reused=same-candidate:78 portableShare=81%
+FAILED_TESTS=test_p_recovery_memo.mjs
+[ship 20:22:39] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7

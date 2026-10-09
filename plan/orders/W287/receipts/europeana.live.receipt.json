@@ -5,7 +5,7 @@
   "endpointLabel": "api.europeana.eu",
   "contractHash": "e6e9969686ab57edfc722fc34d08e695d7767278d7bd4d175061770f700c9bc4",
   "requestHash": "6ceca9e416fedfd28bf7753b8b1f122f03e9aee375c9b8b5adc07606e808cd44",
-  "responseHash": "2a987df36d1ca4c237b736c7aac635cbaabad0446435dfb9bf310ed83c4c3d9a",
+  "responseHash": "a4c7bc8503b9479204dcdceb5ede917b8e624b0923e59bdc9d83362f2fa0700a",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-08T15:32:39.485Z"
+  "recordedAt": "2026-10-09T18:52:48.597Z"
 }

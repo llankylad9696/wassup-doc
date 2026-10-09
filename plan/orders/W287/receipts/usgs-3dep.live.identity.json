@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "usgs-3dep",
+  "receiptSha256": "cea1770c828dab77ecfb3ac1174558ee6ceb20612e3b1049f5c873a46002c594",
+  "credentialFingerprint": "adef5a9ec38ce5c820d21f94d644afdde78d4960881538a8ffc092491867a6b5",
+  "recordedAt": "2026-10-09T18:53:20.349Z"
+}

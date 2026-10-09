@@ -3,9 +3,9 @@
   "providerId": "loc",
   "probeType": "live",
   "endpointLabel": "www.loc.gov",
-  "contractHash": "a6f4b2f81e3040338ea3ec933a3d730cd833a6e27c21b3e5473fb396c36c0335",
-  "requestHash": "0874a1d5570b9a4d9c48ef12c09157fd731cb61d97ac35dcc5421cd0287312ab",
-  "responseHash": null,
+  "contractHash": "bc1e2f5b6d75c2a0252a407c35b3d83563d1e0d8de62acfde640efe9c577cb7c",
+  "requestHash": "97b23b2be546c5bdb74f3f1319d5c7cffd371ffa954578c454ecc9c593f1e922",
+  "responseHash": "26218a6b7ed3f8530032eaf19a1a6d88d66d7b4b5fb75c7586e032357c688ae7",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -16,10 +16,10 @@
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "FAIL",
+  "verdict": "DEFERRED",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "TRANSPORT_FAILURE",
+    "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-04T15:28:35.943Z"
+  "recordedAt": "2026-10-09T18:52:52.680Z"
 }

@@ -1,0 +1,10 @@
+[DISPATCH] exit=0 report-final=W454B3B-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --check build/tools/lib/p_editorial_options.mjs :: 
+[0] node --check build/tools/p07_allocate.mjs :: 
+[0] node --check build/tools/p08_gap_resolution.mjs :: 
+[0] node --check build/tools/p09_audio_plan.mjs :: 
+[0] node build/tools/test_p_editorial_options.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2134.8123 
+[0] node build/tools/test_p08_gap_resolution.mjs :: P08 bounded gap resolution tests passed 
+[0] node build/tools/test_p07_p11_pipeline.mjs :: P07-P11 PIPELINE CONTRACT PASS: producer exports, strict schemas, empty terminal ledger, canonical stage scripts, and fail-closed predecessor gates. 

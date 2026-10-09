@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "nasa-svs",
+  "receiptSha256": "a61f11e315d51c7e91569cc39c224e0864f3c78692fa8be93cc65b128843e7f7",
+  "credentialFingerprint": "383a885eea60c3c62145ec910c8feb9848dc61fb008c37df77a1596884efa1d8",
+  "recordedAt": "2026-10-09T18:53:06.995Z"
+}

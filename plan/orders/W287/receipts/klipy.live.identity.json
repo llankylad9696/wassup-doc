@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "klipy",
+  "receiptSha256": "d9d9e10617a7f24dc2e1d6fd2f2b2ea322b61e1cb4ad2254fd93403a02f1666e",
+  "credentialFingerprint": "6ea9e3e5ae446719c66bb75942606d6f695a60ff400897cd155e24da502c12b5",
+  "recordedAt": "2026-10-09T18:52:52.507Z"
+}

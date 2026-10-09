@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "freesound",
+  "receiptSha256": "cc766d903a989083e2aefe76768f9cae6911fb6be7cab7b7efe99f0985231b46",
+  "credentialFingerprint": "09f9532265bd18a9427ed2df5b527e8be6539d6176d307f61401b1a9f8d87d93",
+  "recordedAt": "2026-10-09T18:52:48.609Z"
+}

@@ -1,0 +1,42 @@
+[bootstrap 20:52:18] genesis release tag engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307
+{
+  "kind": "migration-root",
+  "schemaVersion": 1,
+  "target": {
+    "slug": "titanic-works",
+    "episodeId": "EP001"
+  },
+  "releaseTag": "engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307",
+  "sourceCommit": "371b18f4397a71625feeabd71e5e58aefe1f35e2",
+  "engineTreeHash": "5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64",
+  "projectionDigest": "319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307",
+  "registryIdentityDigest": "db0ef6dd393ca70926057666b00a3fb7b765e526b346ac3dc45f7bc3cdb108fc",
+  "generation": 0,
+  "qualifiedProviders": [],
+  "observedLegacyEvidence": [
+    {
+      "path": "build/runtime/engine_release_adoption.json",
+      "sha256": "fb2aac5b781ed26d33c90498d95853cb9286a847a6a272eecfa3afde5f34786c",
+      "bytes": 240
+    }
+  ],
+  "refName": "refs/wassup-doc/provider-qualification/titanic-works/EP001",
+  "ledgerPath": "research/channel/provider-qualification/EP001/lineage.jsonl",
+  "anchorBlobSha256": "b25450f8d0fca6e119795a007b4b803fd7cc5dfe124ed9b1edf746d6ecbc5cfc",
+  "writeSet": [
+    "research/channel/provider-qualification/EP001/lineage.jsonl",
+    "refs/wassup-doc/provider-qualification/titanic-works/EP001",
+    "build/runtime/provider_qualification_migration_root.json"
+  ],
+  "manifestDigest": "664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8"
+}
+MANIFEST_DIGEST 664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8
+APPROVAL_STATEMENT I approve qualification migration root 664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8 for titanic-works EP001 with projection 319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307, engine 5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64, release engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307.
+AUTHORIZATION valid C:\Users\munya\Desktop\TQP hyper\channels\titanic-works\build\runtime\authorizations\qualification-migration-root-EP001.json
+fatal: Needed a single revision
+MIGRATION_ROOT committed manifestDigest=664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8 anchorOid=31941f46b6131504f2e86c3fd5bc4924edb2ae82
+[bootstrap 20:52:25] committed migration-root ledger research/channel/provider-qualification/EP001/lineage.jsonl in C:\Users\munya\Desktop\TQP hyper\channels\titanic-works
+[bootstrap 20:52:25] migration-root ledger already committed
+FRESH_RECEIPTS 0 -
+BOOTSTRAP_STOPPED no W287 live PASS receipt is reusable (identity-bound up to 7 days less 1 h, legacy 10800 s); re-run with --refresh-receipts (or run node build/tools/provider_probe.mjs --live) first
+BOOTSTRAP_EXIT=11

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "noaa-photo",
+  "receiptSha256": "ba4f8342428828495a3ef08847ed2e516cf86a9eb8f046945e028f877dd892b1",
+  "credentialFingerprint": "1368eb36d1a11a9a985bfcf74e0c796e857323618a0f7333e07f359258d2481b",
+  "recordedAt": "2026-10-09T18:53:07.008Z"
+}

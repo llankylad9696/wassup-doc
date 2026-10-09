@@ -5,7 +5,7 @@
   "endpointLabel": "images-api.nasa.gov",
   "contractHash": "a5294d2ea54702797d02c415a8f81145501b8196efabd56d756aa3e3fa2d23a2",
   "requestHash": "ba2810bdf6040a8ab38786a192e4dea8351dc823dbba47d1a7d7b92c4926de19",
-  "responseHash": "f5eda51f859412387a61e53e2d6fae240c7161d3aa1d82764738cb83cc084cd0",
+  "responseHash": "f23cb46fd7392ecc4785fb9f28846cbfc8fb3fe2a2e61065ee3c77f3a7fe36b5",
   "observedPaths": [
     "candidates.0.rawRights",
     "candidates.0.technicalEvidence.bytes",
@@ -70,6 +70,15 @@
     "candidates.0.candidateV2.technical.mimeType",
     "candidates.0.candidateV2.technical.width",
     "candidates.0.candidateV2.thumbnailUrl",
+    "candidates.0.candidateV2.transferRecipe",
+    "candidates.0.candidateV2.transferRecipe.adapterHash",
+    "candidates.0.candidateV2.transferRecipe.contractHash",
+    "candidates.0.candidateV2.transferRecipe.providerId",
+    "candidates.0.candidateV2.transferRecipe.providerItemId",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata",
+    "candidates.0.candidateV2.transferRecipe.recordUri",
+    "candidates.0.candidateV2.transferRecipe.renditionPolicy",
+    "candidates.0.candidateV2.transferRecipe.sourceKind",
     "candidates.0.creator",
     "candidates.0.date",
     "candidates.0.description",
@@ -125,16 +134,7 @@
     "paginationContract.totalAvailable",
     "quarantinedCandidates",
     "queryVariant",
-    "queryVariant.canonicalKey",
-    "queryVariant.contractHash",
-    "queryVariant.cursor",
-    "queryVariant.documentedMaxQueryChars",
-    "queryVariant.effectiveMaxQueryChars",
-    "queryVariant.filters",
-    "queryVariant.filters.0",
-    "queryVariant.filters.0.name",
-    "queryVariant.filters.0.value",
-    "queryVariant.negativeContext"
+    "queryVariant.canonicalKey"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -152,5 +152,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-04T15:28:38.134Z"
+  "recordedAt": "2026-10-09T18:52:59.420Z"
 }

@@ -1,0 +1,48 @@
+[ship 20:24:45] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 20:24:54] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 20:24:55] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 20:24:57] preship check
+VALIDATION_RECORDED preship identity=4b2d16df1ed8907bf703f2bc0d1d872400030033924fc005a0dbd8347975acf0
+[ship 20:40:34] preship completed
+[ship 20:40:34] engine:release at fd21ebc
+[ship 20:46:33] genesis release engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307 is tagged; no autopilot stop, sync or adopt (next: migration-root plan and user approval)
+GENESIS_RELEASE_TAG=engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307
+[bootstrap 20:46:34] genesis release tag engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307
+{
+  "kind": "migration-root",
+  "schemaVersion": 1,
+  "target": {
+    "slug": "titanic-works",
+    "episodeId": "EP001"
+  },
+  "releaseTag": "engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307",
+  "sourceCommit": "371b18f4397a71625feeabd71e5e58aefe1f35e2",
+  "engineTreeHash": "5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64",
+  "projectionDigest": "319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307",
+  "registryIdentityDigest": "db0ef6dd393ca70926057666b00a3fb7b765e526b346ac3dc45f7bc3cdb108fc",
+  "generation": 0,
+  "qualifiedProviders": [],
+  "observedLegacyEvidence": [
+    {
+      "path": "build/runtime/engine_release_adoption.json",
+      "sha256": "fb2aac5b781ed26d33c90498d95853cb9286a847a6a272eecfa3afde5f34786c",
+      "bytes": 240
+    }
+  ],
+  "refName": "refs/wassup-doc/provider-qualification/titanic-works/EP001",
+  "ledgerPath": "research/channel/provider-qualification/EP001/lineage.jsonl",
+  "anchorBlobSha256": "b25450f8d0fca6e119795a007b4b803fd7cc5dfe124ed9b1edf746d6ecbc5cfc",
+  "writeSet": [
+    "research/channel/provider-qualification/EP001/lineage.jsonl",
+    "refs/wassup-doc/provider-qualification/titanic-works/EP001",
+    "build/runtime/provider_qualification_migration_root.json"
+  ],
+  "manifestDigest": "664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8"
+}
+MANIFEST_DIGEST 664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8
+APPROVAL_STATEMENT I approve qualification migration root 664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8 for titanic-works EP001 with projection 319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307, engine 5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64, release engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307.
+AUTHORIZATION absent C:\Users\munya\Desktop\TQP hyper\channels\titanic-works\build\runtime\authorizations\qualification-migration-root-EP001.json
+RECORD_WITH node plan/tools/bootstrap_qualification_lineage.mjs record-approval --engine-root "C:\Users\munya\Desktop\TQP hyper\Wassup Doc" --channel titanic-works --episode EP001 --release-tag engine-release-5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64-319c2a1f4e0c363f7620ab4b46e81d1b25c29e28aaa4738ff2b19c16055d7307 --statement-file <file holding the user's verbatim message> --source-message-id <captured message id> --approved-at <ISO time of the user's message>
+BOOTSTRAP_STOPPED awaiting the user's exact approval of the manifest above. Show the user MANIFEST_DIGEST and APPROVAL_STATEMENT; record only the user's own verbatim reply with the RECORD_WITH command, then re-run this runbook.
+BOOTSTRAP_EXIT=10

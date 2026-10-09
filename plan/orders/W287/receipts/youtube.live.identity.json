@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "youtube",
+  "receiptSha256": "2d55a5ef9907d461d5dbd5ba185067654b8f22732fd554192f1716eae18b6a65",
+  "credentialFingerprint": "8107dee6af3b29e120766f7cb160bbf9964ed86feec6dbceb74685f2b5770820",
+  "recordedAt": "2026-10-09T18:53:27.446Z"
+}

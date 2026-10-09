@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "brandfetch",
+  "receiptSha256": "d1f2871d451cddbc38702eb670e80d03e7f4f680e15835f0d2217d5ce558af76",
+  "credentialFingerprint": "7e3cb86cc7435c00cd310a8697bc4bad17ea7bed6f45103639e734e22daab3ca",
+  "recordedAt": "2026-10-09T18:52:44.188Z"
+}

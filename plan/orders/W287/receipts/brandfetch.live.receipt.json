@@ -5,7 +5,7 @@
   "endpointLabel": "api.brandfetch.io",
   "contractHash": "5f2df8bb5850220d21dc7e55277f7bb7e5c4e52a793653b7bc25f284e5e9cb55",
   "requestHash": "de4b3abae97d109bdca92685e5eac8b67543d8c3b3ba61cfef9e682e689a3e68",
-  "responseHash": "6a977f600f242a9066c479d8c30dd1ad35615be7fcfdb743b0ebd0e22b933197",
+  "responseHash": "3541bbe62f256eee13216d8d740e81af460ae6bcf2ea9c5dacfcab408d54499f",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -153,5 +153,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-08T15:26:58.149Z"
+  "recordedAt": "2026-10-09T18:52:44.188Z"
 }

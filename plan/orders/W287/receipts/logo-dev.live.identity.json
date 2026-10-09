@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "kind": "ProviderReceiptIdentityV1",
+  "providerId": "logo-dev",
+  "receiptSha256": "871997e940e160719871b2580090630f689648324caabde77fd8b7da914398cc",
+  "credentialFingerprint": "337f9586a51a71209174a87a9075a1520823bd471acb2f7d8aa4f6ba30e85f72",
+  "recordedAt": "2026-10-09T18:52:55.227Z"
+}

@@ -5,7 +5,7 @@
   "endpointLabel": "api.unsplash.com",
   "contractHash": "49798226772ea761bfdea02b581dabbb52329c97b99ca1615d6bd940846f6e12",
   "requestHash": "ed77ca073656afd67fe46fb94e341d930856fe316b46b32d49e7d244b4eee640",
-  "responseHash": "dfd705baff238c8afec460d7693176feaa22376ddd99a7ae216f928d94f197b5",
+  "responseHash": "9c641c497109589d02b2b6e6c044d4c882d40739ba8fe9c9983f1545518d022e",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -73,6 +73,16 @@
     "candidates.0.candidateV2.technical.mimeType",
     "candidates.0.candidateV2.technical.width",
     "candidates.0.candidateV2.thumbnailUrl",
+    "candidates.0.candidateV2.transferRecipe",
+    "candidates.0.candidateV2.transferRecipe.adapterHash",
+    "candidates.0.candidateV2.transferRecipe.contractHash",
+    "candidates.0.candidateV2.transferRecipe.providerId",
+    "candidates.0.candidateV2.transferRecipe.providerItemId",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata",
+    "candidates.0.candidateV2.transferRecipe.providerMetadata.downloadLocation",
+    "candidates.0.candidateV2.transferRecipe.recordUri",
+    "candidates.0.candidateV2.transferRecipe.renditionPolicy",
+    "candidates.0.candidateV2.transferRecipe.sourceKind",
     "candidates.0.creator",
     "candidates.0.date",
     "candidates.0.description",
@@ -124,17 +134,7 @@
     "paginationContract.style",
     "paginationContract.totalAvailable",
     "quarantinedCandidates",
-    "queryVariant",
-    "queryVariant.canonicalKey",
-    "queryVariant.contractHash",
-    "queryVariant.cursor",
-    "queryVariant.documentedMaxQueryChars",
-    "queryVariant.effectiveMaxQueryChars",
-    "queryVariant.filters",
-    "queryVariant.filters.0",
-    "queryVariant.filters.0.name",
-    "queryVariant.filters.0.value",
-    "queryVariant.negativeContext"
+    "queryVariant"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-04T15:28:42.683Z"
+  "recordedAt": "2026-10-09T18:53:15.017Z"
 }

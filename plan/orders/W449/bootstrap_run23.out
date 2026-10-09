@@ -1,0 +1,39 @@
+[bootstrap 20:52:42] migration-root ledger already committed
+brandfetch	PASS	OK
+commons-agency	PASS	OK
+dpla	FAIL	CAPABILITY_UNAVAILABLE
+europeana	PASS	OK
+freesound	FAIL	CAPABILITY_UNAVAILABLE
+internet-archive	PASS	OK
+klipy	FAIL	CAPABILITY_UNAVAILABLE
+loc	DEFERRED	TRANSPORT_FAILURE
+logo-dev	FAIL	PROVIDER_SHAPE_ERROR
+nara	PASS	OK
+nasa	PASS	OK
+nasa-3d	PASS	OK
+nasa-svs	PASS	OK
+noaa-photo	FAIL	CAPABILITY_UNAVAILABLE
+openverse	PASS	OK
+pexels	FAIL	CAPABILITY_UNAVAILABLE
+pixabay	PASS	OK
+polyhaven	PASS	OK
+smithsonian	PASS	OK
+unsplash	PASS	OK
+usgs	FAIL	CAPABILITY_UNAVAILABLE
+usgs-3dep	PASS	OK
+wikimedia	PASS	OK
+youtube	PASS	OK
+FRESH_RECEIPTS 16 brandfetch,commons-agency,europeana,internet-archive,nara,nasa,nasa-3d,nasa-svs,openverse,pixabay,polyhaven,smithsonian,unsplash,usgs-3dep,wikimedia,youtube
+[ship 20:53:29] ship preflight
+ship preflight: READY (24201 channel JSON files checked)
+[ship 20:53:41] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 20:53:43] export W287 provider qualification snapshot
+[ship 20:53:45] preship check
+[ship 20:53:47] preship reused (validate-once identity unchanged): VALIDATION_REUSED preship identity=4b2d16df1ed8907bf703f2bc0d1d872400030033924fc005a0dbd8347975acf0 recordedAt=2026-10-09T18:40:34.307Z
+[ship 20:53:47] preship completed
+[ship 20:53:49] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=migration-root (fresh lineage: migration root only; this release adopts generation 1) 
+[ship 20:53:49] engine:release at 39682d0
+engine:release: engine release blocked: protected critical suite failed: protected critical suite failed without test-level diagnostics; protected all suite failed: protected all suite failed without test-level diagnostics (report build/runtime/engine_release_reports/5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64.json)
+[ship 20:54:12] release FAILED
+BOOTSTRAP_FAILED step=successor-release exit=1
+BOOTSTRAP_EXIT=1
