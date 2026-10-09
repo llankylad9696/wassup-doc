@@ -12,7 +12,6 @@ import {buildQueryVariants,validateQueryVariant} from "./query_builder.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {buildPCheckedPair} from "./p_candidate_evidence.mjs";
 import {readAdoptedProviderQualification} from "./provider_qualification_release.mjs";
-import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 import {validateProtectedContextAssessment} from "./provider_protected_context.mjs";
 import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_requests.mjs";
 import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
@@ -36,22 +35,6 @@ export function adaptS10OwnedInventory({context, requirements = []} = {}) {
       assets.push(candidate);metadataRecipes.push({candidateId,contentSha256:contentHash,ownedPath:child,root:rootPath,role,rightsReceipt: right.status==="KNOWN"?right:null});}};
   for(const row of declarations.roots){if(!row||typeof row.path!=="string"||!row.path.trim()||!row.role)throw Object.assign(new Error("media library root row is malformed"),{code:"SCHEMA_MISMATCH"});const absolute=path.resolve(context.root,row.path);if(!absolute.startsWith(`${path.resolve(context.root)}${path.sep}`))throw Object.assign(new Error("media library root escapes the project"),{code:"SCHEMA_MISMATCH"});const rootHash=fs.existsSync(absolute)?digest(fs.readdirSync(absolute).sort()):null;rootRows.push({path:row.path,role:row.role,sourceHash:rootHash});if(["subject-media","credited-excerpt"].includes(row.role))visit(row.path,row.path,row.role);}
   return {schemaVersion:"OwnedInventoryV1",roots:rootRows,assets,metadataRecipes,requirementsHash:digest(requirements)};
-}
-
-export async function adaptS08ProviderPreflight({context, providerIds = []} = {}) {
-  const preflight = context?.services?.providerPreflight;
-  if (typeof preflight === "function") return preflight({context, providerIds});
-  const registry = read(context.root, "build/config/provider_registry.json");
-  const contracts = read(context.root, "build/config/provider_contracts.json");
-  const inspection=inspectMediaPreflightFreshness({root:context.root,episode:context.episodeId||context.episode?.episodeId||context.episode});
-  const livePass=new Set((inspection.stamp?.providers||[]).filter(row=>(row.liveProbe===true&&row.status==="pass")||(inspection.stamp.coverageMode==="current-batch"&&row.liveProbe===false&&row.status==="skipped"&&row.coveredByCurrentBatch===true)).map(row=>row.id));
-  const rows = providerIds.map(providerId => {
-    const contract = contracts.providers?.[providerId]?.contract;
-    const provider = registry.providers?.find(row => row.id === providerId);
-    const eligible=inspection.ok&&livePass.has(providerId);
-    return {providerId, enabled:provider?.enabled===true, routeState:contract?.routeState||"DISABLED", status:eligible?"eligible":"preflight-stale-or-unavailable", reason:eligible?"":inspection.failures.join(",")||"provider-not-live-probed"};
-  });
-  return {schemaVersion:"ProviderPreflightV1", current:inspection.ok, failures:inspection.failures, providers:rows, checkedAt:inspection.stamp?.at||null};
 }
 
 export function qualifyProviderRoutes({context}={}){

@@ -24,10 +24,9 @@ try {
     assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
     assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
     const preshipCompleted = ship.indexOf('say "preship completed"');
-    const w103Publication = ship.indexOf('node build/tools/publish_media_flow_gate.mjs');
     const preshipStarted = ship.indexOf('say "preship check"');
-    assert.ok(w103Publication >= 0 && w103Publication < preshipStarted && preshipStarted < preshipCompleted, "every release publishes W103 before preship validates the final release tree");
-    assert.match(ship, /W103 gate publication FAILED \(release not started\)/, "a rejected W103 publication stops the release before engine:release");
+    assert.ok(preshipStarted >= 0 && preshipStarted < preshipCompleted, "preship runs and completes before the release");
+    assert.equal(ship.indexOf("publish_media_flow_gate.mjs"), -1, "the W103 per-ship media-flow republish is retired (W451D): no P stage reads the pool-first cutover gate");
     assert.match(ship, /if adopt_output="\$\(cd "\$channel" && PRODUCTION_AGENT=agent npm\.cmd run mode -- --adopt-release --episode "\$episode" 2>&1\)"; then/, "adoption checks npm's exit status before printing only its final output line");
     assert.doesNotMatch(ship, /npm\.cmd run mode -- --adopt-release[^\n]*\| tail -1/, "adoption does not mask npm failure with tail's exit status");
     assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");

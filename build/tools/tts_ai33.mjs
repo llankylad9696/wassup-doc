@@ -2,15 +2,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {createRequire} from "node:module";
 import {createAi33Client} from "./lib/ai33_client.mjs";
 import {flagValue, readJson, writeJson, safeName, timestamp, sha256File} from "./lib/files.mjs";
-import {requireProductionReady} from "./lib/production_ready.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
-import {requireAi33NarrationProfile} from "./lib/narration_profile.mjs";
+import {requireAi33NarrationProfile, loadLockedAi33NarrationProfile} from "./lib/narration_profile.mjs";
+import {requireProviderUseQualification, invalidateProviderUseQualification} from "./lib/provider_use_qualification.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd();
+const requireBin=createRequire(import.meta.url);
+const ffmpegBin=(()=>{try{const value=requireBin("ffmpeg-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffmpeg";}catch{return "ffmpeg";}})();
+const ffprobeBin=(()=>{try{const value=requireBin("ffprobe-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffprobe";}catch{return "ffprobe";}})();
 const args=process.argv.slice(2);const value=name=>flagValue(args,name);
 const client=createAi33Client(ROOT);
 if(args.includes("--list-voices")) {
@@ -19,8 +23,8 @@ if(args.includes("--list-voices")) {
   const list=voices.data||voices.voices||voices;
   console.log(JSON.stringify(list,null,2));process.exit(0);
 }
-requireProductionReady(ROOT,"full");
-const profile=requireAi33NarrationProfile(readJson(path.join(ROOT,"build","config","narration_profile.json")));
+const profile=loadLockedAi33NarrationProfile(ROOT);
+await requireProviderUseQualification({root:ROOT,providerId:"ai33",subject:{voiceId:profile.voiceId},probe:async()=>{const voices=await client.get("/v3/voices");const list=voices?.data||voices?.voices||voices;if(!JSON.stringify(list??null).includes(JSON.stringify(String(profile.voiceId))))throw Object.assign(new Error("the locked narration voice is not available from AI33"),{code:"VOICE_UNAVAILABLE"});return {voiceListed:true};}});
 const episode=episodeFrom(ROOT);
 const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
 const spokenLocale=profile.locale||profile.language||"en-US";
@@ -52,6 +56,7 @@ function chunks(text,max,maxSentenceWords=Infinity) {
 }
 
 async function synth(fields,index) {
+  try {
   const created=await client.postForm(fields.speakers?"/v3/text-to-speech/dialogue":"/v3/text-to-speech",fields);
   const completed=await client.poll(created);
   const urls=client.outputUrls(completed.task);
@@ -60,6 +65,10 @@ async function synth(fields,index) {
   await client.download(urls[0],file);
   writeJson(`${file}.task.json`,{taskId:completed.taskId,task:completed.task});
   return {file,taskId:completed.taskId,taskRecord:`${file}.task.json`};
+  } catch (error) {
+    invalidateProviderUseQualification({root:ROOT,providerId:"ai33",reason:"synthesis-failed"});
+    throw error;
+  }
 }
 
 const parts=[];
@@ -92,8 +101,8 @@ else {
     if(index<parts.length-1&&interChunkPauseMs>0){ffargs.push("-f","lavfi","-t",String(interChunkPauseMs/1000),"-i","anullsrc=r=44100:cl=mono");sequence.push(`[${inputIndex}:a]`);inputIndex++;}
   }
   filters.push(`${sequence.join("")}concat=n=${sequence.length}:v=0:a=1[out]`);
-  const merge=spawnSync("ffmpeg",[...ffargs,"-filter_complex",filters.join(";"),"-map","[out]","-c:a","libmp3lame","-q:a","2",out],{encoding:"utf8"});if(merge.status!==0) throw new Error(`ffmpeg narration concat failed: ${merge.stderr.slice(-1000)}`);
+  const merge=spawnSync(ffmpegBin,[...ffargs,"-filter_complex",filters.join(";"),"-map","[out]","-c:a","libmp3lame","-q:a","2",out],{encoding:"utf8",shell:false,windowsHide:true});if(merge.status!==0) throw new Error(`ffmpeg narration concat failed: ${merge.stderr.slice(-1000)}`);
 }
-const probe=spawnSync("ffprobe",["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8"});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
+const probe=spawnSync(ffprobeBin,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",out],{encoding:"utf8",shell:false,windowsHide:true});if(probe.status!==0||!(Number(probe.stdout.trim())>0)) throw new Error("Narration output failed audio validation");
 writeJson(`${out}.manifest.json`,{schemaVersion:3,episode,provider:"ai33-elevenlabs-v3",voiceId:profile.voiceId,voiceName:profile.voiceName,language:profile.language,speed:adaptiveSpeed,transcript:transcriptText,scriptSha256:dialogueArg?null:sha256File(path.resolve(ROOT,scriptArg)),narrationProfileSha256:sha256File(path.join(ROOT,"build","config","narration_profile.json")),pronunciationLexicon:Array.isArray(profile.pronunciationLexicon)?profile.pronunciationLexicon:[],adaptiveVoice:{targetWpm:adaptiveTargetWpm,rangeWpm:voiceWpm||null,pauseScale,interChunkPauseMs,maxSentenceWords:Number.isFinite(maxSentenceWords)?maxSentenceWords:null,presenceEqDb:sectionVoice?.presenceEqDb??null,deEssStrength:sectionVoice?.deEssStrength??null,contractSha256:adaptiveContract?.contractSha256||null},dialogue:Boolean(dialogueArg),producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),source:dialogueArg?path.relative(ROOT,path.resolve(ROOT,dialogueArg)):path.relative(ROOT,path.resolve(ROOT,scriptArg)),parts:parts.map(part=>({taskId:part.taskId,taskRecord:path.relative(ROOT,part.taskRecord)})),file:path.relative(ROOT,out),duration:Number(probe.stdout.trim()),createdAt:timestamp(),status:"requires-independent-listen-through"});
 console.log(`Narration created: ${path.relative(ROOT,out)} (${Number(probe.stdout.trim()).toFixed(1)}s). Listen-through remains mandatory.`);
