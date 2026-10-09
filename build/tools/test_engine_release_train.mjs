@@ -1030,12 +1030,16 @@ try {
 
   const selection = selectAffectedTests(engineRoot, ["src/core.mjs"]);
   assert.deepEqual(selection.tests, ["build/tools/test_fixture.mjs"], "affected test selection combines path overrides with import discovery");
+  // Adoption replays this suite in a channel checkout, which carries no plan/ director tests; scope
+  // the real override map to tests present in this root so the build/ fixture mappings stay checked.
+  const repoMap = JSON.parse(fs.readFileSync(path.join(repoRoot, "build/config/affected_tests.json"), "utf8"));
+  repoMap.mappings = repoMap.mappings.map(row => ({...row, tests: row.tests.filter(test => fs.existsSync(path.join(repoRoot, test)))}));
   for (const [fixture, test] of [
     ["build/fixtures/orders/W37/W37-ADAPT.report.md", "build/tools/test_channel_standards.mjs"],
     ["build/fixtures/orders/W63/catalog_inventory.json", "build/tools/test_hyperframes_catalog.mjs"],
     ["build/tools/test_capability_lease_fingerprint.mjs", "build/tools/test_capability_lease_fingerprint.mjs"],
     ["build/tools/test_release_marker.mjs", "build/tools/test_release_marker.mjs"],
-  ]) assert(selectAffectedTests(repoRoot, [fixture]).tests.includes(test), `${fixture} selects its owning regression ${test}`);
+  ]) assert(selectAffectedTests(repoRoot, [fixture], {map: repoMap}).tests.includes(test), `${fixture} selects its owning regression ${test}`);
   assert.deepEqual(affectedTestArguments("build/tools/test_execution_blueprint.mjs"), ["--temp-map-projection"], "targeted blueprint tests use an isolated map projection");
   assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");
   testRuntimeStateUntracking();

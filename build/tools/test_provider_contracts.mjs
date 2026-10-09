@@ -181,7 +181,7 @@ export function testProviderContracts(root = process.cwd()) {
 
   const fixtureContract=loadProviderContract(root,"fixture-local"),structured={mode:"structured",exactQuery:null,entities:["named entity"],places:["named place"],eras:["nineteen twelve"],exclusions:["modern"]};
   let admissionError=null;try{buildQueryVariant({root,episodeId:"EP001",contract:fixtureContract,query:"named entity named place nineteen twelve",queryKind:"text",protectedContext:structured,negativeContext:structured.exclusions});}catch(error){admissionError=error;}
-  if(!["qualification-evidence-stale","CAPABILITY_UNAVAILABLE"].includes(admissionError?.code))errors.push("structured buildQueryVariant bypassed installed qualification admission");
+  if(!["qualification-evidence-stale","CAPABILITY_UNAVAILABLE","QUALIFICATION_LINEAGE_MIGRATION_REQUIRED"].includes(admissionError?.code))errors.push("structured buildQueryVariant bypassed installed qualification admission");
 
   if (errors.length) throw new Error(`PROVIDER CONTRACT TEST FAIL:\n- ${errors.join("\n- ")}`);
   const coverage=testProviderCoverageRegression();

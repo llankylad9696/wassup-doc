@@ -1,0 +1,21 @@
+[bootstrap 21:21:43] migration-root ledger already committed
+FRESH_RECEIPTS 16 brandfetch,commons-agency,europeana,internet-archive,nara,nasa,nasa-3d,nasa-svs,openverse,pixabay,polyhaven,smithsonian,unsplash,usgs-3dep,wikimedia,youtube
+[ship 21:21:45] ship preflight
+ship preflight: READY (24201 channel JSON files checked)
+[ship 21:21:51] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 21:21:53] export W287 provider qualification snapshot
+[ship 21:21:55] preship check
+VALIDATION_RECORDED preship identity=b7d4a09b0ecf77da939d9607fca0d1cab3514bcebacec45a9814339fd1135c9b
+[ship 21:45:34] preship completed
+[ship 21:45:35] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=migration-root (fresh lineage: migration root only; this release adopts generation 1) 
+[ship 21:45:36] engine:release at 66ad1bd
+[ship 21:53:42] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=287 cleaned=0 classes=active-job-lease:1,maintenance-evidence:27,provider-watch-evidence:15,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:286 report=build/runtime/ship_reports/2026-10-09T19-53-42-707Z-ship-before-autopilot-stop-5148-67cef4ba-ea1d-45fb-8292-fe9b5ea00381.json
+{"status":"stopped","supervisorPid":16444,"requestId":"72f18ab6-b9d8-4216-987d-50e387769f73","stageOwners":[],"descendantsStopped":false}
+stale-state phase=ship-after-autopilot-stop inspected=4 cleaned=1 classes=active-job-lease:1,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1 actions=removed:1,report-only:1,retain:2 report=build/runtime/ship_reports/2026-10-09T19-53-51-662Z-ship-after-autopilot-stop-6940-44a75438-b258-42a1-b22a-40fd7ecdb68b.json
+[ship 21:53:53] sync titanic-works to engine-release-4be666e01f7a3e024e7e12d03892127f747d36edb674e8b96bbb962a67024b6b-b90db8db7aabe78e645f72bab63e5f7120e18ce3003935269d3b3e3455834d62
+synced-overlay: titanic-works f0eaf75076abe5cb07274f2918bf9cb6c63c885a (engine 308ded39999b2caa8147bec2c9c16e1111e67f28) — engine release overlaid
+REFUSED: protected critical suite did not pass during adoption (exit 1); failing: test_provider_contracts.mjs, test_architecture_regressions.mjs, test_engine_release_train.mjs, test_channel_neutral_engine_invariants.mjs
+[ship 22:06:41] adopt FAILED (exit 1)
+BOOTSTRAP_FAILED step=successor-release exit=1
+BOOTSTRAP_EXIT=1
