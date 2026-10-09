@@ -6,3 +6,11 @@ ship preflight: READY (24199 channel JSON files checked)
 VALIDATION_RECORDED preship identity=c063a47c8e99cf56ad05b42017964b26fe964ee207229a3011dc7f7733bc8d36
 [ship 17:56:14] preship completed
 [ship 17:56:14] engine:release at 6600ca6
+  ok   library hash-prefix identity matches a blocked full artifact hash
+  ok   frontier prefers a known-distinct candidate over a higher-ranked blocked alias
+  ok   an unrelievable conflict exhausts its bounds and stops with an explicit blocked status
+HARDENING_SUMMARY mode=all executions=377 passed=377 failed=0 timedOut=0 skippedLive=0 totalSeconds=6671.18
+HARDENING_SUMMARY mode=stress executions=50 passed=50 failed=0 timedOut=0 skippedLive=0 totalSeconds=373.37
+[ship 18:16:34] release FAILED
+BOOTSTRAP_FAILED step=genesis-release exit=1
+BOOTSTRAP_EXIT=1

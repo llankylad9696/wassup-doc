@@ -3,5 +3,13 @@ auto_tier_targets: added 0
 {"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
 [0] node --check build/tools/engine_release.mjs :: 
 [0] node --check build/tools/test_engine_release_comparison_reuse.mjs :: 
-[1] node --test build/tools/test_engine_release_comparison_reuse.mjs :: ✖ comparison fallback restores candidate environment and source isolation (2678.4415ms)   Error: git show e618a2906018a95b7003ec7148bead21ec5cc898:build/config/engine_tree_policy.json failed: fatal: path 'build/config/engine_tree_policy.json' does not exist in 'e618a2906018a95b7003ec7148bead21ec5cc898'  test at build\tools\test_engine_release_comparison_reuse.mjs:251:1 ✖ cached baseline PASS remains a blocking current failure with unchanged evidence (1275.4365ms)   Error: git show 3cb86a346ac6d9a301d821d56c8f15ac35555ba4:build/config/engine_tree_policy.json failed: fatal: path 'build/confi
-[0] node build/tools/test_canonical_test_reuse.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 7926.1974 
+[0] node --test build/tools/test_engine_release_comparison_reuse.mjs :: ℹ pass 9 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 21164.1508 
+[0] node build/tools/test_canonical_test_reuse.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3339.0385 
+[0] node build/tools/test_affected_tests_pool.mjs :: test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting) test_affected_tests_pool: PASS (release marker env excluded from identity) test_affected_tests_pool: PASS (runtime state excluded from identity) 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 960.5996 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1177 engine source files checked undefined-identifier scan: PASS 
