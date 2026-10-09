@@ -2236,3 +2236,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W454B7 MERGED 627f3cc (director test fix; plan/orders/W454B7/W454B7.director.md).
      RUNNING: bootstrap run 19 (plan/orders/W449/bootstrap_run19.out). NEXT: rc=10 -> USER approval; then dispatch
      W454B3B + W454B3C + W454B3D2 (B7 and B3A are merged); W453; full test_engine_release_train run.
+193. UPDATE (2026-10-09 20:05, Claude director): Run 19 preship: 381/382 PASS; test_p_recovery_memo timed out in its
+     own fixed 120 s child bound under load (96 s alone). Fixed a667bd7 (bounds follow the harness budget). Backlog
+     (wall clock): test_p_recovery_memo builds 129+ fixtures (25 s for the 128-bound case); share/cheapen fixtures
+     (fold into W453). RUNNING: bootstrap run 20 (plan/orders/W449/bootstrap_run20.out). Lanes B3B/B3C/B3D2 are held
+     until rc=10 so they add no CPU load to preship.
