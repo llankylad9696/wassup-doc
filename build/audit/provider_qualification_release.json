@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 3,
+  "sourceKind": "W287",
+  "target": {
+    "slug": "titanic-works",
+    "episodeId": "EP001"
+  },
+  "generation": 0,
+  "predecessor": {
+    "generation": null,
+    "digest": null,
+    "adoptionDigest": null
+  },
+  "inventoryHash": "8b18e2c7afc0523d0c98bdd8f0645ff861159fd86aa7f7cd6ad30132d0f70340",
+  "sourceHashes": {
+    "registry": "2a29b57aee1e43f33155081b9322fc503cb6c2dce2a0a88b274594fa52bbaafe",
+    "contracts": "759f4f07ef158654a9475169a113106988e80fed121e55e5226be88f7a155d09",
+    "docs": "ebed39ac28f203693d415ee3e9d797a5e2973853e235e1faf3c61407d35c903c",
+    "receipts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
+  "validatorEngineTreeHash": "5d3f3246ad8f84dbe9185b8e71a453a92aa22e721862727a2f0a9b6a5513ae64",
+  "issuedAt": "2026-10-09T18:24:56.518Z",
+  "rows": [
+    {
+      "providerId": "agent-space",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "ai33",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "alibaba",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "brandfetch",
+      "status": "unqualified",
+      "contractHash": "5f2df8bb5850220d21dc7e55277f7bb7e5c4e52a793653b7bc25f284e5e9cb55",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "claude-local",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "commons-agency",
+      "status": "unqualified",
+      "contractHash": "8703cfeb470528bb873813dc3f9f8646e337cbc56ab18cb9777bdc7c30aa5e65",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "deepseek",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "dpla",
+      "status": "unqualified",
+      "contractHash": "004723deb32a8dd262442cc731cf296490b290ac5777e1d041aa877d169e0c83",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "europeana",
+      "status": "unqualified",
+      "contractHash": "e6e9969686ab57edfc722fc34d08e695d7767278d7bd4d175061770f700c9bc4",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "fixture-local",
+      "status": "unqualified",
+      "contractHash": "e81d9041d0ea36440b16cc22dab8f54f1318fbbb7ea2e8446121c6b8bb0868b0",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "freesound",
+      "status": "unqualified",
+      "contractHash": "527a13f776aa00fc9e164f1b590cbc115d7c01e72375280dbc13e33e8eff24ac",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "gemini",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "gpt-image-2-codex",
+      "status": "unqualified",
+      "contractHash": null,
+      "reason": "contract-unavailable"
+    },
+    {
+      "providerId": "internet-archive",
+      "status": "unqualified",
+      "contractHash": "b8de78b3218b7f9a9a9b4de08dec959b254b1d9a8cc6f0874cdff33268ebc6d2",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "klipy",
+      "status": "unqualified",
+      "contractHash": "1a3f5131c6b64118d450099a6b7e9bed5bcaef32e572de0903c25600c89c7b9f",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "loc",
+      "status": "unqualified",
+      "contractHash": "bc1e2f5b6d75c2a0252a407c35b3d83563d1e0d8de62acfde640efe9c577cb7c",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "logo-dev",
+      "status": "unqualified",
+      "contractHash": "60efe9d84c5ed779171b13e784871efbae5713152d6de39d1a934529adae9228",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "nara",
+      "status": "unqualified",
+      "contractHash": "3ffe8b048921be4f81fb276fa206a553bab937e39758759752f4b10f8036c00e",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "nasa",
+      "status": "unqualified",
+      "contractHash": "a5294d2ea54702797d02c415a8f81145501b8196efabd56d756aa3e3fa2d23a2",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "nasa-3d",
+      "status": "unqualified",
+      "contractHash": "bd97cad3d95dd937b47572aa8cd208b32f640fc4d24e2fe44ccea4c335f6ff88",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "nasa-svs",
+      "status": "unqualified",
+      "contractHash": "3d6a1246903fc8868933a343f83912bd91320c945b66fa562cfe358e8402a7c3",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "noaa-photo",
+      "status": "unqualified",
+      "contractHash": "ac466bd050ec2171241a36784d913ba0715a5079bf05bfcbe85ed9bbd3195dc3",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "openverse",
+      "status": "unqualified",
+      "contractHash": "a3dc44512efba4b6d39d5b6b897f9f1fa209094c0dc8a0be02ffc74d7108bd7d",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "pexels",
+      "status": "unqualified",
+      "contractHash": "b7636b3029b331ff9d9b56783d0825aedc6e8b2cd019d190ed76ede77d5e83b7",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "pixabay",
+      "status": "unqualified",
+      "contractHash": "5a2b97a23b34b3dc0965e995d90ba01d9ec069d2112401e7d6587744d900e412",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "polyhaven",
+      "status": "unqualified",
+      "contractHash": "dc473046f8eafb90986edd1a45235c6595347cd2892b151e9dc042625f09503b",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "smithsonian",
+      "status": "unqualified",
+      "contractHash": "67fa215d6545cfa6cc65064689ba65a9b1c1206701cc9cf682621a6da5f4eaf9",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "trove",
+      "status": "unqualified",
+      "contractHash": "0d19af8210803968248c5ca6dc90ef32928e760f63c8596b2e73ec6c1cca262b",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "unsplash",
+      "status": "unqualified",
+      "contractHash": "49798226772ea761bfdea02b581dabbb52329c97b99ca1615d6bd940846f6e12",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "usgs",
+      "status": "unqualified",
+      "contractHash": "6002b13ebe8bea86bce3896a56213ca1ebca99fd6d37dcbdba5bbafbcf536fa8",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "usgs-3dep",
+      "status": "unqualified",
+      "contractHash": "d61e35fe5a5cf49b41a71afe76288220d041696ca37bb1b7e9ee6bc412ebda33",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "wikimedia",
+      "status": "unqualified",
+      "contractHash": "61f377220e246951a907a2bd609cfa4e3f31dfa8510acd1650d7e3c54d482b96",
+      "reason": "unqualified"
+    },
+    {
+      "providerId": "youtube",
+      "status": "unqualified",
+      "contractHash": "9d61cbb60ae7339a12056e40db7b27ac19398b8b964c4ca5d1cf9a86e0c8b86a",
+      "reason": "unqualified"
+    }
+  ]
+}
