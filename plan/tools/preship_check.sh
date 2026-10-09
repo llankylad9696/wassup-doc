@@ -14,8 +14,14 @@ base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* fr
 node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
 # A clean preship checkout must be provisioned from the repository lockfile. The E2E pipeline
 # fixture resolves HyperFrames from this worktree, so verify the exact pinned package before tests.
-echo "preship: install locked npm dependencies"
-npm ci --no-audit --no-fund || exit $?
+npm_version="$(npm --version 2>/dev/null || true)"
+if [ -n "$npm_version" ] && node plan/tools/preship_install_identity.mjs check --root "$root" --npm-version "$npm_version"; then
+  echo "preship: npm ci reused (install identity unchanged)"
+else
+  echo "preship: install locked npm dependencies"
+  npm ci --no-audit --no-fund || exit $?
+  [ -n "$npm_version" ] && { node plan/tools/preship_install_identity.mjs record --root "$root" --npm-version "$npm_version" || echo "preship: note: install identity record failed (next preship reinstalls)"; }
+fi
 node --input-type=module <<'NODE'
 import fs from "node:fs";
 import path from "node:path";
