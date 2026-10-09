@@ -1029,6 +1029,9 @@ function manifestGateFilesForRoot(files, root = process.cwd()) {
 // invalidate legacy episode fingerprints even though it cannot affect production work.
 export const GATE_FILES_OBSERVATIONAL = Object.freeze([
   "build/tools/pool_shadow_compare.mjs",
+  "build/tools/board/board_state.mjs",
+  "build/tools/board/board_server.mjs",
+  "build/tools/test_board.mjs",
 ]);
 
 export function assertObservationalToolRegistered(relative) {

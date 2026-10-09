@@ -2938,6 +2938,18 @@
       "status": "enforced"
     },
     {
+      "id": "production-board-is-read-only",
+      "statement": "The local production board derives every value from files the pipeline already writes, binds 127.0.0.1 only, serves only referenced media files, and never writes files, mutates run state, spawns processes or calls providers or models.",
+      "source": "plan/research/EXTERNAL_REPOS_20261009.md: Read-only live production board modelled on Backlot (write our own; AGPL) ... Zero pipeline coupling - derived only from files we already write, so it can never drift. Approvals stay where they are",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "build/tools/board/board_server.mjs"},
+        {"kind": "guard", "file": "build/tools/board/board_server.mjs", "symbol": "READ_ONLY_METHODS"},
+        {"kind": "validator", "file": "build/tools/board/board_state.mjs", "symbol": "resolveMediaFile"},
+        {"kind": "test", "file": "build/tools/test_board.mjs", "symbol": "read-only guarantee"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "pool-catalog-adapters-normalize-metadata-and-fail-closed",
       "statement": "Pool catalog adapters for maps, diagrams, and 3D previews normalize source type, provenance, deterministic identity, and rights evidence from metadata only; unavailable, deferred, malformed, or incomplete catalog results never expose a partial candidate response.",
       "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-D â€” isolated maps/diagrams/3D catalog adapters.",
