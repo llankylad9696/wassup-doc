@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {episodePreviewPath} from "./episode_media_cas.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -44,12 +45,20 @@ export function resolvePCheckedCandidate({candidate,requirement,check,checkConte
 export async function buildPPreview({file,root,episode,runId,window,recipe,measure}={}){
   if(!file||!root||!/^EP\d{3}$/.test(String(episode||""))||!runId||!window||!Number.isFinite(window.startMs)||!Number.isFinite(window.endMs)||window.startMs<0||window.endMs<=window.startMs||window.endMs-window.startMs>30000)throw fail("bounded preview request is malformed","MISSING_FIELD");
   const base=path.resolve(root,"videos",episode,"_work",runId);fs.mkdirSync(base,{recursive:true});const realBase=fs.realpathSync(base);if(realBase!==base)throw fail("preview root contains a reparse point","TECHNICAL_REJECT");
-  const sourceHash=await fileHash(file);const previewPath=path.join(base,`preview-${sourceHash.slice(0,20)}-${window.startMs}-${window.endMs}.mp4`);
-  if(!fs.existsSync(previewPath)){
-    if(typeof measure?.extract!=="function")throw fail("bounded preview extractor is unavailable","AUTH_UNAVAILABLE");
-    await measure.extract({input:file,output:previewPath,startMs:window.startMs,endMs:window.endMs,recipe});
+  const sourceHash=await fileHash(file);const previewPath=episodePreviewPath({root,episode,sourceSha256:sourceHash,startMs:window.startMs,endMs:window.endMs,recipe});
+  if(typeof measure?.probe!=="function")throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
+  let measurement=null;
+  for(let attempt=0;attempt<2;attempt++){
+    if(attempt===1&&fs.existsSync(previewPath)){const ext=path.extname(previewPath);fs.renameSync(previewPath,`${previewPath.slice(0,previewPath.length-ext.length)}.corrupt-${crypto.randomUUID()}${ext}`);}
+    if(!fs.existsSync(previewPath)){
+      if(typeof measure?.extract!=="function")throw fail("bounded preview extractor is unavailable","AUTH_UNAVAILABLE");
+      await measure.extract({input:file,output:previewPath,startMs:window.startMs,endMs:window.endMs,recipe});
+    }
+    try{measurement=await measure.probe(previewPath);}catch{measurement=null;}
+    if(measurement?.status==="PASS")break;
+    if(attempt===1)throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
   }
-  const previewHash=await fileHash(previewPath);const measurement=typeof measure?.probe==="function"?await measure.probe(previewPath):null;if(!measurement||measurement.status!=="PASS")throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
+  const previewHash=await fileHash(previewPath);
   return {schemaVersion:"PPreviewReceiptV1",sourceContentSha256:sourceHash,previewSha256:previewHash,recipe:recipe||{},measurement,temporalWindowMs:{start:window.startMs,end:window.endMs},relativePath:path.relative(root,previewPath).replaceAll("\\","/")};
 }
 async function fileHash(file){return await new Promise((resolve,reject)=>{const digest=crypto.createHash("sha256"),stream=fs.createReadStream(file);stream.on("data",chunk=>digest.update(chunk));stream.on("error",reject);stream.on("end",()=>resolve(digest.digest("hex")));});}

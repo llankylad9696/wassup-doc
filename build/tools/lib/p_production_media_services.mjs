@@ -13,6 +13,7 @@ import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
 import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
 import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from "./rights_licenses.mjs";
 import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
+import {getEpisodeMedia,putEpisodeMedia} from "./episode_media_cas.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -45,6 +46,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${extension}`);
   let bytes=null;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
+  else if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||""))&&(bytes=getEpisodeMedia({root,episode:context.episode,sha256:candidate.contentHash,extension})))fs.writeFileSync(file,bytes,{flag:"wx"});
   else if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
   else if(typeof ownedPath==="string"){
     const rootsDoc=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_library_roots.json"),"utf8"));
@@ -75,6 +77,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
   else fs.writeFileSync(file,bytes,{flag:"wx"});
+  try{putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
   const relativePath=path.relative(root,file).replaceAll("\\","/");
   const providerContract=candidate.providerId==="owned-library"?{}:loadProviderContract(root,candidate.providerId);
   const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});

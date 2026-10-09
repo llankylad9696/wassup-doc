@@ -315,7 +315,7 @@ export function deliveryVerificationBinding(root, episode) { return binding(root
 
 function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
   const mediaExtensions=new Set([".aac",".aif",".aiff",".avif",".bmp",".flac",".gif",".jpeg",".jpg",".m4a",".m4v",".mkv",".mov",".mp3",".mp4",".oga",".ogg",".opus",".png",".tif",".tiff",".wav",".webm",".webp"]);
-  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeProjectFile(base,workRelative,"P13 run media root"),chapterRoot=safeProjectFile(base,`videos/${episode}/chapters`,`P13 chapter media root`),paths=new Set(chapterPaths);
+  const base=path.resolve(root),workRelative=`videos/${episode}/_work/${runId}`,workRoot=safeProjectFile(base,workRelative,"P13 run media root"),casRoot=safeProjectFile(base,`videos/${episode}/_work/cas`,`P13 episode media store`),chapterRoot=safeProjectFile(base,`videos/${episode}/chapters`,`P13 chapter media root`),paths=new Set(chapterPaths);
   const runRelative=`build/runtime/pipeline/${episode}/runs/${runId}`,runRoot=safeProjectFile(base,runRelative,"P13 stage media root");
   const priorRelative=`build/runtime/pipeline/${episode}/runs/${runId}/finalization/run_media_purge.json`,priorFile=safeFile(base,priorRelative);
   if(fs.existsSync(priorFile)){
@@ -336,6 +336,7 @@ function collectP13RunMediaPaths({root,episode,runId,chapterPaths=[]}={}) {
     }
   };
   visit(workRoot);
+  visit(casRoot);
   visit(runRoot);
   visit(chapterRoot);
   return [...paths].sort();
