@@ -19,9 +19,24 @@ rm -f "$d/$id.BLOCKED" "$d/$id.MERGED"
 allowed="$(awk '/^Files:/{on=1;sub(/^Files:[[:space:]]*/,"");if(NF)print;next} on&&NF{print;next} on&&!NF{on=0}' "$schem" | tr ' ' '\n' | grep -v '^$')"
 [ -n "$allowed" ] || { echo "schematic $schem has no Files: allowlist" > "$d/$id.BLOCKED"; exit 2; }
 # Acceptance = every "node ..." line under the schematic's Acceptance: heading, run verbatim (engine node --test included).
-acceptance="$(awk '/^Acceptance:/{on=1;next} on&&/^node /{print} on&&!/^node /&&NF{on=0}' "$schem")"
+acceptance="$(awk '/^Acceptance:/{on=1;next} on&&/^(node|bash) /{print} on&&!/^(node|bash) /&&NF{on=0}' "$schem")"
 [ -n "$acceptance" ] || { echo "schematic $schem has no Acceptance: commands" > "$d/$id.BLOCKED"; exit 2; }
 guards="build/tools/test_architecture_regressions.mjs build/tools/test_execution_blueprint.mjs build/tools/test_rule_registry.mjs build/tools/test_production_model_routes.mjs"
+guard_versions="$(for file in $guards; do sha256sum "$file"; done)"
+schematic_sha="$(sha256sum "$schem" | cut -d' ' -f1)"
+contract_sha="$(printf '%s\n%s\n' "$allowed" "$acceptance" | sha256sum | cut -d' ' -f1)"
+lane_commit="$(git rev-parse HEAD)"
+ledger_path="$root/.tmp/reuse_ledger.jsonl"; mkdir -p "$root/.tmp"
+
+record_lane_step() {
+  node --input-type=module - "$ledger_path" "$1" "$2" "$schematic_sha" "$contract_sha" "$lane_commit" <<'NODE'
+import {appendReuseLedgerRow, reuseComponentDigests, reuseIdentitySha256} from "./build/tools/lib/reuse_ledger.mjs";
+const [ledgerPath, unitId, outcome, schematic, contract, laneCommit] = process.argv.slice(2);
+const components = reuseComponentDigests({schematic, exactFilesAllowlistAndAcceptance: contract, laneCommit, guardVersions: process.env.LANE_GUARD_VERSIONS || "not-bound"});
+appendReuseLedgerRow({ledgerPath, row: {step: "lane-acceptance", unitId, identitySha256: reuseIdentitySha256(components), outcome,
+  missReason: outcome === "miss" ? "acceptance-failed" : null, componentDigests: components}});
+NODE
+}
 
 run_luna() { # $1 = order file
   rm -f "$report"
@@ -84,12 +99,27 @@ fail=0
     cp "$res" "$d/$id.BLOCKED"
     exit 2
   fi
-  while IFS= read -r cmd; do
-    [ -n "$cmd" ] || continue
-    out="$(cd "$wt" && timeout 900 bash -c "$cmd" 2>&1)"; rc=$?
-    [ $rc -ne 0 ] && fail=1
-    echo "[$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
-  done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done; echo "node build/tools/check_undefined_identifiers.mjs")
+  export LANE_GUARD_VERSIONS="$guard_versions"
+  for round in first second; do
+    private_tmp="$(mktemp -d "${TMPDIR:-/tmp}/$id-$round.XXXXXX")" || { fail=1; break; }
+    while IFS= read -r cmd; do
+      [ -n "$cmd" ] || continue
+      out="$(cd "$wt" && TMPDIR="$private_tmp" TEMP="$private_tmp" TMP="$private_tmp" timeout 900 bash -c "$cmd" 2>&1)"; rc=$?
+      [ $rc -ne 0 ] && fail=1
+      echo "[$round rc=$rc] $cmd :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
+      record_lane_step "$round:$cmd" "$([ "$rc" -eq 0 ] && echo ran || echo miss)" || fail=1
+    done < <(printf '%s\n' "$acceptance"; for g in $guards; do echo "node $g"; done; echo "node build/tools/check_undefined_identifiers.mjs")
+    rm -rf "$private_tmp"
+  done
+  current_schematic="$(sha256sum "$schem" | cut -d' ' -f1)"
+  current_contract="$(printf '%s\n%s\n' "$(awk '/^Files:/{on=1;sub(/^Files:[[:space:]]*/,"");if(NF)print;next} on&&NF{print;next} on&&!NF{on=0}' "$schem" | tr ' ' '\n' | grep -v '^$')" "$(awk '/^Acceptance:/{on=1;next} on&&/^(node|bash) /{print} on&&!/^(node|bash) /&&NF{on=0}' "$schem")" | sha256sum | cut -d' ' -f1)"
+  current_guards="$(for file in $guards; do sha256sum "$file"; done)"
+  [ "$current_schematic" = "$schematic_sha" ] && [ "$current_contract" = "$contract_sha" ] && [ "$current_guards" = "$guard_versions" ] && [ "$(git rev-parse HEAD)" = "$lane_commit" ] || { echo "[REUSE_REGRESSION] lane schematic, scope, command, guard, or commit identity drifted" >> "$res"; fail=1; }
+  node --input-type=module - "$ledger_path" >> "$res" <<'NODE'
+import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
+const rows = readReuseLedger({ledgerPath: process.argv[2]});
+console.log(`REUSE_LEDGER_SUMMARY ${JSON.stringify(summarizeReuseLedger(rows))}`);
+NODE
   git -C "$wt" add -A >/dev/null 2>&1
   # Lane reports/logs live in the main checkout (lane.sh -o); never carry them in the code commit (W272 merge conflict).
   git -C "$wt" reset -q -- 'plan/orders/*/*.report.md' 'plan/orders/*/*.log' >/dev/null 2>&1

@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {appendReuseLedgerRow, reuseComponentDigests, reuseIdentitySha256} from "../../build/tools/lib/reuse_ledger.mjs";
+import {reuseLedgerPath} from "../../build/tools/affected_tests.mjs";
 
 const RECORD_NAME = ".tqp_install_identity.json";
 const INSTALLED_LOCK_NAME = ".package-lock.json";
@@ -124,13 +126,25 @@ export function checkInstall({ root, npmVersion }) {
     if (!identityMatches) {
       return { reusable: false, reason: "install identity changed" };
     }
-    if (installedLockHash(nodeModules) !== installedLockSha256) {
+    if (installedLockHash(nodeModules) !== record.installedLockSha256) {
       return { reusable: false, reason: "installed lockfile changed" };
     }
     return { reusable: true, reason: "install identity unchanged" };
   } catch {
     return { reusable: false, reason: "install identity could not be verified" };
   }
+}
+
+export function recordInstallReuse({root, npmVersion, outcome = "hit", missReason = null, ledgerPath = reuseLedgerPath(path.resolve(root))}) {
+  const identity = installIdentity({root, npmVersion});
+  let installedLockSha256 = null;
+  try { installedLockSha256 = installedLockHash(path.join(path.resolve(root), "node_modules")); } catch {}
+  const components = reuseComponentDigests({packageLock: identity.packageLockSha256, node: identity.nodeVersion,
+    npm: identity.npmVersion, platform: identity.platform, arch: identity.arch, installedLock: installedLockSha256 || "missing"});
+  return appendReuseLedgerRow({ledgerPath, row: {
+    step: "preship-install", unitId: "npm-ci", identitySha256: reuseIdentitySha256(components), outcome,
+    missReason: outcome === "miss" ? (missReason || "install-identity-changed") : null, componentDigests: components,
+  }});
 }
 
 function parseCliArguments(args) {
@@ -150,10 +164,12 @@ function runCli() {
     const { command, root, npmVersion } = parseCliArguments(process.argv.slice(2));
     if (command === "record") {
       recordInstall({ root, npmVersion });
+      recordInstallReuse({root, npmVersion, outcome: "ran"});
       console.log("install identity recorded");
       return 0;
     }
     const result = checkInstall({ root, npmVersion });
+    recordInstallReuse({root, npmVersion, outcome: result.reusable ? "hit" : "miss", missReason: result.reusable ? null : "install-identity-changed"});
     console.log(result.reason);
     return result.reusable ? 0 : 3;
   } catch (error) {

@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {canonicalTestEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {canonicalTestEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -97,7 +97,9 @@ function runOne(name, round = null) {
   if (cached) {
     console.log(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}`);
     console.log(`PASS ${name}`);
-    return {name, round, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached};
+    const row = {name, test: canonicalName, round, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached};
+    recordTestReuse(ROOT, [canonicalName], [{...row, status: "passed"}], CANDIDATE_TREE_HASH);
+    return row;
   }
   const beforeStatus = repositoryStatus();
   const startedAt = new Date().toISOString();
@@ -126,6 +128,7 @@ function runOne(name, round = null) {
   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
     status: "passed", outputSha256, durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
+  recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: result.error?.message || (timedOut ? "timeout" : null)}], CANDIDATE_TREE_HASH);
   return {
     name,
     round,
@@ -158,6 +161,7 @@ function runOneAsync(name) {
     const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName)), allowCrossTree: !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
     if (cached) {
       process.stdout.write(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}\nPASS ${name}\n`);
+      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: "passed", reused: cached.reused}], CANDIDATE_TREE_HASH);
       resolve({name, round: null, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached});
       return;
     }
@@ -177,9 +181,14 @@ function runOneAsync(name) {
       process.stdout.write(indentChildOutput(output));
       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
+      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: timedOut ? "timeout" : null}], CANDIDATE_TREE_HASH);
       resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt, trace});
     });
-    child.on("error", error => { clearTimeout(timer); collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid}); resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null}); });
+    child.on("error", error => {
+      clearTimeout(timer); collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid});
+      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: "failed", error: error.message}], CANDIDATE_TREE_HASH);
+      resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null});
+    });
   });
 }
 async function runAllParallel(names) {

@@ -12,6 +12,7 @@ import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 // The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
+import {appendReuseLedgerRow, compareReuseComponents, readReuseLedger, reuseComponentDigests} from "./lib/reuse_ledger.mjs";
 
 
 function git(root, args) {
@@ -113,7 +114,7 @@ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", "TQP_SHIP_PARENT_PID", RELEASE_OWNER_ENV]);
 // W454A D4: launcher/session noise split test identities (22 environment hashes over 5000 records, 2026-10-09). Dropped
 // keys are also absent from the test child (testChildEnvironment derives from this object), so identity stays exact.
-const NON_TEST_ENV_PATTERN = /^(?:npm_(?!execpath$|node_execpath$).*|INIT_CWD|WT_SESSION|WT_PROFILE_ID|TERM_SESSION_ID|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|VSCODE_.*|CODEX_THREAD_ID|CODEX_SHELL|CODEX_INTERNAL_.*|CLAUDECODE|CLAUDE_CODE.*|CLAUDE_.*SESSION.*|SESSIONNAME|PROMPT|PS1|COLUMNS|LINES|TQP_TEST_TRACE_.*|BOOTSTRAP_(?:ROOT|SNAPSHOT)|SHIP_SNAPSHOT|BAGGAGE|SENTRY-TRACE|CLAUDE_PID|CLAUDE_EFFORT|CHROME_CRASHPAD_PIPE_NAME|FPS_BROWSER_.*)$/i;
+const NON_TEST_ENV_PATTERN = /^(?:npm_(?!execpath$|node_execpath$).*|INIT_CWD|TEMP|TMP|TMPDIR|WT_SESSION|WT_PROFILE_ID|TERM_SESSION_ID|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|VSCODE_.*|CODEX_THREAD_ID|CODEX_SHELL|CODEX_INTERNAL_.*|CLAUDECODE|CLAUDE_CODE.*|CLAUDE_.*SESSION.*|SESSIONNAME|PROMPT|PS1|COLUMNS|LINES|TQP_TEST_TRACE_.*|BOOTSTRAP_(?:ROOT|SNAPSHOT)|SHIP_SNAPSHOT|BAGGAGE|SENTRY-TRACE|CLAUDE_PID|CLAUDE_EFFORT|CHROME_CRASHPAD_PIPE_NAME|FPS_BROWSER_.*)$/i;
 // Runs 24-27 (2026-10-09): per-run launcher values (bootstrap/ship mktemp snapshot paths, Claude process and trace ids)
 // changed the environment hash on every bootstrap, so 0 of ~130 cacheable tests reused across runs. Records now carry
 // per-key value digests (never values) so environmentDriftKeys() names any key that splits identities again.
@@ -337,6 +338,29 @@ function canonicalTestCachePath(root) {
   // releaseMarkerPath resolves the shared Git common directory, with build/runtime as its non-Git fallback.
   if (!testCachePathMemo.has(absoluteRoot)) testCachePathMemo.set(absoluteRoot, path.join(path.dirname(releaseMarkerPath(absoluteRoot)), CACHE_FILE));
   return testCachePathMemo.get(absoluteRoot);
+}
+export function reuseLedgerPath(root) { return path.join(path.dirname(canonicalTestCachePath(root)), "reuse_ledger.jsonl"); }
+export function recordTestReuse(root, tests, results, candidateTreeHash) {
+  const ledgerPath = reuseLedgerPath(root), old = readReuseLedger({ledgerPath});
+  const byTest = new Map(results.map(row => [normalize(row.test), row]));
+  for (const test of tests) {
+    const name = normalize(test), row = byTest.get(name), identity = canonicalTestInputIdentity(root, name, {candidateTreeHash});
+    const components = reuseComponentDigests({
+      sourceClosure: identity.inputClosureSha256,
+      lockfile: identity.fileHashes.find(file => file.path === "package-lock.json")?.sha256 || "absent",
+      candidateEngineTree: candidateTreeHash || "unavailable",
+      command: identity.command,
+      runtime: identity.runtime,
+      allowedEnvironment: identity.environmentSha256,
+      harness: identity.fileHashes.map(file => [file.path, file.sha256]),
+    });
+    const previous = [...old].reverse().find(value => value.step === "selected-test" && value.unitId === name);
+    const changed = previous ? compareReuseComponents(previous.componentDigests, components) : [];
+    const outcome = row?.reused ? "hit" : row?.status === "passed" ? "ran" : "miss";
+    const missReason = outcome === "miss" ? (/(?:timeout|timed?\s*out|ETIMEDOUT|truncat)/i.test(String(row?.error || "")) ? "truncated-output" : row?.error ? "failed" : changed[0] || "cache-unavailable") : null;
+    if (changed.length) console.log(`REUSE_IDENTITY ${name} ${changed.join(",")}`);
+    appendReuseLedgerRow({ledgerPath, row: {step: "selected-test", unitId: name, identitySha256: identity.identitySha256, outcome, missReason, componentDigests: components}});
+  }
 }
 function compactCacheRecord(record) {
   if (!record || typeof record !== "object" || !("fileHashes" in record)) return record;
@@ -629,7 +653,7 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
-  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure, stdio: "pipe", concurrency: 1});
+  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false});
   // A pool kill on timeout is load, not a verdict (2026-10-09: three passing tests were killed in preship under pool
   // load and cost a 45-minute bootstrap cycle). Re-run each timed-out test once, alone, with its full timeout.
   for (let index = 0; index < rows.length; index += 1) {
@@ -673,7 +697,7 @@ async function poolMain(args) {
   console.log(JSON.stringify(rows));
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false} = {}) {
+export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true} = {}) {
   if (cache && run === spawnSync && tests.length && status(root) === "") {
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
@@ -685,7 +709,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
         else fresh.push(test);
       }
       const freshResults = fresh.length
-        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false})
+        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false})
         : [];
       const freshByTest = new Map(freshResults.map(row => [row.test, row]));
       const headResult = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
@@ -702,13 +726,22 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
         const row = freshByTest.get(test);
         return {...row, cacheScope: scopeByTest.get(normalize(test)) || null};
       });
+      if (recordLedger) recordTestReuse(root, tests, results, candidateTreeHash);
       const failed = results.find(row => row?.status !== "passed");
       if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed?.test || "unknown"} (exit ${failed?.exitCode ?? "unknown"}${failed?.error ? `: ${failed.error}` : ""})`);
       return results;
     }
   }
   const poolSize = releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length));
-  if (run === spawnSync && poolSize > 1 && tests.length > 1) return runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency: poolSize});
+  if (run === spawnSync && poolSize > 1 && tests.length > 1) {
+    const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize});
+    let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+    try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+    if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash);
+    const failed = rows.find(row => row.status !== "passed");
+    if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`);
+    return rows;
+  }
   const results = [];
   for (const test of tests) {
     const before = status(root);
@@ -739,9 +772,17 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       output: combinedOutput.slice(-6000),
       ...(launch ? {trace} : {}),
     };
-    if (!passed && !continueOnFailure) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
+    if (!passed && !continueOnFailure) {
+      let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+      try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+      if (recordLedger && candidateTreeHash) recordTestReuse(root, [test], [row], candidateTreeHash);
+      throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
+    }
     results.push(row);
   }
+  let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+  try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+  if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, results, candidateTreeHash);
   return results;
 }
 

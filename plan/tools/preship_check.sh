@@ -4,6 +4,23 @@
 # only when the test runner proves their current input identity.
 set -uo pipefail
 root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; root="$(cd "$root" && pwd)"; cd "$root"
+ledger_suite() {
+  local unit="$1" outcome="$2" rc="$3"
+  node --input-type=module - "$root" "$unit" "$outcome" "$rc" <<'NODE'
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {appendReuseLedgerRow, reuseComponentDigests, reuseIdentitySha256} from "./build/tools/lib/reuse_ledger.mjs";
+import {reuseLedgerPath} from "./build/tools/affected_tests.mjs";
+const [root, unitId, outcome, rc] = process.argv.slice(2);
+const files = ["package-lock.json", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "plan/tools/preship_check.sh"];
+const digests = Object.fromEntries(files.map(file => [file, crypto.createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex")]));
+const components = reuseComponentDigests(digests);
+const actual = outcome === "miss" ? "miss" : "ran";
+appendReuseLedgerRow({ledgerPath: reuseLedgerPath(root), row: {step: "preship-suite", unitId, identitySha256: reuseIdentitySha256(components), outcome: actual,
+  missReason: actual === "miss" ? `suite-failed-${rc}` : null, componentDigests: components}});
+NODE
+}
 # Preship runs `npm ci`, which deletes node_modules. In the main checkout that node_modules is shared by running
 # renders and by every lane worktree (junction), and a 2026-10-03 run there wiped it mid-render. Linked worktrees only.
 if [ "$(git rev-parse --git-dir)" = "$(git rev-parse --git-common-dir)" ]; then
@@ -46,7 +63,14 @@ NODE
 status=$?; [ "$status" -eq 0 ] || exit "$status"
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
-node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD || exit $?
+node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
 # Run the full suite once before engine:release so its hash-bound canonical results are reused there.
 # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
-node build/tools/verify_project_hardening.mjs --all || exit $?
+node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
+node --input-type=module - "$root" <<'NODE'
+import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
+import {reuseLedgerPath} from "./build/tools/affected_tests.mjs";
+const root = process.argv[2], rows = readReuseLedger({ledgerPath: reuseLedgerPath(root)});
+if (rows.some(row => Object.keys(row.componentDigests).some(key => /(?:temp|tmp|trace|cwd|pid|ordering)/i.test(key)))) throw new Error("REUSE_REGRESSION: volatile-only component entered preship identity");
+console.log(`PRESHIP_REUSE_SUMMARY ${JSON.stringify(summarizeReuseLedger(rows))}`);
+NODE
