@@ -1,0 +1,25 @@
+[ship 18:23:54] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 18:24:00] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 18:24:02] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 18:24:05] preship check
+VALIDATION_RECORDED preship identity=d76576ab92a97a2f27c79651ed34039dcc9abe8e861fddc87af4850626fee686
+[ship 18:41:33] preship completed
+[ship 18:41:33] engine:release at 2a9135f
+node:fs:561
+  return binding.open(
+                 ^
+
+Error: ENOENT: no such file or directory, open 'C:\Users\munya\Desktop\TQP hyper\Wassup Doc\build\audit\provider_qualification_release.json'
+    at Object.openSync (node:fs:561:18)
+    at Object.readFileSync (node:fs:445:35)
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/[eval1]:1:487 {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\build\\audit\\provider_qualification_release.json'
+}
+
+Node.js v24.16.0
+BOOTSTRAP_FAILED step=genesis-release exit=1
+BOOTSTRAP_EXIT=1
