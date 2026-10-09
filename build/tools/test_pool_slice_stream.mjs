@@ -108,7 +108,8 @@ function harvestArgs(plan, onSliceSealed = null) {
     isApiSlot: () => true,
     maxResults: 12,
     concurrency: 2,
-    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 5000, maxDeferAttempts: 2, perProviderMs: {}},
+    // Shared fixture deadline has load headroom (5 s failed under full-suite load twice, 2026-10-09); deadline tests set their own.
+    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 60_000, maxDeferAttempts: 2, perProviderMs: {}},
     producerAgent: "pool-slice-fixture",
     producerRunId: "fixture-producer-run",
     planPath: "build/media_plan.json",
