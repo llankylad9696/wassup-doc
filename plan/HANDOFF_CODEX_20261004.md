@@ -2241,3 +2241,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (wall clock): test_p_recovery_memo builds 129+ fixtures (25 s for the 128-bound case); share/cheapen fixtures
      (fold into W453). RUNNING: bootstrap run 20 (plan/orders/W449/bootstrap_run20.out). Lanes B3B/B3C/B3D2 are held
      until rc=10 so they add no CPU load to preship.
+194. UPDATE (2026-10-09 20:30, Claude director): Run 20: again 381/382, test_p_recovery_memo 183 s pooled. 0a1f81c gives
+     it an fs-heavy class (own serial lane, 480 s bound). Backlog (wall clock, real fix): the B7 memo censuses
+     build/tools + build/schemas on every resolve (~200 ms/call); cache that census per process with a cheap
+     invalidation signal, and cheapen the memo test fixtures (W453 scope). RUNNING: bootstrap run 21
+     (plan/orders/W449/bootstrap_run21.out).
