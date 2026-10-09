@@ -2016,3 +2016,26 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      continue requalification of the other 6 (evidence-card, map-choropleth, scroll-camera-story,
      us-map, us-map-flow, video) from scratch; also answer W444 input (which treatment P10
      assigns to fair-use video nodes). Then remove that worktree. Steps in 173 otherwise unchanged.
+175. UPDATE (2026-10-09 ~10:00 SAST, Claude director, new account 5h ~15%):
+     DONE: fresh titanic-works approval written into the profile (219a8a6; statement verbatim,
+     approvedAt 2026-10-08, profileHash faecc740..., test pin updated). INDEX sections W439/W442
+     (5623b09). W445 render speed fixed directly (a329b71): chapter root data-no-timeline +
+     data-duration; GPU proof 2m54s -> 38-50 s per 6 s chapter, in-point intact
+     (plan/orders/W445/W445-REPORT.md). PAudioPolicyV1 wiring was already done by W440 (INDEX).
+     CALLOUT: fix 6aa6f4e visually verified (pixel-only GPU run, all 5 variants pass) but
+     cherry-pick b90c117 had to be REVERTED (e635ff7): changing render_treatment_fixture.mjs
+     changes qualificationInputsHash -> every treatment qualification stale -> test_w358 "no
+     qualified profile treatment". Must re-land with a full requal run + publish.
+     Pixel-only run also fails mapExtractNoSeam for map-locator + map-choropleth (map-locator is
+     currently QUALIFIED; a publish must not drop it).
+     RUNNING: (a) Claude agent "treatment requalification round 2" (own worktree under
+     .claude/worktrees): diagnose map seam, re-land callout, full run + publish without dropping
+     qualified treatments, answer W444 question. Its worktree may contain a node_modules
+     JUNCTION to main: remove the junction with `cmd /c rmdir <path>\node_modules` BEFORE
+     `git worktree remove` (never delete through it). (b) preship_check.sh in throwaway worktree
+     .worktrees/preship (log .tmp/preship_full.log); first in-place batch was invalidated by my
+     concurrent commits ("affected test mutated repository state"). Remove .worktrees/preship
+     after.
+     NEXT: preship PASS -> `plan/tools/ship_release.sh titanic-works EP001 --no-restart`
+     (release + channel sync + adopt-release = delegated re-pin of all HARDCODED changes;
+     10-25 min). Then W444 spec from the agent's answer. EP001 NOT READY.
