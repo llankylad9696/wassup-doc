@@ -2004,3 +2004,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      aef4e33ef13addbdc`; (2) fresh approval write-in (above); (3) ONE batched delegated re-pin per
      update 172; (4) W444/W445 specs; (5) PAudioPolicyV1 + profile wiring; (6) qualification
      release regen. EP001 NOT READY.
+174. UPDATE (2026-10-09, Claude director): treatment-requalification agent was KILLED by the
+     account rate limit (no final report). Left one commit on branch
+     worktree-agent-aef4e33ef13addbdc (worktree .claude/worktrees/agent-aef4e33ef13addbdc, clean):
+     6aa6f4e fix(callout): arrow variant drew no visible arrow (marker hidden under label pill) ->
+     shaft+head touching subject bbox; connector markers sized in user space above label; fixture
+     SOURCE DETAIL text moved inside the zoomed camera window (files: build/treatments/callout.mjs,
+     build/tools/render_treatment_fixture.mjs, test_w366_callout_binding.mjs). NOT merged: its own
+     next step was "pixel-only probe render (--gpu) to verify the callout fix visually before the
+     full run". Next account: render callout fixture with --gpu, view frames, then cherry-pick and
+     continue requalification of the other 6 (evidence-card, map-choropleth, scroll-camera-story,
+     us-map, us-map-flow, video) from scratch; also answer W444 input (which treatment P10
+     assigns to fair-use video nodes). Then remove that worktree. Steps in 173 otherwise unchanged.
