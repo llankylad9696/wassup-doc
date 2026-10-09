@@ -43,6 +43,7 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_hyperframes_catalog.mjs": "git-heavy",
   "test_niche_presets.mjs": "git-heavy",
   "test_provider_qualification_genesis.mjs": "git-heavy",
+  "test_provider_qualification_migration_root.mjs": "git-heavy",
   "test_provider_qualification_release.mjs": "git-heavy",
   "test_provider_revalidation.mjs": "git-heavy",
   "test_release_marker.mjs": "git-heavy",

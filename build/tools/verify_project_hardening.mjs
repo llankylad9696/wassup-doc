@@ -201,7 +201,16 @@ ${batchStatus}`);
     if (!serialRows.some(row => row.mutation)) serialRows.push({name: "parallel-batch", round: null, seconds: 0, status: 1, timedOut: false, signal: null, error: `parallel batch mutated repository source: ${batchStatus}`, mutation: batchStatus});
     return serialRows;
   }
-  for (const row of rows) if (row.status === 0 && !row.reused && row.outputSha256) {
+  // A timeout under parallel load is load, not a verdict (2026-10-09: tests 4-5x slower than alone timed out while
+  // lanes ran). Re-run each timed-out test once, alone, with its full timeout; only a second failure counts.
+  for (let index = 0; index < rows.length; index += 1) {
+    if (!rows[index].timedOut) continue;
+    console.log(`HARDENING_TIMEOUT_RERUN ${rows[index].name}`);
+    const rerun = runOne(rows[index].name);
+    rows[index] = {...rerun, timeoutRerun: true};
+    if (rerun.mutation) return rows;
+  }
+  for (const row of rows) if (row.status === 0 && !row.reused && !row.timeoutRerun && row.outputSha256) {
     const canonicalName = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name;
     pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, status: "passed",
       outputSha256: row.outputSha256, durationMs: row.seconds * 1000, startedAt: row.startedAt, endedAt: row.endedAt, sourceIsolation: true, trace: row.trace || null});
