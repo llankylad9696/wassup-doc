@@ -2039,3 +2039,24 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      NEXT: preship PASS -> `plan/tools/ship_release.sh titanic-works EP001 --no-restart`
      (release + channel sync + adopt-release = delegated re-pin of all HARDCODED changes;
      10-25 min). Then W444 spec from the agent's answer. EP001 NOT READY.
+176. UPDATE (2026-10-09 ~11:00 SAST, Claude director, 5h 73% / weekly 37%):
+     SHIP BLOCKED at start: provider qualification lineage uninitialized
+     (QUALIFICATION_LINEAGE_MIGRATION_REQUIRED). Root fix = W425 (migration root; was never merged): draft ported
+     to HEAD, director amendment A1 (8cfc728: longpaths in test repos, recovered flag, source assertion), all 8
+     migration tests + CLI tests pass; LANE_BUILD_VERIFY_ONLY run in progress (plan/orders/W425/build.out).
+     After merge: run the read-only plan (plan/tools/plan_qualification_migration_root.mjs plan --engine-root .
+     --target-root ../channels/titanic-works --target-slug titanic-works --episode EP001 --release-tag <tag>
+     --output -), show the manifest digest to the USER, get a target-specific approval (exact words), record it
+     with plan/tools/record_qualification_migration_authorization.mjs, then the writer; then ship_release.sh.
+     TREATMENTS: round-2 agent report -> decisions in plan/orders/W448/W448-ORDER.md (branch
+     worktree-agent-a3a3c8e9fc39a23c9 holds the seam-check + callout commits; not merged on purpose).
+     W444 design settled (see W448 item 7): P10 gives real-footage nodes still-motion today
+     (inventory_summary.mjs:135-151 no media-kind filter; treatment_fallback.mjs:40-44 default still-motion;
+     still-motion opaque #101827 covers the <video>; `video` renderer kind inline is unloadable,
+     treatment_registry.mjs:370-371).
+     RUNNING: Claude architect agents writing W446 (render oracle/audio mix/narration check/variety rules) and
+     W447 (read-only production board) schematics on their own branches; dispatch both Luna lanes in parallel when
+     they land (user-approved). Research: plan/research/EXTERNAL_REPOS_20261009.md.
+     USER ASKS (2026-10-09): get Video 1 done ASAP; before the run, a go/no-go refresh: re-collect competitor
+     outlier research, re-check topic relevance, re-verify script facts (July script), regenerate titles/
+     thumbnails/metadata from fresh patterns. EP001 NOT READY.
