@@ -20,3 +20,5 @@ Required (architect to specify exactly, then Luna): a genesis path that is safe 
 Write it as a runbook script (plan/tools/bootstrap_qualification_lineage.sh) with dry-run, each step idempotent and
 refusing on any existing lineage. Read ship_release.sh, engine_release.mjs, export_provider_qualification.mjs,
 provider_qualification_release.mjs, provider_qualification_migration_root.mjs and their tests first.
+
+Scope: see schematic plan/orders/W270/SCHEMATICS/W449.astra.md (architect, 2026-10-09). It also covers two gaps this order did not name: the normal export refuses after a migration root (export_provider_qualification.mjs:23 -> readAdoptedProviderQualification), and the migration-root ledger must be committed in the channel (research/** is channel-owned; ship_preflight refuses dirty channel-owned files).
