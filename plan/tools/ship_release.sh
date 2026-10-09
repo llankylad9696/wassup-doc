@@ -169,7 +169,9 @@ step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3N
 if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
   record_release_step preship "$step_started_ms" "$step_started_at" not-required
   say "preship reused (validate-once identity unchanged): $preship_reuse"
-elif PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
+# Run preship from a private copy: bash reads incrementally, and a lane merge edited it mid-run (2026-10-09).
+elif preship_snap="$(mktemp "${TMPDIR:-/tmp}/preship_check.XXXXXX.sh")" && cp "$root/plan/tools/preship_check.sh" "$preship_snap" &&   PRESHIP_ROOT="$rel" bash "$preship_snap" > "$root/.tmp/preship.log" 2>&1; then
+  rm -f "$preship_snap"
   record_release_step preship "$step_started_ms" "$step_started_at" completed
   node "$root/plan/tools/ship_validation_record.mjs" record --kind preship --engine-root "$root" --release-root "$rel" || say "note: preship pass record failed (non-blocking)"
 else
