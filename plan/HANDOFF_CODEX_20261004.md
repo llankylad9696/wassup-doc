@@ -2065,3 +2065,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      whose exporter needs the lineage (circular). New order W449 (plan/orders/W449/W449-ORDER.md): genesis export
      flag + bootstrap runbook. Needs an architect schematic (Claude) then Luna. Still running: W446/W447 architect
      agents. EP001 NOT READY; release/ship blocked on W449 + the user's manifest approval.
+178. UPDATE (2026-10-09 ~13:15 SAST, Claude director, new session; 5h 1% / weekly 54%): previous W446/W447 architect
+     agents had died. W447 schematic recovered from the dead agent's worktree and committed (08d3e7c).
+     RUNNING: W447 Luna lane `plan/tools/lane_build.sh W447 codex` (log plan/orders/W447/lane_build.out; result
+     W447.MERGED or W447.BLOCKED). Claude architect agents (own worktree branches under .claude/worktrees/):
+     W449 lineage-bootstrap schematic (critical path to ship) and W446 render-quality schematic (re-dispatched).
+     NEXT: review/merge each schematic -> dispatch `lane_build.sh W449 codex` then W446; after W449 merges run the
+     bootstrap runbook to the manifest-digest stop and ask the USER for the exact approval. Then go/no-go refresh
+     (UPDATE 176 user asks). EP001 NOT READY.
