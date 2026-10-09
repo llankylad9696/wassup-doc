@@ -1,0 +1,23 @@
+[DISPATCH] exit=0 report-final=W450B-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --test build/tools/test_provider_revalidation.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 88177.2876 
+[0] node --test build/tools/test_p04_provider_degrade.mjs :: ℹ pass 6 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1165.6177 
+[0] node --test build/tools/test_provider_qualification_release.mjs :: ℹ pass 13 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 73473.7161 
+[0] node --test build/tools/test_validate_once_lineage.mjs :: ℹ pass 9 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 4588.7146 
+[0] node --test build/tools/test_provider_qualification_genesis.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 167715.172 
+[0] node build/tools/test_provider_protected_context.mjs :: ℹ pass 19 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 58.7776 
+[0] node build/tools/test_provider_probe_receipt.mjs :: test_provider_probe_receipt: PASS 
+[0] node build/tools/test_w358_p04_p06_real.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 56231.9 
+[0] node build/tools/test_p03_p06_pipeline.mjs :: P03-P06 PIPELINE PASS: real producers and gates, one checked recovery, stable prior receipts, zero-round defer, bounded widening, no S package call. 
+[0] node build/tools/test_p04_frontier.mjs :: P04 FRONTIER PASS: page identity, cursor progression, raw hashes, candidate deduplication, W255-bound reuse, typed rate-limit defer, and no acceptance/allocation side effects 
+[0] node build/tools/test_p04_discovery_routing.mjs :: P04 discovery routing fixtures passed 
+[0] node build/tools/test_production_routing.mjs :: test_production_routing: PASS 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (144 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node --test plan/tools/test_ship_validate_once.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1069.3981 
+[0] node build/tools/test_director_tooling_scope.mjs :: test_director_tooling_scope: PASS (388 test sources scanned) 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (144 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1163 engine source files checked undefined-identifier scan: PASS 
