@@ -2289,3 +2289,15 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      27 (release step at 23:26); Astra design lane W456 (plan/orders/W456/W456.log -> W270/SCHEMATICS/W456*.astra.md),
      collect its report then build lanes. Adopt failures: rehearse with the critical replay in a channel checkout
      (scratchpad replay.mjs pattern; W456 item 4 formalises it), never rerun the whole bootstrap to test one fix.
+201. UPDATE (2026-10-10 00:10, Claude director): BOOTSTRAP COMPLETE (run 27): generation 1 adopted (release e576679,
+     109 protected files re-pinned), 16 providers qualified, autopilot watcher running in titanic-works. EP001 does
+     NOT start: P readiness blocks on route.actual-media:p12-independent-review = QUALIFICATION_REQUIRED (W379 never
+     produced the Gemini JPEG+WAV benchmark / build/qualification/gemini_actual_media_v1.json), and readiness blocks
+     ALL stages for a P12-only gap. RUNNING lanes (collect reports, review, merge, then one release):
+     - W457A (astra, plan/orders/W457A): benchmark manifest + synthetic ffmpeg fixtures, dry-run DRY_VALID. Then the
+       director adjudicates expected answers and runs qualify_gemini_actual_media --live (free 19-key Gemini pool).
+     - W457B (astra, plan/orders/W457B): readiness ahead-gaps non-blocking for earlier stages (P_READINESS_AHEAD_GAP).
+     - W456A (lane_build codex/luna): reuse ledger + test/preship enforcement. After it merges dispatch W456B-E
+       (`plan/tools/lane_build.sh W456B codex` etc.; schematics in plan/orders/W270/SCHEMATICS, files disjoint).
+     Old job state: titanic-works-v1 is repair-required from a 2026-10-07 P01 output-budget failure; the P engine
+     rebind / P00 stale receipt resolve once readiness passes (check the watcher log after the release).
