@@ -2179,3 +2179,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (B1 = keep the EP001 run across engine adoptions; critical for option b). If agents died after a switch:
      re-dispatch from plan/orders/W453/W453-ORDER.md and plan/orders/W270/SCHEMATICS/W454B.astra.md (prefer Astra on
      Agent.Space via ask_astra/lane.sh). Queued after EP001: W452 (delete S-era code).
+187. UPDATE (2026-10-09 17:58, Claude director; previous account hit quota mid-turn, recorded by new account):
+     USER: Opus 5.5 and Astra are peers at the top tier; Opus routes the architecture work (DECISIONS 188e75c/0aa109b).
+     After Agent.Space ends, lanes run Sol 6.1 + Luna only.
+     MERGED since 186: W454A (0be962f), W454B1 (f6d8272), B4, B5, B6 (b19ea10). Astra schematics for B2/B7/B8 are committed (51c6b66).
+     RUNNING (processes from the previous session; no notifications reach the new session, so poll the files):
+       - bootstrap run 14: plan/orders/W449/bootstrap_run14.out; preship PASS 17:56, now engine:release at 6600ca6;
+         look for BOOTSTRAP_EXIT= (expect rc=10, then show the USER the MANIFEST_DIGEST + APPROVAL_STATEMENT).
+       - W454B2 lane_build (agent-space): plan/orders/W454B2/lane_build.out (EXIT= on finish)
+       - W454B8 lane_build (codex Luna): plan/orders/W454B8/lane_build.out
+       - W454B3D Astra redesign: plan/orders/W454B3D/W454B3D.report.md. Per USER routing, Opus writes the final B3 design
+         itself, using Astra's output only as input.
+     Opus reviews each lane result before it merges. W454B7 build order is not yet dispatched.
+     W453 architect (Claude subagent) presumably died with the session; nothing committed. Re-dispatch from
+     plan/orders/W453/W453-ORDER.md (Astra preferred) once no bootstrap is running.
+     Queued after EP001: W452 (delete S-era code).
