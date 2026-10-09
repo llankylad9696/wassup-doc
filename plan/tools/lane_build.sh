@@ -104,6 +104,9 @@ if [ $fail -eq 0 ]; then
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
     sha="$(git -C "$wt" rev-parse HEAD)"
+    # Never merge into the shared .git while a bootstrap/ship release runs (merges during preship broke
+    # test_engine_release_train twice, UPDATE 185); the lane waits, verified, until the release finishes.
+    while ps -ef 2>/dev/null | grep -E "[s]hip_release|[b]ootstrap_qualification_lineage" >/dev/null; do sleep 30; done
     # Serialize merges into main across concurrent lane_build runs.
     while ! mkdir "$root/.tmp/merge.lock" 2>/dev/null; do sleep 5; done
     # Dirty or half-staged plan records in main made cherry-pick refuse ("local changes would be overwritten") and that
