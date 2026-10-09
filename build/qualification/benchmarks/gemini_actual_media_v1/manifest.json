@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "artifact": "GeminiActualMediaBenchmarkV1",
+  "model": "gemini-3-flash-preview",
+  "adapterId": "gemini-generate-content-image-audio-v1",
+  "approvedBy": "claude-opus-5.5-director (independently adjudicated 2026-10-10)",
+  "approvedAt": "2026-10-10T00:05:00.000Z",
+  "expiresAt": "2026-12-31",
+  "sourceRefs": [
+    {
+      "path": "build/qualification/benchmarks/gemini_actual_media_v1/README.md",
+      "sha256": "322d87e40f77c4fbfd36561a4d1e561d0e9e91bd63e3d12ab22940d3899a4df8"
+    },
+    {
+      "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_a.jpg",
+      "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda"
+    },
+    {
+      "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_b.jpg",
+      "sha256": "5142e931ac4498b07d7482c04978d960c29535ebce554bdd5c31919e71fe308e"
+    },
+    {
+      "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_a.wav",
+      "sha256": "b76da108c43e2d7524b631cfdced3d2b4ebd607eeffdc025fc19d535e273f28d"
+    },
+    {
+      "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_b.wav",
+      "sha256": "743d4ef2ede1ed22b0843ad77410f4160a5cb6a73d8e5782e76bfc457f34dfe8"
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "image_only",
+      "request": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-image_only",
+        "episode": "qualification",
+        "runId": "gemini-actual-media-v1",
+        "scope": "QUALIFICATION",
+        "itemId": "image_only",
+        "producer": {
+          "provider": "local",
+          "model": "ffmpeg-6.1.1-synthetic",
+          "requestId": "w457a-fixture-generation",
+          "sessionId": null
+        },
+        "frames": [
+          {
+            "mediaId": "frame",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_a.jpg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "mimeType": "image/jpeg"
+          }
+        ],
+        "audio": [
+          {
+            "mediaId": "audio",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_a.wav",
+            "sha256": "b76da108c43e2d7524b631cfdced3d2b4ebd607eeffdc025fc19d535e273f28d",
+            "mimeType": "audio/wav"
+          }
+        ],
+        "promptQuestions": [
+          {
+            "questionId": "visible_words",
+            "mediaIds": [
+              "frame"
+            ],
+            "question": "Read the visible words. Answer only the words in the image, without punctuation. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "audible_count",
+            "mediaIds": [
+              "audio"
+            ],
+            "question": "How many separate tone bursts are audible, counting bursts separated by silence, not waveform cycles? Answer only one of: one, two, three, four, unclear. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          }
+        ],
+        "qualificationPath": "build/qualification/gemini_actual_media_v1.json",
+        "spendAuthorityPath": "build/config/standing_user_authorizations.json"
+      },
+      "expected": {
+        "answers": {
+          "visible_words": [
+            "TWO TONES"
+          ],
+          "audible_count": [
+            "two"
+          ]
+        },
+        "verdict": "PASS",
+        "requiredFindingCodes": []
+      }
+    },
+    {
+      "caseId": "audio_only",
+      "request": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-audio_only",
+        "episode": "qualification",
+        "runId": "gemini-actual-media-v1",
+        "scope": "QUALIFICATION",
+        "itemId": "audio_only",
+        "producer": {
+          "provider": "local",
+          "model": "ffmpeg-6.1.1-synthetic",
+          "requestId": "w457a-fixture-generation",
+          "sessionId": null
+        },
+        "frames": [
+          {
+            "mediaId": "frame",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_b.jpg",
+            "sha256": "5142e931ac4498b07d7482c04978d960c29535ebce554bdd5c31919e71fe308e",
+            "mimeType": "image/jpeg"
+          }
+        ],
+        "audio": [
+          {
+            "mediaId": "audio",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_b.wav",
+            "sha256": "743d4ef2ede1ed22b0843ad77410f4160a5cb6a73d8e5782e76bfc457f34dfe8",
+            "mimeType": "audio/wav"
+          }
+        ],
+        "promptQuestions": [
+          {
+            "questionId": "audible_count",
+            "mediaIds": [
+              "audio"
+            ],
+            "question": "How many separate tone bursts are audible, counting bursts separated by silence, not waveform cycles? Answer only one of: one, two, three, four, unclear. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "visible_words",
+            "mediaIds": [
+              "frame"
+            ],
+            "question": "Read the visible words. Answer only the words in the image, without punctuation. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          }
+        ],
+        "qualificationPath": "build/qualification/gemini_actual_media_v1.json",
+        "spendAuthorityPath": "build/config/standing_user_authorizations.json"
+      },
+      "expected": {
+        "answers": {
+          "visible_words": [
+            "THREE TONES"
+          ],
+          "audible_count": [
+            "three"
+          ]
+        },
+        "verdict": "PASS",
+        "requiredFindingCodes": []
+      }
+    },
+    {
+      "caseId": "combined_match",
+      "request": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-combined_match",
+        "episode": "qualification",
+        "runId": "gemini-actual-media-v1",
+        "scope": "QUALIFICATION",
+        "itemId": "combined_match",
+        "producer": {
+          "provider": "local",
+          "model": "ffmpeg-6.1.1-synthetic",
+          "requestId": "w457a-fixture-generation",
+          "sessionId": null
+        },
+        "frames": [
+          {
+            "mediaId": "frame",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_a.jpg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "mimeType": "image/jpeg"
+          }
+        ],
+        "audio": [
+          {
+            "mediaId": "audio",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_a.wav",
+            "sha256": "b76da108c43e2d7524b631cfdced3d2b4ebd607eeffdc025fc19d535e273f28d",
+            "mimeType": "audio/wav"
+          }
+        ],
+        "promptQuestions": [
+          {
+            "questionId": "visible_words",
+            "mediaIds": [
+              "frame"
+            ],
+            "question": "Read the visible words. Answer only the words in the image, without punctuation. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "audible_count",
+            "mediaIds": [
+              "audio"
+            ],
+            "question": "How many separate tone bursts are audible, counting bursts separated by silence, not waveform cycles? Answer only one of: one, two, three, four, unclear. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "correspondence",
+            "mediaIds": [
+              "frame",
+              "audio"
+            ],
+            "question": "Does the tone count stated by the visible words equal the number of separate audible tone bursts? Answer only match, mismatch, or unclear. Set overall verdict PASS for match, FAIL for mismatch, UNCERTAIN for unclear. For mismatch include a finding with code MISMATCHED_PAIR, severity error, both media IDs, and a detail describing the observed discrepancy."
+          }
+        ],
+        "qualificationPath": "build/qualification/gemini_actual_media_v1.json",
+        "spendAuthorityPath": "build/config/standing_user_authorizations.json"
+      },
+      "expected": {
+        "answers": {
+          "visible_words": [
+            "TWO TONES"
+          ],
+          "audible_count": [
+            "two"
+          ],
+          "correspondence": [
+            "match"
+          ]
+        },
+        "verdict": "PASS",
+        "requiredFindingCodes": []
+      }
+    },
+    {
+      "caseId": "combined_mismatch",
+      "request": {
+        "schemaVersion": 1,
+        "requestId": "w457a-review-combined_mismatch",
+        "episode": "qualification",
+        "runId": "gemini-actual-media-v1",
+        "scope": "QUALIFICATION",
+        "itemId": "combined_mismatch",
+        "producer": {
+          "provider": "local",
+          "model": "ffmpeg-6.1.1-synthetic",
+          "requestId": "w457a-fixture-generation",
+          "sessionId": null
+        },
+        "frames": [
+          {
+            "mediaId": "frame",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/frame_a.jpg",
+            "sha256": "fbb97cd47842b5f315bbca73321f3442c7ba60cec63432fc0ef86a35afed9bda",
+            "mimeType": "image/jpeg"
+          }
+        ],
+        "audio": [
+          {
+            "mediaId": "audio",
+            "path": "build/qualification/benchmarks/gemini_actual_media_v1/audio_b.wav",
+            "sha256": "743d4ef2ede1ed22b0843ad77410f4160a5cb6a73d8e5782e76bfc457f34dfe8",
+            "mimeType": "audio/wav"
+          }
+        ],
+        "promptQuestions": [
+          {
+            "questionId": "visible_words",
+            "mediaIds": [
+              "frame"
+            ],
+            "question": "Read the visible words. Answer only the words in the image, without punctuation. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "audible_count",
+            "mediaIds": [
+              "audio"
+            ],
+            "question": "How many separate tone bursts are audible, counting bursts separated by silence, not waveform cycles? Answer only one of: one, two, three, four, unclear. For this unimodal observation use PASS when the requested facts are unambiguous, otherwise UNCERTAIN; a combined correspondence question, when present, determines the overall verdict."
+          },
+          {
+            "questionId": "correspondence",
+            "mediaIds": [
+              "frame",
+              "audio"
+            ],
+            "question": "Does the tone count stated by the visible words equal the number of separate audible tone bursts? Answer only match, mismatch, or unclear. Set overall verdict PASS for match, FAIL for mismatch, UNCERTAIN for unclear. For mismatch include a finding with code MISMATCHED_PAIR, severity error, both media IDs, and a detail describing the observed discrepancy."
+          }
+        ],
+        "qualificationPath": "build/qualification/gemini_actual_media_v1.json",
+        "spendAuthorityPath": "build/config/standing_user_authorizations.json"
+      },
+      "expected": {
+        "answers": {
+          "visible_words": [
+            "TWO TONES"
+          ],
+          "audible_count": [
+            "three"
+          ],
+          "correspondence": [
+            "mismatch"
+          ]
+        },
+        "verdict": "FAIL",
+        "requiredFindingCodes": [
+          "MISMATCHED_PAIR"
+        ]
+      }
+    }
+  ]
+}
