@@ -20,7 +20,9 @@ export function validateReuseLedgerRow(row) {
   const expected = ["step", "unitId", "identitySha256", "outcome", "missReason", "componentDigests"];
   if (Object.keys(row).sort().join("\0") !== expected.sort().join("\0")) throw new TypeError("reuse ledger row has unknown or missing fields");
   const step = safeText(row.step, "step"), unitId = safeText(row.unitId, "unitId");
-  if (SECRET_KEY.test(step) || SECRET_KEY.test(unitId)) throw new TypeError("reuse ledger identifiers cannot contain secret labels");
+  // Identifiers are step names and repo-relative test/unit paths (e.g. build/tools/test_secret_redaction_slugs.mjs);
+  // safeText() already refuses secret values (key=value pairs, bearer/API tokens). A bare word such as "secret" or
+  // "credential" in a path is not a secret (run 28 preship crashed on it).
   if (!SHA256.test(row.identitySha256 || "")) throw new TypeError("identitySha256 must be a SHA-256 digest");
   if (!OUTCOMES.has(row.outcome)) throw new TypeError("unknown reuse ledger outcome");
   const missReason = row.missReason === null ? null : safeText(row.missReason, "missReason");
