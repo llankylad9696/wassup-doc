@@ -30,27 +30,50 @@ assert.equal(observer.adapterId,"gemini-generate-content-image-audio-v1");
 assert.equal(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA.properties.mayAccept.const,false);
 assert.equal((await observer.observe({...request,producer:{...request.producer,requestId:request.requestId}})).code,"PROVENANCE_INVALID","same producer request identity is rejected before qualification or dispatch");
 
-const prevKey=process.env.GEMINI_API_KEY,prevAgent=process.env.PRODUCTION_AGENT,oldFetch=globalThis.fetch;
-process.env.GEMINI_API_KEY="fixture-key-never-real";process.env.PRODUCTION_AGENT="agent";
-const env={...loadEnv(root),...process.env},bucket=geminiConfiguredKeyBucketPairs(env)[0].bucketId;
-let generateBody=null,countBody=null;
+const priorGeminiEnv=new Map(),prevAgent=process.env.PRODUCTION_AGENT,oldFetch=globalThis.fetch;
+for(const name of Object.keys(process.env).filter(name=>/^GEMINI_API_KEY(_\d+)?$/.test(name))){priorGeminiEnv.set(name,process.env[name]);delete process.env[name];}
+for(let index=0;index<8;index++){const name=index===0?"GEMINI_API_KEY":`GEMINI_API_KEY_${index+1}`;priorGeminiEnv.set(name,priorGeminiEnv.get(name));process.env[name]=`fixture-gemini-key-${index+1}`;}
+process.env.PRODUCTION_AGENT="agent";
+const env={...loadEnv(root),...process.env},buckets=geminiConfiguredKeyBucketPairs(env).map(pair=>pair.bucketId);
+let generateBody=null,countBody=null,generateCalls=0,countCalls=0;
 globalThis.fetch=async (url,options={})=>{
   const body=JSON.parse(options.body);
-  if(String(url).includes(":countTokens")){countBody=body;return new Response(JSON.stringify({totalTokens:120}),{status:200,headers:{"content-type":"application/json"}});}
+  if(String(url).includes(":countTokens")){countBody=body;countCalls++;return new Response(JSON.stringify({totalTokens:120}),{status:200,headers:{"content-type":"application/json"}});}
+  generateCalls++;
   generateBody=body;
   const prompt=body.contents[0].parts[0].text;
   const id=/requestId=([^;]+)/.exec(prompt)?.[1];
   const item=/itemId=([^;]+)/.exec(prompt)?.[1];
-  const response={schemaVersion:1,requestId:id,itemId:item,observations:request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:"synthetic observation"})),verdict:"UNCERTAIN",findings:[],mayAccept:false};
-  return new Response(JSON.stringify({responseId:"provider-fixture-response",candidates:[{content:{parts:[{text:JSON.stringify(response)}]},finishReason:"STOP"}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200,headers:{"content-type":"application/json"}});
+  const response={schemaVersion:1,requestId:id,itemId:item,observations:request.promptQuestions.map(q=>({questionId:q.questionId,mediaIds:q.mediaIds,answer:"synthetic observation"})),verdict:"PASS",findings:[],mayAccept:false};
+  return new Response(JSON.stringify({responseId:`provider-fixture-response-${generateCalls}`,candidates:[{content:{parts:[{text:JSON.stringify(response)}]},finishReason:"STOP"}],usageMetadata:{promptTokenCount:120,candidatesTokenCount:50,totalTokenCount:170}}),{status:200,headers:{"content-type":"application/json"}});
 };
 try{
-  const media=[{mimeType:"image/jpeg",base64:jpeg.toString("base64")},{mimeType:"audio/wav",base64:wav.toString("base64")}];
-  const routed=await runLlmTask(root,"gemini-actual-media-observer",{episode,transmissionPurpose:"actual-media-observation",userText:`Observe attached media. requestId=${request.requestId}; itemId=${request.itemId}; media ordinals: 1=frame-1; 2=voice-1. ${request.promptQuestions.map(q=>q.questionId).join(" ")}`,media,jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance:{requestedProvider:"gemini",requestedModel:"gemini-3-flash-preview",adapterContractVersion:"gemini-generate-content-image-audio-v1",qualificationFingerprint:"a".repeat(64),providerContextWindow:1048576,providerMaxOutputTokens:8192,allowedProviderProjectKeyBuckets:[bucket]},actualMediaRequestId:request.requestId,actualMediaManifest:[{mediaId:"frame-1",mimeType:"image/jpeg",sha256:hash(jpeg),byteLength:jpeg.length,partIndex:1},{mediaId:"voice-1",mimeType:"audio/wav",sha256:hash(wav),byteLength:wav.length,partIndex:2}],disableCache:true});
+  const baseFields={task:"gemini-actual-media-observer",producer:request.producer,media:[{mimeType:"image/jpeg",sha256:hash(jpeg),byteLength:jpeg.length,partIndex:1},{mimeType:"audio/wav",sha256:hash(wav),byteLength:wav.length,partIndex:2}],questionsHash:hash(Buffer.from(JSON.stringify(request.promptQuestions))),criteriaHash:"criteria-v1",qualificationFingerprint:"a".repeat(64),spendAuthorityHash:"b".repeat(64),adapterHash:"c".repeat(64)};
+  const ownerValidate=value=>{try{const response=JSON.parse(value.text);return response.requestId===value.mediaTransportEvidence.requestId&&response.itemId===request.itemId&&String(value.finishReason||"").toLowerCase()==="stop";}catch{return false;}};
+  const dispatch=async({id,fields=baseFields,runId="fixture-run",jpegBytes=jpeg,questionText="Describe the visible and audible facts separately.",qualificationFingerprint="a".repeat(64),reuse=true}={})=>{
+    const media=[{mimeType:"image/jpeg",base64:jpegBytes.toString("base64")},{mimeType:"audio/wav",base64:wav.toString("base64")}];
+    const userText=`Observe attached media. requestId=${id}; itemId=${request.itemId}; media ordinals: 1=frame-1; 2=voice-1. ${request.promptQuestions.map((q,i)=>i===2?questionText:q.questionId).join(" ")}`;
+    return runLlmTask(root,"gemini-actual-media-observer",{episode,transmissionPurpose:"actual-media-observation",userText,media,jsonMode:true,responseJsonSchema:GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA,routeProvenance:{requestedProvider:"gemini",requestedModel:"gemini-3-flash-preview",adapterContractVersion:"gemini-generate-content-image-audio-v1",qualificationFingerprint,providerContextWindow:1048576,providerMaxOutputTokens:8192,allowedProviderProjectKeyBuckets:buckets},actualMediaRequestId:id,actualMediaManifest:[{mediaId:"frame-1",mimeType:"image/jpeg",sha256:hash(jpegBytes),byteLength:jpegBytes.length,partIndex:1},{mediaId:"voice-1",mimeType:"audio/wav",sha256:hash(wav),byteLength:wav.length,partIndex:2}],...(reuse?{modelCallReuse:{owner:"gemini-actual-media-observer",fields,validatorIdentityHash:`sha256:${"d".repeat(64)}`,validate:ownerValidate,runId,stageRunId:null,sessionId:null}}:{}),disableCache:true});
+  };
+  const routed=await dispatch({id:request.requestId});
   assert.equal(routed.errorClass,undefined,JSON.stringify(routed));
-  assert.equal(routed.cacheHit,false);assert.equal(routed.mediaTransportEvidence.providerResponseId,"provider-fixture-response");
+  assert.equal(ownerValidate(routed),true);
+  assert.equal(routed.cacheHit,false);assert.equal(routed.mediaTransportEvidence.providerResponseId,"provider-fixture-response-1");
   const countMedia=countBody.contents[0].parts.filter(p=>p.inline_data);const sentMedia=generateBody.contents[0].parts.filter(p=>p.inline_data);
   assert.deepEqual(countMedia.map(p=>p.inline_data),sentMedia.map(p=>p.inline_data));
-  assert.equal(sentMedia[0].inline_data.data,media[0].base64);assert.equal(sentMedia[1].inline_data.data,media[1].base64);
+  assert.equal(sentMedia[0].inline_data.data,jpeg.toString("base64"));assert.equal(sentMedia[1].inline_data.data,wav.toString("base64"));
   assert.equal(routed.mediaTransportEvidence.media.length,2);
-}finally{globalThis.fetch=oldFetch;if(prevKey===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=prevKey;if(prevAgent===undefined)delete process.env.PRODUCTION_AGENT;else process.env.PRODUCTION_AGENT=prevAgent;removeTempDirSafe(root);}
+  const unowned=await dispatch({id:"fixture-unowned-after-store",reuse:false});assert.equal(unowned.cacheHit,false,"disableCache callers without an owner reuse contract still dispatch");
+  const callsAfterFresh={generateCalls,countCalls};
+  const reused=await dispatch({id:"fixture-review-call-next-run",runId:"fixture-run-next"});
+  assert.equal(reused.cacheHit,true);assert.deepEqual(reused.mediaTransportEvidence,routed.mediaTransportEvidence);assert.equal(reused.authoredBy.requestId,routed.authoredBy.requestId);assert.equal(JSON.parse(reused.text).requestId,request.requestId);assert.deepEqual({generateCalls,countCalls},callsAfterFresh,"identical semantic call reuses without countTokens or provider transport");
+  const changedProducer={...baseFields,producer:{...request.producer,requestId:"producer-render-2"}};
+  assert.equal((await dispatch({id:"producer-change",fields:changedProducer})).cacheHit,false);
+  const altJpeg=await sharp({create:{width:2,height:2,channels:3,background:{r:180,g:40,b:90}}}).jpeg().toBuffer();
+  const changedMedia={...baseFields,media:[{...baseFields.media[0],sha256:hash(altJpeg),byteLength:altJpeg.length},baseFields.media[1]]};
+  assert.equal((await dispatch({id:"media-change",fields:changedMedia,jpegBytes:altJpeg})).cacheHit,false);
+  assert.equal((await dispatch({id:"criteria-change",fields:{...baseFields,criteriaHash:"criteria-v2"},questionText:"What exact colors and shapes are visible?"})).cacheHit,false);
+  assert.equal((await dispatch({id:"qualification-change",fields:{...baseFields,qualificationFingerprint:"e".repeat(64)},qualificationFingerprint:"e".repeat(64)})).cacheHit,false);
+  assert.equal((await dispatch({id:"spend-authority-change",fields:{...baseFields,spendAuthorityHash:"f".repeat(64)}})).cacheHit,false);
+  assert.equal(generateCalls,callsAfterFresh.generateCalls+5,"producer, bytes, criteria, qualification and authority changes each miss");
+}finally{globalThis.fetch=oldFetch;for(const [name,value] of priorGeminiEnv){if(value===undefined)delete process.env[name];else process.env[name]=value;}if(prevAgent===undefined)delete process.env.PRODUCTION_AGENT;else process.env.PRODUCTION_AGENT=prevAgent;removeTempDirSafe(root);}

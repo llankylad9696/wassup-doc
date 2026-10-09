@@ -28,6 +28,7 @@ import {callAgentSpaceText} from "./agent_space_client.mjs";
 import {P_LUNA_TASKS,validateProductionLunaPolicy,runLunaCompletion} from "./p_luna_routes.mjs";
 import {createGeminiAdmission} from "./gemini_admission.mjs";
 import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
+import {modelCallIdentity,readModelCallReuse,reuseLedgerRow,writeModelCallReuse} from "./model_call_reuse.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -39,7 +40,44 @@ const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
 const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
 const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "8138b7592b4d08c7c4450d7b74ce0ba9045ab3fb5ba5f816f7704d36fd96d9d6";
 const GEMINI_P_AUDIO_TASKS = new Set(["gemini-p-audio-observer", "gemini-p-audio-reviewer"]);
+const MODEL_CALL_REUSE_HASH = /^sha256:[a-f0-9]{64}$/;
 let cacheWriteCount = 0;
+
+function strictModelCallReuseContract(input, taskName, strictMedia, {resolvedRoute, outputBudget, structured} = {}) {
+  const candidate = input.modelCallReuse;
+  if (!strictMedia || input.disableCache !== true || !candidate || candidate.owner !== taskName ||
+      !candidate.fields || typeof candidate.fields !== "object" || Array.isArray(candidate.fields) ||
+      typeof candidate.validate !== "function" || !MODEL_CALL_REUSE_HASH.test(candidate.validatorIdentityHash || "") ||
+      typeof candidate.runId !== "string" || !candidate.runId.trim()) return null;
+  try {
+    const schemaHash = structured?.schema
+      ? crypto.createHash("sha256").update(canonicalJson(structured.schema), "utf8").digest("hex")
+      : null;
+    const identityFields = {
+      ownerProjection: candidate.fields,
+      strictClient: {
+        taskName,
+        provider: resolvedRoute.requestedProvider,
+        model: resolvedRoute.requestedModel,
+        adapterContractVersion: resolvedRoute.adapterContractVersion || null,
+        endpoint: "generateContent",
+        reasoningEffort: null,
+        qualificationFingerprint: resolvedRoute.qualificationFingerprint || null,
+        providerContextWindow: Number(resolvedRoute.providerContextWindow),
+        providerMaxOutputTokens: Number(resolvedRoute.providerMaxOutputTokens),
+        allowedProviderProjectKeyBuckets: [...(resolvedRoute.allowedProviderProjectKeyBuckets || [])],
+        requestedOutputTokens: Number(outputBudget?.requestedOutputTokens),
+        providerOutputTokens: Number(outputBudget?.providerOutputTokens),
+        jsonMode: Boolean(input.jsonMode),
+        responseSchemaSha256: schemaHash,
+      },
+    };
+    return {...candidate, ...modelCallIdentity({episode: input.episode, owner: candidate.owner, fields: identityFields})};
+  } catch {
+    // Incomplete identity projections are deliberately ineligible. They remain uncached calls.
+    return null;
+  }
+}
 
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
@@ -1665,6 +1703,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   if (!structured.ok) {
     return typedFailure({errorClass: structured.errorClass, reason: structured.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
   }
+  const modelReuse = strictModelCallReuseContract(input, taskName, strictMedia, {resolvedRoute, outputBudget, structured});
 
   if (spec.requiresVision || spec.requiresAudio) {
     const multimodal = new Set(routing.multimodalModels || []);
@@ -1691,6 +1730,7 @@ export async function runLlmTask(root, taskName, input = {}) {
 
   const episode = input.episode || "";
   const ceilingUsd = Number(routing.ceilings?.perEpisodeUsd || 0);
+  let episodeSpendCeilingReached = false;
   if (episode && ceilingUsd > 0) {
     const { total: spentSoFar, unpricedCalls, unpricedModels } = episodeSpendTotal(root, episode);
     // The ceiling is enforced against the KNOWN spend, which is a lower bound whenever unpriced
@@ -1707,7 +1747,8 @@ export async function runLlmTask(root, taskName, input = {}) {
         console.error(`llm_client: episode ${episode} has ${unpricedCalls} call(s) with no known rate (${unpricedModels.join(", ")}) -- $${spentSoFar.toFixed(4)} is a LOWER BOUND, not the real spend. Add pricing to build/config/provider_capabilities.json.`);
       }
     }
-    if (spentSoFar >= ceilingUsd) {
+    episodeSpendCeilingReached = spentSoFar >= ceilingUsd;
+    if (episodeSpendCeilingReached && !modelReuse) {
       return typedFailure({errorClass: "episode-spend-ceiling", reason: `episode ${episode} LLM spend $${spentSoFar.toFixed(4)} has reached the $${ceilingUsd} ceiling`, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
     }
   }
@@ -1771,6 +1812,21 @@ export async function runLlmTask(root, taskName, input = {}) {
       authorizationRequired: true,
       routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
     });
+  }
+
+  // Strict actual-media routes remain out of the ordinary response cache. Reuse is available
+  // only when the owning observer supplies a complete semantic identity and the shared owner
+  // validator accepts the original result under current inputs. All strict route, media,
+  // qualification, spend-authority, and transmission checks above still run on a hit.
+  if (modelReuse) {
+    const cachedCall = await readModelCallReuse({root, episode, identitySha256: modelReuse.identitySha256, validate: modelReuse.validate});
+    if (cachedCall.hit) {
+      appendSpendLedger(root, reuseLedgerRow({episode, runId: modelReuse.runId, task: taskName, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, reusedFrom: cachedCall.reusedFrom}));
+      return {...cachedCall.record.result, cacheHit: true, modelCallReuse: cachedCall.reusedFrom, modelCallReuseSource: cachedCall.record.source};
+    }
+  }
+  if (episodeSpendCeilingReached) {
+    return typedFailure({errorClass: "episode-spend-ceiling", reason: `episode ${episode} LLM spend has reached the configured ceiling`, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
   }
 
   // Reserve only after the exact input-hash cache and dispatch-authority checks. A resume or
@@ -2060,6 +2116,30 @@ export async function runLlmTask(root, taskName, input = {}) {
     outputBudget: result.outputBudget || outputBudget.budget,
     completionTelemetry: result.completionTelemetry || null,
   });
+  if (modelReuse && out.mediaTransportEvidence?.finishReason === "STOP") {
+    try {
+      if (await modelReuse.validate(out) === true) {
+        const wire = out.mediaTransportEvidence;
+        const reuseSource = {
+          runId: modelReuse.runId,
+          stageRunId: modelReuse.stageRunId ?? null,
+          requestId: wire.requestId,
+          responseId: wire.providerResponseId,
+          sessionId: modelReuse.sessionId ?? input.pAudioRequest?.sessionId ?? null,
+          recordedAt: new Date().toISOString(),
+        };
+        await writeModelCallReuse({
+          root, episode, identity: modelReuse.identity, identitySha256: modelReuse.identitySha256,
+          source: reuseSource,
+          result: out,
+          validation: {status: "PASS", validatorIdentityHash: modelReuse.validatorIdentityHash, validate: modelReuse.validate},
+        });
+      }
+    } catch {
+      // Persistence or semantic revalidation failures disable reuse only; the fresh result stays
+      // governed by the normal strict client and owner validators.
+    }
+  }
   // Never cache an unparseable jsonMode response (2026-07-29): confirmed live -- a single
   // malformed-JSON reply from Gemini (a trailing comma before an array close) got cached
   // unconditionally, then replayed byte-for-byte on every retry, so re-running --all to "retry"
