@@ -268,7 +268,7 @@ function testSweepIntegrationPoints() {
   assert(ship.indexOf("ship-after-autopilot-start") > ship.indexOf("autopilot pid="), "release cleanup sweeps after starting the autopilot");
   assert.match(ship, /rel_head=.*rev-parse HEAD[\s\S]{0,220}if \[ "\$rel_head" = "\$head" \] && \[ -z "\$rel_status" \][\s\S]{0,150}reusing clean release worktree/,
     "release startup reuses the existing checkout only when it already matches HEAD and is clean");
-  assert.match(ship, /reusing clean release worktree[\s\S]{0,180}else[\s\S]{0,180}git -C "\$rel" checkout -q -- \.[\s\S]{0,120}git -C "\$rel" checkout -q --detach "\$head"/,
+  assert.match(ship, /reusing clean release worktree[\s\S]{0,180}else[\s\S]{0,260}git -C "\$rel" reset -q --hard[\s\S]{0,120}git -C "\$rel" checkout -q --detach "\$head"/,
     "a dirty or mismatched release checkout follows the reset path rather than reusing stale state");
   assert(ship.includes("channel_sync performs the authoritative deep sweep"), "channel sync remains the authoritative deep sweep");
   assert.match(ship, /ship-after-autopilot-stop --quick/, "the post-stop diagnostic stays quick after channel sync's deep sweep");
