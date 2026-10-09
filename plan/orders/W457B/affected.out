@@ -1,0 +1,85 @@
+PASS build/tools/audit_gate_security.mjs outputBytes=203
+PASS build/tools/test_architecture_regressions.mjs outputBytes=183
+PASS build/tools/test_auto_repair_runner.mjs outputBytes=165
+PASS build/tools/test_autopilot_drain.mjs outputBytes=100
+PASS build/tools/test_autopilot_workflow_resume_integration.mjs outputBytes=143
+PASS build/tools/test_build_delegation.mjs outputBytes=143
+PASS build/tools/test_channel_init_portability.mjs outputBytes=343
+PASS build/tools/test_channel_neutral_engine_invariants.mjs outputBytes=126
+PASS build/tools/test_clip_credit_binding.mjs outputBytes=41
+PASS build/tools/test_clip_credits.mjs outputBytes=75
+PASS build/tools/test_clip_use_decision.mjs outputBytes=39
+PASS build/tools/test_creative_director.mjs outputBytes=193
+PASS build/tools/test_delivery_quality.mjs outputBytes=111
+PASS build/tools/test_director_tooling_scope.mjs outputBytes=61
+PASS build/tools/test_domain_portability.mjs outputBytes=139
+PASS build/tools/test_engine_release_train.mjs outputBytes=1100
+PASS build/tools/test_execution_blueprint.mjs outputBytes=77
+PASS build/tools/test_failure_policy.mjs outputBytes=26
+PASS build/tools/test_hardening_harness.mjs outputBytes=252
+PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=42
+PASS build/tools/test_local_vision.mjs outputBytes=122
+PASS build/tools/test_media_role_policy.mjs outputBytes=139
+PASS build/tools/test_no_local_media_retention.mjs outputBytes=175
+PASS build/tools/test_p_readiness_ahead_gaps.mjs outputBytes=28
+PASS build/tools/test_p_supervisor.mjs outputBytes=3101
+PASS build/tools/test_production_readiness_registry.mjs outputBytes=206
+PASS build/tools/test_provider_contracts.mjs outputBytes=259
+PASS build/tools/test_recovery_resume.mjs outputBytes=87
+PASS build/tools/test_render_bridge.mjs outputBytes=53
+PASS build/tools/test_render_input.mjs outputBytes=2336
+PASS build/tools/test_render_output_contract.mjs outputBytes=115
+PASS build/tools/test_research_evidence.mjs outputBytes=161
+PASS build/tools/test_review_gateway_contracts.mjs outputBytes=172
+PASS build/tools/test_review_gateway_qualification.mjs outputBytes=169
+PASS build/tools/test_review_provider_pool.mjs outputBytes=187
+PASS build/tools/test_review_scoring.mjs outputBytes=12821
+PASS build/tools/test_rule_registry.mjs outputBytes=96
+PASS build/tools/test_runtime_record_migrations.mjs outputBytes=74
+PASS build/tools/test_schema_check.mjs outputBytes=1509
+PASS build/tools/test_semantic_frame_cache.mjs outputBytes=27
+PASS build/tools/test_sfx_library.mjs outputBytes=173
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+null !== 0
+
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W457B/build/tools/test_sot_phase_b.mjs:71:10
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: null,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.16.0
+
+FAIL build/tools/test_sot_phase_b.mjs outputBytes=647 exit=1
+PASS build/tools/test_source_query_contract.mjs outputBytes=160
+PASS build/tools/test_stage_input_fingerprint.mjs outputBytes=155
+PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+PASS engine-tests/test_engine_foundation.mjs outputBytes=36
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=101
+PASS engine/tests/pool_batch_identity.test.mjs outputBytes=404
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=708
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1566
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1508
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+AFFECTED_TESTS_SUMMARY passed=59 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=19 input-closure=0 candidate=40 reused=0 portableShare=32%
+test:affected: one or more affected tests failed

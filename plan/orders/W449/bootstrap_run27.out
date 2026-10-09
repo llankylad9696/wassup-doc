@@ -1,0 +1,46 @@
+[bootstrap 23:08:34] migration-root ledger already committed
+FRESH_RECEIPTS 16 brandfetch,commons-agency,europeana,internet-archive,nara,nasa,nasa-3d,nasa-svs,openverse,pixabay,polyhaven,smithsonian,unsplash,usgs-3dep,wikimedia,youtube
+[ship 23:08:36] ship preflight
+ship preflight: READY (24225 channel JSON files checked)
+[ship 23:08:45] export W287 provider qualification snapshot
+[ship 23:08:46] preship check
+VALIDATION_RECORDED preship identity=f3aa4c32f49b6906501e3b057bf88158ef1d44a3a5541acd5cb973dd6b1e0db7
+[ship 23:26:33] preship completed
+[ship 23:26:35] probe: titanic-works-v1 repair-required - claimable=true probe-summary: idle=0 waiting=0 lineage=migration-root (fresh lineage: migration root only; this release adopts generation 1) 
+[ship 23:26:35] engine:release at e34d6fb
+[ship 23:34:37] stopping autopilot for titanic-works
+stale-state phase=ship-before-autopilot-stop inspected=286 cleaned=0 classes=maintenance-evidence:27,provider-watch-evidence:15,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:285 report=build/runtime/ship_reports/2026-10-09T21-34-37-214Z-ship-before-autopilot-stop-19028-0832a611-cb49-4849-b363-2cbcc41956f8.json
+{"status":"stopped","supervisorPid":null,"requestId":"04c8b506-9778-4da0-82ec-8718987c3d8c","stageOwners":[],"descendantsStopped":false,"reason":"no-live-supervisor-or-stage-owner"}
+stale-state phase=ship-after-autopilot-stop inspected=3 cleaned=0 classes=service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1 actions=report-only:1,retain:2 report=build/runtime/ship_reports/2026-10-09T21-34-52-398Z-ship-after-autopilot-stop-14540-d1a34d9f-1e0a-47c4-8a28-c2b94e2232fe.json
+[ship 23:34:53] sync titanic-works to engine-release-e576679c3be5a6f9cdd0e03dc487c42ecb764a9c17259045e547cb1fec8ff226-b9ed98196907935e98d64611fb0c6e46d551afe0d3362b2567b4a56793e48a2d
+synced-overlay: titanic-works 33612d6c73c57771aed03f73ff189503f9862745 (engine e8f9b95bf8f727dca2d933436d21f1c525f2bcb0) — engine release overlaid
+release e576679c3be5a6f9cdd0e03dc487c42ecb764a9c17259045e547cb1fec8ff226 adopted; 109 protected file(s) re-pinned with active delegated attribution
+[ship 23:45:39] adopted e576679 in titanic-works
+[ship 23:45:40] release packet identity verified at 83bc540
+[ship 23:45:40] resume audit (advisory)
+
+> resume:audit
+> node build/tools/resume_audit.mjs --episode EP001
+
+RESUME AUDIT EP001: stops-visible
+P00 COMPLETED_VALID class=- cause=- REUSE journal evidence hashes match
+P01 FAILED_RETRYABLE class=- cause=- STOP command exited 1
+P02 NOT_STARTED class=- cause=- STOP no valid producer completion
+P03 NOT_STARTED class=- cause=- STOP no valid producer completion
+P04 NOT_STARTED class=- cause=- STOP no valid producer completion
+P05 NOT_STARTED class=- cause=- STOP no valid producer completion
+P06 NOT_STARTED class=- cause=- STOP no valid producer completion
+P07 NOT_STARTED class=- cause=- STOP no valid producer completion
+P08 NOT_STARTED class=- cause=- STOP no valid producer completion
+P09 NOT_STARTED class=- cause=- STOP no valid producer completion
+P10 NOT_STARTED class=- cause=- STOP no valid producer completion
+P11 NOT_STARTED class=- cause=- STOP no valid producer completion
+P12 NOT_STARTED class=- cause=- STOP no valid producer completion
+P13 NOT_STARTED class=- cause=- STOP no valid producer completion
+GATE P05 provider-budget READY AUTO_PROCEED 
+Human-input stops: 13
+[ship 23:45:42] resume audit reports upcoming stops; see the stage/gate rows above
+autopilot pid=22988
+stale-state phase=ship-after-autopilot-start inspected=287 cleaned=0 classes=codex-unreferenced-evidence:1,maintenance-evidence:27,provider-watch-evidence:15,reasoning-run-evidence:240,service-lifecycle-lease:1,spent-workflow-retry-marker:1,unknown-runtime-artifact:1,unreferenced-invalid-repair:1 actions=report-only:1,retain:286 report=build/runtime/ship_reports/2026-10-09T21-45-43-416Z-ship-after-autopilot-start-23324-f1fefde9-c831-4d32-b4a1-3c71409b0afa.json
+BOOTSTRAP_COMPLETE generation=1 root=migration-root qualified=16
+BOOTSTRAP_EXIT=0
