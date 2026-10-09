@@ -2246,3 +2246,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      build/tools + build/schemas on every resolve (~200 ms/call); cache that census per process with a cheap
      invalidation signal, and cheapen the memo test fixtures (W453 scope). RUNNING: bootstrap run 21
      (plan/orders/W449/bootstrap_run21.out).
+195. UPDATE (2026-10-09 20:47, Claude director): BOOTSTRAP RUN 21 REACHED rc=10. Genesis release tagged
+     engine-release-5d3f3246...-319c2a1f... (source 371b18f). MANIFEST_DIGEST
+     664976453e62262d64ea337501741b8d2b7911694e857603064ca3ff49b11fe8; APPROVAL_STATEMENT in
+     plan/orders/W449/bootstrap_run21.out. WAITING FOR THE USER'S VERBATIM APPROVAL. Then record it with the RECORD_WITH
+     command printed there (statement file = user's exact message) and re-run
+     `plan/tools/bootstrap_qualification_lineage.sh titanic-works EP001` (successor release, sync, adopt).
+     RUNNING lanes: W454B3B (codex), W454B3C (agent-space), W454B3D2 (codex); each waits for any bootstrap before merging.
