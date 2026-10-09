@@ -2281,3 +2281,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      output, ledger counts only column-0 rows (guard in test_build_delegation). RUNNING: bootstrap run 27
      (plan/orders/W449/bootstrap_run27.out; started via nohup-style subshell, check BOOTSTRAP_EXIT= in that file).
      On success: start EP001 real run (option b).
+200. UPDATE (2026-10-09 23:30, Claude director): USER RULE (DECISIONS "Reuse enforced at every step (W456)", verbatim):
+     every step must take the fastest route to a fix and reuse everything unchanged; misses must be caught. Found:
+     runs 24-27 reused 0 of ~130 cacheable tests (BOOTSTRAP_SNAPSHOT mktemp path + Claude pid/trace ids in the traced
+     env hash); fixed b783ffb (volatile keys dropped, CACHE_ENV_DRIFT keys=... printed, guard in
+     test_canonical_test_reuse). Takes effect from the next release (run 27 releases e34d6fb). RUNNING: bootstrap run
+     27 (release step at 23:26); Astra design lane W456 (plan/orders/W456/W456.log -> W270/SCHEMATICS/W456*.astra.md),
+     collect its report then build lanes. Adopt failures: rehearse with the critical replay in a channel checkout
+     (scratchpad replay.mjs pattern; W456 item 4 formalises it), never rerun the whole bootstrap to test one fix.
