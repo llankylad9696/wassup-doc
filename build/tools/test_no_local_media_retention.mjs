@@ -11,7 +11,13 @@ import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const root = makeTestTempDir("no-local-media-");
+// W424 sweeps mutate only a registered engine root: <parent>/engine with sibling <parent>/channels/registry.json.
+const fixtureParent = makeTestTempDir("no-local-media-");
+const root = path.join(fixtureParent, "engine");
+fs.mkdirSync(root, {recursive: true});
+fs.mkdirSync(path.join(fixtureParent, "channels"), {recursive: true});
+fs.writeFileSync(path.join(fixtureParent, "channels/registry.json"), `${JSON.stringify({schemaVersion: 1, engine: {root, branch: "codex/astra"}, channels: {}}, null, 2)}
+`);
 const oldCwd = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const ep = `EP${900}`;
@@ -145,5 +151,5 @@ try {
   console.log(JSON.stringify({status: "passed", mediaLibrary: "metadata-only by default", smallAssetCaps: "enforced", s10Refetch: "mock provider", closePurged: close.filesRemoved, staleState: "terminal episode purged"}));
 } finally {
   process.chdir(oldCwd);
-  removeTempDirSafe(root);
+  removeTempDirSafe(fixtureParent);
 }

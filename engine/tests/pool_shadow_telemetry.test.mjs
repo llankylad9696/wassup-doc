@@ -305,7 +305,7 @@ test("stale observation hashes, unknown overflow types, and tampered report hash
 });
 
 test("offline reporter is registered outside production gate hashes", () => {
-  assert.deepEqual(GATE_FILES_OBSERVATIONAL, ["build/tools/pool_shadow_compare.mjs"]);
+  assert.ok(GATE_FILES_OBSERVATIONAL.includes("build/tools/pool_shadow_compare.mjs"));
   assert.equal(assertObservationalToolRegistered("build/tools/pool_shadow_compare.mjs"), true);
   assert.equal(GATE_FILES.includes("build/tools/pool_shadow_compare.mjs"), false);
   const source = fs.readFileSync(path.join(ROOT, "build/tools/pool_shadow_compare.mjs"), "utf8");

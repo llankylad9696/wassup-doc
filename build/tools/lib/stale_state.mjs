@@ -585,8 +585,9 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
       const registry = readRegistry(engineRoot), channel = Object.values(registry.channels || {}).find(row => {
         try { return real(row.root || row.dir) === real(base); } catch { return false; }
       });
-      const engineCommon = real(execFileSync("git", ["-C", engineRoot, "rev-parse", "--path-format=absolute", "--git-common-dir"], {encoding:"utf8", windowsHide:true}).trim());
-      declared = Boolean(channel && common !== engineCommon);
+      // A registered channel may be its own repository or a git worktree of the engine repository (the real
+      // layout); it is declared unless it resolves to the engine checkout itself.
+      declared = Boolean(channel && real(base) !== real(engineRoot));
     } else {
       const engineRoot = path.dirname(common), registry = readRegistry(engineRoot);
       const declaredEnginePath = registry.engine?.root ? (path.isAbsolute(registry.engine.root) ? registry.engine.root : path.resolve(path.dirname(registry.file), registry.engine.root)) : null;
