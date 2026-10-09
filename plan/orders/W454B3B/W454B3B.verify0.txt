@@ -8,3 +8,9 @@ auto_tier_targets: added 0
 [0] node build/tools/test_p_editorial_options.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2134.8123 
 [0] node build/tools/test_p08_gap_resolution.mjs :: P08 bounded gap resolution tests passed 
 [0] node build/tools/test_p07_p11_pipeline.mjs :: P07-P11 PIPELINE CONTRACT PASS: producer exports, strict schemas, empty terminal ledger, canonical stage scripts, and fail-closed predecessor gates. 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1181 engine source files checked undefined-identifier scan: PASS 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1181 engine source files checked undefined-identifier scan: PASS 
