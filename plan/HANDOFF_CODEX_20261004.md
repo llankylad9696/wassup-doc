@@ -2321,3 +2321,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      build/qualification/gemini_actual_media_v1.json (+ evidence) and commit; requalify after W456D (llm_client).
      (2) lane_build W456B, W456C, W456D, W456E (codex/luna) -> each .MERGED/.BLOCKED in plan/orders/<id>.
      NEXT: all merged + qualification installed -> one release via bootstrap/ship (run 28) -> EP001 starts.
+204. UPDATE (2026-10-10 01:35, Claude director): ALL W456 MERGED (A c54046e, B e10be20, C 13493fa, D 768f89b,
+     E 4cbdef2) after director fixes: lane_build false REUSE_REGRESSION + double acceptance (f71545f), W456E stray
+     unwired lib/cloud_render_scheduler.mjs parked at plan/orders/W456E/cloud_render_scheduler.unwired.mjs (follow-up:
+     wire cloud shard reuse into build/tools/cloud_render_scheduler.mjs), W456D test paths. P12 Gemini route
+     QUALIFIED live (e176527), still valid after W456D. RUNNING: ship run 28 (plan/orders/W449/ship_run28.out) ->
+     adopt -> EP001 starts (W457B lets P00-P11 run regardless). W458B (astra, worktree .worktrees/W458): provider
+     cost evidence from fetched docs for dpla/freesound/klipy/noaa-photo/pexels/usgs; merge code (NOT receipts) and
+     refresh receipts from main, ship in a later release.
