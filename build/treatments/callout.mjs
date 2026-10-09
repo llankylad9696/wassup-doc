@@ -175,38 +175,7 @@ function annotationLabel(label, target, width, height, colors, beatId, variant) 
   const geometry = annotationGeometry(label, target, width, height);
   const length = Math.max(1, Math.hypot(geometry.anchorX - geometry.endX, geometry.anchorY - geometry.targetY));
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`, leaderClass = variant === "arrow" ? "callout-arrow" : "callout-leader", lineRole = variant === "arrow" ? "shape" : "leader";
-  // The connector is drawn after its label so the label pill can never occlude it.
-  return `<g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g><line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/>`;
-}
-
-// Arrow variant: a visible shaft + head whose tip touches the subject bbox edge, entering from the
-// side the label does not occupy (opposite side preferred) and staying inside the title-safe frame.
-const CONNECTOR_HEAD_PX = 18;
-const ARROW_SAFE_PX = 24;
-export function arrowPointerGeometry(target, label, width, height) {
-  const labelSide = text(label).trim() ? annotationGeometry(label, target, width, height).side : null;
-  const length = clamp(Math.max(target.w, target.h) * 0.5, 90, 220);
-  const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
-  const opposite = { above: "below", below: "above", left: "right", right: "left" };
-  const order = [...new Set([opposite[labelSide], "left", "right", "below", "above"].filter(Boolean))].filter(side => side !== labelSide);
-  const geometry = {
-    left: { tipX: target.x, tipY: cy, tailX: target.x - length, tailY: cy },
-    right: { tipX: target.x + target.w, tipY: cy, tailX: target.x + target.w + length, tailY: cy },
-    above: { tipX: cx, tipY: target.y, tailX: cx, tailY: target.y - length },
-    below: { tipX: cx, tipY: target.y + target.h, tailX: cx, tailY: target.y + target.h + length },
-  };
-  const side = order.find(candidate => { const row = geometry[candidate]; return row.tailX >= ARROW_SAFE_PX && row.tailX <= width - ARROW_SAFE_PX && row.tailY >= ARROW_SAFE_PX && row.tailY <= height - ARROW_SAFE_PX; });
-  if (!side) throw new RangeError("callout arrow target leaves no title-safe room for an arrow");
-  return { side, length, ...geometry[side] };
-}
-function arrowPointerMarkup(target, label, width, height, colors) {
-  const arrow = arrowPointerGeometry(target, label, width, height);
-  const head = Math.min(44, arrow.length * 0.36), half = head * 0.62;
-  const ux = (arrow.tipX - arrow.tailX) / arrow.length, uy = (arrow.tipY - arrow.tailY) / arrow.length;
-  const baseX = arrow.tipX - ux * head, baseY = arrow.tipY - uy * head;
-  const shaft = Math.max(1, arrow.length - head);
-  const points = [[arrow.tipX, arrow.tipY], [baseX - uy * half, baseY + ux * half], [baseX + uy * half, baseY - ux * half]].map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(" ");
-  return `<g data-role="shape" class="callout-pointer" data-side="${arrow.side}"><line class="callout-pointer-shaft" x1="${arrow.tailX.toFixed(2)}" y1="${arrow.tailY.toFixed(2)}" x2="${baseX.toFixed(2)}" y2="${baseY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(8, height * 0.008).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${shaft.toFixed(2)}" stroke-dashoffset="${shaft.toFixed(2)}"/><polygon class="callout-pointer-head" points="${points}" fill="${htmlEscape(colors.accent)}"/></g>`;
+  return `<line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
 }
 
 function shapeMarkup(variant, target, label, beatId, index, width, height, colors) {
@@ -221,13 +190,13 @@ function shapeMarkup(variant, target, label, beatId, index, width, height, color
     return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
   }
   if (variant === "arrow") {
-    return `${arrowPointerMarkup(target, label, width, height, colors)}${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
+    return annotationLabel(label, target, width, height, colors, beatId, variant);
   }
   return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
 }
 function defsMarkup(beatId, colors) {
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
-  return `<defs><marker id="${markerId}" viewBox="0 0 12 12" markerWidth="${CONNECTOR_HEAD_PX}" markerHeight="${CONNECTOR_HEAD_PX}" refX="12" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
+  return `<defs><marker id="${markerId}" markerWidth="12" markerHeight="12" refX="12" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
 }
 
 function timelineFor({ beatId, duration, variant, count, poses, width, height }) {
@@ -244,7 +213,6 @@ function timelineFor({ beatId, duration, variant, count, poses, width, height })
       const stroke = variant === "circle" ? ".callout-circle" : ".callout-underline";
       lines.push(`const trStroke${index}=trTarget${index}.querySelector("${stroke}");if(trStroke${index}){tl.fromTo(trStroke${index},{strokeDashoffset:Number(trStroke${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     } else if (variant === "highlight") lines.push(`const trHighlight${index}=trTarget${index}.querySelector(".callout-highlight");if(trHighlight${index}){tl.fromTo(trHighlight${index},{scaleX:0,transformOrigin:"left center"},{scaleX:1,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
-    else if (variant === "arrow") lines.push(`const trShaft${index}=trTarget${index}.querySelector(".callout-pointer-shaft");if(trShaft${index}){tl.fromTo(trShaft${index},{strokeDashoffset:Number(trShaft${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}const trHead${index}=trTarget${index}.querySelector(".callout-pointer-head");if(trHead${index}){tl.fromTo(trHead${index},{opacity:0},{opacity:1,duration:${Math.max(0.005, drawDuration * 0.4).toFixed(4)},ease:"power2.out"},t0+${(drawAt + drawDuration * 0.6).toFixed(4)});}`);
     else lines.push(`const trDim${index}=trTarget${index}.querySelector(".callout-dim-shape");if(trDim${index}){tl.fromTo(trDim${index},{opacity:0},{opacity:1,duration:${drawDuration.toFixed(4)},ease:"power2.out"},t0+${drawAt.toFixed(4)});}`);
     const leaderSelector = variant === "arrow" ? ".callout-arrow" : ".callout-leader";
     lines.push(`const trLeader${index}=trTarget${index}.querySelector("${leaderSelector}");if(trLeader${index}){tl.fromTo(trLeader${index},{strokeDashoffset:Number(trLeader${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
