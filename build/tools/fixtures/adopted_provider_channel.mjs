@@ -122,7 +122,7 @@ function seedLineage(channelRoot,release,tagCommit,target,processTemp){
   return {identity,acceptedDigest};
 }
 
-export function createAdoptedProviderChannelFixture(){
+export function createAdoptedProviderChannelFixture({seedLineage:shouldSeedLineage=true}={}){
   const tmpPath=path.join(repoRoot,".tmp");fs.mkdirSync(tmpPath,{recursive:true});
   const canonicalRepo=fs.realpathSync.native(repoRoot),tmpRoot=fs.realpathSync.native(tmpPath);
   requireCondition(path.dirname(tmpRoot)===canonicalRepo,"W383 .tmp is not a direct child of its canonical repository root");
@@ -141,9 +141,20 @@ export function createAdoptedProviderChannelFixture(){
   try{
     const engineRoot=path.join(canonicalContainer,"engine"),channelRoot=path.join(canonicalContainer,"channels","fixture");
     fs.mkdirSync(path.dirname(channelRoot),{recursive:true});
-    const sourceHead=cloneAtCapturedSource({canonicalRepo,destination:engineRoot,processTemp});
+    let sourceHead=cloneAtCapturedSource({canonicalRepo,destination:engineRoot,processTemp});
     const channelSourceHead=cloneAtCapturedSource({canonicalRepo,destination:channelRoot,processTemp});
     requireCondition(channelSourceHead===sourceHead,"engine and channel fixture clones do not share captured source HEAD");
+    // Clones check out committed HEAD; a candidate tree (lane verify, preship) carries uncommitted qualification inputs.
+    // Overlay the working-tree bytes as one engine commit and move the channel to that same commit, so both clones share
+    // history and the fixture always qualifies the source under test.
+    const changed=qualificationInputs.filter(relative=>!fs.readFileSync(path.join(engineRoot,relative)).equals(fs.readFileSync(path.join(repoRoot,relative))));
+    if(changed.length){
+      for(const relative of changed)fs.copyFileSync(path.join(repoRoot,relative),path.join(engineRoot,relative));
+      sourceHead=commit(engineRoot,"overlay working-tree qualification inputs",processTemp);
+      git(channelRoot,["fetch","--no-tags","--",engineRoot,"refs/heads/w358-fixture"],{tempRoot:processTemp});
+      git(channelRoot,["reset","--hard",sourceHead],{tempRoot:processTemp});
+      requireCondition(git(channelRoot,["rev-parse","HEAD"],{tempRoot:processTemp})===sourceHead,"channel fixture clone did not follow the overlay commit");
+    }
     const target={slug:"fixture",episodeId:"EP001"};
     const engineFiles=new Map(qualificationInputs.map(relative=>[relative,fs.readFileSync(path.join(engineRoot,relative))]));
     const channelFiles=new Map(qualificationInputs.map(relative=>[relative,fs.readFileSync(path.join(channelRoot,relative))]));
@@ -157,14 +168,16 @@ export function createAdoptedProviderChannelFixture(){
     write(channelRoot,"build/production_mode.json",JSON.stringify({episode:target.episodeId},null,2)+"\n");
     commit(channelRoot,"install synthetic channel identity",processTemp);
     const taggedCommit=git(channelRoot,["rev-parse",`${releaseInfo.tagName}^{commit}`],{tempRoot:processTemp});
-    const seeded=seedLineage(channelRoot,releaseInfo.release,taggedCommit,target,processTemp);
+    const seeded=shouldSeedLineage?seedLineage(channelRoot,releaseInfo.release,taggedCommit,target,processTemp):null;
     const resolved=resolveQualificationTarget({engineRoot,targetRoot:channelRoot,targetSlug:target.slug,targetEpisode:target.episodeId});
-    const predecessor=readQualificationPredecessor({root:channelRoot,target});
-    const adopted=readAdoptedProviderQualification({root:channelRoot,episodeId:target.episodeId,now:built.testClock});
     requireCondition(resolved.root===fs.realpathSync.native(channelRoot)&&resolved.target.slug===target.slug&&resolved.target.episodeId===target.episodeId,"fixture target resolution disagrees with the registered channel");
-    requireCondition(predecessor.generation===adopted.binding.generation&&predecessor.digest===adopted.binding.projectionDigest&&predecessor.adoptionDigest===adopted.acceptedIdentityDigest,"fixture predecessor differs from adopted lineage");
-    requireCondition(adopted.acceptedIdentityDigest===seeded.acceptedDigest,"fixture accepted identity digest differs from anchored lineage");
+    if(shouldSeedLineage){
+      const predecessor=readQualificationPredecessor({root:channelRoot,target});
+      const adopted=readAdoptedProviderQualification({root:channelRoot,episodeId:target.episodeId,now:built.testClock});
+      requireCondition(predecessor.generation===adopted.binding.generation&&predecessor.digest===adopted.binding.projectionDigest&&predecessor.adoptionDigest===adopted.acceptedIdentityDigest,"fixture predecessor differs from adopted lineage");
+      requireCondition(adopted.acceptedIdentityDigest===seeded.acceptedDigest,"fixture accepted identity digest differs from anchored lineage");
+    }
     const clockFile=path.join(canonicalContainer,"clock.mjs");write(canonicalContainer,"clock.mjs",`Date.now = () => ${built.testClock};\n`);
-    return {containerRoot:canonicalContainer,engineRoot,channelRoot,target,testClock:built.testClock,snapshot:built.snapshot,release:releaseInfo.release,acceptedIdentityDigest:seeded.acceptedDigest,clockFile,processTemp,cleanup};
+    return {containerRoot:canonicalContainer,engineRoot,channelRoot,target,testClock:built.testClock,snapshot:built.snapshot,release:releaseInfo.release,acceptedIdentityDigest:seeded?.acceptedDigest??null,clockFile,processTemp,cleanup};
   }catch(error){try{cleanup();}catch(cleanupError){error.cleanupError=cleanupError.message;}throw error;}
 }

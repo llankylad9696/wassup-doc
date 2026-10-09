@@ -23,12 +23,13 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 channel=""
+ledger_rel=""
 step="startup"
 say() { echo "[bootstrap $(date +%H:%M:%S)] $*"; }
 run() { if [ "$dry_run" = 1 ]; then echo "DRY-RUN would run: $*"; return 0; fi; "$@" || { rc=$?; echo "BOOTSTRAP_FAILED step=$step exit=$rc" >&2; exit "$rc"; }; }
 helper_out() { node "$helper" "$@" || { rc=$?; echo "BOOTSTRAP_FAILED step=$step exit=$rc" >&2; exit "$rc"; }; }
 commit_ledger() {
-  local ledger="research/channel/provider-qualification/$episode/lineage.jsonl"
+  local ledger="$ledger_rel"; if [ -z "$ledger" ] || [ "$ledger" = "none" ]; then ledger="research/channel/provider-qualification/$episode/lineage.jsonl"; fi
   [ -f "$channel/$ledger" ] || { echo "BOOTSTRAP_REFUSED migration-root ledger $ledger is missing in $channel" >&2; exit 3; }
   if [ -n "$(git -C "$channel" status --porcelain -- "$ledger")" ]; then
     run git -C "$channel" add -f -- "$ledger"
@@ -41,6 +42,7 @@ step="status"
 status_out="$(helper_out status --engine-root "$root" --channel "$slug" --episode "$episode")"
 channel="$(printf '%s\n' "$status_out" | sed -n 's/^CHANNEL_ROOT //p')"
 state="$(printf '%s\n' "$status_out" | sed -n 's/^STATE //p')"
+ledger_rel="$(printf '%s\n' "$status_out" | sed -n 's/^LINEAGE_LEDGER //p')"
 case "$state" in
   absent) phase="genesis" ;;
   migration-root\ *) phase="successor" ;;
@@ -95,7 +97,7 @@ if [ "$phase" = "successor" ]; then
   echo "$rec"
   n="$(printf '%s\n' "$rec" | awk '{print $2}')"
   if [ "${n:-0}" -eq 0 ]; then
-    message="no W287 live PASS receipt is younger than 10800 s; re-run with --refresh-receipts (or run node build/tools/provider_probe.mjs --live) first"
+    message="no W287 live PASS receipt is reusable (identity-bound up to 7 days less 1 h, legacy 10800 s); re-run with --refresh-receipts (or run node build/tools/provider_probe.mjs --live) first"
     if [ "$dry_run" = 1 ]; then echo "DRY-RUN would stop: $message"; exit 11; fi
     echo "BOOTSTRAP_STOPPED $message" >&2; exit 11
   fi

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
-import {canonicalQualificationBytes,exactDigest,qualificationDomainDigest,resolveQualificationTarget} from "./provider_qualification_release.mjs";
+import {canonicalQualificationBytes,exactDigest,qualificationDomainDigest,resolveQualificationLineageLocation,resolveQualificationTarget} from "./provider_qualification_release.mjs";
 
 const DOMAIN="wassup-doc:provider-qualification-migration-root:v1";
 const ANCHOR_PREFIX=Buffer.from("wassup-doc:provider-qualification-anchor:v1\n");
@@ -45,6 +45,8 @@ export function planQualificationMigrationRoot({engineRoot,targetRoot,targetSlug
   const engine=fs.realpathSync.native(path.resolve(engineRoot)),targetPath=fs.realpathSync.native(path.resolve(targetRoot));
   if(!hash(engineTreeHash)||!hash(projectionDigest))throw fail("MIGRATION_INPUT_INVALID","engine tree and projection digests must be SHA-256 values");
   const resolved=resolveQualificationTarget({engineRoot:engine,targetRoot:targetPath,targetSlug,targetEpisode});
+  const existing=resolveQualificationLineageLocation({root:targetPath,target:resolved.target});
+  if(existing.episodeId!==null&&existing.episodeId!==resolved.target.episodeId)throw fail("MIGRATION_ROOT_CONFLICT",`channel ${resolved.target.slug} already has a qualification lineage rooted at ${existing.episodeId}; later episodes inherit it without a new migration root`);
   if(requestedRegistryIdentityDigest!==undefined&&requestedRegistryIdentityDigest!==resolved.registryIdentityDigest)throw fail("MIGRATION_TARGET_INVALID","target registry identity digest changed");
   const {sourceCommit}=verifyNamedRelease(engine,releaseTag,engineTreeHash,projectionDigest),target=resolved.target;
   const refName=`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`,ledgerPath=`research/channel/provider-qualification/${target.episodeId}/lineage.jsonl`;

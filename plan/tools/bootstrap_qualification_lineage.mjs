@@ -3,7 +3,7 @@ import path from "node:path";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {execFileSync} from "node:child_process";
 import {readRegistry, channelBySlug} from "../../build/tools/lib/channel_projects.mjs";
-import {exactDigest, readQualificationLineage, resolveQualificationTarget} from "../../build/tools/lib/provider_qualification_release.mjs";
+import {currentProviderCredentialFingerprints, exactDigest, readQualificationLineage, receiptReuseWindow, resolveQualificationLineageLocation, resolveQualificationTarget, VALIDATE_ONCE_CEILING_MS} from "../../build/tools/lib/provider_qualification_release.mjs";
 import {planQualificationMigrationRoot, commitQualificationMigrationRoot, verifyQualificationMigrationRoot, validateMigrationRootAuthorization} from "../../build/tools/lib/provider_qualification_migration_root.mjs";
 import {validateGenesisProjection} from "../../build/tools/export_provider_qualification.mjs";
 import {recordMigrationRootAuthorization} from "./record_qualification_migration_authorization.mjs";
@@ -11,6 +11,7 @@ import {recordMigrationRootAuthorization} from "./record_qualification_migration
 export const PROJECTION_RELATIVE = "build/audit/provider_qualification_release.json";
 export const DUAL_TAG = /^engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/;
 export const FRESH_RECEIPT_MAX_AGE_MS = 10800000;
+export const FRESH_RECEIPT_IDENTITY_MAX_AGE_MS = VALIDATE_ONCE_CEILING_MS - 3600000;
 export const EXIT = Object.freeze({refused: 3, awaitingApproval: 10, staleReceipts: 11});
 const refuse = (code, message) => Object.assign(new Error(message), {code});
 const git = (root, args, {buffer = false} = {}) => {
@@ -109,13 +110,17 @@ export function readAuthorizationTag(recordPath) {
   try { const record = JSON.parse(fs.readFileSync(recordPath, "utf8")); return typeof record.releaseTag === "string" ? record.releaseTag : null; } catch { return null; }
 }
 
-export function freshReceipts({receiptsDir, now = Date.now()} = {}) {
+export function freshReceipts({receiptsDir, now = Date.now(), currentFingerprints = null} = {}) {
   let files = [];
   try { files = fs.readdirSync(receiptsDir).filter(file => file.endsWith(".live.receipt.json")); } catch { return []; }
   return files.flatMap(file => {
     try {
-      const row = JSON.parse(fs.readFileSync(path.join(receiptsDir, file), "utf8")), age = now - Date.parse(row.recordedAt);
-      if (typeof row.providerId === "string" && row.providerId && row.providerId !== "fixture-local" && row.probeType === "live" && row.verdict === "PASS" && Number.isFinite(age) && age >= 0 && age < FRESH_RECEIPT_MAX_AGE_MS) return [row.providerId];
+      const receiptBytes = fs.readFileSync(path.join(receiptsDir, file)), row = JSON.parse(receiptBytes.toString("utf8")), age = now - Date.parse(row.recordedAt);
+      if (typeof row.providerId === "string" && row.providerId && row.providerId !== "fixture-local" && row.probeType === "live" && row.verdict === "PASS") {
+        const window = receiptReuseWindow({receiptsDir, providerId: row.providerId, receiptBytes, receipt: row, currentCredentialFingerprint: currentFingerprints?.get(row.providerId) ?? null});
+        const limit = window.reason === "identity-current" ? FRESH_RECEIPT_IDENTITY_MAX_AGE_MS : window.reason === "credential-changed" ? 0 : FRESH_RECEIPT_MAX_AGE_MS;
+        if (Number.isFinite(age) && age >= 0 && age < limit) return [row.providerId];
+      }
     } catch {}
     return [];
   }).sort();
@@ -148,13 +153,13 @@ export function parseArgs(argv) {
 export function main(argv = process.argv.slice(2), {stdout = process.stdout} = {}) {
   const {command, options} = parseArgs(argv), engineRoot = path.resolve(options["--engine-root"]);
   if (command === "receipts") {
-    const ids = freshReceipts({receiptsDir: path.join(engineRoot, "plan/orders/W287/receipts")});
+    const ids = freshReceipts({receiptsDir: path.join(engineRoot, "plan/orders/W287/receipts"), currentFingerprints: currentProviderCredentialFingerprints({root: engineRoot})});
     stdout.write(`FRESH_RECEIPTS ${ids.length} ${ids.join(",") || "-"}\n`); return ids;
   }
   const slug = options["--channel"], episode = options["--episode"], resolved = resolveChannel({engineRoot, slug, episode});
   const {channelRoot, target} = resolved, recordPath = authorizationPath(channelRoot, episode), tag = options["--release-tag"];
   if (command === "status") {
-    stdout.write(`CHANNEL_ROOT ${channelRoot}\n${formatState(lineageState({root: channelRoot, target}))}\n`); return;
+    stdout.write(`CHANNEL_ROOT ${channelRoot}\n${formatState(lineageState({root: channelRoot, target}))}\nLINEAGE_LEDGER ${resolveQualificationLineageLocation({root: channelRoot, target}).ledgerPath || "none"}\n`); return;
   }
   if (command === "genesis-tag") {
     const chosen = selectGenesisTag({tags: listGenesisTags({engineRoot, target}), authorizationTag: readAuthorizationTag(recordPath)});

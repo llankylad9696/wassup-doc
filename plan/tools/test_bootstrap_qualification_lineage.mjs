@@ -92,8 +92,8 @@ test("ship release genesis mode stops before sync and commits the ledger after a
   assert.ok(ship.includes("genesis_export[@]"));
   assert.ok(ship.indexOf('[ "$(th "$root" "$relcommit")" = "$hash" ]') < ship.indexOf('echo "GENESIS_RELEASE_TAG=$tag"'));
   assert.ok(ship.indexOf('echo "GENESIS_RELEASE_TAG=$tag"') < ship.indexOf('say "stopping autopilot for $slug"'));
-  assert.ok(ship.indexOf('git -C "$channel" add -f build/gate_manifest.json build/gate_evidence') < ship.indexOf('lineage_ledger="research/channel/provider-qualification/$episode/lineage.jsonl"'));
-  assert.ok(ship.indexOf('lineage_ledger="research/channel/provider-qualification/$episode/lineage.jsonl"') < ship.indexOf('git -C "$channel" diff --cached --quiet || git -C "$channel" commit'));
+  assert.ok(ship.indexOf('git -C "$channel" add -f build/gate_manifest.json build/gate_evidence') < ship.indexOf('lineage_ledger="$(cd "$root" && node --input-type=module -e'));
+  assert.ok(ship.indexOf('lineage_ledger="$(cd "$root" && node --input-type=module -e') < ship.indexOf('git -C "$channel" diff --cached --quiet || git -C "$channel" commit'));
   assert.ok(ship.indexOf("\n}\nchannel=") > ship.indexOf("refresh_packet_identity() {"));
   for (const file of ["plan/tools/ship_release.sh", "plan/tools/bootstrap_qualification_lineage.sh"]) {
     const result = spawnSync("bash", ["-n", file], {encoding: "utf8", windowsHide: true, shell: false});
@@ -116,4 +116,3 @@ test("authorization status validates canonical exact records", () => {
     assert.throws(() => authorizationStatus({plan, recordPath}), error => error.code === "MIGRATION_AUTHORIZATION_INVALID");
   } finally { removeTempDirSafe(root); }
 });
-

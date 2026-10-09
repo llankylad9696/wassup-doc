@@ -90,6 +90,26 @@ export function resolvePProviderRequest({root = process.cwd(), requirement, vari
   });
 }
 
+export const ESSENTIAL_REQUIREDNESS=Object.freeze(["essential","required"]);
+export function isEssentialRequirement(requirement){return ESSENTIAL_REQUIREDNESS.includes(requirement?.requiredness);}
+export function classifyDeferredDiscovery({requirements=[],queryLedger=[],candidateLedger=[]}={}){
+  if(!Array.isArray(requirements)||!Array.isArray(queryLedger)||!Array.isArray(candidateLedger))throw new TypeError("requirements, queryLedger and candidateLedger must be arrays");
+  const byId=new Map(requirements.map(r=>[r.requirementId??r.opportunityId??r.id,r]));
+  const alternatives=new Map();
+  for(const row of candidateLedger)if(row?.status==="completed"&&Array.isArray(row.candidateIds)&&row.candidateIds.length){if(!alternatives.has(row.requirementId))alternatives.set(row.requirementId,new Set());alternatives.get(row.requirementId).add(row.providerId);}
+  const running=[],degradable=[],blocking=[];
+  for(const row of queryLedger){const requirement=byId.get(row.requirementId),essential=isEssentialRequirement(requirement),cause=row.errors?.at(-1)||{},entry={row,requirementId:row.requirementId,providerId:row.providerId,code:cause.code||"TRANSPORT_FAILURE",nextEligibleAt:cause.nextEligibleAt||null,essential};
+    if(row.status==="running")running.push({...entry,reason:"running"});
+    else if(row.status==="deferred"){
+      if(!requirement)blocking.push({...entry,reason:"unknown-requirement"});
+      else if(!essential)degradable.push({...entry,reason:"non-essential-requirement"});
+      else if([...(alternatives.get(row.requirementId)||[])].some(providerId=>providerId!==row.providerId))degradable.push({...entry,reason:"capable-alternative-completed"});
+      else blocking.push({...entry,reason:"essential-without-alternative"});
+    }
+  }
+  return {running,degradable,blocking};
+}
+
 /** Explicitly route only providers compatible with this requirement and current qualification set. */
 export function selectPProviderRoutes({root = process.cwd(), requirement, qualifiedProviderIds = []} = {}) {
   if (!requirement || typeof requirement !== "object" || !Array.isArray(qualifiedProviderIds)) throw new TypeError("requirement and qualifiedProviderIds are required");
@@ -104,6 +124,6 @@ export function selectPProviderRoutes({root = process.cwd(), requirement, qualif
   }).sort((a, b) => a.providerId.localeCompare(b.providerId));
   const selected = routes.filter(row => row.selected);
   const skipped = routes.filter(row => !row.selected);
-  const essential = ["essential", "required"].includes(requirement.requiredness);
+  const essential = isEssentialRequirement(requirement);
   return {selected, skipped, coverageBlocker: essential && selected.length === 0 ? {status: "blocked", requirementId: requirement.requirementId ?? requirement.opportunityId ?? requirement.id, reason: "no-compatible-qualified-provider"} : null};
 }

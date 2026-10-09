@@ -174,8 +174,12 @@ verify_release_tag() {
 # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
 say "preship check"
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-if PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
+if preship_reuse="$(node "$root/plan/tools/ship_validation_record.mjs" check --kind preship --engine-root "$root" --release-root "$rel" 2>/dev/null)"; then
+  record_release_step preship "$step_started_ms" "$step_started_at" not-required
+  say "preship reused (validate-once identity unchanged): $preship_reuse"
+elif PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
   record_release_step preship "$step_started_ms" "$step_started_at" completed
+  node "$root/plan/tools/ship_validation_record.mjs" record --kind preship --engine-root "$root" --release-root "$rel" || say "note: preship pass record failed (non-blocking)"
 else
   record_release_step preship "$step_started_ms" "$step_started_at" failed
   tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
@@ -194,7 +198,7 @@ else
   if [ "$genesis" = 0 ]; then
   probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" --candidate-engine-tree-hash "$hash" 2>&1 || echo "probe-error: candidate-engine supervisor probe failed")"; say "$(echo "$probe" | tr '\n' ' ' | cut -c1-300)"
   if echo "$probe" | grep -Fq "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
-  if echo "$probe" | grep -Fq "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
+  if echo "$probe" | grep -Fq "would stay idle"; then say "probe: a live job would stay idle under this engine (not claimable and no typed eligibility)"; exit 8; fi
   fi
   say "engine:release at ${head:0:7}"
   # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
@@ -266,7 +270,7 @@ else
 fi
 # The manifest references its validation evidence by hash; an uncommitted evidence file failed the next preflight.
 git -C "$channel" add -f build/gate_manifest.json build/gate_evidence
-lineage_ledger="research/channel/provider-qualification/$episode/lineage.jsonl"
+lineage_ledger="$(cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import {resolveQualificationLineageLocation} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],project=JSON.parse(fs.readFileSync(`${root}/build/channel_project.json`,"utf8")); console.log(resolveQualificationLineageLocation({root,target:{slug:project.slug,episodeId:null}}).ledgerPath||"")' "$channel")"
 if [ -f "$channel/$lineage_ledger" ]; then git -C "$channel" add -f -- "$lineage_ledger"; fi
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"

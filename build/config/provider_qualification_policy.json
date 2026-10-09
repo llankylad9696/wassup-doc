@@ -1,6 +1,8 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "maximumAgeSeconds": 14400,
+  "identityBoundMaximumAgeSeconds": 604800,
+  "identityBinding": "release-engine-tree+registry+contracts+docs+policy+provider-credential-fingerprint-v1",
   "observationOrigin": "original-w287-recordedAt",
   "validationProfile": "unchanged-w287-full-validator",
   "fixtureQualification": "excluded",
