@@ -2253,3 +2253,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      command printed there (statement file = user's exact message) and re-run
      `plan/tools/bootstrap_qualification_lineage.sh titanic-works EP001` (successor release, sync, adopt).
      RUNNING lanes: W454B3B (codex), W454B3C (agent-space), W454B3D2 (codex); each waits for any bootstrap before merging.
+196. UPDATE (2026-10-09 20:55, Claude director): USER APPROVED the migration root (verbatim statement file
+     plan/orders/W449/approval_EP001_migration_root.txt; authorization recorded in the channel). Run 22 committed the
+     migration-root ledger, then stopped rc=11 (no reusable live receipts). RUNNING: run 23 with --refresh-receipts
+     (plan/orders/W449/bootstrap_run23.out): live probes -> successor release -> sync -> adopt -> verify generation 1.
+     After success: start the EP001 real run (option b: fix + resume from checkpoint); W455 timing ledger is live.
