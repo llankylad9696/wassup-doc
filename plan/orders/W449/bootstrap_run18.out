@@ -1,0 +1,18 @@
+[ship 19:14:08] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 19:14:14] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 19:14:16] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 19:14:19] preship check
+VALIDATION_RECORDED preship identity=247bf71faf9ad42bfb0f73f2ec8190d47c36833a68261fb48862da05a44295d3
+[ship 19:32:52] preship completed
+[ship 19:32:52] engine:release at 5926f02
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/[eval1]:1
+import fs from "node:fs"; import {spawnSync} from "node:child_process"; const {pathToFileURL}=await import("node:url"); const {exactDigest}=await import(pathToFileURL(process.argv[1])); const root=process.argv[2], commit=process.argv[3], projectionPath=process.argv[4], evidencePath=process.argv[5], evidence=JSON.parse(fs.readFileSync(evidencePath,"utf8")), projectionBytes=Buffer.from(evidence.qualificationProjection,"base64"), evidenceBytes=fs.readFileSync(evidencePath), actual=fs.readFileSync(projectionPath); if(!actual.equals(projectionBytes)||exactDigest(actual)!==evidence.qualificationBinding?.projectionDigest) throw new Error("working projection differs from protected evidence bytes"); for(const [file,expected] of [[projectionPath,projectionBytes],[evidencePath,evidenceBytes]]) {const staged=spawnSync("git",["show",`:${file}`],{cwd:root,encoding:null}); if(staged.status!==0||!Buffer.from(staged.stdout).equals(expected)) throw new Error(`staged bytes differ from source: ${file}`); if(commit){const committed=spawnSync("git",["show",`${commit}:${file}`],{cwd:root,encoding:null}); if(committed.status!==0||!Buffer.from(committed.stdout).equals(expected)) throw new Error(`committed bytes differ from source: ${file}`);}}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ^
+
+Error: staged bytes differ from source: C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/ENG-rel/build/releases/f7c96f4da6c05d7f009498eae2a5dd3d909073338d74057dbdbbe166d366affc.584317d56469e0e3f6310addb6421a6c4f22daabe4f212a0bcc8ccdfbe58cacc.json
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/[eval1]:1:946
+
+Node.js v24.16.0
+BOOTSTRAP_FAILED step=genesis-release exit=1
+BOOTSTRAP_EXIT=1

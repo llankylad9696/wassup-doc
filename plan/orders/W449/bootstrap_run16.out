@@ -1,0 +1,33 @@
+[ship 18:51:54] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 18:52:02] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 18:52:03] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 18:52:05] preship check
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=703
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1563
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1501
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1002
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1643
+PASS plan/tools/test_stale_state.mjs outputBytes=119
+AFFECTED_TESTS_SUMMARY passed=82 failed=0
+AFFECTED_TESTS_CACHE_SCOPES traced=0 input-closure=0 candidate=0 reused=0 portableShare=0%
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/verify_project_hardening.mjs:85
+if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
+                                   ^
+
+Error: hardening suite requires a clean repository before execution:
+AM build/audit/provider_qualification_release.json
+A  build/releases/9c3173c0f933e743908fa720ae70eea068a3c0a63e2dfe6826d35cff21208da5.a471c5d205e1e13c126e20a34a5d95a0c46a9025c7651a3c2445b754acec4380.json
+    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/verify_project_hardening.mjs:85:36
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:633:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.16.0
+[ship 19:01:21] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7

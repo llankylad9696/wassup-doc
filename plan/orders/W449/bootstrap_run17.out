@@ -1,0 +1,33 @@
+[ship 19:02:05] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 19:02:10] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 19:02:12] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 19:02:14] preship check
+    '  exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"\n' +
+    '  wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"\n' +
+    `  powershell.exe -NoProfile -Command "\\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \\$cmd = 'cmd.exe /c \\"cd /d \\"$wch\\" && set PRODUCTION_AGENT=agent&& set \\"CODEX_CLI_PATH=$wexe\\"&& npm.cmd run autopilot -- --watch 1>>build\\\\runtime\\\\autopilot_watch.stdout.log 2>>build\\\\runtime\\\\autopilot_watch.stderr.log\\"'; \\$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\\$cmd; ProcessStartupInformation=\\$si}; 'autopilot pid=' + \\$r.ProcessId"\n` +
+    '  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-start\n' +
+    '}\n' +
+    'if [ "$only_restart" = 1 ]; then\n' +
+    `  node --input-type=module - "$root" "$channel" <<'NODE'\n` +
+    'import path from "node:path";\n' +
+    'import {pathToFileURL} from "node:url";\n' +
+    'const [engineRoot, channelRoot] = process.argv.slice(2);\n' +
+    'const from = relative => pathToFileURL(path.join(engineRoot, relative));\n' +
+    'const [{adoptedEngineRelease}, {computeEngineTreeHash}, {readControlPacket}] = await Promise.all([\n' +
+    '  import(from("build/tools/lib/automatic_repair.mjs")),\n' +
+    '  import(from("build/tools/lib/engine'... 16430 more characters,
+  expected: /reusing clean release worktree[\s\S]{0,180}else[\s\S]{0,180}git -C "\$rel" checkout -q -- \.[\s\S]{0,120}git -C "\$rel" checkout -q --detach "\$head"/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v24.16.0
+
+FAIL plan/tools/test_stale_state.mjs outputBytes=12008 exit=1
+AFFECTED_TESTS_SUMMARY passed=81 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=58 input-closure=0 candidate=23 reused=0 portableShare=72%
+test:affected: one or more affected tests failed
+[ship 19:13:00] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7
