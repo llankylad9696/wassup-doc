@@ -347,6 +347,9 @@ test("stream consumers produce review proofs, stop passing tiers, and widen fail
     const started = Date.now();
     const result = await harvestPoolFirst({
       ...harvestArgs(plan, seal => queue.enqueue({seal, reviewDirectory: poolStreamReviewDirectory(root, plan.episode, seal.inputIdentitySha256, seal.sliceKey)})),
+      // Real S13-S15 consumers run here; a 5 s run deadline failed under full-suite load (5.9 s, 2026-10-09). Deadline
+      // behaviour itself is proven by the dedicated deadline tests below.
+      timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 60_000, maxDeferAttempts: 2, perProviderMs: {}},
       queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
     });
     await queue.drain();

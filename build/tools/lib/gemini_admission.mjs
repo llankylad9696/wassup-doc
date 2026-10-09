@@ -108,6 +108,14 @@ function withLock(directory, timeoutMs, action) {
       catch (error) { try { fs.rmSync(lockPath, {recursive: true, force: true}); } catch {} throw error; }
       break;
     } catch (error) {
+      // Windows reports EPERM/EACCES while another process is deleting the same lock directory (pending delete); that
+      // is contention, retried until the bounded timeout below, not a storage outage (2026-10-09 preship failure).
+      const transientWindowsContention = process.platform === "win32" && ["EPERM", "EACCES"].includes(error.code);
+      if (transientWindowsContention) {
+        if (Date.now() - start >= timeoutMs) throw new StorageOutageError("Gemini admission lock timed out", {causeCode: error.code});
+        syncSleep(10);
+        continue;
+      }
       if (error.code !== "EEXIST") throw new StorageOutageError("Gemini admission lock acquisition failed", {causeCode: error.code || null});
       try {
         const owner = JSON.parse(fs.readFileSync(path.join(lockPath, "owner.json"), "utf8"));
