@@ -2311,3 +2311,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      as security-weakening. Asked the user to approve. Then: qualify --live --max-requests 4 ->
      .tmp/gemini_live_20261010/qualification.json -> install as build/qualification/gemini_actual_media_v1.json
      (requalify after W456D, which edits llm_client.mjs) -> one release with W456A-E + W457B.
+203. UPDATE (2026-10-10 01:10, Claude director): User approved everything and is away ("all you need is approved").
+     MERGED: W457B (de5145d), W457A (ac0b9d6), W456A (c54046e; director fix to test_autopilot_drain guard).
+     P12 Gemini live route fixed by live bisection against the API + ai.google.dev docs (8cac33e, 353c084): schema
+     wire subset (no const/minLength/maxLength/maxItems), admission idempotent reserve dropped reservationId,
+     thoughtSignature allowed on text parts, bookkeeping no longer masks provider errors.
+     RUNNING: (1) qualification resume loop (log .tmp/gemini_live_loop.log, out .tmp/gemini_live_20261010f; Google
+     503 high demand) -> on QUALIFIED install .tmp/gemini_live_20261010f/qualification.json as
+     build/qualification/gemini_actual_media_v1.json (+ evidence) and commit; requalify after W456D (llm_client).
+     (2) lane_build W456B, W456C, W456D, W456E (codex/luna) -> each .MERGED/.BLOCKED in plan/orders/<id>.
+     NEXT: all merged + qualification installed -> one release via bootstrap/ship (run 28) -> EP001 starts.
