@@ -28,8 +28,12 @@ import {buildPipelinePolicy} from "./p_pipeline_policy.mjs";
 import {validatePMediaObservationCoverage} from "./p_media_observation_packets.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {buildTreatmentFitCatalog,essentialRuleFitErrors} from "./treatment_ranking.mjs";
+import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256,compareReuseComponents} from "./reuse_ledger.mjs";
+import {stableReuseProjection} from "./reuse_identity.mjs";
+import {fileURLToPath} from "node:url";
 
 const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
+const P_RUNTIME_MODULE_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
 const P_ADAPTER_TOOLS = Object.freeze({
   "p12-guarded-concat": Object.freeze({stageId:"P12",tool:"guarded-concat",scope:"CONCAT"}),
   "p12-final-media-audit": Object.freeze({stageId:"P12",tool:"final-media-audit",scope:"FINAL_MEDIA_AUDIT"}),
@@ -230,6 +234,62 @@ export function pStageReceiptContentIdentity(receipt) {
   return sha256Hex(canonicalizeForHash({stageId: receipt.stageId, outputs}));
 }
 
+const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/tools/p01_script_evidence.mjs"],P02:["build/tools/p02_narration_alignment.mjs"],P03:["build/tools/p03_requirements.mjs"],P04:["build/tools/p04_discovery.mjs"],P05:["build/tools/p05_checks.mjs"],P06:["build/tools/p06_inventory_gate.mjs"],P07:["build/tools/p07_allocate.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_overlay_resolution.mjs"],P08:["build/tools/p08_gap_resolution.mjs"],P09:["build/tools/p09_audio_plan.mjs"],P10:["build/tools/p10_lock_compile.mjs"],P11:["build/tools/p11_render_chapters.mjs"],P12:["build/tools/p12_delivery.mjs"],P13:["build/tools/p13_finalize.mjs"]};
+const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");
+function pReuseCodeDigests(root,stageId) {
+  const entries={};
+  for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs","build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
+  return entries;
+}
+function pReuseComponents({root,receipt,previousReceipt=null}={}) {
+  const stageId=receipt?.stageId,outputs=receipt?.outputs;
+  if(!STAGES.has(stageId)||!Array.isArray(outputs)||!outputs.length)throw new Error("stage receipt identity is incomplete");
+  const runConfig=outputs.find(row=>row.role==="run-config"),policy=outputs.find(row=>row.role==="policy"),capability=outputs.find(row=>row.role==="capability-snapshot"),boundary=outputs.find(row=>row.role==="retained-boundary"),inputSet=outputs.find(row=>row.role==="input-set");
+  const codeReadSet=pReuseCodeDigests(root,stageId);
+  const inputHashes=receipt.inputHashes;
+  if(!inputHashes||typeof inputHashes!=="object"||Array.isArray(inputHashes))throw new Error("recorded stage input read set is incomplete");
+  const normalizedOutputs=Object.fromEntries(outputs.map(row=>{if(typeof row?.role!=="string"||!/^sha256:[0-9a-f]{64}$/.test(row.sha256||""))throw new Error("stage output content identity is untraceable");const payload=json(contained(root,row.path));return [row.role,`sha256:${crypto.createHash("sha256").update(canonicalizeForHash(stableReuseProjection(payload))).digest("hex")}`];}).sort(([a],[b])=>a.localeCompare(b)));
+  let upstreamContent=null;
+  if(stageId!=="P00"){
+    const dependency=receipt.dependencies?.[0];
+    if(!dependency?.contentIdentity||!/^sha256:[0-9a-f]{64}$/.test(dependency.contentIdentity))throw new Error("upstream artifact content identity is incomplete");
+    upstreamContent=previousReceipt?pSemanticReceiptContentIdentity(root,previousReceipt):dependency.contentIdentity;
+  }
+  const runConfigPayload=runConfig?json(contained(root,runConfig.path)):null;
+  const routePolicy={policyHash:runConfigPayload?.policyHash||null,providerContractHashes:runConfigPayload?.providerContractHashes||{},routeInputs:Object.fromEntries(Object.entries(inputHashes).filter(([name])=>/routing|provider|qualification|policy/i.test(name)).sort(([a],[b])=>a.localeCompare(b)))};
+  if(stageId==="P00"&&(!runConfig||!policy||!capability||!boundary||!inputSet))throw new Error("P00 retained/profile/capability/policy/job-input trace is incomplete");
+  return {
+    stageCodeReadSet:codeReadSet,
+    configReadSet:Object.fromEntries(Object.entries(inputHashes).filter(([name])=>/^build\/config\/|^production\/.*POLICY|EXECUTION_MAP|gate_manifest/i.test(name)).sort(([a],[b])=>a.localeCompare(b))),
+    upstreamArtifactContent:upstreamContent,
+    currentInputContent:inputHashes,
+    routePolicy,
+    outputContent:normalizedOutputs,
+    ...(stageId==="P00"?{p00Binding:{runConfig:normalizedOutputs["run-config"],policy:normalizedOutputs.policy,capability:normalizedOutputs["capability-snapshot"],retainedBoundary:normalizedOutputs["retained-boundary"],jobInputSet:normalizedOutputs["input-set"]}}:{}),
+  };
+}
+function pSemanticReceiptContentIdentity(root,receipt){const outputs=receipt.outputs.map(row=>({role:row.role,sha256:`sha256:${crypto.createHash("sha256").update(canonicalizeForHash(stableReuseProjection(json(contained(root,row.path))))).digest("hex")}`})).sort((a,b)=>a.role.localeCompare(b.role));return sha256Hex(canonicalizeForHash({stageId:receipt.stageId,outputs}));}
+export function pStageReuseIdentity({root=process.cwd(),receipt,previousReceipt=null}={}) {
+  try{const components=pReuseComponents({root,receipt,previousReceipt}),componentDigests=reuseComponentDigests(components);return {complete:true,components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests),errors:[]};}
+  catch(error){return {complete:false,components:{},componentDigests:{},identitySha256:reuseIdentitySha256({incomplete:crypto.createHash("sha256").update(String(receipt?.stageId||"unknown")).digest("hex")}),errors:[String(error.message||error)]};}
+}
+export function recordPStageReuseBoundary({root=process.cwd(),receipt,previousReceipt=null,outcome=null}={}) {
+  const identity=pStageReuseIdentity({root,receipt,previousReceipt}),ledgerPath=pReuseLedgerPath(root,receipt.episodeId),step="p-stage-receipt",unitId=receipt.stageId;
+  const rows=readReuseLedger({ledgerPath}),prior=[...rows].reverse().find(row=>row.step===step&&row.unitId===unitId);
+  let resolved=outcome||(!identity.complete?"refused":!prior?"ran":prior.identitySha256===identity.identitySha256?"hit":"miss");
+  const changed=prior?compareReuseComponents(prior.componentDigests,identity.componentDigests):[];
+  if(prior&&identity.complete&&((prior.identitySha256===identity.identitySha256)!==(changed.length===0))){const error=new Error(`REUSE_REGRESSION: ${receipt.stageId} stable identity and component digests disagree`);error.code="REUSE_REGRESSION";throw error;}
+  const missReason=resolved==="miss"?(changed[0]||"identity-changed"):null;
+  appendReuseLedgerRow({ledgerPath,row:{step,unitId,identitySha256:identity.identitySha256,outcome:resolved,missReason,componentDigests:identity.componentDigests}});
+  const summary=summarizeReuseLedger(readReuseLedger({ledgerPath})).steps[step];
+  console.log(`P_REUSE ${receipt.stageId} hit=${summary.hit} miss=${summary.miss} fresh=${summary.ran+summary.miss} refused=${summary.refused}`);
+  return {...identity,outcome:resolved,missReason};
+}
+export function readPStageReuseBoundary({root=process.cwd(),episode,stageId}={}) {
+  const rows=readReuseLedger({ledgerPath:pReuseLedgerPath(root,episode)});
+  return [...rows].reverse().find(row=>row.step==="p-stage-receipt"&&row.unitId===stageId)||null;
+}
+
 // Caller independently validates receipt bytes, outputs, owner and gates.
 export function pStageDependencyErrors({receipt, previousReceipt, previousReceiptHash,
   requireReceiptHash = false} = {}) {
@@ -293,6 +353,8 @@ export async function commitPStage({context,outputs=[],workUnits=[]}={}) {
   const errs=validateSchema(receipt,schema("PipelineStageReceiptV1")); if(errs.length) throw new Error(`stage receipt invalid: ${errs.join("; ")}`);
   const receiptFile=path.join(context.paths.run,"stages",context.stageId,"receipt.json"); atomic(receiptFile,`${JSON.stringify(receipt,null,2)}\n`); fs.mkdirSync(context.paths.receipts,{recursive:true}); atomic(path.join(context.paths.receipts,`${context.stageId}.json`),`${JSON.stringify(receipt,null,2)}\n`);
   if(context.stageId==="P00") {const config=normalized.find(row=>row.role==="run-config");if(!config)throw new Error("P00 must persist RunConfigV1");const pointer={schemaVersion:"PipelinePointerV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,runConfigPath:config.path,runConfigHash:config.sha256};const errors=validateSchema(pointer,schema("PipelinePointerV1"));if(errors.length)throw new Error(`pipeline pointer invalid: ${errors.join("; ")}`);atomic(path.join(context.paths.base,"current.json"),`${JSON.stringify(pointer,null,2)}\n`);}
+  let previousReceipt=null;if(context.stageId!=="P00"){const previousId=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;previousReceipt=json(path.join(context.paths.receipts,`${previousId}.json`));}
+  recordPStageReuseBoundary({root:context.root,receipt,previousReceipt});
   return receipt;
 }
 export async function validatePStageReceipt({root,episode,jobId,runId,stageId,receipt,phase="post"}={}) {

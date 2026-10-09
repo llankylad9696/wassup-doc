@@ -21,6 +21,17 @@ export function reuseValueHash(value) {
   return sha256(canonicalReuseJson(value));
 }
 
+/** Remove invocation-only fields before binding reusable stage content. */
+export function stableReuseProjection(value) {
+  const volatile=/^(?:runId|stageRunId|receiptBytes|receiptHash|createdAt|completedAt|updatedAt|timestamp|startedAt|finishedAt|absolutePath|tempPath)$/i;
+  const visit=input=>{
+    if(Array.isArray(input))return input.map(visit);
+    if(input&&typeof input==="object")return Object.fromEntries(Object.entries(input).filter(([key,item])=>!volatile.test(key)&&!(typeof item==="string"&&(path.isAbsolute(item)||path.win32.isAbsolute(item)))).map(([key,item])=>[key,visit(item)]));
+    return input;
+  };
+  return visit(value);
+}
+
 function safeFile(root, relative) {
   const base = path.resolve(root), target = path.resolve(base, String(relative || ""));
   if (!relative || target === base || !target.startsWith(`${base}${path.sep}`)) throw new Error(`reuse identity path escapes its root: ${relative || "<empty>"}`);
