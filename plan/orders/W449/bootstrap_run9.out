@@ -1,0 +1,33 @@
+[ship 14:29:19] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 14:29:31] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 14:29:34] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 14:29:38] preship check
+PASS build/tools/test_treatment_registry.mjs outputBytes=103
+PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=1935
+PASS engine-tests/test_engine_foundation.mjs outputBytes=36
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=101
+PASS engine/tests/pool_batch_identity.test.mjs outputBytes=405
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=706
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1580
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1521
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1016
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1633
+PASS plan/tools/test_stale_state.mjs outputBytes=119
+AFFECTED_TESTS_SUMMARY passed=78 failed=3
+test:affected: one or more affected tests failed
+[ship 14:44:07] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7
