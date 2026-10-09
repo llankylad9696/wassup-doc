@@ -104,6 +104,8 @@ function run(t, {mode="success", route="codex", acceptFail=false, guardFail=fals
     LANE_TEST_ACCEPT_FAIL:acceptFail ? "1" : "",
     LANE_TEST_GUARD_FAIL:guardFail ? "1" : "",
     LANE_TEST_CONFLICT:conflict ? "1" : "",
+    // The W999 fixture repo has no engine test runner; the affected-test merge gate is exercised by real lanes.
+    LANE_BUILD_SKIP_AFFECTED:"1",
   };
   const result = spawnSync(gitBash, ["plan/tools/lane_build.sh", "W999", route], {
     cwd:f.root, env, encoding:"utf8", timeout:120_000,
@@ -185,3 +187,14 @@ test("build flow invokes lane.sh directly, never lane_retry.sh, and contains no 
   assert.doesNotMatch(source, /lane_retry\.sh|for round in 0 1 2|FIX\$\(/);
   assert.match(source, /verify0\.txt/);
 });
+
+// 2026-10-09: lanes run the preship affected-test selector before merging, and wait on this repo's ship_release
+// activity marker (never a machine-wide process-name match, which also caught fixture repos).
+{
+  const laneBuild = fs.readFileSync(new URL("./lane_build.sh", import.meta.url), "utf8");
+  const ship = fs.readFileSync(new URL("./ship_release.sh", import.meta.url), "utf8");
+  assert.match(laneBuild, /node build\/tools\/affected_tests\.mjs --preship --base "\$sha~1" --head "\$sha"/);
+  assert.match(laneBuild, /\.tmp\/ship_release\.active/);
+  assert.doesNotMatch(laneBuild, /grep -E "\[s\]hip_release/);
+  assert.match(ship, /ship_lock="\$root\/\.tmp\/ship_release\.active"; echo "\$\$" > "\$ship_lock"/);
+}

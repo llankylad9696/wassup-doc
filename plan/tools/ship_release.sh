@@ -40,6 +40,10 @@ done
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
+# Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
+# matched fixture repos and unrelated ships, 2026-10-09).
+mkdir -p "$root/.tmp"; ship_lock="$root/.tmp/ship_release.active"; echo "$$" > "$ship_lock"
+trap 'rm -f "$SHIP_SNAPSHOT" "$ship_lock"' EXIT
 refresh_packet_identity() {
   local target_root="$1" expected_branch="$2" label="$3" branch_before head_before branch_after head_after
   branch_before="$(git -C "$target_root" symbolic-ref --short -q HEAD)" || { say "$label packet refresh refused detached HEAD"; return 1; }

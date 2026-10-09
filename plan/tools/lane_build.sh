@@ -104,9 +104,20 @@ if [ $fail -eq 0 ]; then
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
     sha="$(git -C "$wt" rev-parse HEAD)"
+    # Affected-test gate before merge (2026-10-09 run 24: B3B/B3D2/B7 passed their schematic Acceptance but broke 4
+    # other tests that preship found 16 min later). Same selector as preship (--preship), on the lane's own commit.
+    if [ "${LANE_BUILD_SKIP_AFFECTED:-0}" != 1 ]; then
+      aff="$(cd "$wt" && timeout 2700 node build/tools/affected_tests.mjs --preship --base "$sha~1" --head "$sha" 2>&1)"; arc=$?
+      echo "[AFFECTED rc=$arc] $(printf '%s' "$aff" | grep -E '^(AFFECTED_TESTS_SUMMARY|FAIL )' | tr '\n' ' ' | cut -c1-900)" >> "$res"
+      if [ $arc -ne 0 ]; then
+        git -C "$wt" reset -q --soft "$sha~1"
+        cp "$res" "$d/$id.BLOCKED"; echo "$id BLOCKED (affected tests failed; see $d/$id.BLOCKED)"; exit 1
+      fi
+    fi
     # Never merge into the shared .git while a bootstrap/ship release runs (merges during preship broke
     # test_engine_release_train twice, UPDATE 185); the lane waits, verified, until the release finishes.
-    while ps -ef 2>/dev/null | grep -E "[s]hip_release|[b]ootstrap_qualification_lineage" >/dev/null; do sleep 30; done
+    # ship_release.sh writes $root/.tmp/ship_release.active (its pid) for this repo only.
+    while [ -f "$root/.tmp/ship_release.active" ] && kill -0 "$(cat "$root/.tmp/ship_release.active" 2>/dev/null)" 2>/dev/null; do sleep 30; done
     # Serialize merges into main across concurrent lane_build runs.
     while ! mkdir "$root/.tmp/merge.lock" 2>/dev/null; do sleep 5; done
     # Dirty or half-staged plan records in main made cherry-pick refuse ("local changes would be overwritten") and that
