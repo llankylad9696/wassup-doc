@@ -23,6 +23,9 @@ test("exporter reuses identity-current receipts for seven days and refuses chang
   const receiptFile=path.join(receiptsDir,`${providerId}.live.receipt.json`),identityFile=path.join(receiptsDir,`${providerId}${RECEIPT_IDENTITY_SUFFIX}`);
   const receiptBytes=fs.readFileSync(receiptFile),receipt=JSON.parse(receiptBytes.toString("utf8")),registry=JSON.parse(fs.readFileSync(path.join(fixture.engineRoot,"build/config/provider_registry.json"),"utf8"));
   const fingerprints=currentProviderCredentialFingerprints({root:fixture.engineRoot,registry}),credentialFingerprint=fingerprints.get(providerId);
+  // The fixture clones real W287 receipts; real identity files (live probes) would keep the other providers current.
+  // Remove them in this temp clone so only the provider under test carries an identity-bound 7-day reuse window.
+  for(const id of snapshotRows.filter(id=>id!==providerId))fs.rmSync(path.join(receiptsDir,`${id}${RECEIPT_IDENTITY_SUFFIX}`),{force:true});
   const originalNow=Date.now;
   try{
     fs.writeFileSync(identityFile,`${JSON.stringify(receiptIdentityFor({providerId,receiptBytes,receipt,credentialFingerprint}),null,2)}\n`);

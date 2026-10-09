@@ -119,7 +119,7 @@ if(!process.execArgv.includes(mockFlag)){
     const engine=path.join(scratchRoot,`${name}-engine`),lib=path.join(engine,"build/tools/lib"),tools=path.join(engine,"build/tools"),schemas=path.join(engine,"build/schemas");
     fs.mkdirSync(lib,{recursive:true});fs.mkdirSync(schemas,{recursive:true});
     fs.copyFileSync(path.join(projectRoot,"build/tools/lib/p_recovery_resolver.mjs"),path.join(lib,"p_recovery_resolver.mjs"));
-    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs"];
+    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs","model_call_reuse.mjs"];
     for(const name of modules){const file=path.join(name==="execution_map.mjs"?tools:lib,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,"export {};\n");}
     writeJson(engine,"build/schemas/PipelineStageReceiptV1.schema.json",{type:"object"});writeJson(engine,"build/schemas/FixtureSchemaV1.schema.json",{type:"object"});
     const spec=(file)=>pathToFileURL(file),hashCanonical=value=>{
@@ -147,6 +147,8 @@ if(!process.execArgv.includes(mockFlag)){
       "p_stage_runtime.mjs":{pStageDependencyErrors:depErrors,pStageReceiptContentIdentity:contentIdentity},
       "stage_input_fingerprint.mjs":{canonicalizeForHash:hashCanonical,sha256Hex:value=>`sha256:${crypto.createHash("sha256").update(value).digest("hex")}`},
       "validate_once_policy.mjs":{VALIDATE_ONCE_CEILING_MS:604800000},
+      // W454B3D2: the resolver verifies receipt modelCalls reusedFrom bindings (synthetic receipts carry none).
+      "model_call_reuse.mjs":{verifyModelCallReuseSync:()=>({ok:true,errors:[]})},
     };
     for(const name of modules)mock.module(spec(path.join(name==="execution_map.mjs"?tools:lib,name)),{exports:exportsByModule[name]});
     const imported=await import(spec(path.join(lib,"p_recovery_resolver.mjs")).href);
