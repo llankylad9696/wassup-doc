@@ -2301,3 +2301,13 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
        (`plan/tools/lane_build.sh W456B codex` etc.; schematics in plan/orders/W270/SCHEMATICS, files disjoint).
      Old job state: titanic-works-v1 is repair-required from a 2026-10-07 P01 output-budget failure; the P engine
      rebind / P00 stale receipt resolve once readiness passes (check the watcher log after the release).
+202. UPDATE (2026-10-10 00:20, Claude director): W457A MERGED (ac0b9d6; benchmark director-adjudicated: frames read,
+     silencedetect burst counts 2/3). W457B committed in .worktrees/W457B (regex escape fixed); affected-test gate
+     ran in background (plan/orders/W457B/affected.out) -> cherry-pick to main when it passes. W456A lane_build running.
+     LIVE GEMINI QUALIFICATION BLOCKED pending USER DECISION: W379 qualifier (gemini_actual_media_qualification.mjs)
+     never ran live; fix 1 (UNCOMMITTED in main tree) binds allowedProviderProjectKeyBuckets in routeProvenance; fix 2
+     (adding transmissionPurpose:"actual-media-qualification" so llm_client's media-transmission gate accepts it under
+     standing grant gemini-media-review-all-channels-20260928) + the live run were refused by the auto-mode classifier
+     as security-weakening. Asked the user to approve. Then: qualify --live --max-requests 4 ->
+     .tmp/gemini_live_20261010/qualification.json -> install as build/qualification/gemini_actual_media_v1.json
+     (requalify after W456D, which edits llm_client.mjs) -> one release with W456A-E + W457B.
