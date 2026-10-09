@@ -3,3 +3,6 @@ ship preflight: READY (24199 channel JSON files checked)
 [ship 17:19:36] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
 [ship 17:19:40] export generation-0 genesis qualification projection (zero qualified providers)
 [ship 17:19:49] preship check
+VALIDATION_RECORDED preship identity=c063a47c8e99cf56ad05b42017964b26fe964ee207229a3011dc7f7733bc8d36
+[ship 17:56:14] preship completed
+[ship 17:56:14] engine:release at 6600ca6
