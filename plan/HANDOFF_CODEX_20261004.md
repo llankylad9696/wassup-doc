@@ -2125,3 +2125,21 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      recommends yes); history check scoped to channel branch (needed for shared worktrees); credential fingerprint
      from channel env only vs env+process (director recommends channel env + process, fail closed); retire the W103
      per-ship republish and dead S08 clock paths in a follow-up (recommend yes).
+183. UPDATE (2026-10-09, Claude director):
+     DONE: UPDATE 181 preship fixes (7767252) incl. class fix in stale_state.mjs: registered channel = declared unless it
+     is the engine checkout itself (real titanic-works is an engine-repo worktree). W446 unblocked (test path + fixture
+     mkdir) and MERGED (36f1134). W451 schematic (architect; W451A static-treatment freeze exemption, W451B automatic
+     AI33 per-paragraph re-read) on codex/astra (fa92b23), orders 5c4d924.
+     Bootstrap run 3 (plan/orders/W449/bootstrap_run3.out) failed preship with one test: test_engine_release_train
+     (passes alone in main + ENG-rel twice; parallel-load flake, outputBytes=830). Re-run bootstrap AFTER W450A merges.
+     W450A lane BLOCKED (fixture cloned committed HEAD, so a lane changing qualification inputs always fails; fixed the
+     class in build/tools/fixtures/adopted_provider_channel.mjs: overlay working-tree inputs as one engine commit, channel
+     resets to it) + lane test bug (genesis CLI bad-args mixed fixtures). Focused tests pass.
+     RUNNING: `LANE_BUILD_VERIFY_ONLY=1 lane_build.sh W450A codex` (plan/orders/W450A/verify_only_1.out);
+     `lane_build.sh W451A codex`, `lane_build.sh W451B codex` (plan/orders/W451A|B/lane_build.out). Merge W451A before B.
+     Next: W450A merged -> bootstrap rerun -> rc=10 -> show USER; then W450B.
+     Open USER questions (W451): Q1 which treatments are declared static (proposed titlecard-calm, freeze-frame-dressing);
+     Q2 EP001 narration is operator-supplied (no AI33 manifest) so it cannot be auto re-read without a recorded user
+     statement; Q3 provider_registry ai33 enabled:false + AI33 spend authorization; Q4 tts_ai33.mjs still runs the S-era
+     full preflight. Gap: published input revisions are not adopted (autopilot.mjs:54) -> follow-up W451C (architect).
+     AI33 word timestamps: docs/openapi need auth (401 even with key); unverified; offer a one-call probe.

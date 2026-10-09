@@ -11,3 +11,31 @@ fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a vali
 fatal: Needed a single revision
 fatal: 'refs/wassup-doc/provider-qualification/titanic-works/EP001' - not a valid ref
 [ship 11:22:15] preship check
+PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+PASS engine-tests/test_engine_foundation.mjs outputBytes=36
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=101
+PASS engine/tests/pool_batch_identity.test.mjs outputBytes=403
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/pool_flow_contract.test.mjs outputBytes=517
+PASS engine/tests/pool_shadow_telemetry.test.mjs outputBytes=705
+PASS engine/tests/publish_media_flow_gate.test.mjs outputBytes=1002
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1565
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1508
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1012
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1633
+PASS plan/tools/test_stale_state.mjs outputBytes=119
+AFFECTED_TESTS_SUMMARY passed=76 failed=1
+test:affected: one or more affected tests failed
+[ship 11:32:13] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
+BOOTSTRAP_EXIT=7
