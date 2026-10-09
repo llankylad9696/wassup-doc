@@ -23,3 +23,5 @@ yet merged: W450A, W450B, W451A, W451B).
 7. W451A F1 (recommended, adopted under the same statement): per-treatment maximum static duration in the staticHold
    declaration (e.g. {reason, maxHoldSeconds}); an exempt freeze longer than the cap fails RENDER_ORACLE_FREEZE. Defaults
    for the two declared treatments: titlecard-calm 4 s, freeze-frame-dressing 3 s (architect may refine from catalog data).
+
+Scope (architect 2026-10-09): W451C = items 1, 2, 6, 7 (plan/orders/W270/SCHEMATICS/W451C.astra.md); W451D = items 3, 4, 5 after W451C merges.
