@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "board",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["build/tools/board/board_server.mjs", "--root", "../channels/titanic-works", "--port", "4318"],
+      "port": 4318
+    }
+  ]
+}
