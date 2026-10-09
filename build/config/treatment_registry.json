@@ -3373,6 +3373,9 @@
     },
     {
       "id": "freeze-frame-dressing",
+      "staticHold": {
+        "reason": "deliberate freeze frame is held still by design"
+      },
       "family": "annotation",
       "serves": [
         "annotation",
@@ -8201,6 +8204,9 @@
     },
     {
       "id": "titlecard-calm",
+      "staticHold": {
+        "reason": "calm title card holds still by design"
+      },
       "family": "structure",
       "serves": [
         "structure",

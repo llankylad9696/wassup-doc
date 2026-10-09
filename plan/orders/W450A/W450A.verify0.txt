@@ -10,3 +10,4 @@ auto_tier_targets: added 0
 [0] node --test build/tools/test_provider_qualification_migration_root.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 65760.2141 
 [0] node --test plan/tools/test_qualification_migration_cli.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 12630.0309 
 [0] node --test plan/tools/test_ship_release.mjs :: ℹ pass 7 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 7045.8761 
+[0] node build/tools/test_w358_p04_p06_real.mjs :: ℹ pass 3 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 88747.3734 

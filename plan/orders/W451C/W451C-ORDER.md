@@ -20,3 +20,6 @@ Designed on top of W451B (plan/orders/W270/SCHEMATICS/W451B.astra.md) and W450A/
    static treatment declarations) resolved from the channel project.
 Write the schematic to plan/orders/W270/SCHEMATICS/W451C.astra.md (split if faster; Files: disjoint from any lane not
 yet merged: W450A, W450B, W451A, W451B).
+7. W451A F1 (recommended, adopted under the same statement): per-treatment maximum static duration in the staticHold
+   declaration (e.g. {reason, maxHoldSeconds}); an exempt freeze longer than the cap fails RENDER_ORACLE_FREEZE. Defaults
+   for the two declared treatments: titlecard-calm 4 s, freeze-frame-dressing 3 s (architect may refine from catalog data).
