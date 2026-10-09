@@ -20,6 +20,25 @@ test("seven task budgets dispatch through an injected native reservation with bo
  let sends=0;for(const [taskName,rule] of Object.entries(P_LUNA_TASKS)){const fixture=createLunaTransportFixture({taskName,base:process.cwd()}),context=fixture.context;try{const result=await runLunaCompletion({context,taskName,routing:fixture.config,transport:async request=>{sends++;assert.equal(request.maxOutputTokens,request.outputBudget.providerOutputTokens);return {text:"{\"ok\":true}",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",modelUsed:"gpt-6-luna",returnedModel:"gpt-6-luna",sessionId:`session-${taskName}`,requestId:`request-${taskName}`,responseId:`response-${taskName}`,usage:{available:false}};},input:{systemText:"stable",userText:"payload",logicalUnitId:`unit-${taskName}`}});assert.equal(result.routeEvidence.taskName,taskName);assert.equal(result.routeEvidence.outputBudget.requestedOutputTokens,fixture.taskSpec(taskName).maxTokens);}finally{fixture.cleanup();}}
  assert.equal(sends,7);
 });
+test("Luna reuses an identical cross-run completion without another transport call",async()=>{
+ const fixture=createLunaTransportFixture({taskName:"p05-relevance",base:process.cwd()}),context=fixture.context,taskName="p05-relevance";let sends=0;
+ const input={systemText:"stable reuse prompt",userText:"same semantic input",logicalUnitId:"reuse-unit",responseJsonSchema:{type:"object",additionalProperties:false,required:["ok"],properties:{ok:{type:"boolean"}}}};
+ const transport=async()=>{sends++;return {text:"{\"ok\":true}",finishReason:"completed",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",modelUsed:"gpt-6-luna",returnedModel:"gpt-6-luna",sessionId:"reuse-session",requestId:"reuse-request",responseId:"reuse-response",usage:{available:false}};};
+ try{
+  const first=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport,input});
+  assert.equal(sends,1);
+  context.runId=`${context.runId}-next`;
+  const second=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport:async()=>{sends++;throw new Error("reuse must avoid transport");},input});
+  assert.equal(sends,1);
+  assert.equal(second.text,first.text);
+  assert.equal(second.reusedFrom.runId,first.routeEvidence.runId);
+  assert.equal(Object.hasOwn(second.routeEvidence,"reusedFrom"),false);
+  context.runId=`${context.runId}-prompt-change`;
+  const changed=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport,input:{...input,userText:"changed semantic input"}});
+  assert.equal(sends,2);
+  assert.equal(changed.reusedFrom,undefined);
+ }finally{fixture.cleanup();}
+});
 test("P06 relevance is registered in the exact authenticated Luna task policy",()=>{
  const expected=["p01-context-extract","p05-relevance","p06-relevance","p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"];
  assert.deepEqual(Object.keys(P_LUNA_TASKS),expected);assert.equal(validateProductionLunaPolicy(routing()).ok,true);
