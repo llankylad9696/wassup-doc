@@ -7,6 +7,7 @@ import {readRetainedS05,adaptRetainedS05,validateNarrationAlignment,writeNarrati
 import {readCurrentInputBinding} from "./lib/episode_intake.mjs";
 import {canonicalJson} from "./lib/p00_context.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {rereadMismatchedParagraphs} from "./lib/narration_reread.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const wordsOf = value => String(value || "").toLocaleLowerCase("en-GB").match(/[\p{L}\p{N}]+(?:[.,][\p{N}]+)?(?:['’][\p{L}\p{N}]+)*/gu) || [];
@@ -115,7 +116,7 @@ export function mapBeatSpans(pkg, alignment) {
     spans.push({beatId:beat.beatId,startWordId:start.wordId,endWordId:end.wordId,startMs:start.startMs,endMs:end.endMs});
     cursor=byText[foundEnd].endIndex+1;
   }
-  if(mismatches.length){const first=mismatches[0];throw Object.assign(new Error(`P02 narration differs from the script (no ordered narration word mapping) in ${mismatches.length} beat(s); first: beat ${first.beatId} script word ${first.expectedWordIndex+1} "${first.expectedWord}" was heard as ${first.heardWord===null?"nothing":`"${first.heardWord}"`}${first.heardAtMs===null?"":` at ${first.heardAtMs} ms`}`),{code:"COVERAGE_BLOCK",narrationMismatches:mismatches});}
+  if(mismatches.length){const first=mismatches[0];throw Object.assign(new Error(`P02 narration differs from the script (no ordered narration word mapping) in ${mismatches.length} beat(s); first: beat ${first.beatId} script word ${first.expectedWordIndex+1} "${first.expectedWord}" was heard as ${first.heardWord===null?"nothing":`"${first.heardWord}"`}${first.heardAtMs===null?"":` at ${first.heardAtMs} ms`}`),{code:"COVERAGE_BLOCK",narrationMismatches:mismatches,matchedBeatSpans:spans});}
   const assigned=new Set();for(const span of spans){const start=Number(span.startWordId.slice(2))-1,end=Number(span.endWordId.slice(2))-1;for(let index=start;index<=end;index++)assigned.add(index);}
   const unassignedWordRanges=[];for(let index=0;index<alignment.words.length;){if(assigned.has(index)){index++;continue;}const start=index;while(index+1<alignment.words.length&&!assigned.has(index+1))index++;const end=index;unassignedWordRanges.push({startWordId:alignment.words[start].wordId,endWordId:alignment.words[end].wordId,count:end-start+1});index++;}
   if(unassignedWordRanges.length)throw Object.assign(new Error(`P02 narration alignment contains unassigned transcript word ranges: ${JSON.stringify(unassignedWordRanges)}`),{code:"COVERAGE_BLOCK",unassignedWordRanges});
@@ -142,7 +143,13 @@ export async function produceP02(context){
   const preliminary=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters:[],episodeId:context.episode,engineCommit:context.runConfig.engineCommit});
   let beatWordSpans;
   try{beatWordSpans=mapBeatSpans(scriptPackage,preliminary);}
-  catch(error){if(Array.isArray(error?.narrationMismatches))writeNarrationQaReport({root:context.root,episode:context.episode,runId:context.runId,audioSha256:retained.audio.sha256,mismatches:error.narrationMismatches});throw error;}
+  catch(error){
+    if(!Array.isArray(error?.narrationMismatches))throw error;
+    writeNarrationQaReport({root:context.root,episode:context.episode,runId:context.runId,audioSha256:retained.audio.sha256,mismatches:error.narrationMismatches});
+    const reread=await (context.services?.narrationReread||rereadMismatchedParagraphs)({context,scriptPackage,retained,error,comparableWords,mapBeatSpans});
+    if(reread?.status==="PUBLISHED")throw Object.assign(new Error(`P02 narration re-read of ${reread.paragraphCount} paragraph(s) was verified by AssemblyAI and published as job revision ${reread.revision.number} (${reread.revision.directory}); the episode resumes after the supervisor adopts the revision`),{code:"COVERAGE_BLOCK",narrationMismatches:error.narrationMismatches,narrationReread:reread});
+    error.narrationReread=reread;throw error;
+  }
   const chapterWordSpans=deriveChapterSpans(scriptPackage,beatWordSpans);
   const chapters=chapterWordSpans.map(({chapterId,startMs,endMs,startWordId,endWordId})=>({chapterId,startMs,endMs,startWordId,endWordId}));
   const artifact=adaptRetainedS05({transcript:retained.transcript,audio:retained.audio,chapters,episodeId:context.episode,engineCommit:context.runConfig.engineCommit});

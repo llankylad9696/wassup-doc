@@ -751,6 +751,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/p00_bind_qualify.mjs",
   "build/tools/p01_script_evidence.mjs",
   "build/tools/p02_narration_alignment.mjs",
+  "build/tools/lib/narration_reread.mjs",
+  "build/tools/test_narration_reread.mjs",
   "build/tools/migrate_p_pipeline.mjs",
   // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
   // transition is a real-world observation). HARDCODED pinning made every legitimate transition a gate
