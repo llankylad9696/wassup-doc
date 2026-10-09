@@ -10,6 +10,8 @@ const TREATMENT_FIXTURE_TIMEOUT_MS = 900_000;
 // The release-train test builds temporary git repos/worktrees and replays sync/adopt: ~130 s unloaded and
 // 220 s under concurrent lane load. Bounded at 8 minutes.
 const RELEASE_TRAIN_TIMEOUT_MS = 480_000;
+// The release-train test itself grew to 476 s alone by 2026-10-09 (W446-W451D) and timed out in preship; own 15-minute bound.
+const RELEASE_TRAIN_TEST_TIMEOUT_MS = 900_000;
 const PIPELINE_E2E_FIXTURE_TIMEOUT_MS = 360_000;
 
 export function testTimeoutMs(name, {includeLive = false} = {}) {
@@ -17,7 +19,7 @@ export function testTimeoutMs(name, {includeLive = false} = {}) {
   const fallback = includeLive ? LIVE_TEST_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
-  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
+  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
   // Git-heavy tests build channels/worktrees (test_channel_init_portability: 94 s alone, >180 s under lane load,
   // 2026-09-28); they share the release-train bound instead of the 3-minute default.
   if (hardeningTestResource(base) === "git-heavy") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
