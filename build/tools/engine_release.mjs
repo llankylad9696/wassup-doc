@@ -7,12 +7,13 @@ import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
-import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker} from "./lib/release_marker.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache} from "./affected_tests.mjs";
+import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
+import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
 
 function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -159,70 +160,372 @@ function normalizeSuiteTest(root, value) {
   return `build/tools/${clean}`;
 }
 
-function classifyTestFailures(root, comparison, failures, {run = spawnSync} = {}) {
-  if (!failures.length) return {newFailures: [], preExistingFailures: []};
-  let worktree;
+const COMPARISON_CACHE_SCOPES = new Set(["candidate", "input-closure", "traced"]);
+const COMPARISON_LIVE_TEST = /^(?:test_live_.*\.mjs|test_.*integration_live.*\.mjs)$/i;
+const COMPARISON_TRACE_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/test_input_trace.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json"];
+const COMPARISON_DIGEST = /^[a-f0-9]{64}$/i;
+const COMPARISON_MAX_TREE_BYTES = 64 * 1024 * 1024;
+const COMPARISON_MAX_BLOB_BYTES = 32 * 1024 * 1024;
+const COMPARISON_MAX_PROJECTION_ENTRIES = 4096;
+const COMPARISON_TEST_PLAN_TREE_ENV = "TEST_PLAN_CANDIDATE_TREE_HASH";
+
+function canonicalEqual(left, right) {
+  try { return stableStringify(left) === stableStringify(right); } catch { return false; }
+}
+
+function validComparisonDigest(value) { return typeof value === "string" && COMPARISON_DIGEST.test(value); }
+
+function validComparisonPath(value) {
+  if (typeof value !== "string" || !value || value.includes("\\") || /[\0\r\n:]/.test(value) || value.startsWith("/") || /^[a-z]:/i.test(value)) return false;
+  const parts = value.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || part.toLowerCase() === ".git" || /[. ]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(part))) return false;
+  return true;
+}
+
+function validComparisonProjectionPath(value) {
+  return validComparisonPath(value)
+    && !VOLATILE_RUNTIME_INPUT.test(value)
+    && !value.split("/").some(part => part === ".env" || part.startsWith(".env."))
+    && (!value.split("/").includes("node_modules") || value === "node_modules/.package-lock.json");
+}
+
+function comparisonTracePath(value) {
+  if (typeof value !== "string") return null;
+  const match = /^@(probe|list|tree|tool|toolpath)\/(.*)$/.exec(value);
+  if (!match) {
+    if (value.startsWith("@") || !validComparisonPath(value)) return null;
+    return {kind: "file", relative: value, original: value};
+  }
+  const [, kind, suffix] = match;
+  if (!suffix) return null;
+  if (kind === "tool") return /^[^/\\:]+$/.test(suffix) && !/[. ]$/.test(suffix) ? {kind, suffix, original: value} : null;
+  if (kind === "toolpath") {
+    const absolute = process.platform === "win32" ? suffix : `/${suffix}`;
+    if (!path.isAbsolute(absolute) || (process.platform === "win32" && !/^[a-z]:\//i.test(suffix)) || (process.platform !== "win32" && suffix.startsWith("/"))) return null;
+    return {kind, suffix, absolute, original: value};
+  }
+  if (!validComparisonPath(suffix)) return null;
+  return {kind, relative: suffix, original: value};
+}
+
+function tracePathSetIsSafe(root, test, inputPaths) {
+  if (!Array.isArray(inputPaths) || !inputPaths.length) return false;
+  const parsed = [];
+  const folded = new Map();
+  for (const value of inputPaths) {
+    const item = comparisonTracePath(value);
+    if (!item) return false;
+    if (item.relative && (VOLATILE_RUNTIME_INPUT.test(item.relative) || item.relative.split("/").some(part => part === ".env" || part.startsWith(".env.")))) return false;
+    if (item.relative?.split("/").some(part => part === "node_modules") && item.relative !== "node_modules/.package-lock.json") return false;
+    if (item.kind === "toolpath") {
+      const absolute = path.resolve(item.absolute);
+      const projectionParent = path.resolve(root, "build/runtime/engine_release_comparison_identity");
+      const rel = path.relative(projectionParent, absolute);
+      if (rel === "" || (!rel.startsWith(`..${path.sep}`) && rel !== ".." && !path.isAbsolute(rel))) return false;
+    }
+    if (process.platform === "win32" && item.relative) {
+      const key = item.relative.toLowerCase();
+      if (folded.has(key) && folded.get(key) !== item.relative) return false;
+      folded.set(key, item.relative);
+    }
+    parsed.push(item);
+  }
+  const relativeInputs = new Set(parsed.filter(item => item.relative).map(item => item.relative));
+  if (!relativeInputs.has(String(test).replaceAll("\\", "/"))) return false;
+  for (const required of COMPARISON_TRACE_HARNESS_INPUTS) if (!relativeInputs.has(required)) return false;
+  return true;
+}
+
+function parseComparisonTree(root, commit) {
+  const result = spawnSync("git", ["ls-tree", "-r", "-t", "-z", "--full-tree", commit], {cwd: root, windowsHide: true, shell: false, maxBuffer: COMPARISON_MAX_TREE_BYTES, timeout: 15000});
+  if (result.error || result.status !== 0 || !Buffer.isBuffer(result.stdout) || result.stdout.length >= COMPARISON_MAX_TREE_BYTES) throw new Error("comparison tree unavailable");
+  const index = new Map();
+  for (const entry of result.stdout.toString("utf8").split("\0").filter(Boolean)) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) throw new Error("malformed comparison tree");
+    const [mode, type, objectId] = entry.slice(0, tab).split(" ");
+    const relative = entry.slice(tab + 1);
+    if (!/^[0-7]{6}$/.test(mode) || !/^(?:blob|tree|commit)$/.test(type) || !/^[a-f0-9]{40,64}$/i.test(objectId) || !validComparisonPath(relative)) throw new Error("unsafe comparison tree entry");
+    if (index.has(relative)) throw new Error("duplicate comparison tree entry");
+    index.set(relative, {mode, type, objectId});
+  }
+  return index;
+}
+
+function withComparisonTraceRoot(root, commit, inputPaths, callback, test = null, metadataIndex = null) {
+  const rootReal = fs.realpathSync(root);
+  const parent = path.resolve(rootReal, "build/runtime/engine_release_comparison_identity");
+  let projection = null;
   try {
-    worktree = createComparisonCheckout(root, comparison.commit);
-  } catch (error) {
-    return {
-      newFailures: failures.map(failure => ({
-        test: normalizeSuiteTest(root, failure.test),
-        releaseBucket: "NEW",
-        sourceCommit: git(root, ["rev-parse", "HEAD"]).stdout,
-        comparison,
-        current: {exitCode: failure.exitCode ?? null, error: failure.error || null, output: failure.output || ""},
-        baseline: {status: "unavailable", reason: error.message},
-        protectedSuites: [],
-        blocking: true,
-      })),
-      preExistingFailures: [],
+    let ancestor = rootReal;
+    for (const part of ["build", "runtime", "engine_release_comparison_identity"]) {
+      ancestor = path.join(ancestor, part);
+      try {
+        const stat = fs.lstatSync(ancestor);
+        if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
+      } catch (error) {
+        if (error?.code !== "ENOENT") return null;
+        fs.mkdirSync(ancestor);
+      }
+    }
+    const parentReal = fs.realpathSync(parent);
+    const parentRel = path.relative(rootReal, parentReal);
+    if (parentReal !== path.resolve(rootReal, "build/runtime/engine_release_comparison_identity") || !parentRel || parentRel.startsWith(`..${path.sep}`) || parentRel === ".." || path.isAbsolute(parentRel)) return null;
+    projection = fs.mkdtempSync(path.join(parentReal, "trace-"));
+    const index = metadataIndex || parseComparisonTree(root, commit), requirements = new Map(), blobCache = new Map();
+    let totalBlobBytes = 0;
+    const addRequirement = (relative, kind) => {
+      if (!validComparisonProjectionPath(relative)) throw new Error("unsafe projection child");
+      const prior = requirements.get(relative);
+      if (prior === "placeholder" && kind !== "placeholder") { requirements.set(relative, kind); return; }
+      if (kind === "placeholder" && prior && prior !== "placeholder") return;
+      if (prior && prior !== kind && !(prior === "dir" && kind === "dir")) throw new Error("conflicting projection requirements");
+      requirements.set(relative, kind);
+      if (requirements.size > COMPARISON_MAX_PROJECTION_ENTRIES) throw new Error("projection entry limit exceeded");
     };
+    const lookup = relative => {
+      const parts = relative.split("/");
+      let parentRel = "";
+      for (let i = 0; i < parts.length - 1; i++) {
+        parentRel = parentRel ? `${parentRel}/${parts[i]}` : parts[i];
+        const ancestor = index.get(parentRel);
+        if (ancestor && (ancestor.mode === "120000" || ancestor.mode === "160000" || ancestor.type === "commit" || ancestor.type !== "tree")) throw new Error("linked comparison input");
+      }
+      const row = index.get(relative);
+      if (row && (row.mode === "120000" || row.mode === "160000" || row.type === "commit")) throw new Error("linked comparison input");
+      return row || null;
+    };
+    const addTree = relative => {
+      const selected = lookup(relative);
+      if (!selected) return;
+      if (selected.type !== "tree" || selected.mode !== "040000") throw new Error("tree input is not a directory");
+      addRequirement(relative, "dir");
+      for (const [child, row] of index) if (child.startsWith(`${relative}/`)) {
+        if (!validComparisonProjectionPath(child) || row.mode === "120000" || row.mode === "160000" || row.type === "commit") throw new Error("unsafe tree child");
+        if (row.type === "tree") addRequirement(child, "dir");
+        else if (row.type === "blob" && (row.mode === "100644" || row.mode === "100755")) addRequirement(child, "file");
+        else throw new Error("unsupported tree child");
+      }
+    };
+    for (const original of inputPaths) {
+      const item = comparisonTracePath(original);
+      if (!item) throw new Error("unsupported trace path");
+      if (item.kind === "toolpath") {
+        const relative = path.relative(parentReal, path.resolve(item.absolute));
+        if (relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) throw new Error("tool resolves inside projection root");
+        continue;
+      }
+      if (item.kind === "tool") continue;
+      const relative = item.relative;
+      if (relative === "node_modules/.package-lock.json") {
+        const lockRow = lookup(relative);
+        if (lockRow && (lockRow.type !== "blob" || !["100644", "100755"].includes(lockRow.mode))) throw new Error("dependency lock is not a regular blob");
+        addRequirement(relative, "external-lock");
+        continue;
+      }
+      const row = lookup(relative);
+      if (!row) continue;
+      if (item.kind === "tree") { addTree(relative); continue; }
+      if (item.kind === "list") {
+        if (row.type !== "tree" || row.mode !== "040000") throw new Error("list input is not a directory");
+        addRequirement(relative, "dir");
+        for (const [child, childRow] of index) if (child.startsWith(`${relative}/`) && !child.slice(relative.length + 1).includes("/")) {
+          if (childRow.mode === "120000" || childRow.mode === "160000" || childRow.type === "commit") throw new Error("linked list child");
+          addRequirement(child, childRow.type === "tree" ? "dir" : childRow.mode === "100644" || childRow.mode === "100755" ? "placeholder" : "unsupported");
+          if (requirements.get(child) === "unsupported") throw new Error("unsupported list child");
+        }
+        continue;
+      }
+      if (row.type === "tree" && row.mode === "040000") addRequirement(relative, "dir");
+      else if (row.type === "blob" && (row.mode === "100644" || row.mode === "100755")) addRequirement(relative, "file");
+      else throw new Error("unsupported input type");
+    }
+    const testPath = test ? String(test).replaceAll("\\", "/") : inputPaths.find(value => typeof value === "string" && /(?:^|\/)test_[^/]+\.mjs$/i.test(value))?.replace(/^@(?:probe|list|tree)\//, "");
+    const testRow = testPath ? lookup(testPath) : null;
+    if (!testRow || testRow.type !== "blob" || !["100644", "100755"].includes(testRow.mode)) throw new Error("comparison test is not a regular blob");
+    if (!requirements.has(testPath)) throw new Error("comparison test missing from projection");
+    const readBlob = objectId => {
+      if (blobCache.has(objectId)) return blobCache.get(objectId);
+      const blob = spawnSync("git", ["cat-file", "blob", objectId], {cwd: root, windowsHide: true, shell: false, maxBuffer: COMPARISON_MAX_BLOB_BYTES + 1, timeout: 15000});
+      if (blob.error || blob.status !== 0 || !Buffer.isBuffer(blob.stdout) || blob.stdout.length > COMPARISON_MAX_BLOB_BYTES) throw new Error("comparison blob unavailable");
+      totalBlobBytes += blob.stdout.length;
+      if (totalBlobBytes > COMPARISON_MAX_BLOB_BYTES) throw new Error("projection byte limit exceeded");
+      blobCache.set(objectId, blob.stdout);
+      return blob.stdout;
+    };
+    for (const [relative, kind] of requirements) {
+      const target = path.join(projection, ...relative.split("/"));
+      if (kind === "dir") { fs.mkdirSync(target, {recursive: true}); continue; }
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      if (kind === "external-lock") {
+        const source = path.join(root, relative);
+        try { const stat = fs.lstatSync(source); if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("dependency lock is not a file"); const bytes = fs.readFileSync(source); totalBlobBytes += bytes.length; if (totalBlobBytes > COMPARISON_MAX_BLOB_BYTES) throw new Error("projection byte limit exceeded"); fs.writeFileSync(target, bytes, {flag: "wx"}); }
+        catch (error) { if (error?.code !== "ENOENT") throw error; }
+        continue;
+      }
+      if (kind === "placeholder") { fs.writeFileSync(target, Buffer.alloc(0), {flag: "wx"}); continue; }
+      const row = index.get(relative);
+      if (!row || row.type !== "blob" || !["100644", "100755"].includes(row.mode)) throw new Error("projection source object missing");
+      fs.writeFileSync(target, readBlob(row.objectId), {flag: "wx", mode: row.mode === "100755" ? 0o755 : 0o644});
+    }
+    return callback(projection);
+  } catch {
+    return null;
+  } finally {
+    if (projection) {
+      try {
+        const parentReal = fs.realpathSync(parent), resolved = path.resolve(projection), relative = path.relative(parentReal, resolved);
+        const inspect = directory => {
+          for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+            const child = path.join(directory, entry.name), stat = fs.lstatSync(child);
+            if (stat.isSymbolicLink()) throw new Error("projection cleanup encountered link");
+            if (stat.isDirectory()) inspect(child);
+          }
+        };
+        if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("projection cleanup escaped runtime parent");
+        inspect(resolved);
+        fs.rmSync(resolved, {recursive: true, force: false});
+      } catch {
+        const error = new Error("comparison projection cleanup failed");
+        error.code = "ERR_COMPARISON_PROJECTION_CLEANUP";
+        throw error;
+      }
+    }
+  }
+}
+
+export function findComparisonPasses(root, comparison, tests, {now = Date.now()} = {}) {
+  const hits = new Map();
+  if (!Array.isArray(tests) || !tests.length) return hits;
+  let rows;
+  try {
+    const file = path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json");
+    const cache = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!cache || cache.schemaVersion !== 1 || !Array.isArray(cache.records)) return hits;
+    rows = cache.records;
+  } catch { return hits; }
+  const requested = new Set(tests.map(test => normalizeSuiteTest(root, test)));
+  const commit = comparison?.commit;
+  if (typeof commit !== "string" || !/^[a-f0-9]{40,64}$/i.test(commit)) return hits;
+  try {
+    const resolved = git(root, ["rev-parse", `${commit}^{commit}`]).stdout;
+    if (resolved !== commit) return hits;
+  } catch { return hits; }
+  let baseHash;
+  try { baseHash = computeEngineTreeHash(root, commit).hash; } catch { return hits; }
+  const eligible = rows.filter(row => {
+    if (!row || typeof row !== "object" || Array.isArray(row) || row.schemaVersion !== 1 || !requested.has(row.test) || row.status !== "passed" || row.sourceIsolation !== true || row.sourceCommit !== commit || row.sourceEngineTreeHash !== baseHash || !COMPARISON_CACHE_SCOPES.has(row.cacheScope)) return false;
+    if (![row.identitySha256, row.inputClosureSha256, row.environmentSha256, row.outputSha256].every(validComparisonDigest) || !Array.isArray(row.command) || !row.command.every(item => typeof item === "string") || !row.runtime || typeof row.runtime !== "object" || Array.isArray(row.runtime)) return false;
+    if (COMPARISON_LIVE_TEST.test(path.posix.basename(row.test.replaceAll("\\", "/")))) return false;
+    const recordedAt = Date.parse(row.recordedAt), age = now - recordedAt;
+    return Number.isFinite(recordedAt) && age >= 0 && age <= VALIDATE_ONCE_CEILING_MS;
+  }).sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt) || a.identitySha256.localeCompare(b.identitySha256));
+  let headHash;
+  const treeCache = new Map();
+  for (const row of eligible) {
+    if (hits.has(row.test)) continue;
+    try {
+      if (row.cacheScope === "candidate") {
+        if (headHash === undefined) { const head = git(root, ["rev-parse", "HEAD^{commit}"]).stdout; headHash = computeEngineTreeHash(root, head).hash; }
+        if (headHash !== baseHash || repositoryStatus(root) !== "") continue;
+      }
+      let identity;
+      if (row.cacheScope === "traced") {
+        const inputPaths = readTraceSet(root, row.traceSetSha256);
+        if (!inputPaths || !tracePathSetIsSafe(root, row.test, inputPaths)) continue;
+        identity = tracedTestIdentity(root, row.test, inputPaths);
+        if (!identityMatchesRecord(identity, row)) {
+          if (!treeCache.has(commit)) treeCache.set(commit, parseComparisonTree(root, commit));
+          identity = withComparisonTraceRoot(root, commit, inputPaths, projectionRoot => tracedTestIdentity(projectionRoot, row.test, inputPaths), row.test, treeCache.get(commit));
+        }
+      } else identity = canonicalTestInputIdentity(root, row.test, {candidateTreeHash: baseHash});
+      if (identityMatchesRecord(identity, row) && identity?.cacheScope === row.cacheScope) hits.set(row.test, reusedComparisonBaseline(row));
+    } catch (error) {
+      if (error?.code === "ERR_COMPARISON_PROJECTION_CLEANUP") throw error;
+      /* use-time identity uncertainty is a miss */
+    }
+  }
+  return hits;
+}
+
+function identityMatchesRecord(identity, row) {
+  return identity && identity.identitySha256 === row.identitySha256 && identity.inputClosureSha256 === row.inputClosureSha256 && identity.environmentSha256 === row.environmentSha256 && identity.cacheScope === row.cacheScope && canonicalEqual(identity.command, row.command) && canonicalEqual(identity.runtime, row.runtime);
+}
+
+function reusedComparisonBaseline(row) {
+  return {status: "passed", exitCode: 0, error: null, output: "", execution: "reused", reusedResult: {
+    kind: "comparison-isolated-record", sourceCommit: row.sourceCommit, engineTreeHash: row.sourceEngineTreeHash,
+    identitySha256: row.identitySha256, cacheScope: row.cacheScope, recordedAt: row.recordedAt,
+    outputSha256: row.outputSha256, traceSetSha256: row.cacheScope === "traced" ? row.traceSetSha256 : null,
+  }};
+}
+
+export function classifyTestFailures(root, comparison, failures, {run = spawnSync, findPasses = findComparisonPasses, createCheckout = createComparisonCheckout} = {}) {
+  if (!failures.length) return {newFailures: [], preExistingFailures: []};
+  const tests = failures.map(failure => normalizeSuiteTest(root, failure.test));
+  const sourceCommit = git(root, ["rev-parse", "HEAD"]).stdout;
+  let reused;
+  try { reused = findPasses(root, comparison, [...new Set(tests)]); } catch (error) {
+    if (error?.code === "ERR_COMPARISON_PROJECTION_CLEANUP") throw error;
+    reused = new Map();
+  }
+  if (!(reused instanceof Map)) reused = new Map();
+  const misses = new Set(tests.filter(test => !reused.has(test)));
+  let worktree = null, checkoutError = null;
+  if (misses.size) {
+    try { worktree = createCheckout(root, comparison.commit); } catch (error) { checkoutError = error; }
   }
   const classified = [];
+  const originalCandidateTree = process.env[COMPARISON_TEST_PLAN_TREE_ENV];
+  const hadCandidateTree = Object.prototype.hasOwnProperty.call(process.env, COMPARISON_TEST_PLAN_TREE_ENV);
   try {
-    for (const failure of failures) {
-      const test = normalizeSuiteTest(root, failure.test);
-      const baselinePath = path.join(worktree.root, test);
-      let baseline = {status: "unavailable", reason: null};
-      if (!fs.existsSync(baselinePath)) baseline = {status: "missing", reason: "test did not exist at comparison revision"};
+    let comparisonTreeHash = null;
+    if (worktree) {
+      try { const head = git(worktree.root, ["rev-parse", "HEAD^{commit}"]).stdout; comparisonTreeHash = computeEngineTreeHash(worktree.root, head).hash; } catch { comparisonTreeHash = null; }
+    }
+    for (let i = 0; i < failures.length; i++) {
+      const failure = failures[i], test = tests[i];
+      let baseline;
+      if (reused.has(test)) baseline = reused.get(test);
+      else if (checkoutError) baseline = {status: "unavailable", reason: checkoutError.message};
+      else if (!worktree) baseline = {status: "unavailable", reason: "comparison checkout unavailable"};
       else {
-        try {
-          const before = repositoryStatus(worktree.root);
-          const [result] = runAffectedTests(worktree.root, [test], {
-            run,
-            status: repositoryStatus,
-            continueOnFailure: true,
-            stdio: "pipe",
-          });
-          const after = repositoryStatus(worktree.root);
-          if (before !== after) throw new Error("comparison test changed its checkout");
-          baseline = result.error || result.exitCode == null
-            ? {status: "unavailable", reason: result.error || "comparison test did not return an exit code", output: result.output}
-            : {status: result.status, exitCode: result.exitCode, error: null, output: result.output};
-        } catch (error) {
-          baseline = {status: "unavailable", reason: error.message};
+        const baselinePath = path.join(worktree.root, test);
+        baseline = {status: "unavailable", reason: null};
+        if (!fs.existsSync(baselinePath)) baseline = {status: "missing", reason: "test did not exist at comparison revision"};
+        else {
+          try {
+            const before = repositoryStatus(worktree.root);
+            if (comparisonTreeHash) process.env[COMPARISON_TEST_PLAN_TREE_ENV] = comparisonTreeHash;
+            else delete process.env[COMPARISON_TEST_PLAN_TREE_ENV];
+            let result;
+            try {
+              [result] = runAffectedTests(worktree.root, [test], {run, status: repositoryStatus, continueOnFailure: true, stdio: "pipe", cache: comparisonTreeHash !== null});
+            } finally {
+              if (hadCandidateTree) process.env[COMPARISON_TEST_PLAN_TREE_ENV] = originalCandidateTree;
+              else delete process.env[COMPARISON_TEST_PLAN_TREE_ENV];
+            }
+            const after = repositoryStatus(worktree.root);
+            if (before !== after) throw new Error("comparison test changed its checkout");
+            baseline = result.error || result.exitCode == null
+              ? {status: "unavailable", reason: result.error || "comparison test did not return an exit code", output: result.output}
+              : {status: result.status, exitCode: result.exitCode, error: null, output: result.output};
+          } catch (error) {
+            baseline = {status: "unavailable", reason: error.message};
+          }
         }
       }
       const releaseBucket = baseline.status === "failed" ? "PRE-EXISTING" : "NEW";
-      classified.push({
-        test,
-        releaseBucket,
-        sourceCommit: git(root, ["rev-parse", "HEAD"]).stdout,
-        comparison,
+      classified.push({test, releaseBucket, sourceCommit, comparison,
         current: {exitCode: failure.exitCode ?? null, error: failure.error || null, output: failure.output || ""},
-        baseline,
-        protectedSuites: [],
-        blocking: releaseBucket === "NEW",
-      });
+        baseline, protectedSuites: [], blocking: releaseBucket === "NEW"});
     }
   } finally {
-    worktree.cleanup();
+    if (hadCandidateTree) process.env[COMPARISON_TEST_PLAN_TREE_ENV] = originalCandidateTree;
+    else delete process.env[COMPARISON_TEST_PLAN_TREE_ENV];
+    if (worktree) worktree.cleanup();
   }
-  return {
-    newFailures: classified.filter(row => row.releaseBucket === "NEW"),
-    preExistingFailures: classified.filter(row => row.releaseBucket === "PRE-EXISTING"),
-  };
+  return {newFailures: classified.filter(row => row.releaseBucket === "NEW"), preExistingFailures: classified.filter(row => row.releaseBucket === "PRE-EXISTING")};
 }
 
 function belongsToProtectedAll(policy, test) {
