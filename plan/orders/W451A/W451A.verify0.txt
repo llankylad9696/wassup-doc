@@ -1,0 +1,25 @@
+[DISPATCH] exit=0 report-final=W451A-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --check build/tools/lib/render_oracle.mjs :: 
+[0] node --check build/tools/lib/capability_registry.mjs :: 
+[0] node --check build/tools/p11_render_chapters.mjs :: 
+[0] node --check build/tools/lib/p_delivery_adapters.mjs :: 
+[0] node --check build/tools/lib/final_media_audit.mjs :: 
+[0] node --check build/tools/audit_final_media.mjs :: 
+[0] node --check build/tools/lib/gate_integrity.mjs :: 
+[0] node --test build/tools/test_render_oracle_static.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 9563.3228 
+[0] node build/tools/test_render_oracle_static.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1517.2761 
+[0] node --test build/tools/test_render_oracle.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 4239.6678 
+[0] node --test build/tools/test_capability_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 540.4578 
+[0] node --test build/tools/test_qualification_identity.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 912.2532 
+[0] node --test build/tools/test_treatment_registry.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 27688.0263 
+[0] node --test build/tools/test_p00_capability_snapshot.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 233.1504 
+[0] node --test build/tools/test_p11_render_route.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2622.1893 
+[0] node --test build/tools/test_p07_p11_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1824.918 
+[0] node --test build/tools/test_p12_p13_pipeline.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2464.0779 
+[0] node --test build/tools/test_p12_supplier_contract.mjs :: ℹ pass 8 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2212.6246 
+[0] node --test build/tools/test_delivery_quality.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 477.4654 
+[0] node --test build/tools/test_delivery_integrity_audio_qa.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 2088.7632 
+[0] node --test build/tools/test_zero_touch_delivery.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 19644.5208 
+[0] node --test build/tools/test_architecture_regressions.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 3622.8979 
