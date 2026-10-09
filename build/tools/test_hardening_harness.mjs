@@ -13,6 +13,10 @@ assert(fs.existsSync(verifierFile), "the hardening verifier must exist");
 
 const workflow = fs.readFileSync(workflowFile, "utf8");
 const verifier = fs.readFileSync(verifierFile, "utf8");
+// Bootstrap runs 7 and 14: the end-of-run record check compared raw status with the exempt-filtered start status, so a
+// release with the untracked projection never recorded any PASS. Recording must compare raw with raw.
+assert.match(verifier, /const recordedRows = repositoryStatus\(\) === startRepositoryStatus \?/, "hardening results must be recorded when the repository is unchanged since start");
+assert.doesNotMatch(verifier, /repositoryStatus\(\) === initialRepositoryStatus/,"the exempt-filtered start status must not gate result recording");
 
 // Regression for the incident that motivated this branch: CI used to patch test source at runtime
 // and its exhaustive inventory was continue-on-error, so a green check could validate bytes that

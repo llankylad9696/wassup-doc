@@ -79,7 +79,9 @@ function repositoryStatus() {
 // be dirty at start; every other path must be clean, and per-test mutation checks still cover it.
 // The untracked release-candidate projection (ship_release.sh writes it before preship) is exempt through the same list
 // the preship untracked guard uses; only as untracked ("??"), never as a modified tracked file.
-const initialRepositoryStatus = repositoryStatus().split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !(line.startsWith("?? ") && RELEASE_CANDIDATE_PATHS.includes(line.slice(3).trim()))).join("\n");
+// Recording compares against this raw start status, not the exempt-filtered one: the projection stays untracked all run.
+const startRepositoryStatus = repositoryStatus();
+const initialRepositoryStatus = startRepositoryStatus.split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !(line.startsWith("?? ") && RELEASE_CANDIDATE_PATHS.includes(line.slice(3).trim()))).join("\n");
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
 function runOne(name, round = null) {
@@ -259,7 +261,7 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
   console.log(`${row.seconds.toFixed(2)}s ${row.name}${row.round == null ? "" : `#${row.round}`}`);
 }
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
-const recordedRows = repositoryStatus() === initialRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
+const recordedRows = repositoryStatus() === startRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
 { const scope = new Map(recordedRows.map(row => [row.test, row.cacheScope])); console.log(`HARDENING_CACHE_SCOPES ${summarizeTestCacheScopes(results.map(row => { const name = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name; return {cacheScope: row.cacheRecord?.cacheScope || scope.get(name) || null, reused: row.reused || null}; }))}`); }
 if (failures.length) {
   console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}${row.mutation ? ":SOURCE_MUTATION" : ""}`).join(",")}`);
