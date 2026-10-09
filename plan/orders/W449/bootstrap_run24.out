@@ -1,0 +1,35 @@
+[bootstrap 20:56:59] migration-root ledger already committed
+FRESH_RECEIPTS 16 brandfetch,commons-agency,europeana,internet-archive,nara,nasa,nasa-3d,nasa-svs,openverse,pixabay,polyhaven,smithsonian,unsplash,usgs-3dep,wikimedia,youtube
+[ship 20:57:00] ship preflight
+ship preflight: READY (24201 channel JSON files checked)
+[ship 20:57:05] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 20:57:07] export W287 provider qualification snapshot
+[ship 20:57:08] preship check
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33720.0872
+PASS test_w358_p04_p06_real.mjs 34.65s
+
+HARDENING_TIMINGS_SLOWEST_FIRST
+196.92s test_provider_qualification_genesis.mjs
+183.98s test_p_recovery_memo.mjs
+64.31s test_provider_qualification_release.mjs
+44.02s test_pool_slice_stream.mjs
+42.80s test_auto_repair_runner.mjs
+41.48s test_engine_release_comparison_reuse.mjs
+39.51s test_provider_revalidation.mjs
+36.88s test_job_revision.mjs
+34.65s test_w358_p04_p06_real.mjs
+32.86s test_provider_qualification_migration_root.mjs
+26.51s test_channel_projects.mjs
+24.87s test_stage_timing.mjs
+23.70s test_p_readiness.mjs
+23.27s test_engine_release_generated_orders.mjs
+20.94s test_retention_thumbnail.mjs
+HARDENING_SUMMARY mode=all executions=382 passed=378 failed=4 timedOut=0 skippedLive=0 totalSeconds=3469.83
+HARDENING_CACHE_SCOPES traced=308 input-closure=0 candidate=70 reused=same-candidate:45 portableShare=81%
+FAILED_TESTS=test_p_recovery_memo.mjs,test_p07_base_allocation.mjs,test_production_routing.mjs,test_provider_revalidation.mjs
+[ship 21:12:57] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=successor-release exit=7
+BOOTSTRAP_EXIT=7
