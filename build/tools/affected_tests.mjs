@@ -11,7 +11,7 @@ import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardenin
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 // The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
-import {RELEASE_CANDIDATE_PATHS} from "./lib/preship_untracked_guard.mjs";
+import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
 
 
 function git(root, args) {
@@ -30,7 +30,7 @@ export function affectedTestArguments(test) {
 // so they must not trigger the serial fallback (which stops at the first failure: one failure per ship, 2026-10-01).
 export function repositoryStatus(root = process.cwd()) {
   return String(git(root, ["status", "--porcelain=v1", "--untracked-files=all"])).replaceAll("\r\n", "\n")
-    .split("\n").filter(line => !/^.. "?plan\/orders\//.test(line) && !(line.startsWith("?? ") && RELEASE_CANDIDATE_PATHS.includes(line.slice(3).trim()))).join("\n").trim();
+    .split("\n").filter(line => !/^.. "?plan\/orders\//.test(line) && !isReleaseCandidateStatusLine(line)).join("\n").trim();
 }
 
 function walkTests(root) {

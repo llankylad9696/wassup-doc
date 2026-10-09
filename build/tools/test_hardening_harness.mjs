@@ -119,3 +119,15 @@ if (fs.existsSync(githubRoot)) {
 assert.deepEqual(suspicious, [], `GitHub helper scripts may not rewrite committed tests: ${suspicious.join(", ")}`);
 
 console.log("test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, doctrine truth, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in)");
+
+// Bootstrap run 23: a successor ship leaves the committed release projection as " M"; the hardening and affected-test
+// status filters must exempt exactly that path in exactly the "??" and " M" states (engine_release.mjs parity).
+{
+  const {isReleaseCandidateStatusLine} = await import("./lib/preship_untracked_guard.mjs");
+  assert.equal(isReleaseCandidateStatusLine("?? build/audit/provider_qualification_release.json"), true);
+  assert.equal(isReleaseCandidateStatusLine(" M build/audit/provider_qualification_release.json"), true);
+  assert.equal(isReleaseCandidateStatusLine("M  build/audit/provider_qualification_release.json"), false, "a staged projection stays dirty");
+  assert.equal(isReleaseCandidateStatusLine(" M build/tools/affected_tests.mjs"), false);
+  assert.doesNotMatch(verifier, /replaceAll\("\r\n", "\n"\)\.trim\(\);/, "repository status must keep a leading porcelain space");
+  console.log("test_hardening_harness: PASS (release-candidate projection exemption)");
+}

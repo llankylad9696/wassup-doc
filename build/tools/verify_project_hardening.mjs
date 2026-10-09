@@ -10,7 +10,7 @@ import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
 import {canonicalTestEnvironment, collectTestTrace, getCanonicalTestCache, recordCanonicalTestResults, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
-import {RELEASE_CANDIDATE_PATHS} from "./lib/preship_untracked_guard.mjs";
+import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -69,7 +69,8 @@ function repositoryStatus() {
     maxBuffer: 256 * 1024 * 1024,
   });
   if (result.status !== 0) throw new Error(`git status failed while enforcing test isolation: ${result.stderr || result.error?.message || result.status}`);
-  return String(result.stdout || "").replaceAll("\r\n", "\n").trim();
+  // trimEnd, not trim: a leading " M" porcelain code is significant (isReleaseCandidateStatusLine).
+  return String(result.stdout || "").replaceAll("\r\n", "\n").trimEnd();
 }
 
 // Evidence must describe committed code only: refuse a dirty start. Each child is also compared
@@ -81,7 +82,7 @@ function repositoryStatus() {
 // the preship untracked guard uses; only as untracked ("??"), never as a modified tracked file.
 // Recording compares against this raw start status, not the exempt-filtered one: the projection stays untracked all run.
 const startRepositoryStatus = repositoryStatus();
-const initialRepositoryStatus = startRepositoryStatus.split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !(line.startsWith("?? ") && RELEASE_CANDIDATE_PATHS.includes(line.slice(3).trim()))).join("\n");
+const initialRepositoryStatus = startRepositoryStatus.split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json" && !isReleaseCandidateStatusLine(line)).join("\n");
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
 function runOne(name, round = null) {
