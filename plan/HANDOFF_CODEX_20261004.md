@@ -2060,3 +2060,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      USER ASKS (2026-10-09): get Video 1 done ASAP; before the run, a go/no-go refresh: re-collect competitor
      outlier research, re-check topic relevance, re-verify script facts (July script), regenerate titles/
      thumbnails/metadata from fresh patterns. EP001 NOT READY.
+177. UPDATE (2026-10-09 ~11:30 SAST, Claude director): W425 MERGED (3ec684d). Read-only migration plan refused:
+     needs a dual-digest release tag; none exists, and creating one needs the qualification projection candidate
+     whose exporter needs the lineage (circular). New order W449 (plan/orders/W449/W449-ORDER.md): genesis export
+     flag + bootstrap runbook. Needs an architect schematic (Claude) then Luna. Still running: W446/W447 architect
+     agents. EP001 NOT READY; release/ship blocked on W449 + the user's manifest approval.
