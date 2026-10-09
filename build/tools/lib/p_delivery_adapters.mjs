@@ -26,6 +26,8 @@ import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
 import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
+import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256} from "./reuse_ledger.mjs";
+import {reuseValueHash} from "./reuse_identity.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
@@ -52,6 +54,47 @@ const readBound = (root, value, label) => {
 };
 const output = (role, relativePath, payload, payloadSchema) => ({role, relativePath, payload, schema: payloadSchema});
 
+function normalizeFindingIdentity(value){
+  if(Array.isArray(value))return value.map(normalizeFindingIdentity);
+  if(!value||typeof value!=="object")return value;
+  return Object.fromEntries(Object.keys(value).sort().filter(key=>!/[\/]?(?:timestamp|reviewer|producer|request|response|session|identity|trace|duration|usage)/i.test(key)).map(key=>[key,normalizeFindingIdentity(value[key])]));
+}
+
+/** Content identity for a review/audit result; finding order is intentionally retained. */
+export function buildQaReuseIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity,findings=[]}={}){
+  if(!scope||!Array.isArray(mediaManifest?.items)||!mediaManifest.items.length||!reviewerIdentity||!producerIdentity)throw new TypeError("QA reuse identity requires scope, artifacts, route identities, and producer/reviewer identities");
+  if((reviewerIdentity.sessionId&&reviewerIdentity.sessionId===producerIdentity.sessionId)||(reviewerIdentity.requestId&&reviewerIdentity.requestId===producerIdentity.requestId))throw new TypeError("QA reuse identity requires distinct producer and reviewer identities");
+  const artifacts=mediaManifest.items.map(item=>({itemId:item.itemId,sha256:String(item.sha256||"").replace(/^sha256:/,""),kind:item.kind||item.type||null})).sort((a,b)=>a.itemId.localeCompare(b.itemId));
+  if(artifacts.some(item=>!item.itemId||!hashPattern.test(item.sha256)))throw new TypeError("QA reuse identity requires current artifact hashes");
+  const components={scope,artifacts,policyHash:reuseValueHash(policy??{}),rubricHash:reuseValueHash(rubric??{}),route:route||{},reviewerIdentity,producerIdentity,findings:normalizeFindingIdentity(findings)};
+  const componentDigests=reuseComponentDigests(components);
+  return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
+}
+
+function qaRequestIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity}){
+  const completed=buildQaReuseIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity,findings:[]});
+  const components={...completed.components};delete components.findings;
+  const componentDigests=reuseComponentDigests(components);
+  return {componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
+}
+
+function readQaCache(file,requestIdentity){
+  try{
+    const doc=JSON.parse(fs.readFileSync(file,"utf8"));
+    if(doc.schemaVersion!==1||doc.requestIdentitySha256!==requestIdentity.identitySha256||!doc.review||typeof doc.review!=="object")return null;
+    return doc.review;
+  }catch{return null;}
+}
+
+function writeQaCache(file,requestIdentity,review){
+  const serialized=JSON.stringify({schemaVersion:1,requestIdentitySha256:requestIdentity.identitySha256,review},null,2)+"\n";
+  if(/(?:\b(?:sk|ghp|gho|xox[baprs])-|bearer\s+)[a-z0-9._-]{12,}|(?:password|secret|token|api[-_ ]?key|authorization)\s*[:=]\s*\S+/i.test(serialized))throw Object.assign(new Error("P12 review cache contains secret-shaped content"),{code:"QA_BLOCK"});
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp,serialized,{flag:"wx"});
+  renameWithRetry(temp,file,{removeSourceOnFailure:true});
+}
+
 function requireService(context, name, services) {
   const fn = services?.[name] || context?.services?.p12?.[name];
   if (typeof fn !== "function") throw new Error(`P12 service adapter is unavailable: ${name}`);
@@ -64,7 +107,13 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
   if (typeof reviewer !== "function") reviewer = requireService(context, "review", context.services?.p12);
   const expectedIds = mediaManifest.items.map(item => item.itemId);
   if (expectedIds.some(value => typeof value !== "string" || !value) || new Set(expectedIds).size !== expectedIds.length) throw new Error("P12 QA media manifest has missing or duplicate item identities");
-  const review = await reviewer({scope, mediaManifest, episodeId: context.episode, runId: context.runId, producerIdentity});
+  const expectedReviewer=reviewer.reviewerIdentity||context.services?.p12?.reviewerIdentity||null;
+  const expectedRoute=reviewer.route||context.services?.p12?.reviewRoute||null;
+  const requestIdentity=expectedReviewer&&expectedRoute?qaRequestIdentity({scope,mediaManifest,policy:context.policy,rubric:context.policy?.qaRubric||context.policy?.rubric,route:expectedRoute,reviewerIdentity:expectedReviewer,producerIdentity}):null;
+  const cacheFile=requestIdentity?path.join(context.root,"build/runtime/qa_reuse",`${requestIdentity.identitySha256}.json`):null;
+  let review=cacheFile?readQaCache(cacheFile,requestIdentity):null;
+  const reused=!!review;
+  if(!review)review=await reviewer({scope, mediaManifest, episodeId: context.episode, runId: context.runId, producerIdentity});
   assertSchema(review, "PIndependentReviewV1");
   const actualIds = review.findings.map(row => row.itemId);
   const observedHashes = mediaManifest.items.map(item => item.sha256.startsWith("sha256:") ? item.sha256 : `sha256:${item.sha256}`);
@@ -77,6 +126,12 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
   }
   const branchCheck=validatePActualMediaReviewRecord({context,review,scope,items:mediaManifest.items,producerIdentity:producerIdentity||review.producerIdentity});
   if(!branchCheck.ok)throw Object.assign(new Error(`P12 ${scope} review evidence is invalid: ${branchCheck.errors.join("; ")}`),{code:"QA_BLOCK"});
+  const identity=buildQaReuseIdentity({scope,mediaManifest,policy:context.policy,rubric:context.policy?.qaRubric||context.policy?.rubric,route:review.route,reviewerIdentity:review.reviewerIdentity,producerIdentity:review.producerIdentity,findings:review.findings});
+  if(cacheFile&&!reused)writeQaCache(cacheFile,requestIdentity,review);
+  const ledgerPath=path.join(context.root,"build/runtime/qa_reuse.jsonl");
+  appendReuseLedgerRow({ledgerPath,row:{step:"qa-review",unitId:`${scope.toLowerCase()}-${identity.identitySha256.slice(0,16)}`,identitySha256:identity.identitySha256,outcome:reused?"hit":"ran",missReason:null,componentDigests:identity.componentDigests}});
+  const summary=summarizeReuseLedger(readReuseLedger({ledgerPath})).steps["qa-review"];
+  console.log(`P12 QA reuse hit rate: ${summary.hit}/${summary.total} (${Math.round(summary.hitRate*100)}%)`);
   return review;
 }
 

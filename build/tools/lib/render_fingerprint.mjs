@@ -2,8 +2,21 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveEpisodeMode, sliceBasename } from "./episode_mode.mjs";
+import { reuseComponentDigests, reuseIdentitySha256 } from "./reuse_ledger.mjs";
 
 export const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+/** Identity for one rendered chapter. Values describe inputs only; paths and run details are excluded. */
+export function renderChunkIdentity({root,chapterDir,chapterInputHash,graphHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd,chapterId}={}){
+  if(!root||!chapterDir||!chapterId||![chapterInputHash,graphHash,deliveryProfileHash,rendererHash].every(value=>/^[a-f0-9]{64}$/i.test(String(value||""))))throw new TypeError("render chunk identity requires current chapter, graph, profile, and renderer hashes");
+  if(gpu!==true)throw new TypeError("render chunk identity requires GPU rendering");
+  if(!Number.isSafeInteger(frameStart)||!Number.isSafeInteger(frameEnd)||frameStart<0||frameEnd<frameStart)throw new TypeError("render chunk identity requires exact valid frame bounds");
+  const closureHash=chapterFingerprint(root,chapterDir);
+  if(!closureHash)throw new Error("render chunk asset closure is unavailable");
+  const components={chapterId,chapterInputHash,graphHash,assetClosureHash:closureHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd};
+  const componentDigests=reuseComponentDigests(components);
+  return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
+}
 export function chapterFingerprint(root,chDir){
   root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;

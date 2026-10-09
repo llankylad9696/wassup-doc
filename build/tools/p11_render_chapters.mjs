@@ -4,7 +4,8 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {validateRenderGraph} from "./lib/render_graph.mjs";
-import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
+import {chapterFingerprint, renderChunkIdentity, sha256File} from "./lib/render_fingerprint.mjs";
+import {appendReuseLedgerRow} from "./lib/reuse_ledger.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
 import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
@@ -56,6 +57,8 @@ export function validateChapterManifest({manifest, root = process.cwd(), episode
       const evidence = readJson(provenanceFile), stat = fs.statSync(outputFile), actualHash = sha256File(outputFile), fingerprint = chapterFingerprint(root, path.join(root, dir));
       const profile = loadDeliveryProfile(root);
       if (evidence.episode !== ep || evidence.chapter !== chapter.id || evidence.outputSha256 !== actualHash || evidence.bytes !== stat.size || !HASH.test(evidence.inputFingerprint || "") || evidence.inputFingerprint !== fingerprint) errors.push(`chapter ${chapter.id} render provenance is stale`);
+      if (evidence.gpu !== true || evidence.schemaVersion !== 2 || !HASH.test(evidence.renderIdentity?.identitySha256 || "") || evidence.renderIdentity?.components?.gpu !== true) errors.push(`chapter ${chapter.id} render provenance lacks current GPU-bound chunk identity`);
+      if (renderGraph && evidence.renderIdentity?.components?.graphHash !== renderGraph.graphHash) errors.push(`chapter ${chapter.id} render provenance uses a stale graph identity`);
       if (!Number.isFinite(Number(evidence.durationSeconds)) || Math.abs(Number(evidence.durationSeconds) - Number(chapter.dur)) > 0.5) errors.push(`chapter ${chapter.id} render duration does not match the lock`);
       if (!Number.isFinite(Number(evidence.fps)) || Number(evidence.fps) <= 0 || !["draft", "looks", "delivery", "standard", "high"].includes(evidence.quality)) errors.push(`chapter ${chapter.id} render quality evidence is malformed`);
       if (evidence.deliveryProfile?.id !== profile.id || evidence.deliveryProfile?.sha256 !== profile.sha256) errors.push(`chapter ${chapter.id} render used a stale delivery profile`);
@@ -110,9 +113,11 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
       const dir=path.join(context.root,"videos",context.episode,"chapters",composition.chapterId),index=path.join(dir,"index.html"),out=path.join(dir,"render.mp4"),fingerprint=chapterFingerprint(context.root,dir);
       if(!fingerprint)throw Object.assign(new Error(`P11 could not compute the render input closure for ${composition.chapterId}`),{code:"STALE_CHECKPOINT"});
       const profileBinding={id:context.deliveryProfile.id,sha256:context.deliveryProfile.sha256},provenancePath=path.join(dir,"render_provenance.json");
+      const startMs=Number(composition.presentationStartMs??0),endMs=Number(composition.presentationEndMs??startMs+Number(composition.durationMs)),frameStart=Math.round(startMs*Number(fps)/1000),frameEnd=Math.max(frameStart,Math.round(endMs*Number(fps)/1000)-1);
+      const chunk=renderChunkIdentity({root:context.root,chapterDir:dir,chapterInputHash:composition.inputFingerprint||composition.inputHash,graphHash:context.renderGraphHash,deliveryProfileHash:profileBinding.sha256,rendererHash:session.cliSha256,gpu:true,frameStart,frameEnd,chapterId:composition.chapterId});
       let reused=false,probe=null,outputHash=null;
       if(fs.existsSync(out)&&fs.existsSync(provenancePath)){
-        try{const prior=readJson(provenancePath);outputHash=sha256File(out);if(prior.inputFingerprint===fingerprint&&prior.outputSha256===outputHash&&prior.toolchainHash===session.cliSha256&&prior.deliveryProfile?.sha256===profileBinding.sha256){const info=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");reused=true;}}}catch{reused=false;}
+        try{const prior=readJson(provenancePath);outputHash=sha256File(out);if(prior.renderIdentity?.identitySha256===chunk.identitySha256&&prior.outputSha256===outputHash){const info=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");const video=(probe.streams||[]).find(row=>row.codec_type==="video"),duration=Number(probe.format?.duration);reused=!!video&&Number.isFinite(duration)&&duration>0;}}}catch{reused=false;}
       }
       let renderResult=null;
       if(!reused){renderResult=await session.render({projectDir:dir,outputPath:out,fps,quality,gpu:true,timeoutMs:Math.max(900000,Math.round(Number(composition.durationMs)*5))});
@@ -120,11 +125,13 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
         if(measured?.error||measured?.status!==0)throw Object.assign(new Error(`P11 output probe failed for ${composition.chapterId}`),{code:"RENDER_FAILURE"});probe=JSON.parse(measured.stdout||"{}");outputHash=sha256File(out);
         const video=(probe.streams||[]).find(row=>row.codec_type==="video"),durationSeconds=Number(probe.format?.duration);
         if(!video||!Number.isFinite(durationSeconds)||durationSeconds<=0)throw Object.assign(new Error(`P11 produced no valid output probe for ${composition.chapterId}`),{code:"QA_BLOCK"});
-        fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:1,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true},null,2)+"\n");
+        fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:2,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true,renderIdentity:chunk},null,2)+"\n");
       }
+      appendReuseLedgerRow({ledgerPath:path.join(context.root,"build/runtime/render_reuse.jsonl"),row:{step:"render",unitId:`chapter-${composition.chapterId}`,identitySha256:chunk.identitySha256,outcome:reused?"hit":"ran",missReason:null,componentDigests:chunk.componentDigests}});
       const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
       results.push({chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult});
     }
+    console.log(`P11 render reuse hit rate: ${results.filter(row=>row.reused).length}/${results.length} (${results.length?Math.round(results.filter(row=>row.reused).length/results.length*100):0}%)`);
     return results;
   }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:error.code||"RENDER_FAILURE",cause:error});}
   finally{await session?.close?.();}
