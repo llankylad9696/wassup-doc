@@ -113,7 +113,10 @@ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", "TQP_SHIP_PARENT_PID", RELEASE_OWNER_ENV]);
 // W454A D4: launcher/session noise split test identities (22 environment hashes over 5000 records, 2026-10-09). Dropped
 // keys are also absent from the test child (testChildEnvironment derives from this object), so identity stays exact.
-const NON_TEST_ENV_PATTERN = /^(?:npm_(?!execpath$|node_execpath$).*|INIT_CWD|WT_SESSION|WT_PROFILE_ID|TERM_SESSION_ID|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|VSCODE_.*|CODEX_THREAD_ID|CODEX_SHELL|CODEX_INTERNAL_.*|CLAUDECODE|CLAUDE_CODE.*|CLAUDE_.*SESSION.*|SESSIONNAME|PROMPT|PS1|COLUMNS|LINES|TQP_TEST_TRACE_.*)$/i;
+const NON_TEST_ENV_PATTERN = /^(?:npm_(?!execpath$|node_execpath$).*|INIT_CWD|WT_SESSION|WT_PROFILE_ID|TERM_SESSION_ID|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|VSCODE_.*|CODEX_THREAD_ID|CODEX_SHELL|CODEX_INTERNAL_.*|CLAUDECODE|CLAUDE_CODE.*|CLAUDE_.*SESSION.*|SESSIONNAME|PROMPT|PS1|COLUMNS|LINES|TQP_TEST_TRACE_.*|BOOTSTRAP_(?:ROOT|SNAPSHOT)|SHIP_SNAPSHOT|BAGGAGE|SENTRY-TRACE|CLAUDE_PID|CLAUDE_EFFORT|CHROME_CRASHPAD_PIPE_NAME|FPS_BROWSER_.*)$/i;
+// Runs 24-27 (2026-10-09): per-run launcher values (bootstrap/ship mktemp snapshot paths, Claude process and trace ids)
+// changed the environment hash on every bootstrap, so 0 of ~130 cacheable tests reused across runs. Records now carry
+// per-key value digests (never values) so environmentDriftKeys() names any key that splits identities again.
 const TRACED_ENV_EXCLUDED = /^(?:PATH|PATHEXT)$/i;
 export function canonicalTestEnvironment() {
   return Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1", TQP_QUIET: "1"})
@@ -121,6 +124,13 @@ export function canonicalTestEnvironment() {
     .map(([key, value]) => [key, key === "NODE_OPTIONS" ? String(value).split(/\s+/).filter(token => token && token !== traceImportFlag()).join(" ") : value])
     .filter(([key, value]) => key !== "NODE_OPTIONS" || value)
     .sort(([a], [b]) => a.localeCompare(b)));
+}
+function environmentKeyDigests(env = tracedTestEnvironment()) { return Object.fromEntries(Object.entries(env).map(([key, value]) => [key, sha256(`${key}=${value}`).slice(0, 16)])); }
+export function environmentDriftKeys(root) {
+  const latest = [...readTestCache(root).records].reverse().find(row => row.cacheScope === "traced" && row.environmentKeyDigests && typeof row.environmentKeyDigests === "object");
+  if (!latest) return [];
+  const current = environmentKeyDigests(), keys = new Set([...Object.keys(current), ...Object.keys(latest.environmentKeyDigests)]);
+  return [...keys].filter(key => current[key] !== latest.environmentKeyDigests[key]).sort();
 }
 export function tracedTestEnvironment() { return Object.fromEntries(Object.entries(canonicalTestEnvironment()).filter(([key]) => !TRACED_ENV_EXCLUDED.test(key))); }
 const testChildEnvironment = () => quietTestEnvironment(canonicalTestEnvironment());
@@ -434,7 +444,7 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
     const identity = tracedTestIdentity(root, test, trace.inputPaths);
     return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
       environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
-      traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), status, outputSha256, durationMs, startedAt, endedAt, sourceIsolation: true,
+      traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, durationMs, startedAt, endedAt, sourceIsolation: true,
       sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: "traced", trustedBaseline: false};
   }
   const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
@@ -765,6 +775,7 @@ function main() {
     }
     console.log(`AFFECTED_TESTS_SUMMARY passed=${results.filter(row => row.status === "passed").length} failed=${results.filter(row => row.status !== "passed").length}`);
     console.log(`AFFECTED_TESTS_CACHE_SCOPES ${summarizeTestCacheScopes(results)}`);
+    const drift = environmentDriftKeys(root); if (drift.length) console.log(`CACHE_ENV_DRIFT keys=${drift.join(",")}`);
     if (results.some(row => row.status !== "passed")) throw new Error("one or more affected tests failed");
   } else console.log(JSON.stringify({status: "passed", ...plan, results}, null, 2));
 }

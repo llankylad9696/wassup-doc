@@ -137,6 +137,21 @@ test("session noise does not split the test environment", () => {
   } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
+test("per-run launcher values do not split traced identities (runs 24-27: 0 cross-run reuse)", () => {
+  const volatile = ["BOOTSTRAP_ROOT", "BOOTSTRAP_SNAPSHOT", "SHIP_SNAPSHOT", "BAGGAGE", "SENTRY-TRACE", "CLAUDE_PID", "CLAUDE_EFFORT", "CHROME_CRASHPAD_PIPE_NAME", "FPS_BROWSER_APP_PROFILE_STRING"];
+  const saved = Object.fromEntries(volatile.map(key => [key, process.env[key]]));
+  try {
+    for (const key of volatile) process.env[key] = "run-a";
+    const first = JSON.stringify(tracedTestEnvironment());
+    for (const key of volatile) process.env[key] = "run-b";
+    assert.equal(JSON.stringify(tracedTestEnvironment()), first);
+    for (const key of volatile) assert.equal(canonicalTestEnvironment()[key], undefined);
+  } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
+  const source = fs.readFileSync(new URL("./affected_tests.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("environmentKeyDigests: environmentKeyDigests()"), "traced records carry per-key environment digests");
+  assert.ok(source.includes("CACHE_ENV_DRIFT keys="), "affected-test summary names environment keys that split identities");
+});
+
 test("a tampered trace set is never reused", () => {
   try {
     const record = getCanonicalTestCache(root, testName, {candidateTreeHash: hash(6)});

@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {canonicalTestEnvironment, collectTestTrace, getCanonicalTestCache, recordCanonicalTestResults, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {canonicalTestEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -267,6 +267,7 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
   console.log(`${row.seconds.toFixed(2)}s ${row.name}${row.round == null ? "" : `#${row.round}`}`);
 }
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
+{ const drift = environmentDriftKeys(ROOT); if (drift.length) console.log(`CACHE_ENV_DRIFT keys=${drift.join(",")}`); }
 const recordedRows = repositoryStatus() === startRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
 { const scope = new Map(recordedRows.map(row => [row.test, row.cacheScope])); console.log(`HARDENING_CACHE_SCOPES ${summarizeTestCacheScopes(results.map(row => { const name = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name; return {cacheScope: row.cacheRecord?.cacheScope || scope.get(name) || null, reused: row.reused || null}; }))}`); }
 if (failures.length) {
