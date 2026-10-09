@@ -12,3 +12,8 @@ Files:, Authority, exact edits, fail-closed rules, Acceptance: (focused tests + 
 build/tools/lib/p_recovery_resolver.mjs: B2 owns it; B7 must sequence after B2 and say so). Change NO other file.
 Do not run ship_release.sh, bootstrap scripts, or anything in .worktrees/ENG-rel. Keep CPU light (no full suites).
 End your report with `W454B3D-READY: yes|no`.
+
+Amendment (director 2026-10-09): your first pass held dispatch because the 4-file scope omitted the Opus and Gemini
+validation owners. Expand the Files: list to every file the design needs (still disjoint from W454B2/W454B7/W454B8:
+p_stage_runtime.mjs, p_recovery_resolver.mjs, PipelineStageReceiptV1.schema.json, engine_release.mjs), split into
+W454B3a/B3b if that keeps lanes small, and finish with READY: yes.
