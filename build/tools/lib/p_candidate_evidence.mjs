@@ -48,8 +48,16 @@ export async function buildPPreview({file,root,episode,runId,window,recipe,measu
   const sourceHash=await fileHash(file);const previewPath=episodePreviewPath({root,episode,sourceSha256:sourceHash,startMs:window.startMs,endMs:window.endMs,recipe});
   if(typeof measure?.probe!=="function")throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
   let measurement=null;
+  const receiptFile=`${previewPath}.json`,recipeHash=hash({sourceHash,window,recipe:recipe||{}});
   for(let attempt=0;attempt<2;attempt++){
-    if(attempt===1&&fs.existsSync(previewPath)){const ext=path.extname(previewPath);fs.renameSync(previewPath,`${previewPath.slice(0,previewPath.length-ext.length)}.corrupt-${crypto.randomUUID()}${ext}`);}
+    if(fs.existsSync(previewPath)){
+      let receipt=null,bytesHash=null;
+      try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));bytesHash=await fileHash(previewPath);}catch{}
+      if(receipt?.schemaVersion!==1||receipt.recipeHash!==recipeHash||receipt.previewSha256!==bytesHash){
+        const ext=path.extname(previewPath);for(const target of [previewPath,receiptFile])if(fs.existsSync(target))try{fs.renameSync(target,`${target.slice(0,target.length-(target===previewPath?ext.length:3))}.corrupt-${crypto.randomUUID()}${target===previewPath?ext:".json"}`);}catch{}
+      }
+    }
+    if(attempt===1&&fs.existsSync(previewPath)){const ext=path.extname(previewPath);fs.renameSync(previewPath,`${previewPath.slice(0,previewPath.length-ext.length)}.corrupt-${crypto.randomUUID()}${ext}`);try{fs.rmSync(receiptFile,{force:true});}catch{}}
     if(!fs.existsSync(previewPath)){
       if(typeof measure?.extract!=="function")throw fail("bounded preview extractor is unavailable","AUTH_UNAVAILABLE");
       await measure.extract({input:file,output:previewPath,startMs:window.startMs,endMs:window.endMs,recipe});
@@ -59,6 +67,8 @@ export async function buildPPreview({file,root,episode,runId,window,recipe,measu
     if(attempt===1)throw fail("preview measurement is missing or failed","TECHNICAL_REJECT");
   }
   const previewHash=await fileHash(previewPath);
+  const receipt={schemaVersion:1,recipeHash,previewSha256:previewHash};
+  const receiptTemp=`${receiptFile}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(receiptTemp,`${JSON.stringify(receipt)}\n`,{flag:"wx"});fs.renameSync(receiptTemp,receiptFile);
   return {schemaVersion:"PPreviewReceiptV1",sourceContentSha256:sourceHash,previewSha256:previewHash,recipe:recipe||{},measurement,temporalWindowMs:{start:window.startMs,end:window.endMs},relativePath:path.relative(root,previewPath).replaceAll("\\","/")};
 }
 async function fileHash(file){return await new Promise((resolve,reject)=>{const digest=crypto.createHash("sha256"),stream=fs.createReadStream(file);stream.on("data",chunk=>digest.update(chunk));stream.on("error",reject);stream.on("end",()=>resolve(digest.digest("hex")));});}

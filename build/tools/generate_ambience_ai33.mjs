@@ -177,10 +177,10 @@ export async function generateAmbienceBeds({ root = process.cwd(), episode, plan
   if (!Number.isInteger(maxPerRole) || maxPerRole < 1 || maxPerRole > 2 || !Number.isInteger(maxEpisode) || maxEpisode < 1 || maxEpisode > 8) throw new AmbienceGenerationError("ambience-policy-invalid", "ambience generation caps must be integer values of at most 2 per role and 8 per episode", { maxPerRole, maxEpisode });
   if (!producerRunId || !reviewerRunId || producerRunId === reviewerRunId) throw new AmbienceGenerationError("reviewer-not-independent", "ambience producer and reviewer run ids must differ");
   const groups = roleRows(plan);
-  const materialRoot = outputDir || path.join(root, "build", "runtime", "media-cache", "ambience", String(episode).toUpperCase(), `${producerRunId}-${crypto.randomBytes(4).toString("hex")}`);
+  const materialRoot = outputDir || path.join(root, "videos", String(episode).toUpperCase(), "_work", "ambience", `${producerRunId}-${crypto.randomBytes(4).toString("hex")}`);
   const projectRoot = path.resolve(root), resolvedMaterialRoot = path.resolve(materialRoot);
   if (resolvedMaterialRoot === projectRoot || !resolvedMaterialRoot.startsWith(`${projectRoot}${path.sep}`)) throw new AmbienceGenerationError("ambience-output-escape", "ambience output must remain inside the project");
-  const episodeRoot = path.resolve(root, "build", "runtime", "media-cache", "ambience", String(episode).toUpperCase());
+  const episodeRoot = path.resolve(root, "videos", String(episode).toUpperCase(), "_work", "ambience");
   if (resolvedMaterialRoot !== episodeRoot && !resolvedMaterialRoot.startsWith(`${episodeRoot}${path.sep}`)) throw new AmbienceGenerationError("ambience-output-episode-mismatch", "ambience output must be scoped to the current episode");
   if (fs.existsSync(materialRoot)) throw new AmbienceGenerationError("ambience-output-reuse", "ambience output directory already exists; cross-run reuse is forbidden", { materialRoot });
   fs.mkdirSync(materialRoot, { recursive: true });

@@ -27,7 +27,7 @@ const safe = buildAmbiencePrompt({ role: "river", durationSec: 7, descriptors: [
 assert.match(safe, /instrumental/i);
 assert.match(buildAmbiencePrompt({ role: "river", durationSec: 7, descriptors: "deep sub-bass drone, slow evolving pads, distant low rumble, no percussion" }), /deep sub-bass drone/);
 assert.throws(() => requireMusicTaskModel({ createdAt: "2026-09-23T00:00:00.000Z" }, "missing-model-task"), /model identity/);
-await assert.rejects(() => generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "p", reviewerRunId: "r", outputDir: path.join(root, "build/runtime/media-cache/ambience", epA, "missing-time"), ai33: { generateInstrumental: async () => ({ task: {}, taskId: "missing-time", requestId: "missing-time", urls: [] }) } }), error => error.code === "ai33-model-missing" || error.code === "ai33-generated-at-missing");
+await assert.rejects(() => generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "p", reviewerRunId: "r", outputDir: path.join(root, "videos", epA, "_work/ambience", "missing-time"), ai33: { generateInstrumental: async () => ({ task: {}, taskId: "missing-time", requestId: "missing-time", urls: [] }) } }), error => error.code === "ai33-model-missing" || error.code === "ai33-generated-at-missing");
 for (const bad of ["in the style of Taylor Swift", "a verse with lyrics: stay with me", "Adele inspired", "Disney film atmosphere"]) assert.throws(() => buildAmbiencePrompt({ role: "river", durationSec: 4, descriptors: [bad] }), error => error instanceof AmbiencePromptSafetyError);
 assert.deepEqual(validateAmbienceReview({ auditioned: true, reviewerRunId: "review", observedAudio: "steady low texture with no abrupt change", checks: { noVocalsOrLyrics: true, noRecognizableMelody: true, steadyUnderNarration: true, noAbruptTransients: true, loopSeamPass: true } }, { producerRunId: "producer", reviewerRunId: "review" }).ok, true);
 assert.equal(validateAmbienceReview({ auditioned: true, reviewerRunId: "review", observedAudio: "steady low texture with no abrupt change", checks: { noVocalsOrLyrics: false } }, { producerRunId: "producer", reviewerRunId: "review" }).code, "ambience-review-failed");
@@ -35,7 +35,7 @@ assert.throws(() => assertAmbiencePromptSafe("instrumental bed for Taylor Swift"
 assert.throws(() => assertAmbiencePromptSafe("instrumental bed for ADELE"), error => error instanceof AmbiencePromptSafetyError);
 
 let calls = 0;
-const generated = await generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "producer-901", reviewerRunId: "review-901", policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 }, outputDir: path.join(root, "build/runtime/media-cache/ambience", epA, "run"), ai33: {
+const generated = await generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "producer-901", reviewerRunId: "review-901", policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 }, outputDir: path.join(root, "videos", epA, "_work/ambience", "run"), ai33: {
   async generateInstrumental({ prompt, durationSec, includeDuration }) { assert([7,8].includes(durationSec)); assert.equal(includeDuration, true); calls += 1; const file = fixtureAudio(`build/runtime/media-cache/ambience/${epA}/run/source-${calls}.wav`, 100 + calls); return { task: { model: "suno-fixture", createdAt: "2026-09-23T00:00:00.000Z" }, taskId: `task-${calls}`, requestId: `task-${calls}`, model: "suno-fixture", generatedAt: "2026-09-23T00:00:00.000Z", urls: [`https://fixture.test/source-${calls}.wav`], prompt, file }; },
   async download(_url, destination) { const source = path.join(root, "build/runtime/media-cache/ambience", epA, "run", `source-${calls}.wav`); fs.copyFileSync(source, destination); },
 }, reviewer: async ({ file }) => ({ auditioned: true, reviewerRunId: "review-901", observedAudio: "steady low texture suitable under narration", checks: { noVocalsOrLyrics: true, noRecognizableMelody: true, steadyUnderNarration: true, noAbruptTransients: true, loopSeamPass: true }, file }) });
@@ -48,7 +48,7 @@ assert.equal(generated.beds[0].provenance.model, "suno-fixture");
 
 let retryCalls = 0;
 const fallbackFile = fixtureAudio("fallback.wav", 220);
-const retried = await generateAmbienceBeds({ root, episode: epB, plan: planAmbienceBeds([{ id: "scene", role: "forest", durationSec: 3 }]), producerRunId: "producer-902", reviewerRunId: "review-902", policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 }, outputDir: path.join(root, "build/runtime/media-cache/ambience", epB, "run"), ai33: {
+const retried = await generateAmbienceBeds({ root, episode: epB, plan: planAmbienceBeds([{ id: "scene", role: "forest", durationSec: 3 }]), producerRunId: "producer-902", reviewerRunId: "review-902", policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 }, outputDir: path.join(root, "videos", epB, "_work/ambience", "run"), ai33: {
   async generateInstrumental() { retryCalls += 1; const file = fixtureAudio(`build/runtime/media-cache/ambience/${epB}/run/source-${retryCalls}.wav`, 120 + retryCalls); return { task: { model: "suno-fixture", createdAt: "2026-09-23T00:00:00.000Z" }, taskId: `retry-${retryCalls}`, requestId: `retry-${retryCalls}`, model: "suno-fixture", generatedAt: "2026-09-23T00:00:00.000Z", urls: [`https://fixture.test/retry-${retryCalls}.wav`] }; },
   async download(_url, destination) { fs.copyFileSync(path.join(root, "build/runtime/media-cache/ambience", epB, "run", `source-${retryCalls}.wav`), destination); },
 }, reviewer: async () => ({ auditioned: true, reviewerRunId: "review-902", observedAudio: "fails the ambient review", checks: { noVocalsOrLyrics: true, noRecognizableMelody: false, steadyUnderNarration: true, noAbruptTransients: true, loopSeamPass: true } }), fallbackResolvers: { channelKit: async () => ({ file: fallbackFile, fileSha256: hash(fallbackFile), license: "owned", approved: true }) } });
@@ -62,7 +62,7 @@ const capped = await generateAmbienceBeds({
   episode: epC,
   plan: planAmbienceBeds(capRoles),
   policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 },
-  outputDir: path.join(root, "build/runtime/media-cache/ambience", epC, "run"),
+  outputDir: path.join(root, "videos", epC, "_work/ambience", "run"),
   producerRunId: "p",
   reviewerRunId: "r",
   ai33: {
@@ -75,8 +75,8 @@ assert.equal(capped.generationAttempts, 8, "episode cap prevents a ninth AI33 ge
 assert(capped.roles.some(row => row.reason?.code === "ambience-generation-cap"), "cap is preserved as a typed fallback reason");
 assert.equal((await resolveAmbienceSource({ role: "river" }, { generated: async () => ({ license: "generated", marker: "first", approved: true }), channelKit: async () => ({ license: "user-owned", marker: "second", approved: true }) })).source, "ai33-reviewed-generated");
 assert.equal((await resolveAmbienceSource({ role: "river" }, { channelKit: async () => ({ license: "owned", marker: "unreviewed" }) })).source, "unresolved");
-await assert.rejects(() => generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "producer-reuse", reviewerRunId: "review-reuse", outputDir: path.join(root, "build/runtime/media-cache/ambience", epA, "run"), ai33: { generateInstrumental: async () => { throw new Error("must not reuse output"); } } }), error => error.code === "ambience-output-reuse");
-await assert.rejects(() => generateAmbienceBeds({ root, episode: epB, plan, producerRunId: "producer-cross-episode", reviewerRunId: "review-cross-episode", outputDir: path.join(root, "build/runtime/media-cache/ambience", epA, "new-run"), ai33: { generateInstrumental: async () => { throw new Error("must not cross episode"); } } }), error => error.code === "ambience-output-episode-mismatch");
+await assert.rejects(() => generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "producer-reuse", reviewerRunId: "review-reuse", outputDir: path.join(root, "videos", epA, "_work/ambience", "run"), ai33: { generateInstrumental: async () => { throw new Error("must not reuse output"); } } }), error => error.code === "ambience-output-reuse");
+await assert.rejects(() => generateAmbienceBeds({ root, episode: epB, plan, producerRunId: "producer-cross-episode", reviewerRunId: "review-cross-episode", outputDir: path.join(root, "videos", epA, "_work/ambience", "new-run"), ai33: { generateInstrumental: async () => { throw new Error("must not cross episode"); } } }), error => error.code === "ambience-output-episode-mismatch");
 
 const transient = fixtureAudio(`build/runtime/media-cache/ambience/${epA}/evict.wav`, 330);
 const eviction = evictAmbienceFiles({ root, episode: epA, files: [transient], stage: "S25-audio-mix" });

@@ -47,7 +47,7 @@ const created=await client.postForm("/v1i/task/generate-image",{prompt:packet.pr
 const completed=await client.poll(created,{timeoutMs:45*60*1000});
 const urls=client.imageOutputUrls(completed.task);
 if(!urls.length) throw new Error(`AI33 image task ${completed.taskId} completed without a downloadable image URL`);
-const outDir=path.join(ROOT,"build","task_cache","generated_images");fs.mkdirSync(outDir,{recursive:true});
+const outDir=path.join(ROOT,"videos",safeName(packet.episode),"_work","ai33-images");fs.mkdirSync(outDir,{recursive:true});
 const ext=path.extname(new URL(urls[0]).pathname).slice(0,8)||".png";
 const out=path.join(outDir,`${safeName(packet.episode)}_${safeName(packet.beatId)}${ext}`);
 await client.download(urls[0],out);
