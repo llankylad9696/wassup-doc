@@ -76,9 +76,10 @@ if (argv.includes("--adopt-release")) {
     if(candidate.target?.episodeId!==episode) throw new Error("qualification candidate episode does not match adoption scope");
     const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true}),tail=lineage.tail;
     const identity=acceptedQualificationIdentity({binding:evidence.qualificationBinding,releaseEvidence:evidence}),identityDigest=acceptedQualificationIdentityDigest(identity);
-    const transition=canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
+    const transition=tail.kind!=="MigrationRootV1"&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
     if(transition==="replay"&&evidence.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash)throw new Error("same qualification identity is bound to a different release identity");
-    if(transition==="successor"&&(identity.predecessor.generation!==tail.generation||identity.predecessor.digest!==tail.acceptedIdentity.projectionDigest||identity.predecessor.adoptionDigest!==tail.acceptedIdentityDigest))throw new Error("qualification predecessor differs from authenticated lineage tail");
+    const parentDigest=tail.kind==="MigrationRootV1"?tail.manifestDigest:tail.acceptedIdentity.projectionDigest,parentAdoption=tail.kind==="MigrationRootV1"?tail.manifestDigest:tail.acceptedIdentityDigest;
+    if(transition==="successor"&&(identity.predecessor.generation!==tail.generation||identity.predecessor.digest!==parentDigest||identity.predecessor.adoptionDigest!==parentAdoption))throw new Error("qualification predecessor differs from authenticated lineage tail");
     const manifestPath = path.join(ROOT, "build", "gate_manifest.json");
     const prior = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
     const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
@@ -87,19 +88,20 @@ if (argv.includes("--adopt-release")) {
       const next={schemaVersion:2,engineTreeHash,sourceCommit:evidence.sourceCommit,releaseIdentityHash:evidence.releaseIdentityHash,releaseFile:evidence.releaseFile,episode,adoptedAt:new Date().toISOString(),qualificationBinding:evidence.qualificationBinding,highestAcceptedQualificationGeneration:candidate.generation,acceptedIdentityDigest:accepted.acceptedIdentityDigest||identityDigest,anchorOid:accepted.anchorOid};
       const temp=`${adoptionPath}.${process.pid}.tmp`;fs.mkdirSync(path.dirname(adoptionPath),{recursive:true});fs.writeFileSync(temp,`${JSON.stringify(next,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,adoptionPath);
       fs.closeSync(qualificationLockFd);qualificationLockFd=null;fs.unlinkSync(qualificationLockPath);qualificationLockPath=null;
+      return accepted;
     };
     if (!driftedProtected.length) {
+      recordAdoption();
       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
         outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
       console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
-      recordAdoption();
       process.exit(0);
     }
     const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
+    recordAdoption();
     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
       outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files after protected critical suite replay`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
     console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);
-    recordAdoption();
     process.exit(0);
   } catch (error) {
     if(qualificationLockFd!==null){try{fs.closeSync(qualificationLockFd);}catch{}}

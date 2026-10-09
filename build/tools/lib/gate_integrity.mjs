@@ -104,6 +104,23 @@ export const GATE_FILES_HARDCODED = [
   "build/config/standing_user_authorizations.json",
   "build/config/engine_release_policy.json",
   "build/config/provider_qualification_policy.json",
+  // W418-W423 pipeline contract schemas and round-trip regressions are production gates. W425's
+  // separate generation-zero migration root and its authorization/planning entrypoints are also
+  // protected because they establish lineage authority without granting provider eligibility.
+  "build/tools/test_p_gate_roundtrip.mjs",
+  "build/tools/test_p01_chapter_projection.mjs",
+  "build/tools/test_p02_p03_roundtrip.mjs",
+  "build/schemas/POverlayOptionSetV1.schema.json",
+  "build/tools/test_p04_p06_contract.mjs",
+  "build/schemas/PAudioPolicyV1.schema.json",
+  "build/tools/test_p07_p10_contract.mjs",
+  "build/tools/lib/provider_qualification_release.mjs",
+  "build/tools/lib/provider_qualification_migration_root.mjs",
+  "build/tools/test_provider_qualification_migration_root.mjs",
+  "build/tools/test_production_mode_migration_root.mjs",
+  "plan/tools/plan_qualification_migration_root.mjs",
+  "plan/tools/record_qualification_migration_authorization.mjs",
+  "plan/tools/test_qualification_migration_cli.mjs",
   "build/config/duration_budgets.json",
   "build/config/affected_tests.json",
   // Frozen W260 inventory defines the exact historical artifacts admitted to its digest-only baseline.
