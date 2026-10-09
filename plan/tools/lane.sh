@@ -69,6 +69,9 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
           [ -f "$root/$design" ] || [ -f "$design" ] || { echo "lane refused: Astra design spec not found: $design" >&2; exit 66; } ;;
         *) echo "lane refused: implementation runs on gpt-6-luna with an Astra design spec, or on gpt-6-astra (requested $model)" >&2; exit 66 ;;
       esac ;;
+    # User 2026-10-09 tiering: Astra (flagship) > Opus 5.5 > Sol 6.1 > Luna. Sol 6.1 is the middle tier for diagnosis
+    # and integration (debugging failures, verifying/merging lanes); architecture/design/review/complex stay Astra-only.
+    diagnosis|integration) case "$model" in gpt-6-astra|gpt-6.1-sol) ;; *) echo "lane refused: Kind '$kind' runs on gpt-6-astra or gpt-6.1-sol (requested $model)" >&2; exit 66 ;; esac ;;
     *) case "$model" in gpt-6-astra) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra (requested $model)" >&2; exit 66 ;; esac ;;
   esac
 fi
