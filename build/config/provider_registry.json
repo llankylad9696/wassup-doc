@@ -517,9 +517,8 @@
       "keys": [
         "AI33_API_KEY"
       ],
-      "enabled": false,
+      "enabled": true,
       "required": false,
-      "status": "network-unreachable-2026-07-28: DNS resolves (api.ai33.pro -> 74.113.235.16) but the connection hangs to full timeout on both curl and Node's fetch across 3 consecutive preflight attempts -- same signature as the already-documented DPLA local-network-block entry above, not a code bug (llm_triage_candidates.mjs's fetchWithSizeCap fix and llm_client.mjs's Gemini fallback, edited the same session, are unrelated to this host). User confirmed AI33 (narration/generated-image/music/SFX) is not needed today; proceeding without it. Re-enable (enabled:true, required:true, drop status) once connectivity is confirmed restored.",
       "route": "narration, generated music, generated image and SFX",
       "capabilities": [
         "narration",
