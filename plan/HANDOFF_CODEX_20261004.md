@@ -2258,3 +2258,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      migration-root ledger, then stopped rc=11 (no reusable live receipts). RUNNING: run 23 with --refresh-receipts
      (plan/orders/W449/bootstrap_run23.out): live probes -> successor release -> sync -> adopt -> verify generation 1.
      After success: start the EP001 real run (option b: fix + resume from checkpoint); W455 timing ledger is live.
+197. UPDATE (2026-10-09 21:35, Claude director): Run 23: live probes 16 PASS, then the successor release refused the
+     committed projection as " M"; fixed e8e7bcf (one shared status-line helper; hardening keeps the leading porcelain
+     space). W454B3B/B3C/B3D2 MERGED (08d56bd, ae4f58e, ce47d19; reviewed post-merge, notes in each order dir). Run 24
+     preship 378/382: 4 regressions from today's merges, fixed 66ad1bd. RUNNING: bootstrap run 25
+     (plan/orders/W449/bootstrap_run25.out). CLASS FIX NEXT: lane_build must run test:affected (base = merge base) before
+     merging, not only the schematic Acceptance lines; each escaped regression costs a 16-min preship.
+     Provider follow-ups (fix, never remove): dpla, freesound, klipy, noaa-photo, pexels, usgs CAPABILITY_UNAVAILABLE;
+     logo-dev PROVIDER_SHAPE_ERROR; loc TRANSPORT_FAILURE (run 23 probe table).
