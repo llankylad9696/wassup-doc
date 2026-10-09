@@ -2150,3 +2150,19 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      plan/orders/W451C/W451C-ORDER.md; if dead after a switch, re-dispatch from that order). Next: W450A merge ->
      bootstrap rerun -> rc=10 -> USER approval; W450B; W451C(/D); W451A director step 4 (rule after W450B); re-pin
      HARDCODED audit_final_media.mjs + lib/final_media_audit.mjs at release adopt.
+185. UPDATE (2026-10-09, Claude director): W450A, W450B, W451A, W451B, W451C MERGED (director fixes recorded in each
+     schematic's amendment log). W451A director steps 3+4 done (staticHold declarations bdcc64f; rule c952d35).
+     W451D order + schematic ready (plan/orders/W451D, SCHEMATICS/W451D.astra.md) - dispatch only when no bootstrap/ship
+     is running (lane merges into the shared .git during preship made test_engine_release_train fail twice).
+     Bootstrap runs 5-7 fixed, each a real class defect: hardening clean-repo check and affected-test cache both now
+     exempt the untracked release-candidate projection via RELEASE_CANDIDATE_PATHS (d55444f + this update's commit);
+     git-heavy classification for release-train + adopted-provider-channel fixture tests; stale fixtures
+     (adoptedEngineTreeHash), supervisor P-stage regex, w358 real-data rehearsal.
+     Run 7: preship PASS, release suites all 373/373 + stress 50/50 PASS, then engine:release refused "missing current
+     isolated PASS for audit_gate_security.mjs" (affected-only test never recorded because git status saw the projection).
+     NEXT: commit the affected_tests.mjs fix, rerun `plan/tools/bootstrap_qualification_lineage.sh titanic-works EP001`
+     (log plan/orders/W449/bootstrap_run8.out) with NO lanes running -> expect rc=10 -> show the USER the
+     MANIFEST_DIGEST + APPROVAL_STATEMENT; then W451D; re-pin HARDCODED files at release adopt.
+     USER 2026-10-09: option (b) - no separate dress rehearsal; EP001 runs for real on the channel, fix + resume from
+     checkpoint (DECISIONS "Build process"). W451D lane RUNNING (plan/orders/W451D/lane_build.out). W452 (delete S-era
+     code) queued for after EP001 ships.
