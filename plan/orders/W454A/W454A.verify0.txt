@@ -1,0 +1,21 @@
+[DISPATCH] exit=0 report-final=W454A-READY-TO-SHIP: yes
+auto_tier_targets: added 0
+{"ok":true,"mode":"real-copy","requiredModules":["acorn","ffmpeg-static","ffprobe-static","maplibre-gl","sharp","puppeteer-core","smol-toml"]}
+[0] node --check build/tools/lib/test_input_trace.mjs :: 
+[0] node --check build/tools/affected_tests.mjs :: 
+[0] node --check build/tools/verify_project_hardening.mjs :: 
+[0] node --check build/tools/protected_validation_evidence.mjs :: 
+[0] node --check build/tools/lib/gate_integrity.mjs :: 
+[0] node --test build/tools/test_canonical_test_reuse.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 25503.141 
+[0] node build/tools/test_canonical_test_reuse.mjs :: ℹ pass 5 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 24674.5542 
+[0] node build/tools/test_affected_tests_pool.mjs :: test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting) test_affected_tests_pool: PASS (release marker env excluded from identity) test_affected_tests_pool: PASS (runtime state excluded from identity) 
+[0] node build/tools/test_hardening_harness.mjs :: test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, doctrine truth, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in) 
+[0] node build/tools/test_gate_evidence.mjs :: gate evidence content-addressing and migration passed 
+[0] node --test build/tools/tests/control_plane_writer.test.mjs :: ℹ pass 1 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1484.5896 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] node build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] node build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (151 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] node build/tools/test_production_model_routes.mjs :: PASS production route guard scopes Astra/Sol to the exact four-task option group and rejects forbidden sibling routes 
+[0] node build/tools/check_undefined_identifiers.mjs :: undefined-identifier scan: 1169 engine source files checked undefined-identifier scan: PASS 

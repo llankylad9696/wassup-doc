@@ -1,0 +1,5 @@
+[ship 16:34:14] ship preflight
+ship preflight: READY (24199 channel JSON files checked)
+[ship 16:34:30] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
+[ship 16:34:32] export generation-0 genesis qualification projection (zero qualified providers)
+[ship 16:34:36] preship check

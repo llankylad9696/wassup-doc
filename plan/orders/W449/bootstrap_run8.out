@@ -3,3 +3,24 @@ ship preflight: READY (24199 channel JSON files checked)
 [ship 14:26:40] publish W103 media-flow gate
 [ship 14:27:48] export generation-0 genesis qualification projection (zero qualified providers)
 [ship 14:27:52] preship check
+preship: no visible untracked engine files; declared runtime paths are gitignored
+preship: install locked npm dependencies
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn cleanup Failed to remove some directories [
+npm warn cleanup   [
+npm warn cleanup     '\\\\?\\C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\ENG-rel\\node_modules\\@grpc',
+npm warn cleanup     [Error: EPERM: operation not permitted, rmdir 'C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel\node_modules\@grpc\proto-loader'] {
+npm warn cleanup       errno: -4048,
+npm warn cleanup       code: 'EPERM',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\ENG-rel\\node_modules\\@grpc\\proto-loader'
+npm warn cleanup     }
+npm warn cleanup   ]
+npm warn cleanup ]
+npm error code 3221225794
+npm error path C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel\node_modules\@google\genai
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c echo 'preinstall: no-op'
+npm error A complete log of this run can be found in: C:\Users\munya\AppData\Local\npm-cache\_logs\2026-10-09T12_27_55_770Z-debug-0.log
+[ship 14:29:19] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
