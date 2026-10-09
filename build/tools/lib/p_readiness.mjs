@@ -42,6 +42,12 @@ function loadJson(root,rel){const b=fs.readFileSync(file(root,rel));return {valu
 function stageRow(id,stages,remaining,fn){if(!stages.some(x=>remaining.has(x)))return row(id,stages,"NOT_APPLICABLE","CONSUMER_ALREADY_VALID","Consumer stage is already validated by the current frontier.",{required:false,applicability:"not-applicable"});return fn();}
 function frontierValid(value){return !!value&&value.pipeline===true&&value.recovery&&Array.isArray(value.recovery.states)&&value.recovery.states.length===14&&value.recovery.states.every((x,i)=>x?.id===IDS[i])&&((value.boundary?.id||null)===(value.recovery.firstRequired?.id||null))&&(!value.boundary||IDS.includes(value.boundary.id));}
 
+export function splitPReadinessBlockingRows(rows,currentBoundaryId){
+  const aheadBlockingIds=(rows||[]).filter(r=>r.required&&["FAIL","UNKNOWN"].includes(r.status)&&currentBoundaryId&&Array.isArray(r.stages)&&r.stages.length&&!r.stages.includes(currentBoundaryId)).map(r=>r.id);
+  const blockingIds=(rows||[]).filter(r=>r.required&&(["FAIL","UNKNOWN"].includes(r.status)||r.applicability==="undetermined")&&!aheadBlockingIds.includes(r.id)).map(r=>r.id);
+  return {blockingIds,aheadBlockingIds};
+}
+
 export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null,candidateManifest=null,boundary=null}={}, {checks=null,resolveBoundary=resolvePipelineBoundary}={}) {
   const rootInput=root||process.cwd(),absolute=path.resolve(rootInput),rootValid=typeof rootInput==="string"&&path.isAbsolute(rootInput),ep=canonEpisode(episode), rows=[], inputHashes={};let job=null,jobId=null,head=null,activeBoundary=boundary,remaining=new Set(IDS), frontier=null;
   const add=(id,stages,fn)=>{try{rows.push(fn());}catch(e){rows.push(row(id,stages,"UNKNOWN","CHECK_EXCEPTION",redactSecretText(String(e?.message||e))));}};
@@ -96,9 +102,9 @@ export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null
   for(const [id,stages] of [["runtime.provider-responsiveness",["P04","P06","P08"]],["runtime.p-stage-receipts",IDS],["runtime.gpu-render",["P11"]],["runtime.p12-observed-bytes",["P12"]],["runtime.p13-purge-close",["P13"]],["runtime.production-proof-registry",IDS]])rows.push(row(id,stages,"UNKNOWN","RUNTIME_PROOF_PENDING","Runtime evidence is established only by the authorized production stage.",{category:"runtime-proof",required:false}));
   const order=(a,b)=>a.id.localeCompare(b.id);rows.sort(order);
   const finalized=rows.map(r=>({...r,message:redactSecretText(String(r.message||"")).slice(0,500)}));
-  const blockingIds=finalized.filter(r=>r.required&&(["FAIL","UNKNOWN"].includes(r.status)||r.applicability==="undetermined")).map(r=>r.id),ready=blockingIds.length===0,onlyDeferred=blockingIds.length>0&&blockingIds.every(id=>finalized.find(r=>r.id===id)?.status==="DEFERRED");
+  const {blockingIds,aheadBlockingIds}=splitPReadinessBlockingRows(finalized,activeBoundary?.id||null),ready=blockingIds.length===0,onlyDeferred=blockingIds.length>0&&blockingIds.every(id=>finalized.find(r=>r.id===id)?.status==="DEFERRED");
   const runtimeProofPending=finalized.filter(r=>r.category==="runtime-proof").map(r=>r.id);
-  const counts={pass:0,fail:0,unknown:0,notApplicable:0,blockingIds};for(const r of finalized){if(r.status==="PASS")counts.pass++;else if(r.status==="FAIL")counts.fail++;else if(r.status==="UNKNOWN")counts.unknown++;else if(r.status==="NOT_APPLICABLE")counts.notApplicable++;}
+  const counts={pass:0,fail:0,unknown:0,notApplicable:0,blockingIds,aheadBlockingIds};for(const r of finalized){if(r.status==="PASS")counts.pass++;else if(r.status==="FAIL")counts.fail++;else if(r.status==="UNKNOWN")counts.unknown++;else if(r.status==="NOT_APPLICABLE")counts.notApplicable++;}
   const report={schemaVersion:1,kind:"PPrerequisiteReadinessV1",root:absolute,episode:ep,jobId,observedAt:new Date(now).toISOString(),identity:{head,inputHashes,candidateManifestHash:candidateManifest?sha(Buffer.from(JSON.stringify(candidateManifest))):null},ready,disposition:ready?"READY":onlyDeferred?"DEFERRED":"BLOCKED",rows:finalized,summary:counts,runtimeProofPending};
   return redactData(report);
 }

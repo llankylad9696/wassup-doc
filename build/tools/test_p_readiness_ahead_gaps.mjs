@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import {splitPReadinessBlockingRows} from "./lib/p_readiness.mjs";
+
+const row=(id,stages,status="FAIL",extra={})=>({id,stages,status,required:true,applicability:"applicable",...extra});
+
+{
+  const result=splitPReadinessBlockingRows([
+    row("route.actual-media:p12-independent-review",["P12"],"FAIL"),
+    row("p00-route",["P00"],"FAIL"),
+    row("p11-route",["P11"],"UNKNOWN"),
+    row("undetermined-ahead",["P12"],"PASS",{applicability:"undetermined"}),
+    row("optional-ahead",["P12"],"FAIL",{required:false}),
+  ],"P00");
+  assert.deepEqual(result.aheadBlockingIds,["route.actual-media:p12-independent-review","p11-route"]);
+  assert.deepEqual(result.blockingIds,["p00-route","undetermined-ahead"]);
+}
+
+{
+  const result=splitPReadinessBlockingRows([row("current",["P00","P12"],"UNKNOWN"),row("deferred",["P12"],"DEFERRED")],"P00");
+  assert.deepEqual(result,{blockingIds:["current"],aheadBlockingIds:[]});
+}
+
+{
+  const result=splitPReadinessBlockingRows([row("future",["P12"],"FAIL")],"P12");
+  assert.deepEqual(result,{blockingIds:["future"],aheadBlockingIds:[]});
+}
+
+console.log("PASS P readiness ahead gaps");

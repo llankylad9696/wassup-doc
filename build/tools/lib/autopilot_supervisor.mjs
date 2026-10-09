@@ -7645,6 +7645,7 @@ export class AutopilotSupervisor {
         if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
         if(selected.boundary){
           const readiness=this.inspectPReadiness({root:this.root,episode:job.episode,jobDir:path.relative(this.root,dir).replaceAll("\\","/"),now:this.now(),owner:{instanceId:this.instanceId,pid:this.processId},boundary:selected});
+          for(const id of readiness.summary?.aheadBlockingIds||[]){const row=readiness.rows?.find(candidate=>candidate.id===id);const stage=(row?.stages||[]).filter(candidate=>/^P\d+$/.test(candidate)).sort()[0]||"unknown";console.log(`P_READINESS_AHEAD_GAP ${id} stage=${stage}`);}
           if(!readiness.ready){const times=readiness.rows.filter(row=>readiness.summary.blockingIds.includes(row.id)&&row.nextEligibleAt).map(row=>row.nextEligibleAt).sort();return {status:readiness.disposition==="DEFERRED"?"deferred-p-stage":"engine-not-ready",reason:"P_PREREQUISITES_UNREADY",readiness,nextStage:selected.boundary.id,nextEligibleAt:times[0]||null};}
         }
         let pRetryRecovered=false;

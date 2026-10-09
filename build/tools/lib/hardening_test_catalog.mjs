@@ -8,7 +8,7 @@ export const CRITICAL_TESTS = Object.freeze([
   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
   "test_engine_release_train.mjs",
   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
-  "test_p_supervisor.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
+  "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
   "test_channel_neutral_engine_invariants.mjs", "test_semantic_frame_cache.mjs", "test_recovery_resume.mjs", "test_render_bridge.mjs",
   "test_render_input.mjs", "test_render_output_contract.mjs", "test_zero_touch_delivery.mjs",
