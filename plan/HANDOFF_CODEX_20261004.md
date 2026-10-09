@@ -2087,3 +2087,31 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      expected stop rc=10 with MANIFEST_DIGEST + APPROVAL_STATEMENT -> show the USER, record only their verbatim reply via
      the helper's record-approval, then rerun the runbook (receipts stale -> rc 11 unless --refresh-receipts).
      Architect agents running: W446 (render quality), W450 (revalidation; dispatch lane only after W449 - done).
+181. UPDATE (2026-10-09, Claude director, QUOTA HANDOFF - user switching accounts):
+     DONE: preship candidate-path exemption + hygiene fixture fixes (d92305d); W446 schematic merged (3002628);
+     W446 user answers recorded in DECISIONS (row "Render QA (W446)"); package.json `board` script reverted to pinned
+     bytes (W447 added it; audit_gate_security UNTRACKED-PRODUCTION-TARGET; run board via
+     `node build/tools/board/board_server.mjs` / .claude/launch.json).
+     BOOTSTRAP run 2 (plan/orders/W449/bootstrap_run2.out) failed preship: 4 affected tests:
+       a) audit_gate_security - fixed by the package.json revert (re-run to confirm);
+       b) engine/tests/pool_shadow_telemetry.test.mjs:308 asserts GATE_FILES_OBSERVATIONAL == [pool_shadow_compare]
+          -> update to include the three W447 board files (assert pool_shadow_compare is registered, not exact list);
+       c) test_no_local_media_retention.mjs: root = makeTestTempDir (line 14) is not a registered engine root (W424
+          sweep refuses) -> use <tmp>/engine + sibling channels/registry.json {schemaVersion:1, engine:{root,branch}}
+          like registeredEngineFixture in test_workspace_hygiene.mjs;
+       d) test_channel_projects.mjs: channel_sync refused "stale-state sweep did not complete safely".
+          stale_state.mjs:~586 `declared = Boolean(channel && common !== engineCommon)` refuses any channel that shares
+          the engine's git dir. REAL titanic-works IS a worktree of the engine repo (common dir = Wassup Doc/.git), so
+          real channel sync is likely refused too -> verify, then fix the class (a registered channel worktree of the
+          engine repo must count as declared). Possibly an engine fix (W424 regression), not just the fixture.
+     Then re-run `plan/tools/bootstrap_qualification_lineage.sh titanic-works EP001` -> expect rc=10 with
+     MANIFEST_DIGEST + APPROVAL_STATEMENT -> show the USER (approval once per channel).
+     W446 lane BLOCKED (plan/orders/W446/W446.BLOCKED): test_render_oracle reads build/p11_render_chapters.mjs (wrong
+     path; real file build/tools/p11_render_chapters.mjs) - diagnose test vs schematic, fix, LANE_BUILD_VERIFY_ONLY=1.
+     W446 schematic must also get the static-treatment freeze exemption + automatic AI33 re-read (DECISIONS row) -
+     amend schematic or follow-up order.
+     RUNNING: W450 architect agent (Claude, own worktree branch; revalidation design) - if dead after switch,
+     re-dispatch from plan/orders/W450/W450-ORDER.md.
+     USER Q pending answer: AI33 native transcript - check the AI33 API docs for word timestamps; note a TTS-side
+     transcript echoes the input text, so it cannot detect misreads; keep the independent AssemblyAI diff for QA,
+     use AI33 timestamps only if they can replace alignment timing.
