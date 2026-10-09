@@ -20,3 +20,4 @@ use-time failure points at it.
    no blanket SHIP_ALLOW_IDLE.
 Dependency: designed on top of W449 (plan/orders/W270/SCHEMATICS/W449.astra.md); dispatch only after W449 merges.
 Scope: see plan/orders/W270/SCHEMATICS/W450.astra.md.
+Scope (architect 2026-10-09): split into W450A (plan/orders/W270/SCHEMATICS/W450A.astra.md: per-channel lineage resolution, identity-bound validity helpers + policy v3, preship reuse record, engine-owned probe, W449 runbook/ship ledger follow-up) dispatched first, then W450B (plan/orders/W270/SCHEMATICS/W450B.astra.md: probe receipt identity sidecars, v4 exporter, readers, qualification-derived P04 preflight, P04 non-essential degrade, rule registry) after W450A merges; Files: lists are disjoint.
