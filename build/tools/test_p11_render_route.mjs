@@ -50,6 +50,7 @@ try {
   const generatedHtml=fs.readFileSync(path.join(root,"videos",episode,"chapters","chapter-one","index.html"),"utf8");
   assert(generatedHtml.includes(compiled.renderGraph.nodes[0].nodeId),"chapter HTML expresses every locked graph node");
   assert(generatedHtml.includes('data-role="retained-narration"'),"retained narration is framework-owned media");
+  assert(fs.readFileSync(path.join(process.cwd(),"build/tools/lib/p_render_adapters.mjs"),"utf8").includes(`data-composition-id="${"$"}{escape(compositionId)}" data-no-timeline data-duration="${"$"}{((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(3)}" `),"emitPChapter root opts out of GSAP timeline polling (no timeline is registered; otherwise every capture session waits the 45 s sub_timeline_readiness_timeout)");
   assert.match(generatedHtml,/data-start="0\.0000" data-duration="1\.0000"/);
   fs.writeFileSync(path.join(root,"videos",episode,"chapters","chapter-one","input-audio.mp3"),"narration");
   const issued=issueAssemblyHandoff({root,stageRunId:"grant-stage-fixture",parentRunId:"grant-parent-fixture"});
