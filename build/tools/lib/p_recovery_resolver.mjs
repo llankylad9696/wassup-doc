@@ -9,6 +9,7 @@ import {validateArtifactManifest} from "./artifact_manifest.mjs";
 import {validatePStage} from "./p_stage_gates.mjs";
 import {assessP00Currency} from "./p00_context.mjs";
 import {pStageDependencyErrors} from "./p_stage_runtime.mjs";
+import {verifyModelCallReuseSync} from "./model_call_reuse.mjs";
 import {canonicalizeForHash,sha256Hex} from "./stage_input_fingerprint.mjs";
 import {VALIDATE_ONCE_CEILING_MS} from "./validate_once_policy.mjs";
 
@@ -260,7 +261,17 @@ function buildStageFootprint({root,episode,stage,receipt,previousReceipt,verifie
 
 function stageReceiptPath(episode,stage) {return `build/runtime/pipeline/${episode}/receipts/${stage.id}.json`;}
 
-function recoveryMemoIdentity({root,episode,jobId,runId,stage,receipt,receiptBytesHash,receiptState,common,footprint,stored=null}) {
+export function verifyReceiptModelCallReuse({root=process.cwd(),episode,receipt}={}) {
+  const results=[];
+  for(const [index,row] of (Array.isArray(receipt?.modelCalls)?receipt.modelCalls:[]).entries()) {
+    if(!row||!Object.hasOwn(row,"reusedFrom"))continue;
+    const checked=verifyModelCallReuseSync({root,episode,reusedFrom:row.reusedFrom});
+    results.push({index,reusedFrom:row.reusedFrom,ok:checked.ok,errors:checked.errors});
+  }
+  return {results,errors:results.flatMap(row=>row.errors.map(error=>`modelCalls[${row.index}].reusedFrom: ${error}`))};
+}
+
+function recoveryMemoIdentity({root,episode,jobId,runId,stage,receipt,receiptBytesHash,receiptState,common,footprint,modelCallReuseVerification=null,stored=null}) {
   try{
     if(!common?.eligible||!common.identity)return null;
     const currentReceiptState=memoFileState(root,stageReceiptPath(episode,stage));
@@ -279,7 +290,7 @@ function recoveryMemoIdentity({root,episode,jobId,runId,stage,receipt,receiptByt
       activeFootprint={...footprint,fileStates};
     }else return null;
     const scope={root:path.resolve(root),moduleRoot:MODULE_ROOT,episode,jobId,runId,stageId:stage.id};
-    const value={version:RECOVERY_MEMO_VERSION,scope,receiptBytesHash,receiptState:currentReceiptState,activeMap:common.activeMap,pointer:common.pointer,p00ContextHash:common.p00ContextHash,common:common.value,outputs:receiptOutputFootprint(receipt),footprint:{references:activeFootprint.references,files:activeFootprint.fileStates}};
+    const value={version:RECOVERY_MEMO_VERSION,scope,receiptBytesHash,receiptState:currentReceiptState,activeMap:common.activeMap,pointer:common.pointer,p00ContextHash:common.p00ContextHash,common:common.value,outputs:receiptOutputFootprint(receipt),modelCallReuseVerification,footprint:{references:activeFootprint.references,files:activeFootprint.fileStates}};
     return {value,identity:canonicalizeForHash(value),footprint:activeFootprint};
   }catch{return null;}
 }
@@ -344,7 +355,7 @@ function runMemoizedBody(args, prefixErrors, memo) {
   const cached=recoveryMemo.get(key),now=Number(memo.now);
   const clockRollback=Boolean(cached&&Number.isFinite(now)&&Number.isFinite(cached.validatedAt)&&now<cached.validatedAt);
   if(cached&&Number.isFinite(now)&&Number.isFinite(cached.validatedAt)&&now>=cached.validatedAt&&now-cached.validatedAt<VALIDATE_ONCE_CEILING_MS){
-    const identity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common,stored:cached});
+    const identity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common,modelCallReuseVerification:memo.modelCallReuseVerification,stored:cached});
     if(cached.success===true&&identity&&identity.identity===cached.identity)return [];
   }
   recoveryMemo.delete(key);
@@ -353,7 +364,7 @@ function runMemoizedBody(args, prefixErrors, memo) {
   try{
     verifiedOutputs=verifiedOutputPayloads(args.root,args.receipt);
     footprint=buildStageFootprint({...args,verifiedOutputs,p00Currency:memo.p00Currency});
-    identity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common,footprint});
+    identity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common,footprint,modelCallReuseVerification:memo.modelCallReuseVerification});
   }catch{identity=null;}
   if(!identity)return validatePStageReceiptBody(args);
   let errors;
@@ -363,7 +374,7 @@ function runMemoizedBody(args, prefixErrors, memo) {
   try{
     postCommon=captureCommonGuard({...common.options,baseline:common.value});
     const afterFootprint={...footprint,fileStates:footprint.paths.map(relative=>memoFileState(args.root,relative))};
-    postIdentity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common:postCommon,footprint:afterFootprint});
+    postIdentity=recoveryMemoIdentity({...args,receiptBytesHash:memo.receiptBytesHash,receiptState:memo.receiptState,common:postCommon,footprint:afterFootprint,modelCallReuseVerification:memo.modelCallReuseVerification});
   }catch{postCommon=null;postIdentity=null;}
   if(!sameCommonGuard(common,postCommon)||!postIdentity||postIdentity.identity!==identity.identity){
     if(!sameCommonGuard(common,postCommon)){common.eligible=false;common.identity=null;}
@@ -381,6 +392,9 @@ function validatePStageReceipt(args, memo=null) {
   if(receipt?.episodeId!==episode||receipt?.jobId!==jobId||receipt?.runId!==runId||receipt?.stageId!==stage.id)prefixErrors.push("receipt identity mismatch");
   if(receipt?.gate?.id!==`${stage.id.toLowerCase()}-gate-v1`||receipt?.gate?.status!=="PASS"||!receipt?.gate?.validationHash)prefixErrors.push("stage gate binding is invalid");
   prefixErrors.push(...pStageDependencyErrors({receipt,previousReceipt,previousReceiptHash,requireReceiptHash}));
+  const modelCallReuseVerification=verifyReceiptModelCallReuse({root:args.root,episode,receipt});
+  prefixErrors.push(...modelCallReuseVerification.errors);
+  if(memo)memo.modelCallReuseVerification=modelCallReuseVerification.results;
   if(memo?.enabled&&RECOVERY_MEMO_STAGES.has(args.stage.id))return runMemoizedBody(args,prefixErrors,memo);
   if(memo)recoveryMemo.delete(scopeKey(args));
   if(prefixErrors.length)recoveryMemo.delete(scopeKey(args));
