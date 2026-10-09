@@ -2194,3 +2194,18 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      W453 architect (Claude subagent) presumably died with the session; nothing committed. Re-dispatch from
      plan/orders/W453/W453-ORDER.md (Astra preferred) once no bootstrap is running.
      Queued after EP001: W452 (delete S-era code).
+188. UPDATE (2026-10-09 18:40, Claude director):
+     Bootstrap run 14: preship PASS, all 377/377 + stress 50/50 PASS, then engine:release refused "missing a current
+     isolated PASS for test_acceptance_matrix.mjs". ROOT CAUSE (same class as run 7): verify_project_hardening.mjs
+     compared the raw end-of-run git status with the exempt-filtered start status, so with the untracked release
+     projection present it NEVER recorded any hardening PASS. Fixed in 45617f1 (compare raw with raw) and guarded in
+     test_hardening_harness.
+     MERGED: W454B2 (4f0470f + director integration 331a9c0), W454B8 (c67adfe; lane blocked only on its own test, with
+     fixture defects fixed by the director, see plan/orders/W454B8/W454B8.director.md; registered 2a9135f).
+     RUNNING: bootstrap run 15 (plan/orders/W449/bootstrap_run15.out; ends with BOOTSTRAP_EXIT=). Expect rc=10, then
+     show the USER the MANIFEST_DIGEST + APPROVAL_STATEMENT. No lanes may merge while it runs.
+     NEXT after the bootstrap: dispatch W454B7 (`bash plan/tools/lane_build.sh W454B7 <route>`; B2 is merged); Opus writes
+     the final B3 design from plan/orders/W454B3D/W454B3D.report.md (Astra READY); re-dispatch W453 from
+     plan/orders/W453/W453-ORDER.md; then run the B8 director step 3 test (test_engine_release_train) after W453.
+     Protected re-pins pending at release adopt: p_stage_runtime, p_recovery_resolver, engine_release,
+     verify_project_hardening.
