@@ -5,7 +5,7 @@ import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
 
 const EPISODE_ID = /^EP\d{3}$/i;
-const STAGE_ID = /^S(?:0[1-9]|[12]\d|30)$/;
+const STAGE_ID = /^(?:S(?:0[1-9]|[12]\d|30)|P(?:0\d|1[0-3]))$/;
 const TERMINAL = new Set(["completed", "failed", "interrupted", "parked", "superseded"]);
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -15,6 +15,10 @@ export function loadDurationBudgets(root = process.cwd()) {
   if (config.schemaVersion !== 1 || !config.ledger || !Number.isSafeInteger(config.ledger.maxEventsPerEpisode) || config.ledger.maxEventsPerEpisode < 1 || !Number.isSafeInteger(config.ledger.maxReleaseEvents) || config.ledger.maxReleaseEvents < 1 || !config.stages || !config.releaseSteps) throw new Error("duration_budgets.json is malformed");
   for (let n = 1; n <= 30; n++) {
     const id = `S${String(n).padStart(2, "0")}`, budgetMs = config.stages[id]?.budgetMs;
+    if (!Number.isSafeInteger(budgetMs) || budgetMs < 1) throw new Error(`duration budget is missing or invalid for ${id}`);
+  }
+  for (let n = 0; n <= 13; n++) {
+    const id = `P${String(n).padStart(2, "0")}`, budgetMs = config.stages[id]?.budgetMs;
     if (!Number.isSafeInteger(budgetMs) || budgetMs < 1) throw new Error(`duration budget is missing or invalid for ${id}`);
   }
   for (const step of ["preship", "affected", "critical", "all", "stress", "sync", "adopt"]) {

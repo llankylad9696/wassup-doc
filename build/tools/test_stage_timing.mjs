@@ -94,3 +94,18 @@ try {
   if (!resolved.startsWith(base)) throw new Error(`refusing to remove test directory outside temp root: ${resolved}`);
   removeTempDirSafe(resolved);
 }
+
+// W455: the active P00-P13 pipeline has wall-clock budgets and the runner times P stages (the wall-clock watchdog HARD
+// RULE). Before W455 stage_runner excluded P stages from timing and duration_budgets.json held only S-era stages.
+{
+  const {loadDurationBudgets, stageBudget} = await import("./lib/stage_timing.mjs");
+  const config = loadDurationBudgets(process.cwd());
+  for (let n = 0; n <= 13; n++) {
+    const id = `P${String(n).padStart(2, "0")}`;
+    assert.ok(Number.isSafeInteger(config.stages[id]?.budgetMs) && config.stages[id].budgetMs > 0, `${id} needs a duration budget`);
+    assert.equal(stageBudget(process.cwd(), id), config.stages[id].budgetMs);
+  }
+  const runner = fs.readFileSync(path.resolve("build/tools/stage_runner.mjs"), "utf8");
+  assert.match(runner, /const timingStageId=journalStage===stage \? \(isPStage \? stage :/, "P stages must carry a timing stage id");
+  console.log("test_stage_timing: PASS (P00-P13 budgets and P-stage timing)");
+}

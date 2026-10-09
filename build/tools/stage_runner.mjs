@@ -162,7 +162,8 @@ if (diskStage) {
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
   : poolSliceJournalStageName(stage,{route:approvedScript,args:childArgv,sliceKey:process.env.POOL_STREAM_SLICE_KEY});
-const timingStageId=journalStage===stage&&!isPStage ? stageIdForRunner(process.cwd(),stage,approvedScript) : null;
+// P stages carry their own map id as the timing stage (W455): budgets, terminal durations and active-overrun events.
+const timingStageId=journalStage===stage ? (isPStage ? stage : stageIdForRunner(process.cwd(),stage,approvedScript)) : null;
 function bundledBinary(name){
   const arch=process.arch==="ia32"?"ia32":"x64";
   const candidates=name==="ffmpeg"

@@ -5,44 +5,204 @@
     "maxReleaseEvents": 2000
   },
   "stages": {
-    "S01": { "budgetMs": 600000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S02": { "budgetMs": 600000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S03": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S04": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S05": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S06": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S07": { "budgetMs": 1200000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S08": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
-    "S09": { "budgetMs": 300000, "basis": "Video 1 completed-run p90 was under one minute; five-minute floor" },
-    "S10": { "budgetMs": 300000, "basis": "Video 1 had one completed run under one minute; seven failed runs; provisional five-minute floor" },
-    "S11": { "budgetMs": 300000, "basis": "Video 1 completed in under one minute; five-minute floor" },
-    "S12": { "budgetMs": 10800000, "basis": "Video 1 completed-run p90 was 112 minutes; 180-minute budget; one interrupted run exceeded this" },
-    "S13": { "budgetMs": 2700000, "basis": "Video 1 completed-run p90 was 27 minutes; 45-minute budget" },
-    "S14": { "budgetMs": 900000, "basis": "Video 1 completed-run p90 was 8 minutes; 15-minute budget" },
-    "S15": { "budgetMs": 2700000, "basis": "Video 1 had no completed runs; longest observed attempt was 31 minutes; provisional 45-minute budget" },
-    "S16": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S17": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S18": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S19": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S20": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S21": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S22": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S23": { "budgetMs": 360000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S24": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S25": { "budgetMs": 240000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S26": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S27": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S28": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S29": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
-    "S30": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" }
+    "S01": {
+      "budgetMs": 600000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S02": {
+      "budgetMs": 600000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S03": {
+      "budgetMs": 900000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S04": {
+      "budgetMs": 900000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S05": {
+      "budgetMs": 1800000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S06": {
+      "budgetMs": 5400000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S07": {
+      "budgetMs": 1200000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S08": {
+      "budgetMs": 900000,
+      "basis": "initial generous limit; refine from measured timing ledger"
+    },
+    "S09": {
+      "budgetMs": 300000,
+      "basis": "Video 1 completed-run p90 was under one minute; five-minute floor"
+    },
+    "S10": {
+      "budgetMs": 300000,
+      "basis": "Video 1 had one completed run under one minute; seven failed runs; provisional five-minute floor"
+    },
+    "S11": {
+      "budgetMs": 300000,
+      "basis": "Video 1 completed in under one minute; five-minute floor"
+    },
+    "S12": {
+      "budgetMs": 10800000,
+      "basis": "Video 1 completed-run p90 was 112 minutes; 180-minute budget; one interrupted run exceeded this"
+    },
+    "S13": {
+      "budgetMs": 2700000,
+      "basis": "Video 1 completed-run p90 was 27 minutes; 45-minute budget"
+    },
+    "S14": {
+      "budgetMs": 900000,
+      "basis": "Video 1 completed-run p90 was 8 minutes; 15-minute budget"
+    },
+    "S15": {
+      "budgetMs": 2700000,
+      "basis": "Video 1 had no completed runs; longest observed attempt was 31 minutes; provisional 45-minute budget"
+    },
+    "S16": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S17": {
+      "budgetMs": 120000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S18": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S19": {
+      "budgetMs": 180000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S20": {
+      "budgetMs": 120000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S21": {
+      "budgetMs": 180000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S22": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S23": {
+      "budgetMs": 360000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S24": {
+      "budgetMs": 120000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S25": {
+      "budgetMs": 240000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S26": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S27": {
+      "budgetMs": 180000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S28": {
+      "budgetMs": 120000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S29": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "S30": {
+      "budgetMs": 60000,
+      "basis": "Provisional W198 allocation; no Video 1 stage timing available"
+    },
+    "P00": {
+      "budgetMs": 300000,
+      "basis": "provisional: bind/qualify is local validation; old S01 budget 10 min; tighten from the EP001 timing ledger (W455)"
+    },
+    "P01": {
+      "budgetMs": 600000,
+      "basis": "provisional: retained script evidence check; old S02-S04 local stages; tighten from the EP001 timing ledger (W455)"
+    },
+    "P02": {
+      "budgetMs": 1800000,
+      "basis": "provisional: narration word alignment ~ old S05 (30-minute budget); tighten from the EP001 timing ledger (W455)"
+    },
+    "P03": {
+      "budgetMs": 900000,
+      "basis": "provisional: requirements ~ old S07/S09-S11 (each under 5 min measured); tighten from the EP001 timing ledger (W455)"
+    },
+    "P04": {
+      "budgetMs": 7200000,
+      "basis": "Video 1 old S12 discovery/sourcing completed-run p90 112 min; tighten from the EP001 timing ledger (W455)"
+    },
+    "P05": {
+      "budgetMs": 2700000,
+      "basis": "Video 1 old S13 candidate checks p90 27 min; 45-minute budget; tighten from the EP001 timing ledger (W455)"
+    },
+    "P06": {
+      "budgetMs": 900000,
+      "basis": "Video 1 old S14 inventory p90 8 min; 15-minute budget; tighten from the EP001 timing ledger (W455)"
+    },
+    "P07": {
+      "budgetMs": 1800000,
+      "basis": "provisional: allocation/overlays with Opus editorial calls; unmeasured; tighten from the EP001 timing ledger (W455)"
+    },
+    "P08": {
+      "budgetMs": 2700000,
+      "basis": "old S15 gap fill: no completed Video 1 run, longest attempt 31 min; tighten from the EP001 timing ledger (W455)"
+    },
+    "P09": {
+      "budgetMs": 1800000,
+      "basis": "provisional: audio plan with Opus selection + Gemini audition; unmeasured; tighten from the EP001 timing ledger (W455)"
+    },
+    "P10": {
+      "budgetMs": 900000,
+      "basis": "provisional: lock/compile is local; unmeasured; tighten from the EP001 timing ledger (W455)"
+    },
+    "P11": {
+      "budgetMs": 7200000,
+      "basis": "provisional: chapter rendering (HyperFrames --gpu); unmeasured, refine from EP001; tighten from the EP001 timing ledger (W455)"
+    },
+    "P12": {
+      "budgetMs": 3600000,
+      "basis": "provisional: QA (Gemini review), assembly and delivery; unmeasured; tighten from the EP001 timing ledger (W455)"
+    },
+    "P13": {
+      "budgetMs": 600000,
+      "basis": "provisional: finalize/close is local; unmeasured; tighten from the EP001 timing ledger (W455)"
+    }
   },
   "releaseSteps": {
-    "preship": { "budgetMs": 5400000 },
-    "affected": { "budgetMs": 1800000 },
-    "critical": { "budgetMs": 3600000 },
-    "all": { "budgetMs": 5400000 },
-    "stress": { "budgetMs": 10800000 },
-    "sync": { "budgetMs": 1800000 },
-    "adopt": { "budgetMs": 900000 }
+    "preship": {
+      "budgetMs": 5400000
+    },
+    "affected": {
+      "budgetMs": 1800000
+    },
+    "critical": {
+      "budgetMs": 3600000
+    },
+    "all": {
+      "budgetMs": 5400000
+    },
+    "stress": {
+      "budgetMs": 10800000
+    },
+    "sync": {
+      "budgetMs": 1800000
+    },
+    "adopt": {
+      "budgetMs": 900000
+    }
   }
 }
