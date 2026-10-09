@@ -48,6 +48,8 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_provider_revalidation.mjs": "git-heavy",
   "test_release_marker.mjs": "git-heavy",
   "test_w358_p04_p06_real.mjs": "git-heavy",
+  // fs-heavy = own serial lane + release-train bound; each recovery resolve censuses build/tools + build/schemas.
+  "test_p_recovery_memo.mjs": "fs-heavy",
 });
 
 export function hardeningTestArguments(name) {

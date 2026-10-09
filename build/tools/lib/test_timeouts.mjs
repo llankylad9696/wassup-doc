@@ -22,7 +22,8 @@ export function testTimeoutMs(name, {includeLive = false} = {}) {
   if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
   // Git-heavy tests build channels/worktrees (test_channel_init_portability: 94 s alone, >180 s under lane load,
   // 2026-09-28); they share the release-train bound instead of the 3-minute default.
-  if (hardeningTestResource(base) === "git-heavy") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
+  // fs-heavy tests census whole source trees per call (test_p_recovery_memo: 96 s alone, 183 s pooled, 2026-10-09).
+  if (["git-heavy", "fs-heavy"].includes(hardeningTestResource(base))) return Math.max(RELEASE_TRAIN_TIMEOUT_MS, fallback);
   return fallback;
 }
 
