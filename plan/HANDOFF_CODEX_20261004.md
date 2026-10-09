@@ -2223,3 +2223,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (plan/orders/W449/bootstrap_run16.out), W454B7 lane (agent-space; waits for the bootstrap before merging).
      NEXT after the bootstrap: register model_call_reuse.mjs + test_model_call_reuse.mjs HARDCODED (director step);
      dispatch W454B3B + W454B3C in parallel; W454B3D2 after B7; W453 architect.
+191. UPDATE (2026-10-09 19:15, Claude director): Run 16 failed in preship on run 15's staged leftovers in ENG-rel
+     (checkout -- . keeps staged files); fixed 2c0820b (reset --hard). W455 (d31654c): P00-P13 duration budgets +
+     P-stage timing in stage_runner (P stages were excluded from timing; watchdog HARD RULE gap). Provisional budgets;
+     tighten from EP001's timing ledger. RUNNING: bootstrap run 17 (plan/orders/W449/bootstrap_run17.out), W454B7 lane.
+     TODO while awaiting approval: full node build/tools/test_engine_release_train.mjs (~8 min) to confirm W455 does not
+     break it before the successor release.
