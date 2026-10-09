@@ -3,3 +3,30 @@ ship preflight: READY (24199 channel JSON files checked)
 [ship 16:34:30] note: main tree has uncommitted edits (lanes); releasing committed HEAD only
 [ship 16:34:32] export generation-0 genesis qualification projection (zero qualified providers)
 [ship 16:34:36] preship check
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 96016.2604
+PASS test_w358_p04_p06_real.mjs 98.23s
+
+HARDENING_TIMINGS_SLOWEST_FIRST
+1000.63s test_engine_release_train.mjs
+370.68s test_provider_qualification_genesis.mjs
+321.95s test_provider_qualification_migration_root.mjs
+223.61s test_p_luna_routes.mjs
+219.67s test_p_supervisor.mjs
+196.36s test_p_media_observation_packets.mjs
+190.28s test_p_codex_admission_services.mjs
+177.68s test_p_model_json.mjs
+171.98s test_p_data_values.mjs
+168.83s test_job_revision.mjs
+157.84s test_hyperframes_catalog.mjs
+150.10s test_p_editorial_options.mjs
+147.77s test_provider_revalidation.mjs
+143.63s test_review_gateway_contracts.mjs
+137.30s test_runtime_record_migrations.mjs
+HARDENING_SUMMARY mode=all executions=374 passed=369 failed=5 timedOut=3 skippedLive=0 totalSeconds=15754.65
+FAILED_TESTS=test_p_supervisor.mjs:TIMEOUT,test_engine_release_train.mjs:TIMEOUT,test_provider_qualification_migration_root.mjs:TIMEOUT,test_provider_qualification_genesis.mjs,test_provider_qualification_release.mjs
+[ship 17:24:40] preship FAILED (release not started)
+BOOTSTRAP_FAILED step=genesis-release exit=7
