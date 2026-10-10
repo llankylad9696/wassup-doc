@@ -2609,3 +2609,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W474 still failing release_train fixture ("Needed a single revision"); held, later ship.
 - Readiness ahead gaps logged by watcher: research.packaging:p12, route.actual-media:p12-independent-review, treatment:essential (P03) -> investigate while ship 46 runs (read-only).
 - 01:20 SHIP 46 CANCELLED before preflight: after moving the stray rehearsal folders the live supervisor accepted P00 and started P01 (01:16), so no reopen was needed. Lister fix 0a27825 rides the next ship. EP001 P01 RUNNING (pid 27792).
+
+## UPDATE 246 (2026-10-11 01:45, Opus)
+- EP001: P00 + P01 COMPLETE (01:21, first ever P01 pass). Then parked before P02: readiness required P02 output (narration_alignment) -> fixed 6a19264.
+- Also fixed: 329836e readiness profileId (treatments 55/62 PASS), 663edd7 P12 packaging readiness reads intelligence profile -> exposed channel packaging_patterns stale binding -> channel commit 537425b (re-bound, PACKAGING_SOURCES_CURRENT). 337468b P12 actual-media requalified live 4/4. 0a27825 lister fix.
+- RUNNING: ship 47 (all of the above) + EP001 watch; plan/orders/W449/ship_run47.out, runner ship47_runner.out. Machine idle except autopilot.
+- Note: actual-media qualification binds the whole llm_client.mjs; any llm_client edit forces requalification (follow-up: bind to the relevant functions).
