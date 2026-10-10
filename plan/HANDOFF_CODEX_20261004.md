@@ -2597,3 +2597,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 ## UPDATE 243 (2026-10-10 23:20, Opus)
 - RUNNING: ship 45 + EP001 watch from main HEAD (no W474), machine kept idle (ship 44 release timed out release_train under my concurrent host tests/lanes). Log plan/orders/W449/ship_run45.out; runner plan/orders/W449/ship45_runner.out.
 - W474 held in .worktrees/W474 (uncommitted): director edits = basename-normalised suite output rows, adopt critical replay kept (reuse path disabled). release_train still fails in testFailureClassification: baseline comparison "fatal: Needed a single revision" -> pre-existing failure classified NEW (suspect contained baseline checkout under repo .tmp). Resume after ship 45 release passes.
+
+## UPDATE 244 (2026-10-11 01:10, Opus)
+- SHIP 45 ADOPTED 58f5311 in titanic-works at 01:08 (preship 42 min, release 60 min, sync+adopt 18 min). Live: P01 fixes (W469, W472 D1-D3), P02 engine-commit fix, W473 unit reuse, W476/W476B + P09 qualification. Autopilot pid 6024; EP001 P01 retrying.
+- Watch: ship_and_watch 45 (task b9cfpmrr2) prints receipts/failure detail; extra watcher task batykeer0.
+- W474 host verification running in .worktrees/W474 (task b87ap4psp) with director fix: fixture repos ignore .tmp/. If green -> merge -> ship 46 (only between stages; it stops autopilot).
