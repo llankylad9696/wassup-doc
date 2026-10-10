@@ -2369,3 +2369,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - Main branch 2453 commits behind codex/astra: sync main after EP001 delivered + confirmed.
 - Claude weekly 93% (resets 2026-10-14 17:59 UTC): lean director work only.
 - NEXT: on P01 failure read error_detail.json, fix, test, ship 36 with watcher in same command.
+
+## UPDATE 211 (2026-10-10, Opus)
+- User approved licensing easing (DECISIONS row W461): USGS/NOAA keyless federal = free; per-item licence decides; DPLA per-item rights; Freesound option B (one-time CC0 SFX library fill, no per-episode API); KLIPY unchanged.
+- RUNNING: W461 Astra lane (plan/orders/W461/, report W461.report.md) -> verify on main, merge, ships with the next release (no own release).
+- Still RUNNING: ship 35 + EP001 watch; W460 operator UI design lane.
