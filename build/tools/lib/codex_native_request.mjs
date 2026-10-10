@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { canonicalCodexValue, hashCodexValue, QUALIFIED_CODEX_CLI_PROFILES } from "./codex_admission_catalogue.mjs";
+import { resolveEngineRoot } from "./env.mjs";
 
 export const canonicalJson = value => JSON.stringify(canonicalCodexValue(value));
 export const sha256 = value => `sha256:${crypto.createHash("sha256").update(typeof value === "string" || Buffer.isBuffer(value) || value instanceof Uint8Array ? value : canonicalJson(value)).digest("hex")}`;
@@ -37,11 +38,16 @@ function fileDigest(file) { return sha256(fs.readFileSync(file)); }
 
 export function resolvePinnedCodexLauncher({ root, platform = process.platform, arch = process.arch } = {}) {
   if (!root) fail("CLI_INSTALLATION_MISSING");
-  const base = path.resolve(root, "build/runtime/tools/codex-cli");
+  let base = path.resolve(root, "build/runtime/tools/codex-cli");
   if (!fs.existsSync(base)) fail("CLI_INSTALLATION_MISSING");
   let realBase, pkgFile, pkg;
   try {
     realBase = fs.realpathSync(base);
+    // A channel project shares the engine toolchain through its build/runtime/tools link (2026-10-10: every channel
+    // Luna call failed CLI_IDENTITY_CHANGED). Accept exactly the engine's own install and continue on its real path,
+    // where realFile still refuses any further link.
+    const engineBase = path.resolve(resolveEngineRoot(root), "build/runtime/tools/codex-cli");
+    if (realBase !== base && realBase === engineBase && fs.realpathSync(engineBase) === engineBase) base = realBase;
     if (realBase !== base) fail("CLI_IDENTITY_CHANGED");
     pkgFile = realFile(base, path.join(base, "node_modules/@openai/codex/package.json"));
     pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
@@ -84,7 +90,13 @@ export function resolvePinnedCodexLauncher({ root, platform = process.platform, 
       const platformPackageFile = realFile(base, path.join(candidate.packageDir, "package.json"));
       const platformPackage = JSON.parse(fs.readFileSync(platformPackageFile, "utf8"));
       const declared = optionalDependencies[dependencyName];
-      if (platformPackage.name !== `@openai/${optionalName}` || platformPackage.version !== declared || platformPackage.version !== pkg.version) fail("CLI_IDENTITY_CHANGED");
+      // npm alias layout (docs.npmjs.com package-spec "Aliases": <alias>@npm:<name>): codex >= 0.15x declares
+      // "@openai/codex-win32-x64": "npm:@openai/codex@<version>-win32-x64", so the alias folder holds the registry
+      // package @openai/codex at <version>-<platform-arch>. Accept exactly that; anything else is a changed identity.
+      const alias = /^npm:(@openai\/codex)@(.+)$/.exec(declared);
+      const aliasOk = alias && platformPackage.name === alias[1] && platformPackage.version === alias[2] && alias[2] === `${pkg.version}-${optionalName.replace(/^codex-/, "")}`;
+      const legacyOk = platformPackage.name === `@openai/${optionalName}` && platformPackage.version === declared && platformPackage.version === pkg.version;
+      if (!aliasOk && !legacyOk) fail("CLI_IDENTITY_CHANGED");
       const native = realFile(base, path.join(candidate.packageDir, "vendor", triple, "bin", executable));
       valid.push({ kind: "npm", packageDir: candidate.packageDir, native, manifestFiles: [platformPackageFile] });
     } catch (error) { if (error?.admissionReason) throw error; }
