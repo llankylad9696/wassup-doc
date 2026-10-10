@@ -2536,3 +2536,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 232c (2026-10-10 19:48, Opus) — SAFE TO SWITCH
 - Runner is a DETACHED Windows process (Git Bash pid 29712), independent of the Claude session: plan/orders/W449/verify_w470_then_ship44.sh, log plan/orders/W449/verify_w470_then_ship44.out. It verifies W470 (staged on main), commits it, appends UPDATE 233, then runs ship 44 + EP001 watch (ship_run44.out). If the log shows NOT COMMITTED, fix the failing test and continue manually.
+
+## UPDATE 232d (2026-10-10 19:52, Opus)
+- Detached runner died mid test_affected_tests_pool (first log saved as verify_w470_then_ship44.run1.out). Restarted the same script as a session background task; same log path. If the session ends before UPDATE 233 appears, rerun: bash plan/orders/W449/verify_w470_then_ship44.sh
