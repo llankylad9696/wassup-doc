@@ -104,16 +104,14 @@ export function currentPipelineResult({root=process.cwd(),episode,runId,stageId,
 }
 
 export function listPipelineStageResults({root=process.cwd(),episode}={}) {
+  // Each level is read on its own: one run folder without stages/ (a rehearsal's luna-routes.json in a live channel,
+  // 2026-10-10) used to abort the whole listing, so every stage looked like "exited without result".
   const runs=path.join(root,"build/runtime/pipeline",String(episode||""),"runs"),found=[];
-  try { for(const run of fs.readdirSync(runs,{withFileTypes:true}).filter(row=>row.isDirectory())) {
-    const stages=path.join(runs,run.name,"stages");
-    for(const stage of fs.readdirSync(stages,{withFileTypes:true}).filter(row=>row.isDirectory())) {
-      const attempts=path.join(stages,stage.name,"attempts");
-      for(const attempt of fs.readdirSync(attempts,{withFileTypes:true}).filter(row=>row.isDirectory())) {
-        const file=path.join(attempts,attempt.name,"result.json");if(fs.existsSync(file))found.push(file);
-      }
-    }
-  }} catch { /* no committed attempt results yet */ }
+  const dirs=dir=>{try{return fs.readdirSync(dir,{withFileTypes:true}).filter(row=>row.isDirectory()).map(row=>row.name);}catch{return [];}};
+  for(const run of dirs(runs)) for(const stage of dirs(path.join(runs,run,"stages"))) {
+    const attempts=path.join(runs,run,"stages",stage,"attempts");
+    for(const attempt of dirs(attempts)) { const file=path.join(attempts,attempt,"result.json");if(fs.existsSync(file))found.push(file); }
+  }
   return found.sort();
 }
 
