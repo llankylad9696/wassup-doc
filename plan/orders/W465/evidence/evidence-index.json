@@ -1,0 +1,115 @@
+{
+  "observedAt": "2026-10-10T14:13:51.201703+00:00",
+  "files": [
+    {
+      "path": "plan/orders/W465/W465_forward_audit.md",
+      "bytes": 33137,
+      "sha256": "466fe78dceda64ad127f1660b951668381af327ca5dea69f53444b6421dfa46f"
+    },
+    {
+      "path": "plan/orders/W465/evidence/deep-probes.json",
+      "bytes": 7842,
+      "sha256": "03c1be23e1df1d20b70481a96c6a593ed00cc25db2a17248791f8d153bee2c42"
+    },
+    {
+      "path": "plan/orders/W465/evidence/deep-probes.log",
+      "bytes": 5092,
+      "sha256": "7a919364b889b83a2ebd4c524846e736dda572fa9b1a92cbe162350253abe508"
+    },
+    {
+      "path": "plan/orders/W465/evidence/focused-test.log",
+      "bytes": 30,
+      "sha256": "02aaf8e4abe2ac7060088791d8b2c7300add8351831444a6c8ffb2461bfa98bc"
+    },
+    {
+      "path": "plan/orders/W465/evidence/machine-and-provider-summary.json",
+      "bytes": 9713,
+      "sha256": "f51b94ba3a2c32d7731c31b2f8da582fd2f8201008f4bf487a4d7bd35f19602f"
+    },
+    {
+      "path": "plan/orders/W465/evidence/offline-probes.json",
+      "bytes": 20005,
+      "sha256": "e6d41c1b46f59b792c4da48a34592cb66cb78cf7ef6f779bbdae98eac7e1533b"
+    },
+    {
+      "path": "plan/orders/W465/evidence/owned-root-presence.json",
+      "bytes": 391,
+      "sha256": "e0df355ca7b6a8c026588acfeb0dc72fa0547de89ccfa1c632a3109fc8f3a856"
+    },
+    {
+      "path": "plan/orders/W465/evidence/readiness-complete-copy.json",
+      "bytes": 77964,
+      "sha256": "6e2edeab7b789c5b01f672b2122048205a7a548fb05b0de11ab0aaa764f21f41"
+    },
+    {
+      "path": "plan/orders/W465/evidence/readiness.json",
+      "bytes": 76735,
+      "sha256": "6706be13bfd877b225f29425dd897e47d7640ea52f9eb0f642c2914e2ddca005"
+    },
+    {
+      "path": "plan/orders/W465/evidence/snapshot-manifest.json",
+      "bytes": 345138,
+      "sha256": "7c10dfb55ad28cb060774e27f2315821976f11d175072549d9a96105cd757d41"
+    },
+    {
+      "path": "plan/orders/W465/evidence/source-contracts.json",
+      "bytes": 9772,
+      "sha256": "be7e17ba77eab843178a12c854912d9845dc6f94fb61230bac5a792f0e2c2ef8"
+    },
+    {
+      "path": "plan/orders/W465/evidence/tool-versions.json",
+      "bytes": 803,
+      "sha256": "a8c5f3adb8c5b58d51540d2c4186bae70ab0f3e439685cf7ff9ab9850b42f026"
+    },
+    {
+      "path": "production/EXECUTION_MAP.json",
+      "bytes": 15246,
+      "sha256": "f7adb5e15ee680027d8368b28a4d7c7d090cdcc11fe84e1c61e7ca67913981d0"
+    },
+    {
+      "path": "build/tools/lib/p_stage_gates.mjs",
+      "bytes": 69540,
+      "sha256": "7dfacc9dd240980c02cac0c570d0023c82238db5b197a98d158c91ecec1adf67"
+    },
+    {
+      "path": "build/tools/lib/p_stage_runtime.mjs",
+      "bytes": 57913,
+      "sha256": "ad488579060cb92376b0686286e055c6e6cdf9603a42a3c601102849f591621c"
+    },
+    {
+      "path": "build/tools/lib/p_readiness.mjs",
+      "bytes": 35245,
+      "sha256": "7b5cf0a7008b0bb17eb93938e30537ab0d0bbad6692ed85667a7c65921fff44a"
+    },
+    {
+      "path": "build/tools/lib/gemini_actual_media_observer.mjs",
+      "bytes": 22673,
+      "sha256": "39840cbc9d9a1ec8cbf0a06b943cc86cc155b5693a2cc3e9d5e8ce635f8888db"
+    },
+    {
+      "path": "build/tools/lib/gemini_p_audio_qualification.mjs",
+      "bytes": 5826,
+      "sha256": "bb5a439fe2a377eafcc257fd323df521da9c66dc490cd019a2cd12dedd8ef5b8"
+    },
+    {
+      "path": "build/tools/lib/p12_delivery_supplier.mjs",
+      "bytes": 42020,
+      "sha256": "48eaf8d239471de501fdde93c781a3aa9dbdebc023d4b578ece57faf4df0daad"
+    },
+    {
+      "path": "build/tools/lib/p_chapter_audit.mjs",
+      "bytes": 7575,
+      "sha256": "f85ea8c79bb0b5ce9d41e18f9266338a013bc47efd70ec39e9703345088b7473"
+    },
+    {
+      "path": "build/tools/p11_render_chapters.mjs",
+      "bytes": 25431,
+      "sha256": "a2f171fa4ee60e419160a53d86f8889d9b06d88d0b95799aa925253d7e2ec983"
+    },
+    {
+      "path": "build/tools/lib/p_delivery_adapters.mjs",
+      "bytes": 76501,
+      "sha256": "7099f19e1a66cf62549b5d62336b4479d13bf838a4a8eed7ddf7d5e46ae4decb"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "path": "assets/vendor",
+    "role": "decorative-background",
+    "present": true,
+    "directEntryCount": 1
+  },
+  {
+    "path": "assets/New folder",
+    "role": "subject-media",
+    "present": false,
+    "directEntryCount": 0
+  },
+  {
+    "path": "assets/credited_excerpts",
+    "role": "credited-excerpt",
+    "present": false,
+    "directEntryCount": 0
+  }
+]

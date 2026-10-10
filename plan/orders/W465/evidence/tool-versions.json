@@ -1,0 +1,29 @@
+{
+  "node": "v24.16.0",
+  "python": "Python 3.14.6",
+  "ffmpeg": "ffmpeg version 6.1.1-essentials_build-www.gyan.dev Copyright (c) 2000-2023 the FFmpeg developers",
+  "ffprobe": "ffprobe version 4.0.2 Copyright (c) 2007-2018 the FFmpeg developers",
+  "claude": "2.1.284 (Claude Code)",
+  "hyperframes": "0.8.67",
+  "chrome": "152.0.7977.30",
+  "gpu": "NVIDIA GeForce MX570 A; driver 610.88; 2048 MiB",
+  "codex": "0.156.1",
+  "pythonModulePresence": {
+    "whisper": true,
+    "faster_whisper": true,
+    "torch": true
+  },
+  "renderExecuted": false,
+  "channelCvVenv": {
+    "opencv": "5.0.0",
+    "numpy": "2.5.3",
+    "csrt": true,
+    "saliency": true
+  },
+  "systemPythonCv": {
+    "opencv": "4.13.0",
+    "numpy": "2.3.5",
+    "csrt": false,
+    "saliency": false
+  }
+}

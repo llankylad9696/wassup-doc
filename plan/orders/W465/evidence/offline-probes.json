@@ -1,0 +1,860 @@
+{
+  "observedAt": "2026-10-10T14:01:44.447Z",
+  "networkCalls": 0,
+  "preGates": [
+    {
+      "stage": "P02",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P01"
+      ]
+    },
+    {
+      "stage": "P03",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P01",
+        "missing prerequisite P02"
+      ]
+    },
+    {
+      "stage": "P04",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P03"
+      ]
+    },
+    {
+      "stage": "P05",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P04"
+      ]
+    },
+    {
+      "stage": "P06",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P05"
+      ]
+    },
+    {
+      "stage": "P07",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P06"
+      ]
+    },
+    {
+      "stage": "P08",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P07"
+      ]
+    },
+    {
+      "stage": "P09",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P08"
+      ]
+    },
+    {
+      "stage": "P10",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P09"
+      ]
+    },
+    {
+      "stage": "P11",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P10"
+      ]
+    },
+    {
+      "stage": "P12",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P11"
+      ]
+    },
+    {
+      "stage": "P13",
+      "ok": false,
+      "errors": [
+        "missing prerequisite P12"
+      ]
+    }
+  ],
+  "checks": {
+    "voice": {
+      "ok": true,
+      "status": "locked",
+      "voiceId": "elevenlabs_csPujZH2YrfFvthjB8ed",
+      "selectionSource": "user",
+      "language": "en-GB"
+    },
+    "P02-source-summary": {
+      "wordCount": 2961,
+      "beatCount": 50,
+      "audio": {
+        "sha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+        "durationMs": 1242149,
+        "sampleRateHz": 44100
+      },
+      "validation": {
+        "valid": true,
+        "errors": []
+      }
+    },
+    "P02-retained-alignment": {
+      "ok": true,
+      "spanCount": 50
+    },
+    "providerQualification": {
+      "allProviderIds": [
+        "brandfetch",
+        "commons-agency",
+        "dpla",
+        "europeana",
+        "freesound",
+        "internet-archive",
+        "klipy",
+        "loc",
+        "logo-dev",
+        "nara",
+        "nasa",
+        "nasa-3d",
+        "nasa-svs",
+        "noaa-photo",
+        "openverse",
+        "pexels",
+        "pixabay",
+        "polyhaven",
+        "smithsonian",
+        "unsplash",
+        "usgs",
+        "usgs-3dep",
+        "wikimedia",
+        "youtube"
+      ],
+      "eligibleProviderIds": [],
+      "qualificationError": "qualification-evidence-stale: spawnSync git EPERM",
+      "ineligibleProviderReasons": {},
+      "issuedAt": null
+    },
+    "P09-audio-authority": {
+      "ok": true,
+      "allowedBucketCount": 19
+    },
+    "P09-audio-qualification": {
+      "ok": false,
+      "code": "QUALIFICATION_REQUIRED",
+      "reason": "P09 audio qualification evidence is absent or malformed"
+    },
+    "P12-authority": {
+      "ok": true
+    },
+    "P12-qualification": {
+      "ok": true
+    },
+    "P12-observer": {
+      "status": "FAIL",
+      "code": "TASK_CONFIG_MISMATCH",
+      "adapterId": "gemini-generate-content-image-audio-v1",
+      "modalities": [
+        "image/jpeg",
+        "audio/wav"
+      ],
+      "transport": "generateContent",
+      "admissionClass": "gemini-measured-max-output-v1",
+      "qualificationRefs": [],
+      "serviceBindings": {
+        "factory": "createGeminiActualMediaObserver",
+        "observe": "observe",
+        "evidence": "mediaTransportEvidence"
+      },
+      "independentIdentitySupported": true
+    },
+    "P12-task-comparison": {
+      "mismatchKeys": [
+        "fallbackModels"
+      ],
+      "allValuesStructurallyEqual": true
+    },
+    "treatments": {
+      "inputsHash": "162ebec4fc3ae036a1e1d363a0e958a7d56dec0a904bff59e2b66695362076ab",
+      "qualificationCount": 55,
+      "profileId": "titanic-works",
+      "essentialRules": [
+        {
+          "ruleId": "essential-4648bc29d2df",
+          "scope": "chapter",
+          "trigger": {
+            "event": "chapter_open",
+            "requiredFields": [
+              "structure_mechanism_or_scale_opportunity"
+            ]
+          },
+          "treatmentFamily": "3d-cutaway",
+          "preferredTreatmentIds": [
+            "camera-rig-depth-stack",
+            "designed-scene",
+            "diagram",
+            "object-3d"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "chapter-cutaway",
+          "requiredDataKinds": [
+            "media-candidate",
+            "model3d"
+          ],
+          "evidenceRefs": [
+            "obs-cutaway-1",
+            "obs-cutaway-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-09ebdf8ef7ea",
+          "scope": "trigger",
+          "trigger": {
+            "event": "phase_change",
+            "requiredFields": [
+              "matching_angle",
+              "place"
+            ]
+          },
+          "treatmentFamily": "before-after",
+          "preferredTreatmentIds": [
+            "before-after-wipe",
+            "comparison"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "before-after",
+          "requiredDataKinds": [
+            "media-candidate",
+            "paired-states"
+          ],
+          "evidenceRefs": [
+            "obs-before-after-1",
+            "obs-before-after-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-c2cbffd534fc",
+          "scope": "trigger",
+          "trigger": {
+            "event": "numeric_claim",
+            "requiredFields": [
+              "source",
+              "unit",
+              "value"
+            ]
+          },
+          "treatmentFamily": "data-viz",
+          "preferredTreatmentIds": [
+            "animated-bar-chart",
+            "chart",
+            "stat-callout"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "key-statistic",
+          "requiredDataKinds": [
+            "numeric-series",
+            "source-claim"
+          ],
+          "evidenceRefs": [
+            "obs-key-statistic-1",
+            "obs-key-statistic-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-d2df63a884f0",
+          "scope": "trigger",
+          "trigger": {
+            "event": "numeric_claim",
+            "requiredFields": [
+              "single_headline",
+              "source",
+              "value"
+            ]
+          },
+          "treatmentFamily": "data-viz",
+          "preferredTreatmentIds": [
+            "count-up",
+            "stat-callout"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "key-statistic",
+          "requiredDataKinds": [
+            "numeric-series",
+            "source-claim"
+          ],
+          "evidenceRefs": [
+            "obs-single-headline-number-1",
+            "obs-single-headline-number-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-6267d447a378",
+          "scope": "trigger",
+          "trigger": {
+            "event": "numeric_claim",
+            "requiredFields": [
+              "distance",
+              "endpoints",
+              "route"
+            ]
+          },
+          "treatmentFamily": "map",
+          "preferredTreatmentIds": [
+            "globe-corridor",
+            "map-locator",
+            "map-route"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "location-map",
+          "requiredDataKinds": [
+            "coordinates",
+            "source-claim"
+          ],
+          "evidenceRefs": [
+            "obs-maps-route-claim-1",
+            "obs-maps-route-claim-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-84eea8201858",
+          "scope": "trigger",
+          "trigger": {
+            "event": "place_change",
+            "requiredFields": [
+              "coordinates",
+              "place"
+            ]
+          },
+          "treatmentFamily": "map",
+          "preferredTreatmentIds": [
+            "globe-corridor",
+            "map-locator",
+            "map-route"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "location-map",
+          "requiredDataKinds": [
+            "coordinates",
+            "source-claim"
+          ],
+          "evidenceRefs": [
+            "obs-maps-location-1",
+            "obs-maps-location-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        },
+        {
+          "ruleId": "essential-3f68ff9054cb",
+          "scope": "trigger",
+          "trigger": {
+            "event": "named_entity",
+            "requiredFields": [
+              "entity",
+              "trackable"
+            ]
+          },
+          "treatmentFamily": "tracked-annotation",
+          "preferredTreatmentIds": [
+            "callout",
+            "tracked-annotation"
+          ],
+          "minCount": 1,
+          "maxCount": 3,
+          "minSpacingMs": 18000,
+          "maxSpacingMs": null,
+          "minDurationMs": 900,
+          "cooldownGroup": "tracked-tag",
+          "requiredDataKinds": [
+            "entity",
+            "media-candidate"
+          ],
+          "evidenceRefs": [
+            "obs-tracked-tags-1",
+            "obs-tracked-tags-2"
+          ],
+          "mustBeMeaningful": true,
+          "qualificationRequired": true
+        }
+      ],
+      "treatments": [
+        {
+          "id": "animated-bar-chart",
+          "status": "qualified"
+        },
+        {
+          "id": "atmosphere",
+          "status": "qualified"
+        },
+        {
+          "id": "bar-chart-race",
+          "status": "qualified"
+        },
+        {
+          "id": "before-after-wipe",
+          "status": "qualified"
+        },
+        {
+          "id": "callout",
+          "status": "blocked"
+        },
+        {
+          "id": "camera-dolly-zoom",
+          "status": "qualified"
+        },
+        {
+          "id": "camera-rig-depth-stack",
+          "status": "qualified"
+        },
+        {
+          "id": "chart",
+          "status": "qualified"
+        },
+        {
+          "id": "comparison",
+          "status": "qualified"
+        },
+        {
+          "id": "comparison-split",
+          "status": "qualified"
+        },
+        {
+          "id": "count-up",
+          "status": "qualified"
+        },
+        {
+          "id": "cut-the-curve",
+          "status": "qualified"
+        },
+        {
+          "id": "decline-chart",
+          "status": "qualified"
+        },
+        {
+          "id": "designed-scene",
+          "status": "qualified"
+        },
+        {
+          "id": "diagram",
+          "status": "qualified"
+        },
+        {
+          "id": "directional-wipe",
+          "status": "qualified"
+        },
+        {
+          "id": "evidence-card",
+          "status": "blocked"
+        },
+        {
+          "id": "fade-through",
+          "status": "qualified"
+        },
+        {
+          "id": "freeze-frame-dressing",
+          "status": "qualified"
+        },
+        {
+          "id": "globe-corridor",
+          "status": "qualified"
+        },
+        {
+          "id": "grade-split-reveal",
+          "status": "qualified"
+        },
+        {
+          "id": "grain-overlay",
+          "status": "qualified"
+        },
+        {
+          "id": "hw-arrow",
+          "status": "qualified"
+        },
+        {
+          "id": "hw-box-label",
+          "status": "qualified"
+        },
+        {
+          "id": "hw-callout-circle",
+          "status": "qualified"
+        },
+        {
+          "id": "hw-path-text",
+          "status": "qualified"
+        },
+        {
+          "id": "light-sweep-pass",
+          "status": "qualified"
+        },
+        {
+          "id": "lt-accent-underline",
+          "status": "qualified"
+        },
+        {
+          "id": "lt-side-rule",
+          "status": "qualified"
+        },
+        {
+          "id": "map-choropleth",
+          "status": "blocked"
+        },
+        {
+          "id": "map-locator",
+          "status": "qualified"
+        },
+        {
+          "id": "map-route",
+          "status": "qualified"
+        },
+        {
+          "id": "marker-highlight",
+          "status": "qualified"
+        },
+        {
+          "id": "match-cut",
+          "status": "qualified"
+        },
+        {
+          "id": "mk-line-graph",
+          "status": "qualified"
+        },
+        {
+          "id": "number-wheel",
+          "status": "qualified"
+        },
+        {
+          "id": "nyt-graph",
+          "status": "qualified"
+        },
+        {
+          "id": "object-3d",
+          "status": "qualified"
+        },
+        {
+          "id": "outline-draw",
+          "status": "qualified"
+        },
+        {
+          "id": "pan-stations",
+          "status": "qualified"
+        },
+        {
+          "id": "parallax-unzoom",
+          "status": "qualified"
+        },
+        {
+          "id": "parallax-zoom",
+          "status": "qualified"
+        },
+        {
+          "id": "pull-back-reveal",
+          "status": "qualified"
+        },
+        {
+          "id": "push-in",
+          "status": "qualified"
+        },
+        {
+          "id": "rack-focus",
+          "status": "qualified"
+        },
+        {
+          "id": "scroll-camera-story",
+          "status": "blocked"
+        },
+        {
+          "id": "split-flap-board",
+          "status": "qualified"
+        },
+        {
+          "id": "stat-callout",
+          "status": "qualified"
+        },
+        {
+          "id": "still-motion",
+          "status": "qualified"
+        },
+        {
+          "id": "strikethrough-replace",
+          "status": "qualified"
+        },
+        {
+          "id": "swiss-grid",
+          "status": "qualified"
+        },
+        {
+          "id": "text-match-cut",
+          "status": "qualified"
+        },
+        {
+          "id": "titlecard-calm",
+          "status": "qualified"
+        },
+        {
+          "id": "tracked-annotation",
+          "status": "qualified"
+        },
+        {
+          "id": "us-map",
+          "status": "blocked"
+        },
+        {
+          "id": "us-map-flow",
+          "status": "blocked"
+        },
+        {
+          "id": "video",
+          "status": "blocked"
+        },
+        {
+          "id": "vignelli",
+          "status": "qualified"
+        },
+        {
+          "id": "vignette",
+          "status": "qualified"
+        },
+        {
+          "id": "vox-annotate",
+          "status": "qualified"
+        },
+        {
+          "id": "warm-grain",
+          "status": "qualified"
+        },
+        {
+          "id": "yt-circle-pointer",
+          "status": "qualified"
+        }
+      ]
+    },
+    "binaries": {
+      "ffmpegPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\node_modules\\ffmpeg-static\\ffmpeg.exe",
+      "ffprobePath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\node_modules\\ffprobe-static\\bin\\win32\\x64\\ffprobe.exe",
+      "browserPath": "C:\\Users\\munya\\.cache\\hyperframes\\chrome\\chrome-headless-shell\\win64-152.0.7977.30\\chrome-headless-shell-win64\\chrome-headless-shell.exe"
+    },
+    "codexLauncher": {
+      "ok": false,
+      "code": "output-budget-rejected",
+      "error": "Codex subscription admission is not qualified"
+    },
+    "claudeLauncher": {
+      "resolved": "C:\\Users\\munya\\AppData\\Roaming\\npm\\claude.cmd",
+      "direct": "C:\\Users\\munya\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"
+    },
+    "credentials": [
+      {
+        "name": "AGENT_SPACE_API_KEY",
+        "present": true
+      },
+      {
+        "name": "AI33_API_KEY",
+        "present": true
+      },
+      {
+        "name": "ASSEMBLYAI_API_KEY",
+        "present": true
+      },
+      {
+        "name": "BRANDFETCH_CLIENT_ID",
+        "present": true
+      },
+      {
+        "name": "DATA_GOV_API_KEY",
+        "present": true
+      },
+      {
+        "name": "DPLA_API_KEY",
+        "present": true
+      },
+      {
+        "name": "EUROPEANA_API_KEY",
+        "present": true
+      },
+      {
+        "name": "FREESOUND_API_KEY",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_10",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_11",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_12",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_13",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_14",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_15",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_17",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_18",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_19",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_2",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_20",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_23",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_3",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_4",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_5",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_6",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_8",
+        "present": true
+      },
+      {
+        "name": "GEMINI_API_KEY_9",
+        "present": true
+      },
+      {
+        "name": "KLIPY_API_KEY",
+        "present": true
+      },
+      {
+        "name": "LOGODEV_PUBLIC_KEY",
+        "present": true
+      },
+      {
+        "name": "LOGODEV_SECRET_KEY",
+        "present": true
+      },
+      {
+        "name": "NARA_API_KEY",
+        "present": true
+      },
+      {
+        "name": "NASA_API_KEY",
+        "present": false
+      },
+      {
+        "name": "OPENVERSE_CLIENT_ID",
+        "present": false
+      },
+      {
+        "name": "OPENVERSE_CLIENT_SECRET",
+        "present": false
+      },
+      {
+        "name": "PEXELS_API_KEY",
+        "present": true
+      },
+      {
+        "name": "PIXABAY_API_KEY",
+        "present": true
+      },
+      {
+        "name": "PROTOMAPS_API_KEY",
+        "present": true
+      },
+      {
+        "name": "SMITHSONIAN_API_KEY",
+        "present": false
+      },
+      {
+        "name": "TROVE_API_KEY",
+        "present": false
+      },
+      {
+        "name": "UNSPLASH_ACCESS_KEY",
+        "present": true
+      },
+      {
+        "name": "WIKIMEDIA_ACCESS_TOKEN",
+        "present": true
+      },
+      {
+        "name": "YOUTUBE_API_KEY",
+        "present": false
+      }
+    ]
+  }
+}

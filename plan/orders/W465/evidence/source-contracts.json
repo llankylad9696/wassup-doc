@@ -1,0 +1,481 @@
+[
+  {
+    "stage": "P02",
+    "entrypoint": "build/tools/p02_narration_alignment.mjs",
+    "sha256": "650a5f44dfdbd5a394df75c1d3b3c9d9fed2f859c889e41470f020909000f25d",
+    "requires": [
+      "P01"
+    ],
+    "artifactReads": [],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P03",
+    "entrypoint": "build/tools/p03_requirements.mjs",
+    "sha256": "260f5071e04f4cbdeb3573517e4a3a2ebc378d0f178546b7952771a2c1afc188",
+    "requires": [
+      "P02"
+    ],
+    "artifactReads": [
+      [
+        "P01",
+        "script-package",
+        "ScriptPackageV2"
+      ],
+      [
+        "P02",
+        "narration-alignment",
+        "NarrationAlignmentV1"
+      ],
+      [
+        "P02",
+        "alignment-binding",
+        "P02NarrationAlignmentV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P04",
+    "entrypoint": "build/tools/p04_discovery.mjs",
+    "sha256": "7eae97c428c51bac3c768594bc2c0396d6a02f1b12aee77db57be56e0117a065",
+    "requires": [
+      "P03"
+    ],
+    "artifactReads": [
+      [
+        "P03",
+        "requirements",
+        "VisualRequirementSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P05",
+    "entrypoint": "build/tools/p05_checks.mjs",
+    "sha256": "9a10f0aeb9ee135cc486271b5a210ef0b7de1ee32587dac9d3c301556b24fbf8",
+    "requires": [
+      "P04"
+    ],
+    "artifactReads": [
+      [
+        "P04",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "motion-options",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P06",
+    "entrypoint": "build/tools/p06_inventory_gate.mjs",
+    "sha256": "b48f53ffc19546a934df455017f474258f6f45b383bcc0598eadf89bd5f154bc",
+    "requires": [
+      "P05"
+    ],
+    "artifactReads": [
+      [
+        "P05",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P05",
+        "checks",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P05",
+        "check-contexts",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P05",
+        "motion-options",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "data-values",
+        "DataValueSetV1"
+      ],
+      [
+        "P05",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P04",
+        "query-ledger",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "candidate-ledger",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "data-sources",
+        "DataSourceLedgerV1"
+      ],
+      [
+        "P05",
+        "observations",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P05",
+        "review-receipts",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P07",
+    "entrypoint": "build/tools/p07_allocate.mjs",
+    "sha256": "44008e1506df6b7418de3881d7fefa151d3befd49532417f1918a9e42fda704e",
+    "requires": [
+      "P06"
+    ],
+    "artifactReads": [
+      [
+        "P06",
+        "inventory-summary",
+        "InventorySummaryV1"
+      ],
+      [
+        "P06",
+        "overlay-options",
+        "POverlayOptionSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P02",
+        "narration-alignment",
+        "NarrationAlignmentV1"
+      ],
+      [
+        "P06",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P08",
+    "entrypoint": "build/tools/p08_gap_resolution.mjs",
+    "sha256": "dfb49af1640c93960d6ce734783ea05c4b65bc17b531401b2b7bbed1e4077b73",
+    "requires": [
+      "P07"
+    ],
+    "artifactReads": [
+      [
+        "P07",
+        "allocation",
+        "StoryboardAllocationV1"
+      ],
+      [
+        "P07",
+        "overlays",
+        "OverlayResolutionV1"
+      ],
+      [
+        "P07",
+        "review",
+        "PIndependentReviewV1"
+      ],
+      [
+        "P07",
+        "optional-gaps",
+        "PGapSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "query-ledger",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P06",
+        "inventory-summary",
+        "InventorySummaryV1"
+      ],
+      [
+        "P02",
+        "narration-alignment",
+        "NarrationAlignmentV1"
+      ],
+      [
+        "P06",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P07",
+        "treatment-ranking",
+        "TreatmentRankingV1"
+      ],
+      [
+        "P06",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P06",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P06",
+        "overlay-options",
+        "POverlayOptionSetV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P09",
+    "entrypoint": "build/tools/p09_audio_plan.mjs",
+    "sha256": "92ed35029ce5193bd69101de9da3c44daa66333717f9abc3a613ad15e5c3d53d",
+    "requires": [
+      "P08"
+    ],
+    "artifactReads": [
+      [
+        "P08",
+        "allocation",
+        "StoryboardAllocationV1"
+      ],
+      [
+        "P02",
+        "narration-alignment",
+        "NarrationAlignmentV1"
+      ],
+      [
+        "P06",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P06",
+        "checks",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P06",
+        "check-contexts",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P06",
+        "source-materializations",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P10",
+    "entrypoint": "build/tools/p10_lock_compile.mjs",
+    "sha256": "46f355d1afa55b3b10cb2ee3dfb05774269438ee02a49f3827f6855f4173d68d",
+    "requires": [
+      "P09"
+    ],
+    "artifactReads": [
+      [
+        "P08",
+        "allocation",
+        "StoryboardAllocationV1"
+      ],
+      [
+        "P08",
+        "overlays",
+        "OverlayResolutionV1"
+      ],
+      [
+        "P08",
+        "census",
+        "SelectedMediaCensusV3"
+      ],
+      [
+        "P08",
+        "assets",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P08",
+        "review",
+        "PIndependentReviewV1"
+      ],
+      [
+        "P08",
+        "closure",
+        "PSelectionClosureV1"
+      ],
+      [
+        "P09",
+        "music",
+        "MusicPlanV2"
+      ],
+      [
+        "P09",
+        "sfx",
+        "SfxPlanV2"
+      ],
+      [
+        "P09",
+        "assets",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P02",
+        "narration-alignment",
+        "NarrationAlignmentV1"
+      ],
+      [
+        "P02",
+        "alignment-binding",
+        "P02NarrationAlignmentV1"
+      ],
+      [
+        "P03",
+        "opportunities",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P04",
+        "data-values",
+        "DataValueSetV1"
+      ],
+      [
+        "P06",
+        "inventory-summary",
+        "InventorySummaryV1"
+      ],
+      [
+        "P06",
+        "candidates",
+        "PipelineArtifactSetV1"
+      ],
+      [
+        "P06",
+        "checks",
+        "PipelineArtifactSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P11",
+    "entrypoint": "build/tools/p11_render_chapters.mjs",
+    "sha256": "a2f171fa4ee60e419160a53d86f8889d9b06d88d0b95799aa925253d7e2ec983",
+    "requires": [
+      "P10"
+    ],
+    "artifactReads": [
+      [
+        "P10",
+        "graph",
+        "RenderGraphV2"
+      ],
+      [
+        "P10",
+        "closure",
+        "AssetClosureV1"
+      ],
+      [
+        "P10",
+        "chapter-input",
+        "PChapterInputIndexV1"
+      ],
+      [
+        "P08",
+        "assets",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P09",
+        "assets",
+        "AssetMaterializationManifestV1"
+      ],
+      [
+        "P04",
+        "data-values",
+        "DataValueSetV1"
+      ]
+    ],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P12",
+    "entrypoint": "build/tools/p12_delivery.mjs",
+    "sha256": "e6c8ea3cee519e36ecee6776911d728e4e050bcb866217981e8fb72f5b952ac2",
+    "requires": [
+      "P11"
+    ],
+    "artifactReads": [],
+    "dryRunSupported": false
+  },
+  {
+    "stage": "P13",
+    "entrypoint": "build/tools/p13_finalize.mjs",
+    "sha256": "3cd44f0e6e3d566dd66981483afb0265ac60d0998c0e42882bb4a67a7557b9c5",
+    "requires": [
+      "P12"
+    ],
+    "artifactReads": [],
+    "dryRunSupported": false
+  }
+]

@@ -1,0 +1,453 @@
+{
+  "observedAt": "2026-10-10T14:08:30.044786+00:00",
+  "activeProviderCooldowns": [],
+  "providerObservationCount": 67,
+  "geminiLocalState": {
+    "updatedAt": "2026-10-10T02:02:04.925Z",
+    "laDate": "2026-10-09"
+  },
+  "geminiScopeCount": 3,
+  "geminiReservationCount": 9,
+  "disk": {
+    "freeBytes": 51234795520,
+    "hardFloorBytes": 8589934592,
+    "renderEstimateBytes": 2604975259.648,
+    "assemblyFactor": 1.1
+  },
+  "providers": [
+    {
+      "id": "wikimedia",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "DOCUMENTARY_USER_AGENT",
+        "WIKIMEDIA_ACCESS_TOKEN"
+      ]
+    },
+    {
+      "id": "loc",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": []
+    },
+    {
+      "id": "commons-agency",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "DOCUMENTARY_USER_AGENT"
+      ]
+    },
+    {
+      "id": "europeana",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "EUROPEANA_API_KEY"
+      ]
+    },
+    {
+      "id": "smithsonian",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "DATA_GOV_API_KEY"
+      ]
+    },
+    {
+      "id": "internet-archive",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": []
+    },
+    {
+      "id": "dpla",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "DPLA_API_KEY"
+      ]
+    },
+    {
+      "id": "nara",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": [
+        "NARA_API_KEY"
+      ]
+    },
+    {
+      "id": "noaa-photo",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": []
+    },
+    {
+      "id": "usgs",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": []
+    },
+    {
+      "id": "usgs-3dep",
+      "enabled": true,
+      "tier": "geodata-api",
+      "keys": []
+    },
+    {
+      "id": "trove",
+      "enabled": false,
+      "tier": "historical-api",
+      "keys": [
+        "TROVE_API_KEY"
+      ]
+    },
+    {
+      "id": "openverse",
+      "enabled": true,
+      "tier": "open-media-api",
+      "keys": []
+    },
+    {
+      "id": "freesound",
+      "enabled": true,
+      "tier": "open-media-api",
+      "keys": [
+        "FREESOUND_API_KEY"
+      ]
+    },
+    {
+      "id": "nasa",
+      "enabled": true,
+      "tier": "open-media-api",
+      "keys": []
+    },
+    {
+      "id": "nasa-svs",
+      "enabled": true,
+      "tier": "historical-api",
+      "keys": []
+    },
+    {
+      "id": "nasa-3d",
+      "enabled": true,
+      "tier": "open-media-api",
+      "keys": []
+    },
+    {
+      "id": "polyhaven",
+      "enabled": true,
+      "tier": "open-media-api",
+      "keys": []
+    },
+    {
+      "id": "pexels",
+      "enabled": true,
+      "tier": "stock-api",
+      "keys": [
+        "PEXELS_API_KEY"
+      ]
+    },
+    {
+      "id": "pixabay",
+      "enabled": true,
+      "tier": "stock-api",
+      "keys": [
+        "PIXABAY_API_KEY"
+      ]
+    },
+    {
+      "id": "unsplash",
+      "enabled": true,
+      "tier": "stock-api",
+      "keys": [
+        "UNSPLASH_ACCESS_KEY"
+      ]
+    },
+    {
+      "id": "logo-dev",
+      "enabled": true,
+      "tier": "logo-api",
+      "keys": [
+        "LOGODEV_PUBLIC_KEY",
+        "LOGODEV_SECRET_KEY"
+      ]
+    },
+    {
+      "id": "brandfetch",
+      "enabled": true,
+      "tier": "logo-api",
+      "keys": [
+        "BRANDFETCH_CLIENT_ID"
+      ]
+    },
+    {
+      "id": "klipy",
+      "enabled": true,
+      "tier": "stock-api",
+      "keys": [
+        "KLIPY_API_KEY"
+      ]
+    },
+    {
+      "id": "youtube",
+      "enabled": true,
+      "tier": "youtube-transformative",
+      "keys": []
+    },
+    {
+      "id": "gpt-image-2-codex",
+      "enabled": false,
+      "tier": "generated-last",
+      "keys": []
+    },
+    {
+      "id": "ai33",
+      "enabled": true,
+      "tier": "generated-last",
+      "keys": [
+        "AI33_API_KEY"
+      ]
+    },
+    {
+      "id": "deepseek",
+      "enabled": false,
+      "tier": "deprecated",
+      "keys": []
+    },
+    {
+      "id": "alibaba",
+      "enabled": false,
+      "tier": "deprecated",
+      "keys": []
+    },
+    {
+      "id": "claude-local",
+      "enabled": true,
+      "tier": "authoring",
+      "keys": []
+    },
+    {
+      "id": "agent-space",
+      "enabled": true,
+      "tier": "authoring",
+      "keys": [
+        "AGENT_SPACE_API_KEY"
+      ]
+    },
+    {
+      "id": "gemini",
+      "enabled": true,
+      "tier": "generated-last",
+      "keys": [
+        "GEMINI_API_KEY"
+      ]
+    },
+    {
+      "id": "fixture-local",
+      "enabled": true,
+      "tier": "fixture",
+      "keys": []
+    }
+  ],
+  "qualificationRows": [
+    {
+      "providerId": "agent-space",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "ai33",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "alibaba",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "brandfetch",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:44.188Z"
+    },
+    {
+      "providerId": "claude-local",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "commons-agency",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:46.401Z"
+    },
+    {
+      "providerId": "deepseek",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "dpla",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "europeana",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:48.597Z"
+    },
+    {
+      "providerId": "fixture-local",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "freesound",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "gemini",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "gpt-image-2-codex",
+      "status": "unqualified",
+      "reason": "contract-unavailable",
+      "expiresAt": null
+    },
+    {
+      "providerId": "internet-archive",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:52.490Z"
+    },
+    {
+      "providerId": "klipy",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "loc",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "logo-dev",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "nara",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:56.584Z"
+    },
+    {
+      "providerId": "nasa",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:52:59.420Z"
+    },
+    {
+      "providerId": "nasa-3d",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:00.390Z"
+    },
+    {
+      "providerId": "nasa-svs",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:06.995Z"
+    },
+    {
+      "providerId": "noaa-photo",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "openverse",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:09.167Z"
+    },
+    {
+      "providerId": "pexels",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "pixabay",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:09.701Z"
+    },
+    {
+      "providerId": "polyhaven",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:10.455Z"
+    },
+    {
+      "providerId": "smithsonian",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:13.831Z"
+    },
+    {
+      "providerId": "trove",
+      "status": "absent",
+      "reason": "missing",
+      "expiresAt": null
+    },
+    {
+      "providerId": "unsplash",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:15.017Z"
+    },
+    {
+      "providerId": "usgs",
+      "status": "invalid",
+      "reason": "source-incomplete",
+      "expiresAt": null
+    },
+    {
+      "providerId": "usgs-3dep",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:20.349Z"
+    },
+    {
+      "providerId": "wikimedia",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:22.057Z"
+    },
+    {
+      "providerId": "youtube",
+      "status": "qualified",
+      "reason": null,
+      "expiresAt": "2026-10-16T18:53:27.446Z"
+    }
+  ]
+}

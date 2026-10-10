@@ -1,0 +1,269 @@
+{
+  "observedAt": "2026-10-10T14:09:13.558Z",
+  "networkCalls": 0,
+  "checks": {
+    "P12-frozen-profile": {
+      "ok": true,
+      "channelId": "titanic-works",
+      "nicheId": "engineering-megaprojects"
+    },
+    "P12-patterns": {
+      "ok": false,
+      "path": "research/channels/engineering-megaprojects/packaging_patterns.json",
+      "patternCount": 3,
+      "sourceVideoCount": 3,
+      "sources": [
+        {
+          "path": "research/channels/engineering-megaprojects/competitors.md",
+          "present": true,
+          "hashMatches": false
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "present": true,
+          "hashMatches": true
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "present": true,
+          "hashMatches": true
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/keywords.md",
+          "present": true,
+          "hashMatches": true
+        }
+      ]
+    },
+    "P12-currentPatterns-exact": {
+      "ok": false,
+      "code": "STALE_CHECKPOINT",
+      "admissionReason": null,
+      "error": "P12 measured research source changed: research/channels/engineering-megaprojects/competitors.md"
+    },
+    "P03-essential-fit": {
+      "ok": true,
+      "errors": [],
+      "profileChannelId": "titanic-works"
+    },
+    "P03-frozen-shot-pacing": {
+      "ok": true,
+      "pacing": {
+        "schemaVersion": "ShotPacingV1",
+        "source": {
+          "path": "research/channels/engineering-megaprojects/channel_standards.json",
+          "sha256": "f0a678fa14906eaf9baed222614716f6545968a099d0906dc5fa948139ae03a3"
+        },
+        "sections": {
+          "hook_0_30s": {
+            "minMs": 530,
+            "targetMs": 3000,
+            "maxMs": 5030
+          },
+          "build_30_120s": {
+            "minMs": 2630,
+            "targetMs": 3800,
+            "maxMs": 6270
+          },
+          "body": {
+            "minMs": 2570,
+            "targetMs": 4530,
+            "maxMs": 6200
+          },
+          "final_60s": {
+            "minMs": 2500,
+            "targetMs": 5200,
+            "maxMs": 8000
+          }
+        },
+        "pacingHash": "2a1f7b9f4714747cc5b213f98337db15f261f1d4ba0ce31bcb35fc58bac4a41b"
+      }
+    },
+    "P10-delivery-profile": {
+      "ok": true,
+      "sha256": "d308a1210c68151e964ccb7e34b3e06e199cd4aa403774473c370edcb7ae287a",
+      "profile": {
+        "video": {
+          "codec": "h264",
+          "profile": "High",
+          "width": 1920,
+          "height": 1080,
+          "pixelFormat": "yuv420p",
+          "colorSpace": "bt709",
+          "colorPrimaries": "bt709",
+          "colorTransfer": "bt709",
+          "colorRange": "tv",
+          "frameRate": 30,
+          "bitRateKbps": 16000,
+          "maxRateKbps": 16000,
+          "bufferSizeKbps": 32000
+        },
+        "audio": {
+          "codec": "aac",
+          "profile": "LC",
+          "sampleRateHz": 48000,
+          "channels": 2,
+          "bitRateKbps": 320,
+          "bitRateToleranceKbps": 16
+        },
+        "quality": {
+          "maximumStreamStartDriftSeconds": 0.05,
+          "maximumAvDriftSeconds": 0.1,
+          "maximumBlackRunSeconds": 0.05,
+          "freezeDetectionThresholdDb": -50,
+          "freezeDetectionMinimumSeconds": 1,
+          "maximumFreezeRunSeconds": 1,
+          "frameCountTolerance": 1
+        },
+        "uploadMaster": {
+          "width": 2560,
+          "height": 1440,
+          "scaleFlags": "lanczos",
+          "videoBitRateKbps": 24000,
+          "audioMode": "copy"
+        }
+      }
+    },
+    "P12-manifest-reader-real-P00": {
+      "ok": false,
+      "code": "MISSING_FIELD",
+      "admissionReason": null,
+      "error": "P12 output manifest join is missing or ambiguous: P00/run-config"
+    },
+    "P11-self-receipt-read": {
+      "ok": false,
+      "code": "ENOENT",
+      "admissionReason": null,
+      "error": "ENOENT: no such file or directory, open 'C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W465\\.tmp\\W465-shadow\\build\\runtime\\pipeline\\EP001\\receipts\\P11.json'"
+    },
+    "P09-qualification-dry-run": {
+      "exitCode": 2,
+      "status": "INVALID",
+      "reason": "director-approved audio benchmark manifest is required"
+    },
+    "P09-audio-classes": {
+      "copiedChannel": [
+        {
+          "classId": "suno-ai33-ambience",
+          "selected": false,
+          "code": "CLASS_BLOCKED"
+        },
+        {
+          "classId": "owned-sfx-kit",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "hyperframes-sfx",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "openverse-cc0-cc-by",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "freesound-sfx",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        }
+      ],
+      "candidateEngine": [
+        {
+          "classId": "suno-ai33-ambience",
+          "selected": false,
+          "code": "CLASS_BLOCKED"
+        },
+        {
+          "classId": "owned-sfx-kit",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "hyperframes-sfx",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "openverse-cc0-cc-by",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        },
+        {
+          "classId": "freesound-sfx",
+          "selected": false,
+          "code": "KIND_FORBIDDEN"
+        }
+      ],
+      "ownedLibrary": "empty-bootstrap-kit"
+    },
+    "machine-pinned-codex": {
+      "version": "0.156.1",
+      "launcherHash": "sha256:ac2095ee294ab103558ba943c08c4e22088cd8e5c275e40594de63eafcbb5b32",
+      "native": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\build\\runtime\\tools\\codex-cli\\node_modules\\@openai\\codex-win32-x64\\vendor\\x86_64-pc-windows-msvc\\bin\\codex.exe",
+      "qualifiedModels": []
+    },
+    "P02-chapter-frame-grid": {
+      "audioDurationMs": 1242149,
+      "chapters": [
+        {
+          "chapterId": "chapter-1",
+          "presentationStartMs": 0,
+          "presentationEndMs": 80183,
+          "durationMs": 80183,
+          "framesAt30": 2405.49
+        },
+        {
+          "chapterId": "chapter-2",
+          "presentationStartMs": 80183,
+          "presentationEndMs": 180199,
+          "durationMs": 100016,
+          "framesAt30": 3000.48
+        },
+        {
+          "chapterId": "chapter-3",
+          "presentationStartMs": 180199,
+          "presentationEndMs": 542585,
+          "durationMs": 362386,
+          "framesAt30": 10871.58
+        },
+        {
+          "chapterId": "chapter-4",
+          "presentationStartMs": 542585,
+          "presentationEndMs": 721454,
+          "durationMs": 178869,
+          "framesAt30": 5366.07
+        },
+        {
+          "chapterId": "chapter-5",
+          "presentationStartMs": 721454,
+          "presentationEndMs": 836777,
+          "durationMs": 115323,
+          "framesAt30": 3459.69
+        },
+        {
+          "chapterId": "chapter-6",
+          "presentationStartMs": 836777,
+          "presentationEndMs": 994398,
+          "durationMs": 157621,
+          "framesAt30": 4728.63
+        },
+        {
+          "chapterId": "chapter-7",
+          "presentationStartMs": 994398,
+          "presentationEndMs": 1164195,
+          "durationMs": 169797,
+          "framesAt30": 5093.91
+        },
+        {
+          "chapterId": "chapter-8",
+          "presentationStartMs": 1164195,
+          "presentationEndMs": 1242149,
+          "durationMs": 77954,
+          "framesAt30": 2338.62
+        }
+      ]
+    }
+  }
+}
