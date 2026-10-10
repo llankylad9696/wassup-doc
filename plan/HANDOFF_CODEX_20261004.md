@@ -2354,3 +2354,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (plan/orders/W449/ship_run32.out) = launcher fix + P01 schema + W458C. AFTER it adopts: watch EP001 P01.
      NOT in run 32, MUST SHIP BEFORE 2026-10-12: dfa3461 Codex model catalogue refresh (old one expires 10-12).
      W459 worktree keeps the unfinished CLI-profile qualifier (not merged; native route not used by P stages).
+209. UPDATE (2026-10-10 11:20, Claude director): ship 33 adopted 05:54; P00 reran 05:58 with new policy (ceiling
+     131072); P01 failed again 06:01 'output-budget-rejected' (bare) and was held nonretryable; I missed ~4.5 h by not
+     arming a monitor after ship 33 (now always armed in the same command as the ship). Rehearsals of P01 with the
+     real frozen policy + production services pass end to end (8 real chapters, engine and channel modules, channel
+     root). Real run never reached the Luna journal, so the refusal is pre-Luna and unrecorded. Shipped observability
+     (error_detail.json per failed attempt). RUNNING: ship run 34 + EP001 monitor (task output prints the
+     error_detail on failure). If P01 fails again, read stages/P01/attempts/<latest>/error_detail.json.
