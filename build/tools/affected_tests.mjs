@@ -5,7 +5,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import os from "node:os";
-import {testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
+import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, traceImportFlag} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
@@ -526,11 +526,11 @@ export function recordCanonicalTestResult(root, test, options = {}) {
 }
 export function seedCanonicalTestCache(root, previousEvidence) {
   const plan = previousEvidence?.testPlan;
-  if (!plan || plan.schemaVersion !== 1 || !Array.isArray(plan.results) || !Array.isArray(plan.inputs) || !/^[a-f0-9]{64}$/i.test(String(plan.planSha256 || ""))) return 0;
+  if (!plan || ![1, 2].includes(plan.schemaVersion) || !Array.isArray(plan.results) || !Array.isArray(plan.inputs) || !/^[a-f0-9]{64}$/i.test(String(plan.planSha256 || ""))) return 0;
   const {planSha256, ...planBody} = plan;
   if (sha256(stable(planBody)) !== planSha256) return 0;
   const seeded = [];
-  const planInputs = new Map(plan.inputs.map(row => [row.path, row.sha256]));
+  const planInputs = validateCanonicalTestInputManifest(plan);
   for (const row of plan.results) {
     if (row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity || !row.outputSha256 || !row.resultSha256 || row.execution !== "executed") continue;
     if (row.inputIdentity.reuseDisabled) continue;
@@ -587,7 +587,7 @@ export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = 
       sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit,
       execution: sameTree ? "executed" : "reused", reusedResult, resultSha256});
   }
-  return {results, inputs: [...inputFiles.values()].sort((a, b) => a.path.localeCompare(b.path))};
+  return {results, ...canonicalTestInputManifest([...inputFiles.values()].sort((a, b) => a.path.localeCompare(b.path)))};
 }
 
 export function loadAffectedTestMap(root = process.cwd()) {

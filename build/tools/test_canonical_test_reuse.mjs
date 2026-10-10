@@ -75,8 +75,8 @@ test("unchanged-closure test reused after an unrelated commit", () => {
     const evidence = canonicalTestEvidence(root, [testName], {candidateTreeHash: hash(2)});
     assert.equal(evidence.results[0].execution, "reused");
     assert.equal(evidence.results[0].reusedResult.kind, "isolated-record");
-    const planBody = {schemaVersion: 1, candidateEngineTreeHash: hash(2), stressRequired: false,
-      suites: {targeted: [testName], critical: [testName], all: [testName], stress: []}, inputs: evidence.inputs, results: evidence.results};
+    const planBody = {schemaVersion: 2, candidateEngineTreeHash: hash(2), stressRequired: false,
+      suites: {targeted: [testName], critical: [testName], all: [testName], stress: []}, inputs: evidence.inputs, externalInputs: evidence.externalInputs, results: evidence.results};
     const testPlan = {...planBody, planSha256: sha256(planBody)};
     const suites = ["critical", "all"].map(mode => ({mode, status: "passed", failed: 0, outputSha256: hash(3), outputLineCount: 1}));
     suites.push({mode: "stress", status: "not-required", failed: 0});

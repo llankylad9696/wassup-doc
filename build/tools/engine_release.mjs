@@ -11,10 +11,16 @@ import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPa
 import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
+import {canonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
 import {appendReuseLedgerRow, readReuseLedger, reuseComponentDigests, reuseIdentitySha256, summarizeReuseLedger} from "./lib/reuse_ledger.mjs";
+
+export function buildCanonicalTestPlan({candidateEngineTreeHash, stressRequired, suites, inputs, externalInputs = [], results}) {
+  const body = {schemaVersion: 2, candidateEngineTreeHash, stressRequired, suites, inputs, externalInputs, results};
+  return {...body, planSha256: sha256(stableStringify(body))};
+}
 
 function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -883,7 +889,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     const canonicalTests = [...new Set([...affected.tests.map(canonicalTestName), ...criticalTests, ...allTests, ...(stressRequired ? stressTests : [])])].sort((a, b) => a.localeCompare(b));
     const targetedFailureByTest = new Map(targetedFailures.map(row => [canonicalTestName(row.test), row]));
     const canonicalEvidence = canonicalTestEvidence(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
-    const inputByPath = new Map(canonicalEvidence.inputs.map(row => [row.path, row]));
+    const inputByPath = new Map([...canonicalEvidence.inputs, ...canonicalEvidence.externalInputs].map(row => [row.path, row]));
     const failedRows = [];
     for (const [test, failed] of targetedFailureByTest) {
       const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash: tree.hash});
@@ -899,9 +905,8 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     }
     canonicalEvidence.results.push(...failedRows);
     canonicalEvidence.results.sort((a, b) => a.test.localeCompare(b.test));
-    canonicalEvidence.inputs = [...inputByPath.values()].sort((a, b) => a.path.localeCompare(b.path));
-    const testPlanBody = {
-      schemaVersion: 1,
+    const manifest = canonicalTestInputManifest([...inputByPath.values()].sort((a, b) => a.path.localeCompare(b.path)));
+    testPlan = buildCanonicalTestPlan({
       candidateEngineTreeHash: tree.hash,
       stressRequired,
       suites: {
@@ -910,10 +915,9 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
         all: allTests,
         stress: stressTests,
       },
-      inputs: canonicalEvidence.inputs,
+      ...manifest,
       results: canonicalEvidence.results,
-    };
-    testPlan = {...testPlanBody, planSha256: sha256(stableStringify(testPlanBody))};
+    });
     appendReleaseLedger(root, {step: "validation:canonical-plan", status: "complete", planSha256: testPlan.planSha256, logicalTestCount: canonicalTests.length});
   }
   const releaseReport = {

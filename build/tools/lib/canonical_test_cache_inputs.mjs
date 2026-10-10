@@ -17,6 +17,80 @@ function fileHash(file) {
 export const encodeTraceInput = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 const decode = value => JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
 
+// Release manifests distinguish repository file paths from the trace namespace.
+// Keep the original trace keys in closure hashes so existing W464 results reuse.
+export function isCanonicalRepoInputPath(value) {
+  return typeof value === "string" && !/^[\/\\@]|[:\\\x00-\x1f]/.test(value) &&
+    value.split("/").every(part => part && part !== "." && part !== "..");
+}
+function canonicalAbsolutePath(value) {
+  return typeof value === "string" && !/[\x00-\x1f]/.test(value) &&
+    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) &&
+    !value.split(/[\\/]/).some(part => part === "." || part === "..");
+}
+export function canonicalTraceInputKind(input) {
+  const match = typeof input === "string" && /^@(probe|list|tree|tool|toolpath|external|git)\/(.+)$/.exec(input);
+  if (!match) throw new Error("canonical test plan external input key is malformed");
+  const [, kind, payload] = match;
+  let valid = false;
+  if (["probe", "list", "tree"].includes(kind)) valid = payload === "." || isCanonicalRepoInputPath(payload);
+  if (kind === "tool") valid = isCanonicalRepoInputPath(payload) && !payload.includes("/");
+  // Absolute tool paths are slash-normalized and stripped of leading slashes by
+  // the tracer (POSIX), or retain their drive prefix (Windows).
+  if (kind === "toolpath") valid = isCanonicalRepoInputPath(payload.replace(/^[A-Za-z]:\//, ""));
+  if (kind === "external" || kind === "git") {
+    try {
+      const decoded = decode(payload);
+      if (!/^[A-Za-z0-9_-]+$/.test(payload) || encodeTraceInput(decoded) !== payload) throw Error("noncanonical encoding");
+      valid = kind === "external" ? canonicalAbsolutePath(decoded) :
+        decoded && typeof decoded === "object" && !Array.isArray(decoded) &&
+        Object.keys(decoded).sort().join(",") === "args,cwd" &&
+        (decoded.cwd === "." || isCanonicalRepoInputPath(decoded.cwd)) && isTraceableGitQuery(decoded.args);
+    } catch { valid = false; }
+  }
+  if (!valid) throw new Error("canonical test plan external input payload is malformed");
+  return kind;
+}
+
+export function canonicalTestInputManifest(fileHashes) {
+  const inputs = [], externalInputs = [];
+  for (const row of fileHashes) {
+    if (typeof row?.path === "string" && row.path.startsWith("@")) externalInputs.push({...row, kind: canonicalTraceInputKind(row.path)});
+    else inputs.push(row);
+  }
+  validateCanonicalTestInputManifest({inputs, externalInputs});
+  return {inputs, externalInputs};
+}
+
+export function validateCanonicalTestInputManifest(plan) {
+  if (!Array.isArray(plan.inputs) || (plan.schemaVersion === 2 && !Array.isArray(plan.externalInputs)) ||
+      (Object.hasOwn(plan, "externalInputs") && !Array.isArray(plan.externalInputs))) {
+    throw new Error("canonical test plan input manifest is malformed");
+  }
+  const byPath = new Map();
+  const add = row => {
+    if (!row || typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) || byPath.has(row.path)) {
+      throw new Error("canonical test plan input manifest is malformed");
+    }
+    byPath.set(row.path, row.sha256);
+  };
+  for (const row of plan.inputs) {
+    // Already-published v1 plans mixed trace keys into inputs. Read those only
+    // under their original lexical restriction; never admit @probe/. via v1.
+    const legacyTrace = plan.schemaVersion === 1 && !Object.hasOwn(plan, "externalInputs") &&
+      typeof row?.path === "string" && row.path.startsWith("@") &&
+      row.path.split("/").every(part => part && part !== "." && part !== "..");
+    if (legacyTrace) canonicalTraceInputKind(row.path);
+    else if (!isCanonicalRepoInputPath(row?.path)) throw new Error("canonical test plan input manifest is malformed");
+    add(row);
+  }
+  for (const row of plan.externalInputs || []) {
+    if (!row || row.kind !== canonicalTraceInputKind(row.path)) throw new Error("canonical test plan external input kind is malformed");
+    add(row);
+  }
+  return byPath;
+}
+
 // Only read-only queries are replayed. No aliases, -c, config, hooks, external
 // diff/textconv, stdin, writes, network, or arbitrary executable from a record.
 export function isTraceableGitQuery(args) {

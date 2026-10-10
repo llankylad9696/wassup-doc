@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
+import {validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
@@ -194,7 +195,7 @@ export function validateProtectedValidationEvidence(evidence, {
   if (evidence.suiteResultsHash !== sha256(evidence.suites)) throw new Error("delegated validation evidence suite-results hash is invalid");
   if (evidence.testPlan != null) {
     const plan = evidence.testPlan;
-    if (!plan || plan.schemaVersion !== 1 || plan.candidateEngineTreeHash !== evidence.engineTreeHash ||
+    if (!plan || ![1, 2].includes(plan.schemaVersion) || plan.candidateEngineTreeHash !== evidence.engineTreeHash ||
         !Array.isArray(plan.inputs) || !Array.isArray(plan.results) || !plan.suites || typeof plan.suites !== "object" ||
         plan.stressRequired !== evidence.stressRequired || !SHA256.test(String(plan.planSha256 || ""))) {
       throw new Error("canonical test plan is malformed or bound to a different engine tree");
@@ -212,12 +213,7 @@ export function validateProtectedValidationEvidence(evidence, {
         [...plan.suites.critical, ...plan.suites.stress].some(test => !plan.suites.all.includes(test))) {
       throw new Error("canonical test plan does not preserve critical and stress coverage inside the all-suite inventory");
     }
-    const inputByPath = new Map();
-    for (const row of plan.inputs) {
-      if (!row || typeof row.path !== "string" || row.path.startsWith("/") || row.path.split("/").some(part => !part || part === "." || part === "..") ||
-          !SHA256.test(String(row.sha256 || "")) || inputByPath.has(row.path)) throw new Error("canonical test plan input manifest is malformed");
-      inputByPath.set(row.path, row.sha256);
-    }
+    const inputByPath = validateCanonicalTestInputManifest(plan);
     const expectedTests = new Set([...plan.suites.targeted, ...plan.suites.critical, ...plan.suites.all, ...(plan.stressRequired ? plan.suites.stress : [])]);
     const seenTests = new Set();
     for (const row of plan.results) {
