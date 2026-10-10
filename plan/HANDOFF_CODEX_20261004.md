@@ -2430,3 +2430,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - Ship 40 PASSED preship (261/261, 40 min) — now in engine:release (14:44). Watch continues into EP001 (task b86oxozf5).
 - RUNNING: W464 Astra lane (cross-tree reuse for 55 candidate-scoped tests + preship-suite steps; builds on W463) — task behgt0nca.
 - After ship 40 releases: merge W463 (+W464 when done), verify tests on main.
+
+## UPDATE 221 (2026-10-10 15:10, Opus)
+- W464 DONE in .worktrees/W464 (includes W463's 3 files; 8 files; manifest sha 101d4698...): candidate identity no longer
+  hashes the whole engine tree; content-bound traces for runtime/external inputs, dir listings, executables, git queries;
+  suite identities; accurate execution counts; `node build/tools/affected_tests.mjs --all --cache-plan` forecast.
+  NOT VERIFIED (lane EPERM). After ship 40 completes: apply W464 diff to main (supersedes W463), run
+  test_affected_tests_pool, test_canonical_test_reuse, test_p_recovery_memo, test_engine_release_train on main, commit.
+- RUNNING: ship 40 (engine:release since 14:44) + EP001 watch (task b86oxozf5).
