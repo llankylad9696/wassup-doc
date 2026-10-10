@@ -35,7 +35,8 @@ test("P09 audio demands are chapter beds and bounded allocated event cues",()=>{
 
 test("audio class ranking and injected SFX discovery are explicit and license filtered",async()=>{
   const music=rankAudioClasses({registry,audioPolicy:policy,kind:"music"}),sfx=rankAudioClasses({registry,audioPolicy:policy,kind:"sfx"});
-  assert.equal(music.find(row=>row.classId==="suno-ai33-ambience").code,"CLASS_BLOCKED");
+  // W467 bound the AI33 ambience class to the user's W451 decision ("re-enable AI33 and spend as is needed").
+  assert.notEqual(music.find(row=>row.classId==="suno-ai33-ambience").code,"CLASS_BLOCKED");
   assert.equal(sfx.find(row=>row.classId==="hyperframes-sfx").code,"CLASS_BLOCKED");
   assert.equal(sfx.find(row=>row.classId==="freesound-sfx").selected,true);
   const demand={demandId:"event-impact",kind:"sfx",chapterId:null,beatId:"beat",wordStartMs:0,wordEndMs:500,query:"impact",cueKind:"impact"};
@@ -48,7 +49,9 @@ test("audio class ranking and injected SFX discovery are explicit and license fi
 test("absent owned kit and blocked bed are recorded with typed outcomes",async()=>{
   const demands=[{demandId:"chapter:c",kind:"music",chapterId:"c",beatId:"b",wordStartMs:0,wordEndMs:10000,query:"forest"},{demandId:"event",kind:"sfx",chapterId:null,beatId:"b",wordStartMs:1000,wordEndMs:1200,query:"whoosh",cueKind:"whoosh"}];
   const context={episode:fixtureEpisode,runId,root:fs.mkdtempSync(path.join(os.tmpdir(),"p-audio-empty-"))};
-  const result=await sourcePAudioCandidates({context,demands,registry,registryHash:canonicalHash(registry),audioPolicy:policy,audioPolicyHash:`sha256:${hex("policy")}`,transports:{"openverse-cc0-cc-by":async()=>({results:[]}),"freesound-sfx":async()=>({candidates:[]})}});
+  // The blocked-bed branch stays covered with an explicitly blocked copy of the registry (the committed one is authorised).
+  const blockedRegistry=structuredClone(registry),bed=blockedRegistry.classes.find(row=>row.id==="suno-ai33-ambience");bed.useStatus="BLOCKED";bed.useAuthority=null;
+  const result=await sourcePAudioCandidates({context,demands,registry:blockedRegistry,registryHash:canonicalHash(blockedRegistry),audioPolicy:policy,audioPolicyHash:`sha256:${hex("policy")}`,transports:{"openverse-cc0-cc-by":async()=>({results:[]}),"freesound-sfx":async()=>({candidates:[]})}});
   assert.equal(result.ledger.demands[0].attempts[0].code,"CLASS_BLOCKED");assert.equal(result.ledger.demands[1].attempts.find(row=>row.classId==="owned-sfx-kit").code,"EMPTY_LIBRARY");
 });
 

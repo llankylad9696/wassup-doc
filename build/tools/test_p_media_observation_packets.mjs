@@ -45,7 +45,7 @@ try{
  const producerCollision={...twoResults[0],evidence:{...twoResults[0].evidence,requestId:producer.requestId}};
  assert.equal(validatePMediaObservationCoverage({root,manifest:many,result:{...twoResult,unitResults:[producerCollision,twoResults[1]]}}).ok,false);
  for(const verdict of ["FAIL","UNCERTAIN"]){const changedResult={...result,verdict,unitResults:results.map(r=>({...r,observation:{...r.observation,verdict}}))};assert.equal(validatePMediaObservationCoverage({root,manifest:mock,result:changedResult}).ok,true);assert.notEqual(changedResult.verdict,"PASS");}
- assert.equal(inspectPMediaObservationPackets({root,...authPaths}).status,"FAIL");
+ assert.notEqual(inspectPMediaObservationPackets({root,...authPaths}).status,"PASS","W467 R6: unavailable validation reports UNKNOWN; it must never pass");
  const diagnostic=JSON.stringify({error:{code:"QUALIFICATION_REQUIRED",reason:"fixture"}});assert.equal(diagnostic.includes("fixture-key"),false);assert.equal(diagnostic.includes("base64"),false);
  const saved=path.join(root,`build/runtime/pipeline/${episode}/runs/${runId}/media-observation/P12_CHAPTERS/progress.json`);fs.mkdirSync(path.dirname(saved),{recursive:true});const manifestForResume=mock;
  // Invalid qualification fails before dispatch and does not leak media bytes.
