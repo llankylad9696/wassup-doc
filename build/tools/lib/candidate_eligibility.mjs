@@ -10,8 +10,16 @@
 // spend a review call on a candidate the shortlister had already refused on rights or duration, and
 // this repo's single most repeated failure is exactly that: two copies of a check drifting apart.
 import { licenseAllowed, imageWidthShortfall } from "./review.mjs";
+import {normalizeArchivalCandidate} from "./providers/archival_sources.mjs";
 
 export function disqualify(record, candidate) {
+  if (["usgs", "noaa-photo", "dpla"].includes(candidate.provider)) {
+    try {
+      normalizeArchivalCandidate(candidate.provider, candidate.query || "", {
+        ...candidate, rights: undefined, rawRights: [candidate.rawRights, candidate.rightsStatement, candidate.license].filter(Boolean).join(" | "),
+      });
+    } catch (error) { return `rights not usable: ${error.code || "invalid archival candidate"}`; }
+  }
   const poolMatch = candidate.topicPoolMatch;
   const contextualVideoPool = candidate.mediaType === "video" && poolMatch?.targetVisualRole === "narrative-broll"
     && String(poolMatch.targetAllocationId || "") === String(record.allocationId || "")

@@ -292,12 +292,10 @@
       "id": "freesound",
       "name": "Freesound",
       "host": "freesound.org",
-      "keys": [
-        "FREESOUND_API_KEY"
-      ],
+      "keys": [],
       "enabled": true,
       "required": true,
-      "route": "npm run sfx",
+      "route": "local production/OWNED_SFX_LIBRARY.json",
       "capabilities": [
         "audio",
         "sfx",
@@ -305,7 +303,9 @@
         "foley"
       ],
       "tier": "open-media-api",
-      "priority": 20
+      "priority": 20,
+      "acquisition": "local-library",
+      "fillCredential": "FREESOUND_API_KEY"
     },
     {
       "id": "nasa",

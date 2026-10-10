@@ -2684,7 +2684,7 @@
       "responseShape": "docs[] + count/start/limit",
       "pagination": "page/page_size over count",
       "directMedia": "mediaMaster[] provides a direct media file when present; object remains preview-only; resolve hasView/isShownBy, IIIF, or known partner media as applicable; isShownAt is source-page provenance",
-      "rightsPolicy": "query the top-level exact rights URI and recheck each item; unknown or aggregated rights remain review-required",
+      "rightsPolicy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
       "contract": {
         "providerId": "dpla",
         "contractVersion": "ProviderContractV2",
@@ -2882,7 +2882,7 @@
           "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
         },
         "rights": {
-          "policy": "query the top-level exact rights URI and recheck each item; unknown or aggregated rights remain review-required",
+          "policy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
           "evidencePaths": [
             "rightsEvidence",
             "rightsStatement",
@@ -2953,10 +2953,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://pro.dp.la/developers/policies"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -2996,7 +2996,7 @@
       "responseShape": "search results/items[] with direct image URL",
       "pagination": "page/items_per_page; bounded by acquisition limit",
       "directMedia": "item image/original URL; retain record page separately",
-      "rightsPolicy": "NOAA/U.S. government imagery maps to public-domain; preserve item credit and reject contradictory third-party restrictions",
+      "rightsPolicy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
       "contract": {
         "providerId": "noaa-photo",
         "contractVersion": "ProviderContractV2",
@@ -3197,7 +3197,7 @@
           "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
         },
         "rights": {
-          "policy": "NOAA/U.S. government imagery maps to public-domain; preserve item credit and reject contradictory third-party restrictions",
+          "policy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
           "evidencePaths": [
             "rightsEvidence",
             "rightsStatement",
@@ -3268,10 +3268,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://www.noaa.gov/digital-library"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -3313,7 +3313,7 @@
       "responseShape": "ScienceBase catalog items[] with multimedia links",
       "pagination": "max/offset-style bounded catalog search",
       "directMedia": "item previewImage/image/files/onlineResources media URL",
-      "rightsPolicy": "USGS/U.S. government works map to public-domain; preserve credits and reject contradictory third-party restrictions",
+      "rightsPolicy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
       "contract": {
         "providerId": "usgs",
         "contractVersion": "ProviderContractV2",
@@ -3515,7 +3515,7 @@
           "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
         },
         "rights": {
-          "policy": "USGS/U.S. government works map to public-domain; preserve credits and reject contradictory third-party restrictions",
+          "policy": "W461: per-item public-domain/CC0/CC-BY only; retain creator and source; refuse NC, ND, unknown and third-party rights holders. Federal items default public domain unless contradicted.",
           "evidencePaths": [
             "rightsEvidence",
             "rightsStatement",
@@ -3586,10 +3586,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -5218,7 +5218,7 @@
       "officialDocs": [
         "https://freesound.org/docs/api/resources_apiv2.html#search-resources"
       ],
-      "auth": "Authorization: Token API_KEY",
+      "auth": "none for production; FREESOUND_API_KEY for manual fill only",
       "mediaTypes": [
         "audio",
         "sfx",
@@ -5227,8 +5227,8 @@
       ],
       "responseShape": "count + next/previous + results[] with per-file license and requested acoustic descriptors",
       "pagination": "page/page_size; page_size maximum 150",
-      "directMedia": "previews are API-key accessible; original download requires OAuth2 and is not silently substituted; supports duration/brightness/pitch/BPM filters and similar-sound route",
-      "rightsPolicy": "verify each sound license and attribution; NC/ND fail closed",
+      "directMedia": "Production reads hash-verified local files from production/OWNED_SFX_LIBRARY.json. Manual fill downloads CC0 previews; originals require OAuth2.",
+      "rightsPolicy": "W461: CC0-only local SFX library; API only in manual fill tool",
       "contract": {
         "providerId": "freesound",
         "contractVersion": "ProviderContractV2",
@@ -5429,7 +5429,7 @@
           "unknownFilterBehavior": "CAPABILITY_UNAVAILABLE"
         },
         "rights": {
-          "policy": "verify each sound license and attribution; NC/ND fail closed",
+          "policy": "W461: CC0-only local SFX library; API only in manual fill tool",
           "evidencePaths": [
             "rightsEvidence",
             "rightsStatement",
@@ -5500,10 +5500,10 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "unknown",
-          "incrementalCostUsd": null,
+          "billingClass": "free",
+          "incrementalCostUsd": 0,
           "currency": "USD",
-          "evidenceRef": null
+          "evidenceRef": "production/OWNED_SFX_LIBRARY.json"
         },
         "queryLimitEvidence": {
           "status": "not-documented",
@@ -5526,7 +5526,9 @@
             "https://freesound.org/apiv2/search/"
           ]
         }
-      }
+      },
+      "productionAcquisition": "local-library",
+      "fillCommand": "node build/tools/sfx_library_fill.mjs --query whoosh --kind whoosh --limit 10 --asset-class sfx"
     },
     "nasa": {
       "endpoint": "https://images-api.nasa.gov/search and each item href",

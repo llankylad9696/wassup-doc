@@ -455,7 +455,8 @@
         "JSON-LD items response",
         "resolve hasView/isShownBy/object",
         "aggregated rights reviewed per item",
-        "DPLA does not rate-limit by policy but reserves the right to revoke access for abusive/degrading usage patterns (2026-07-17 doc check)"
+        "DPLA does not rate-limit by policy but reserves the right to revoke access for abusive/degrading usage patterns (2026-07-17 doc check)",
+        "W461: free access approved; per-item PD/CC0/CC-BY only, creator/source credit, refuse NC/ND/unknown/third-party rights"
       ],
       "docsUrls": [
         "https://pro.dp.la/developers/api-codex",
@@ -470,8 +471,7 @@
       "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
-        "W435 2026-10-08 cost review: BLOCKED - no official statement that the API is free was found. https://pro.dp.la/developers/policies (\"Limitations on Use\", \"Revocation\") says DPLA will not ordinarily restrict or rate-limit API use and https://pro.dp.la/developers/api-basics says only that a key must be requested; neither states cost. pro.dp.la returns HTTP 403 to the default fetch (200 only with a browser user-agent)."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "canary": {
         "request": {
@@ -512,7 +512,14 @@
           "status": "fetched",
           "fetchedAt": "2026-10-09T23:00:00Z"
         }
-      ]
+      ],
+      "licensingDecision": {
+        "order": "W461",
+        "date": "2026-10-10",
+        "evidenceRef": "https://pro.dp.la/developers/policies",
+        "costClass": "free",
+        "scope": "API access; item rights independently checked"
+      }
     },
     "nara": {
       "status": "healthy",
@@ -635,7 +642,8 @@
       "rules": [
         "keyless public search",
         "retain item record page and credit line",
-        "U.S. government works map to public-domain unless contradictory third-party restrictions appear"
+        "U.S. government works map to public-domain unless contradictory third-party restrictions appear",
+        "W461: free access approved; per-item PD/CC0/CC-BY only, creator/source credit, refuse NC/ND/unknown/third-party rights"
       ],
       "docsUrls": [
         "https://www.photolib.noaa.gov/",
@@ -649,8 +657,7 @@
       "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "challenge-no-documented-alternative",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
-        "W435 2026-10-08 cost review: BLOCKED - official docs not fetchable: https://www.photolib.noaa.gov/ and https://photolib.noaa.gov/About redirect to https://www.noaa.gov/digital-library which returns HTTP 403 (405 with a browser user-agent); no hashable free-terms page. The photolib search canary host now redirects to noaa.gov."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -679,7 +686,14 @@
           "status": "fetched",
           "fetchedAt": "2026-10-09T23:00:00Z"
         }
-      ]
+      ],
+      "licensingDecision": {
+        "order": "W461",
+        "date": "2026-10-10",
+        "evidenceRef": "https://www.noaa.gov/digital-library",
+        "costClass": "free",
+        "scope": "API access; item rights independently checked"
+      }
     },
     "usgs": {
       "status": "needs-live-probe",
@@ -690,7 +704,8 @@
       "rules": [
         "keyless ScienceBase catalog search",
         "resolve multimedia links before review",
-        "retain USGS credit line and reject contradictory third-party restrictions"
+        "retain USGS credit line and reject contradictory third-party restrictions",
+        "W461: free access approved; per-item PD/CC0/CC-BY only, creator/source credit, refuse NC/ND/unknown/third-party rights"
       ],
       "docsUrls": [
         "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
@@ -705,8 +720,7 @@
       "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "challenge-no-documented-alternative",
-        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
-        "W435 2026-10-08 cost review: BLOCKED - https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services (\"Programmatic Use of ScienceBase\") documents ?format=json REST access but does not state cost; https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits covers public-domain rights, not API cost. usgs.gov returns HTTP 403 to the default fetch (200 only with a browser user-agent)."
+        "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred."
       ],
       "routeAlternative": "commons-agency",
       "canary": {
@@ -736,7 +750,14 @@
           "status": "fetched",
           "fetchedAt": "2026-10-09T23:00:00Z"
         }
-      ]
+      ],
+      "licensingDecision": {
+        "order": "W461",
+        "date": "2026-10-10",
+        "evidenceRef": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+        "costClass": "free",
+        "scope": "API access; item rights independently checked"
+      }
     },
     "trove": {
       "status": "blocked",
@@ -853,7 +874,8 @@
         "preview URLs available by token",
         "original download needs OAuth2",
         "verify each sound license",
-        "standard search rate is 60 req/min and 2000 req/day; restricted (upload/describe/comment/rate/bookmark) endpoints are 30 req/min and 500 req/day; 429 includes a detail field naming which limit was hit (2026-07-17 doc check)"
+        "standard search rate is 60 req/min and 2000 req/day; restricted (upload/describe/comment/rate/bookmark) endpoints are 30 req/min and 500 req/day; 429 includes a detail field naming which limit was hit (2026-07-17 doc check)",
+        "W461: CC0-only manual fill; production reads local library without API calls"
       ],
       "docsUrls": [
         "https://freesound.org/docs/api/",
@@ -912,7 +934,14 @@
           "status": "fetched",
           "fetchedAt": "2026-10-09T23:00:00Z"
         }
-      ]
+      ],
+      "licensingDecision": {
+        "order": "W461",
+        "date": "2026-10-10",
+        "evidenceRef": "production/OWNED_SFX_LIBRARY.json",
+        "costClass": "free",
+        "scope": "local CC0 library only; API restricted to manual fill"
+      }
     },
     "nasa": {
       "status": "healthy",

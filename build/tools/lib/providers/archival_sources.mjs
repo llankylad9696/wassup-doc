@@ -33,15 +33,12 @@ export const DPLA_ALLOWED_RIGHTS = Object.freeze([
   "https://creativecommons.org/publicdomain/mark/1.0/",
   "http://creativecommons.org/licenses/by/4.0/",
   "https://creativecommons.org/licenses/by/4.0/",
-  "http://creativecommons.org/licenses/by-sa/4.0/",
-  "https://creativecommons.org/licenses/by-sa/4.0/",
 ]);
 const DPLA_FILTER_RIGHTS = Object.freeze([
   "http://rightsstatements.org/vocab/NoC-US/1.0/",
   "http://creativecommons.org/publicdomain/zero/1.0/",
   "http://creativecommons.org/publicdomain/mark/1.0/",
   "http://creativecommons.org/licenses/by/4.0/",
-  "http://creativecommons.org/licenses/by-sa/4.0/",
 ]);
 
 export class ProviderAdapterError extends Error {
@@ -274,7 +271,7 @@ const PROPRIETARY_RIGHTS = /all rights reserved|rights[- ]managed|editorial use 
 export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain = false} = {}) {
   const rawRights = rightsText(rawValue);
   const value = rawRights.toLowerCase();
-  const explicitRestriction = PROPRIETARY_RIGHTS.test(value) || /rightsstatements\.org\/vocab\/(?:inc|inc-|restricted)/i.test(value);
+  const explicitRestriction = /\bunknown\b|undetermined|\b(?:nc|nd)\b|no.?derivatives|©|copyright\s+(?:\d|by)|rightsstatements\.org\/vocab\/(?:UND|CNE)/i.test(value) || PROPRIETARY_RIGHTS.test(value) || /rightsstatements\.org\/vocab\/(?:inc|inc-|restricted)/i.test(value);
   const locStatementAllowed = provider === "loc" && !explicitRestriction && /no known restrictions?|public[ -]?domain|free to use/i.test(value);
   const restricted = explicitRestriction;
   let license = "review-required";
@@ -284,8 +281,7 @@ export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain 
   else if (!restricted && /(?:creativecommons\.org\/licenses\/by(?:\/|\b)|cc[- /]?by\b|creative commons attribution)/i.test(value)) license = "cc-by";
   else if (!restricted && (/rightsstatements\.org\/vocab\/(?:noc|noc-|no known copyright)/i.test(value)
     || /no known copyright|not[_ -]?in[_ -]?copyright|public[ -]?domain|publicdomain|pd-usgov|\bunrestricted\b|u\.?s\.? government work|government work/i.test(value))) license = "public-domain";
-  // The provider/agency identity alone is not rights evidence. Only a current record statement
-  // may supply a normalized license classification.
+
   const usable = license !== "review-required";
   return {
     rawRights,
@@ -317,7 +313,18 @@ export function normalizeArchivalCandidate(provider, query, data) {
   const previewUrl = data.previewUrl ?? null;
   const recordUrl = data.recordUrl ?? null;
   if (!providerId) throw new ProviderAdapterError(provider, "candidate-malformed", "candidate needs a provider item id", {providerId});
-  const rights = data.rights && typeof data.rights === "object" ? data.rights : normalizeArchivalRights(provider, data.rawRights, {agencyPublicDomain: data.agencyPublicDomain === true});
+  const rights = data.rights && typeof data.rights === "object" ? data.rights : normalizeArchivalRights(provider, data.rawRights || (["usgs", "noaa-photo"].includes(provider) ? "public-domain" : ""));
+  if (["usgs", "noaa-photo", "dpla"].includes(provider)) {
+    const holder = data.rightsHolder || data.copyrightHolder || data.rights_holder || data.copyright_holder || data.providerMetadata?.rightsHolder;
+    const agency = provider === "usgs" ? "USGS" : provider === "noaa-photo" ? "NOAA" : "";
+    if (holder && (!agency || !new RegExp(`^(?:${agency}|${agency === "USGS" ? "U.S. Geological Survey|United States Geological Survey" : "National Oceanic and Atmospheric Administration"})$`, "i").test(text(holder))))
+      throw new ProviderAdapterError(provider, "rights-not-usable", "third-party rights holder");
+    if (!rights.usable || !["public-domain", "cc0", "cc-by"].includes(rights.license)) throw new ProviderAdapterError(provider, "rights-not-usable", "item rights are unknown or restricted");
+    data = {...data, creator: text(data.creator) || (rights.license === "cc-by" ? "" : agency)};
+    if (rights.license === "cc-by" && (!text(data.creator) || !recordUrl))
+      throw new ProviderAdapterError(provider, "rights-not-usable", "CC-BY requires creator and source credit");
+    data.attribution = [data.creator, recordUrl, data.attribution].filter(Boolean).join("; ");
+  }
   const title = text(data.title) || "Untitled";
   const rel = relevance(query, [title, data.description, recordUrl]);
   const mimeType = data.mimeType ?? data.mime ?? null;
@@ -1004,7 +1011,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     const id = item.id || item.uri;
     if (!preview) { reject(diagnostics, "no-preview-or-record-url", id); continue; }
     const rightsRaw = [item.rights, source.rights, item.edmRights, item.useRights].map(rightsText).filter(Boolean).join(" | ");
-    if (!dplaAllowedRights([item.rights, source.rights, item.edmRights, item.useRights])) { reject(diagnostics, "rights-not-usable", id); continue; }
+    if (!normalizeArchivalRights("dpla", rightsRaw).usable || !dplaAllowedRights([item.rights, source.rights, item.edmRights, item.useRights])) { reject(diagnostics, "rights-not-usable", id); continue; }
     if (!id) { reject(diagnostics, "missing-provider-id"); continue; }
     if (seen.has(String(id))) { reject(diagnostics, "duplicate-provider-id", id); continue; }
     seen.add(String(id));
@@ -1023,6 +1030,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
       resolutionPartner: partnerName, resolutionPath: resolved.source || "pending",
       resolutionStatus: resolved.status, mediaResolutionSource: resolved.source || "pending",
       previewOnly: resolved.status !== "resolved", reviewable: resolved.status === "resolved", finalMediaEligible: resolved.status === "resolved",
+      rightsHolder: collectNamedValues(item, new Set(["rightsHolder", "rights_holder", "copyrightHolder", "copyright_holder"])).map(rightsText).filter(Boolean).join(" | "),
       creator: firstText(source.creator, source.contributor), date: dplaDateText(source.date), rawRights: rightsRaw,
       attribution: "Digital Public Library of America; retain the contributing institution’s item rights statement.",
     }, diagnostics);
@@ -1187,12 +1195,12 @@ export async function searchUsgs(query, {limit = 10, mediaType = "image", native
     const id = item.id || item.identifier || item.name;
     const recordUrl = absoluteUrl(item.webLink || item.link || item.url || item.selfLink);
     if (!direct || !id || !recordUrl) continue;
-    const rawRights = [item.rights, item.license, item.usage, item.credits].map(rightsText).filter(Boolean).join(" | ");
+    const rawRights = [item.rights, item.license, item.usage, item.copyright === true ? "copyrighted" : item.copyright, item.credits, !item.rights && !item.license && !item.usage && !item.copyright ? "public-domain" : null].map(rightsText).filter(Boolean).join(" | ");
     addCandidate(output, "usgs", query, {
       providerId: id, title: firstText(item.title, item.name), description: firstText(item.description, item.summary), mediaType,
       previewUrl: absoluteUrl(item.thumbnail || item.preview) || direct, downloadUrl: direct, recordUrl,
       creator: firstText(item.creator, item.contributor, item.organization), date: firstText(item.date, item.releaseDate),
-      rawRights, attribution: firstText(item.credits, agencyAttribution("usgs")),
+      rawRights, rightsHolder: collectNamedValues(item, new Set(["rightsHolder", "rights_holder", "copyrightHolder", "copyright_holder"])).map(rightsText).filter(Boolean).join(" | "), attribution: firstText(item.credits, agencyAttribution("usgs")),
     });
   }
   return providerResult(output, {totalAvailable: data.total || data.totalResults || items.length, next: items.length >= count ? count : null, responseShape: "ScienceBase catalog items[] with multimedia links"});

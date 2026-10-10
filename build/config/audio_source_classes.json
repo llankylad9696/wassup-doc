@@ -59,16 +59,18 @@
     },
     {
       "id": "freesound-sfx",
-      "displayName": "Freesound, sound effects only, CC0 or CC BY only",
+      "displayName": "Freesound CC0 local SFX library",
       "kinds": ["sfx"],
       "providerIds": ["freesound"],
-      "acquisition": "search",
-      "licenses": ["cc0", "cc-by"],
+      "acquisition": "owned-library",
+      "licenses": [
+        "cc0"
+      ],
       "cost": {"costClass": "free", "incrementalCostUsd": 0, "budget": null},
       "useStatus": "APPROVED_USE",
       "blockedReason": null,
       "useAuthority": null,
-      "evidence": "user 2026-10-08 sha256 391999559b71aa5792eb06ff019311ae48ec70e67ce5f136abd8362550ac5e97: Freesound for SFX only, nothing else"
+      "evidence": "W461 user-approved 2026-10-10 option B: one-time CC0 library fill; no per-episode API use"
     }
   ]
 }

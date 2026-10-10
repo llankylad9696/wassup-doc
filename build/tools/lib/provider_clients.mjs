@@ -7,6 +7,8 @@ import {spawn, spawnSync} from "node:child_process";
 import {asUrl, requestJson, request as httpRequest, download, withRequestPolicy} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
+import {pathToFileURL} from "node:url";
+import {normalizeArchivalRights} from "./providers/archival_sources.mjs";
 import {assessPresenterRisk,checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
@@ -175,7 +177,7 @@ function writeProviderCache(file, result) {
 }
 
 export function providerSearchIsCacheable(providerId, options = {}) {
-  return providerId !== "nara" && typeof options.requestJson !== "function";
+  return !["nara", "freesound"].includes(providerId) && typeof options.requestJson !== "function";
 }
 
 function channelSearchCachePolicy(providerId) {
@@ -838,31 +840,36 @@ export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilt
   return {url: asUrl("https://freesound.org/apiv2/search/", params), fields, filters};
 }
 
-async function freesound(query, {limit, mediaType, env, nativeQuery, requestJson = requestJsonDefault, acousticFilters = {}, similarTo = null, similaritySpace = ""}) {
-  if (!["audio","sfx","ambience","foley"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"provider route is audio-only"});
-  const key = credential(env, "FREESOUND_API_KEY");
-  if (!key) throw new Error("FREESOUND_API_KEY missing");
-  const search = buildFreesoundSearchParams({query:nativeQuery?.params?.query || query, limit, acousticFilters, nativeQuery, similarTo, similaritySpace});
-  const data = await requestJson(search.url, {headers:{authorization:`Token ${key}`,accept:"application/json"}});
-  const candidates = (data.results || []).flatMap(item => {
-    const preview = item.previews?.["preview-hq-mp3"] || item.previews?.["preview-hq-ogg"] || item.previews?.["preview-lq-mp3"] || item.previews?.["preview-lq-ogg"];
-    if (!preview) return [];
-    return [candidate("freesound", query, {
-      providerId:item.id,
-      title:item.name,
-      description:item.description || (item.tags || []).join(", "),
-      mediaType:"audio",
-      previewUrl:preview,
-      downloadUrl:preview,
-      recordUrl:item.url || `https://freesound.org/s/${item.id}/`,
-      creator:item.username,
-      duration:item.duration,
-      rawRights:item.license,
-      attribution:item.username ? `${item.name} by ${item.username}` : item.name,
-      providerMetadata:{license:item.license, acousticDescriptors:{duration:item.duration,bpm:item.bpm ?? null,brightness:item.brightness ?? null,pitch:item.pitch ?? null},similarityTarget:similarTo ? String(similarTo) : null}
-    })];
-  });
-  return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,next:data.next || null,responseShape:`count + next/previous + results[]; ${similarTo ? "similar-sounds" : "query/filter search"}; per-file license; duration/brightness/pitch/bpm descriptors`});
+// W461: the production adapter has no network branch, including qualification calls.
+export async function freesound(query, {limit = 10, mediaType = "sfx", root = process.cwd()} = {}) {
+  if (!["audio", "sfx", "ambience", "foley"].includes(mediaType)) return providerResult([]);
+  const manifest = path.join(root, "production", "OWNED_SFX_LIBRARY.json");
+  if (!fs.existsSync(manifest)) throw new ContractError("CAPABILITY_UNAVAILABLE", "Local Freesound SFX library is absent", {providerId: "freesound"});
+  const library = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  if (!Array.isArray(library.cues)) throw new Error("Malformed SFX library");
+  if (library.status === "empty-bootstrap-kit") throw new ContractError("CAPABILITY_UNAVAILABLE", "Local Freesound SFX library has not been filled", {providerId: "freesound"});
+  const reviewed = new Set(library.review?.reviewedCueNames || []);
+  const rows = library.cues.filter(row => row.provider === "freesound" && row.status === "approved" && reviewed.has(row.name));
+  const terms = String(query).toLowerCase().split(/\W+/).filter(Boolean);
+  const candidates = rows.flatMap(row => {
+    if (normalizeArchivalRights("freesound", row.licenseUri).license !== "cc0" || !row.uploader || !row.freesoundId || !/^[a-f0-9]{64}$/.test(row.sha256 || "")) throw new Error("Invalid Freesound provenance");
+    const file = path.resolve(root, row.file || "");
+    if (!file.startsWith(path.resolve(root) + path.sep)) throw new Error("SFX library path escapes project");
+    let cursor = path.resolve(root);
+    for (const part of path.relative(cursor, file).split(path.sep)) {
+      cursor = path.join(cursor, part);
+      if (fs.lstatSync(cursor).isSymbolicLink()) throw new Error("SFX library symlink refused");
+    }
+    if (crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") !== row.sha256) throw new Error("SFX library hash mismatch");
+    const searchable = [row.name, row.kind, row.description, ...(row.tags || [])].join(" ").toLowerCase();
+    if (terms.length && !terms.some(term => searchable.includes(term))) return [];
+    const url = pathToFileURL(file).href;
+    return [candidate("freesound", query, {providerId: row.freesoundId, title: row.name, description: row.description,
+      mediaType: "audio", previewUrl: url, downloadUrl: url, recordUrl: row.sourceUrl, creator: row.uploader,
+      duration: row.durationSeconds, rawRights: row.licenseUri, license: "cc0", attribution: row.attribution,
+      providerMetadata: {license: row.licenseUri, uploader: row.uploader, sha256: row.sha256, acquisition: "local-library"}})];
+  }).slice(0, limit);
+  return providerResult(candidates, {responseShape: "local CC0 SFX library; hash-verified provenance"});
 }
 
 const requestJsonDefault = requestJson;
@@ -1458,6 +1465,10 @@ const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-a
 // behaviour -- there is nothing to fingerprint, and pretending otherwise would either invalidate
 // every batch on every run or give a false guarantee.
 export function providerCorpusFingerprint(providerId) {
+  if (providerId === "freesound") {
+    try { return crypto.createHash("sha256").update(fs.readFileSync(path.join(process.cwd(), "production", "OWNED_SFX_LIBRARY.json"))).digest("hex"); }
+    catch { return CORPUS_STATE_UNKNOWN; }
+  }
   if (providerId !== FIXTURE_PROVIDER_ID) return null;
   try {
     const root = process.cwd();
@@ -1608,6 +1619,10 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
 }
 
 async function searchProviderInternal(providerId, query, options, {qualificationProbe = false, protectedContextQualificationVariant=null} = {}) {
+  if (providerId === "freesound") {
+    const result = await freesound(query, options || {});
+    return {...result, rawResponseHash: sha256(result)};
+  }
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
   const descriptor = sourceQueryDescriptor({
