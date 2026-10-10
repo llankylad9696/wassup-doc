@@ -2425,3 +2425,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 ## UPDATE 219 (2026-10-10 14:05, Opus)
 - Ship 39 preship: 260 passed (202 reused), 1 failed (operator UI integration test, 5 s deadline under load). Fixed 51dee93.
 - RUNNING: ship 40 + EP001 watch (task b86oxozf5; plan/orders/W449/ship_run40.out). W463 merge still held until ship 40 preship passes.
+
+## UPDATE 220 (2026-10-10 14:52, Opus)
+- Ship 40 PASSED preship (261/261, 40 min) — now in engine:release (14:44). Watch continues into EP001 (task b86oxozf5).
+- RUNNING: W464 Astra lane (cross-tree reuse for 55 candidate-scoped tests + preship-suite steps; builds on W463) — task behgt0nca.
+- After ship 40 releases: merge W463 (+W464 when done), verify tests on main.
