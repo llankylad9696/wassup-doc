@@ -2470,3 +2470,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - Next ship batch = ship 41b result + W466/W467 + W468 + W464 (verify W464 tests on main first).
 - packaging_patterns.json re-bound in engine research/ copy; channel copy adopts via sync.
 - RUNNING: ship 41b (engine:release since 16:15) + EP001 watch.
+
+## UPDATE 227 (2026-10-10 16:55, Opus)
+- SHIP 41b ADOPTED 3e2c67f in titanic-works; autopilot pid 8232 running; P01 FAILED_RETRYABLE -> retries now. EP001 watch
+  (task bfa0m3d1v) prints error_detail.json on failure.
+- Merged since: W466/W467 (8546686), W468 (e3f882d). W464 applied to main index (UNCOMMITTED, staged) — verifying
+  (task bil2gq89d: affected_tests_pool, canonical_test_reuse, p_recovery_memo, engine_release_train, hardening_harness,
+  undefined_identifiers, lane_build_reuse). Commit if all pass; else `git restore --staged --worktree` those 8 files.
