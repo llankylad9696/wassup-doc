@@ -2608,3 +2608,4 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - RUNNING: ship 46 (lister fix) + EP001 watch; plan/orders/W449/ship_run46.out, runner ship46_runner.out. Adoption reopens the job. Machine kept idle.
 - W474 still failing release_train fixture ("Needed a single revision"); held, later ship.
 - Readiness ahead gaps logged by watcher: research.packaging:p12, route.actual-media:p12-independent-review, treatment:essential (P03) -> investigate while ship 46 runs (read-only).
+- 01:20 SHIP 46 CANCELLED before preflight: after moving the stray rehearsal folders the live supervisor accepted P00 and started P01 (01:16), so no reopen was needed. Lister fix 0a27825 rides the next ship. EP001 P01 RUNNING (pid 27792).
