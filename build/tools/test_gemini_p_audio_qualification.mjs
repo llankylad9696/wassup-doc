@@ -57,15 +57,15 @@ test("qualification reader refuses hash-sealed dry metadata without actual case 
   assert.equal(validateGeminiPAudioQualification({root,authority}).ok,false);
 }));
 test("scoring requires every measured answer, findings, and independent reviewer verdict",()=>withBenchmark(({manifest})=>{
-  const c=manifest.cases[4],response={answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0]})),findings:c.expected.requiredFindingCodes.map(code=>({code})),verdict:"FAIL"};
-  assert.equal(scoreGeminiPAudioCase(response,c),true);response.verdict="PASS";assert.equal(scoreGeminiPAudioCase(response,c),false);response.verdict="FAIL";response.answers.pop();assert.equal(scoreGeminiPAudioCase(response,c),false);
+  const c=manifest.cases[4],response={answers:Object.fromEntries(Object.entries(c.expected.answers).map(([questionId,values])=>[questionId,{answer:values[0]}])),findings:c.expected.requiredFindingCodes.map(code=>({code})),verdict:"FAIL"};
+  assert.equal(scoreGeminiPAudioCase(response,c),true);response.verdict="PASS";assert.equal(scoreGeminiPAudioCase(response,c),false);response.verdict="FAIL";delete response.answers[Object.keys(response.answers)[0]];assert.equal(scoreGeminiPAudioCase(response,c),false);
 }));
 
-test("closed vocabularies score plausible observations and reject prose",()=>withBenchmark(({manifest})=>{
-  const c=manifest.cases[3],response={schemaVersion:1,role:"REVIEWER",requestId:"r",answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0],detail:"free prose is intentionally unscored"})),summary:"clear",findings:[],mayAccept:false,verdict:"PASS"};
+test("response schemas use per-question object enums",()=>{for(const role of ["OBSERVER","REVIEWER"]){const answers=GEMINI_P_AUDIO_RESPONSE_SCHEMAS[role].properties.answers;assert.equal(answers.type,"object");assert.equal(answers.additionalProperties,false);assert.equal(answers.properties.speech.properties.answer.enum.includes("clear"),true);}});test("closed vocabularies score plausible observations and reject prose",()=>withBenchmark(({manifest})=>{
+  const c=manifest.cases[3],response={schemaVersion:1,role:"REVIEWER",requestId:"r",answers:Object.fromEntries(Object.entries(c.expected.answers).map(([questionId,values])=>[questionId,{answer:values[0],detail:"free prose is intentionally unscored"}])),summary:"clear",findings:[],mayAccept:false,verdict:"PASS"};
   assert.equal(scoreGeminiPAudioCase(response,c),true);
-  const off=structuredClone(response);off.answers[0].answer="clear spoken narration";
-  assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.REVIEWER.properties.answers.items.properties.answer.enum.includes(off.answers[0].answer),false);
+  const off=structuredClone(response);off.answers.speech.answer="clear spoken narration";
+  assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.REVIEWER.properties.answers.properties.speech.properties.answer.enum.includes(off.answers.speech.answer),false);
   assert.equal(scoreGeminiPAudioCase(off,c),false);
 }));
 

@@ -284,57 +284,132 @@
               "maxLength": 160
             },
             "answers": {
-              "type": "array",
-              "minItems": 5,
-              "maxItems": 5,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "questionId",
-                  "answer"
-                ],
-                "properties": {
-                  "questionId": {
-                    "enum": [
-                      "audible-content",
-                      "rhythm-timing",
-                      "speech",
-                      "silence",
-                      "audible-defects"
-                    ]
-                  },
-                  "answer": {
-                    "type": "string",
-                    "enum": [
-                      "clear-speech",
-                      "degraded-speech",
-                      "masked-speech",
-                      "music",
-                      "sound-effects",
-                      "mixed",
-                      "silence",
-                      "unclear",
-                      "steady",
-                      "irregular",
-                      "obscured",
-                      "none",
-                      "uncertain",
-                      "clear",
-                      "audible-degraded",
-                      "barely-audible",
-                      "brief-pauses",
-                      "extended-silence",
-                      "near-silence",
-                      "clipping-distortion",
-                      "dropout",
-                      "noise",
-                      "clicks"
-                    ]
-                  },
-                  "detail": {
-                    "type": "string",
-                    "maxLength": 2048
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "audible-content",
+                "rhythm-timing",
+                "speech",
+                "silence",
+                "audible-defects"
+              ],
+              "properties": {
+                "audible-content": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "clear-speech",
+                        "degraded-speech",
+                        "masked-speech",
+                        "music",
+                        "sound-effects",
+                        "mixed",
+                        "silence",
+                        "unclear"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "rhythm-timing": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "steady",
+                        "irregular",
+                        "obscured",
+                        "none",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "speech": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "clear",
+                        "audible-degraded",
+                        "barely-audible",
+                        "none"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "silence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "brief-pauses",
+                        "extended-silence",
+                        "near-silence",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "audible-defects": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "clipping-distortion",
+                        "dropout",
+                        "noise",
+                        "clicks",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
                   }
                 }
               }
@@ -535,57 +610,132 @@
               "maxLength": 160
             },
             "answers": {
-              "type": "array",
-              "minItems": 5,
-              "maxItems": 5,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "questionId",
-                  "answer"
-                ],
-                "properties": {
-                  "questionId": {
-                    "enum": [
-                      "audible-content",
-                      "rhythm-timing",
-                      "speech",
-                      "silence",
-                      "audible-defects"
-                    ]
-                  },
-                  "answer": {
-                    "type": "string",
-                    "enum": [
-                      "clear-speech",
-                      "degraded-speech",
-                      "masked-speech",
-                      "music",
-                      "sound-effects",
-                      "mixed",
-                      "silence",
-                      "unclear",
-                      "steady",
-                      "irregular",
-                      "obscured",
-                      "none",
-                      "uncertain",
-                      "clear",
-                      "audible-degraded",
-                      "barely-audible",
-                      "brief-pauses",
-                      "extended-silence",
-                      "near-silence",
-                      "clipping-distortion",
-                      "dropout",
-                      "noise",
-                      "clicks"
-                    ]
-                  },
-                  "detail": {
-                    "type": "string",
-                    "maxLength": 2048
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "audible-content",
+                "rhythm-timing",
+                "speech",
+                "silence",
+                "audible-defects"
+              ],
+              "properties": {
+                "audible-content": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "clear-speech",
+                        "degraded-speech",
+                        "masked-speech",
+                        "music",
+                        "sound-effects",
+                        "mixed",
+                        "silence",
+                        "unclear"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "rhythm-timing": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "steady",
+                        "irregular",
+                        "obscured",
+                        "none",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "speech": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "clear",
+                        "audible-degraded",
+                        "barely-audible",
+                        "none"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "silence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "brief-pauses",
+                        "extended-silence",
+                        "near-silence",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
+                  }
+                },
+                "audible-defects": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "clipping-distortion",
+                        "dropout",
+                        "noise",
+                        "clicks",
+                        "uncertain"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string",
+                      "maxLength": 2048
+                    }
                   }
                 }
               }

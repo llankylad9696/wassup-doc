@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {validateGeminiPAudioBenchmark} from './lib/gemini_p_audio_qualification.mjs';
+import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS} from './lib/gemini_p_audio_audition.mjs';
 const root=process.cwd();
+for(const role of ['OBSERVER','REVIEWER']){const answers=GEMINI_P_AUDIO_RESPONSE_SCHEMAS[role].properties.answers;assert.equal(answers.type,'object');assert.equal(answers.additionalProperties,false);}
 const dir='build/qualification/benchmarks/gemini_p_audio_v1';
 const source=path.join(root,dir,'manifest.unapproved.json');
 const temp=path.join(root,'.tmp','w475-p-audio-manifest-test.json');

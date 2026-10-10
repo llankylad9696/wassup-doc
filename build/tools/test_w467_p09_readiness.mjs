@@ -6,7 +6,9 @@ import crypto from "node:crypto";
 import {inspectP09AudioQualification,inspectP12PackagingSources,collectPReadiness,splitPReadinessBlockingRows} from "./lib/p_readiness.mjs";
 import {writePArtifact} from "./lib/p_stage_runtime.mjs";
 import {loadAudioSourceClassRegistry,classifyAudioSource} from "./lib/audio_source_classes.mjs";
+import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS} from "./lib/gemini_p_audio_audition.mjs";
 const digest=x=>crypto.createHash("sha256").update(x).digest("hex");
+for(const role of ["OBSERVER","REVIEWER"]){const answers=GEMINI_P_AUDIO_RESPONSE_SCHEMAS[role].properties.answers;assert.equal(answers.type,"object");assert.equal(answers.additionalProperties,false);}
 const episode="EP900",jobId="w467-offline",runId=`run-v1-${"a".repeat(64)}`;
 async function scratch(fn){const base=path.resolve(".tmp");fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,"w467-ready-"));const write=(rel,value)=>{const full=path.join(root,rel);fs.mkdirSync(path.dirname(full),{recursive:true});fs.writeFileSync(full,Buffer.isBuffer(value)||typeof value==="string"?value:JSON.stringify(value));};try{return await fn({root,write});}finally{const scan=p=>{if(fs.lstatSync(p).isSymbolicLink())throw Error("unsafe link cleanup");if(fs.statSync(p).isDirectory())for(const c of fs.readdirSync(p))scan(path.join(p,c));};assert(fs.realpathSync(root).startsWith(base+path.sep));scan(root);fs.rmSync(root,{recursive:true});}}
 

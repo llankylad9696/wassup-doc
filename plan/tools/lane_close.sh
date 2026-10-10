@@ -54,7 +54,9 @@ prune_misc() {
     [ -d "$d" ] || continue
     [ -n "$(find "$d" -maxdepth 0 -mtime +14 2>/dev/null)" ] && case "$(realpath "$d")" in "$(realpath "$root")"/archive/worktree-patches-*) rm -rf --one-file-system -- "$d" && echo "pruned $(basename "$d")";; esac
   done
-  ls -t "$root"/plan/orders/W449/ship_run*.out 2>/dev/null | tail -n +4 | while IFS= read -r f; do rm -f -- "$f"; done
+  # Untracked logs only: a tracked log is history the director chose to keep.
+  ls -t "$root"/plan/orders/W449/ship_run*.out 2>/dev/null | tail -n +4 | while IFS= read -r f; do
+    git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || rm -f -- "$f"; done
 }
 
 case "${1:-}" in
