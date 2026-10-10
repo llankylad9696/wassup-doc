@@ -4,8 +4,26 @@
     {
       "name": "board",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["build/tools/board/board_server.mjs", "--root", "../channels/titanic-works", "--port", "4318"],
+      "runtimeArgs": [
+        "build/tools/board/board_server.mjs",
+        "--root",
+        "../channels/titanic-works",
+        "--port",
+        "4318"
+      ],
       "port": 4318
+    },
+    {
+      "name": "operator-ui",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "build/tools/operator_ui/server.mjs",
+        "--root",
+        "../channels/titanic-works",
+        "--port",
+        "4319"
+      ],
+      "port": 4319
     }
   ]
 }

@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import test from "node:test";
 import {fileURLToPath} from "node:url";
 import {readOperatorSnapshot} from "./lib/operator_ui_snapshot.mjs";
+import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
@@ -107,4 +108,12 @@ test("P13 metadata remains visible after its media output has been purged",async
 },async root=>{
   const run="run-v1-"+"a".repeat(64),base=`build/runtime/pipeline/EP900`,canonical=v=>Array.isArray(v)?`[${v.map(canonical).join(",")}]`:v&&typeof v==="object"?`{${Object.keys(v).sort().map(k=>`${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`:JSON.stringify(v),hash=b=>"sha256:"+sha(b);
   let previous=null;for(let i=0;i<14;i++){const id=`P${String(i).padStart(2,"0")}`,stageRunId=`stage-run-${id}`,outputs=i===13?[{role:"final-video",path:"delivered/final.mp4",sha256:"sha256:"+"c".repeat(64),bytes:99,payloadSchema:"FinalVideoV1",manifestPath:"delivered/final.manifest.json",manifestHash:"sha256:"+"d".repeat(64)}]:[];const receipt={schemaVersion:"PipelineStageReceiptV1",episodeId:"EP900",jobId:"fixture-job-900",runId:run,stageId:id,stageRunId,producerVersion:"fixture-v1",inputHashes:{},dependencies:previous? [{stageId:previous.stageId,receiptPath:`receipts/${previous.stageId}.json`,receiptHash:hash(Buffer.from(JSON.stringify(previous,null,2)+"\n")),contentIdentity:"sha256:"+crypto.createHash("sha256").update(canonical({stageId:previous.stageId,outputs:previous.outputs.map(o=>({role:o.role,sha256:o.sha256})).sort((a,b)=>a.role.localeCompare(b.role))})).digest("hex")}]:[],outputs,workUnits:[],gate:{id:`${id.toLowerCase()}-gate-v1`,version:"1",status:"PASS",validationHash:"sha256:"+"e".repeat(64)},completedAt:"2026-01-01T00:00:00.000Z"};const bytes=Buffer.from(JSON.stringify(receipt,null,2)+"\n"),result={schemaVersion:"PipelineStageResultV1",episodeId:"EP900",jobId:"fixture-job-900",runId:run,stageId:id,stageRunId,status:"COMPLETE",receiptPath:`${base}/runs/${run}/stages/${id}/receipt.json`,receiptHash:hash(bytes),error:null,nextEligibleAt:null};for(const rel of [`${base}/receipts/${id}.json`,`${base}/runs/${run}/stages/${id}/receipt.json`]){const f=path.join(root,...rel.split("/"));await fs.mkdir(path.dirname(f),{recursive:true});await fs.writeFile(f,bytes);}const f=path.join(root,...`${base}/runs/${run}/stages/${id}/attempts/${stageRunId}/result.json`.split("/"));await fs.mkdir(path.dirname(f),{recursive:true});await fs.writeFile(f,JSON.stringify(result,null,2)+"\n");previous=receipt;}
+}));
+
+test("retry store written by the production writer (stages keyed object) is read, not crashed on",async()=>withFixture(async root=>{
+  const snapshot=await readOperatorSnapshot({root,episodeId:"EP900",nowMs:Date.parse("2026-01-02T00:00:00.000Z")});
+  assert.equal(snapshot.stages.length,14,"a real StageRetryStoreV1 (stages as an object) must not blank the snapshot");
+},async root=>{
+  const store=openStageRetryStore({root});
+  store.recordStageClassification({identity:{episodeId:"EP900",stageId:"P02",inputIdentityHash:"sha256:"+"f".repeat(64)},classification:"BACKOFF",attempt:1,routeHealthHash:"r"});
 }));

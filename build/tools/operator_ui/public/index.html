@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Channel operator dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand"><p class="eyebrow">LOCAL CHANNEL OBSERVATION</p><h1>Operator dashboard</h1></div>
+    <span class="read-only">Read only</span>
+  </header>
+  <main>
+    <section class="overview panel" aria-labelledby="overview-title">
+      <div class="overview-heading"><div><p class="eyebrow">CHANNEL</p><h2 id="overview-title" data-channel>Loading channel…</h2></div><div class="refresh-box"><span class="refresh-dot" data-refresh-dot></span><span data-refresh-status>Connecting</span><button type="button" class="button" data-refresh>Refresh</button></div></div>
+      <div class="overview-meta">
+        <label>Episode<select data-episode aria-label="Select episode"><option value="">Loading…</option></select></label>
+        <div><span class="meta-label">Current run</span><strong data-run>Unknown</strong></div>
+        <div><span class="meta-label">Last successful observation</span><strong data-observed>Not observed</strong></div>
+        <div><span class="meta-label">Refresh interval</span><strong data-interval>5 seconds</strong></div>
+      </div>
+      <p class="notice stale" data-stale hidden role="status"></p>
+      <p class="notice" data-selection-note hidden></p>
+    </section>
+
+    <section class="panel" aria-labelledby="stages-title"><div class="section-heading"><div><p class="eyebrow">RECORDED PIPELINE</p><h2 id="stages-title">Stages</h2></div><span class="scope-note">Observation only; gate validity is not rechecked.</span></div>
+      <div class="table-wrap"><table class="stage-table"><thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Attempt</th><th scope="col">Duration</th><th scope="col">Reuse</th><th scope="col">Error</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead><tbody data-stages><tr><td colspan="7" class="empty">Waiting for snapshot…</td></tr></tbody></table></div>
+    </section>
+
+    <div class="two-column">
+      <section class="panel" aria-labelledby="jobs-title"><div class="section-heading"><div><p class="eyebrow">OWNERSHIP OBSERVATIONS</p><h2 id="jobs-title">Jobs and lease</h2></div></div><div class="table-wrap"><table><thead><tr><th scope="col">Episode / job</th><th scope="col">Status / boundary</th><th scope="col">Defer eligibility</th><th scope="col">Owner</th><th scope="col">Heartbeat / lease</th></tr></thead><tbody data-jobs><tr><td colspan="5" class="empty">No job data yet.</td></tr></tbody></table></div><p class="footnote">A stale heartbeat is an observation and does not grant ownership.</p></section>
+      <section class="panel" aria-labelledby="routes-title"><div class="section-heading"><div><p class="eyebrow">CONFIGURATION AND OBSERVATIONS</p><h2 id="routes-title">Routes and quota</h2></div></div><div class="table-wrap"><table><thead><tr><th scope="col">Task / route</th><th scope="col">Configured</th><th scope="col">Qualification</th><th scope="col">Health</th><th scope="col">Observed quota</th></tr></thead><tbody data-routes><tr><td colspan="5" class="empty">No route data yet.</td></tr></tbody></table></div><p class="footnote">Configured route, qualification, health, and quota are separate observations.</p></section>
+    </div>
+
+    <div class="two-column">
+      <section class="panel" aria-labelledby="release-title"><div class="section-heading"><div><p class="eyebrow">RECORDED CHANGE HISTORY</p><h2 id="release-title">Release and sync</h2></div></div><div data-release class="stack-list"><p class="empty">No release data yet.</p></div></section>
+      <section class="panel" aria-labelledby="cost-title"><div class="section-heading"><div><p class="eyebrow">RECORDED LLM USAGE</p><h2 id="cost-title">Episode cost</h2></div></div><div data-cost class="cost-card"><p class="empty">No spend data yet.</p></div></section>
+    </div>
+
+    <details class="panel diagnostics" data-diagnostics><summary><span><span class="eyebrow">SOURCE WARNINGS</span><strong>Diagnostics and optional logs</strong></span><span class="summary-count" data-diagnostic-count>0 items</span></summary><div class="diagnostic-content"><div data-diagnostic-list class="stack-list"><p class="empty">No diagnostics.</p></div><div class="log-controls"><label class="check-label"><input type="checkbox" data-logs> Include bounded redacted log tails</label></div><div class="logs-grid" data-logs-view><section><h3>Standard output</h3><pre data-stdout>No logs requested.</pre></section><section><h3>Standard error</h3><pre data-stderr>No logs requested.</pre></section></div><details class="source-details"><summary>Source inventory</summary><div class="table-wrap"><table><thead><tr><th scope="col">Source</th><th scope="col">Quality</th><th scope="col">Observed</th><th scope="col">Bytes</th><th scope="col">Hash</th></tr></thead><tbody data-sources></tbody></table></div></details></div></details>
+    <footer><span>Local read-only view</span><span>All values are recorded observations; unknown means unavailable.</span></footer>
+  </main>
+</body>
+</html>
