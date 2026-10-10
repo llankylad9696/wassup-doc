@@ -2542,3 +2542,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 233 (auto, 2026-10-10 19:58)
 - W470 verified on main and committed; ship 44 + EP001 watch started (plan/orders/W449/ship_run44.out; runner log plan/orders/W449/verify_w470_then_ship44.out).
+
+## UPDATE 234 (2026-10-10 21:01, Opus)
+- Ship 44 RUNNING (session background task; plan/orders/W449/ship_run44.out; runner log verify_w470_then_ship44.out). EP001 P01 last failure (16:56) = bare contextHash refusal, already fixed by W469 (4f9a69d) inside ship 44.
+- RUNNING: W471 Astra lane (plan/orders/W471/, worktree .worktrees/W471) cuts the preship serial git-heavy tail. Collect report after ship 44; apply only after ship 44 finishes (never edit harness mid-ship).
