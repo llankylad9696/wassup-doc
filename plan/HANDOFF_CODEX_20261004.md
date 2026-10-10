@@ -2593,3 +2593,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 ## UPDATE 242 (2026-10-10 22:55, Opus)
 - SHIP 44 RELEASE FAILED 22:50 (108 min): test_engine_release_train timed out in protected critical (NEW failure); all-suite took 87 min for 50 executions. Channel untouched (failure before stop/sync); autopilot still on 3e2c67f. Ship 45 chain did not start.
 - Decision: ship 45 includes W474 (+B/C/D + director fix: protectedSuiteOutputEvidence normalises test names to basenames; fresh runs print paths, reuse rows basenames -> digest never matched). release_train 748 s -> ~100 s; release/adopt reuse preship. Host acceptance running in .worktrees/W474 (task blvbrdcgj). If green: apply to main, commit, ship 45 with no other load on the machine.
+
+## UPDATE 243 (2026-10-10 23:20, Opus)
+- RUNNING: ship 45 + EP001 watch from main HEAD (no W474), machine kept idle (ship 44 release timed out release_train under my concurrent host tests/lanes). Log plan/orders/W449/ship_run45.out; runner plan/orders/W449/ship45_runner.out.
+- W474 held in .worktrees/W474 (uncommitted): director edits = basename-normalised suite output rows, adopt critical replay kept (reuse path disabled). release_train still fails in testFailureClassification: baseline comparison "fatal: Needed a single revision" -> pre-existing failure classified NEW (suspect contained baseline checkout under repo .tmp). Resume after ship 45 release passes.
