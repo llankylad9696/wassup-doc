@@ -1,0 +1,31 @@
+[ship 01:30:23] ship preflight
+ship preflight: READY (24230 channel JSON files checked)
+[ship 01:30:29] export W287 provider qualification snapshot
+[ship 01:30:40] preship check
+  ℹ pass 13
+  ℹ fail 0
+  ℹ cancelled 0
+  ℹ skipped 0
+  ℹ todo 0
+  ℹ duration_ms 65967.3498
+PASS test_provider_qualification_release.mjs 73.31s
+  test_secret_redaction_slugs: PASS (slugs/paths kept, standalone tokens redacted, S12 seals persisted bytes)
+PASS test_secret_redaction_slugs.mjs 9.72s
+file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/lib/reuse_ledger.mjs:23
+  if (SECRET_KEY.test(step) || SECRET_KEY.test(unitId)) throw new TypeError("reuse ledger identifiers cannot contain secret labels");
+                                                        ^
+
+TypeError: reuse ledger identifiers cannot contain secret labels
+    at validateReuseLedgerRow (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/lib/reuse_ledger.mjs:23:63)
+    at appendReuseLedgerRow (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/lib/reuse_ledger.mjs:74:17)
+    at recordTestReuse (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/affected_tests.mjs:362:5)
+    at ChildProcess.<anonymous> (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/ENG-rel/build/tools/verify_project_hardening.mjs:184:7)
+    at ChildProcess.emit (node:events:509:28)
+    at maybeClose (node:internal/child_process:1124:16)
+    at Socket.<anonymous> (node:internal/child_process:481:11)
+    at Socket.emit (node:events:509:28)
+    at Pipe.<anonymous> (node:net:350:12)
+
+Node.js v24.16.0
+[ship 01:43:36] preship FAILED (release not started)
+SHIP_EXIT=7

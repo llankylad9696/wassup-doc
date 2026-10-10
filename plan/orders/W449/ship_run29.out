@@ -1,0 +1,31 @@
+[ship 01:44:51] ship preflight
+ship preflight: READY (24230 channel JSON files checked)
+[ship 01:44:57] export W287 provider qualification snapshot
+[ship 01:45:07] preship check
+  ℹ cancelled 0
+  ℹ skipped 0
+  ℹ todo 0
+  ℹ duration_ms 40948.721
+PASS test_w358_p04_p06_real.mjs 42.59s
+
+HARDENING_TIMINGS_SLOWEST_FIRST
+156.04s test_provider_qualification_genesis.mjs
+119.22s test_p_recovery_memo.mjs
+74.74s test_provider_qualification_release.mjs
+72.67s test_provider_revalidation.mjs
+42.59s test_w358_p04_p06_real.mjs
+41.71s test_pool_slice_stream.mjs
+33.22s test_job_revision.mjs
+32.44s test_channel_projects.mjs
+32.00s test_provider_qualification_migration_root.mjs
+27.99s test_engine_release_comparison_reuse.mjs
+27.58s build/tools/tests/astra_recovery_policy.test.mjs
+25.20s test_retention_thumbnail.mjs
+24.05s engine/tests/test_w07_d_storyboard_audio_bridge.mjs
+23.96s build/tools/tests/control_plane_writer.test.mjs
+23.39s test_stage_timing.mjs
+HARDENING_SUMMARY mode=all executions=395 passed=392 failed=3 timedOut=0 skippedLive=0 totalSeconds=3908.31
+HARDENING_CACHE_SCOPES traced=320 input-closure=0 candidate=72 reused=same-candidate:45,traced-inputs:21 portableShare=82%
+FAILED_TESTS=test_acceptance_matrix.mjs,test_p_recovery_memo.mjs,test_w365_audio_render.mjs
+[ship 01:59:59] preship FAILED (release not started)
+SHIP_EXIT=7

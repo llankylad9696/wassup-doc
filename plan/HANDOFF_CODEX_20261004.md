@@ -2334,3 +2334,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      (e13c86d); CLASS DEFECT: affected-test selection never reached ~300 build/tools tests by import (bare catalog
      names; 4a3dc4f) - this is why lane gates missed regressions. Preship reuse now 66 tests (cache env fix works).
      RUNNING: ship run 30 (plan/orders/W449/ship_run30.out). W458B lane (astra, .worktrees/W458).
+206. UPDATE (2026-10-10 03:45, Claude director): SHIP RUN 31 SUCCEEDED (released from 2630885, synced, adopted,
+     autopilot restarted pid 1192). Fixes on the way: release evidence checked oldest traced records (2630885).
+     Channel has W457B + valid P12 Gemini qualification. W458/W458B reverted from main (766c19b: 3 affected
+     failures) -> W458C (astra) fixes them from main HEAD. WAITING: watcher's first decision post-adoption
+     (EP001 job titanic-works-v1 is repair-required from 2026-10-07 P01 output-budget failure + stale P00; if the
+     watcher does not reopen it, investigate reopenInputChangedFailure: it only handles failed-nonretryable).
