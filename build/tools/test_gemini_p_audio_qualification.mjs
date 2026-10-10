@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification,qualifyGeminiPAudio,GEMINI_P_AUDIO_ADAPTER_ID,validateGeminiPAudioBenchmark,scoreGeminiPAudioCase,validateGeminiPAudioCheckpoint} from "./lib/gemini_p_audio_qualification.mjs";
+import {GEMINI_P_AUDIO_QUESTIONS,GEMINI_P_AUDIO_RESPONSE_SCHEMAS} from "./lib/gemini_p_audio_audition.mjs";
 
 test("billing-disabled attestation and original transmission authority are required",()=>{const result=validateGeminiPAudioAuthority({root:process.cwd()});assert.equal(typeof result.ok,"boolean");if(result.ok)assert.equal(result.evidenceClass,"user-attestation");});
 test("audio qualification cannot inherit combined-media evidence",()=>{const result=validateGeminiPAudioQualification({root:process.cwd(),path:"build/qualification/gemini_actual_media_v1.json",authority:{ok:true,fingerprint:"a",poolFingerprint:"b"}});assert.equal(result.ok,false);assert.equal(GEMINI_P_AUDIO_ADAPTER_ID,"gemini-generate-content-p-audio-v1");});
@@ -25,7 +26,7 @@ function withBenchmark(fn){
     for(let i=1;i<=19;i++)process.env[i===1?"GEMINI_API_KEY":`GEMINI_API_KEY_${i}`]=`offline-fixture-${i}`;
     for(const rel of ["build/config/standing_user_authorizations.json","build/config/llm_routing.json","build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/llm_client.mjs"])write(rel,fs.readFileSync(rel));
     const wav=syntheticWav();write("benchmark/sample.wav",wav);write("benchmark/source.txt","Offline synthetic test source, never genuine production evidence");
-    const answers=Object.fromEntries(["audible-content","rhythm-timing","speech","silence","audible-defects"].map(id=>[id,["test answer"]]));
+    const answers=Object.fromEntries(GEMINI_P_AUDIO_QUESTIONS.map(q=>[q.questionId,[q.answerEnum[0]]]));
     const manifest={schemaVersion:1,artifact:"GeminiPAudioBenchmarkV1",source:"real-audio",episode:"EP900",approvedBy:"director",approvedAt:new Date(Date.now()-1000).toISOString(),expiresAt:new Date(Date.now()+86400000).toISOString(),intendedUse:"offline contract test",cases:["OBSERVER","REVIEWER"].flatMap(role=>["positive","negative","uncertain"].map(outcome=>({caseId:`${role.toLowerCase()}-${outcome}`,role,outcome,source:"real-audio",criteria:"test criteria",audio:{path:"benchmark/sample.wav",sha256:hash(wav)},sourceRef:{path:"benchmark/source.txt",sha256:hash(fs.readFileSync(path.join(root,"benchmark/source.txt")))},expected:{answers,requiredFindingCodes:[],...(role==="REVIEWER"?{verdict:({positive:"PASS",negative:"FAIL",uncertain:"UNCERTAIN"})[outcome]}:{})}})))};
     write("benchmark/manifest.json",manifest);return await fn({root,manifest,write});
   }finally{globalThis.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in env))delete process.env[k];Object.assign(process.env,env);const scan=p=>{if(fs.lstatSync(p).isSymbolicLink())throw Error("refuse link cleanup");if(fs.statSync(p).isDirectory())for(const c of fs.readdirSync(p))scan(path.join(p,c));};if(!fs.realpathSync(root).startsWith(base+path.sep))throw Error("unsafe cleanup");scan(root);fs.rmSync(root,{recursive:true});}})();
@@ -56,8 +57,16 @@ test("qualification reader refuses hash-sealed dry metadata without actual case 
   assert.equal(validateGeminiPAudioQualification({root,authority}).ok,false);
 }));
 test("scoring requires every measured answer, findings, and independent reviewer verdict",()=>withBenchmark(({manifest})=>{
-  const c=manifest.cases[4],response={answers:Object.keys(c.expected.answers).map(questionId=>({questionId,answer:"test answer"})),findings:[],verdict:"FAIL"};
+  const c=manifest.cases[4],response={answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0]})),findings:c.expected.requiredFindingCodes.map(code=>({code})),verdict:"FAIL"};
   assert.equal(scoreGeminiPAudioCase(response,c),true);response.verdict="PASS";assert.equal(scoreGeminiPAudioCase(response,c),false);response.verdict="FAIL";response.answers.pop();assert.equal(scoreGeminiPAudioCase(response,c),false);
+}));
+
+test("closed vocabularies score plausible observations and reject prose",()=>withBenchmark(({manifest})=>{
+  const c=manifest.cases[3],response={schemaVersion:1,role:"REVIEWER",requestId:"r",answers:Object.entries(c.expected.answers).map(([questionId,values])=>({questionId,answer:values[0],detail:"free prose is intentionally unscored"})),summary:"clear",findings:[],mayAccept:false,verdict:"PASS"};
+  assert.equal(scoreGeminiPAudioCase(response,c),true);
+  const off=structuredClone(response);off.answers[0].answer="clear spoken narration";
+  assert.equal(GEMINI_P_AUDIO_RESPONSE_SCHEMAS.REVIEWER.properties.answers.items.properties.answer.enum.includes(off.answers[0].answer),false);
+  assert.equal(scoreGeminiPAudioCase(off,c),false);
 }));
 
 test("matching checkpoint preserves caps and refuses stale, ambiguous or synthetic completed work",()=>{

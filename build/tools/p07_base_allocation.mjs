@@ -5,6 +5,19 @@ import path from "node:path";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/treatment_ranking.mjs";
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
+import {reuseValueHash} from "./lib/reuse_identity.mjs";
+
+export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null}) {
+  const ids=new Set(opportunities.map(row=>row.opportunityId));
+  const wordIds=new Set(opportunities.flatMap(row=>row.sourceSpan?.wordIds||row.wordIds||[]));
+  const words=wordAlignment.words.filter(row=>wordIds.has(row.wordId));
+  const usable=inventory.usable.filter(row=>ids.has(row.opportunityId));
+  const projectedInventory={episodeId:inventory.episodeId,usable,candidateHash:reuseValueHash(usable),capabilitySnapshot:inventory.capabilitySnapshot,capabilitySnapshotHash:inventory.capabilitySnapshotHash,terminalGap:inventory.terminalGap||[],qualifiedTreatmentCoverage:{opportunities:(inventory.qualifiedTreatmentCoverage?.opportunities||[]).filter(row=>ids.has(row.opportunityId))}};
+  const chapters=(wordAlignment.chapters||[]).filter(ch=>words.some(word=>word.startMs<ch.endMs&&word.endMs>ch.startMs));
+  const alignment={episodeId:wordAlignment.episodeId,words,chapters};
+  const ranking=treatmentRanking?{rows:treatmentRanking.rows.filter(row=>ids.has(row.opportunityId)),shortlistSize:treatmentRanking.shortlistSize,fallbackDepth:treatmentRanking.fallbackDepth,policyHash:treatmentRanking.policyHash,profileHash:treatmentRanking.profileHash,catalogHash:treatmentRanking.catalogHash}:null;
+  return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking};
+}
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
 
 const TASK = "p07-base-allocation";

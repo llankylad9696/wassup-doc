@@ -1,0 +1,82 @@
+[
+    {
+        "test":  "test_p03_p06_pipeline",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p07_base_allocation",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p07_overlay",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p07_p10_contract",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p07_p11_pipeline",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p11_render_route",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_w365_chapter_contract",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_w365_audio_render",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_w365_delivery_runtime",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_w365_provider_requests",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_w466_p11_p12_contracts",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p12_gemini_integration",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p_media_observation_packets",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p12_p13_pipeline",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_qa_reuse_ledger",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_render_reuse_ledger",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_shot_splitting",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_storyboard_variety",
+        "exitCode":  1
+    },
+    {
+        "test":  "test_w473_unit_reuse",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_undefined_identifiers",
+        "exitCode":  0
+    }
+]

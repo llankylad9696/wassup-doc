@@ -17,6 +17,7 @@ import {resolvePProviderRequest,selectPProviderRoutes} from "./p_provider_reques
 import {isFallbackRightsBasis, validateFairUseAdmission} from "./rights_licenses.mjs";
 import {buildFairUseAdmission, observeFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
+import {reuseValueHash} from "./reuse_identity.mjs";
 
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -66,6 +67,10 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
     return {providerId, enabled: provider?.enabled === true, routeState, status: ok ? "eligible" : "policy-ineligible", reason: ok ? "" : String(reasons[providerId] || error || "provider-not-qualified")};
   });
   return {schemaVersion: "ProviderPreflightV1", current: !error, providers, checkedAt: qualification?.issuedAt || "1970-01-01T00:00:00.000Z"};
+}
+
+export function p04DiscoveryReuseIdentity() {
+  return reuseValueHash({contract:"p04-page-projection-v1",implementation:crypto.createHash("sha256").update(fs.readFileSync(new URL(import.meta.url))).digest("hex")});
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
@@ -119,7 +124,9 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
     const supplied=await run({context,requirements,queries:queryRows,providers,eligibleProviderIds:eligible,skippedProviders});
     return {...supplied,frontier:supplied?.frontier||supplied,providerPreflight:supplied?.providerPreflight||providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};
   }
-  const reuseIdentity = digest({requirements, contracts:contractDoc.providers, adapters:eligible.map(id=>[id,"provider-adapter-current"]), eligible});
+  // pageIdentity binds the individual requirement, request, adapter, contract,
+  // credentials and corpus. Never include the episode's requirement/provider census.
+  const reuseIdentity = p04DiscoveryReuseIdentity();
   const {runDiscoveryFrontier} = await import("../p04_discovery.mjs");
   const frontier = await runDiscoveryFrontier({requirements,queries:queryRows,providers,checkpointStore:context.checkpointStore,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode,runId:context.runId,reuseIdentity});
   return {frontier,providerPreflight,allProviderIds,eligibleProviderIds:eligible,skippedProviders};

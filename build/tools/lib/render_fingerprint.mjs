@@ -7,20 +7,23 @@ import { reuseComponentDigests, reuseIdentitySha256 } from "./reuse_ledger.mjs";
 export const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 /** Identity for one rendered chapter. Values describe inputs only; paths and run details are excluded. */
-export function renderChunkIdentity({root,chapterDir,chapterInputHash,graphHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd,chapterId}={}){
+export function renderChunkIdentity({root,chapterDir,chapterInputHash,graphHash,chapterDependencyHash=null,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd,chapterId}={}){
   if(!root||!chapterDir||!chapterId||![chapterInputHash,graphHash,deliveryProfileHash,rendererHash].every(value=>/^[a-f0-9]{64}$/i.test(String(value||""))))throw new TypeError("render chunk identity requires current chapter, graph, profile, and renderer hashes");
   if(gpu!==true)throw new TypeError("render chunk identity requires GPU rendering");
   if(!Number.isSafeInteger(frameStart)||!Number.isSafeInteger(frameEnd)||frameStart<0||frameEnd<frameStart)throw new TypeError("render chunk identity requires exact valid frame bounds");
-  const closureHash=chapterFingerprint(root,chapterDir);
+  if(chapterDependencyHash!==null&&!/^[a-f0-9]{64}$/i.test(chapterDependencyHash))throw new TypeError("chapter dependency hash is invalid");
+  const closureHash=chapterFingerprint(root,chapterDir,{chapterDependencyHash});
   if(!closureHash)throw new Error("render chunk asset closure is unavailable");
-  const components={chapterId,chapterInputHash,graphHash,assetClosureHash:closureHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd};
+  const components={chapterId,...(chapterDependencyHash?{chapterDependencyHash}:{chapterInputHash,graphHash}),assetClosureHash:closureHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd};
   const componentDigests=reuseComponentDigests(components);
   return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
 }
-export function chapterFingerprint(root,chDir){
-  root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
+export function chapterFingerprint(root,chDir,{chapterDependencyHash=null}={}){
+  root=path.resolve(root);chDir=path.resolve(chDir);
+  const mode=resolveEpisodeMode(root).mode,legacyInput=mode==="missing"?null:path.join(chDir,sliceBasename(mode));
+  const indexFile=path.join(chDir,"index.html"),inputFile=chapterDependencyHash||!legacyInput||!fs.existsSync(legacyInput)?path.join(chDir,"p"):legacyInput;
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
-  const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),deliveryProfile=path.join(root,"build/config/delivery_profiles.json"),refs=new Set([indexFile,inputFile,...(fs.existsSync(pkgFile)?[pkgFile]:[]),...(fs.existsSync(deliveryProfile)?[deliveryProfile]:[])]);
+  const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),deliveryProfile=path.join(root,"build/config/delivery_profiles.json"),refs=new Set([indexFile,inputFile,...(!chapterDependencyHash&&fs.existsSync(pkgFile)?[pkgFile]:[]),...(!chapterDependencyHash&&fs.existsSync(deliveryProfile)?[deliveryProfile]:[])]);
   // TRANSITIVE CSS (2026-08-06): the fingerprint only ever walked references made by index.html
   // itself. If a chapter ever links a stylesheet, everything that stylesheet references (a
   // background image, a font, an @import) was invisible -- change one of those and the fingerprint
@@ -48,6 +51,8 @@ export function chapterFingerprint(root,chDir){
     refs.add(file);
   }
   }
-  const rows=[...refs].sort().map(file=>`${path.relative(root,file).replaceAll("\\","/")}:${sha256File(file)}`);
+  // The P marker is provenance, not media. Its exact bytes were checked by the
+  // P10/P11 boundary; use the chapter projection while still hashing every media ref.
+  const rows=[...refs].sort().map(file=>`${path.relative(root,file).replaceAll("\\","/")}:${file===inputFile&&path.basename(file)==="p"&&chapterDependencyHash?chapterDependencyHash:sha256File(file)}`);
   return crypto.createHash("sha256").update(rows.join("\n")).digest("hex");
 }

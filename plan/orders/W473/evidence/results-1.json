@@ -1,0 +1,66 @@
+[
+    {
+        "test":  "test_acceptance_matrix",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_delivery_integrity_audio_qa",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_delivery_quality",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p_gate_roundtrip",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p_readiness",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_zero_touch_delivery",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_fair_use_fallback",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_production_routing",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_episode_media_cas",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_idempotency_keys",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_page_resume",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_provider_reuse_ledger",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_provider_use_qualification",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_p_stage_reuse_ledger",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_render_oracle",
+        "exitCode":  0
+    },
+    {
+        "test":  "test_render_oracle_static",
+        "exitCode":  0
+    }
+]

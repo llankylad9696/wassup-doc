@@ -18,7 +18,6 @@ import {produceP06} from "./p06_inventory_gate.mjs";
 import {buildCandidateCheckContext,runCandidateChecks} from "./lib/candidate_checks.mjs";
 import {validateCandidateV2} from "./lib/candidate_normalizer.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
-import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
@@ -108,7 +107,9 @@ try{
   assert.deepEqual(trace,["P03","P04","P05","P06"]);
 
   const deferredRun=`run-v1-${hash("deferred-recovery")}`;const deferredStore=openCheckpointStore({root,runId:deferredRun});const frontierHash=hash("deferred-frontier"),deferredContext={...context,runId:deferredRun,checkpointStore:deferredStore,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"DEFERRED",error:{code:"RATE_LIMIT",nextEligibleAt:new Date(Date.now()+60000).toISOString()}}]}};
+  const fromCurrent=(stageId,role)=>readPArtifact({context,stageId,role});
   const deferredEvidence = {
+    dependencyInputs:{queries:fromCurrent("P04","query-ledger").items,candidateLedger:fromCurrent("P04","candidate-ledger").items,options:fromCurrent("P04","motion-options").items,discoveredCandidates:fromCurrent("P04","candidates").items,checks:fromCurrent("P05","checks").items,contexts:fromCurrent("P05","check-contexts").items,candidates:fromCurrent("P05","candidates").items,calls:fromCurrent("P05","luna-call-receipts").calls},
     p05ReceiptHash: crypto.createHash("sha256")
       .update(fs.readFileSync(path.join(paths.receipts, "P05.json")))
       .digest("hex"),
@@ -122,25 +123,10 @@ try{
     currentEvidence: deferredEvidence,
   });
   assert.equal(deferred.status, "DEFERRED");
-  const canonicalRecoveryValue = value => Array.isArray(value)
-    ? value.map(canonicalRecoveryValue)
-    : value && typeof value === "object"
-      ? Object.fromEntries(Object.keys(value).sort().map(key => [
-        key, canonicalRecoveryValue(value[key]),
-      ]))
-      : value;
-  const recoveryDigest = value => crypto.createHash("sha256")
-    .update(JSON.stringify(canonicalRecoveryValue(value)))
-    .digest("hex");
-  const protectedContextHash = recoveryDigest(opportunity.inventoryQuery?.protectedContext || {});
-  const inputHashes = {
-    requirement: `sha256:${recoveryDigest({requirement: opportunity, protectedContextHash})}`,
-    p05Receipt: `sha256:${deferredEvidence.p05ReceiptHash}`,
-    inputManifests: `sha256:${recoveryDigest(deferredEvidence.inputManifestHashes)}`,
-    frontier: `sha256:${frontierHash}`,
-  };
-  const workUnitId=computeWorkUnitKey({runId:deferredRun,stageId:"P06",unitType:"inventory-recovery-budget",unitId:`${opportunity.opportunityId}/${protectedContextHash}`,producerVersion:"p06-recovery-v1",inputHashes});
-  assert.equal(deferredStore.readCheckpoint(workUnitId).semanticRounds,0,"transport deferral consumes zero semantic rounds");
+  const checkpointDir=path.join(root,"build/runtime/checkpoints",deferredRun);
+  const records=fs.readdirSync(checkpointDir).filter(name=>name.endsWith(".json")).map(name=>JSON.parse(fs.readFileSync(path.join(checkpointDir,name),"utf8")));
+  assert.equal(records.length,1);
+  assert.equal(records[0].semanticRounds,0,"transport deferral consumes zero semantic rounds");
 
   const boundedContext={...context,services:{p06GapRecovery:async({gaps})=>[{gapId:gaps[0].opportunityId,disposition:"BLOCKED"}]}};
   await assert.rejects(()=>recoverPInventory({context:boundedContext,gaps:[opportunity],round:3}),/malformed or exceeds its bound/);

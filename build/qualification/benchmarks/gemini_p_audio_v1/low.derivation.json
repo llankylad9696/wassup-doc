@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "caseId": "low",
+  "sourceAudio": [
+    {
+      "path": "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works/assets/TH_Converted.mp3",
+      "sha256": "bbc8dfc7b457cabe4eebb8b4fade61d8f7a3d3f74643a6ab4e6659edafa9cc9d",
+      "role": "EP001 narration",
+      "window": "00:00:30.000-00:00:36.000"
+    }
+  ],
+  "derivation": {
+    "ffmpeg": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe",
+    "command": "\"C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -loglevel error -nostdin -y -ss 00:00:30 -t 6 -i \"C:/Users/munya/Desktop/TQP hyper/channels/titanic-works/assets/TH_Converted.mp3\" -af volume=0.08 -ac 1 -ar 16000 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact low.wav",
+    "outputPath": "build/qualification/benchmarks/gemini_p_audio_v1/low.wav",
+    "outputSha256": "a1cd067155e234c1a057baeedf9fb4b149fb54a5fc729389ed831e943e375c29",
+    "outputBytes": 192044,
+    "format": {
+      "codec": "pcm_s16le",
+      "sampleRateHz": 16000,
+      "channels": 1,
+      "durationSeconds": 6
+    },
+    "measurements": {
+      "meanVolumeDb": -37.7,
+      "maxVolumeDb": -21.3,
+      "silenceRuns": [
+        {
+          "start": 2.56544,
+          "end": 3.03844,
+          "duration": 0.473
+        },
+        {
+          "start": 4.44094,
+          "end": 5.05488,
+          "duration": 0.613938
+        }
+      ]
+    },
+    "measurementCommands": {
+      "volumedetect": "\"C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -nostdin -i low.wav -af volumedetect -f null NUL",
+      "silencedetect": "\"C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -nostdin -i low.wav -af silencedetect=n=-45dB:d=0.2 -f null NUL"
+    },
+    "notes": "Narration attenuated by zero point zero eight for a low-level boundary case."
+  }
+}

@@ -4,6 +4,16 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {sha256File} from "./render_fingerprint.mjs";
+import {reuseValueHash} from "./reuse_identity.mjs";
+
+/** Render dependencies, after the complete P10 child/index binding has been validated.
+ * Global audit hashes remain in the child; they are not rendering inputs. */
+export function chapterRenderDependencyHash(child) {
+  const errors=validateSchema(child,schema());
+  if(errors.length)throw new TypeError(`chapter render projection rejected: ${errors.join("; ")}`);
+  const {runId,contextHash,graphHash,closureHash,alignmentHash,assetManifestHash,...inputs}=child;
+  return reuseValueHash({contract:"p-chapter-render-v1",inputs});
+}
 
 const HASH=/^[a-f0-9]{64}$/i;
 const sha=value=>crypto.createHash("sha256").update(`${JSON.stringify(value,null,2)}\n`).digest("hex");

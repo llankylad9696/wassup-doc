@@ -16,7 +16,7 @@ import {adaptS23ChapterComposition,adaptS24ChapterAudit,adaptS25GuardedChapterRe
 import {loadBoundP00Context} from "./lib/p00_context.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
-import {readPChapterInputs,validatePChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
+import {readPChapterInputs,validatePChapterInputIndex,chapterRenderDependencyHash} from "./lib/p_chapter_inputs.mjs";
 import {mixPChapterAudio} from "./lib/p_chapter_audio.mjs";
 import {auditPChapterComposition,auditPChapterOutput,p11ManifestContentHash} from "./lib/p_chapter_audit.mjs";
 import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
@@ -58,7 +58,11 @@ export function validateChapterManifest({manifest, root = process.cwd(), episode
       const profile = loadDeliveryProfile(root);
       if (evidence.episode !== ep || evidence.chapter !== chapter.id || evidence.outputSha256 !== actualHash || evidence.bytes !== stat.size || !HASH.test(evidence.inputFingerprint || "") || evidence.inputFingerprint !== fingerprint) errors.push(`chapter ${chapter.id} render provenance is stale`);
       if (evidence.gpu !== true || evidence.schemaVersion !== 2 || !HASH.test(evidence.renderIdentity?.identitySha256 || "") || evidence.renderIdentity?.components?.gpu !== true) errors.push(`chapter ${chapter.id} render provenance lacks current GPU-bound chunk identity`);
-      if (renderGraph && evidence.renderIdentity?.components?.graphHash !== renderGraph.graphHash) errors.push(`chapter ${chapter.id} render provenance uses a stale graph identity`);
+      if(evidence.renderIdentity?.components?.chapterDependencyHash){
+        const marker=readJson(path.join(root,dir,"p"));
+        if(!HASH.test(evidence.currentBindings?.chapterInputHash||"")||marker.inputHash!==evidence.currentBindings.chapterInputHash||marker.graphHash!==evidence.currentBindings.graphHash)errors.push(`chapter ${chapter.id} render audit bindings differ from its current P10 marker`);
+      }
+      if (renderGraph && (evidence.renderIdentity?.components?.chapterDependencyHash?evidence.currentBindings?.graphHash:evidence.renderIdentity?.components?.graphHash) !== renderGraph.graphHash) errors.push(`chapter ${chapter.id} render provenance uses a stale graph identity`);
       if (!Number.isFinite(Number(evidence.durationSeconds)) || Math.abs(Number(evidence.durationSeconds) - Number(chapter.dur)) > 0.5) errors.push(`chapter ${chapter.id} render duration does not match the lock`);
       if (!Number.isFinite(Number(evidence.fps)) || Number(evidence.fps) <= 0 || !["draft", "looks", "delivery", "standard", "high"].includes(evidence.quality)) errors.push(`chapter ${chapter.id} render quality evidence is malformed`);
       if (evidence.deliveryProfile?.id !== profile.id || evidence.deliveryProfile?.sha256 !== profile.sha256) errors.push(`chapter ${chapter.id} render used a stale delivery profile`);
@@ -114,7 +118,7 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
       if(!fingerprint)throw Object.assign(new Error(`P11 could not compute the render input closure for ${composition.chapterId}`),{code:"STALE_CHECKPOINT"});
       const profileBinding={id:context.deliveryProfile.id,sha256:context.deliveryProfile.sha256},provenancePath=path.join(dir,"render_provenance.json");
       const startMs=Number(composition.presentationStartMs??0),endMs=Number(composition.presentationEndMs??startMs+Number(composition.durationMs)),frameStart=Math.round(startMs*Number(fps)/1000),frameEnd=Math.max(frameStart,Math.round(endMs*Number(fps)/1000)-1);
-      const chunk=renderChunkIdentity({root:context.root,chapterDir:dir,chapterInputHash:composition.inputFingerprint||composition.inputHash,graphHash:context.renderGraphHash,deliveryProfileHash:profileBinding.sha256,rendererHash:session.cliSha256,gpu:true,frameStart,frameEnd,chapterId:composition.chapterId});
+      const chunk=renderChunkIdentity({root:context.root,chapterDir:dir,chapterInputHash:composition.inputFingerprint||composition.inputHash,graphHash:context.renderGraphHash,chapterDependencyHash:composition.chapterDependencyHash||null,deliveryProfileHash:profileBinding.sha256,rendererHash:session.cliSha256,gpu:true,frameStart,frameEnd,chapterId:composition.chapterId});
       let reused=false,probe=null,outputHash=null;
       if(fs.existsSync(out)&&fs.existsSync(provenancePath)){
         try{const prior=readJson(provenancePath);outputHash=sha256File(out);if(prior.renderIdentity?.identitySha256===chunk.identitySha256&&prior.outputSha256===outputHash){const info=probeChild(resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",out],{cwd:context.root,shell:false,encoding:"utf8",windowsHide:true,timeout:30000});if(info?.status===0){probe=JSON.parse(info.stdout||"{}");const video=(probe.streams||[]).find(row=>row.codec_type==="video"),duration=Number(probe.format?.duration);reused=!!video&&Number.isFinite(duration)&&duration>0;}}}catch{reused=false;}
@@ -126,6 +130,13 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
         const video=(probe.streams||[]).find(row=>row.codec_type==="video"),durationSeconds=Number(probe.format?.duration);
         if(!video||!Number.isFinite(durationSeconds)||durationSeconds<=0)throw Object.assign(new Error(`P11 produced no valid output probe for ${composition.chapterId}`),{code:"QA_BLOCK"});
         fs.writeFileSync(provenancePath,JSON.stringify({schemaVersion:2,episode:context.episode,chapter:composition.chapterId,outputSha256:outputHash,bytes:fs.statSync(out).size,inputFingerprint:fingerprint,toolchainHash:session.cliSha256,durationSeconds,quality,fps:Number(fps),deliveryProfile:profileBinding,gpu:true,renderIdentity:chunk},null,2)+"\n");
+      }
+      // Rebind current audit metadata only after the semantic closure and output
+      // bytes match. The media and original render identity remain untouched.
+      const provenance=readJson(provenancePath),currentBindings={graphHash:context.renderGraphHash,chapterInputHash:composition.inputFingerprint||composition.inputHash};
+      if(provenance.inputFingerprint!==fingerprint||JSON.stringify(provenance.currentBindings)!==JSON.stringify(currentBindings)){
+        const temp=`${provenancePath}.${crypto.randomUUID()}.tmp`;
+        fs.writeFileSync(temp,JSON.stringify({...provenance,inputFingerprint:fingerprint,currentBindings},null,2)+"\n",{flag:"wx"});renameWithRetry(temp,provenancePath,{removeSourceOnFailure:true});
       }
       appendReuseLedgerRow({ledgerPath:path.join(context.root,"build/runtime/render_reuse.jsonl"),row:{step:"render",unitId:`chapter-${composition.chapterId}`,identitySha256:chunk.identitySha256,outcome:reused?"hit":"ran",missReason:null,componentDigests:chunk.componentDigests}});
       const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
@@ -173,7 +184,7 @@ export async function produceP11(context){
   const rendered=await renderPChapterSet({context:stageContext,compositions:children.map((row,index)=>{
     const inputFingerprint=chapterIndex.chapters.find(entry=>entry.chapterId===row.chapterId)?.sha256;
     if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
-    return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint};
+    return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint,chapterDependencyHash:chapterRenderDependencyHash(row)};
   }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||spawnSync});
   const oracles=[];
   for(let i=0;i<children.length;i++)oracles.push(await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${children[i].chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[children[i]],frameRate:context.deliveryProfile.profile.video.frameRate})}));

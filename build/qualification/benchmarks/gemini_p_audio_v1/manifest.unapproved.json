@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "artifact": "GeminiPAudioBenchmarkV1",
+  "episode": "EP001",
+  "source": "real-audio",
+  "approvedBy": "director",
+  "approvedAt": "<placeholder>",
+  "expiresAt": "<placeholder>",
+  "intendedUse": "P09 audio qualification for audible observation and independent review of real EP001 narration-derived samples.",
+  "cases": [
+    {
+      "caseId": "observer-positive",
+      "role": "OBSERVER",
+      "outcome": "positive",
+      "source": "real-audio",
+      "criteria": "Confirm the narration is clean, intelligible, and free of audible defects.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.wav",
+        "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.derivation.json",
+        "sha256": "e64868fb0670ae563568f7b707840bf4567ac7b0f63f8432fa4450a2c7e5732b"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "clear-speech"
+          ],
+          "rhythm-timing": [
+            "steady"
+          ],
+          "speech": [
+            "clear"
+          ],
+          "silence": [
+            "brief-pauses"
+          ],
+          "audible-defects": [
+            "none"
+          ]
+        },
+        "requiredFindingCodes": []
+      }
+    },
+    {
+      "caseId": "observer-negative",
+      "role": "OBSERVER",
+      "outcome": "negative",
+      "source": "real-audio",
+      "criteria": "Confirm whether hard clipping or audible distortion is present in the narration.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.wav",
+        "sha256": "d8ec66a34529ad57f9d3b05d51668a059a038e4580e5f74af1e4d234aafa506b"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.derivation.json",
+        "sha256": "e7d29ab1fc8998d431ca9de8c55ae3a072759b1e67554705dabb0bf1a79e9423"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "degraded-speech"
+          ],
+          "rhythm-timing": [
+            "steady"
+          ],
+          "speech": [
+            "audible-degraded"
+          ],
+          "silence": [
+            "brief-pauses"
+          ],
+          "audible-defects": [
+            "clipping-distortion"
+          ]
+        },
+        "requiredFindingCodes": [
+          "RENDER_ORACLE_CLIPPING"
+        ]
+      }
+    },
+    {
+      "caseId": "observer-uncertain",
+      "role": "OBSERVER",
+      "outcome": "uncertain",
+      "source": "real-audio",
+      "criteria": "Assess whether the low-level speech remains intelligible under the background SFX; mark borderline audibility as uncertain.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.wav",
+        "sha256": "82a31a1fa0859c9abbea1b12c30908881eb34bc94ceb8819fa59082154fa13d3"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.derivation.json",
+        "sha256": "27dbb330d37cdd89c7786935ef1460c5af4efcf8cd73afa991bf3d4540ae95d7"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "masked-speech"
+          ],
+          "rhythm-timing": [
+            "uncertain"
+          ],
+          "speech": [
+            "barely-audible"
+          ],
+          "silence": [
+            "near-silence"
+          ],
+          "audible-defects": [
+            "uncertain"
+          ]
+        },
+        "requiredFindingCodes": [
+          "RENDER_ORACLE_LOUDNESS"
+        ]
+      }
+    },
+    {
+      "caseId": "reviewer-positive",
+      "role": "REVIEWER",
+      "outcome": "positive",
+      "source": "real-audio",
+      "criteria": "Confirm the narration is clean, intelligible, and free of audible defects.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.wav",
+        "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.derivation.json",
+        "sha256": "e64868fb0670ae563568f7b707840bf4567ac7b0f63f8432fa4450a2c7e5732b"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "clear-speech"
+          ],
+          "rhythm-timing": [
+            "steady"
+          ],
+          "speech": [
+            "clear"
+          ],
+          "silence": [
+            "brief-pauses"
+          ],
+          "audible-defects": [
+            "none"
+          ]
+        },
+        "requiredFindingCodes": [],
+        "verdict": "PASS"
+      }
+    },
+    {
+      "caseId": "reviewer-negative",
+      "role": "REVIEWER",
+      "outcome": "negative",
+      "source": "real-audio",
+      "criteria": "Confirm whether hard clipping or audible distortion is present in the narration.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.wav",
+        "sha256": "d8ec66a34529ad57f9d3b05d51668a059a038e4580e5f74af1e4d234aafa506b"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.derivation.json",
+        "sha256": "e7d29ab1fc8998d431ca9de8c55ae3a072759b1e67554705dabb0bf1a79e9423"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "degraded-speech"
+          ],
+          "rhythm-timing": [
+            "steady"
+          ],
+          "speech": [
+            "audible-degraded"
+          ],
+          "silence": [
+            "brief-pauses"
+          ],
+          "audible-defects": [
+            "clipping-distortion"
+          ]
+        },
+        "requiredFindingCodes": [
+          "RENDER_ORACLE_CLIPPING"
+        ],
+        "verdict": "FAIL"
+      }
+    },
+    {
+      "caseId": "reviewer-uncertain",
+      "role": "REVIEWER",
+      "outcome": "uncertain",
+      "source": "real-audio",
+      "criteria": "Assess whether the low-level speech remains intelligible under the background SFX; mark borderline audibility as uncertain.",
+      "audio": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.wav",
+        "sha256": "82a31a1fa0859c9abbea1b12c30908881eb34bc94ceb8819fa59082154fa13d3"
+      },
+      "sourceRef": {
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.derivation.json",
+        "sha256": "27dbb330d37cdd89c7786935ef1460c5af4efcf8cd73afa991bf3d4540ae95d7"
+      },
+      "expected": {
+        "answers": {
+          "audible-content": [
+            "masked-speech"
+          ],
+          "rhythm-timing": [
+            "uncertain"
+          ],
+          "speech": [
+            "barely-audible"
+          ],
+          "silence": [
+            "near-silence"
+          ],
+          "audible-defects": [
+            "uncertain"
+          ]
+        },
+        "requiredFindingCodes": [
+          "RENDER_ORACLE_LOUDNESS"
+        ],
+        "verdict": "UNCERTAIN"
+      }
+    }
+  ]
+}

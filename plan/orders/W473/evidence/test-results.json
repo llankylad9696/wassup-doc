@@ -1,0 +1,202 @@
+{
+  "order": "W473",
+  "baseHead": "c3aee9a7e5d85352481655b6b3eb2365195501a5",
+  "passingCommands": 36,
+  "environmentBlockedCommands": 2,
+  "fullAcceptanceComplete": false,
+  "realEpisodeProof": false,
+  "tests": [
+    {
+      "command": "node build/tools/test_p03_p06_pipeline.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p07_base_allocation.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p07_overlay.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p07_p10_contract.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p07_p11_pipeline.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p11_render_route.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w365_chapter_contract.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w365_audio_render.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w365_delivery_runtime.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w365_provider_requests.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w466_p11_p12_contracts.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p12_gemini_integration.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p_media_observation_packets.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p12_p13_pipeline.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_qa_reuse_ledger.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_render_reuse_ledger.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_shot_splitting.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_storyboard_variety.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_w473_unit_reuse.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_undefined_identifiers.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_acceptance_matrix.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_delivery_integrity_audio_qa.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_delivery_quality.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p_gate_roundtrip.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p_readiness.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_zero_touch_delivery.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_fair_use_fallback.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_production_routing.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_episode_media_cas.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_idempotency_keys.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_page_resume.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_provider_reuse_ledger.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_provider_use_qualification.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_p_stage_reuse_ledger.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_render_oracle.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_render_oracle_static.mjs",
+      "exitCode": 0,
+      "status": "PASS"
+    },
+    {
+      "command": "node build/tools/test_provider_revalidation.mjs",
+      "exitCode": 1,
+      "status": "ENVIRONMENT_BLOCKED",
+      "reason": "Adopted-provider fixture setup: spawnSync git EPERM; host rerun required."
+    },
+    {
+      "command": "node build/tools/test_w358_p04_p06_real.mjs",
+      "exitCode": 1,
+      "status": "ENVIRONMENT_BLOCKED",
+      "reason": "Adopted-provider fixture setup: spawnSync git EPERM; host rerun required."
+    }
+  ]
+}

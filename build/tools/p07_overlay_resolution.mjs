@@ -1,4 +1,21 @@
 import crypto from "node:crypto";
+import {reuseValueHash} from "./lib/reuse_identity.mjs";
+
+/** Scope the editorial request; the merged output is rebound and validated globally. */
+export function projectOverlayInputs({baseAllocation,options,wordAlignment}) {
+  const ids=new Set(options.map(row=>row.beatId));
+  const beats=baseAllocation.beats.filter(row=>ids.has(row.beatId));
+  const chapters=(wordAlignment.chapters||[]).filter(ch=>beats.some(beat=>beat.wordStartMs<ch.endMs&&beat.wordEndMs>ch.startMs));
+  if(!chapters.length&&wordAlignment.chapters?.length)chapters.push(wordAlignment.chapters[0]);
+  const words=wordAlignment.words.filter(word=>chapters.some(ch=>word.startMs<ch.endMs&&word.endMs>ch.startMs));
+  const alignment={...wordAlignment,words:words.length?words:wordAlignment.words.slice(0,1),chapters,provenance:{...wordAlignment.provenance,inputFingerprint:reuseValueHash({words,chapters})}};
+  const mediaHashes=options.filter(row=>row.requiresTracking).map(row=>({optionId:row.optionId,sha256:mediaHash(mediaFile(row.media))}));
+  return {baseAllocation:{...baseAllocation,allocationId:`alloc-v1-${reuseValueHash(beats).slice(0,24)}`,beats,opusDecisionReceipt:beats[0]?.opusDecisionReceipt||baseAllocation.opusDecisionReceipt},options,wordAlignment:alignment,mediaHashes};
+}
+
+export function bindMergedOverlayInputs(value,{baseAllocation,wordAlignment}) {
+  return {...value,baseAllocationHash:hashValue(baseAllocation),wordAlignmentHash:hashValue(wordAlignment)};
+}
 import fs from "node:fs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";

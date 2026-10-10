@@ -20,7 +20,7 @@ import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
-import {validatePActualMediaReviewRecord} from "./p_actual_media_review.mjs";
+import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts} from "./p_actual_media_review.mjs";
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
@@ -71,9 +71,10 @@ export function buildQaReuseIdentity({scope,mediaManifest,policy,rubric,route,re
   return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
 }
 
-function qaRequestIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity}){
-  const completed=buildQaReuseIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity,findings:[]});
-  const components={...completed.components};delete components.findings;
+function qaRequestIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity,episode,runId}){
+  // A requested reviewer may be selected dynamically. Bind the frozen route
+  // policy here and validate the actual independent identity on every read.
+  const components={scope,episode,runId,mediaManifest,policy,rubric:rubric||null,route:route||null,reviewerIdentity:reviewerIdentity||null,producerIdentity};
   const componentDigests=reuseComponentDigests(components);
   return {componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
 }
@@ -81,13 +82,13 @@ function qaRequestIdentity({scope,mediaManifest,policy,rubric,route,reviewerIden
 function readQaCache(file,requestIdentity){
   try{
     const doc=JSON.parse(fs.readFileSync(file,"utf8"));
-    if(doc.schemaVersion!==1||doc.requestIdentitySha256!==requestIdentity.identitySha256||!doc.review||typeof doc.review!=="object")return null;
+    if(doc.schemaVersion!==2||doc.requestIdentitySha256!==requestIdentity.identitySha256||!doc.review||typeof doc.review!=="object"||doc.reviewHash!==reuseValueHash(doc.review))return null;
     return doc.review;
   }catch{return null;}
 }
 
 function writeQaCache(file,requestIdentity,review){
-  const serialized=JSON.stringify({schemaVersion:1,requestIdentitySha256:requestIdentity.identitySha256,review},null,2)+"\n";
+  const serialized=JSON.stringify({schemaVersion:2,requestIdentitySha256:requestIdentity.identitySha256,reviewHash:reuseValueHash(review),review},null,2)+"\n";
   if(/(?:\b(?:sk|ghp|gho|xox[baprs])-|bearer\s+)[a-z0-9._-]{12,}|(?:password|secret|token|api[-_ ]?key|authorization)\s*[:=]\s*\S+/i.test(serialized))throw Object.assign(new Error("P12 review cache contains secret-shaped content"),{code:"QA_BLOCK"});
   fs.mkdirSync(path.dirname(file),{recursive:true});
   const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -102,14 +103,29 @@ function requireService(context, name, services) {
 }
 
 /** Validate a complete independent review for the exact requested media census. */
-export async function adaptS27IndependentQa({context, scope, mediaManifest, reviewer, producerIdentity} = {}) {
+export async function adaptS27IndependentQa({context, scope, mediaManifest, reviewer, producerIdentity,chapterUnit=false} = {}) {
   if (!context?.episode || !context?.runId || !context?.stageRunId || !scope || !Array.isArray(mediaManifest?.items) || !mediaManifest.items.length) throw new TypeError("P12 independent QA requires current stage identity and complete media manifest");
   if (typeof reviewer !== "function") reviewer = requireService(context, "review", context.services?.p12);
   const expectedIds = mediaManifest.items.map(item => item.itemId);
   if (expectedIds.some(value => typeof value !== "string" || !value) || new Set(expectedIds).size !== expectedIds.length) throw new Error("P12 QA media manifest has missing or duplicate item identities");
+  for(const item of mediaManifest.items)for(const row of [item,...(item.framePackets||[]),...(item.audioStems||[])])if(row.path)readBound(context.root,{...row,sha256:String(row.sha256||"").replace(/^sha256:/,"")},"P12 current review media");
+  if(scope==="P12_CHAPTERS"&&!context.policy?.actualMediaReview&&!chapterUnit){
+    const parts=[];
+    for(const item of mediaManifest.items){
+      const review=await adaptS27IndependentQa({context,scope,mediaManifest:{items:[item]},reviewer,producerIdentity,chapterUnit:true});
+      const bytes=`${JSON.stringify(review,null,2)}\n`,sha256=hash(bytes),file=safeFile(context.root,`build/runtime/qa_reuse/reviews/${sha256}.json`);
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      if(fs.existsSync(file)){if(fileHash(file)!==sha256)throw Object.assign(new Error("immutable chapter review changed"),{code:"STALE_CHECKPOINT"});}else fs.writeFileSync(file,bytes,{flag:"wx"});
+      parts.push({review,sha256});
+    }
+    const merged=mergePChapterReviews(parts);assertSchema(merged,"PIndependentReviewV1");
+    const checked=validatePActualMediaReviewRecord({context,review:merged,scope,items:mediaManifest.items,producerIdentity});
+    if(!checked.ok)throw Object.assign(new Error(checked.errors.join("; ")),{code:"QA_BLOCK"});
+    return merged;
+  }
   const expectedReviewer=reviewer.reviewerIdentity||context.services?.p12?.reviewerIdentity||null;
   const expectedRoute=reviewer.route||context.services?.p12?.reviewRoute||null;
-  const requestIdentity=expectedReviewer&&expectedRoute?qaRequestIdentity({scope,mediaManifest,policy:context.policy,rubric:context.policy?.qaRubric||context.policy?.rubric,route:expectedRoute,reviewerIdentity:expectedReviewer,producerIdentity}):null;
+  const requestIdentity=expectedReviewer&&expectedRoute||context.policy?.productionLunaTransport?qaRequestIdentity({scope,mediaManifest,policy:context.policy,rubric:context.policy?.qaRubric||context.policy?.rubric,route:expectedRoute,reviewerIdentity:expectedReviewer,producerIdentity,episode:context.episode,runId:context.runId}):null;
   const cacheFile=requestIdentity?path.join(context.root,"build/runtime/qa_reuse",`${requestIdentity.identitySha256}.json`):null;
   let review=cacheFile?readQaCache(cacheFile,requestIdentity):null;
   const reused=!!review;
@@ -142,9 +158,7 @@ export function adaptS26RunRoute({context, assembly, root = context?.root, publi
   const summary = `# Run Summary â€” ${context.episode}\n\n## SLICE â€” PASS\n## AUDIT â€” PASS\n## RENDER â€” PASS\n## VISUALQA â€” PASS\n## CONCAT â€” PASS\n## YTMETA â€” PASS\n\nP12 assembly ${assembly.assemblyRunId} completed for graph ${assembly.graphHash}.\n`;
   const summaryFile = safeFile(root, summaryPath);
   fs.mkdirSync(path.dirname(summaryFile), {recursive: true});
-  if (fs.existsSync(summaryFile) && fs.readFileSync(summaryFile, "utf8") !== summary) throw Object.assign(new Error("P12 RUN_SUMMARY already contains different bytes for this run"), {code: "STALE_CHECKPOINT"});
-  const summaryHash = fs.existsSync(summaryFile) ? fileHash(summaryFile) : hash(summary);
-  if (publish && !fs.existsSync(summaryFile)) fs.writeFileSync(summaryFile, summary, {flag: "wx"});
+  const summaryHash = hash(summary);
   const identity = {
     schemaVersion: "PAssemblyIdentityV1", episodeId: context.episode, stage: "P12", runId: context.runId, stageRunId: context.stageRunId,
     assemblyRunId: assembly.assemblyRunId, graphHash: assembly.graphHash, chapterManifestHash: assembly.chapterManifestHash,
@@ -155,7 +169,7 @@ export function adaptS26RunRoute({context, assembly, root = context?.root, publi
   const route = {episode: context.episode, assemblyRunId: assembly.assemblyRunId, runSummary: {path: summaryPath, sha256: identity.summaryHash},
     runSummaryIdentity: {path: identityPath, sha256: hash(JSON.stringify(identity, null, 2) + "\n")}, classification: "fresh-final-pass", next: "P13"};
   if (publish) {
-    if (!fs.existsSync(summaryFile)) fs.writeFileSync(summaryFile, summary, {flag: "wx"});
+    if (!fs.existsSync(summaryFile)||fileHash(summaryFile)!==summaryHash){const temp=`${summaryFile}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,summary,{flag:"wx"});renameWithRetry(temp,summaryFile,{removeSourceOnFailure:true});}
     writeJson(root, identityPath, identity);
     writeJson(root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`, identity);
     route.runSummaryIdentity = binding(root, identityPath);
@@ -191,7 +205,7 @@ export async function produceP12(context, services = context?.services?.p12) {
   assertSchema(chapterAudit, "PChapterAuditV1");
   if (chapterAudit.episodeId !== episode || chapterAudit.runId !== context.runId || chapterAudit.renderGraphHash !== graph.graphHash || chapterAudit.chapterManifestHash !== fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)) ||
       chapterAudit.chapters.length !== chapterManifest.chapters.length || chapterAudit.chapters.some(row => row.pass !== true)) throw Object.assign(new Error("P12 chapter semantic/visual QA failed or is stale"), {code: "QA_BLOCK"});
-  const producerIdentity = services?.producerIdentity || {model: "p-stage-runtime", provider: "engine", sessionId: context.stageRunId, requestId: context.stageRunId};
+  const producerIdentity = services?.producerIdentity || {model: "p-stage-runtime", provider: "engine", sessionId: context.runId, requestId: `${context.runId}:P11`};
   const reviewMedia = requireService(context, "reviewMedia", services);
   const chapterItems = await reviewMedia({context, scope: "P12_CHAPTERS", chapterManifest, graph});
   const chapterReview = await adaptS27IndependentQa({context, scope: "P12_CHAPTERS", mediaManifest: {items: chapterItems}, reviewer: requireService(context, "review", services), producerIdentity});
@@ -199,7 +213,7 @@ export async function produceP12(context, services = context?.services?.p12) {
   const assemblyCheckpoint = {schemaVersion: "P12AssemblyCheckpointV1", episodeId: episode, stageRunId: context.stageRunId, runId: context.runId,
     assemblyRunId: concatResult.assemblyRunId, graphHash: graph.graphHash, chapterManifestHash: fileHash(safeFile(root, `videos/${episode}/chapters/render_manifest.json`)),
     finalPath: concatResult.finalPath, finalHash: concatResult.finalHash, status: "ASSEMBLED_PENDING_PACKAGE"};
-  const assemblyCheckpointPath = `build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/assembly_checkpoint.json`;
+  const assemblyCheckpointPath = `build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/assemblies/${reuseValueHash(assemblyCheckpoint)}.json`;
   const assemblyCheckpointFile = safeFile(root, assemblyCheckpointPath);
   fs.mkdirSync(path.dirname(assemblyCheckpointFile), {recursive: true});
   const checkpointBytes = `${JSON.stringify(assemblyCheckpoint, null, 2)}\n`;
@@ -207,6 +221,7 @@ export async function produceP12(context, services = context?.services?.p12) {
   if (!fs.existsSync(assemblyCheckpointFile)) fs.writeFileSync(assemblyCheckpointFile, checkpointBytes, {flag: "wx"});
   const finalItems = await reviewMedia({context, scope: "P12_FINAL", chapterManifest, graph, finalPath: concatResult.finalPath});
   const finalReview = await adaptS27IndependentQa({context, scope: "P12_FINAL", mediaManifest: {items: finalItems}, reviewer: requireService(context, "review", services), producerIdentity: concatResult.producerIdentity || producerIdentity});
+  for(const {review} of readPChapterReviewParts(root,chapterReview))if(review.reviewerIdentity.requestId===finalReview.reviewerIdentity.requestId||review.reviewerIdentity.sessionId&&review.reviewerIdentity.sessionId===finalReview.reviewerIdentity.sessionId)throw Object.assign(new Error("P12 chapter and final reviewers are not independent"),{code:"QA_BLOCK"});
   const supplier = services || context.services?.p12;
   const watchthroughInputs = services?.watchthroughInputs || {
     scriptPackage: readPArtifact({context, stageId: "P01", role: "script-package", schema: "ScriptPackageV2"}),
