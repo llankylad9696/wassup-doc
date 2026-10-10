@@ -1,0 +1,39 @@
+{
+  "schema": "ChannelCraftStyleV1",
+  "validator": "build/tools/lib/schema_check.mjs",
+  "cases": [
+    {
+      "name": "valid-default",
+      "passed": true
+    },
+    {
+      "name": "valid-override",
+      "passed": true
+    },
+    {
+      "name": "unknown-field",
+      "passed": true
+    },
+    {
+      "name": "wrong-version",
+      "passed": true
+    },
+    {
+      "name": "protected-rule",
+      "passed": true
+    },
+    {
+      "name": "zero-weight",
+      "passed": true
+    },
+    {
+      "name": "unknown-preference",
+      "passed": true
+    },
+    {
+      "name": "absolute-path",
+      "passed": true
+    }
+  ],
+  "semanticChecks": "Future implementation required; schema does not validate external hashes, approval, duplicate IDs, or profile bounds."
+}

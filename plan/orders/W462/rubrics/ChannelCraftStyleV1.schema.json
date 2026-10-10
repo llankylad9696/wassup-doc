@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ChannelCraftStyleV1",
+  "title": "Proposed channel-owned craft preferences; approval is bound by ChannelProfileV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "channelId", "profileId", "packVersion", "packHash", "preferences", "ruleOverrides"],
+  "properties": {
+    "schemaVersion": {"const": "ChannelCraftStyleV1"},
+    "channelId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"},
+    "profileId": {"type": "string", "minLength": 1, "maxLength": 120},
+    "packVersion": {"const": "craft-v1"},
+    "packHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["informationDensity", "motionIntensity", "musicDensity", "narrationTone"],
+      "properties": {
+        "informationDensity": {"enum": ["spacious", "measured", "dense"]},
+        "motionIntensity": {"enum": ["restrained", "moderate", "energetic"]},
+        "musicDensity": {"enum": ["sparse", "varied", "continuous-where-approved"]},
+        "narrationTone": {"enum": ["conversational", "reflective", "formal", "animated"]},
+        "preferredTextHoldMs": {"type": "integer", "minimum": 100, "maximum": 30000},
+        "preferredWordsPerMinute": {
+          "type": "object", "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": {"type": "number", "minimum": 40, "maximum": 350},
+            "max": {"type": "number", "minimum": 40, "maximum": 350}
+          }
+        }
+      }
+    },
+    "ruleOverrides": {
+      "type": "array", "maxItems": 46,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["ruleId", "ruleVersion", "weight", "rationale", "evidenceRefs"],
+        "properties": {
+          "ruleId": {"enum": ["SCR-01", "SCR-02", "SCR-03", "SCR-05", "SCR-06", "SCR-07", "SHOT-01", "SHOT-02", "SHOT-03", "SHOT-04", "SHOT-05", "SHOT-07", "EDIT-01", "EDIT-02", "EDIT-03", "EDIT-04", "EDIT-06", "EDIT-07", "MOT-01", "MOT-02", "MOT-03", "MOT-04", "MOT-05", "MOT-06", "MOT-07", "MOT-08", "MOT-09", "MOT-10", "MOT-11", "MOT-12", "SND-01", "SND-02", "SND-04", "SND-05", "SND-06", "SND-07", "VO-02", "VO-03", "VO-04", "VO-06", "PKG-01", "PKG-03", "PKG-04", "PKG-05", "PKG-06", "PKG-07"]},
+          "ruleVersion": {"const": 1},
+          "weight": {"type": "number", "minimum": 0.5, "maximum": 2},
+          "rationale": {"type": "string", "minLength": 10, "maxLength": 500},
+          "evidenceRefs": {
+            "type": "array", "minItems": 1, "maxItems": 10,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["path", "sha256"],
+              "properties": {
+                "path": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_.-]+)+$"},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "description": "Numeric bounds here are input-sanity bounds, not recommended creative values. Semantic validation MUST require min<=max, containment in approved profile ranges, exact channel/profile/pack identities, unique ruleIds, no dot/dot-dot path segments or symlink traversal, regular contained evidence files with matching hashes, and existing canonical profile approval. No authority is established by this schema."
+}

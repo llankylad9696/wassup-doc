@@ -1,0 +1,377 @@
+{
+  "schemaVersion": "W462SourcesV1",
+  "verifiedOn": "2026-10-10",
+  "sources": [
+    {
+      "id": "MAS",
+      "author": "Joseph V. Mascelli",
+      "title": "The Five C's of Cinematography",
+      "year": 1965,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/works/OL1852045W",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "catalog-metadata",
+        "requestedUrl": "https://openlibrary.org/search.json?q=Mascelli+cinematography&limit=2",
+        "resolvedUrl": "https://openlibrary.org/search.json?q=Mascelli+cinematography&limit=2",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "a43cc0d7f0245beb8da0c725cdc7bb4d6dec43aab1125a4fe727acee6ee39219",
+        "evidence": {
+          "key": "/works/OL1852045W",
+          "title": "The five C's of cinematography",
+          "author_name": [
+            "Joseph V. Mascelli"
+          ],
+          "first_publish_year": 1965,
+          "public_scan_b": false,
+          "ebook_access": "borrowable"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "BLO",
+      "author": "Bruce Block",
+      "title": "The Visual Story",
+      "year": 2001,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/works/OL9292024W",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "catalog-metadata",
+        "requestedUrl": "https://openlibrary.org/search.json?title=The%20Visual%20Story&author=Block&limit=2",
+        "resolvedUrl": "https://openlibrary.org/search.json?title=The%20Visual%20Story&author=Block&limit=2",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "d3262481160d91ffdd172b229c2c3125a8ca569b8665b53d515d3dd4ba3bbf9d",
+        "evidence": {
+          "key": "/works/OL9292024W",
+          "title": "The Visual Story",
+          "author_name": [
+            "Bruce Block"
+          ],
+          "first_publish_year": 2001,
+          "public_scan_b": false,
+          "ebook_access": "printdisabled"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "MUR",
+      "author": "Walter Murch",
+      "title": "In the Blink of an Eye: A Perspective on Film Editing",
+      "year": 2001,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/books/OL3950486M",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "second-edition-metadata",
+        "requestedUrl": "https://openlibrary.org/books/OL3950486M.json",
+        "resolvedUrl": "https://openlibrary.org/books/OL3950486M.json",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "d185350b2b5cf92f7868cd1660388d34fa8fa35d6232f78cbdd4ae467f3d9890",
+        "evidence": {
+          "key": "/books/OL3950486M",
+          "title": "In the blink of an eye",
+          "subtitle": null,
+          "publish_date": "2001",
+          "by_statement": "by Walter Murch.",
+          "publishers": [
+            "Silman-James Press"
+          ]
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "MCK",
+      "author": "Robert McKee",
+      "title": "Story: Substance, Structure, Style and the Principles of Screenwriting",
+      "year": 1997,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/works/OL273896W",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "catalog-metadata",
+        "requestedUrl": "https://openlibrary.org/search.json?title=Story&author=Robert%20McKee&limit=2",
+        "resolvedUrl": "https://openlibrary.org/search.json?title=Story&author=Robert%20McKee&limit=2",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "fc43da4f0f109ca5eb1d1bfd0f916ac2a7456f5fab40a62079fd34c6a03eb018",
+        "evidence": {
+          "key": "/works/OL273896W",
+          "title": "Story",
+          "author_name": [
+            "Robert McKee"
+          ],
+          "first_publish_year": 1997,
+          "public_scan_b": false,
+          "ebook_access": "borrowable"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "SON",
+      "author": "David Sonnenschein",
+      "title": "Sound Design: The Expressive Power of Music, Voice and Sound Effects in Cinema",
+      "year": 2001,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/works/OL8745160W",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "catalog-metadata",
+        "requestedUrl": "https://openlibrary.org/search.json?title=Sound%20Design&author=Sonnenschein&limit=2",
+        "resolvedUrl": "https://openlibrary.org/search.json?title=Sound%20Design&author=Sonnenschein&limit=2",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "e86562afa6a3b9d8bb7f20d10eb2bae783da20e8adcef56dbca2a36021376ac9",
+        "evidence": {
+          "key": "/works/OL8745160W",
+          "title": "Sound Design",
+          "author_name": [
+            "David Sonnenschein"
+          ],
+          "first_publish_year": 2001,
+          "public_scan_b": false,
+          "ebook_access": "printdisabled"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "CHI",
+      "author": "Michel Chion; English translation by Claudia Gorbman",
+      "title": "Audio-Vision: Sound on Screen",
+      "year": 1994,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/works/OL1880270W",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "English-edition-metadata",
+        "requestedUrl": "https://openlibrary.org/search.json?title=Audio-Vision&author=Chion&limit=2",
+        "resolvedUrl": "https://openlibrary.org/search.json?title=Audio-Vision&author=Chion&limit=2",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "1d927b3abdb67c6cba5691930f1ebdd5b86cb41cb5a72c022e05b0f054ac5a12",
+        "evidence": {
+          "key": "/works/OL1880270W",
+          "title": "Audio-vision",
+          "author_name": [
+            "Michel Chion"
+          ],
+          "first_publish_year": 1994,
+          "public_scan_b": false,
+          "ebook_access": "printdisabled"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "LAS",
+      "author": "John Lasseter",
+      "title": "Principles of Traditional Animation Applied to 3D Computer Animation",
+      "year": 1987,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://doi.org/10.1145/37402.37407",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "DOI-metadata",
+        "requestedUrl": "https://api.crossref.org/works/10.1145/37402.37407",
+        "resolvedUrl": "https://api.crossref.org/works/10.1145/37402.37407",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "533fcf14687aeaab5812f71ecccc2544d4abe631894628d15cb143ff02d5bf29",
+        "evidence": {
+          "title": "Principles of traditional animation applied to 3D computer animation",
+          "author": "John Lasseter",
+          "year": 1987,
+          "journal": "ACM SIGGRAPH Computer Graphics"
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "TJ",
+      "author": "Frank Thomas and Ollie Johnston",
+      "title": "Disney Animation: The Illusion of Life",
+      "year": 1981,
+      "yearNote": "Edition year cited; catalog existence checked, not a full-book reading claim",
+      "url": "https://openlibrary.org/isbn/0896592324",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free bibliographic metadata; full work access not asserted",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "edition-and-by-statement",
+        "requestedUrl": "https://openlibrary.org/isbn/0896592324.json",
+        "resolvedUrl": "https://openlibrary.org/books/OL4266737M.json",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "6e7551dff8b56079a58f8b32e22aceb4caf19a7b3f3a5b55295da549dd327b16",
+        "evidence": {
+          "key": "/books/OL4266737M",
+          "title": "Disney animation",
+          "subtitle": "the illusion of life",
+          "publish_date": "1981",
+          "by_statement": "Frank Thomas and Ollie Johnston.",
+          "publishers": [
+            "Abbeville Press"
+          ]
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "YT-R",
+      "author": "YouTube / Google",
+      "title": "Measure key moments for audience retention",
+      "year": null,
+      "yearNote": "Undated living documentation; accessed 2026-10-10",
+      "url": "https://support.google.com/youtube/answer/9314415?hl=en",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free documentation page",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "public-help-page",
+        "requestedUrl": "https://support.google.com/youtube/answer/9314415?hl=en",
+        "resolvedUrl": "https://support.google.com/youtube/answer/9314415?hl=en",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "8483f72d8b75d6a1b4558faf079dd8dbd9b251a90e5e05fceba8e321dc5ef88c",
+        "evidence": {
+          "pageTitle": "Measure key moments for audience retention - Computer - YouTube Help",
+          "publicationYear": "not stated; n.d.",
+          "contentInspected": true
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "YT-I",
+      "author": "YouTube / Google",
+      "title": "Check your YouTube thumbnail impressions and watch time",
+      "year": null,
+      "yearNote": "Undated living documentation; accessed 2026-10-10",
+      "url": "https://support.google.com/youtube/answer/9314486?hl=en",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free documentation page",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "public-help-page",
+        "requestedUrl": "https://support.google.com/youtube/answer/9314486?hl=en",
+        "resolvedUrl": "https://support.google.com/youtube/answer/9314486?hl=en",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "f374558846a6fe463ab50aabb66f18234ba3ae8bc505f5bda332ac711dbfc479",
+        "evidence": {
+          "pageTitle": "Check your YouTube thumbnail impressions and watch time - Computer - YouTube Help",
+          "publicationYear": "not stated; n.d.",
+          "contentInspected": true
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "YT-T",
+      "author": "YouTube / Google",
+      "title": "Thumbnail & title tips",
+      "year": null,
+      "yearNote": "Undated living documentation; accessed 2026-10-10",
+      "url": "https://support.google.com/youtube/answer/12340300?hl=en",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free documentation page",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "public-help-page",
+        "requestedUrl": "https://support.google.com/youtube/answer/12340300?hl=en",
+        "resolvedUrl": "https://support.google.com/youtube/answer/12340300?hl=en",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "2f956d8cc585dd49edd122a7c4cde15a151d49e4d9ab58ad86c34ed1fc1a9ccd",
+        "evidence": {
+          "pageTitle": "Thumbnail & title tips - YouTube Help",
+          "publicationYear": "not stated; n.d.",
+          "contentInspected": true
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    },
+    {
+      "id": "YT-AB",
+      "author": "YouTube / Google",
+      "title": "A/B test titles & thumbnails",
+      "year": null,
+      "yearNote": "Undated living documentation; accessed 2026-10-10",
+      "url": "https://support.google.com/youtube/answer/13861714?hl=en",
+      "rights": "in-copyright",
+      "publicDomain": false,
+      "access": "Free documentation page",
+      "verification": {
+        "verifiedOn": "2026-10-10",
+        "method": "public-help-page",
+        "requestedUrl": "https://support.google.com/youtube/answer/13861714?hl=en",
+        "resolvedUrl": "https://support.google.com/youtube/answer/16391400?hl=en&visit_id=639272230355310096-2576307471&rd=1",
+        "httpStatus": 200,
+        "retrievedBytesSha256": "fd5fa737123871885f8808416bef0b55b29f6ebcc977cc7062c71e274fd81a50",
+        "evidence": {
+          "pageTitle": "A/B test titles & thumbnails - YouTube Help",
+          "publicationYear": "not stated; n.d.",
+          "contentInspected": true
+        }
+      },
+      "basis": "Original operational adaptation, not a quotation or causal performance claim"
+    }
+  ],
+  "candidateDisposition": [
+    {
+      "author": "Blake Snyder",
+      "title": "Save the Cat! The Last Book on Screenwriting You’ll Ever Need",
+      "year": 2005,
+      "catalog": "https://openlibrary.org/works/OL5709101W",
+      "existence": "Verified by Open Library search response in this session",
+      "used": false,
+      "reason": "Optional screenplay structure reference; no fixed beat-sheet formula imposed across niches."
+    },
+    {
+      "author": "Dan Harmon",
+      "title": "Story Structure 101: Super Basic Shit",
+      "year": null,
+      "attemptedUrl": "https://channel101.fandom.com/wiki/Story_Structure_101:_Super_Basic_Shit",
+      "httpStatus": 403,
+      "used": false,
+      "reason": "Page blocked; do not assert verified date or cite as a rule source."
+    }
+  ],
+  "accessCaveats": [
+    {
+      "url": "https://graphics.pixar.com/library/Principles/paper.pdf",
+      "result": "HTTP 200 redirects to https://www.pixar.com/technology-libraries with text/html; not a PDF; DOI metadata used instead."
+    },
+    {
+      "url": "https://www.silmanjamespress.com/shop/film/in-the-blink-of-an-eye-2nd-edition/",
+      "result": "HTTP 403; specific 2001 edition catalog used instead."
+    },
+    {
+      "url": "https://cup.columbia.edu/book/audio-vision/9780231078993",
+      "result": "HTTP 200 generic page title; insufficient book evidence; catalog record used instead."
+    }
+  ],
+  "copyrightPolicy": "No source passages or scans retained. Public accessibility and Internet Archive catalog presence do not imply public domain. All rules are in our own words. Book metadata verifies existence, not full-text study."
+}

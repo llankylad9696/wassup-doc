@@ -1,0 +1,776 @@
+{
+  "schemaVersion": "W462ValidationV1",
+  "status": "PASS",
+  "checkedOn": "2026-10-10",
+  "head": "28db64d2e3b1b39eba876905c1382f4dbd7de09a",
+  "scope": "plan/orders/W462/rubrics/",
+  "families": [
+    {
+      "file": "01-script-retention.md",
+      "rules": 7,
+      "wordCount": 750
+    },
+    {
+      "file": "02-storyboard-shot-design.md",
+      "rules": 7,
+      "wordCount": 717
+    },
+    {
+      "file": "03-editing-pacing.md",
+      "rules": 7,
+      "wordCount": 696
+    },
+    {
+      "file": "04-motion-graphics.md",
+      "rules": 12,
+      "wordCount": 969
+    },
+    {
+      "file": "05-sound-sfx-music.md",
+      "rules": 7,
+      "wordCount": 690
+    },
+    {
+      "file": "06-narration-delivery.md",
+      "rules": 7,
+      "wordCount": 710
+    },
+    {
+      "file": "07-packaging.md",
+      "rules": 7,
+      "wordCount": 727
+    }
+  ],
+  "ruleCount": 54,
+  "sourceCount": 12,
+  "schemaCases": 8,
+  "checks": [
+    {
+      "check": "utf8-whitespace:01-script-retention.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:02-storyboard-shot-design.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:03-editing-pacing.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:04-motion-graphics.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:05-sound-sfx-music.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:06-narration-delivery.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:07-packaging.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:ChannelCraftStyleV1.schema.json",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:implementation-orders.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:integration-design.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:README.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:schema-validation.json",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:sources.json",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:style-contract.md",
+      "passed": true
+    },
+    {
+      "check": "utf8-whitespace:W462.report.md",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SCR-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SCR-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SHOT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SHOT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:EDIT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:EDIT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-08",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-08",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-09",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-09",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-10",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-10",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-11",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-11",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:MOT-12",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:MOT-12",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:SND-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:SND-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:VO-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:VO-07",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-01",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-01",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-02",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-02",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-03",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-03",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-04",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-04",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-05",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-05",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-06",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-06",
+      "passed": true
+    },
+    {
+      "check": "rule-fields:PKG-07",
+      "passed": true
+    },
+    {
+      "check": "rule-sources:PKG-07",
+      "passed": true
+    },
+    {
+      "check": "rule-census",
+      "passed": true
+    },
+    {
+      "check": "source-verification",
+      "passed": true
+    },
+    {
+      "check": "override-allowlist",
+      "passed": true
+    },
+    {
+      "check": "repository-schema-validator",
+      "passed": true
+    },
+    {
+      "check": "three-frozen-orders",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/schemas/ChannelProfileV2.schema.json",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/schemas/PipelinePolicyV1.schema.json",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/schemas/PIndependentReviewV1.schema.json",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_pipeline_policy.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_stage_runtime.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p00_context.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p00_bind_qualify.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/config/engine_tree_policy.json",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/script_loop.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/llm_review_audio.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_retained_adapters.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p07_allocate.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p07_base_allocation.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p07_overlay_resolution.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_editorial_adapters.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p08_gap_resolution.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/p09_audio_plan.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/gemini_p_audio_audition.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_stage_gates.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_media_observation_packets.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_actual_media_review.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_delivery_adapters.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p12_delivery_writer.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p12_delivery_supplier.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/p_stage_gates.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/lib/retention_feedback.mjs",
+      "passed": true
+    },
+    {
+      "check": "existing-order-path:build/tools/retention_learn.mjs",
+      "passed": true
+    },
+    {
+      "check": "active-seams:build/tools/p07_allocate.mjs",
+      "passed": true
+    },
+    {
+      "check": "active-seams:build/tools/lib/p_delivery_adapters.mjs",
+      "passed": true
+    },
+    {
+      "check": "active-seams:build/tools/lib/p12_delivery_writer.mjs",
+      "passed": true
+    },
+    {
+      "check": "active-seams:build/tools/lib/p_retained_adapters.mjs",
+      "passed": true
+    },
+    {
+      "check": "unchanged-head",
+      "passed": true
+    },
+    {
+      "check": "write-scope",
+      "passed": true
+    },
+    {
+      "check": "tracked-diff-check",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "artifacts": [
+    {
+      "path": "plan/orders/W462/rubrics/01-script-retention.md",
+      "bytes": 5137,
+      "sha256": "a2f7df427f21f8185c97f2adb42ebd5cc174dd091f5ede633f3962280b37f33b"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/02-storyboard-shot-design.md",
+      "bytes": 4774,
+      "sha256": "365577de495c9d3c8ec331462664785f3b4899b4ae682d9c38f57b25c90e86e1"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/03-editing-pacing.md",
+      "bytes": 4791,
+      "sha256": "5b6d19f81fd7bf2daf4c276a24459ea19b4679974ee090f43a7a71ea3d294790"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/04-motion-graphics.md",
+      "bytes": 6353,
+      "sha256": "1a7a076bf19dc5295efbca7ed588296f20ddf551917fed1fd8856bbf719521b0"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/05-sound-sfx-music.md",
+      "bytes": 4671,
+      "sha256": "16bdbb76f99f7b3b9386529973a647df40f7921ff45ea9c289742389f971c937"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/06-narration-delivery.md",
+      "bytes": 5032,
+      "sha256": "327d5d3602fdf589368524635e13061b2fa080e978378e47482580926d914ef8"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/07-packaging.md",
+      "bytes": 5187,
+      "sha256": "587b338e583b66bb480866c754eb546fe547ef6a7e1b25e2a70ff0f11d0d9980"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/ChannelCraftStyleV1.schema.json",
+      "bytes": 3530,
+      "sha256": "610ac7c15df6039a2325ab72288d4a326f436fe253f127468aa55b532f3a03ac"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/implementation-orders.md",
+      "bytes": 12469,
+      "sha256": "1df64600b3067365b74f099a1f37a5be2f714308f7b878a6ad695ff71defb070"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/integration-design.md",
+      "bytes": 18547,
+      "sha256": "134c9b1fceee3dae07e4e3ec516f90b60903598ece13f39b50e6e9ac1a018905"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/README.md",
+      "bytes": 3576,
+      "sha256": "d53ec7520cfb0a77215c973348c4d6bd4fd02f3c9b3590561940a9f6d73888da"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/schema-validation.json",
+      "bytes": 772,
+      "sha256": "91cf0d3a89547bd0226a6644f9c8b044531a79b8a18cf5f0a89dad76190c5ad0"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/sources.json",
+      "bytes": 16567,
+      "sha256": "65d95a4b0ca76ee807b3d166b4bf42ef07a938eaecbd656519fdb71853c054ee"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/style-contract.md",
+      "bytes": 5616,
+      "sha256": "0c73e62195bb8b5105911277604a036db05c90302c1e8841d9a114a12998ef0e"
+    },
+    {
+      "path": "plan/orders/W462/rubrics/W462.report.md",
+      "bytes": 3366,
+      "sha256": "5b3df03bc8f2f47fbc053a300b14b4747603eeaa7f0d55831b54c0aa5bdcf8e1"
+    }
+  ],
+  "manifestNote": "Hashes cover every deliverable except this manifest itself. No production prompt/token/runtime validation is claimed."
+}
