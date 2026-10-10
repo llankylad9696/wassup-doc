@@ -4,8 +4,8 @@ const MODELS = Object.freeze(["gpt-6-luna", "gpt-6-astra", "gpt-6-sol"]);
 const SOURCE = "https://developers.openai.com/api/docs/models/";
 const CATALOGUE_BODY = Object.freeze({
   schemaVersion: 1,
-  observedAt: "2026-10-05T00:00:00.000Z",
-  validUntil: "2026-10-12T00:00:00.000Z",
+  observedAt: "2026-10-10T02:00:38.320Z",
+  validUntil: "2026-10-17T02:00:38.320Z",
   sourceKind: "official-model-docs",
   rows: Object.freeze(MODELS.map(model => Object.freeze({
     model, providerMaxOutputTokens: 128000, contextWindow: 1050000,
