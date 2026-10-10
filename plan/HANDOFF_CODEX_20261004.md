@@ -2391,3 +2391,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - RUNNING: ship 36 + EP001 watch (task bkq9774at; plan/orders/W449/ship_run36.out). If memo/release-train time out again: rerun ship (cache reuses passes), and take the wall-clock chip task_dc6a27b9.
 - Merged: W460C dashboard + real retry-store fix (1b5a100); launch config "operator-ui" on port 4319. UI v2 full suite in POST_VIDEO1_BACKLOG (after EP001).
 - RUNNING: W462 craft rubric research lane.
+
+## UPDATE 215 (2026-10-10 12:00, Opus)
+- Ship 36 preship FAILED in the undefined-identifier scan (dashboard browser globals); fixed 0c49bc2. Ship script now pre-runs that scan.
+- RUNNING: ship 37 + EP001 watch (task bf8cti4g7; plan/orders/W449/ship_run37.out). W462 lane still running.
