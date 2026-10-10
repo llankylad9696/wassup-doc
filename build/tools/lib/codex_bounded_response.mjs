@@ -4,6 +4,10 @@ import { validateStructuredSchema, validateStructuredValue } from "./llm_limits.
 
 export const CODEX_CLI_OVERHEAD_TOKENS = 24576;
 const HASH = /^sha256:[0-9a-f]{64}$/;
+// P00RunContextV1.contextHash is a bare SHA256; other callers use qualified hashes.
+// Preserve the caller's exact representation in evidence: the production transport
+// compares it with the still-current P00 context immediately before dispatch.
+const P00_CONTEXT_HASH = /^[0-9a-f]{64}$/;
 const error = (code, message = "bounded Codex completion is invalid") => {
   throw Object.assign(new Error(message), { code, errorClass: code, preDispatch: code === "output-budget-rejected" });
 };
@@ -57,7 +61,9 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
     configurationManifestHash: request.configurationManifestHash === undefined ? null : request.configurationManifestHash,
     inputManifestHash: request.inputManifestHash === undefined ? null : request.inputManifestHash,
   };
-  if (typeof normalizedRequest.systemText !== "string" || typeof normalizedRequest.userText !== "string" || (normalizedRequest.configurationManifestHash !== null && !HASH.test(normalizedRequest.configurationManifestHash)) || (normalizedRequest.inputManifestHash !== null && !HASH.test(normalizedRequest.inputManifestHash))) fail();
+  const configurationHash = normalizedRequest.configurationManifestHash;
+  if (configurationHash !== null && (typeof configurationHash !== "string" || (!P00_CONTEXT_HASH.test(configurationHash) && !HASH.test(configurationHash)))) error("output-budget-rejected", "bounded configuration manifest hash is invalid");
+  if (typeof normalizedRequest.systemText !== "string" || typeof normalizedRequest.userText !== "string" || (normalizedRequest.inputManifestHash !== null && !HASH.test(normalizedRequest.inputManifestHash))) fail();
   const responseSchema = validateContract(normalizedRequest.responseContract);
   if (!responseSchema || responseSchema.type !== "object" || responseSchema.additionalProperties !== false || !Array.isArray(responseSchema.required) || !responseSchema.properties || Object.keys(responseSchema).some(key => !["type", "properties", "required", "additionalProperties"].includes(key)) || responseSchema.required.some(key => !Object.prototype.hasOwnProperty.call(responseSchema.properties, key))) fail();
   const wireSchema = { type: "object", additionalProperties: false, required: ["payload"], properties: { payload: { type: "string", maxLength: maxResponseBytes } } };
