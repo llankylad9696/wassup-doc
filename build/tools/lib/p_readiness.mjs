@@ -59,7 +59,8 @@ export function inspectP09AudioQualification({root,episode,jobId,now=Date.now(),
 export function inspectP12PackagingSources({root,profile=null}={}){
   const id="research.packaging:p12",stages=["P12"];
   try{
-    if(!profile){const channel=loadJson(root,"build/channel_project.json").value;profile=resolveApprovedProfile({root,profileId:channel.profileId||channel.channelProfileId}).profile;}
+    // P12 reads build/intelligence/channel_profile.json (readFrozenChannelProfile), which carries niche_id; ChannelProfileV2 does not.
+    if(!profile)profile=loadJson(root,"build/intelligence/channel_profile.json").value;
     const relative=packagingPatternsRelativePath(profile);
     const bound=rel=>{if(!safeRel(rel))throw new Error("unsafe packaging source path");let cursor=path.resolve(root);for(const part of rel.split("/")){cursor=path.join(cursor,part);if(fs.lstatSync(cursor).isSymbolicLink())throw new Error("packaging source traverses a link");}if(!fs.statSync(cursor).isFile())throw new Error("packaging source is not a file");return fs.readFileSync(cursor);};
     const bytes=bound(relative),doc=JSON.parse(bytes.toString("utf8"));validatePackagingPatterns(doc,{nicheId:profile.niche_id});
