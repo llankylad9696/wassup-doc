@@ -2329,3 +2329,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      adopt -> EP001 starts (W457B lets P00-P11 run regardless). W458B (astra, worktree .worktrees/W458): provider
      cost evidence from fetched docs for dpla/freesound/klipy/noaa-photo/pexels/usgs; merge code (NOT receipts) and
      refresh receipts from main, ship in a later release.
+205. UPDATE (2026-10-10 02:45, Claude director): ship runs 28/29 failed preship. Fixed: reuse ledger rejected test
+     paths containing "secret" (f3ce5ed); W456C memo regression (fail-closed restored) + W456E fixture drift
+     (e13c86d); CLASS DEFECT: affected-test selection never reached ~300 build/tools tests by import (bare catalog
+     names; 4a3dc4f) - this is why lane gates missed regressions. Preship reuse now 66 tests (cache env fix works).
+     RUNNING: ship run 30 (plan/orders/W449/ship_run30.out). W458B lane (astra, .worktrees/W458).
