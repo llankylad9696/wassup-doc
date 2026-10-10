@@ -30,6 +30,9 @@ import {readEngineGateMode} from "./engine_gate.mjs";
 import {openStageRetryStore,computePStageInputIdentity,stageRouteHealthHash} from "./stage_retry_store.mjs";
 import {adoptedEngineRelease} from "./automatic_repair.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {validateGeminiPAudioAuthority,validateGeminiPAudioQualification} from "./gemini_p_audio_qualification.mjs";
+import {packagingPatternsRelativePath,validatePackagingPatterns} from "./youtube_packaging.mjs";
+import {readPArtifact} from "./p_stage_runtime.mjs";
 
 const IDS=Array.from({length:14},(_,i)=>`P${String(i).padStart(2,"0")}`), sha=b=>`sha256:${crypto.createHash("sha256").update(b).digest("hex")}`;
 const canonEpisode=e=>typeof e==="string"&&/^EP\d{3,}$/i.test(e)?e.toUpperCase():null;
@@ -41,6 +44,31 @@ function safeEvidence(root,rel,bytes){return {path:rel,sha256:sha(bytes)};}
 function loadJson(root,rel){const b=fs.readFileSync(file(root,rel));return {value:JSON.parse(b.toString("utf8")),bytes:b};}
 function stageRow(id,stages,remaining,fn){if(!stages.some(x=>remaining.has(x)))return row(id,stages,"NOT_APPLICABLE","CONSUMER_ALREADY_VALID","Consumer stage is already validated by the current frontier.",{required:false,applicability:"not-applicable"});return fn();}
 function frontierValid(value){return !!value&&value.pipeline===true&&value.recovery&&Array.isArray(value.recovery.states)&&value.recovery.states.length===14&&value.recovery.states.every((x,i)=>x?.id===IDS[i])&&((value.boundary?.id||null)===(value.recovery.firstRequired?.id||null))&&(!value.boundary||IDS.includes(value.boundary.id));}
+
+export function inspectP09AudioQualification({root,episode,jobId,now=Date.now(),audibleCandidates=null}={}){
+  const id="route.audio:p09-qualification",stages=["P09"];
+  // Empty P06 inventory is insufficient: P09 can still generate a fresh bed or
+  // source SFX. Unknown applicability stays an ahead warning, never a silence decision.
+  if(audibleCandidates===null)try{const pointer=loadJson(root,`build/runtime/pipeline/${episode}/current.json`).value,context={root,episode,jobId,runId:pointer.runId,paths:{receipts:file(root,`build/runtime/pipeline/${episode}/receipts`)}};if(pointer.episodeId!==episode||pointer.jobId!==jobId)throw new Error("stale pointer");const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;if(!Array.isArray(candidates))throw new Error("invalid candidates");if(candidates.some(c=>["audio","music","sfx"].includes(c.mediaType)))audibleCandidates=true;}catch{}
+  if(audibleCandidates===false)return row(id,stages,"NOT_APPLICABLE","NO_AUDIBLE_CANDIDATES","Current scope contains no audible candidates.",{required:false,applicability:"not-applicable"});
+  const authority=validateGeminiPAudioAuthority({root,now}),qualification=validateGeminiPAudioQualification({root,authority,now});
+  if(qualification.ok)return row(id,stages,"PASS","AUDIO_QUALIFICATION_CURRENT","Genuine P09 audio qualification and source bindings are current.",{evidence:[{path:"build/qualification/gemini_p_audio_v1.json",sha256:sha(fs.readFileSync(file(root,"build/qualification/gemini_p_audio_v1.json")))}]});
+  return row(id,stages,audibleCandidates===true?"FAIL":"UNKNOWN",audibleCandidates===true?(authority.ok?qualification.code:authority.code):"AUDIO_APPLICABILITY_UNDETERMINED",`${audibleCandidates===true?"Audible candidates require":"If audible candidates are sourced, P09 requires"} genuine audio qualification: ${authority.ok?qualification.reason:authority.reason}`,{applicability:audibleCandidates===true?"applicable":"undetermined"});
+}
+
+export function inspectP12PackagingSources({root,profile=null}={}){
+  const id="research.packaging:p12",stages=["P12"];
+  try{
+    if(!profile){const channel=loadJson(root,"build/channel_project.json").value;profile=resolveApprovedProfile({root,profileId:channel.profileId||channel.channelProfileId}).profile;}
+    const relative=packagingPatternsRelativePath(profile);
+    const bound=rel=>{if(!safeRel(rel))throw new Error("unsafe packaging source path");let cursor=path.resolve(root);for(const part of rel.split("/")){cursor=path.join(cursor,part);if(fs.lstatSync(cursor).isSymbolicLink())throw new Error("packaging source traverses a link");}if(!fs.statSync(cursor).isFile())throw new Error("packaging source is not a file");return fs.readFileSync(cursor);};
+    const bytes=bound(relative),doc=JSON.parse(bytes.toString("utf8"));validatePackagingPatterns(doc,{nicheId:profile.niche_id});
+    const evidence=[{path:relative,sha256:sha(bytes)}];
+    for(const source of doc.researchEvidence.sourceFiles){const bytes=bound(source.path);if(sha(bytes)!==`sha256:${source.sha256}`)return row(id,stages,"FAIL","PACKAGING_SOURCE_STALE",`Measured packaging source changed: ${source.path}`);evidence.push({path:source.path,sha256:sha(bytes)});}
+    if(new Set(doc.patterns.flatMap(p=>p.sourceVideos.map(v=>v.videoId))).size<3)throw new Error("three distinct measured source videos are required");
+    return row(id,stages,"PASS","PACKAGING_SOURCES_CURRENT","Measured packaging patterns and source bytes validate.",{evidence});
+  }catch(error){return row(id,stages,"UNKNOWN","PACKAGING_INSPECTION_UNAVAILABLE",redactSecretText(error.message));}
+}
 
 export function splitPReadinessBlockingRows(rows,currentBoundaryId){
   const aheadBlockingIds=(rows||[]).filter(r=>r.required&&["FAIL","UNKNOWN"].includes(r.status)&&currentBoundaryId&&Array.isArray(r.stages)&&r.stages.length&&!r.stages.includes(currentBoundaryId)).map(r=>r.id);
@@ -89,7 +117,7 @@ export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null
   }
   // Emit explicit rows for every remaining-family consumer even after a closed P13 frontier.
   // stageRow runs before each inspector, so NOT_APPLICABLE families perform no config or service reads.
-  for(const [id,stages] of [["treatment:essential",["P03","P10","P11"]],["provider.discovery-set",["P04","P06","P08"]],["route.text:configured",["P01","P05","P07","P09"]],["tools.render-binaries",["P11","P12"]],["tools.dependencies",["P02","P05","P11","P12"]],["disk.reserve:production",["P04","P11","P12"]],["ownership.lease",identityStages],["eligibility.defer",identityStages],["eligibility.retry",identityStages]]){
+  for(const [id,stages] of [["route.audio:p09-qualification",["P09"]],["research.packaging:p12",["P12"]],["treatment:essential",["P03","P10","P11"]],["provider.discovery-set",["P04","P06","P08"]],["route.text:configured",["P01","P05","P07","P09"]],["tools.render-binaries",["P11","P12"]],["tools.dependencies",["P02","P05","P11","P12"]],["disk.reserve:production",["P04","P11","P12"]],["ownership.lease",identityStages],["eligibility.defer",identityStages],["eligibility.retry",identityStages]]){
     if(rows.some(x=>x.id===id))continue;
     const result=stageRow(id,stages,remaining,()=>{try{if(checks?.[id])return checks[id](Object.freeze({root:absolute,episode:ep,jobDir:jobPath,job,jobId,head,remainingStages:Object.freeze([...remaining]),owner,candidateManifest,now,boundary:activeBoundary,frontier}));return defaultFamilyCheck(id,{root:absolute,episode:ep,jobDir:jobPath,job,jobId,head,remainingStages:[...remaining],owner,candidateManifest,now,boundary:activeBoundary,frontier});}catch(e){return row(id,stages,"UNKNOWN","CHECK_EXCEPTION",e.message);}});
     rows.push(...(Array.isArray(result)?result:[result]));
@@ -111,11 +139,15 @@ export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null
 
 function redactData(value){if(typeof value==="string")return redactSecretText(value);if(Array.isArray(value))return value.map(redactData);if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,redactData(v)]));return value;}
 
-function defaultFamilyCheck(id,ctx){if(id==="treatment:essential"){
+function defaultFamilyCheck(id,ctx){
+ if(id==="route.audio:p09-qualification")return inspectP09AudioQualification(ctx);
+ if(id==="research.packaging:p12")return inspectP12PackagingSources(ctx);
+ if(id==="treatment:essential"){
   let profile=null,registry=null,snapshot=null,snapshotValid=false;const essential=new Set();
   try{const channel=loadJson(ctx.root,"build/channel_project.json").value;profile=resolveApprovedProfile({root:ctx.root,profileId:channel.profileId||channel.channelProfileId}).profile;}catch{}
   try{registry=loadTreatmentRegistry(ctx.root);const qualifications=loadTreatmentQualifications({root:ctx.root,registry}),input={registry,qualifications,engineCommit:ctx.head,profileId:profile?.id,qualificationInputsHash:qualificationInputsHash(ctx.root)};snapshot=buildCapabilitySnapshot(input);validateCapabilitySnapshot(snapshot,input);snapshotValid=true;}catch{}
   if(profile&&snapshotValid){try{const fitCatalog=buildTreatmentFitCatalog({root:ctx.root,capabilitySnapshot:snapshot});for(const rule of profile.essentialRules||[])if(rule.qualificationRequired){const ids=ruleCandidateTreatmentIds({rule,profile,catalog:fitCatalog});if(ids.length)for(const tid of ids)essential.add(tid);else essential.add(`unfit-rule:${rule.ruleId}`);}}catch{snapshotValid=false;}}
+  if(!profile||!snapshotValid)return [row("treatment:essential",["P03","P10","P11"],"UNKNOWN","TREATMENT_VALIDATION_UNAVAILABLE","Essential treatment fit cannot be validated without the approved profile and current capability snapshot.")];
   const treatmentIds=new Set([...(registry?.treatments||[]).map(t=>t.id),...essential]);
   if(!treatmentIds.size)return [row("treatment:essential",["P03","P10","P11"],"UNKNOWN","TREATMENT_VALIDATION_UNAVAILABLE","Essential treatment requirements could not be read.")];
   return [...treatmentIds].sort().map(tid=>{const required=essential.has(tid),qualified=snapshotValid&&snapshot?.treatments.some(t=>t.id===tid&&t.status==="qualified");const status=qualified?"PASS":snapshotValid?(required?"FAIL":"UNKNOWN"):"UNKNOWN";return row(`treatment:${tid}`, ["P03","P10","P11"],status,qualified?"TREATMENT_QUALIFIED":required?(snapshotValid?"TREATMENT_UNQUALIFIED":"TREATMENT_VALIDATION_UNAVAILABLE"):"OPTIONAL_TREATMENT_UNQUALIFIED",qualified?"Treatment qualification is current.":required?(snapshotValid?"Essential treatment lacks a current qualification.":"Essential treatment qualification could not be validated."):"Optional treatment is not currently qualified.",{required});});}

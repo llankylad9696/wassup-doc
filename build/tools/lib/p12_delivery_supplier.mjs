@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
+import {chapterDurationMatches} from "./p_chapter_audit.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata} from "./youtube_packaging.mjs";
 import {writeCreditsDocuments} from "./clip_credits.mjs";
@@ -16,15 +17,16 @@ import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
 const read = (context, stageId, role, schema) => (context.services?.p12?.readPArtifact || readPArtifact)({context, stageId, role, schema});
-function outputManifestHash(context, stageId, role) {
+export function outputManifestHash(context, stageId, role) {
   if (typeof context.services?.p12?.outputManifestBinding === "function") return context.services.p12.outputManifestBinding({stageId, role});
   const receiptPath = path.resolve(context.paths?.receipts || path.join(context.root, "build/runtime/pipeline", context.episode, "receipts"), `${stageId}.json`);
   if (!receiptPath.startsWith(`${path.resolve(context.root)}${path.sep}`) || !fs.existsSync(receiptPath)) fail("MISSING_FIELD", `P12 source receipt is missing: ${stageId}`);
   const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf8")), row = receipt.outputs?.filter(item => item.role === role);
-  if (row?.length !== 1 || !/^[a-f0-9]{64}$/i.test(row[0].manifestHash || "")) fail("MISSING_FIELD", `P12 output manifest join is missing or ambiguous: ${stageId}/${role}`);
+  if (row?.length !== 1 || !/^sha256:[a-f0-9]{64}$/.test(row[0].manifestHash || "")) fail("MISSING_FIELD", `P12 output manifest join is missing or ambiguous: ${stageId}/${role}`);
+  const manifestHash = row[0].manifestHash.slice(7);
   const file = safeProjectFile(context.root, row[0].manifestPath, "P12 artifact manifest");
-  if (!fs.existsSync(file) || sha256File(file) !== row[0].manifestHash) fail("STALE_CHECKPOINT", `P12 artifact manifest changed: ${stageId}/${role}`);
-  return {path: row[0].manifestPath, sha256: row[0].manifestHash};
+  if (!fs.existsSync(file) || sha256File(file) !== manifestHash) fail("STALE_CHECKPOINT", `P12 artifact manifest changed: ${stageId}/${role}`);
+  return {path: row[0].manifestPath, sha256: manifestHash};
 }
 
 function hashBoundFile(root, relative) {
@@ -110,10 +112,10 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   }
   const renderedChapters = chapterManifest.chapters.map(row => {
     const child = byId.get(row.id);
-    if (!child || row.inputFingerprint !== chapterIndex.chapters.find(item => item.chapterId === row.id)?.sha256 || row.durationMs !== row.expectedDurationMs) fail("MISSING_FIELD", `P12 chapter ${row.id} lacks a unique current measured input join`);
+    if (!child || row.inputFingerprint !== chapterIndex.chapters.find(item => item.chapterId === row.id)?.sha256) fail("MISSING_FIELD", `P12 chapter ${row.id} lacks a unique current measured input join`);
     const file = safeProjectFile(root, row.path, "rendered chapter");
     if (!fs.existsSync(file) || sha256File(file) !== row.sha256) fail("STALE_CHECKPOINT", `P12 chapter bytes changed: ${row.id}`);
-    if (Math.abs(row.durationMs - row.expectedDurationMs) > Math.max(1000 / Number(row.fps), 40)) fail("QA_BLOCK", `P12 chapter ${row.id} measured duration differs from its P10 expected duration`);
+    if (!chapterDurationMatches(row.durationMs, row.expectedDurationMs, {fps: row.fps})) fail("QA_BLOCK", `P12 chapter ${row.id} measured duration differs from its P10 expected duration`);
     return {id: row.id, title: child.chapterTitle || child.chapterId, durationSec: row.durationMs / 1000, path: row.path, sha256: row.sha256};
   });
   const chapterDuration = renderedChapters.reduce((sum, row) => sum + row.durationSec, 0);

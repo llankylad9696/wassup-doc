@@ -4,12 +4,27 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
+import {canonicalJson} from "./provider_contracts.mjs";
 import {sha256File} from "./render_fingerprint.mjs";
 
 const checkNames=["structure","sequence","text","layout","content","media"];
 const HASH=/^[a-f0-9]{64}$/i;
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
 function fail(code,message){throw Object.assign(new Error(message),{code});}
+
+// P11 audit identity excludes only reverse audit bindings. Artifact receipts still
+// bind the full serialized manifest bytes; P12 continues to use that full hash.
+export function p11ManifestContentHash(manifest) {
+  const {auditHash, chapters, ...content} = manifest;
+  return hash(JSON.stringify(canonicalJson({...content, chapters: chapters.map(({auditHash, ...chapter}) => chapter)})));
+}
+
+// Muxing quantizes video to frames and audio to samples. Keep the existing
+// forty-millisecond floor while rejecting invalid measurements and timebases.
+export function chapterDurationMatches(measuredMs, expectedMs, {fps, sampleRateHz = 48000} = {}) {
+  return [measuredMs, expectedMs, fps, sampleRateHz].every(value => Number.isFinite(value) && value > 0) &&
+    Math.abs(measuredMs - expectedMs) <= Math.max(40, 1000 / fps, 1000 / sampleRateHz);
+}
 
 export function auditPChapterComposition({root,context,renderGraph,chapterInput,composition,hyperframesCheck={status:"PASS"}}={}){
   const findings=[],chapterDir=path.join(root,"videos",context.episode,"chapters",chapterInput.chapterId),index=path.join(chapterDir,"index.html"),timelineFile=path.join(chapterDir,"timeline.json");
@@ -40,13 +55,15 @@ export function auditPChapterOutput({root,context,renderGraph,chapterInput,compo
   if(!audioReceipt||!HASH.test(audioReceipt.outputHash||"")||sha256File(path.resolve(root,audioReceipt.path))!==audioReceipt.outputHash)fail("STALE_CHECKPOINT","chapter audio mix receipt is stale");
   if(!probe){const result=spawn(ffprobePath||resolveHyperframesBinaries().ffprobePath,["-v","error","-show_streams","-show_format","-of","json",file],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:30000});if(result?.error||result?.status!==0)fail("RENDER_FAILURE","render output probe failed");probe=JSON.parse(result.stdout||"{}");}
   const v=(probe.streams||[]).find(row=>row.codec_type==="video"),a=(probe.streams||[]).find(row=>row.codec_type==="audio"),durationMs=Math.round(Number(probe.format?.duration)*1000),profile=context.deliveryProfile?.profile;
+  const timebase={fps:Number(profile.video.frameRate),sampleRateHz:audioReceipt.sampleRateHz};
+  const mixDurationMatches=chapterDurationMatches(durationMs,audioReceipt.durationMs,timebase);
   const checks={
-    duration:Number.isFinite(durationMs)&&Number.isInteger(expectedDurationMs)&&Math.abs(durationMs-expectedDurationMs)<=Math.max(1000/Number(profile.video.frameRate),40)&&Math.abs(durationMs-audioReceipt.durationMs)<=Math.max(40,1000/Number(profile.video.frameRate)),
+    duration:Number.isInteger(expectedDurationMs)&&chapterDurationMatches(durationMs,expectedDurationMs,timebase)&&mixDurationMatches,
     fps:Number(String(v?.r_frame_rate||"").split("/")[0])/Number(String(v?.r_frame_rate||"").split("/")[1]||1)===Number(profile.video.frameRate),
     codec:v?.codec_name===profile.video.codec&&a?.codec_name===profile.audio.codec,
     canvas:Number(v?.width)===profile.video.width&&Number(v?.height)===profile.video.height,
     audioSource:a?.codec_type==="audio"&&audioReceipt.outputHash===sha256File(path.resolve(root,audioReceipt.path)),
-    mixEvidence:Number(a?.sample_rate)===audioReceipt.sampleRateHz&&Number(a?.channels)===audioReceipt.channels&&audioReceipt.durationMs===durationMs,
+    mixEvidence:Number(a?.sample_rate)===audioReceipt.sampleRateHz&&Number(a?.channels)===audioReceipt.channels&&mixDurationMatches,
     renderOracle:oracle?.schemaVersion==="RenderOracleReportV1"&&oracle.scope==="chapter"&&oracle.ok===true,
   };
   const names=["structure","sequence","text","layout","content","media"],rows=names.map(id=>({id,status:(id==="media"?checks.duration&&checks.fps&&checks.codec&&checks.canvas&&checks.audioSource&&checks.mixEvidence&&checks.renderOracle:true)?"PASS":"FAIL"}));

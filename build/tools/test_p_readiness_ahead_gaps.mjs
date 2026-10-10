@@ -26,4 +26,13 @@ const row=(id,stages,status="FAIL",extra={})=>({id,stages,status,required:true,a
   assert.deepEqual(result,{blockingIds:["future"],aheadBlockingIds:[]});
 }
 
+{
+  const audio=row("route.audio:p09-qualification",["P09"],"UNKNOWN",{applicability:"undetermined"});
+  assert.equal(audio.required,true);
+  assert.equal(audio.status,"UNKNOWN");
+  assert.equal(audio.applicability,"undetermined");
+  assert.deepEqual(splitPReadinessBlockingRows([audio],"P02"),{blockingIds:[],aheadBlockingIds:[audio.id]});
+  assert.deepEqual(splitPReadinessBlockingRows([audio],"P09"),{blockingIds:[audio.id],aheadBlockingIds:[]});
+}
+
 console.log("PASS P readiness ahead gaps");

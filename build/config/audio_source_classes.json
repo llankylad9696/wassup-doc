@@ -13,10 +13,10 @@
       "acquisition": "generated",
       "licenses": null,
       "cost": {"costClass": "prepaid-credits", "incrementalCostUsd": 0, "budget": {"unit": "ai33-credits", "maxPerEpisode": 60000}},
-      "useStatus": "BLOCKED",
-      "blockedReason": "every AI33 generation consumes prepaid credits; zero incremental cost needs a recorded user authority (DECISIONS.md Audio row; W441 director step)",
-      "useAuthority": null,
-      "evidence": "DECISIONS.md Audio row 2026-09-23; plan/orders/W441/AI33_DOCS_FACTS_20261008.md (credits endpoint, example credit_cost 3600)"
+      "useStatus": "APPROVED_USE",
+      "blockedReason": null,
+      "useAuthority": {"statement": "| W451 follow-ups (user statement) | User 2026-10-09, verbatim: \"use the proposed static treatments and anything else recommended or needed for other channels or episodes, do what is needed on point 2. re-enable AI33 and spend as is needed. Do what is recommeneded and necessary for episdoe to episode project to project channel to channel work\". Director reading: (a) titlecard-calm and freeze-frame-dressing declared staticHold; channels may declare more in their treatment registry; (b) point 2 = operator-supplied narration may be auto re-read per mismatched paragraph only in the channel's user-locked AI33 voice (narration_profile.json voiceId), re-verified by the AssemblyAI diff; no locked voice -> block as before; (c) AI33 re-enabled, spend as needed within per-run attempt bounds; (d) director recommendations from UPDATE 182 adopted: EP002+ reuse the channel's adopted qualification without a new ship, history checks scoped to the channel branch, credential fingerprint from channel env + process env (fail closed, never the secret), retire W103 per-ship republish and dead S08 clock paths, P pipeline adopts published input revisions (W451C). | no static declarations; supplied narration never re-read; ai33 enabled:false |", "statementSha256": "cec5611833ecbb2db8b12d80ef56078ca541c6d8f042d40da662624681078aea"},
+      "evidence": "DECISIONS.md Audio row 2026-09-23; plan/orders/W441/AI33_DOCS_FACTS_20261008.md (credits endpoint, example credit_cost 3600); W467 binds the exact W451 follow-ups row. Existing bounded create/poll retries (five attempts), one bed per chapter and 60000-credit episode ceiling retained; no top-up authority"
     },
     {
       "id": "owned-sfx-kit",

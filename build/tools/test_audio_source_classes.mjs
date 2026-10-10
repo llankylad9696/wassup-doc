@@ -27,7 +27,7 @@ test("committed registry validates and Freesound is SFX-only",()=>{
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").kinds,["sfx"]);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").providerIds,["freesound"]);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").licenses,["cc0"]);
-  const bed=registry.classes.find(row=>row.id==="suno-ai33-ambience");assert.equal(bed.useStatus,"BLOCKED");assert.equal(bed.useAuthority,null);assert.equal(bed.cost.costClass,"prepaid-credits");
+  const bed=registry.classes.find(row=>row.id==="suno-ai33-ambience");assert.equal(bed.useStatus,"APPROVED_USE");const row=fs.readFileSync(path.join(ROOT,"plan/ONE_SHOT_BUILD/DECISIONS.md"),"utf8").split(/\r?\n/).find(line=>line.startsWith("| W451 follow-ups (user statement) |"));assert.equal(bed.useAuthority.statement,row);assert.equal(bed.useAuthority.statementSha256,hashBytes(row));assert.equal(bed.cost.costClass,"prepaid-credits");
   assert(registry.classes.every(row=>row.cost.incrementalCostUsd===0));
   assert.deepEqual(registry.classes.filter(row=>row.kinds.includes("music")).map(row=>row.id),["suno-ai33-ambience"]);
 });
@@ -43,7 +43,7 @@ test("registry validation fails closed",()=>{
   invalid(value=>value.classes.find(row=>row.id==="owned-sfx-kit").cost.budget={unit:"ai33-credits",maxPerEpisode:1});
   invalid(value=>value.classes[1].id=value.classes[0].id);
   invalid(value=>value.extra=true);
-  invalid(value=>value.classes.find(row=>row.id==="suno-ai33-ambience").blockedReason=null);
+  invalid(value=>value.classes.find(row=>row.id==="suno-ai33-ambience").blockedReason="stale blocked reason");
   assert.equal(AUDIO_SOURCE_EXCLUSION_CODES.length,5);
 });
 
@@ -75,7 +75,7 @@ test("classification codes are typed and ordered",()=>{
   assert.equal(classify("freesound","sfx","cc-by-sa").code,"SOURCE_CLASS_LICENSE_FORBIDDEN");
   assert.equal(classify("freesound","sfx","cc-by").code,"SOURCE_CLASS_LICENSE_FORBIDDEN","W461 option B: Freesound library is CC0 only");
   assert.equal(classify("openverse","sfx","cc0").sourceClassId,"openverse-cc0-cc-by");
-  assert.equal(classify("ai33","music","cc0").code,"AUDIO_ROUTE_UNQUALIFIED");
+  assert.deepEqual(classify("ai33","music","cc0"),{ok:true,sourceClassId:"suno-ai33-ambience",code:null});
   assert.equal(classify("hyperframes","sfx","cc0").code,"AUDIO_ROUTE_UNQUALIFIED");
   assert.equal(classify("owned-library","sfx","owned").sourceClassId,"owned-sfx-kit");
   assert.equal(classify("nasa","sfx","cc0").code,"SOURCE_CLASS_UNREGISTERED");
@@ -110,8 +110,8 @@ test("P09 option discovery admits only approved usable source classes",()=>{
   const items=[candidate("freesound-music","freesound","music","cc-by"),candidate("freesound-sfx","freesound","sfx","cc0"),candidate("freesound-sa","freesound","sfx","cc-by-sa"),candidate("openverse-sfx","openverse","sfx","cc0"),candidate("ai33-bed","ai33","music","cc0")];
   const pairs=items.map(item=>({candidate:item,check:checkFor(item),verified:true}));
   const discovered=discoverAudioOptions({requirements:[requirement],candidates:items,checks:pairs.map(row=>row.check),checkedPairs:pairs,audioPolicy:policy});
-  assert.deepEqual(discovered.options.map(row=>[row.candidateId,row.sourceClassId]).sort(),[["freesound-sfx","freesound-sfx"],["openverse-sfx","openverse-cc0-cc-by"]]);
-  assert.deepEqual(Object.fromEntries(discovered.exclusions.map(row=>[row.candidateId,row.reason])),{"ai33-bed":"AUDIO_ROUTE_UNQUALIFIED","freesound-music":"SOURCE_CLASS_KIND_FORBIDDEN","freesound-sa":"SOURCE_CLASS_LICENSE_FORBIDDEN"});
+  assert.deepEqual(discovered.options.map(row=>[row.candidateId,row.sourceClassId]).sort(),[["ai33-bed","suno-ai33-ambience"],["freesound-sfx","freesound-sfx"],["openverse-sfx","openverse-cc0-cc-by"]]);
+  assert.deepEqual(Object.fromEntries(discovered.exclusions.map(row=>[row.candidateId,row.reason])),{"freesound-music":"SOURCE_CLASS_KIND_FORBIDDEN","freesound-sa":"SOURCE_CLASS_LICENSE_FORBIDDEN"});
   assert.throws(()=>discoverAudioOptions({requirements:[requirement],candidates:items,checks:[]}),TypeError);
 });
 

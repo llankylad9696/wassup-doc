@@ -105,14 +105,14 @@ export function inspectGeminiActualMediaObserver({root = process.cwd(), model = 
   const base = {status:"FAIL",code:"QUALIFICATION_REQUIRED",adapterId:GEMINI_ACTUAL_MEDIA_ADAPTER_ID,modalities:["image/jpeg","audio/wav"],transport:"generateContent",admissionClass:"gemini-measured-max-output-v1",qualificationRefs:[],serviceBindings:{factory:"createGeminiActualMediaObserver",observe:"observe",evidence:"mediaTransportEvidence"},independentIdentitySupported:true};
   if (model !== MODEL) return {...base,code:"MODEL_MISMATCH"};
   try {
+    const routing = JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8"));
+    const spec = routing.tasks?.["gemini-actual-media-observer"];
+    const expected = {provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID};
+    if (!spec || Object.keys(spec).length !== Object.keys(expected).length || Object.keys(expected).some(key => key !== "fallbackModels" && spec[key] !== expected[key]) || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length) return {...base,code:"TASK_CONFIG_MISMATCH"};
     const auth = validateGeminiActualMediaSpendAuthority({root,path:spendAuthorityPath,model,now});
     if (!auth.ok) return {...base,code:auth.code || "SPEND_AUTHORITY_REQUIRED"};
     const qualification = validateGeminiActualMediaQualification({root,path:qualificationPath,model,now});
     if (!qualification.ok) return {...base,code:qualification.code || "QUALIFICATION_REQUIRED"};
-    const routing = JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json"),"utf8"));
-    const spec = routing.tasks?.["gemini-actual-media-observer"];
-    const expected = {provider:"gemini",model:MODEL,requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:GEMINI_ACTUAL_MEDIA_ADAPTER_ID};
-    if (!spec || Object.keys(spec).length !== Object.keys(expected).length || Object.keys(expected).some(key => spec[key] !== expected[key]) || !Array.isArray(spec.fallbackModels) || spec.fallbackModels.length) return {...base,code:"TASK_CONFIG_MISMATCH"};
     return {...base,status:"PASS",code:"QUALIFIED",qualificationRefs:[qualification.fingerprint]};
   } catch { return {...base,status:"UNKNOWN",code:"EVIDENCE_UNREADABLE"}; }
 }
