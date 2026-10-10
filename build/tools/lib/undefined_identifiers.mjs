@@ -16,11 +16,13 @@ const HOST_INJECTED_NAMES = new Set([
   "url", "util", "v8", "vm", "wasi", "worker_threads", "zlib", "window", "document",
   "getComputedStyle", "DOMMatrixReadOnly",
 ]);
-// These two tools pass callbacks to browser evaluation contexts. Keep their Web Platform globals
+// These tools pass callbacks to browser evaluation contexts. Keep their Web Platform globals
 // scoped to those files so a stray DOM reference in Node code remains a finding.
 const BROWSER_EVALUATION_GLOBALS = new Map([
   ["build/tools/lib/model3d_turntable.mjs", new Set(["window"])],
   ["build/tools/render_treatment_fixture.mjs", new Set(["window", "document", "getComputedStyle", "DOMMatrixReadOnly"])],
+  // The operator dashboard script runs only in the browser page served by build/tools/operator_ui/server.mjs.
+  ["build/tools/operator_ui/public/app.js", new Set(["window", "document", "Node", "CSS"])],
 ]);
 const GLOBAL_IDENTIFIERS = new Set([
   ...Object.getOwnPropertyNames(globalThis).filter(name => !HOST_INJECTED_NAMES.has(name)),
