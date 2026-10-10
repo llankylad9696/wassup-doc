@@ -1042,11 +1042,10 @@ async function logoDev(query,{limit,mediaType,env,nativeQuery,qualificationProbe
   const secret=credential(env,"LOGODEV_SECRET_KEY"),publicKey=credential(env,"LOGODEV_PUBLIC_KEY");
   if(!secret||!publicKey)throw new Error("LOGODEV_SECRET_KEY and LOGODEV_PUBLIC_KEY are required");
   const data=await requestJsonImpl(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
-  const records=Array.isArray(data)?data:Array.isArray(data?.results)?data.results:Array.isArray(data?.data)?data.data:null;
-  if(!records)throw Object.assign(new Error("Logo.dev Brand Search response lacks the documented result array"),{code:"PROVIDER_SHAPE_ERROR"});
-  const eligible=qualificationProbe?records.filter(item=>String(item.name||"").trim().toLowerCase()==String(query).trim().toLowerCase()||String(item.domain||"").trim().toLowerCase()==`${String(query).trim().toLowerCase()}.com`).slice(0,1):records.slice(0,Math.min(limit,30));
+  if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
+  const eligible=qualificationProbe?data.filter(item=>String(item.name||"").trim().toLowerCase()==String(query).trim().toLowerCase()||String(item.domain||"").trim().toLowerCase()==`${String(query).trim().toLowerCase()}.com`).slice(0,1):data.slice(0,Math.min(limit,30));
    const candidates=await Promise.all(eligible.flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];const imageUrl=asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"});return[(async()=>{let technicalEvidence={};if(qualificationProbe){/* img.logo.dev answers HEAD with 404; verify the image with a bounded GET. */const response=await httpRequest(imageUrl,{method:"GET",headers:{accept:"image/*"}});const mimeType=response.headers.get("content-type")||"";if(!/^image\//i.test(mimeType)){await response.body?.cancel();throw Object.assign(new Error("Logo.dev image service did not return an image"),{code:"PROVIDER_SHAPE_ERROR"});}technicalEvidence={mimeType,bytes:(await response.arrayBuffer()).byteLength||null};}return candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:imageUrl,downloadUrl:imageUrl,recordUrl:`https://${domain}`,creator:item.name||domain,...technicalEvidence,rawRights:"Logo.dev brand-search and image-service terms; exact identity and editorial use require review",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`});})()];}));
-  return providerResult(candidates,{totalAvailable:records.length,responseShape:"Brand Search result array (top-level array, results[], or data[])"});
+  return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
 }
 
 async function brandfetch(query,{mediaType,env,item,nativeQuery,qualificationProbe=false,requestJson:request=requestJson}){
@@ -1073,17 +1072,19 @@ async function brandfetch(query,{mediaType,env,item,nativeQuery,qualificationPro
 async function klipy(query,{limit,mediaType,env,nativeQuery,requestJson:request=requestJson}){
   if(!["image","gif","sticker"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports GIF/sticker images only"});
   const key=credential(env,"KLIPY_API_KEY");if(!key)throw new Error("KLIPY_API_KEY missing");
+  const media = mediaType === "sticker" ? "stickers" : "gifs";
   const params = nativeQuery?.params || {};
-  const data=await request(asUrl("https://api.klipy.com/v2/search",{
+  const data=await request(asUrl(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/${media}/search`,{
     q:params.q||query,
-    client_key:key,
-    limit:Math.min(limit,50),
-    contentfilter:"high",
+    page:params.page||1,
+    per_page:Math.min(limit,50),
+    content_filter:"high",
+    format_filter:"gif,webp",
   }));
-  const results=Array.isArray(data.results)?data.results:Array.isArray(data.data)?data.data:[];
-  if(!results.length && !Array.isArray(data.results) && !Array.isArray(data.data)) throw Object.assign(new Error("KLIPY response is missing results[]"),{code:"PROVIDER_SHAPE_ERROR"});
-  const candidates=results.flatMap(item=>{const media=item.media_formats||item.file||{};const format=media.gif?.url?media.gif:media.webp?.url?media.webp:item.url?item:null;const url=format?.url||format?.src;if(!url)return[];return[candidate("klipy",query,{providerId:item.id||item.slug,title:item.title||`KLIPY ${item.id||item.slug}`,description:item.title,mediaType:"image",previewUrl:url,downloadUrl:url,recordUrl:item.url||`https://klipy.com`,creator:item.user?.display_name||item.user?.username||"KLIPY contributor",width:format.width,height:format.height,rawRights:"KLIPY content API terms and required attribution",license:"klipy-content-license",rightsStatus:"review-required",attribution:"Powered by KLIPY"})]});
-  return providerResult(candidates,{totalAvailable:Number(data.total||data.count)||candidates.length,next:data.next||data.next_page||null,responseShape:"results[] + next; KLIPY v2 search response"});
+  const results=data.data?.data;
+  if(data.result!==true||!Array.isArray(results))throw new Error("KLIPY response is missing result=true and data.data[]");
+  const candidates=results.flatMap(item=>{const format=item.file?.hd?.gif||item.file?.md?.gif||item.file?.sm?.gif||item.file?.hd?.webp||item.file?.md?.webp||item.file?.sm?.webp,url=format?.url;if(!url)return[];return[candidate("klipy",query,{providerId:item.id||item.slug,title:item.title||`KLIPY ${item.id||item.slug}`,description:item.title,mediaType:"image",previewUrl:item.file?.sm?.gif?.url||item.file?.sm?.webp?.url||url,downloadUrl:url,recordUrl:item.url||`https://klipy.com`,creator:item.user?.display_name||item.user?.username||"KLIPY contributor",width:format.width,height:format.height,rawRights:"KLIPY content API terms and required attribution",license:"klipy-content-license",rightsStatus:"review-required",attribution:"Powered by KLIPY"})]});
+  return providerResult(candidates,{totalAvailable:Number(data.data?.total)||candidates.length,next:data.data?.next_page||null,responseShape:"result + data.data[] + file.{hd,md,sm}.{gif,webp}"});
 }
 
 // yt-dlp is a pip package, not always on PATH as a standalone binary (confirmed on this

@@ -781,8 +781,10 @@
       "contract": {
         "providerId": "loc",
         "contractVersion": "ProviderContractV2",
-        "routeState": "QUALIFIED",
-        "ineligibleReasons": [],
+        "routeState": "INELIGIBLE",
+        "ineligibleReasons": [
+          "provider documentation does not declare a maximum query character count"
+        ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 96,
@@ -2692,7 +2694,7 @@
         ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
-        "effectiveMaxQueryChars": 96,
+        "effectiveMaxQueryChars": null,
         "engineSafetyCap": 96,
         "engineSafetyClass": "archival",
         "request": {
@@ -2957,12 +2959,12 @@
           "evidenceRef": null
         },
         "queryLimitEvidence": {
-          "status": "not-documented",
-          "evidenceRef": "https://pro.dp.la/developers/api-basics",
-          "sourceSha256": "c25bc6bac2c70c1e122607284952beeea8117443a16d7852f987d0f67b6fa275",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
-          "unit": "characters"
+          "status": "unreviewed",
+          "evidenceRef": null,
+          "sourceSha256": null,
+          "reviewedAt": null,
+          "statement": "Official documentation request was blocked or timed out; query limit remains unreviewed.",
+          "unit": null
         },
         "qualificationProbe": {
           "query": "Hoover Dam",
@@ -2980,7 +2982,7 @@
       }
     },
     "noaa-photo": {
-      "endpoint": "https://www.photolib.noaa.gov/search",
+      "endpoint": "https://www.noaa.gov/digital-library",
       "officialDocs": [
         "https://www.photolib.noaa.gov/"
       ],
@@ -3004,13 +3006,13 @@
         ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
-        "effectiveMaxQueryChars": 96,
+        "effectiveMaxQueryChars": null,
         "engineSafetyCap": 96,
         "engineSafetyClass": "archival",
         "request": {
           "method": "GET",
-          "endpoint": "https://www.photolib.noaa.gov/search",
-          "authentication": "none; official NOAA Photo Library JSON search"
+          "endpoint": "https://www.noaa.gov/digital-library",
+          "authentication": "official digital library, catalog endpoint not yet verified; do not infer anonymous API"
         },
         "query": {
           "parameter": "search_api_fulltext",
@@ -3272,12 +3274,12 @@
           "evidenceRef": null
         },
         "queryLimitEvidence": {
-          "status": "not-documented",
-          "evidenceRef": "https://www.noaa.gov/digital-library",
-          "sourceSha256": "314ad522fd104daace4fa6150bef6449b2488d0f6f2f43f090482b94fa490f64",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
-          "unit": "characters"
+          "status": "unreviewed",
+          "evidenceRef": null,
+          "sourceSha256": null,
+          "reviewedAt": null,
+          "statement": "Official documentation request was blocked or timed out; query limit remains unreviewed.",
+          "unit": null
         },
         "qualificationProbe": {
           "query": "ocean",
@@ -3321,7 +3323,7 @@
         ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
-        "effectiveMaxQueryChars": 96,
+        "effectiveMaxQueryChars": null,
         "engineSafetyCap": 96,
         "engineSafetyClass": "archival",
         "request": {
@@ -3590,12 +3592,12 @@
           "evidenceRef": null
         },
         "queryLimitEvidence": {
-          "status": "not-documented",
-          "evidenceRef": "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
-          "sourceSha256": "5fc30749aee690c9c1b9be4e8bc0822aa9fb9504d006f3c11cdbb41c6efd71d3",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
-          "unit": "characters"
+          "status": "unreviewed",
+          "evidenceRef": null,
+          "sourceSha256": null,
+          "reviewedAt": null,
+          "statement": "Official documentation request was blocked or timed out; query limit remains unreviewed.",
+          "unit": null
         },
         "qualificationProbe": {
           "query": "Hoover Dam",
@@ -4293,7 +4295,7 @@
         ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
-        "effectiveMaxQueryChars": 80,
+        "effectiveMaxQueryChars": null,
         "engineSafetyCap": 80,
         "engineSafetyClass": "stock",
         "request": {
@@ -4556,18 +4558,18 @@
           "STALE_CHECKPOINT"
         ],
         "costPolicy": {
-          "billingClass": "free",
-          "incrementalCostUsd": 0,
+          "billingClass": "unknown",
+          "incrementalCostUsd": null,
           "currency": "USD",
-          "evidenceRef": "https://help.pexels.com/api/v2/help_center/en-us/articles/47677890260761.json"
+          "evidenceRef": null
         },
         "queryLimitEvidence": {
-          "status": "not-documented",
-          "evidenceRef": "https://help.pexels.com/api/v2/help_center/en-us/articles/900006470063.json",
-          "sourceSha256": "1cd9de49599b0ba9976de63d3183709e8d340efe77c521ccc20b28ec38c343a8",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
-          "unit": "characters"
+          "status": "unreviewed",
+          "evidenceRef": null,
+          "sourceSha256": null,
+          "reviewedAt": null,
+          "statement": "Official documentation request was blocked or timed out; query limit remains unreviewed.",
+          "unit": null
         },
         "qualificationProbe": {
           "query": "bridge",
@@ -5505,10 +5507,10 @@
         },
         "queryLimitEvidence": {
           "status": "not-documented",
-          "evidenceRef": "https://freesound.org/docs/api/overview.html",
-          "sourceSha256": "6f2b7dfd15bb72fa6b90028f0eb7148d94511eb75d39f80f4cb15e852add4c3a",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
+          "evidenceRef": "https://freesound.org/docs/api/",
+          "sourceSha256": "e08642be399c41a267d0be0177e50f3b6789ef7d57c332727d87782f583cdd49",
+          "reviewedAt": "2026-10-04T14:32:00Z",
+          "statement": "Reviewed Freesound API documentation does not state a maximum query character count.",
           "unit": "characters"
         },
         "qualificationProbe": {
@@ -6793,8 +6795,10 @@
       "contract": {
         "providerId": "logo-dev",
         "contractVersion": "ProviderContractV2",
-        "routeState": "QUALIFIED",
-        "ineligibleReasons": [],
+        "routeState": "INELIGIBLE",
+        "ineligibleReasons": [
+          "provider documentation does not declare a maximum query character count"
+        ],
         "queryLimitApplies": true,
         "documentedMaxQueryChars": null,
         "effectiveMaxQueryChars": 253,
@@ -7686,9 +7690,9 @@
         "queryLimitEvidence": {
           "status": "not-documented",
           "evidenceRef": "https://docs.klipy.com/gifs-api",
-          "sourceSha256": "4ba6c66d76400fb8f75e37bedd6ad2360e483b46abb02233b53af325564c7b7c",
-          "reviewedAt": "2026-10-09T23:00:00Z",
-          "statement": "Reviewed official provider documentation does not state a maximum query character count.",
+          "sourceSha256": "a9c47576ff742201316b5bbea725ad88f55798d1b9125647b1f69c0cac86d6cf",
+          "reviewedAt": "2026-10-04T14:32:00Z",
+          "statement": "Reviewed KLIPY GIF API documentation does not state a maximum query character count.",
           "unit": "characters"
         },
         "qualificationProbe": {
