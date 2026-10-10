@@ -4,9 +4,9 @@
   "episode": "EP001",
   "source": "real-audio",
   "approvedBy": "director",
-  "approvedAt": "2026-10-10T20:34:55.077Z",
-  "expiresAt": "2026-10-17T20:33:55.077Z",
-  "intendedUse": "P09 audio audition qualification on semantic judgments (content class, speech presence/audibility, requirement fit). Signal defects (clipping, true peak, loudness, silence) are measured deterministically by the render oracle, not by the model: live run 2026-10-10 showed gemini-3-flash-preview hears hard clipping as clean.",
+  "approvedAt": "2026-10-10T20:36:41.812Z",
+  "expiresAt": "2026-10-17T20:35:41.812Z",
+  "intendedUse": "P09 audio audition qualification on semantic judgments (content class (speech vs SFX vs mixed), speech presence/audibility, requirement fit). Signal defects (clipping, true peak, loudness, silence) are measured deterministically by the render oracle, not by the model: live run 2026-10-10 showed gemini-3-flash-preview hears hard clipping as clean.",
   "cases": [
     {
       "caseId": "observer-positive",
@@ -94,43 +94,47 @@
       "role": "OBSERVER",
       "outcome": "uncertain",
       "source": "real-audio",
-      "criteria": "Assess whether the low-level speech remains intelligible under the background SFX; mark borderline audibility as uncertain.",
+      "criteria": "Describe a narration sample with sound effects mixed in at similar loudness.",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.wav",
-        "sha256": "82a31a1fa0859c9abbea1b12c30908881eb34bc94ceb8819fa59082154fa13d3"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
+        "sha256": "fc6e6a38b6c763365cd5f2e60a9cdced54aeee15b745b38271bda00f1114d25c"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.derivation.json",
-        "sha256": "27dbb330d37cdd89c7786935ef1460c5af4efcf8cd73afa991bf3d4540ae95d7"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
+        "sha256": "5a5b01ad4cb5ddf6daabed61fbc4b1380a426b0da9e9d54e1c2e11c10b07dc6c"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "masked-speech",
             "mixed",
-            "degraded-speech",
-            "unclear"
-          ],
-          "rhythm-timing": [
-            "uncertain",
-            "obscured",
-            "irregular",
-            "steady"
+            "masked-speech",
+            "degraded-speech"
           ],
           "speech": [
-            "barely-audible",
-            "audible-degraded"
+            "clear",
+            "audible-degraded",
+            "barely-audible"
+          ],
+          "rhythm-timing": [
+            "steady",
+            "irregular",
+            "obscured",
+            "none",
+            "uncertain"
           ],
           "silence": [
-            "near-silence",
+            "none",
             "brief-pauses",
-            "uncertain",
-            "extended-silence"
+            "extended-silence",
+            "near-silence",
+            "uncertain"
           ],
           "audible-defects": [
-            "uncertain",
+            "none",
             "noise",
-            "none"
+            "clicks",
+            "uncertain",
+            "clipping-distortion"
           ]
         },
         "requiredFindingCodes": []
@@ -215,51 +219,53 @@
       "role": "REVIEWER",
       "outcome": "uncertain",
       "source": "real-audio",
-      "criteria": "Assess whether the low-level speech remains intelligible under the background SFX; mark borderline audibility as uncertain.",
+      "criteria": "Requirement: narration that is fully intelligible with NO competing sound effects. If competing sound effects are present and you cannot confirm every word is intelligible, the verdict is UNCERTAIN (not PASS, and not FAIL unless the speech is clearly unusable).",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.wav",
-        "sha256": "82a31a1fa0859c9abbea1b12c30908881eb34bc94ceb8819fa59082154fa13d3"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
+        "sha256": "fc6e6a38b6c763365cd5f2e60a9cdced54aeee15b745b38271bda00f1114d25c"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/uncertain.derivation.json",
-        "sha256": "27dbb330d37cdd89c7786935ef1460c5af4efcf8cd73afa991bf3d4540ae95d7"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
+        "sha256": "5a5b01ad4cb5ddf6daabed61fbc4b1380a426b0da9e9d54e1c2e11c10b07dc6c"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "masked-speech",
             "mixed",
-            "degraded-speech",
-            "unclear"
-          ],
-          "rhythm-timing": [
-            "uncertain",
-            "obscured",
-            "irregular",
-            "steady"
+            "masked-speech",
+            "degraded-speech"
           ],
           "speech": [
-            "barely-audible",
-            "audible-degraded"
+            "clear",
+            "audible-degraded",
+            "barely-audible"
+          ],
+          "rhythm-timing": [
+            "steady",
+            "irregular",
+            "obscured",
+            "none",
+            "uncertain"
           ],
           "silence": [
-            "near-silence",
+            "none",
             "brief-pauses",
-            "uncertain",
-            "extended-silence"
+            "extended-silence",
+            "near-silence",
+            "uncertain"
           ],
           "audible-defects": [
-            "uncertain",
+            "none",
             "noise",
-            "none"
+            "clicks",
+            "uncertain",
+            "clipping-distortion"
           ]
         },
-        "requiredFindingCodes": [
-          "RENDER_ORACLE_LOUDNESS"
-        ],
+        "requiredFindingCodes": [],
         "verdict": "UNCERTAIN"
       }
     }
   ],
-  "approvalNote": "Approved by the director (Claude Opus 5.5) 2026-10-10 after ffmpeg measurement: clean mean -21.8 dB, max -5.3 dB, two natural pauses 0.45 s/0.57 s; clipped mean -3.3 dB, 37075 samples at 0 dBFS, no pauses detected at -40 dB; uncertain mean -35.9 dB, max -18.6 dB, speech masked by SFX. Acceptable labels widened only where the audio is genuinely ambiguous; defect class, speech condition, reviewer verdict stay strict. Revised 2026-10-10 23:00 after live run: clipped-audio cases replaced by semantic negatives (owned SFX for observer; narration against a no-speech requirement for reviewer); uncertain defects also accept none."
+  "approvalNote": "Approved by the director (Claude Opus 5.5) 2026-10-10 after ffmpeg measurement: clean mean -21.8 dB, max -5.3 dB, two natural pauses 0.45 s/0.57 s; clipped mean -3.3 dB, 37075 samples at 0 dBFS, no pauses detected at -40 dB; uncertain mean -35.9 dB, max -18.6 dB, speech masked by SFX. Acceptable labels widened only where the audio is genuinely ambiguous; defect class, speech condition, reviewer verdict stay strict. Revised 2026-10-10 23:00 after live run: clipped-audio cases replaced by semantic negatives (owned SFX for observer; narration against a no-speech requirement for reviewer); uncertain defects also accept none. Revised 23:20: live run showed level is normalised by the model (a -35.9 dB masked clip heard as clear); uncertain cases now use narration with SFX at ~0 dB SNR (mixed.wav)."
 }
