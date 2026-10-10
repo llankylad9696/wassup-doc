@@ -2385,3 +2385,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - W461 merged on main (cc5e29d), 5 acceptance suites pass. Freesound CC0 fill not yet run: `node build/tools/sfx_library_fill.mjs --query <q> --kind <k> --limit 10 --asset-class sfx` (needs FREESOUND_API_KEY).
 - RUNNING: W462 Astra craft-rubric research lane (plan/orders/W462/rubrics/), W460C Luna dashboard lane, ship 35 (preship in test_engine_release_train) + EP001 watch (task be71x3gxk).
 - Stopped stale task bsqlk6y7m (ship 34 monitor).
+
+## UPDATE 214 (2026-10-10 11:58, Opus)
+- Ship 35 preship FAILED after 45 min: my error_detail guard sliced wrongly (fixed 4df2554); test_p_recovery_memo (287 s alone, passes) and test_engine_release_train (ETIMEDOUT) failed under load.
+- RUNNING: ship 36 + EP001 watch (task bkq9774at; plan/orders/W449/ship_run36.out). If memo/release-train time out again: rerun ship (cache reuses passes), and take the wall-clock chip task_dc6a27b9.
+- Merged: W460C dashboard + real retry-store fix (1b5a100); launch config "operator-ui" on port 4319. UI v2 full suite in POST_VIDEO1_BACKLOG (after EP001).
+- RUNNING: W462 craft rubric research lane.
