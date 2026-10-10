@@ -2421,3 +2421,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
   the cache ship 39 reuses; heavy tests add load): diff into main, run test_p_recovery_memo, test_engine_release_train,
   test_affected_tests_pool, test_canonical_test_reuse on main; then commit.
 - RUNNING: ship 39 + EP001 watch (task bw5e04xaq).
+
+## UPDATE 219 (2026-10-10 14:05, Opus)
+- Ship 39 preship: 260 passed (202 reused), 1 failed (operator UI integration test, 5 s deadline under load). Fixed 51dee93.
+- RUNNING: ship 40 + EP001 watch (task b86oxozf5; plan/orders/W449/ship_run40.out). W463 merge still held until ship 40 preship passes.
