@@ -84,6 +84,7 @@ export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = nu
   return {dir, cleanup};
 }
 
+export const ADOPTION_REPLAY_TIMEOUT_MS = 2_700_000;
 export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout} = {}) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
   const args = policy?.suites?.critical;
@@ -101,7 +102,9 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
     // stage-runner wrapper, whose run/ownership variables would otherwise leak into the tests.
     env: Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})
       .filter(([key]) => !["STAGE_RUN_ID", "PARENT_STAGE_RUN_ID", "PIPELINE_INTERNAL_TOKEN", "PIPELINE_STAGE_OWNER_PID", "EPISODE_ID"].includes(key))),
-    stdio: "pipe", windowsHide: true, shell: false, timeout: 900_000, maxBuffer: 64 * 1024 * 1024,
+    // Uncached replay of the whole critical suite: test_engine_release_train alone needs up to 15 min, so the old 15-min
+    // whole-suite bound timed out adoption (ship 40, 2026-10-10). Bounded at 45 min.
+    stdio: "pipe", windowsHide: true, shell: false, timeout: ADOPTION_REPLAY_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024,
   });
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}\n${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
   const actual = protectedSuiteOutputEvidence(output);

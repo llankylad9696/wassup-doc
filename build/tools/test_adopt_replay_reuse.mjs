@@ -20,3 +20,9 @@ test("adoption replay hits only after complete current evidence was validated",(
     assert.equal(recordAdoptionReplayReuse({...input,targetEpisode:nextEpisode,validatedEvidence:false}).missReason,"no-record");
   } finally {removeTempDirSafe(root);}
 });
+
+test("uncached adoption replay of the critical suite has room for the release-train test",async()=>{
+  const {ADOPTION_REPLAY_TIMEOUT_MS}=await import("./lib/../protected_validation_evidence.mjs");
+  const {testTimeoutMs}=await import("./lib/test_timeouts.mjs");
+  assert(ADOPTION_REPLAY_TIMEOUT_MS>=2*testTimeoutMs("test_engine_release_train.mjs"),"ship 40 adoption timed out: the whole-suite bound must exceed the release-train test's own bound with headroom");
+});
