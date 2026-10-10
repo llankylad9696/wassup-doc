@@ -94,3 +94,12 @@ noaa-photo, pexels, pixabay, smithsonian, usgs, youtube (several PASSED before W
 klipy, logo-dev); NO_COVERAGE nara, internet-archive; TECHNICAL_REJECT europeana, polyhaven; brandfetch key not loaded.
 Fix each (never remove), re-run `node build/tools/provider_probe.mjs --live` on main, promote PASS routes, extend
 hardEligible in test_w360_committed_provider_eligibility.mjs. LOC, NARA and Internet Archive matter most for history.
+
+## Operator UI v2 — full media suite (user 2026-10-10, after EP001 + agent fully working)
+User, verbatim: "why is it only read only? I should be able to run episodes from it and start new channels etc it should be
+able to be the full media suite without me ever having to open claude but anyway that is secondary to the work we are doing
+I want episode 1 and the agent fully working first".
+- v2 actions through existing CLI entry points only: start/resume episode, retry stage, approve gates, create channel
+  (channel launch playbook), voice selection by the user (never auto-picked), ship/release status, provider keys status.
+- Design pass with the official frontend-design skill; third-party UI skills only after vetting (read source first).
+- v1 nit: episode selector shows "EP001 · conflict" (production-mode-hint ambiguity) on titanic-works.
