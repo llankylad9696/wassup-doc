@@ -2559,3 +2559,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W471 DONE (.worktrees/W471, uncommitted): LPT order for serial lanes. git-heavy lane = 21.3 min serial (release_train 12.5 min), general ~12.5 min. Apply AFTER ship 44 (harness); 3 acceptance tests need host run (lane EPERM).
 - W472 DONE: fixed P01 D1 chapter-wide invalidation, D2 empty-ID strict schema refused pre-dispatch, D3 cross-run Luna receipt rejected. NOT in ship 44 -> may block live P01 again. Applied to main WORKING TREE (unstaged), verifying (task b4clac7tl, logs .tmp/*.w472.log). Commit if pass; ships in 45.
 - W472 open: P02-P13 reuse unproven (lane git EPERM; must run on host). Wholesale-invalidation reuse defects outside its writ: P04 page identity over ALL requirements (p_media_adapters), P07 global base/overlay checkpoints, P11 render identity includes global graph, P12 whole-census QA. -> W473 order (with preship wall-clock items from UPDATE 235). Report: plan/orders/W472/W472_contract_reuse_audit.md.
+
+## UPDATE 237 (2026-10-10 21:41, Opus)
+- LIVE P02 BLOCKER found via W472 shadow on host: P00 freezes engineCommit = channel HEAD (p_stage_runtime:69) but narration_alignment currentEngineCommit followed channel_project.json engineRoot -> dev repo HEAD -> P02 always NARRATION_ALIGNMENT_STALE. Fixed in main WORKING TREE (lib/narration_alignment.mjs: root HEAD). Verifying (task bizz40lov: shadow contracts on host + 10 narration/P02/P03 tests). Not in ship 44 -> ship 45 required before P02.
+- W472 test files renamed to build/tools/shadow_w472_*.mjs (need .tmp/W472-shadow channel copy; not hardening tests).
+- RUNNING: W473 Astra lane (unit-level reuse P04/P06/P07/P11/P12; plan/orders/W473/). Ship 44 engine:release since 21:02.
+- Ship 45 batch: W472 (D1-D3) + P02 engine-commit fix + W471 (after ship 44). Uncommitted main working tree: p_luna_routes, p_retained_adapters, 2 tests, narration_alignment, shadow_w472_*.
