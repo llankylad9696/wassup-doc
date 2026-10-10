@@ -889,7 +889,11 @@ async function locApiJson(url, request, stateDir) {
   try {
     const payload = await requestWithHostRateLimit({
       hostClass: "loc-json", url, stateDir,
-      request: () => (request || requestJson)(url, {headers: {accept: "application/json"}}, 75000, 1),
+      request: () => (request || requestJson)(url, {headers: {
+        accept: "application/json",
+        // LoC documents a descriptive User-Agent for automated JSON API clients.
+        "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only Library of Congress API client)",
+      }}, 75000, 1),
     });
     if (isBotChallengeResponse(payload)) throw new Error("HTML challenge response from LoC API");
     if (payload && typeof payload === "object" && payload.error) throw new Error(`LoC API error: ${text(payload.error)}`);
@@ -1170,7 +1174,39 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
 }
 
 export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
-  throw new ProviderAdapterError("noaa-photo","catalog-unverified","Official NOAA digital-library page was blocked during documentation review and exposes no verified machine-readable endpoint; no catalog URL was inferred.",{query,mediaType});
+  const count = limitOf(limit, 50);
+  const url = asUrl("https://www.photolib.noaa.gov/search", {
+    _format: "json",
+    search_api_fulltext: nativeQuery?.params?.search_api_fulltext || query,
+    page: Number(nativeQuery?.params?.page || 0),
+    items_per_page: count,
+  });
+  const data = await json("noaa-photo", url, {requestJson: request, requestOptions: {
+    headers: {accept: "application/json", "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only NOAA Photo Library client)"},
+  }});
+  const items = asArray(data.results || data.items || data.nodes);
+  const output = [];
+  for (const item of items.slice(0, count)) {
+    const direct = findMediaUrl(item.image || item.images || item.field_image || item, mediaType);
+    const recordUrl = absoluteUrl(item.url || item.uri || item.link || item.path);
+    const id = item.id || item.uuid || recordUrl;
+    if (!direct || !recordUrl || !id) continue;
+    const rawRights = [item.rights, item.license, item.credit, item.field_rights].map(rightsText).filter(Boolean).join(" | ");
+    addCandidate(output, "noaa-photo", query, {
+      providerId: id,
+      title: firstText(item.title, item.name, item.field_title),
+      description: firstText(item.description, item.summary, item.field_description),
+      mediaType: mediaType === "map" ? "map" : "image",
+      previewUrl: absoluteUrl(item.thumbnail || item.preview) || direct,
+      downloadUrl: direct,
+      recordUrl,
+      creator: firstText(item.creator, item.photographer, item.credit),
+      date: firstText(item.date, item.created, item.field_date),
+      rawRights,
+      attribution: firstText(item.credit, agencyAttribution("noaa-photo")),
+    });
+  }
+  return providerResult(output, {totalAvailable: Number(data.count || data.total || data.total_results || output.length), next: items.length >= count ? count : null, responseShape: "results[] + count/total; NOAA Photo Library JSON search with direct image URL"});
 }
 
 export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
