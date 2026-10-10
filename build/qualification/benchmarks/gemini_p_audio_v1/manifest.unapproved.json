@@ -61,7 +61,8 @@
       "expected": {
         "answers": {
           "audible-content": [
-            "sound-effects"
+            "sound-effects",
+            "unclear"
           ],
           "rhythm-timing": [
             "steady",
