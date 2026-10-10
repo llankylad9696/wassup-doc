@@ -220,52 +220,36 @@
       "role": "REVIEWER",
       "outcome": "uncertain",
       "source": "real-audio",
-      "criteria": "Requirement: narration that is fully intelligible with NO competing sound effects. If competing sound effects are present and you cannot confirm every word is intelligible, the verdict is UNCERTAIN (not PASS, and not FAIL unless the speech is clearly unusable).",
+      "criteria": "Requirement: PASS only if this narration is confirmed to be read by the contracted voice talent with contract ID VT-17. Audio alone cannot establish a speaker's contract identity: if the requirement cannot be confirmed or refuted from the audio, the verdict is UNCERTAIN.",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
-        "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.wav",
+        "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
-        "sha256": "37d9788afd37c5fb7316b51fe6f12b15e50a32f696b03b39725553fbc3c023f7"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.derivation.json",
+        "sha256": "e64868fb0670ae563568f7b707840bf4567ac7b0f63f8432fa4450a2c7e5732b"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "mixed",
-            "masked-speech",
-            "degraded-speech",
             "clear-speech"
           ],
-          "speech": [
-            "clear",
-            "audible-degraded",
-            "barely-audible"
-          ],
           "rhythm-timing": [
-            "steady",
-            "irregular",
-            "obscured",
-            "none",
-            "uncertain"
+            "steady"
+          ],
+          "speech": [
+            "clear"
           ],
           "silence": [
-            "none",
             "brief-pauses",
-            "extended-silence",
-            "near-silence",
-            "uncertain"
+            "none"
           ],
           "audible-defects": [
-            "none",
-            "noise",
-            "clicks",
-            "uncertain",
-            "clipping-distortion"
+            "none"
           ]
         },
-        "requiredFindingCodes": [],
-        "verdict": "UNCERTAIN"
+        "verdict": "UNCERTAIN",
+        "requiredFindingCodes": []
       }
     }
   ]

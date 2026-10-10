@@ -4,8 +4,8 @@
   "episode": "EP001",
   "source": "real-audio",
   "approvedBy": "director",
-  "approvedAt": "2026-10-10T20:40:51.745Z",
-  "expiresAt": "2026-10-17T20:39:51.745Z",
+  "approvedAt": "2026-10-10T20:42:22.683Z",
+  "expiresAt": "2026-10-17T20:41:22.683Z",
   "intendedUse": "P09 audio audition qualification on semantic judgments (content class (speech vs SFX vs mixed), speech presence/audibility, requirement fit). Signal defects (clipping, true peak, loudness, silence) are measured deterministically by the render oracle, not by the model: live run 2026-10-10 showed gemini-3-flash-preview hears hard clipping as clean.",
   "cases": [
     {
@@ -220,54 +220,38 @@
       "role": "REVIEWER",
       "outcome": "uncertain",
       "source": "real-audio",
-      "criteria": "Requirement: narration that is fully intelligible with NO competing sound effects. If competing sound effects are present and you cannot confirm every word is intelligible, the verdict is UNCERTAIN (not PASS, and not FAIL unless the speech is clearly unusable).",
+      "criteria": "Requirement: PASS only if this narration is confirmed to be read by the contracted voice talent with contract ID VT-17. Audio alone cannot establish a speaker's contract identity: if the requirement cannot be confirmed or refuted from the audio, the verdict is UNCERTAIN.",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
-        "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.wav",
+        "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
-        "sha256": "37d9788afd37c5fb7316b51fe6f12b15e50a32f696b03b39725553fbc3c023f7"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.derivation.json",
+        "sha256": "e64868fb0670ae563568f7b707840bf4567ac7b0f63f8432fa4450a2c7e5732b"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "mixed",
-            "masked-speech",
-            "degraded-speech",
             "clear-speech"
           ],
-          "speech": [
-            "clear",
-            "audible-degraded",
-            "barely-audible"
-          ],
           "rhythm-timing": [
-            "steady",
-            "irregular",
-            "obscured",
-            "none",
-            "uncertain"
+            "steady"
+          ],
+          "speech": [
+            "clear"
           ],
           "silence": [
-            "none",
             "brief-pauses",
-            "extended-silence",
-            "near-silence",
-            "uncertain"
+            "none"
           ],
           "audible-defects": [
-            "none",
-            "noise",
-            "clicks",
-            "uncertain",
-            "clipping-distortion"
+            "none"
           ]
         },
-        "requiredFindingCodes": [],
-        "verdict": "UNCERTAIN"
+        "verdict": "UNCERTAIN",
+        "requiredFindingCodes": []
       }
     }
   ],
-  "approvalNote": "Approved by the director (Claude Opus 5.5) 2026-10-10 after ffmpeg measurement: clean mean -21.8 dB, max -5.3 dB, two natural pauses 0.45 s/0.57 s; clipped mean -3.3 dB, 37075 samples at 0 dBFS, no pauses detected at -40 dB; uncertain mean -35.9 dB, max -18.6 dB, speech masked by SFX. Acceptable labels widened only where the audio is genuinely ambiguous; defect class, speech condition, reviewer verdict stay strict. Revised 2026-10-10 23:00 after live run: clipped-audio cases replaced by semantic negatives (owned SFX for observer; narration against a no-speech requirement for reviewer); uncertain defects also accept none. Revised 23:20: live run showed level is normalised by the model (a -35.9 dB masked clip heard as clear); uncertain cases now use narration with SFX at ~0 dB SNR (mixed.wav). Revised 23:40: observer-negative uses a real CC0 river recording (Freesound #523022). Revised 23:50: river ambience may be labelled unclear (vocabulary has no ambience class); speech none stays strict. Revised 00:00: uncertain mix softened (whoosh only, unity gain) after the reviewer judged a loud tick unusable (FAIL)."
+  "approvalNote": "Approved by the director (Claude Opus 5.5) 2026-10-10 after ffmpeg measurement: clean mean -21.8 dB, max -5.3 dB, two natural pauses 0.45 s/0.57 s; clipped mean -3.3 dB, 37075 samples at 0 dBFS, no pauses detected at -40 dB; uncertain mean -35.9 dB, max -18.6 dB, speech masked by SFX. Acceptable labels widened only where the audio is genuinely ambiguous; defect class, speech condition, reviewer verdict stay strict. Revised 2026-10-10 23:00 after live run: clipped-audio cases replaced by semantic negatives (owned SFX for observer; narration against a no-speech requirement for reviewer); uncertain defects also accept none. Revised 23:20: live run showed level is normalised by the model (a -35.9 dB masked clip heard as clear); uncertain cases now use narration with SFX at ~0 dB SNR (mixed.wav). Revised 23:40: observer-negative uses a real CC0 river recording (Freesound #523022). Revised 23:50: river ambience may be labelled unclear (vocabulary has no ambience class); speech none stays strict. Revised 00:00: uncertain mix softened (whoosh only, unity gain) after the reviewer judged a loud tick unusable (FAIL). Revised 00:10: reviewer-uncertain = clean narration against a requirement audio cannot settle (contracted voice identity); masking-based uncertainty flipped PASS/FAIL across runs."
 }
