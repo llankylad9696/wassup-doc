@@ -29,6 +29,8 @@ if [ -z "$wt" ]; then
 fi
 case "$(cd "$wt" 2>/dev/null && pwd)" in "$root") echo "lane refused: a lane may not run in the main checkout" >&2; exit 68 ;; esac
 if [ ! -d "$wt" ]; then
+  # Keep the repo lean (user 2026-10-10): before adding a worktree, retire every lane whose work is already on HEAD.
+  bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
   git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
 fi
 # Bind the worktree identity and the dispatch authority (2026-10-02: lanes refused orders whose worktree had no
