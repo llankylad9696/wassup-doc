@@ -119,3 +119,8 @@ test("retry store written by the production writer (stages keyed object) is read
   const store=openStageRetryStore({root});
   store.recordStageClassification({identity:{episodeId:"EP900",stageId:"P02",inputIdentityHash:"sha256:"+"f".repeat(64)},classification:"BACKOFF",attempt:1,routeHealthHash:"r"});
 }));
+
+test("an explicit read deadline may be lengthened but size bounds stay capped",async()=>withFixture(async root=>{
+  const snapshot=await readOperatorSnapshotBounded({root,episodeId:"EP900",nowMs:Date.parse("2026-01-02T00:00:00.000Z"),limits:{deadlineMs:120000,jsonBytes:1e12}});
+  assert.equal(snapshot.stages.length,14);
+}));

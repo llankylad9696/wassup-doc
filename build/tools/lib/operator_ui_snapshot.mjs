@@ -5,6 +5,8 @@ import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./schema_check.mjs";
 
 const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+// Callers may lengthen only the read deadline (tests under pooled preship load, ship 38); every size bound stays capped.
+const MAX_DEADLINE_MS = 120000;
 export const DEFAULT_LIMITS = Object.freeze({jsonBytes:4*1024*1024,jsonlBytes:8*1024*1024,jsonlRows:25000,logBytes:128*1024,totalBytes:32*1024*1024,items:100,attempts:100,qualifications:128,responseBytes:2*1024*1024,deadlineMs:5000});
 const STAGES = Array.from({length:14},(_,i)=>`P${String(i).padStart(2,"0")}`);
 const HASH = /^[a-f0-9]{64}$/i;
@@ -24,7 +26,7 @@ function diagnostic(code,sourceRef=null,summary="Source could not be read.",epis
 function markSource(reader,ref,quality,code,summary,episodeId=null,stageId=null){const source=reader.sources.find(x=>x.id===ref);if(source)source.quality=quality;reader.diagnostics.push(diagnostic(code,ref,summary,episodeId,stageId));}
 
 class Reader {
-  constructor(root,engineRoot,limits,nowMs) { this.roots={channel:path.resolve(root),code:CODE_ROOT}; if(engineRoot)this.roots.engine=path.resolve(engineRoot);this.limits={...DEFAULT_LIMITS};for(const [key,ceiling] of Object.entries(DEFAULT_LIMITS)){const value=limits?.[key],floor=["items","attempts","qualifications"].includes(key)?0:1;if(Number.isFinite(value)&&value>=floor)this.limits[key]=Math.min(ceiling,Math.floor(value));}this.nowMs=nowMs; this.sources=[]; this.diagnostics=[]; this.bytes=0; this.deadline=Date.now()+this.limits.deadlineMs; }
+  constructor(root,engineRoot,limits,nowMs) { this.roots={channel:path.resolve(root),code:CODE_ROOT}; if(engineRoot)this.roots.engine=path.resolve(engineRoot);this.limits={...DEFAULT_LIMITS};for(const [key,ceiling] of Object.entries(DEFAULT_LIMITS)){const value=limits?.[key],floor=["items","attempts","qualifications"].includes(key)?0:1;if(Number.isFinite(value)&&value>=floor)this.limits[key]=Math.min(key==="deadlineMs"?MAX_DEADLINE_MS:ceiling,Math.floor(value));}this.nowMs=nowMs; this.sources=[]; this.diagnostics=[]; this.bytes=0; this.deadline=Date.now()+this.limits.deadlineMs; }
   async read(which,rel,{kind="json",optional=true,tail=false}={}) {
     const root=this.roots[which]; if(!root)return {value:null,ref:null,quality:"missing"};
     const parts=String(rel).replaceAll("\\","/").split("/");
