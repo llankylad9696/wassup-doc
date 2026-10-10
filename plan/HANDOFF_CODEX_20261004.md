@@ -2571,3 +2571,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - RUNNING: plan/orders/W449/after44_ship45.sh (session background task) waits for SHIP_EXIT in verify_w470_then_ship44.out, then ship 45 + EP001 watch (ship_run45.out). If the session ends first: run it manually.
 - W471 HELD out of ship 45 (harness change would void preship reuse); ship with W473.
 - RUNNING: W473 Astra lane. Ship 44 engine:release since 21:02.
+
+## UPDATE 239 (2026-10-10 22:00, Opus) — overnight goal: deliver EP001 + cut build/production wall clock
+- RUNNING lanes: W473 (unit reuse P04/P06/P07/P11/P12), W474 (validate-once preship->release->adopt; 137 same-identity reruns; release_train truncated-output never cached; env digest differs per step; includes W471 diff), W475 (P09 audio benchmark from real audio).
+- RUNNING: ship 44 release (since 21:02) -> after44_ship45.sh -> ship 45 (4be0523 P01+P02 fixes).
+- PLAN: ship 46 = W473 + W474(+W471) + P09 audio qualification (engine path build/qualification; run --live max-usd 0 on main after approving W475 benchmark). After ship 45 adopts: Freesound CC0 fill in CHANNEL root (production/OWNED_SFX_LIBRARY.json is channel-owned, tracked) and commit in channel; never during a ship (dirty channel blocks sync).
