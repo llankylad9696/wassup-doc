@@ -2413,3 +2413,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - NEXT if P01 fails after ship 39: read error_detail.json, fix the cause, focused test, ship (no rehearsal — user rule).
 - Post-EP001 queue: main sync (codex/astra 2453+ ahead), operator UI v2 full suite, W462 rubric wiring (3 Luna orders in
   plan/orders/W462/rubrics/implementation-orders.md), Freesound CC0 fill (sfx_library_fill.mjs), fframes-style inspection tools.
+
+## UPDATE 218 (2026-10-10 13:40, Opus)
+- W463 lane DONE (uncommitted in .worktrees/W463): p_recovery_resolver census cache (memo test 349.9 s -> 121.4 s),
+  affected_tests keeps all historical traced closures (was limit=3 -> only 45/147 reuse), release-train git query memo.
+  Lane could not run acceptance (spawnSync EPERM). MERGE ONLY AFTER ship 39 preship finishes (harness change invalidates
+  the cache ship 39 reuses; heavy tests add load): diff into main, run test_p_recovery_memo, test_engine_release_train,
+  test_affected_tests_pool, test_canonical_test_reuse on main; then commit.
+- RUNNING: ship 39 + EP001 watch (task bw5e04xaq).
