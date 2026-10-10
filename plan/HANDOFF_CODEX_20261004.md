@@ -2451,3 +2451,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
   LESSON: a failed adopt leaves the channel synced-unadopted; next ship needs the channel reset to its last adopt commit
   (ship_release.sh should do this itself — backlog).
 - RUNNING: ship 41b + EP001 watch (plan/orders/W449/ship_run41b.out).
+
+## UPDATE 224 (2026-10-10 16:00, Opus) — weekly 96%
+- RUNNING: W465 Astra forward audit of EP001 P02-P13 on a private copy (.tmp/W465-shadow) -> plan/orders/W465/W465_forward_audit.md
+  (+ .worktrees/W465). Batch its fixes with the next ship after P01 moves.
+- RUNNING: ship 41b (preship since 15:37) + EP001 watch.
