@@ -2380,3 +2380,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - RUNNING: W460C Luna lane (static dashboard, plan/orders/W460C/) -> copy 4 new files to main, run test_operator_ui_integration, browser visual check on fixture server port 4318, commit.
 - RUNNING: W461 Astra lane; ship 35 (preship affected tests since 10:58, base 8ca0737) + EP001 watch.
 - Note: a hung EP901 fixture hyperframes render from session bc89bc02 (PIDs 13328/22680, started 2026-10-09 09:23) is still alive, near-idle; not ours to kill mid-ship.
+
+## UPDATE 213 (2026-10-10 11:33, Opus)
+- W461 merged on main (cc5e29d), 5 acceptance suites pass. Freesound CC0 fill not yet run: `node build/tools/sfx_library_fill.mjs --query <q> --kind <k> --limit 10 --asset-class sfx` (needs FREESOUND_API_KEY).
+- RUNNING: W462 Astra craft-rubric research lane (plan/orders/W462/rubrics/), W460C Luna dashboard lane, ship 35 (preship in test_engine_release_train) + EP001 watch (task be71x3gxk).
+- Stopped stale task bsqlk6y7m (ship 34 monitor).
