@@ -2340,3 +2340,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      failures) -> W458C (astra) fixes them from main HEAD. WAITING: watcher's first decision post-adoption
      (EP001 job titanic-works-v1 is repair-required from 2026-10-07 P01 output-budget failure + stale P00; if the
      watcher does not reopen it, investigate reopenInputChangedFailure: it only handles failed-nonretryable).
+207. UPDATE (2026-10-10 04:05, Claude director): EP001 RAN P00 (receipt 03:43) then P01 BLOCKED output-budget-rejected.
+     Root causes: (1) Codex launcher refused the genuine 0.156.1 npm-alias install and every channel's linked
+     toolchain -> fixed 91a4b63 (not yet released); (2) QUALIFIED_CODEX_CLI_PROFILES is EMPTY (W423 never qualified a
+     profile) -> no production Luna task can pass admission; (3) CODEX_MODEL_CATALOGUE validUntil 2026-10-12.
+     RUNNING: W459 (astra, plan/orders/W459) qualify the production Luna route (catalogue refresh, offline input
+     measurement profile, live qualification record). W458C (astra) fixing W458 regressions. NEXT: merge W459 (+W458C),
+     ship, EP001 resumes at P01 (P00 receipt reusable). Follow-ups: stage-journal lock held up to 28 s per mutate;
+     P-stage error messages lose the underlying reason (only the code survives).
