@@ -2565,3 +2565,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W472 test files renamed to build/tools/shadow_w472_*.mjs (need .tmp/W472-shadow channel copy; not hardening tests).
 - RUNNING: W473 Astra lane (unit-level reuse P04/P06/P07/P11/P12; plan/orders/W473/). Ship 44 engine:release since 21:02.
 - Ship 45 batch: W472 (D1-D3) + P02 engine-commit fix + W471 (after ship 44). Uncommitted main working tree: p_luna_routes, p_retained_adapters, 2 tests, narration_alignment, shadow_w472_*.
+
+## UPDATE 238 (2026-10-10 21:50, Opus)
+- COMMITTED 4be0523: W472 D1-D3 (P01) + P02 engine-commit identity fix + test_p02_engine_commit_identity (fails on old code); 16 suites pass on main.
+- RUNNING: plan/orders/W449/after44_ship45.sh (session background task) waits for SHIP_EXIT in verify_w470_then_ship44.out, then ship 45 + EP001 watch (ship_run45.out). If the session ends first: run it manually.
+- W471 HELD out of ship 45 (harness change would void preship reuse); ship with W473.
+- RUNNING: W473 Astra lane. Ship 44 engine:release since 21:02.
