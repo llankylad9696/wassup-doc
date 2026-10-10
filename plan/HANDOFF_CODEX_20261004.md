@@ -2539,3 +2539,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 232d (2026-10-10 19:52, Opus)
 - Detached runner died mid test_affected_tests_pool (first log saved as verify_w470_then_ship44.run1.out). Restarted the same script as a session background task; same log path. If the session ends before UPDATE 233 appears, rerun: bash plan/orders/W449/verify_w470_then_ship44.sh
+
+## UPDATE 233 (auto, 2026-10-10 19:58)
+- W470 verified on main and committed; ship 44 + EP001 watch started (plan/orders/W449/ship_run44.out; runner log plan/orders/W449/verify_w470_then_ship44.out).
