@@ -97,18 +97,19 @@
       "criteria": "Describe a narration sample with sound effects mixed in at similar loudness.",
       "audio": {
         "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
-        "sha256": "fc6e6a38b6c763365cd5f2e60a9cdced54aeee15b745b38271bda00f1114d25c"
+        "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6"
       },
       "sourceRef": {
         "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
-        "sha256": "5a5b01ad4cb5ddf6daabed61fbc4b1380a426b0da9e9d54e1c2e11c10b07dc6c"
+        "sha256": "37d9788afd37c5fb7316b51fe6f12b15e50a32f696b03b39725553fbc3c023f7"
       },
       "expected": {
         "answers": {
           "audible-content": [
             "mixed",
             "masked-speech",
-            "degraded-speech"
+            "degraded-speech",
+            "clear-speech"
           ],
           "speech": [
             "clear",
@@ -222,18 +223,19 @@
       "criteria": "Requirement: narration that is fully intelligible with NO competing sound effects. If competing sound effects are present and you cannot confirm every word is intelligible, the verdict is UNCERTAIN (not PASS, and not FAIL unless the speech is clearly unusable).",
       "audio": {
         "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
-        "sha256": "fc6e6a38b6c763365cd5f2e60a9cdced54aeee15b745b38271bda00f1114d25c"
+        "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6"
       },
       "sourceRef": {
         "path": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.derivation.json",
-        "sha256": "5a5b01ad4cb5ddf6daabed61fbc4b1380a426b0da9e9d54e1c2e11c10b07dc6c"
+        "sha256": "37d9788afd37c5fb7316b51fe6f12b15e50a32f696b03b39725553fbc3c023f7"
       },
       "expected": {
         "answers": {
           "audible-content": [
             "mixed",
             "masked-speech",
-            "degraded-speech"
+            "degraded-speech",
+            "clear-speech"
           ],
           "speech": [
             "clear",

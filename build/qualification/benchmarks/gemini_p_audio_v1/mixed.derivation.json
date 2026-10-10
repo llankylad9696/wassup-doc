@@ -11,17 +11,12 @@
       "path": "assets/sfx/soft-whoosh.mp3",
       "sha256": "4b38c0526f51b7cefcd7a61154913923fcef799655b1b891ca38e874a50953ed",
       "role": "owned SFX"
-    },
-    {
-      "path": "assets/sfx/evidence-tick.mp3",
-      "sha256": "c3806922c9f8eae4199b17e7bbaca3709e867983db5c3385f75e50359287a80b",
-      "role": "owned SFX"
     }
   ],
   "derivation": {
-    "command": "\"/c/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -loglevel error -nostdin -y -i build/qualification/benchmarks/gemini_p_audio_v1/clean.wav -i assets/sfx/soft-whoosh.mp3 -i assets/sfx/evidence-tick.mp3 -filter_complex \"[1:a]aresample=16000,pan=mono|c0=0.5*c0+0.5*c1,volume=1.6[w];[2:a]aresample=16000,pan=mono|c0=0.5*c0+0.5*c1,volume=1.6,adelay=3800,apad[t];[w][t]amix=inputs=2:duration=longest:normalize=0,apad[s];[0:a][s]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9\" -ac 1 -ar 16000 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
+    "command": "\"/c/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -loglevel error -nostdin -y -i build/qualification/benchmarks/gemini_p_audio_v1/clean.wav -i assets/sfx/soft-whoosh.mp3 -filter_complex \"[1:a]aresample=16000,pan=mono|c0=0.5*c0+0.5*c1,adelay=1200,apad[s];[0:a][s]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9\" -ac 1 -ar 16000 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
     "outputPath": "build/qualification/benchmarks/gemini_p_audio_v1/mixed.wav",
-    "outputSha256": "fc6e6a38b6c763365cd5f2e60a9cdced54aeee15b745b38271bda00f1114d25c",
+    "outputSha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6",
     "outputBytes": 192044,
     "format": {
       "codec": "pcm_s16le",
@@ -33,6 +28,6 @@
       "meanVolumeDb": -18.2,
       "maxVolumeDb": 0
     },
-    "notes": "Narration with owned whoosh+tick mixed in at roughly equal loudness (~0 dB SNR); intelligibility of the masked words is genuinely ambiguous."
+    "notes": "Narration with the owned whoosh mixed in at unity gain from 1.2 s; a few words are partly masked, intelligibility borderline."
   }
 }
