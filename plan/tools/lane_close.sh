@@ -25,8 +25,10 @@ integrated() { # 0 when every changed or untracked (non-.tmp) file of the worktr
   return 0
 }
 
-active() { # a lane process is still running for this worktree/order
-  powershell.exe -NoProfile -Command "@(Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'plan/orders/$1/' -and \$_.CommandLine -match 'lane' }).Count" 2>/dev/null | tr -d '\r' | grep -qv '^0$'
+active() { # a lane process is still running for this worktree/order, or the worktree changed recently (LANE_WORKTREE reuse)
+  [ -d "$root/.worktrees/$1" ] && [ -n "$(find "$root/.worktrees/$1" -maxdepth 3 -newermt '-15 minutes' -not -path '*/.git*' -print -quit 2>/dev/null)" ] && return 0
+  # Only bash lane runners count; the query's own powershell command line also contains the pattern.
+  powershell.exe -NoProfile -Command "@(Get-CimInstance Win32_Process -Filter \"Name='bash.exe'\" | Where-Object { \$_.CommandLine -match 'lane[.A-Za-z0-9]*\.sh' -and \$_.CommandLine -match 'plan/orders/$1/' }).Count" 2>/dev/null | tr -d '\r' | grep -qv '^0$'
 }
 
 close_one() {
