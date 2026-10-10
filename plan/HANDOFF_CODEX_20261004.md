@@ -2521,3 +2521,12 @@ WALL CLOCK (user complaint 2026-10-10: ships still ~40 min preship)
 POST-EP001: main sync (codex/astra far ahead), UI v2 full suite, W462 rubric wiring, HyperFrames unused commands wiring.
 Quota rule: stop at 97% 5-hour / 99% weekly.
 - Ship+watch script committed at plan/orders/W449/ship_and_watch.sh (usage: bash plan/orders/W449/ship_and_watch.sh 44).
+
+## UPDATE 232 (2026-10-10 19:40, Opus) — weekly 98%, SAFE TO SWITCH (supersedes UPDATE 231 "RUNNING")
+- Ship 43: preship PASSED 403/403; engine:release suites PASSED (critical 42/42, all 403/403, 354 reused); release then
+  FAILED: "canonical test plan input manifest is malformed" (protected_validation_evidence.mjs ~218 vs W464 plan inputs).
+  Channel untouched (failure before stop/sync) — autopilot still running on 3e2c67f; EP001 P01 still blocked there.
+- RUNNING: W470 Astra lane (plan/orders/W470/; worktree .worktrees/W470) fixes the plan-input format at the root.
+NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance tests on main -> commit -> 
+  `bash plan/orders/W449/ship_and_watch.sh 44` (run_in_background). Preship should reuse heavily (harness only changes if
+  W470 touches affected_tests/verify_project_hardening). Then follow UPDATE 231 NEXT steps 1-4.
