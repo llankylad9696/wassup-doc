@@ -1,0 +1,146 @@
+[
+    {
+        "sha256":  "d7a53c74f540ba2a4ee10adfdeece481d59b4b25338d8d592960fd2fa1523a0d",
+        "path":  "build/audit/provider_qualification_release.json"
+    },
+    {
+        "sha256":  "6765315deb1ff8a791b8d952612f304655f59b47fadce3e6434edefc2a3cd15f",
+        "path":  "build/config/audio_source_classes.json"
+    },
+    {
+        "sha256":  "dc64db2ce7da3ddb2c2fb6217d9d502c1f1c8c95cc2e4eafeb04ff875d89f48d",
+        "path":  "build/releases/3e2c67f5d36b13bf591d1fce5be2feaae950e9598cbf29dd914f3b85b8c2eaca.d7a53c74f540ba2a4ee10adfdeece481d59b4b25338d8d592960fd2fa1523a0d.json"
+    },
+    {
+        "sha256":  "e8a33cb52b9bd369893788a2dccce146f25fcadf22778b733f941af6783d1a83",
+        "path":  "build/tools/affected_tests.mjs"
+    },
+    {
+        "sha256":  "8d3f2a51988c0e2de4794d20757aeb41ef7dec26e5ddc27e05c9210a142786e1",
+        "path":  "build/tools/engine_release.mjs"
+    },
+    {
+        "sha256":  "34b0b33a7e74e7819b6ee41f491e32526b4fa080f4008b8aa48a34bf3cf51e49",
+        "path":  "build/tools/lib/canonical_test_cache_inputs.mjs"
+    },
+    {
+        "sha256":  "84273700e7e3bb46c6a2f23def2d366fbe1e81e4b24e986041a935e09ab9e2f4",
+        "path":  "build/tools/lib/codex_bounded_response.mjs"
+    },
+    {
+        "sha256":  "3c1aa67b841936d1e202b1f0ce9f73760fb7df81aa7419adf358ebc1869d60fa",
+        "path":  "build/tools/lib/gemini_actual_media_observer.mjs"
+    },
+    {
+        "sha256":  "106ea71b06ab217aeabf2587bf9909d37265333dc19cd6a9f701ebbcd605c78c",
+        "path":  "build/tools/lib/gemini_p_audio_qualification.mjs"
+    },
+    {
+        "sha256":  "5d4d0fd566e3612596c1b545691c77adb8032b0e79e76b56d71a7a7d5fa50e6c",
+        "path":  "build/tools/lib/llm_client.mjs"
+    },
+    {
+        "sha256":  "e935ad1b4c3cf2f1880570ddfbe7dfd63e4f7bcdc7517cf9ac53f6a66e47a7b7",
+        "path":  "build/tools/lib/p12_delivery_supplier.mjs"
+    },
+    {
+        "sha256":  "51add64814464307b65e9ce29a0f82054a4742428863504e16b903610b6a55ca",
+        "path":  "build/tools/lib/p_chapter_audit.mjs"
+    },
+    {
+        "sha256":  "d0ee58076e424fc332305cf10a2a36e624d4243c75428bcfc214df1ed4ab0548",
+        "path":  "build/tools/lib/p_luna_routes.mjs"
+    },
+    {
+        "sha256":  "3efa1151734fe167b016265d809d35e6896f8ee447abeb31295cb7f9ecc0b23f",
+        "path":  "build/tools/lib/p_readiness.mjs"
+    },
+    {
+        "sha256":  "d008a56cd4079062813c5808d744acc7b5b96c9f83e8a7f59e5e275f19060248",
+        "path":  "build/tools/lib/p_recovery_resolver.mjs"
+    },
+    {
+        "sha256":  "bdf3bc402cafe04bd25e4802a45a45f336b031d2add8b0d931bf18ef1b8df710",
+        "path":  "build/tools/lib/p_stage_gates.mjs"
+    },
+    {
+        "sha256":  "fdfcaae321a9dd0cf0321163645ee90ff24fc04293c4a345e2009ca364118e30",
+        "path":  "build/tools/lib/test_input_trace.mjs"
+    },
+    {
+        "sha256":  "490769e4550a420890a091d91c34d24561505ffe5b0d3a652b1ecf5eb55e4ac7",
+        "path":  "build/tools/p11_render_chapters.mjs"
+    },
+    {
+        "sha256":  "4ed1540d98a2170f204bc64b3b221ec779a30002dd8c9f762b694482389735d0",
+        "path":  "build/tools/protected_validation_evidence.mjs"
+    },
+    {
+        "sha256":  "aee39a06d94a22edd3cf9e016b5f5fcd758030dd411c12a72454a3cc33e81249",
+        "path":  "build/tools/qualify_gemini_p_audio.mjs"
+    },
+    {
+        "sha256":  "9f2fe71399ac5da129da9f09a2a7c2d26323a736ce3348010ac663ff173562a8",
+        "path":  "build/tools/test_audio_source_classes.mjs"
+    },
+    {
+        "sha256":  "17fce6bd088db617d8d97ab884d4552e7b775894570bf05826aee4cec8c8d1a9",
+        "path":  "build/tools/test_canonical_test_reuse.mjs"
+    },
+    {
+        "sha256":  "2bff55b2d83fa1dadf2b6a06b704bdcf934ff9cbcc6897aa2682705a34503c54",
+        "path":  "build/tools/test_engine_release_train.mjs"
+    },
+    {
+        "sha256":  "362a9ca0365c9b7f9e284428971fb89a1dc06024a42a07bf91de84b505a04474",
+        "path":  "build/tools/test_gemini_p_audio_audition.mjs"
+    },
+    {
+        "sha256":  "89a06d2300402f96c72b136867baafa0db73f69526b898b3861a8af90ef4248c",
+        "path":  "build/tools/test_gemini_p_audio_qualification.mjs"
+    },
+    {
+        "sha256":  "acc2c9640145cc55326f1203883cc69a56b9d95fd29538b399343a5f1d3a118d",
+        "path":  "build/tools/test_p12_supplier_contract.mjs"
+    },
+    {
+        "sha256":  "db38ee5ab542cfa77a88313a4da23b271514f34c495cf911e20d920a903008dd",
+        "path":  "build/tools/test_p_audio_sourcing.mjs"
+    },
+    {
+        "sha256":  "e2121e723cf716ca28fb183e768f1bc0b11ac0ae6db959a3dc3addfbd9411bac",
+        "path":  "build/tools/test_p_luna_routes.mjs"
+    },
+    {
+        "sha256":  "6b1fe9429b267da625756a673d8de0f8a273222883b6d3971c015b0bc352e33b",
+        "path":  "build/tools/test_p_media_observation_packets.mjs"
+    },
+    {
+        "sha256":  "d0fdfe7795d057b84a9626e1fce2aba61c64ad9a168e5d99b2eb7a73af007d32",
+        "path":  "build/tools/test_p_readiness_ahead_gaps.mjs"
+    },
+    {
+        "sha256":  "311ae3e9f14b8e10aad882a10b28a57d7d0d5bbb42f13d438c385f4472c2aca6",
+        "path":  "build/tools/test_w466_p11_p12_contracts.mjs"
+    },
+    {
+        "sha256":  "1bcea0a8d69478b5eda508a8728b37de561fa73042a90e083f66e5923d344291",
+        "path":  "build/tools/test_w467_p09_readiness.mjs"
+    },
+    {
+        "sha256":  "4b6dd198e6ac640a7861bffd09c9f4dabe8320d9395b8dbb02d7cec528fd32f0",
+        "path":  "build/tools/test_w469_p01_admission.mjs"
+    },
+    {
+        "sha256":  "23cbba6dac30ddb821853525a77c17ae4449b3c59d3e434710c836bebdc57fd9",
+        "path":  "build/tools/test_w470_plan_inputs.mjs"
+    },
+    {
+        "sha256":  "bcac05ba327e624561259f0d6e45876145a79cb7b5f3b31f084f1338ef28756d",
+        "path":  "build/tools/verify_project_hardening.mjs"
+    },
+    {
+        "sha256":  "093a2013ee0f8d651445eec62ea4bd070f79396cc2139cb257232d9e28565f6c",
+        "path":  "research/channels/engineering-megaprojects/packaging_patterns.json"
+    }
+]

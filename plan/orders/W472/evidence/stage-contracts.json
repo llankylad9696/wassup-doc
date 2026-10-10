@@ -1,0 +1,30 @@
+{
+  "contextHash": "357d4e002297ffeb216d8dc81b4182766922f9f9b95b9fe3cb14b2a6fe864c39",
+  "stages": [
+    {
+      "stageId": "P01",
+      "roles": [
+        "script-package",
+        "script-context",
+        "script-validation"
+      ],
+      "gate": "PASS"
+    }
+  ],
+  "admissions": [
+    "p01-context-extract",
+    "p05-relevance",
+    "p06-relevance",
+    "p07-independent-review",
+    "p08-independent-review",
+    "p09-independent-review",
+    "p12-independent-review"
+  ],
+  "blocker": {
+    "stageId": "P02",
+    "code": "NARRATION_ALIGNMENT_ENGINE_UNAVAILABLE",
+    "message": "current engine commit cannot be resolved"
+  },
+  "transportCalls": 8,
+  "complete": false
+}

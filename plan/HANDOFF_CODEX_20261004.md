@@ -2553,3 +2553,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W471 (preship tail) does not repeat W463/W464: those cut test time (memo cache, release-train git memo) and added cross-tree reuse; W471 targets the git-heavy lane running serially after the general pool. Its option 2d (release-train speed) was partly done by W463; lane measures first.
 - Still open from UPDATE 231 WALL CLOCK (not in any lane yet): preship protected all-suite reuse hit-rate check; skip adopt critical-suite replay when engineTreeHash+suite identity match. Queue as W473 after W471 lands (same files).
 - Still open from W465/W467: live P09 audio qualification (qualify_gemini_p_audio.mjs --live, max-usd 0) and Freesound CC0 fill — run right after ship 44 adopts. W459 (Luna CLI route qualification) partial; P01 admission proven offline by W469.
+
+## UPDATE 236 (2026-10-10 21:40, Opus)
+- Ship 44: preship PASSED 21:01 (62 min); engine:release since 21:02 (task be6u6x6r2).
+- W471 DONE (.worktrees/W471, uncommitted): LPT order for serial lanes. git-heavy lane = 21.3 min serial (release_train 12.5 min), general ~12.5 min. Apply AFTER ship 44 (harness); 3 acceptance tests need host run (lane EPERM).
+- W472 DONE: fixed P01 D1 chapter-wide invalidation, D2 empty-ID strict schema refused pre-dispatch, D3 cross-run Luna receipt rejected. NOT in ship 44 -> may block live P01 again. Applied to main WORKING TREE (unstaged), verifying (task b4clac7tl, logs .tmp/*.w472.log). Commit if pass; ships in 45.
+- W472 open: P02-P13 reuse unproven (lane git EPERM; must run on host). Wholesale-invalidation reuse defects outside its writ: P04 page identity over ALL requirements (p_media_adapters), P07 global base/overlay checkpoints, P11 render identity includes global graph, P12 whole-census QA. -> W473 order (with preship wall-clock items from UPDATE 235). Report: plan/orders/W472/W472_contract_reuse_audit.md.
