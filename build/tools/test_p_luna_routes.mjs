@@ -94,3 +94,11 @@ test("bounded journal never caches rejected output and validates replay",async()
   const replay=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport:async()=>{throw new Error("valid completion must be replayed")},input});assert.equal(replay.text,"{}");assert.equal(sent,2);
  }finally{fixture.cleanup();}
 });
+
+test("a Luna refusal returned as a value keeps its reason through parsePModelJson",async()=>{
+  const {parsePModelJson}=await import("./lib/p_model_json.mjs");
+  const source=(await import("node:fs")).readFileSync(new URL("./lib/p_luna_routes.mjs",import.meta.url),"utf8");
+  assert.match(source,/const fail=\(code,message,extra=\{\}\)=>Object\.assign\(new Error\(message\),\{code,errorClass:code,reason:message,/);
+  const refusal=Object.assign(new Error("requested Luna output exceeds configured task ceiling"),{code:"output-budget-rejected",errorClass:"output-budget-rejected",reason:"requested Luna output exceeds configured task ceiling"});
+  assert.throws(()=>parsePModelJson(refusal,{root:process.cwd(),taskName:"p01-context-extract"}),/requested Luna output exceeds configured task ceiling/);
+});
