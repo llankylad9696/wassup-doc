@@ -42,10 +42,29 @@ const fixtureEpisode = assertFixtureEpisode(`EP${Number(firstFixtureEpisode.slic
 const priorFixtureEpisode = assertFixtureEpisode(firstFixtureEpisode);
 assert.ok(GATE_FILES_HARDCODED.includes(".gitattributes"), "checkout byte-normalization rules are protected engine inputs");
 
+// This suite intentionally replays several release/adoption cases against the
+// same fixture repositories. Read-only Git queries are deterministic until a
+// mutating command runs; memoising them removes thousands of repeated process
+// launches while the epoch bump keeps every assertion tied to current state.
+const gitReadCache=new Map(),gitEpoch=new Map();
+const gitMutators=new Set(["add","apply","branch","checkout","clean","commit","config","fetch","init","merge","mv","reset","rm","tag","update-index","update-ref","worktree"]);
+const gitKey=(root,args)=>`${path.resolve(root)}\0${args.join("\0")}`;
+const gitStateToken=root=>{
+  const base=path.resolve(root),gitPath=path.join(base,".git"),head=path.join(gitPath,"HEAD"),index=path.join(gitPath,"index"),config=path.join(gitPath,"config"),packed=path.join(gitPath,"packed-refs"),refs=path.join(gitPath,"refs"),tags=path.join(refs,"tags");
+  let ref="";try{const value=fs.readFileSync(head,"utf8").trim();if(value.startsWith("ref: "))ref=path.join(gitPath,value.slice(5));}catch{}
+  return [head,index,config,packed,refs,tags,ref].map(file=>{try{const stat=fs.statSync(file);return `${file}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;}catch{return `${file}:missing`;}}).join("|");
+};
+
 function git(root, ...args) {
+  const command=String(args[0]||""),mutating=gitMutators.has(command)&&!(command==="config"&&args.includes("--get"))&&!(command==="branch"&&args.includes("--show-current"));
+  const cacheable=!mutating&&(command==="rev-parse"||command==="config"&&args.includes("--get"));
+  if(cacheable){const key=gitKey(root,args),entry=gitReadCache.get(key),token=gitStateToken(root);if(entry?.epoch===gitEpoch.get(path.resolve(root))&&entry.token===token)return entry.value;}
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024});
   if (result.error || result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
-  return String(result.stdout || "").trim();
+  const value=String(result.stdout || "").trim(),resolved=path.resolve(root);
+  if(mutating){gitEpoch.set(resolved,(gitEpoch.get(resolved)||0)+1);for(const key of gitReadCache.keys())if(key.startsWith(`${resolved}\0`))gitReadCache.delete(key);}
+  else if(cacheable)gitReadCache.set(gitKey(root,args),{epoch:gitEpoch.get(resolved),token:gitStateToken(root),value});
+  return value;
 }
 
 function gitBytes(root, ...args) {

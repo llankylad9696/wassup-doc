@@ -4,8 +4,9 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {canonicalTestEnvironment, canonicalTestEvidence, getCanonicalTestCache, readTraceSet, runAffectedTests, tracedTestEnvironment} from "./affected_tests.mjs";
+import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, tracedTestEnvironment} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
+import {encodeTraceInput, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("canonical-reuse-");
@@ -106,19 +107,19 @@ test("changed dependency or mapped path forces rerun", () => {
   } finally { restoreCandidate(); }
 });
 
-test("child-process test with unresolvable spawn target stays candidate-scoped", () => {
+test("missing tool is a content-bound absence, and reuses across trees", () => {
   try {
     const name = "build/tools/test_fixture_missing_tool.mjs";
     process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash(7);
     runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
     const record = getCanonicalTestCache(root, name, {candidateTreeHash: hash(7)});
-    assert.equal(record.cacheScope, "candidate");
-    assert.ok(record.traceFallback.includes("unresolved-tool:w454-missing-tool-fixture"));
+    assert.equal(record.cacheScope, "traced");
+    assert.ok(readTraceSet(root, record.traceSetSha256).includes("@tool/w454-missing-tool-fixture"));
     write("build/tools/after_missing_tool.mjs", "export const after = true;\n"); commit("unrelated after missing tool");
     process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash(8);
     runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
-    assert.equal(count("build/runtime/missing.log"), 2);
-    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash(9)}), null);
+    assert.equal(count("build/runtime/missing.log"), 1);
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash(9)}).reused, "traced-inputs");
   } finally { restoreCandidate(); }
 });
 
@@ -150,6 +151,130 @@ test("per-run launcher values do not split traced identities (runs 24-27: 0 cros
   const source = fs.readFileSync(new URL("./affected_tests.mjs", import.meta.url), "utf8");
   assert.ok(source.includes("environmentKeyDigests: environmentKeyDigests()"), "traced records carry per-key environment digests");
   assert.ok(source.includes("CACHE_ENV_DRIFT keys="), "affected-test summary names environment keys that split identities");
+});
+
+test("stable runtime inputs, root listings and pre-existing temp files are exact inputs", () => {
+  const name = "build/tools/test_fixture_observed.mjs", external = path.join(path.dirname(root), `w464-external-${process.pid}.txt`);
+  try {
+    fs.writeFileSync(external, "external one");
+    write("build/runtime/input.json", '{"value":1}');
+    write(name, [
+      'import fs from "node:fs";',
+      'fs.readFileSync("build/runtime/input.json", "utf8");',
+      'fs.readdirSync(".");',
+      `fs.readFileSync(${JSON.stringify(external)}, "utf8");`,
+    ].join("\n"));
+    commit("observed input fixture");
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("a");
+    assert.equal(runAffectedTests(root, [name], {status: () => "", stdio: "pipe"})[0].status, "passed");
+    const record = getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")});
+    assert.equal(record?.reused, "traced-inputs");
+    const inputs = readTraceSet(root, record.traceSetSha256);
+    assert.ok(inputs.includes("build/runtime/input.json"));
+    assert.ok(inputs.includes("@list/."));
+    assert.ok(inputs.includes(`@external/${encodeTraceInput(external)}`));
+    write("build/runtime/input.json", '{"value":2}');
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")}), null, "runtime mutation invalidates even without an engine edit");
+    write("build/runtime/input.json", '{"value":1}');
+    fs.writeFileSync(external, "external two");
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")}), null, "external bytes invalidate");
+    fs.writeFileSync(external, "external one");
+    write("new-root-member.txt", "x");
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")}), null, "directory membership invalidates");
+    fs.unlinkSync(path.join(root, "new-root-member.txt"));
+  } finally { fs.rmSync(external, {force: true}); restoreCandidate(); }
+});
+
+test("read-only git queries bind their output; version probes do not bind the whole candidate", () => {
+  const name = "build/tools/test_fixture_git_query.mjs";
+  try {
+    write(name, 'import {spawnSync} from "node:child_process"; if (spawnSync("git", ["rev-parse", "--show-object-format"], {shell:false}).status !== 0) process.exit(1);\n');
+    commit("git query fixture");
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("a");
+    const result = runAffectedTests(root, [name], {status: () => "", stdio: "pipe"});
+    assert.equal(result[0].status, "passed");
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")})?.cacheScope, "traced");
+    const head = {cwd: ".", args: ["rev-parse", "HEAD"]}, token = `@git/${encodeTraceInput(head)}`;
+    const before = testInputDigest(root, token);
+    write("build/tools/another-unrelated.mjs", "export const x = 1;\n"); commit("new HEAD");
+    assert.notEqual(testInputDigest(root, token), before, "queries which consume HEAD must rerun after HEAD changes");
+    assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("b")})?.reused, "traced-inputs");
+    for (const args of [["config", "x.y", "z"], ["-c", "alias.x=!bad", "x"], ["reset", "--hard"], ["rev-parse", "--output=bad"]]) assert.equal(isTraceableGitQuery(args), false);
+  } finally { restoreCandidate(); }
+});
+
+test("tool bytes and missing-tool presence are checked, not just size and mtime", () => {
+  const tool = path.join(root, "fixture-tool.exe"), input = `@toolpath/${tool.replaceAll("\\", "/").replace(/^\/+/, "")}`;
+  const absent = testInputDigest(root, input);
+  const searchEnv = {PATH: root, PATHEXT: ".EXE"}, lookup = "@tool/fixture-tool.exe", missing = testInputDigest(root, lookup, searchEnv);
+  fs.writeFileSync(tool, "AAAA");
+  assert.notEqual(testInputDigest(root, lookup, searchEnv), missing, "a previously missing executable appearing on the search path invalidates reuse"); const old = fs.statSync(tool), before = testInputDigest(root, input);
+  fs.writeFileSync(tool, "BBBB"); fs.utimesSync(tool, old.atime, old.mtime);
+  assert.notEqual(testInputDigest(root, input), before);
+  assert.notEqual(before, absent);
+  fs.unlinkSync(tool);
+});
+
+test("mutated observations and incomplete traces cannot authorize portable reuse", () => {
+  const traceDir = makeTestTempDir("w464-trace-");
+  const input = "build/runtime/input.json", before = testInputDigest(root, input);
+  write(input, '{"changed":true}');
+  fs.writeFileSync(path.join(traceDir, "trace.json"), JSON.stringify({schemaVersion: 1, root, pid: 42, ppid: 1,
+    reads: [input], observed: {[input]: before}, reasons: []}));
+  const result = collectTestTrace(root, testName, {traceDir, pid: 42});
+  assert.equal(result.complete, false); assert.ok(result.reasons.includes("input-changed-during-test"));
+});
+
+test("suite reuse checks every current member and changing one lib runs exactly its one consumer", () => {
+  const names = ["build/tools/test_fixture_suite_a.mjs", "build/tools/test_fixture_suite_b.mjs"];
+  try {
+    write("build/tools/lib/suite_a.mjs", "export const a = 1;\n");
+    write("build/tools/lib/suite_b.mjs", "export const b = 1;\n");
+    write(names[0], 'import {a} from "./lib/suite_a.mjs"; console.log(a);\n');
+    write(names[1], 'import {b} from "./lib/suite_b.mjs"; console.log(b);\n'); commit("suite fixture");
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("a");
+    runAffectedTests(root, names, {status: () => "", stdio: "pipe", concurrency: 1});
+    const original = canonicalSuiteIdentity(root, names, {candidateTreeHash: hash("a")}); assert.ok(original);
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("b");
+    const reused = runAffectedTests(root, names, {status: () => "", stdio: "pipe", concurrency: 1});
+    assert.equal(canonicalSuiteIdentity(root, names, {candidateTreeHash: hash("b")}).identitySha256, original.identitySha256);
+    assert.equal(recordCanonicalSuiteReuse(root, "fixture", names, reused, {candidateTreeHash: hash("b")}).outcome, "hit");
+    assert.equal(canonicalSuiteIdentity(root, [...names, "build/tools/test_new.mjs"], {candidateTreeHash: hash("b")}), null);
+    write("build/tools/lib/suite_a.mjs", "export const a = 2;\n"); commit("one lib change");
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash("c");
+    assert.equal(planCanonicalTestReuse(root, names, {candidateTreeHash: hash("c")}).executions, 1);
+    const rows = runAffectedTests(root, names, {status: () => "", stdio: "pipe", concurrency: 1});
+    assert.equal(rows.filter(row => !row.reused).length, 1);
+    assert.equal(rows[1].reused, "traced-inputs");
+    assert.equal(recordCanonicalSuiteReuse(root, "fixture", names, rows, {candidateTreeHash: hash("c")}).outcome, "ran");
+    assert.equal(recordCanonicalSuiteReuse(root, "fixture", names, [rows[0]], {candidateTreeHash: hash("c")}).outcome, "miss");
+  } finally { restoreCandidate(); }
+});
+
+test("a PASS cannot bind to bytes changed between trace collection and batch publication", () => {
+  const name = "build/tools/test_fixture_delayed_publication.mjs", input = "build/runtime/delayed.json";
+  write(name, "export {};\n"); write(input, '{"v":1}');
+  const inputPaths = [name, input], inputHashes = Object.fromEntries(inputPaths.map(item => [item, testInputDigest(root, item)]));
+  write(input, '{"v":2}');
+  assert.equal(recordCanonicalTestResult(root, name, {candidateTreeHash: hash("e"), status: "passed", outputSha256: hash("f"), sourceIsolation: true,
+    trace: {complete: true, inputPaths, inputHashes}}), null);
+});
+
+test("the matching historical trace may be older than the newest three closures (W463)", () => {
+  const name = "build/tools/test_fixture_history.mjs"; write(name, "export {};\n");
+  const data = ["a", "b", "c", "d"].map(letter => `build/config/history-${letter}.json`);
+  data.forEach((input, index) => {
+    write(input, JSON.stringify({v: index}));
+    assert.ok(recordCanonicalTestResult(root, name, {candidateTreeHash: hash("abcd"[index]), status: "passed", outputSha256: hash("f"), sourceIsolation: true,
+      trace: {complete: true, inputPaths: [name, input]}}));
+  });
+  for (const input of data.slice(1)) write(input, '{"changed":true}');
+  assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("e")})?.sourceEngineTreeHash, hash("a"));
+  const failed = recordCanonicalTestResult(root, name, {candidateTreeHash: hash("e"), status: "passed", outputSha256: hash("f"), sourceIsolation: true,
+    trace: {complete: false, reasons: ["trace-missing-child"]}});
+  assert.equal(failed.cacheScope, "candidate");
+  assert.equal(failed.reuseDisabled, true, "an incomplete trace retains an execution receipt, never a reusable PASS");
+  assert.notEqual(getCanonicalTestCache(root, name, {candidateTreeHash: hash("e")})?.sourceEngineTreeHash, hash("e"));
 });
 
 test("a tampered trace set is never reused", () => {

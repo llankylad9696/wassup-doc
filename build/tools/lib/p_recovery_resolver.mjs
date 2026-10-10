@@ -52,6 +52,15 @@ function normalizedStat(stat, {file=false}={}) {
   return result;
 }
 
+// Keep directory timestamps in the source census so unchanged directory
+// metadata can be compared without canonicalizing every nested stat object.
+function normalizedDirectoryStat(stat) {
+  const result=normalizedStat(stat);
+  if(typeof stat.mtimeNs!=="bigint"||typeof stat.ctimeNs!=="bigint")throw new MemoIneligibleError("memo directory timestamps are unavailable");
+  result.mtimeNs=String(stat.mtimeNs);result.ctimeNs=String(stat.ctimeNs);
+  return result;
+}
+
 function memoLstat(file) {
   try{return fs.lstatSync(file,{bigint:true});}
   catch(error){if(error?.code==="ENOENT")throw new MemoIneligibleError("memo path is missing",error,true);throw new MemoIneligibleError("memo path cannot be inspected",error);}
@@ -91,8 +100,8 @@ function memoDirectoryIdentity(root, relative) {
   const normalized=relative===""?"":memoRelative(relative),{base}=memoRoot(root),target=normalized?path.resolve(base,...normalized.split("/")):base;
   const rel=path.relative(base,target),segments=rel?rel.split(path.sep):[],ancestors=[];let current=base;
   const rootStat=memoLstat(current);if(rootStat.isSymbolicLink()||!rootStat.isDirectory())throw new MemoIneligibleError("memo project root is not a real directory");
-  ancestors.push({path:"",...normalizedStat(rootStat)});
-  for(let index=0;index<segments.length;index+=1){current=path.join(current,segments[index]);const stat=memoLstat(current);if(stat.isSymbolicLink()||!stat.isDirectory())throw new MemoIneligibleError("memo directory path is unsafe");ancestors.push({path:segments.slice(0,index+1).join("/"),...normalizedStat(stat)});}
+  ancestors.push({path:"",...normalizedDirectoryStat(rootStat)});
+  for(let index=0;index<segments.length;index+=1){current=path.join(current,segments[index]);const stat=memoLstat(current);if(stat.isSymbolicLink()||!stat.isDirectory())throw new MemoIneligibleError("memo directory path is unsafe");ancestors.push({path:segments.slice(0,index+1).join("/"),...normalizedDirectoryStat(stat)});}
   return {path:normalized,ancestors};
 }
 
@@ -107,7 +116,13 @@ function memoFileOrAbsentState(root, relative) {
   }
 }
 
+const treeStateCache=new Map();
+const TREE_STATE_CACHE_MAX_ENTRIES=64;
+const treeStateCacheKey=(root,relative,allFiles)=>`${path.resolve(root)}\0${relative}\0${allFiles?"all":"source"}`;
+
 function memoTreeState(root, relative, {allFiles=false}={}) {
+  const cacheKey=treeStateCacheKey(root,relative,allFiles),cached=treeStateCache.get(cacheKey);
+  if(cached&&memoTreeMatches(root,cached,{allFiles}))return cached;
   const normalized=memoRelative(relative),rootState=memoDirectoryIdentity(root,normalized),base=path.resolve(root,...normalized.split("/")),entries=[];
   const walk=(directory,relativeDirectory)=>{
     const names=fs.readdirSync(directory).sort((left,right)=>left<right?-1:left>right?1:0);
@@ -116,7 +131,7 @@ function memoTreeState(root, relative, {allFiles=false}={}) {
       const child=path.join(directory,name),childRelative=`${relativeDirectory}/${name}`,stat=memoLstat(child);
       if(stat.isSymbolicLink())throw new MemoIneligibleError("memo tree contains a link or reparse point");
       if(stat.isDirectory()){
-        entries.push({path:childRelative,type:"directory",identity:normalizedStat(stat)});walk(child,childRelative);
+        entries.push({path:childRelative,type:"directory",identity:normalizedDirectoryStat(stat)});walk(child,childRelative);
       }else if(stat.isFile()){
         const includeState=allFiles||/\.(?:js|mjs|cjs|json)$/i.test(name);
         entries.push({path:childRelative,type:"file",...(includeState?{state:memoFileState(root,childRelative)}:{})});
@@ -125,36 +140,38 @@ function memoTreeState(root, relative, {allFiles=false}={}) {
   };
   walk(base,normalized);
   entries.sort((left,right)=>left.path<right.path?-1:left.path>right.path?1:0);
-  return {root:normalized,rootState,entries};
+  const result={root:normalized,rootState,entries};treeStateCache.set(cacheKey,result);
+  while(treeStateCache.size>TREE_STATE_CACHE_MAX_ENTRIES)treeStateCache.delete(treeStateCache.keys().next().value);
+  return result;
 }
 
 function memoTreeMatches(root, expected, {allFiles=false}={}) {
   try{
-    if(canonicalizeForHash(memoDirectoryIdentity(root,expected.root))!==canonicalizeForHash(expected.rootState))return false;
-    const expectedEntries=new Map(expected.entries.map(row=>[row.path,row])),seen=[];
-    const base=path.resolve(root,...expected.root.split("/"));
-    const walk=(directory,relativeDirectory)=>{
-      const names=fs.readdirSync(directory).sort((left,right)=>left<right?-1:left>right?1:0);
-      for(const name of names){
-        if(!name||name==="."||name===".."||name.includes("/")||name.includes("\\")||name.includes("\0"))return false;
-        const child=path.join(directory,name),childRelative=`${relativeDirectory}/${name}`,stat=memoLstat(child),previous=expectedEntries.get(childRelative);
-        if(stat.isSymbolicLink()||!previous)return false;
-        if(stat.isDirectory()){
-          if(previous.type!=="directory"||canonicalizeForHash(normalizedStat(stat))!==canonicalizeForHash(previous.identity))return false;
-          seen.push(childRelative);if(!walk(child,childRelative))return false;
-        }else if(stat.isFile()){
-          if(previous.type!=="file")return false;
-          const includeState=allFiles||/\.(?:js|mjs|cjs|json)$/i.test(name);
-          if(includeState){const file=normalizedStat(stat,{file:true});if(!previous.state||canonicalizeForHash(file)!==canonicalizeForHash(previous.state.file))return false;}
-          seen.push(childRelative);
-        }else return false;
+    const mismatch=()=>{treeStateCache.delete(treeStateCacheKey(root,expected.root,allFiles));return false;};
+    const currentRoot=memoDirectoryIdentity(root,expected.root);
+    const sameStat=(a,b)=>Boolean(a&&b&&a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs);
+    if(!sameStat(currentRoot.ancestors.at(-1),expected.rootState.ancestors.at(-1)))return mismatch();
+    // Enumerate names once per directory to catch additions/removals even when
+    // filesystem timestamps are restored, then stat known entries directly to
+    // catch content and metadata mutations without a recursive lstat walk.
+    const childrenByDirectory=new Map([[expected.root,[]]]);
+    for(const row of expected.entries){const parent=row.path.slice(0,row.path.lastIndexOf("/"));const name=row.path.slice(row.path.lastIndexOf("/")+1);const list=childrenByDirectory.get(parent)||[];list.push(name);childrenByDirectory.set(parent,list);if(row.type==="directory"&&!childrenByDirectory.has(row.path))childrenByDirectory.set(row.path,[]);}
+    for(const [relativeDirectory,expectedNames] of childrenByDirectory){
+      const directory=path.resolve(root,...relativeDirectory.split("/")),names=fs.readdirSync(directory).sort((a,b)=>a.localeCompare(b)),sortedExpected=expectedNames.slice().sort((a,b)=>a.localeCompare(b));
+      if(names.length!==sortedExpected.length||names.some((name,index)=>name!==sortedExpected[index]))return mismatch();
+    }
+    for(const row of expected.entries){
+      const stat=memoLstat(path.resolve(root,...row.path.split("/")));
+      if(row.type==="directory"){
+        if(stat.isSymbolicLink()||!stat.isDirectory()||!sameStat(normalizedDirectoryStat(stat),row.identity))return mismatch();
+      }else{
+        if(stat.isSymbolicLink()||!stat.isFile())return mismatch();
+        const includeState=allFiles||/\.(?:js|mjs|cjs|json)$/i.test(path.posix.basename(row.path));
+        if(includeState&&(!row.state||!sameStat(normalizedStat(stat,{file:true}),row.state.file)))return mismatch();
       }
-      return true;
-    };
-    if(!walk(base,expected.root))return false;
-    seen.sort((left,right)=>left<right?-1:left>right?1:0);
-    return canonicalizeForHash(seen)===canonicalizeForHash(expected.entries.map(row=>row.path).sort((left,right)=>left<right?-1:left>right?1:0));
-  }catch{return false;}
+    }
+    return true;
+  }catch{treeStateCache.delete(treeStateCacheKey(root,expected.root,allFiles));return false;}
 }
 
 function readMemoBytes(root, relative) {
