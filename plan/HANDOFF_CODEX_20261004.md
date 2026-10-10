@@ -2400,3 +2400,16 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - Ship 37 preship FAILED 5/260 (W461 widened selection): fixed in 232e45f (freesound CC0 test, rule registry docs, memo 15-min bound, UI test deadline).
 - RUNNING: ship 38 + EP001 watch (task b0cfzio0d; plan/orders/W449/ship_run38.out). W463 Astra lane (preship wall clock) running in parallel (task b6efp21yj).
 - Merged: W462 rubric pack (ce4ee72).
+
+## UPDATE 217 (2026-10-10 13:31, Opus) — Claude weekly 95% (resets 2026-10-14 17:59 UTC)
+- Ship 38 preship: 260 passed / 1 failed (test_operator_ui_snapshot under load; reader clamped the test deadline to 5 s). Fixed db2609b.
+  Harness files left untouched so ship 39 reuses ship 38's 260 passes.
+- RUNNING: ship 39 + EP001 watch (task bw5e04xaq; script scratchpad ship_and_watch.sh 39; out plan/orders/W449/ship_run39.out).
+  Script pre-runs the undefined-identifier scan, ships, then watches EP001 receipts and prints the newest
+  stages/*/attempts/*/error_detail.json on failure, DELIVERED on P13.
+- RUNNING: W463 Astra (Agent.Space) lane — preship wall clock (slow memo/release-train tests, reuse 19/260). Collect from
+  plan/orders/W463/W463.report.md + .worktrees/W463; verify on main, merge. Also ask it: affected_tests must print the
+  failing test's output tail into preship.log (ship 38 failure output was not recorded anywhere).
+- NEXT if P01 fails after ship 39: read error_detail.json, fix the cause, focused test, ship (no rehearsal — user rule).
+- Post-EP001 queue: main sync (codex/astra 2453+ ahead), operator UI v2 full suite, W462 rubric wiring (3 Luna orders in
+  plan/orders/W462/rubrics/implementation-orders.md), Freesound CC0 fill (sfx_library_fill.mjs), fframes-style inspection tools.
