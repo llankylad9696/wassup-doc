@@ -2530,3 +2530,6 @@ Quota rule: stop at 97% 5-hour / 99% weekly.
 NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance tests on main -> commit -> 
   `bash plan/orders/W449/ship_and_watch.sh 44` (run_in_background). Preship should reuse heavily (harness only changes if
   W470 touches affected_tests/verify_project_hardening). Then follow UPDATE 231 NEXT steps 1-4.
+
+## UPDATE 232b (2026-10-10, Opus) — weekly 98%, SAFE TO SWITCH
+- W470 applied to main INDEX (staged, uncommitted). Background job verifies 5 tests; if all pass it commits W470, appends UPDATE 233 and runs ship 44 + EP001 watch (plan/orders/W449/ship_run44.out). If W470 is still staged with no UPDATE 233: a test failed — read /tmp/test_*.log equivalents by re-running test_w470_plan_inputs, test_canonical_test_reuse, test_affected_tests_pool, test_engine_release_train; fix; commit; ship 44.
