@@ -27,7 +27,7 @@ try {
   fs.writeFileSync(path.join(chapterDir, "render.mp4"), "fixture render bytes");
   const provenancePath = path.join(chapterDir, "render_provenance.json");
   const renderFile = path.join(chapterDir, "render.mp4"), profile = loadDeliveryProfile(root);
-  fs.writeFileSync(provenancePath, JSON.stringify({episode, chapter: "chapter-a", outputSha256: sha256File(renderFile), bytes: fs.statSync(renderFile).size, inputFingerprint: chapterFingerprint(root, chapterDir), durationSeconds: 1, fps: 30, quality: "delivery", deliveryProfile: {id: profile.id, sha256: profile.sha256}}));
+  fs.writeFileSync(provenancePath, JSON.stringify({schemaVersion: 2, gpu: true, renderIdentity: {identitySha256: "7".repeat(64), components: {gpu: true}}, episode, chapter: "chapter-a", outputSha256: sha256File(renderFile), bytes: fs.statSync(renderFile).size, inputFingerprint: chapterFingerprint(root, chapterDir), durationSeconds: 1, fps: 30, quality: "delivery", deliveryProfile: {id: profile.id, sha256: profile.sha256}}));
   const manifest = {episode, chapters: [{id: "chapter-a", dur: 1}]};
   assert.equal(validateChapterManifest({root, episode, manifest}).ok, true, "current hash-bound chapter QA evidence closes");
   fs.writeFileSync(path.join(chapterDir, "index.html"), "<main>changed chapter</main>");

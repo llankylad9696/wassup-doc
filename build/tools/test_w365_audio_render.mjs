@@ -37,7 +37,7 @@ try{
   const chaptersRoot=path.join(root,"videos",episode,"chapters"),chapterDir=path.join(chaptersRoot,"chapter-a");fs.mkdirSync(chapterDir,{recursive:true});
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));fs.writeFileSync(path.join(root,"package.json"),"{}\n");
   fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"retained voice");fs.writeFileSync(path.join(chapterDir,"index.html"),"<audio src=\"../../../../assets/TH_Converted.mp3\"></audio>");fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"mix source");fs.writeFileSync(path.join(chapterDir,"p"),"PChapter input closure");
-  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile};
+  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile,renderGraphHash:"9".repeat(64)};
   const grants=()=>({stageRunId:"fixture-stage",parentRunId:"fixture-stage",env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture-token"}});
   let sessions=0,renders=0,closed=0,active=0,maxActive=0;
   const factory=async(_root,options)=>{sessions++;assert(options.env.HYPERFRAMES_HANDOFF_TOKEN);return {cliSha256:hash("pinned-cli"),async render(request){renders++;active++;maxActive=Math.max(maxActive,active);assert.equal(request.gpu,true);assert.equal(typeof request.fps,"string");assert.equal(request.fps,String(profile.profile.video.frameRate));fs.writeFileSync(request.outputPath,"mock rendered chapter");active--;return {elapsedSeconds:1};},async close(){closed++;}};};
