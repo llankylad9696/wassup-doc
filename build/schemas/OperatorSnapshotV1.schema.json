@@ -1,0 +1,1113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "OperatorSnapshotV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "observedAt",
+    "channel",
+    "selection",
+    "episodes",
+    "stages",
+    "jobs",
+    "routes",
+    "release",
+    "spend",
+    "logs",
+    "sources",
+    "diagnostics"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "OperatorSnapshotV1"
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slug",
+        "name"
+      ],
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episodeId",
+        "jobId",
+        "runId",
+        "reason"
+      ],
+      "properties": {
+        "episodeId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "jobId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "episodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "episodeId",
+          "jobId",
+          "manifestStatus",
+          "location",
+          "sourceRefs"
+        ],
+        "properties": {
+          "episodeId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manifestStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "type": "string"
+          },
+          "sourceRefs": {
+            "$ref": "#/$defs/refs"
+          }
+        }
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stage"
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobId",
+          "episodeId",
+          "status",
+          "recordedStage",
+          "nextEligibleAt",
+          "lease",
+          "sourceRefs"
+        ],
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "episodeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "recordedStage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextEligibleAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lease": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "pid",
+              "instanceId",
+              "heartbeatAt",
+              "ageMs"
+            ],
+            "properties": {
+              "state": {
+                "type": "string"
+              },
+              "pid": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "instanceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "heartbeatAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ageMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "sourceRefs": {
+            "$ref": "#/$defs/refs"
+          }
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task",
+          "provider",
+          "model",
+          "transport",
+          "configured",
+          "qualification",
+          "health",
+          "quotaDimensions",
+          "sourceRefs"
+        ],
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transport": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "qualification": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "observedAt",
+              "expiresAt",
+              "validationScope"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "validationScope": {
+                "type": "string"
+              }
+            }
+          },
+          "health": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "code",
+              "observedAt",
+              "nextEligibleAt"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "observedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nextEligibleAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "quotaDimensions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scope": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "remaining": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "window": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resetAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "observedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "sourceRefs": {
+            "$ref": "#/$defs/refs"
+          }
+        }
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adopted",
+        "releaseEvidence",
+        "shipMarker",
+        "syncObservations",
+        "steps",
+        "sourceRefs"
+      ],
+      "properties": {
+        "adopted": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "engineTreeHash",
+            "sourceCommit",
+            "releaseIdentityHash",
+            "releaseFile",
+            "adoptedAt"
+          ],
+          "properties": {
+            "engineTreeHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceCommit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "releaseIdentityHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "releaseFile": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "adoptedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "releaseEvidence": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "engineTreeHash",
+            "sourceCommit",
+            "releaseIdentityHash",
+            "releaseFile"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "engineTreeHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceCommit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "releaseIdentityHash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "releaseFile": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "shipMarker": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "ageMs"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "ageMs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "syncObservations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "engineHead": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channelHead": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attempt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "durationMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "budgetMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "recordedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceCommit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "engineTreeHash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/refs"
+        }
+      }
+    },
+    "spend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "episodeId",
+        "totalUsd",
+        "completeness",
+        "unpricedCalls",
+        "ceilingUsd",
+        "tokens",
+        "nonLlmCoverage",
+        "sourceRefs"
+      ],
+      "properties": {
+        "scope": {
+          "const": "episode-llm-recorded"
+        },
+        "episodeId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "totalUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "completeness": {
+          "enum": [
+            "recorded",
+            "lower-bound",
+            "unavailable"
+          ]
+        },
+        "unpricedCalls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ceilingUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prompt",
+            "completion",
+            "cached",
+            "cacheWrite"
+          ],
+          "properties": {
+            "prompt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "completion": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cached": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cacheWrite": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "nonLlmCoverage": {
+          "const": "unavailable"
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/refs"
+        }
+      }
+    },
+    "logs": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "stdout",
+        "stderr"
+      ],
+      "properties": {
+        "stdout": {
+          "$ref": "#/$defs/log"
+        },
+        "stderr": {
+          "$ref": "#/$defs/log"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "root",
+          "path",
+          "quality",
+          "observedAt",
+          "mtime",
+          "sha256",
+          "bytesRead",
+          "truncated"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "root": {
+            "enum": [
+              "channel",
+              "engine",
+              "code"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "ok",
+              "missing",
+              "invalid",
+              "unsupported",
+              "inconsistent",
+              "denied",
+              "limited"
+            ]
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mtime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "bytesRead": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "sourceRef",
+          "episodeId",
+          "stageId",
+          "summary"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "sourceRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "episodeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "attempt",
+        "attemptScope",
+        "runScope",
+        "observedFileCount",
+        "outcome",
+        "startedAt",
+        "endedAt",
+        "sourceRefs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "attemptScope": {
+          "const": "input-identity"
+        },
+        "runScope": {
+          "enum": [
+            "current-run",
+            "pre-run"
+          ]
+        },
+        "observedFileCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/refs"
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stageId",
+        "name",
+        "status",
+        "rawStatus",
+        "runId",
+        "stageRunId",
+        "receiptCompletedAt",
+        "recordedGateStatus",
+        "verificationScope",
+        "attempts",
+        "duration",
+        "reuse",
+        "errorSummary",
+        "sourceRefs"
+      ],
+      "properties": {
+        "stageId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "recorded-complete",
+            "running-observed",
+            "deferred",
+            "backoff",
+            "blocked",
+            "interrupted-observed",
+            "not-observed",
+            "unknown",
+            "conflict"
+          ]
+        },
+        "rawStatus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stageRunId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receiptCompletedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recordedGateStatus": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verificationScope": {
+          "const": "record-shape-and-binding-only"
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/attempt"
+          }
+        },
+        "duration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ms",
+            "kind",
+            "basis"
+          ],
+          "properties": {
+            "ms": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "kind": {
+              "enum": [
+                "completed",
+                "elapsed",
+                "unknown"
+              ]
+            },
+            "basis": {
+              "enum": [
+                "timing-ledger",
+                "stage-journal",
+                null
+              ]
+            }
+          }
+        },
+        "reuse": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "latestOutcome",
+            "scope",
+            "ordinal",
+            "counts",
+            "missReason"
+          ],
+          "properties": {
+            "latestOutcome": {
+              "enum": [
+                "hit",
+                "miss",
+                "ran",
+                "refused",
+                null
+              ]
+            },
+            "scope": {
+              "const": "episode-ledger"
+            },
+            "ordinal": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "hit",
+                "miss",
+                "ran",
+                "refused"
+              ],
+              "properties": {
+                "hit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "miss": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ran": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "refused": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "missReason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "errorSummary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/refs"
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lines",
+        "truncated",
+        "sourceRef"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "sourceRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

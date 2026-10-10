@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "provenance": {
+    "kind": "synthetic-shape-fixture",
+    "sourceWriter": "build/tools/lib/p_stage_runtime.mjs and build/tools/lib/p_pre_run_result.mjs record contracts",
+    "sourceSchemas": [
+      "PipelinePointerV1",
+      "PipelineStageReceiptV1",
+      "PipelineStageResultV1"
+    ],
+    "captureRevision": "d6b2c50e3193ddc784668702c32e049d00b654b2",
+    "redactions": "All identifiers, hashes, summaries, and timestamps are synthetic; no channel or production state was read.",
+    "fixtureByteSha256": "9b4eaae7f589e14e81cce1d75b918a7c1f877196519dfc93da09e3b865e942b8"
+  },
+  "files": {
+    "build/channel_project.json": {
+      "schemaVersion": 1,
+      "slug": "fixture-channel",
+      "name": "Fixture Channel",
+      "engineRoot": null
+    },
+    "build/production_mode.json": {
+      "schemaVersion": 1,
+      "episode": "EP900"
+    },
+    "build/runtime/pipeline/EP900/current.json": {
+      "schemaVersion": "PipelinePointerV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runConfigPath": "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/run_config.json",
+      "runConfigHash": "sha256:713af7822d9825152702cb5b89ae8b2ea22109a4e972c44dd0344deb35bf62b8"
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/run_config.json": {
+      "schemaVersion": "RunConfigV1",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "episodeId": "EP900",
+      "channelId": "fixture-channel",
+      "engineCommit": "0000000000000000000000000000000000000000",
+      "adoptedEngineTreeHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "build/runtime/pipeline/EP900/receipts/P00.json": {
+      "schemaVersion": "PipelineStageReceiptV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P00",
+      "stageRunId": "stage-run-00",
+      "producerVersion": "fixture-v1",
+      "inputHashes": {},
+      "dependencies": [],
+      "outputs": [
+        {
+          "role": "run-config",
+          "path": "runs/run_config.json",
+          "sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "bytes": 4,
+          "payloadSchema": "RunConfigV1",
+          "manifestPath": "runs/run_config.manifest.json",
+          "manifestHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "workUnits": [],
+      "gate": {
+        "id": "p00-gate-v1",
+        "version": "1",
+        "status": "PASS",
+        "validationHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "completedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P00/receipt.json": {
+      "schemaVersion": "PipelineStageReceiptV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P00",
+      "stageRunId": "stage-run-00",
+      "producerVersion": "fixture-v1",
+      "inputHashes": {},
+      "dependencies": [],
+      "outputs": [
+        {
+          "role": "run-config",
+          "path": "runs/run_config.json",
+          "sha256": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "bytes": 4,
+          "payloadSchema": "RunConfigV1",
+          "manifestPath": "runs/run_config.manifest.json",
+          "manifestHash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ],
+      "workUnits": [],
+      "gate": {
+        "id": "p00-gate-v1",
+        "version": "1",
+        "status": "PASS",
+        "validationHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "completedAt": "2026-01-01T00:00:00.000Z"
+    },
+    "build/runtime/pipeline/EP900/receipts/P01.json": {
+      "schemaVersion": "PipelineStageReceiptV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P01",
+      "stageRunId": "stage-run-01",
+      "producerVersion": "fixture-v1",
+      "inputHashes": {},
+      "dependencies": [
+        {
+          "stageId": "P00",
+          "receiptPath": "receipts/P00.json",
+          "receiptHash": "sha256:b96a066b9619b84b4939aa12e7472d5baebf4c7556b062a35f9f65ed89b81c06",
+          "contentIdentity": "sha256:dc1d89d101705d9a4dbfb9c09c342e34cd74dfdf1e29aa6cf11d50834e10cf20"
+        }
+      ],
+      "outputs": [],
+      "workUnits": [],
+      "gate": {
+        "id": "p01-gate-v1",
+        "version": "1",
+        "status": "PASS",
+        "validationHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "completedAt": "2026-01-01T00:01:00.000Z"
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P01/receipt.json": {
+      "schemaVersion": "PipelineStageReceiptV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P01",
+      "stageRunId": "stage-run-01",
+      "producerVersion": "fixture-v1",
+      "inputHashes": {},
+      "dependencies": [
+        {
+          "stageId": "P00",
+          "receiptPath": "receipts/P00.json",
+          "receiptHash": "sha256:b96a066b9619b84b4939aa12e7472d5baebf4c7556b062a35f9f65ed89b81c06",
+          "contentIdentity": "sha256:dc1d89d101705d9a4dbfb9c09c342e34cd74dfdf1e29aa6cf11d50834e10cf20"
+        }
+      ],
+      "outputs": [],
+      "workUnits": [],
+      "gate": {
+        "id": "p01-gate-v1",
+        "version": "1",
+        "status": "PASS",
+        "validationHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "completedAt": "2026-01-01T00:01:00.000Z"
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P02/attempts/attempt-failed/result.json": {
+      "schemaVersion": "PipelineStageResultV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P02",
+      "stageRunId": "attempt-failed",
+      "status": "BLOCKED",
+      "receiptPath": null,
+      "receiptHash": null,
+      "error": {
+        "schemaVersion": "CommonErrorV1",
+        "code": "CAPABILITY_UNAVAILABLE",
+        "action": "BLOCK_RUN",
+        "message": "Synthetic capability unavailable.",
+        "retryable": false,
+        "nextEligibleAt": null
+      },
+      "nextEligibleAt": null,
+      "inputIdentityHash": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "routeHealthHash": null
+    },
+    "build/runtime/pipeline/EP900/runs/pre-run/stages/P03/attempts/pre-run-refusal/result.json": {
+      "schemaVersion": "PipelineStageResultV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": null,
+      "stageId": "P03",
+      "stageRunId": "pre-run-refusal",
+      "status": "BLOCKED",
+      "receiptPath": null,
+      "receiptHash": null,
+      "error": {
+        "schemaVersion": "CommonErrorV1",
+        "code": "MISSING_FIELD",
+        "action": "REPAIR_INPUT",
+        "message": "Synthetic pre-run refusal.",
+        "retryable": false,
+        "nextEligibleAt": null
+      },
+      "nextEligibleAt": null,
+      "inputIdentityHash": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "routeHealthHash": null,
+      "invocation": {
+        "episodeArg": "EP900",
+        "jobPath": "production/jobs/fixture-job-900"
+      }
+    },
+    "production/jobs/fixture-job-900/job.json": {
+      "schemaVersion": 1,
+      "jobId": "fixture-job-900",
+      "episode": "EP900",
+      "pipelineId": "p00-p13-v1",
+      "state": {
+        "schemaVersion": 1,
+        "status": "ACTIVE"
+      },
+      "status": "active",
+      "pipelineStage": "P02"
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P00/attempts/stage-run-00/result.json": {
+      "schemaVersion": "PipelineStageResultV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P00",
+      "stageRunId": "stage-run-00",
+      "status": "COMPLETE",
+      "receiptPath": "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P00/receipt.json",
+      "receiptHash": "sha256:b96a066b9619b84b4939aa12e7472d5baebf4c7556b062a35f9f65ed89b81c06",
+      "error": null,
+      "nextEligibleAt": null
+    },
+    "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P01/attempts/stage-run-01/result.json": {
+      "schemaVersion": "PipelineStageResultV1",
+      "episodeId": "EP900",
+      "jobId": "fixture-job-900",
+      "runId": "run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stageId": "P01",
+      "stageRunId": "stage-run-01",
+      "status": "COMPLETE",
+      "receiptPath": "build/runtime/pipeline/EP900/runs/run-v1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stages/P01/receipt.json",
+      "receiptHash": "sha256:bfcbafb62234cb1cd8251e64b0e05d2e94ff05b733edbb40ceacd7d1d6e02ce0",
+      "error": null,
+      "nextEligibleAt": null
+    }
+  }
+}
