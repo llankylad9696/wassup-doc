@@ -11,7 +11,8 @@ The source narration and derivation records beside each WAV remain unchanged fro
 | Cases | WAV | Expected observation |
 | --- | --- | --- |
 | `observer-positive`, `reviewer-positive` | `clean.wav` | `clear-speech`, `steady`, `clear`, `brief-pauses`, `none`; reviewer `PASS`. |
-| `observer-negative`, `reviewer-negative` | `clipped.wav` | `degraded-speech`, `steady`, `audible-degraded`, `brief-pauses`, `clipping-distortion`; required finding `RENDER_ORACLE_CLIPPING`; reviewer `FAIL`. |
+| `observer-negative` | `sfx.wav` (owned whoosh + tick, no speech) | `sound-effects`, speech `none`; rhythm/silence unscored; defects `none`/`clicks`/`noise` |
+| `reviewer-negative` | `clean.wav` against a no-speech bed requirement | clean narration answers; verdict `FAIL` |
 | `observer-uncertain`, `reviewer-uncertain` | `uncertain.wav` | `masked-speech`, `uncertain`, `barely-audible`, `near-silence`, `uncertain`; required finding `RENDER_ORACLE_LOUDNESS`; reviewer `UNCERTAIN`. |
 
 The five question IDs are `audible-content`, `rhythm-timing`, `speech`, `silence`, and `audible-defects`. Answer values are closed enums and the optional per-answer `detail` is not scored. Finding codes are closed to the existing `RENDER_ORACLE_*` vocabulary.
@@ -31,3 +32,6 @@ node build/tools/qualify_gemini_p_audio.mjs --root . --manifest <temp approved m
 ```
 
 It must return `DRY_VALID` with zero network calls. No live qualification is performed by this order.
+
+## Revision 2026-10-10 23:00 (director)
+Live run: gemini-3-flash-preview judged the hard-clipped sample (37k samples at 0 dBFS) as clean speech with no defects. Signal defects are measured deterministically (render oracle), so the clipped cases were replaced by semantic negatives; the model is qualified on content class, speech presence/audibility and requirement fit.

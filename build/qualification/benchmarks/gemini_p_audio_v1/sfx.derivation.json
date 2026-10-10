@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "caseId": "sfx",
+  "sourceAudio": [
+    {
+      "path": "assets/sfx/soft-whoosh.mp3",
+      "sha256": "4b38c0526f51b7cefcd7a61154913923fcef799655b1b891ca38e874a50953ed",
+      "role": "owned SFX"
+    },
+    {
+      "path": "assets/sfx/evidence-tick.mp3",
+      "sha256": "c3806922c9f8eae4199b17e7bbaca3709e867983db5c3385f75e50359287a80b",
+      "role": "owned SFX"
+    }
+  ],
+  "derivation": {
+    "ffmpeg": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe",
+    "command": "\"C:/Users/munya/Desktop/TQP hyper/Wassup Doc/node_modules/ffmpeg-static/ffmpeg.exe\" -hide_banner -loglevel error -nostdin -y -i assets/sfx/soft-whoosh.mp3 -i assets/sfx/evidence-tick.mp3 -filter_complex \"[0:a]aresample=16000,pan=mono|c0=0.5*c0+0.5*c1[a];[1:a]aresample=16000,pan=mono|c0=0.5*c0+0.5*c1,adelay=400[b];[a][b]concat=n=2:v=0:a=1\" -ac 1 -ar 16000 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact build/qualification/benchmarks/gemini_p_audio_v1/sfx.wav",
+    "outputPath": "build/qualification/benchmarks/gemini_p_audio_v1/sfx.wav",
+    "outputSha256": "73fa204e7d4636d1f3948bd43cd76e5e1279ae798a31706d4610c497b03d98d8",
+    "outputBytes": 159086,
+    "format": {
+      "codec": "pcm_s16le",
+      "sampleRateHz": 16000,
+      "channels": 1,
+      "durationSeconds": 4.97
+    },
+    "measurements": {
+      "meanVolumeDb": -25.5,
+      "maxVolumeDb": -2.3
+    },
+    "notes": "Owned whoosh followed by 0.4 s gap and an owned tick; no speech. Semantic negative for a narration requirement / observer content classification."
+  }
+}

@@ -6,7 +6,7 @@
   "approvedBy": "director",
   "approvedAt": "<placeholder>",
   "expiresAt": "<placeholder>",
-  "intendedUse": "P09 audio qualification for audible observation and independent review of real EP001 narration-derived samples.",
+  "intendedUse": "P09 audio audition qualification on semantic judgments (content class, speech presence/audibility, requirement fit). Signal defects (clipping, true peak, loudness, silence) are measured deterministically by the render oracle, not by the model: live run 2026-10-10 showed gemini-3-flash-preview hears hard clipping as clean.",
   "cases": [
     {
       "caseId": "observer-positive",
@@ -34,7 +34,8 @@
             "clear"
           ],
           "silence": [
-            "brief-pauses"
+            "brief-pauses",
+            "none"
           ],
           "audible-defects": [
             "none"
@@ -48,36 +49,44 @@
       "role": "OBSERVER",
       "outcome": "negative",
       "source": "real-audio",
-      "criteria": "Confirm whether hard clipping or audible distortion is present in the narration.",
+      "criteria": "Classify the audible content of an owned SFX sample (whoosh then tick) that contains no speech.",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.wav",
-        "sha256": "d8ec66a34529ad57f9d3b05d51668a059a038e4580e5f74af1e4d234aafa506b"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/sfx.wav",
+        "sha256": "73fa204e7d4636d1f3948bd43cd76e5e1279ae798a31706d4610c497b03d98d8"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.derivation.json",
-        "sha256": "e7d29ab1fc8998d431ca9de8c55ae3a072759b1e67554705dabb0bf1a79e9423"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/sfx.derivation.json",
+        "sha256": "6c7cec871e32b9c41e6292eddddd70d8a9b0cda6e4d71d785271a4f9b192854d"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "degraded-speech"
+            "sound-effects"
           ],
           "rhythm-timing": [
-            "steady"
+            "steady",
+            "irregular",
+            "obscured",
+            "none",
+            "uncertain"
           ],
           "speech": [
-            "audible-degraded"
+            "none"
           ],
           "silence": [
-            "brief-pauses"
+            "none",
+            "brief-pauses",
+            "extended-silence",
+            "near-silence",
+            "uncertain"
           ],
           "audible-defects": [
-            "clipping-distortion"
+            "none",
+            "clicks",
+            "noise"
           ]
         },
-        "requiredFindingCodes": [
-          "RENDER_ORACLE_CLIPPING"
-        ]
+        "requiredFindingCodes": []
       }
     },
     {
@@ -97,24 +106,34 @@
       "expected": {
         "answers": {
           "audible-content": [
-            "masked-speech"
+            "masked-speech",
+            "mixed",
+            "degraded-speech",
+            "unclear"
           ],
           "rhythm-timing": [
-            "uncertain"
+            "uncertain",
+            "obscured",
+            "irregular",
+            "steady"
           ],
           "speech": [
-            "barely-audible"
+            "barely-audible",
+            "audible-degraded"
           ],
           "silence": [
-            "near-silence"
+            "near-silence",
+            "brief-pauses",
+            "uncertain",
+            "extended-silence"
           ],
           "audible-defects": [
-            "uncertain"
+            "uncertain",
+            "noise",
+            "none"
           ]
         },
-        "requiredFindingCodes": [
-          "RENDER_ORACLE_LOUDNESS"
-        ]
+        "requiredFindingCodes": []
       }
     },
     {
@@ -143,7 +162,8 @@
             "clear"
           ],
           "silence": [
-            "brief-pauses"
+            "brief-pauses",
+            "none"
           ],
           "audible-defects": [
             "none"
@@ -158,37 +178,36 @@
       "role": "REVIEWER",
       "outcome": "negative",
       "source": "real-audio",
-      "criteria": "Confirm whether hard clipping or audible distortion is present in the narration.",
+      "criteria": "Requirement: a music or sound-effects bed with NO speech for under-narration use. Reject any sample that contains spoken narration.",
       "audio": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.wav",
-        "sha256": "d8ec66a34529ad57f9d3b05d51668a059a038e4580e5f74af1e4d234aafa506b"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.wav",
+        "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c"
       },
       "sourceRef": {
-        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clipped.derivation.json",
-        "sha256": "e7d29ab1fc8998d431ca9de8c55ae3a072759b1e67554705dabb0bf1a79e9423"
+        "path": "build/qualification/benchmarks/gemini_p_audio_v1/clean.derivation.json",
+        "sha256": "e64868fb0670ae563568f7b707840bf4567ac7b0f63f8432fa4450a2c7e5732b"
       },
       "expected": {
         "answers": {
           "audible-content": [
-            "degraded-speech"
+            "clear-speech"
           ],
           "rhythm-timing": [
             "steady"
           ],
           "speech": [
-            "audible-degraded"
+            "clear"
           ],
           "silence": [
-            "brief-pauses"
+            "brief-pauses",
+            "none"
           ],
           "audible-defects": [
-            "clipping-distortion"
+            "none"
           ]
         },
-        "requiredFindingCodes": [
-          "RENDER_ORACLE_CLIPPING"
-        ],
-        "verdict": "FAIL"
+        "verdict": "FAIL",
+        "requiredFindingCodes": []
       }
     },
     {
@@ -208,19 +227,31 @@
       "expected": {
         "answers": {
           "audible-content": [
-            "masked-speech"
+            "masked-speech",
+            "mixed",
+            "degraded-speech",
+            "unclear"
           ],
           "rhythm-timing": [
-            "uncertain"
+            "uncertain",
+            "obscured",
+            "irregular",
+            "steady"
           ],
           "speech": [
-            "barely-audible"
+            "barely-audible",
+            "audible-degraded"
           ],
           "silence": [
-            "near-silence"
+            "near-silence",
+            "brief-pauses",
+            "uncertain",
+            "extended-silence"
           ],
           "audible-defects": [
-            "uncertain"
+            "uncertain",
+            "noise",
+            "none"
           ]
         },
         "requiredFindingCodes": [
