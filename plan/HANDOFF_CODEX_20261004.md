@@ -2444,3 +2444,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
   timeout (uncached isolated replay incl. test_engine_release_train). Fixed (45-min bound + guard) in this commit range.
 - titanic-works is synced-but-unadopted with autopilot STOPPED until a ship adopts.
 - RUNNING: ship 41 + EP001 watch. W464 still held (harness change would force a full preship rerun); merge after EP001 moves.
+
+## UPDATE 223 (2026-10-10 15:40, Opus)
+- Ship 41 refused at export: channel was synced-unadopted from ship 40 (projection != lineage). Recovery: reset channel
+  to last adoption commit 3f20e5c (git -C channels/titanic-works reset --hard 3f20e5c); lineage read OK.
+  LESSON: a failed adopt leaves the channel synced-unadopted; next ship needs the channel reset to its last adopt commit
+  (ship_release.sh should do this itself — backlog).
+- RUNNING: ship 41b + EP001 watch (plan/orders/W449/ship_run41b.out).
