@@ -2456,3 +2456,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - RUNNING: W465 Astra forward audit of EP001 P02-P13 on a private copy (.tmp/W465-shadow) -> plan/orders/W465/W465_forward_audit.md
   (+ .worktrees/W465). Batch its fixes with the next ship after P01 moves.
 - RUNNING: ship 41b (preship since 15:37) + EP001 watch.
+
+## UPDATE 225 (2026-10-10 16:20, Opus) — weekly 96% (stop at 99% weekly / 97% 5-hour)
+- W465 forward audit DONE (plan/orders/W465/W465_forward_audit.md): 6 code defects R1-R6 in P09-P12 + I1-I4.
+- RUNNING: W466 (R2-R5 P11/P12 contracts) and W467 (R1 P09 qualification, R6 readiness, I1 packaging research, I2 AI33 music
+  authority) Astra lanes in parallel. Verify each on main, merge, ship ONE batch with W464 after P01 moves (or with P01 fix).
+- After W467 merge: run live P09 audio qualification once (command in W467 report); Freesound CC0 fill (sfx_library_fill.mjs).
+- RUNNING: ship 41b (preship since 15:37) + EP001 watch.
