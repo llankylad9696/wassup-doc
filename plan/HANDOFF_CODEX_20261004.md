@@ -2348,3 +2348,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      measurement profile, live qualification record). W458C (astra) fixing W458 regressions. NEXT: merge W459 (+W458C),
      ship, EP001 resumes at P01 (P00 receipt reusable). Follow-ups: stage-journal lock held up to 28 s per mutate;
      P-stage error messages lose the underlying reason (only the code survives).
+208. UPDATE (2026-10-10 04:50, Claude director): W459 (astra) partial: lane sandbox could not execute the CLI; its key
+     finding: P01 uses the bounded route (not the native profile inspector) and its oneOf schema was refused ->
+     fixed (P01 strict wire object + fromWire). W458C merged (9dd9283). RUNNING: ship run 32
+     (plan/orders/W449/ship_run32.out) = launcher fix + P01 schema + W458C. AFTER it adopts: watch EP001 P01.
+     NOT in run 32, MUST SHIP BEFORE 2026-10-12: dfa3461 Codex model catalogue refresh (old one expires 10-12).
+     W459 worktree keeps the unfinished CLI-profile qualifier (not merged; native route not used by P stages).
