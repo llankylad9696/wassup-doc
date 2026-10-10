@@ -2488,7 +2488,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 ## UPDATE 229 (2026-10-10 17:45, Opus)
 - P01 ROOT CAUSE FIXED (W469): bare-hex P00 contextHash refused by codex_bounded_response (needed sha256:). Committed.
 - W464 committed 6f16271 (verified on main). Batch on main: W464 + W466/W467/W468 + f8c3646 + W469.
-- RUNNING: ship 42 + EP001 watch (scratchpad ship_and_watch.sh 42; plan/orders/W449/ship_run42.out). Preship reruns everything
+- RUNNING: ship 42 + EP001 watch (plan/orders/W449/ship_and_watch.sh <n>; plan/orders/W449/ship_run42.out). Preship reruns everything
   once (harness changed by W464). If adopt fails: reset channel to its last "channel: adopt" commit before the next ship.
 - After P09 is reached: live P09 audio qualification (see W467 report) may be needed.
 
@@ -2520,3 +2520,4 @@ WALL CLOCK (user complaint 2026-10-10: ships still ~40 min preship)
   critical suite at adopt when engineTreeHash+suite identity match (validate-once rule).
 POST-EP001: main sync (codex/astra far ahead), UI v2 full suite, W462 rubric wiring, HyperFrames unused commands wiring.
 Quota rule: stop at 97% 5-hour / 99% weekly.
+- Ship+watch script committed at plan/orders/W449/ship_and_watch.sh (usage: bash plan/orders/W449/ship_and_watch.sh 44).
