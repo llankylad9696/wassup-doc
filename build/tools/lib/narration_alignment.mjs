@@ -61,12 +61,11 @@ function ensureInside(root, target) {
   if (absolute !== base && !absolute.startsWith(`${base}${path.sep}`)) throw new Error("retained S05 path escapes project root");
   return absolute;
 }
+// The running code's own checkout HEAD, the same identity P00 freezes as runConfig.engineCommit (p_stage_runtime).
+// A channel's engineRoot pointer names the dev engine repo, whose HEAD moves with every engine commit, so following it
+// made every P02 publication fail as "produced by a different engine commit" (2026-10-10, W472 shadow).
 function currentEngineCommit(root) {
-  let engineRoot = path.resolve(root);
-  try {
-    const pointer = JSON.parse(fs.readFileSync(path.join(engineRoot, "build", "channel_project.json"), "utf8"));
-    if (pointer?.schemaVersion === 1 && typeof pointer.engineRoot === "string" && pointer.engineRoot.trim()) engineRoot = path.resolve(engineRoot, pointer.engineRoot);
-  } catch {}
+  const engineRoot = path.resolve(root);
   if (fs.existsSync(path.join(engineRoot, ".git"))) {
     const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false});
     const commit = result.status === 0 ? String(result.stdout || "").trim() : "";

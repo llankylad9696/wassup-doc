@@ -20,13 +20,15 @@ assert.deepEqual(graph.sources,sources,"retained URLs and titles remain unchange
 assert.deepEqual(graph.anchors,anchors,"S06 anchor records remain unchanged");
 assert.deepEqual(graph.chapters.map(row=>row.beatIds),[["opening"],["result"]]);
 
+// Model fixtures use the producer's strict wire shape, including empty ids.
+const wireResponse=value=>({...value,beats:value.beats.map(row=>Object.fromEntries(Object.entries(row).map(([key,item])=>[key,key==="beatId"?item:Array.isArray(item)?{status:"APPLICABLE",ids:item,reason:""}:{...item,ids:[]}])))});
 const root=makeTestTempDir("p01-chapter-projection-fixture-");let calls=0;
 const lunaClient={getTaskSpec:()=>({maxTokens:900}),call:async(_task,request)=>{
   calls++;
   const body=JSON.parse(request.userText),chapter=body.chapter||JSON.parse(body.request).chapter;
   const row=chapter.beatIds[0];
   const response=calls===1?{chapterId:chapter.chapterId,beats:[{beatId:row,claimIds:Array(25).fill("claim-a"),entityIds:[],dateIds:[],placeIds:[],actionIds:[],sourceRefIds:[],negativeContextIds:[]}]}:{chapterId:chapter.chapterId,beats:[{beatId:row,claimIds:[],entityIds:{status:"NOT_APPLICABLE",reason:"No entity is named in this chapter."},dateIds:[],placeIds:[],actionIds:[],sourceRefIds:[],negativeContextIds:[]}]};
-  return {text:JSON.stringify(response),provider:"fixture-local",model:"gpt-6-luna",routeEvidence:{provider:"fixture-local",selectedModel:"gpt-6-luna",usage:{available:false}}};
+  return {text:JSON.stringify(wireResponse(response)),provider:"fixture-local",model:"gpt-6-luna",routeEvidence:{provider:"fixture-local",selectedModel:"gpt-6-luna",usage:{available:false}}};
 }};
 let extracted;
 try{extracted=await adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"a".repeat(64)},retained:{scriptText:"The workers entered the site. They moved the stone.",beats,claims,sources,anchors,lunaClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}});
@@ -41,7 +43,7 @@ const carried=await adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"
 assert.equal(calls,3,"a new run carries forward content-keyed completed chapter checkpoints from an earlier run (W451C)");
 assert.deepEqual(carried.beatContext.map(row=>row.beatId),["opening","result"]);
 fs.rmSync(path.join(root,"build","runtime","pipeline",String(episode),"runs"),{recursive:true,force:true});
-let failedCalls=0;const oversizedClient={getTaskSpec:()=>({maxTokens:900}),call:async(_task,request)=>{failedCalls++;const body=JSON.parse(request.userText),chapter=body.chapter||JSON.parse(body.request).chapter;return {text:JSON.stringify({chapterId:chapter.chapterId,beats:[{beatId:chapter.beatIds[0],claimIds:Array(25).fill("claim-a"),entityIds:[],dateIds:[],placeIds:[],actionIds:[],sourceRefIds:[],negativeContextIds:[]}]}),provider:"fixture-local",model:"gpt-6-luna",routeEvidence:{provider:"fixture-local",selectedModel:"gpt-6-luna",usage:{available:false}}};}};
+let failedCalls=0;const oversizedClient={getTaskSpec:()=>({maxTokens:900}),call:async(_task,request)=>{failedCalls++;const body=JSON.parse(request.userText),chapter=body.chapter||JSON.parse(body.request).chapter;return {text:JSON.stringify(wireResponse({chapterId:chapter.chapterId,beats:[{beatId:chapter.beatIds[0],claimIds:Array(25).fill("claim-a"),entityIds:[],dateIds:[],placeIds:[],actionIds:[],sourceRefIds:[],negativeContextIds:[]}]})),provider:"fixture-local",model:"gpt-6-luna",routeEvidence:{provider:"fixture-local",selectedModel:"gpt-6-luna",usage:{available:false}}};}};
 await assert.rejects(()=>adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"b".repeat(64)},retained:{scriptText:"The workers entered the site. They moved the stone.",beats,claims,sources,anchors,lunaClient:oversizedClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}}),error=>error.code==="SCHEMA_MISMATCH"&&error.semanticRepairs?.length===2);
 assert.equal(failedCalls,3,"an oversized chapter receives at most two semantic repairs before it blocks");
 const mojibake=await adaptS06ScriptPackage({context:{root,episode,runId:"run-v1-"+"c".repeat(64)},retained:{scriptText:"The word is Ã© in the retained source.",beats,claims,sources,anchors,lunaClient,opusClient:{call:async()=>{throw new Error("unexpected adjudication")}}}});

@@ -27,13 +27,16 @@ test("Luna reuses an identical cross-run completion without another transport ca
  try{
   const first=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport,input});
   assert.equal(sends,1);
-  context.runId=`${context.runId}-next`;
+  context.runId=`run-v1-${hashCodexValue('next fixture run').slice(7)}`;
   const second=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport:async()=>{sends++;throw new Error("reuse must avoid transport");},input});
   assert.equal(sends,1);
   assert.equal(second.text,first.text);
   assert.equal(second.reusedFrom.runId,first.routeEvidence.runId);
-  assert.equal(Object.hasOwn(second.routeEvidence,"reusedFrom"),false);
-  context.runId=`${context.runId}-prompt-change`;
+  assert.deepEqual(second.routeEvidence.reusedFrom,second.reusedFrom);
+  assert.equal(second.routeEvidence.runId,context.runId);
+  assert.equal(validateLunaReceipt(second.routeEvidence,{context,taskName,responseText:second.text}).ok,true,"reuse must satisfy downstream admission in the consuming run");
+  assert.equal(validateLunaReceipt(first.routeEvidence,{context,taskName,responseText:first.text}).ok,false,"a source receipt alone is not current-run evidence");
+  context.runId=`run-v1-${hashCodexValue('changed prompt fixture run').slice(7)}`;
   const changed=await runLunaCompletion({context,taskName,routing:fixture.config,accountSelector:async()=>[{id:"codex-a"}],transport,input:{...input,userText:"changed semantic input"}});
   assert.equal(sends,2);
   assert.equal(changed.reusedFrom,undefined);

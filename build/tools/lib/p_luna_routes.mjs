@@ -5,7 +5,7 @@ import {admitOutputBudget, validateLlmCompletion} from "./llm_limits.mjs";
 import {redactSecretText,redactPersistedSecrets} from "./secret_redaction.mjs";
 import {validateBoundedCompletion,verifyBoundedRequest} from "./codex_bounded_response.mjs";
 import {hashCodexValue} from "./codex_admission_catalogue.mjs";
-import {modelCallIdentity, readModelCallReuse, writeModelCallReuse, reuseLedgerRow} from "./model_call_reuse.mjs";
+import {modelCallIdentity, readModelCallReuse, writeModelCallReuse, verifyModelCallReuseSync, reuseLedgerRow} from "./model_call_reuse.mjs";
 
 export const P_LUNA_TASKS=Object.freeze({"p01-context-extract":Object.freeze({stageId:"P01",reasoningEffort:"medium"}),"p05-relevance":Object.freeze({stageId:"P05",reasoningEffort:"medium"}),"p06-relevance":Object.freeze({stageId:"P06",reasoningEffort:"medium"}),"p07-independent-review":Object.freeze({stageId:"P07",reasoningEffort:"high"}),"p08-independent-review":Object.freeze({stageId:"P08",reasoningEffort:"high"}),"p09-independent-review":Object.freeze({stageId:"P09",reasoningEffort:"high"}),"p12-independent-review":Object.freeze({stageId:"P12",reasoningEffort:"high"})});
 // reason mirrors message: runLunaCompletion returns some refusals as values and parsePModelJson reads envelope.reason, so a
@@ -33,6 +33,19 @@ export function validateLunaReceipt(receipt,{context,taskName,policyHash:expecte
  const rule=P_LUNA_TASKS[taskName||receipt?.taskName],hash=expectedPolicyHash||context?.policy?.productionLunaTransport?.policyHash;
  if(!rule||receipt?.schemaVersion!==1||receipt.taskName!==taskName||receipt.stageId!==rule.stageId||receipt.runId!==context?.runId||receipt.policyHash!==hash||receipt.selectedModel!=="gpt-6-luna"||receipt.reasoningEffort!==rule.reasoningEffort||!/^sha256:[0-9a-f]{64}$/.test(receipt.promptHash||"")||!/^sha256:[0-9a-f]{64}$/.test(receipt.responseHash||"")||!/^sha256:[0-9a-f]{64}$/.test(receipt.executionHash||"")||!Array.isArray(receipt.attempts)||!receipt.attempts.length)return {ok:false,reason:"Luna receipt identity or hash binding is invalid"};
  const {executionHash,...body}=receipt;if(sha(body)!==executionHash)return {ok:false,reason:"Luna receipt execution hash is invalid"};
+ // A reuse binding changes the consuming run, never the source call's identity.
+ // Authenticate every other field against the immutable, hash-bound reuse record.
+ if(receipt.reusedFrom){
+  try{
+   const ref=receipt.reusedFrom;
+   if(!verifyModelCallReuseSync({root:context.root,episode:context.episode,reusedFrom:ref}).ok)return {ok:false,reason:"Luna reuse source binding is invalid"};
+   const record=JSON.parse(fs.readFileSync(path.join(context.root,"build/runtime/pipeline",context.episode,"model_calls",`${ref.identitySha256.slice(7)}.json`),"utf8"));
+   const {recordSha256,...recordBody}=record;
+   if(recordSha256!==ref.recordSha256||sha(recordBody)!==ref.recordSha256)return {ok:false,reason:"Luna reuse source changed during validation"};
+   const source=record.result?.routeEvidence,{reusedFrom:_reuse,executionHash:_hash,...rebound}=receipt;
+   if(!source||source.reusedFrom||source.runId!==ref.runId||source.requestId!==ref.requestId||sha({...rebound,runId:source.runId})!==source.executionHash||!validateLunaReceipt(source,{context:{...context,runId:source.runId},taskName,policyHash:hash,responseText}).ok)return {ok:false,reason:"Luna reused receipt differs from its source call"};
+  }catch{return {ok:false,reason:"Luna reuse source is unavailable"};}
+ }
  const final=receipt.attempts.at(-1);if(final.status!=="complete"||receipt.provider!==final.provider||receipt.transport!==final.transport||receipt.accountId!==final.accountId)return {ok:false,reason:"Luna receipt does not bind its successful final attempt"};
  if(receipt.provider==="codex-subscription"&&(!["codex-exec","codex-session"].includes(receipt.transport)||!["codex-a","codex-b"].includes(receipt.accountId)))return {ok:false,reason:"Codex receipt identity is invalid"};
  if(receipt.admissionClass==="bounded-response-v1"){
@@ -110,6 +123,12 @@ export async function runLunaCompletion({context,taskName,input={},routing,accou
  } catch { reuseIdentity=null;reuseHit=null; }
  if(reuseHit?.hit){
   const reusedFrom=reuseHit.reusedFrom,result={...reuseHit.record.result,reusedFrom};
+  if(result.routeEvidence.runId!==context.runId){
+   const {executionHash:_sourceHash,...source}=result.routeEvidence;
+   const rebound={...source,runId:context.runId,reusedFrom};
+   result.routeEvidence={...rebound,executionHash:sha(rebound)};
+   if(!validateLunaReceipt(result.routeEvidence,{context,taskName,policyHash:expectedHash,responseText:result.text}).ok)throw fail("STALE_CHECKPOINT","reused Luna receipt could not bind the consuming run");
+  }
   const row={key,identity,status:"complete",provider:"codex-subscription",accountId:reuseAccount.id,transport:reuseTransport,reusedFrom,result,receipt:result.routeEvidence,responseHash:result.routeEvidence.responseHash,completedAt:new Date(clock()).toISOString()};journal.rows=journal.rows.filter(r=>r.key!==key);journal.rows.push(row);writeJournal(file,journal);
   const {appendSpendLedger}=await import("./llm_client.mjs");appendSpendLedger(context.root,reuseLedgerRow({episode:context.episode,runId:context.runId,task:taskName,provider:"codex-subscription",model:spec.model,reusedFrom}));
   return result;
