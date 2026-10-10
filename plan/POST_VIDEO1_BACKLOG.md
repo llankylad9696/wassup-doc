@@ -103,3 +103,10 @@ I want episode 1 and the agent fully working first".
   (channel launch playbook), voice selection by the user (never auto-picked), ship/release status, provider keys status.
 - Design pass with the official frontend-design skill; third-party UI skills only after vetting (read source first).
 - v1 nit: episode selector shows "EP001 · conflict" (production-mode-hint ambiguity) on titanic-works.
+
+## fframes evaluated (user 2026-10-10) — not adopted
+https://github.com/dmtrKovalenko/fframes (MIT, Rust + Skia/Vulkan + libav). Not adopted: videos are Rust/SVG code (our render
+layer is HyperFrames HTML + render wrapper --gpu + QA gates), heavy Windows toolchain (LLVM, prebuilt FFmpeg, Skia build),
+speed claim is vs its own CPU backend only. Adopt its idea instead: agent-facing render inspection on HyperFrames output —
+contact strip, onion-skin motion overlay, single-frame probe, audio analysis JSON — feeding motion/editing QA with the W462
+rubrics. Optional later: one-chapter benchmark fframes vs HyperFrames.
