@@ -2495,3 +2495,28 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 ## UPDATE 230 (2026-10-10 17:50, Opus)
 - Ship 42 preship: 161 passed / 2 failed (old tests encoding pre-W467 audio/readiness semantics); fixed 9f90dd1.
 - RUNNING: ship 43 + EP001 watch (task b40x78o2z; plan/orders/W449/ship_run43.out). Should reuse ship 42's 161 passes.
+
+## UPDATE 231 — FINAL HANDOFF (2026-10-10 18:24, Opus) — weekly 98%, SAFE TO SWITCH
+STATE
+- EP001: P00 done; P01 blocked by a pre-dispatch Luna refusal whose ROOT CAUSE is FIXED on codex/astra (4f9a69d, W469:
+  bare-hex P00 contextHash refused by codex_bounded_response). Not yet live: needs ship 43 to adopt.
+- titanic-works adopted engine 3e2c67f (ship 41b); autopilot running.
+- On codex/astra, not yet released: W469 P01 fix, f8c3646 refusal reasons, W466/W467/W468 P09-P12 forward-audit fixes,
+  W464 reuse/perf, 9f90dd1 test updates.
+RUNNING
+- Ship 43 (preship since 17:44) + EP001 watch: task b40x78o2z, out plan/orders/W449/ship_run43.out; watch prints
+  stages/*/attempts/*/error_detail.json on failure, DELIVERED on P13. Script: scratchpad ship_and_watch.sh <n> (copy is
+  reproduced in UPDATE 210-215 notes: pre-runs check_undefined_identifiers, ship_release.sh, then polls receipts).
+NEXT (in order)
+1. If ship 43 preship fails: read FAIL rows in .tmp/preship.log, fix, re-ship (passes are reused). If adopt fails: reset
+   channel to its last "channel: adopt engine release" commit (git -C ../channels/titanic-works log --first-parent) first.
+2. When P01 passes, watch P02+. On failure: error_detail.json -> fix -> focused test -> ship (no rehearsal; user rule).
+3. P09 needs live Gemini audio qualification once (W467 report command: qualify_gemini_p_audio.mjs --live, max-usd 0).
+4. Freesound CC0 SFX fill (build/tools/sfx_library_fill.mjs) for the empty owned SFX kit.
+WALL CLOCK (user complaint 2026-10-10: ships still ~40 min preship)
+- Ship 42 reused 0 (W464 changed the harness). Ship 43 should reuse ~161 but preship still long: the protected "all"
+  hardening suite (HARDENING_SUMMARY executions ~400) runs inside preship. Next lane: make preship's protected-suite step
+  reuse identity-bound passes (W464 added suite identities; confirm they hit) and skip re-running engine:release's
+  critical suite at adopt when engineTreeHash+suite identity match (validate-once rule).
+POST-EP001: main sync (codex/astra far ahead), UI v2 full suite, W462 rubric wiring, HyperFrames unused commands wiring.
+Quota rule: stop at 97% 5-hour / 99% weekly.
