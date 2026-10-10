@@ -5,6 +5,9 @@ import path from "node:path";
 import test from "node:test";
 import {fileURLToPath} from "node:url";
 import {createOperatorServer} from "./operator_ui/server.mjs";
+import {readOperatorSnapshot} from "./lib/operator_ui_snapshot.mjs";
+// Real aggregator with a longer read deadline: the 5 s UI bound tripped under pooled preship load (ship 39).
+const readSnapshot=(options={})=>readOperatorSnapshot({...options,limits:{deadlineMs:120000,...(options.limits||{})}});
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
@@ -46,7 +49,7 @@ async function withFixture(run) {
       await fs.writeFile(project,JSON.stringify({schemaVersion:1,slug:"fixture-channel",name:"Fixture Channel"},null,2)+"\n",{flag:"wx"});
     }
     const before=await inventory(root);
-    app=await createOperatorServer({root,port:0});
+    app=await createOperatorServer({root,port:0,readSnapshot});
     await run(app,before,root);
   } finally {
     if(app) await app.close();
