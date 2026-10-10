@@ -110,3 +110,9 @@ layer is HyperFrames HTML + render wrapper --gpu + QA gates), heavy Windows tool
 speed claim is vs its own CPU backend only. Adopt its idea instead: agent-facing render inspection on HyperFrames output —
 contact strip, onion-skin motion overlay, single-frame probe, audio analysis JSON — feeding motion/editing QA with the W462
 rubrics. Optional later: one-chapter benchmark fframes vs HyperFrames.
+
+## HyperFrames full-capability wiring (user 2026-10-10; supersedes "fframes-style inspection tools")
+HyperFrames 0.8.67 already ships the agent inspection tools; unused by the engine today: `keyframes` (onion-skin motion
+diagnostics), `beats` (music beat map for cuts/SFX), `normalize-audio` (LUFS matching), `compare`/`grade-compare`
+(labelled comparison sheets), `media-treatment`, `benchmark` (fps/quality/worker tuning on this machine). Wire them into
+P10-P12 QA with the W462 motion/editing/sound rubrics. Remotion: not adopted (duplicate renderer; HyperFrames covers it).
