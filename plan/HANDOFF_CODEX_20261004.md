@@ -2547,3 +2547,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 44 RUNNING (session background task; plan/orders/W449/ship_run44.out; runner log verify_w470_then_ship44.out). EP001 P01 last failure (16:56) = bare contextHash refusal, already fixed by W469 (4f9a69d) inside ship 44.
 - RUNNING: W471 Astra lane (plan/orders/W471/, worktree .worktrees/W471) cuts the preship serial git-heavy tail. Collect report after ship 44; apply only after ship 44 finishes (never edit harness mid-ship).
 - RUNNING: W472 Astra lane (plan/orders/W472/, .worktrees/W472): P01-P13 producer->consumer contract fidelity (W469 class) + unit-level reuse proof. Apply after ship 44; batch with W471 into ship 45.
+
+## UPDATE 235 (2026-10-10, Opus) — duplicate-work check after user flagged it
+- Read UPDATE 212-232 + reports W459-W470. No other live sessions. Overlap found and fixed: W472 re-dispatched (fe77a61) to build on W465 shadow/findings instead of redoing them.
+- W471 (preship tail) does not repeat W463/W464: those cut test time (memo cache, release-train git memo) and added cross-tree reuse; W471 targets the git-heavy lane running serially after the general pool. Its option 2d (release-train speed) was partly done by W463; lane measures first.
+- Still open from UPDATE 231 WALL CLOCK (not in any lane yet): preship protected all-suite reuse hit-rate check; skip adopt critical-suite replay when engineTreeHash+suite identity match. Queue as W473 after W471 lands (same files).
+- Still open from W465/W467: live P09 audio qualification (qualify_gemini_p_audio.mjs --live, max-usd 0) and Freesound CC0 fill — run right after ship 44 adopts. W459 (Luna CLI route qualification) partial; P01 admission proven offline by W469.
