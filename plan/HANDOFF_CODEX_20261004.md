@@ -2477,3 +2477,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - Merged since: W466/W467 (8546686), W468 (e3f882d). W464 applied to main index (UNCOMMITTED, staged) — verifying
   (task bil2gq89d: affected_tests_pool, canonical_test_reuse, p_recovery_memo, engine_release_train, hardening_harness,
   undefined_identifiers, lane_build_reuse). Commit if all pass; else `git restore --staged --worktree` those 8 files.
+
+## UPDATE 228 (2026-10-10 17:25, Opus)
+- EP001 P01 real cause located: pre-dispatch refusal returned (not thrown) by runLunaCompletion; reason lost in parsePModelJson.
+  Fixed reason propagation f8c3646. RUNNING: W469 Astra lane finds the exact check + root-cause fix (plan/orders/W469/).
+- W464 still STAGED on main, verification running (task bil2gq89d).
+- NEXT SHIP batch: f8c3646 + W469 fix + W464 (if verified) + W466/W467/W468 (already committed). Before shipping: no channel
+  reset needed (41b adopted). Ship with scratchpad ship_and_watch.sh 42.
