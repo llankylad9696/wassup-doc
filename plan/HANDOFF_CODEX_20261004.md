@@ -2484,3 +2484,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - W464 still STAGED on main, verification running (task bil2gq89d).
 - NEXT SHIP batch: f8c3646 + W469 fix + W464 (if verified) + W466/W467/W468 (already committed). Before shipping: no channel
   reset needed (41b adopted). Ship with scratchpad ship_and_watch.sh 42.
+
+## UPDATE 229 (2026-10-10 17:45, Opus)
+- P01 ROOT CAUSE FIXED (W469): bare-hex P00 contextHash refused by codex_bounded_response (needed sha256:). Committed.
+- W464 committed 6f16271 (verified on main). Batch on main: W464 + W466/W467/W468 + f8c3646 + W469.
+- RUNNING: ship 42 + EP001 watch (scratchpad ship_and_watch.sh 42; plan/orders/W449/ship_run42.out). Preship reruns everything
+  once (harness changed by W464). If adopt fails: reset channel to its last "channel: adopt" commit before the next ship.
+- After P09 is reached: live P09 audio qualification (see W467 report) may be needed.
