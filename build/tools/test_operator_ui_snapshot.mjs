@@ -4,7 +4,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import test from "node:test";
 import {fileURLToPath} from "node:url";
-import {readOperatorSnapshot} from "./lib/operator_ui_snapshot.mjs";
+import {readOperatorSnapshot as readOperatorSnapshotBounded} from "./lib/operator_ui_snapshot.mjs";
+// The 5 s production read deadline is a UI responsiveness bound; pooled preship load exceeded it (ship 37).
+const readOperatorSnapshot=(options={})=>readOperatorSnapshotBounded({...options,limits:{deadlineMs:120000,...(options.limits||{})}});
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 

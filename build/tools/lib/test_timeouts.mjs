@@ -20,6 +20,9 @@ export function testTimeoutMs(name, {includeLive = false} = {}) {
   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
   if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+  // test_p_recovery_memo re-runs itself in a child bounded by this timeout; 287 s alone, >470 s pooled on 2026-10-10, and
+  // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
+  if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
   // Git-heavy tests build channels/worktrees (test_channel_init_portability: 94 s alone, >180 s under lane load,
   // 2026-09-28); they share the release-train bound instead of the 3-minute default.
   // fs-heavy tests census whole source trees per call (test_p_recovery_memo: 96 s alone, 183 s pooled, 2026-10-09).

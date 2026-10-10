@@ -26,7 +26,7 @@ test("committed registry validates and Freesound is SFX-only",()=>{
   assert.match(loadAudioSourceClassRegistry().registryHash,/^[a-f0-9]{64}$/);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").kinds,["sfx"]);
   assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").providerIds,["freesound"]);
-  assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").licenses,["cc0","cc-by"]);
+  assert.deepEqual(registry.classes.find(row=>row.id==="freesound-sfx").licenses,["cc0"]);
   const bed=registry.classes.find(row=>row.id==="suno-ai33-ambience");assert.equal(bed.useStatus,"BLOCKED");assert.equal(bed.useAuthority,null);assert.equal(bed.cost.costClass,"prepaid-credits");
   assert(registry.classes.every(row=>row.cost.incrementalCostUsd===0));
   assert.deepEqual(registry.classes.filter(row=>row.kinds.includes("music")).map(row=>row.id),["suno-ai33-ambience"]);
@@ -71,8 +71,9 @@ test("titanic-works profile binds approved policy",()=>{
 test("classification codes are typed and ordered",()=>{
   const classify=(providerId,kind,license,sourceClasses=policy.sourceClasses)=>classifyAudioSource({registry,audioPolicy:{sourceClasses},providerId,kind,license});
   assert.equal(classify("freesound","music","cc-by").code,"SOURCE_CLASS_KIND_FORBIDDEN");
-  assert.deepEqual(classify("freesound","sfx","cc-by"),{ok:true,sourceClassId:"freesound-sfx",code:null});
+  assert.deepEqual(classify("freesound","sfx","cc0"),{ok:true,sourceClassId:"freesound-sfx",code:null});
   assert.equal(classify("freesound","sfx","cc-by-sa").code,"SOURCE_CLASS_LICENSE_FORBIDDEN");
+  assert.equal(classify("freesound","sfx","cc-by").code,"SOURCE_CLASS_LICENSE_FORBIDDEN","W461 option B: Freesound library is CC0 only");
   assert.equal(classify("openverse","sfx","cc0").sourceClassId,"openverse-cc0-cc-by");
   assert.equal(classify("ai33","music","cc0").code,"AUDIO_ROUTE_UNQUALIFIED");
   assert.equal(classify("hyperframes","sfx","cc0").code,"AUDIO_ROUTE_UNQUALIFIED");
@@ -106,7 +107,7 @@ test("channel silence and density defaults preserve exact precedence",()=>{
 });
 
 test("P09 option discovery admits only approved usable source classes",()=>{
-  const items=[candidate("freesound-music","freesound","music","cc-by"),candidate("freesound-sfx","freesound","sfx","cc-by"),candidate("freesound-sa","freesound","sfx","cc-by-sa"),candidate("openverse-sfx","openverse","sfx","cc0"),candidate("ai33-bed","ai33","music","cc0")];
+  const items=[candidate("freesound-music","freesound","music","cc-by"),candidate("freesound-sfx","freesound","sfx","cc0"),candidate("freesound-sa","freesound","sfx","cc-by-sa"),candidate("openverse-sfx","openverse","sfx","cc0"),candidate("ai33-bed","ai33","music","cc0")];
   const pairs=items.map(item=>({candidate:item,check:checkFor(item),verified:true}));
   const discovered=discoverAudioOptions({requirements:[requirement],candidates:items,checks:pairs.map(row=>row.check),checkedPairs:pairs,audioPolicy:policy});
   assert.deepEqual(discovered.options.map(row=>[row.candidateId,row.sourceClassId]).sort(),[["freesound-sfx","freesound-sfx"],["openverse-sfx","openverse-cc0-cc-by"]]);
@@ -115,7 +116,7 @@ test("P09 option discovery admits only approved usable source classes",()=>{
 });
 
 test("P09 cue inputs recheck selected classes and wildcard silence at the gate",()=>{
-  const option={optionId:"fs-option",kind:"sfx",candidateId:"freesound-sfx",requirementId:"op-sfx",sourceHash:hash("source"),rightsReceipt:hash("rights"),sourceClassId:"freesound-sfx",provenance:{providerId:"freesound",providerRecordId:"record",sourcePageUrl:"https://fixture.invalid/page",license:"cc-by",rightsUri:"https://fixture.invalid/rights",credit:"Fixture credit",queryVariantId:"query"}};
+  const option={optionId:"fs-option",kind:"sfx",candidateId:"freesound-sfx",requirementId:"op-sfx",sourceHash:hash("source"),rightsReceipt:hash("rights"),sourceClassId:"freesound-sfx",provenance:{providerId:"freesound",providerRecordId:"record",sourcePageUrl:"https://fixture.invalid/page",license:"cc0",rightsUri:"https://fixture.invalid/rights",credit:"Fixture credit",queryVariantId:"query"}};
   const requirements=[{kind:"music",requirementId:"chapter:c1",beatId:"b1",chapterId:"c1"},{kind:"music",requirementId:"chapter:c1b",beatId:"b1",chapterId:"c1"},{kind:"sfx",requirementId:"op-sfx",beatId:"b1"}];
   const bytes=fs.readFileSync(path.join(ROOT,"build/config/titanic_works_audio_policy.json"));
   const audioPolicyHash=`sha256:${hashBytes(bytes)}`;
