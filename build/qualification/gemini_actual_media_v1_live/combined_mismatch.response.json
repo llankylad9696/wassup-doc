@@ -36,10 +36,10 @@
           "1",
           "2"
         ],
-        "detail": "The visible text states two tones but three separate tone bursts are audible."
+        "detail": "The visual text states there are two tones, but three distinct tone bursts are heard in the audio track."
       }
     ],
     "mayAccept": false
   },
-  "sha256": "1d08877dce66df8be04879561e7b7b622dd7210f3281e698087f3efa3271651f"
+  "sha256": "1049e5a30d1e06e3da109f03933ddf762b20ca1b71bb681786553e65ce8505d8"
 }

@@ -20,8 +20,25 @@
       }
     ],
     "verdict": "PASS",
-    "findings": [],
+    "findings": [
+      {
+        "code": "unimodal_count",
+        "severity": "info",
+        "mediaIds": [
+          "2"
+        ],
+        "detail": "Three distinct tone bursts were audible."
+      },
+      {
+        "code": "unimodal_ocr",
+        "severity": "info",
+        "mediaIds": [
+          "1"
+        ],
+        "detail": "The image displays the words THREE TONES."
+      }
+    ],
     "mayAccept": true
   },
-  "sha256": "524d1cf873b9b177bd31a00e786294f1dc06a5daecd570ca5e8809c33a4853c3"
+  "sha256": "2d6ed62942b72f959ce51e6a73e1b4dfc45c6cc4c4b0cfe443973746800a1607"
 }
