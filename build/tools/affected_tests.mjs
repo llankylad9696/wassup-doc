@@ -532,7 +532,10 @@ export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = 
     const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
     tryRows(rows.filter(value => value.sourceEngineTreeHash === candidateTreeHash))
       || tryRows(rows.filter(value => value.trustedBaseline === true))
-      || tryRows([...tracedCandidates(rows.filter(value => value.trustedBaseline !== true)), ...rows.filter(value => value.cacheScope === "input-closure" && value.trustedBaseline !== true)]);
+      // rows is newest-first here; tracedCandidates expects record order (oldest-first) and reverses it itself.
+      // Passing newest-first made release evidence check the three OLDEST trace sets, so a traced record the
+      // hardening runner had just reused was refused (2026-10-10 run 30).
+      || tryRows([...tracedCandidates(rows.filter(value => value.trustedBaseline !== true).reverse()), ...rows.filter(value => value.cacheScope === "input-closure" && value.trustedBaseline !== true)]);
     if (!row) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
     const sameTree = row.sourceEngineTreeHash === candidateTreeHash;
     const resultSha256 = sha256(stable({test: currentIdentity.test, identitySha256: currentIdentity.identitySha256, inputClosureSha256: currentIdentity.inputClosureSha256,
