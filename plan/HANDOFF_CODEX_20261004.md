@@ -2577,3 +2577,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - RUNNING: ship 44 release (since 21:02) -> after44_ship45.sh -> ship 45 (4be0523 P01+P02 fixes).
 - PLAN: ship 46 = W473 + W474(+W471) + P09 audio qualification (engine path build/qualification; run --live max-usd 0 on main after approving W475 benchmark). After ship 45 adopts: Freesound CC0 fill in CHANNEL root (production/OWNED_SFX_LIBRARY.json is channel-owned, tracked) and commit in channel; never during a ship (dirty channel blocks sync).
 - 22:05 W475 DONE (benchmark in .worktrees/W475, unmerged). Review found P09 qualification scoring defect (free-text questions scored by exact string match -> can never pass). RUNNING: W476 Astra lane (closed vocabularies; includes W475 files). Merge W476 (not W475 alone) then approve + live-qualify.
+
+## UPDATE 240 (2026-10-10 22:25, Opus)
+- COMMITTED 267b591: W473 unit reuse (P04/P06/P07/P11/P12; 38 host suites) + W476 P09 closed vocab + approved real-audio benchmark (31 suites pass on main). 597f901: lane_close.sh cleanup protocol + lane.sh pre-dispatch sweep.
+- P09 live qualification FAILED bad-request (1/8 attempts): Gemini rejects W476 schema (complexity: array+23-label shared enum). Probe-verified fix = per-question answer object -> RUNNING W476B lane. After merge: move build/qualification/gemini_p_audio_v1.progress.json aside, rerun --live, commit receipt, ship 46.
+- W474 host FAIL (git ENOENT from env normalisation; tamper test) -> RUNNING W474B in .worktrees/W474 (+ test temp containment: %TEMP% has 11,018 dirs / 17.4 GB from tests; deletion outside repo needs USER approval).
+- Worktrees retired 61 -> 30 (retire job running). Ship 45 chain re-armed (after44_ship45.sh; HEAD includes 267b591). Ship 44 engine:release since 21:02 (81 min).
