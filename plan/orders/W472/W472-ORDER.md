@@ -10,6 +10,13 @@ Work ONLY in .worktrees/W472 on a private copy of the channel (../channels/titan
 the live channel, the main checkout or .worktrees/ENG-rel (ship 44 is running). No paid/model provider calls: stub
 transports at the network boundary only, keeping every admission/validation path real.
 
+START FROM W465 (do not redo it): read .worktrees/W465/plan/orders/W465/W465_forward_audit.md (+ evidence/ beside it) and
+reuse its private copy .worktrees/W465/.tmp/W465-shadow and helpers .worktrees/W465/.tmp/W465-shadow-tools (copy them into
+your worktree; refresh only what main has changed since: W466/W467/W468/W469/W470 are merged). W465 already found and
+W466 fixed one instance of this class at P12 (R5: sha256: prefix vs raw hash) and contract defects R2-R4; W465 did NOT
+cover P01, did not test with producer-shaped values, and did not prove reuse. Also run W465's "Required validation after
+the batch" steps 1-3 (offline only; step 4 is not yours) and report which pass now.
+
 Part A - contract fidelity (P01..P13):
 1. For each stage, enumerate every field a consumer validates (hash/identity formats, ids, paths, enums, units, nullability)
    in admission/route/adapter code (lib/codex_bounded_response.mjs, lib/p_luna_routes.mjs, lib/p_retained_adapters.mjs,
