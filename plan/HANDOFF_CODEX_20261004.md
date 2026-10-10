@@ -2374,3 +2374,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - User approved licensing easing (DECISIONS row W461): USGS/NOAA keyless federal = free; per-item licence decides; DPLA per-item rights; Freesound option B (one-time CC0 SFX library fill, no per-episode API); KLIPY unchanged.
 - RUNNING: W461 Astra lane (plan/orders/W461/, report W461.report.md) -> verify on main, merge, ships with the next release (no own release).
 - Still RUNNING: ship 35 + EP001 watch; W460 operator UI design lane.
+
+## UPDATE 212 (2026-10-10 11:32, Opus)
+- W460 operator UI: Astra spec committed (plan/orders/W460/operator_ui.astra.md); W460A/B merged on main (56d913e, 25 tests pass).
+- RUNNING: W460C Luna lane (static dashboard, plan/orders/W460C/) -> copy 4 new files to main, run test_operator_ui_integration, browser visual check on fixture server port 4318, commit.
+- RUNNING: W461 Astra lane; ship 35 (preship affected tests since 10:58, base 8ca0737) + EP001 watch.
+- Note: a hung EP901 fixture hyperframes render from session bc89bc02 (PIDs 13328/22680, started 2026-10-09 09:23) is still alive, near-idle; not ours to kill mid-ship.
