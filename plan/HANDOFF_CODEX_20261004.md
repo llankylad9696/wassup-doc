@@ -2602,3 +2602,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - SHIP 45 ADOPTED 58f5311 in titanic-works at 01:08 (preship 42 min, release 60 min, sync+adopt 18 min). Live: P01 fixes (W469, W472 D1-D3), P02 engine-commit fix, W473 unit reuse, W476/W476B + P09 qualification. Autopilot pid 6024; EP001 P01 retrying.
 - Watch: ship_and_watch 45 (task b9cfpmrr2) prints receipts/failure detail; extra watcher task batykeer0.
 - W474 host verification running in .worktrees/W474 (task b87ap4psp) with director fix: fixture repos ignore .tmp/. If green -> merge -> ship 46 (only between stages; it stops autopilot).
+
+## UPDATE 245 (2026-10-11 01:20, Opus)
+- EP001 PARKED at P00 after ship 45: P00 wrote a valid COMPLETE receipt but supervisor saw 0 new results (STAGE_PROCESS_EXITED_WITHOUT_RESULT -> repair-required). Root cause: listPipelineStageResults aborted on runs/rehearsal-p01 + rehearsal-p01-chapters (luna-routes.json only, written by P01 rehearsals 2026-10-10 10:44-10:47 in the LIVE channel). Moved them to channel .tmp/quarantine-20261011; fixed lister 0a27825 (+test_p_stage_result_listing, fails on old code).
+- RUNNING: ship 46 (lister fix) + EP001 watch; plan/orders/W449/ship_run46.out, runner ship46_runner.out. Adoption reopens the job. Machine kept idle.
+- W474 still failing release_train fixture ("Needed a single revision"); held, later ship.
+- Readiness ahead gaps logged by watcher: research.packaging:p12, route.actual-media:p12-independent-review, treatment:essential (P03) -> investigate while ship 46 runs (read-only).
