@@ -2589,3 +2589,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - %TEMP% cleanup (user-approved): 8,704 test dirs deleted, 0 refused; worktrees 61 -> 7 (47 retired + 4 closed). Free disk 28.5 -> 131.8 GB. lane_close.sh fixed (self-match, untracked-only log prune).
 - W474 chain: W474B (temp containment) + W474C (stress) on host 8/10; RUNNING W474D fix + host rerun (task b9zgfjg38). Not in ship 45; ship 46 candidate.
 - Ship 44 engine:release since 21:02 (critical suite). Ship 45 chain armed (after44_ship45.sh) -> ships HEAD incl. 4be0523 P01/P02, 267b591 W473/W476, 241564e W476B, 321e240 P09 qualification.
+
+## UPDATE 242 (2026-10-10 22:55, Opus)
+- SHIP 44 RELEASE FAILED 22:50 (108 min): test_engine_release_train timed out in protected critical (NEW failure); all-suite took 87 min for 50 executions. Channel untouched (failure before stop/sync); autopilot still on 3e2c67f. Ship 45 chain did not start.
+- Decision: ship 45 includes W474 (+B/C/D + director fix: protectedSuiteOutputEvidence normalises test names to basenames; fresh runs print paths, reuse rows basenames -> digest never matched). release_train 748 s -> ~100 s; release/adopt reuse preship. Host acceptance running in .worktrees/W474 (task blvbrdcgj). If green: apply to main, commit, ship 45 with no other load on the machine.
