@@ -2361,3 +2361,11 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
      root). Real run never reached the Luna journal, so the refusal is pre-Luna and unrecorded. Shipped observability
      (error_detail.json per failed attempt). RUNNING: ship run 34 + EP001 monitor (task output prints the
      error_detail on failure). If P01 fails again, read stages/P01/attempts/<latest>/error_detail.json.
+
+## UPDATE 210 (2026-10-10 11:05, Opus)
+- Ship 34 never released: preship refused (engine change 3fd4a92 had no test). Added guard test 6f384b2.
+- RUNNING: ship run 35 + EP001 watch (scratchpad ship_and_watch.sh 35; out plan/orders/W449/ship_run35.out). Prints error_detail.json on any P failure, DELIVERED on P13.
+- RUNNING: W460 Astra lane (operator UI design spec -> plan/orders/W460/operator_ui.astra.md; report W460.report.md). Design only, no commits; then <=3 Luna implementation orders.
+- Main branch 2453 commits behind codex/astra: sync main after EP001 delivered + confirmed.
+- Claude weekly 93% (resets 2026-10-14 17:59 UTC): lean director work only.
+- NEXT: on P01 failure read error_detail.json, fix, test, ship 36 with watcher in same command.
