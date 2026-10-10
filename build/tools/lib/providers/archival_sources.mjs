@@ -889,7 +889,11 @@ async function locApiJson(url, request, stateDir) {
   try {
     const payload = await requestWithHostRateLimit({
       hostClass: "loc-json", url, stateDir,
-      request: () => (request || requestJson)(url, {headers: {accept: "application/json"}}, 75000, 1),
+      request: () => (request || requestJson)(url, {headers: {
+        accept: "application/json",
+        // LoC documents a descriptive User-Agent for automated JSON API clients.
+        "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only Library of Congress API client)",
+      }}, 75000, 1),
     });
     if (isBotChallengeResponse(payload)) throw new Error("HTML challenge response from LoC API");
     if (payload && typeof payload === "object" && payload.error) throw new Error(`LoC API error: ${text(payload.error)}`);

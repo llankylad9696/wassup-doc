@@ -444,7 +444,7 @@
       ]
     },
     "dpla": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://pro.dp.la/developers/api-codex",
         "https://pro.dp.la/developers/api-basics",
@@ -466,8 +466,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
         "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
@@ -497,6 +497,20 @@
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
+        },
+        {
+          "url": "https://pro.dp.la/developers/policies",
+          "kind": "documentation",
+          "sha256": "19f9c55ffb68c5cbb123f3c0f5796c98c2b326138a1a9fad6522340a277368a5",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
+        },
+        {
+          "url": "https://pro.dp.la/developers/api-basics",
+          "kind": "documentation",
+          "sha256": "c25bc6bac2c70c1e122607284952beeea8117443a16d7852f987d0f67b6fa275",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
@@ -613,7 +627,7 @@
       ]
     },
     "noaa-photo": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.photolib.noaa.gov/",
         "https://www.noaa.gov/digital-library"
@@ -631,8 +645,8 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "challenge-no-documented-alternative",
         "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
@@ -657,11 +671,18 @@
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
+        },
+        {
+          "url": "https://www.noaa.gov/digital-library",
+          "kind": "documentation",
+          "sha256": "314ad522fd104daace4fa6150bef6449b2488d0f6f2f43f090482b94fa490f64",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
     "usgs": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
         "https://www.sciencebase.gov/catalog/"
@@ -673,14 +694,15 @@
       ],
       "docsUrls": [
         "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
-        "https://www.sciencebase.gov/catalog/"
+        "https://www.sciencebase.gov/catalog/",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
       ],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "challenge-no-documented-alternative",
         "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
@@ -703,8 +725,16 @@
         {
           "url": "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
           "kind": "documentation",
-          "sha256": null,
-          "status": "blocked"
+          "sha256": "5fc30749aee690c9c1b9be4e8bc0822aa9fb9504d006f3c11cdbb41c6efd71d3",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
+        },
+        {
+          "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+          "kind": "documentation",
+          "sha256": "3f70912c94e15c9b2060debb4d95f2dbc3dfc06f431f899ce262cb8374f02d28",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
@@ -810,7 +840,7 @@
       ]
     },
     "freesound": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://freesound.org/docs/api/",
         "https://freesound.org/docs/api/authentication.html",
@@ -836,8 +866,8 @@
       "specSha256": "e08642be399c41a267d0be0177e50f3b6789ef7d57c332727d87782f583cdd49",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "W435 2026-10-08 cost review: BLOCKED - not free for commercial use: https://freesound.org/help/tos_api/ section 3 \"Freesound API Call Limitations and financial conditions\": terms for commercial use of the API are negotiated case by case with UPF, free (non-paying) access licences may get new economic conditions, and UPF may charge in future."
       ],
@@ -871,9 +901,16 @@
         {
           "url": "https://freesound.org/help/tos_api/",
           "kind": "documentation",
-          "sha256": "be8d530e7bb5c3746e686b8206e3885e40c4499dd5f4aa5ac2a346d0c72e19c2",
+          "sha256": "f80afb4d0fcd1d7884512a8fbc000d0427a6274e1ea895c2023ae385b40cd9ea",
           "status": "fetched",
-          "fetchedAt": "2026-10-04T14:22:00Z"
+          "fetchedAt": "2026-10-09T23:00:00Z"
+        },
+        {
+          "url": "https://freesound.org/docs/api/overview.html",
+          "kind": "documentation",
+          "sha256": "6f2b7dfd15bb72fa6b90028f0eb7148d94511eb75d39f80f4cb15e852add4c3a",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
@@ -1070,7 +1107,7 @@
       ]
     },
     "pexels": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://www.pexels.com/api/documentation/",
         "https://help.pexels.com/hc/en-us/articles/900006470063-What-steps-can-I-take-to-avoid-hitting-the-rate-limit"
@@ -1084,14 +1121,16 @@
       ],
       "docsUrls": [
         "https://www.pexels.com/api/documentation/",
-        "https://help.pexels.com/hc/en-us/articles/900006470063-What-steps-can-I-take-to-avoid-hitting-the-rate-limit"
+        "https://help.pexels.com/hc/en-us/articles/900006470063-What-steps-can-I-take-to-avoid-hitting-the-rate-limit",
+        "https://help.pexels.com/api/v2/help_center/en-us/articles/47677890260761.json",
+        "https://help.pexels.com/api/v2/help_center/en-us/articles/900006470063.json"
       ],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
         "W360A 2026-10-04: official docs request returned HTTP 403 or timed out; no alternate source was inferred.",
@@ -1121,6 +1160,20 @@
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
+        },
+        {
+          "url": "https://help.pexels.com/api/v2/help_center/en-us/articles/47677890260761.json",
+          "kind": "documentation",
+          "sha256": "9006d3befdf095cee386e9c5f818955402fc8d5c01a7ae323a201c1ac6f61965",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
+        },
+        {
+          "url": "https://help.pexels.com/api/v2/help_center/en-us/articles/900006470063.json",
+          "kind": "documentation",
+          "sha256": "1cd9de49599b0ba9976de63d3183709e8d340efe77c521ccc20b28ec38c343a8",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
@@ -1380,7 +1433,7 @@
       ]
     },
     "klipy": {
-      "status": "blocked",
+      "status": "needs-live-probe",
       "docs": [
         "https://docs.klipy.com/gifs-api",
         "https://github.com/KLIPY-com/Migrate-From-Tenor-To-Klipy"
@@ -1393,14 +1446,15 @@
       ],
       "docsUrls": [
         "https://docs.klipy.com/gifs-api",
-        "https://github.com/KLIPY-com/Migrate-From-Tenor-To-Klipy"
+        "https://github.com/KLIPY-com/Migrate-From-Tenor-To-Klipy",
+        "https://klipy.com/developers"
       ],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-10-04T14:22:00Z",
-      "verifiedBy": "W360A documentation fetch",
+      "verifiedAt": "2026-10-09T23:00:00Z",
+      "verifiedBy": "W458 provider cost/docs evidence",
       "knownBlocks": [
         "provider-blocked-bot-challenge",
         "W435 2026-10-08 cost review: BLOCKED - no official pricing or free-use statement found: https://klipy.com/developers (FAQ) documents test key 100 calls/hour and production key unlimited after a Partner Panel request, Ads API optional; https://docs.klipy.com/gifs-api has no cost terms. Free-of-charge claims seen only on third-party sites."
@@ -1427,9 +1481,16 @@
         {
           "url": "https://docs.klipy.com/gifs-api",
           "kind": "documentation",
-          "sha256": "a9c47576ff742201316b5bbea725ad88f55798d1b9125647b1f69c0cac86d6cf",
+          "sha256": "4ba6c66d76400fb8f75e37bedd6ad2360e483b46abb02233b53af325564c7b7c",
           "status": "fetched",
-          "fetchedAt": "2026-10-04T14:22:00Z"
+          "fetchedAt": "2026-10-09T23:00:00Z"
+        },
+        {
+          "url": "https://klipy.com/developers",
+          "kind": "documentation",
+          "sha256": "9726a54f423bd7cbf51250ded038949733a1646eb8134a2949310da219a99bec",
+          "status": "fetched",
+          "fetchedAt": "2026-10-09T23:00:00Z"
         }
       ]
     },
