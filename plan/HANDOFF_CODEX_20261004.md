@@ -2395,3 +2395,8 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 ## UPDATE 215 (2026-10-10 12:00, Opus)
 - Ship 36 preship FAILED in the undefined-identifier scan (dashboard browser globals); fixed 0c49bc2. Ship script now pre-runs that scan.
 - RUNNING: ship 37 + EP001 watch (task bf8cti4g7; plan/orders/W449/ship_run37.out). W462 lane still running.
+
+## UPDATE 216 (2026-10-10 13:00, Opus)
+- Ship 37 preship FAILED 5/260 (W461 widened selection): fixed in 232e45f (freesound CC0 test, rule registry docs, memo 15-min bound, UI test deadline).
+- RUNNING: ship 38 + EP001 watch (task b0cfzio0d; plan/orders/W449/ship_run38.out). W463 Astra lane (preship wall clock) running in parallel (task b6efp21yj).
+- Merged: W462 rubric pack (ce4ee72).
