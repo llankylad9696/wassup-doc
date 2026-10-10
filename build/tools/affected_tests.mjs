@@ -35,7 +35,10 @@ export function repositoryStatus(root = process.cwd()) {
 }
 
 function walkTests(root) {
-  return discoverHardeningTests(root).map(normalize);
+  // The catalog lists build/tools tests by bare file name (the hardening runner's canonical form is
+  // build/tools/<name>). Without the prefix their import closure resolved from the repo root, was empty, and ~300
+  // tests were never selected by import discovery (2026-10-10: W456C/W456E regressions passed lane gates).
+  return discoverHardeningTests(root).map(name => normalize(name.includes("/") ? name : `build/tools/${name}`));
 }
 
 function localImports(source) {

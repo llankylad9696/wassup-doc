@@ -252,3 +252,14 @@ try {
   assert.ok(VOLATILE_RUNTIME_INPUT.test("build/runtime/canonical_test_results.json") && VOLATILE_RUNTIME_INPUT.test("build/stage_journal.json"));
   console.log("test_affected_tests_pool: PASS (runtime state excluded from identity)");
 }
+
+{
+  // build/tools tests are catalogued by bare name; import discovery must still reach them (2026-10-10: a change to
+  // p11_render_chapters.mjs selected 1 unrelated test instead of its importers, so lane gates missed regressions).
+  const {selectAffectedTests} = await import("./affected_tests.mjs");
+  const {fileURLToPath} = await import("node:url"), repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const selected = selectAffectedTests(repo, ["build/tools/p11_render_chapters.mjs"]).tests;
+  assert.ok(selected.includes("build/tools/test_w365_audio_render.mjs"), "a direct importer of a changed module is selected");
+  assert.ok(selected.every(test => test.includes("/")), "selected tests carry their canonical repo-relative path");
+  console.log("test_affected_tests_pool: PASS (bare-name catalog tests reached by import discovery)");
+}
