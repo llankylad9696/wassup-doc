@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { canonicalCodexValue, hashCodexValue } from "./codex_admission_catalogue.mjs";
 import { validateStructuredSchema, validateStructuredValue } from "./llm_limits.mjs";
 
+export const CODEX_CLI_OVERHEAD_TOKENS = 24576;
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const error = (code, message = "bounded Codex completion is invalid") => {
   throw Object.assign(new Error(message), { code, errorClass: code, preDispatch: code === "output-budget-rejected" });
@@ -64,7 +65,9 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
   const stdinPayload = JSON.stringify({ systemText: normalizedRequest.systemText, boundedInstruction, responseContract: normalizedRequest.responseContract, userText: normalizedRequest.userText });
   if (!Number.isSafeInteger(boundedContextCeilingTokens) || boundedContextCeilingTokens < 1) fail();
   const requestBytes = byteLength(stdinPayload) + byteLength(JSON.stringify(wireSchema));
-  const estimatedInputTokens = Math.ceil(requestBytes / 2) + 2048;
+  // Codex CLI adds its own system/tool prompt: live usage for a 20-byte prompt was 20,687 and 23,184 input tokens
+  // (codex 0.156.1, 2026-10-10), so the old 2,048 allowance under-counted unsafely.
+  const estimatedInputTokens = Math.ceil(requestBytes / 2) + CODEX_CLI_OVERHEAD_TOKENS;
   const reservedOutputTokens = requestedOutputTokens + Math.ceil(requestedOutputTokens * 0.35);
   if (!Number.isSafeInteger(requestBytes) || estimatedInputTokens + reservedOutputTokens > boundedContextCeilingTokens) fail();
   const body = {

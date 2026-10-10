@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createBoundedRequest, verifyBoundedRequest, validateBoundedWireResponse, validateBoundedCompletion} from "./lib/codex_bounded_response.mjs";
+import {createBoundedRequest, verifyBoundedRequest, validateBoundedWireResponse, validateBoundedCompletion, CODEX_CLI_OVERHEAD_TOKENS} from "./lib/codex_bounded_response.mjs";
 
 const hash = `sha256:${"a".repeat(64)}`;
 const schema = {type:"object",additionalProperties:false,required:["ok"],properties:{ok:{type:"boolean"}}};
 const permissiveSchema = {type:"object",additionalProperties:false,required:[],properties:{"ab":{},"\u00e9":{}}};
-function prepare({tokens=100,contract=permissiveSchema,ceiling=32768}={}) { return createBoundedRequest({taskName:"p01-context-extract",model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec",reasoningEffort:"medium",requestedOutputTokens:tokens,request:{systemText:"stable",userText:"payload",responseContract:contract},policyHash:hash,launcher:{launcherHash:hash,version:"fixture"},preparedRequestId:"fixture-request",boundedContextCeilingTokens:ceiling,clock:()=>1000}); }
+function prepare({tokens=100,contract=permissiveSchema,ceiling=131072}={}) { return createBoundedRequest({taskName:"p01-context-extract",model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec",reasoningEffort:"medium",requestedOutputTokens:tokens,request:{systemText:"stable",userText:"payload",responseContract:contract},policyHash:hash,launcher:{launcherHash:hash,version:"fixture"},preparedRequestId:"fixture-request",boundedContextCeilingTokens:ceiling,clock:()=>1000}); }
 function wire(payload) { return JSON.stringify({payload}); }
 
 test("bounded admission is distinct from native reservation",()=>{
@@ -47,7 +47,7 @@ test("bounded preparation rejects changed request policy launcher and identity h
  for(const altered of [{request:{...request,userText:"changed"}},{policyHash:`sha256:${"b".repeat(64)}`},{launcher:{...launcher,launcherHash:`sha256:${"c".repeat(64)}`}},{accountId:"codex-b"},{boundedResponse:{...built.boundedResponse,evidenceHash:`sha256:${"d".repeat(64)}`}}]) assert.throws(()=>verifyBoundedRequest({...base,...altered}),e=>e.code==="output-budget-rejected");
 });
 
-test("bounded admission requires a strict schema and accounts for UTF-8 request bytes plus output headroom",()=>{assert.throws(()=>prepare({contract:null}),e=>e.code==="output-budget-rejected");assert.throws(()=>prepare({ceiling:1}),e=>e.code==="output-budget-rejected");const admitted=prepare({tokens:100});assert.equal(admitted.boundedResponse.requestBytes,Buffer.byteLength(admitted.stdinPayload,"utf8")+Buffer.byteLength(JSON.stringify(admitted.wireSchema),"utf8"));assert.equal(admitted.boundedResponse.estimatedInputTokens,Math.ceil(admitted.boundedResponse.requestBytes/2)+2048);assert.equal(admitted.boundedResponse.reservedOutputTokens,135);});
+test("bounded admission requires a strict schema and accounts for UTF-8 request bytes plus output headroom",()=>{assert.throws(()=>prepare({contract:null}),e=>e.code==="output-budget-rejected");assert.throws(()=>prepare({ceiling:1}),e=>e.code==="output-budget-rejected");const admitted=prepare({tokens:100});assert.equal(admitted.boundedResponse.requestBytes,Buffer.byteLength(admitted.stdinPayload,"utf8")+Buffer.byteLength(JSON.stringify(admitted.wireSchema),"utf8"));assert.equal(admitted.boundedResponse.estimatedInputTokens,Math.ceil(admitted.boundedResponse.requestBytes/2)+CODEX_CLI_OVERHEAD_TOKENS);assert.equal(admitted.boundedResponse.reservedOutputTokens,135);});
 test("bounded response admits schema-bound Codex route",()=>{const admitted=prepare({contract:schema});assert.equal(admitted.boundedResponse.request.responseContract,schema);assert.equal(admitted.budget.admissionClass,"bounded-response-v1");});
 test("bounded route without schema rejects",()=>{assert.throws(()=>prepare({contract:null}),error=>error.code==="output-budget-rejected");});
 test("unknown context ceiling rejects",()=>{assert.throws(()=>prepare({ceiling:null}),error=>error.code==="output-budget-rejected");});
