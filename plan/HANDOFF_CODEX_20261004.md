@@ -2463,3 +2463,10 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
   authority) Astra lanes in parallel. Verify each on main, merge, ship ONE batch with W464 after P01 moves (or with P01 fix).
 - After W467 merge: run live P09 audio qualification once (command in W467 report); Freesound CC0 fill (sfx_library_fill.mjs).
 - RUNNING: ship 41b (preship since 15:37) + EP001 watch.
+
+## UPDATE 226 (2026-10-10 16:45, Opus)
+- MERGED 8546686: W466 + W467 forward-audit batch (10 suites pass on main). RUNNING: W468 lane fixes legacy
+  test_gemini_p_audio_audition (fabricated qualification) — merge before the next ship or preship fails.
+- Next ship batch = ship 41b result + W466/W467 + W468 + W464 (verify W464 tests on main first).
+- packaging_patterns.json re-bound in engine research/ copy; channel copy adopts via sync.
+- RUNNING: ship 41b (engine:release since 16:15) + EP001 watch.
