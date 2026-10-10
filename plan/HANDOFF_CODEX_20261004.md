@@ -2533,3 +2533,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 232b (2026-10-10, Opus) — weekly 98%, SAFE TO SWITCH
 - W470 applied to main INDEX (staged, uncommitted). Background job verifies 5 tests; if all pass it commits W470, appends UPDATE 233 and runs ship 44 + EP001 watch (plan/orders/W449/ship_run44.out). If W470 is still staged with no UPDATE 233: a test failed — read /tmp/test_*.log equivalents by re-running test_w470_plan_inputs, test_canonical_test_reuse, test_affected_tests_pool, test_engine_release_train; fix; commit; ship 44.
+
+## UPDATE 232c (2026-10-10 19:48, Opus) — SAFE TO SWITCH
+- Runner is a DETACHED Windows process (Git Bash pid 29712), independent of the Claude session: plan/orders/W449/verify_w470_then_ship44.sh, log plan/orders/W449/verify_w470_then_ship44.out. It verifies W470 (staged on main), commits it, appends UPDATE 233, then runs ship 44 + EP001 watch (ship_run44.out). If the log shows NOT COMMITTED, fix the failing test and continue manually.
