@@ -2583,3 +2583,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - P09 live qualification FAILED bad-request (1/8 attempts): Gemini rejects W476 schema (complexity: array+23-label shared enum). Probe-verified fix = per-question answer object -> RUNNING W476B lane. After merge: move build/qualification/gemini_p_audio_v1.progress.json aside, rerun --live, commit receipt, ship 46.
 - W474 host FAIL (git ENOENT from env normalisation; tamper test) -> RUNNING W474B in .worktrees/W474 (+ test temp containment: %TEMP% has 11,018 dirs / 17.4 GB from tests; deletion outside repo needs USER approval).
 - Worktrees retired 61 -> 30 (retire job running). Ship 45 chain re-armed (after44_ship45.sh; HEAD includes 267b591). Ship 44 engine:release since 21:02 (81 min).
+
+## UPDATE 241 (2026-10-10 22:45, Opus)
+- P09 Gemini audio QUALIFIED live (321e240; 6/6; $0). Benchmark iterated: model hears level-normalised audio (clipping/quiet = deterministic oracle, not model); semantic negatives + unverifiable-requirement UNCERTAIN. W476B per-question answer object committed 241564e.
+- %TEMP% cleanup (user-approved): 8,704 test dirs deleted, 0 refused; worktrees 61 -> 7 (47 retired + 4 closed). Free disk 28.5 -> 131.8 GB. lane_close.sh fixed (self-match, untracked-only log prune).
+- W474 chain: W474B (temp containment) + W474C (stress) on host 8/10; RUNNING W474D fix + host rerun (task b9zgfjg38). Not in ship 45; ship 46 candidate.
+- Ship 44 engine:release since 21:02 (critical suite). Ship 45 chain armed (after44_ship45.sh) -> ships HEAD incl. 4be0523 P01/P02, 267b591 W473/W476, 241564e W476B, 321e240 P09 qualification.
