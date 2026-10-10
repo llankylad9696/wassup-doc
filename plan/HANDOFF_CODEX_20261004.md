@@ -2438,3 +2438,9 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
   NOT VERIFIED (lane EPERM). After ship 40 completes: apply W464 diff to main (supersedes W463), run
   test_affected_tests_pool, test_canonical_test_reuse, test_p_recovery_memo, test_engine_release_train on main, commit.
 - RUNNING: ship 40 (engine:release since 14:44) + EP001 watch (task b86oxozf5).
+
+## UPDATE 222 (2026-10-10 15:45, Opus)
+- Ship 40: preship PASSED, engine:release done, sync done, ADOPT FAILED: critical-suite replay hit its 15-min whole-suite
+  timeout (uncached isolated replay incl. test_engine_release_train). Fixed (45-min bound + guard) in this commit range.
+- titanic-works is synced-but-unadopted with autopilot STOPPED until a ship adopts.
+- RUNNING: ship 41 + EP001 watch. W464 still held (harness change would force a full preship rerun); merge after EP001 moves.
