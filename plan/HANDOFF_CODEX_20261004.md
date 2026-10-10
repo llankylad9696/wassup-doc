@@ -2491,3 +2491,7 @@ Goal: EP001 (Titanic Works, Hoover Dam) runs P00-P13 to a finished Video 1. Engi
 - RUNNING: ship 42 + EP001 watch (scratchpad ship_and_watch.sh 42; plan/orders/W449/ship_run42.out). Preship reruns everything
   once (harness changed by W464). If adopt fails: reset channel to its last "channel: adopt" commit before the next ship.
 - After P09 is reached: live P09 audio qualification (see W467 report) may be needed.
+
+## UPDATE 230 (2026-10-10 17:50, Opus)
+- Ship 42 preship: 161 passed / 2 failed (old tests encoding pre-W467 audio/readiness semantics); fixed 9f90dd1.
+- RUNNING: ship 43 + EP001 watch (task b40x78o2z; plan/orders/W449/ship_run43.out). Should reuse ship 42's 161 passes.
