@@ -329,8 +329,21 @@ export function pStageDependencyErrors({receipt, previousReceipt, previousReceip
     return ["closed stage dependency receipt hash is stale"];
   return [];
 }
+// Outputs at shared paths (scripts/<ep>/..., videos/<ep>/...) carry a run-bound manifest. The STALE_CHECKPOINT guards stop
+// a rewrite inside the SAME run; a newer run supersedes an older run's output, which is first moved (never deleted) into
+// that run's own folder (2026-10-11: every adoption starts a run, and P01 failed nonretryably on its predecessor's manifest).
+function supersedeOlderRunOutput(context,relativePath){
+  const f=contained(context.root,relativePath),manifestFile=`${f}.manifest.json`;let priorRunId=null;
+  try{priorRunId=JSON.parse(fs.readFileSync(manifestFile,"utf8")).runId||null;}catch{return;}
+  if(!/^run-v1-[0-9a-f]{64}$/.test(String(priorRunId))||priorRunId===context.runId)return;
+  const rel=path.relative(context.root,f).replaceAll("\\","/"),dest=contained(context.root,`build/runtime/pipeline/${context.episode}/runs/${priorRunId}/superseded/${rel}`);
+  fs.mkdirSync(path.dirname(dest),{recursive:true});
+  if(fs.existsSync(f))fs.renameSync(f,dest);
+  fs.renameSync(manifestFile,`${dest}.manifest.json`);
+}
 export async function writePArtifact({context,role,relativePath,payload,schema:schemaName,sourceRefs=[]}={}) {
   if(typeof schemaName!=="string"||!schemaName)throw new TypeError("artifact payload schema is required");
+  supersedeOlderRunOutput(context,relativePath);
   const artifact={role,relativePath,schemaName},unit=await reuseOrCreateWorkUnit({store:context.retryStore||openStageRetryStore({root:context.root}),workUnitId:`${context.runId}:${context.stageId}:${role}`,inputIdentityHash:context.inputIdentityHash||stageInputIdentity(context.runConfig.inputHashes||{}),inputHashes:context.runConfig.inputHashes||{},dependencyIdentities:{previousStage:context.stageId==="P00"?null:(()=>{const previous=`P${String(Number(context.stageId.slice(1))-1).padStart(2,"0")}`;try{return previousReceiptIdentity(path.join(context.paths.receipts,`${previous}.json`));}catch{return null;}})(),contextHash:context.contextHash||null},artifact,produce:async()=>{const errors=validateArtifactPayload(payload,schemaName);if(errors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${errors.join("; ")}`);return {bytes:`${JSON.stringify(payload,null,2)}\n`,responseEnvelope:payload.responseEnvelope??null,artifact};}});
   const committedPayload=JSON.parse(unit.outputBytes);const payloadErrors=validateArtifactPayload(committedPayload,schemaName);if(payloadErrors.length)throw new Error(`artifact ${role} failed ${schemaName} validation: ${payloadErrors.join("; ")}`);
   const f=contained(context.root,relativePath); const bytes=unit.outputBytes; const digest=sha256Hex(bytes);

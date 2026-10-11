@@ -71,6 +71,18 @@ try {
   checkpointStore.completeCheckpoint(key,row.manifestHash);
   fs.writeFileSync(path.join(root,configPath),"{}");
   await assert.rejects(()=>writePArtifact({context,role:"run-config",relativePath:configPath,payload:runConfig,schema:"RunConfigV1"}),/STALE_CHECKPOINT/);
+  // Shared-path output (scripts/<ep>/...): a newer run supersedes an older run's output and manifest; the same run still may not rewrite it.
+  const sharedPath=`scripts/${episode}/shared_output.json`;
+  await writePArtifact({context,role:"shared-output",relativePath:sharedPath,payload:runConfig,schema:"RunConfigV1"});
+  fs.writeFileSync(path.join(root,sharedPath),"{\"older\":true}\n");
+  await assert.rejects(()=>writePArtifact({context,role:"shared-output",relativePath:sharedPath,payload:runConfig,schema:"RunConfigV1"}),/STALE_CHECKPOINT/,"the same run cannot replace its changed shared output");
+  const newerRun={...context,runId:`run-v1-${"c".repeat(64)}`};
+  const superseded=await writePArtifact({context:newerRun,role:"shared-output",relativePath:sharedPath,payload:runConfig,schema:"RunConfigV1"});
+  assert.equal(superseded.manifest.runId,newerRun.runId,"a newer run supersedes an older run's shared output and manifest");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,`${sharedPath}.manifest.json`),"utf8")).runId,newerRun.runId);
+  const kept=path.join(root,"build","runtime","pipeline",episode,"runs",runConfig.runId,"superseded",sharedPath);
+  assert.equal(fs.readFileSync(kept,"utf8"),"{\"older\":true}\n","the older run's output is moved into its own run folder, not deleted");
+  assert.equal(JSON.parse(fs.readFileSync(`${kept}.manifest.json`,"utf8")).runId,runConfig.runId);
   const invalidContext={...context,paths:{...context.paths,receipts:path.join(root,"empty-receipts")}};
   await assert.rejects(()=>commitPStage({context:invalidContext,outputs:[],workUnits:[]}),/P00 output/);
   assert.equal(fs.existsSync(path.join(invalidContext.paths.receipts,"P00.json")),false,"failed output validation must not publish a receipt");
