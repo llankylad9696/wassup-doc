@@ -266,7 +266,10 @@ function harnessContractSha256(test) {
 function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
 export function tracedTestIdentity(root, test, inputPaths) {
   const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
-  const fileHashes = [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b)).map(inputPath => ({path: inputPath, sha256: tracedInputDigest(root, inputPath)}));
+  // One child environment per identity: spreading the Windows process.env proxy per input path was ~90% of reuse-lookup
+  // CPU (2026-10-11 profile). The digest only reads it for @git/@tool inputs.
+  const childEnvironment = testChildEnvironment();
+  const fileHashes = [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b)).map(inputPath => ({path: inputPath, sha256: testInputDigest(root, inputPath, childEnvironment)}));
   const environmentSha256 = sha256(stable(tracedTestEnvironment()));
   const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
   const inputClosureSha256 = sha256(stable(fileHashes));
@@ -512,6 +515,9 @@ export function getCanonicalTestCache(root, test, {candidateTreeHash = null, all
   const rows = readTestCache(root).records.filter(row => row.test === name && row.status === "passed" && row.sourceIsolation === true && row.reuseDisabled !== true && (!row.traceFallback || row.traceFallback.every(reason => reason === "untraced")));
   for (const row of [...rows].reverse()) if (row.sourceEngineTreeHash === candidateTreeHash && recordMatches(root, row, candidateTreeHash)) return {...row, reused: "same-candidate"};
   if (allowCrossTree) for (const row of tracedCandidates(rows)) if (recordMatches(root, row, candidateTreeHash)) return {...row, reused: "traced-inputs"};
+  // The static closure below (2-3 s per test: an 11-minute plan for 277 tests, 2026-10-11) can only match an
+  // input-closure or trusted-baseline row; with none recorded for this test the answer is already null.
+  if (!rows.some(row => (allowCrossTree && row.cacheScope === "input-closure") || (allowBaseline && row.trustedBaseline === true))) return null;
   const identity = canonicalTestInputIdentity(root, name, {candidateTreeHash});
   if (identity.cacheScope !== "input-closure") return null;
   if (allowCrossTree) { const row = [...rows].reverse().find(value => value.cacheScope === "input-closure" && value.identitySha256 === identity.identitySha256); if (row) return {...row, reused: "input-closure"}; }
@@ -602,7 +608,8 @@ export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = 
   }
   const results = [], inputFiles = new Map();
   for (const test of tests) {
-    const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
+    // Only the normalized name was used from a full static-closure identity here (2-3 s per test, ~600 tests per preship).
+    const identity = {test: normalize(test)};
     const rows = (cacheByTest.get(normalize(test)) || []).filter(value => value.status === "passed" && value.sourceIsolation === true).reverse();
     let row = null, currentIdentity = null;
     const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
@@ -959,6 +966,8 @@ function main() {
     ? {changedFiles: changedPathsForPreship(root, base || "HEAD", head), tests, unmappedFiles: []}
     : selectAffectedTests(root, changed);
   plan.tests = tests;
+  // TQP_QUIET is an identity key: plan with the value the real run sets below, or every lookup misses.
+  if (args.includes("--cache-plan")) process.env.TQP_QUIET = "1";
   if (args.includes("--cache-plan")) {
     const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;
     const cacheTests = args.includes("--all") ? planHardeningSuite(root, "all").map(name => name.includes("/") ? normalize(name) : `build/tools/${name}`) : tests;
