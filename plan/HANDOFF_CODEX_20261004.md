@@ -2623,3 +2623,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 ## UPDATE 248 (2026-10-11 03:45, Opus)
 - After ship 47: new run re-ran P00 ok, P01 FAILED nonretryable STALE_CHECKPOINT on predecessor run manifest at shared path scripts/EP001/script_package.v2.json.manifest.json (class: every adoption breaks shared-path stage outputs). Fixed (commit after 6a19264): writePArtifact moves an older run output+manifest into runs/<oldRun>/superseded/ first; same-run rewrites still refused; 17 P suites pass.
 - RUNNING: ship 48 + EP001 watch (plan/orders/W449/ship_run48.out, ship48_runner.out). Job repair-required -> reopened by adoption.
+
+## UPDATE 249 (2026-10-11 05:35, Opus)
+- SHIP 48 ADOPTED a578e39 (05:20). New run: P00 first attempt rejected (not one valid result; repeats after every adoption, ~4 min lost; investigate), retry OK; P01 COMPLETE in new run (superseded-output fix works). P02 next. Watch task running (P04 receipt or failure).
+- W474: release_train still fails (baseline fatal: Needed a single revision -> NEW src/test_fixture.mjs) even with fixture .gitignore; held.
