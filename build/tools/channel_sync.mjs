@@ -6,6 +6,7 @@ import {spawnSync} from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { channelBySlug, git, gitBranch, gitHead, readRegistry, resolveBranch, writeRegistry } from "./lib/channel_projects.mjs";
 import {computeEngineTreeHash, engineTreeEntries, globPathMatches, loadEngineTreePolicy} from "./lib/engine_tree.mjs";
+import {readGitObjects} from "./lib/git_batch.mjs";
 import {quiesceRuntimeState, statusEntries, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
 import {validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
@@ -67,15 +68,20 @@ function overlayEngineRelease(root, releaseRef) {
   const releaseArtifacts = restore.filter(relative => (policy.releaseArtifactPaths || []).some(pattern => globPathMatches(pattern, relative)));
   const engineFiles = restore.filter(relative => !releaseArtifacts.includes(relative));
   if (engineFiles.length) withPathspecFile(engineFiles, file => { git(root, ["checkout", releaseRef, "--pathspec-from-file", file, "--"]); git(root, ["add", "-f", "--pathspec-from-file", file]); });
+  const releaseArtifactRows = new Map(expected.filter(item => releaseArtifacts.includes(item.path)).map(row => [row.path, row]));
   for (const relative of releaseArtifacts) {
-    const row = expected.find(item => item.path === relative);
+    const row = releaseArtifactRows.get(relative);
     if (!row || row.type !== "blob" || !["100644", "100755"].includes(row.mode) || !/^[0-9a-f]{40}$/i.test(row.objectId)) {
       throw new Error(`release artifact ${relative} is not a regular tagged Git blob`);
     }
-    const result = spawnSync("git", ["cat-file", "blob", row.objectId], {cwd: root, encoding: null, windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
-    if (result.error || result.status !== 0) throw new Error(`cannot read tagged release artifact ${relative}: ${result.error?.message || result.status}`);
-    const bytes = Buffer.from(result.stdout || []);
-    const size = Number(git(root, ["cat-file", "-s", row.objectId]).stdout);
+  }
+  const releaseArtifactObjects = readGitObjects(root, releaseArtifacts.map(relative => releaseArtifactRows.get(relative).objectId));
+  for (const relative of releaseArtifacts) {
+    const row = releaseArtifactRows.get(relative);
+    const object = releaseArtifactObjects.get(row.objectId);
+    if (!object || object.missing || object.type !== "blob") throw new Error(`cannot read tagged release artifact ${relative}: 128`);
+    const bytes = object.bytes;
+    const size = object.size;
     if (!Number.isSafeInteger(size) || bytes.length !== size) throw new Error(`tagged release artifact ${relative} byte count does not match its Git object`);
     const file = path.join(root, relative);
     fs.mkdirSync(path.dirname(file), {recursive: true});

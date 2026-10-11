@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {readGitObjects} from "./lib/git_batch.mjs";
 import {createTestRuntime, removeContainedTemp} from "./lib/contained_temp.mjs";
 import {quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
 import {pathToFileURL} from "node:url";
@@ -277,7 +278,7 @@ function withComparisonTraceRoot(root, commit, inputPaths, callback, test = null
     const parentRel = path.relative(rootReal, parentReal);
     if (parentReal !== path.resolve(rootReal, "build/runtime/engine_release_comparison_identity") || !parentRel || parentRel.startsWith(`..${path.sep}`) || parentRel === ".." || path.isAbsolute(parentRel)) return null;
     projection = fs.mkdtempSync(path.join(parentReal, "trace-"));
-    const index = metadataIndex || parseComparisonTree(root, commit), requirements = new Map(), blobCache = new Map();
+    const index = metadataIndex || parseComparisonTree(root, commit), requirements = new Map();
     let totalBlobBytes = 0;
     const addRequirement = (relative, kind) => {
       if (!validComparisonProjectionPath(relative)) throw new Error("unsafe projection child");
@@ -349,14 +350,20 @@ function withComparisonTraceRoot(root, commit, inputPaths, callback, test = null
     const testRow = testPath ? lookup(testPath) : null;
     if (!testRow || testRow.type !== "blob" || !["100644", "100755"].includes(testRow.mode)) throw new Error("comparison test is not a regular blob");
     if (!requirements.has(testPath)) throw new Error("comparison test missing from projection");
+    const blobSpecs = [...new Set([...requirements].filter(([, kind]) => kind === "file").map(([relative]) => index.get(relative)?.objectId).filter(Boolean))];
+    let blobCache;
+    try { blobCache = readGitObjects(root, blobSpecs, {maxBuffer: COMPARISON_MAX_BLOB_BYTES + blobSpecs.length * 256 + 1024}); }
+    catch { throw new Error("comparison blob unavailable"); }
+    const accountedBlobs = new Set();
     const readBlob = objectId => {
-      if (blobCache.has(objectId)) return blobCache.get(objectId);
-      const blob = spawnSync("git", ["cat-file", "blob", objectId], {cwd: root, windowsHide: true, shell: false, maxBuffer: COMPARISON_MAX_BLOB_BYTES + 1, timeout: 15000});
-      if (blob.error || blob.status !== 0 || !Buffer.isBuffer(blob.stdout) || blob.stdout.length > COMPARISON_MAX_BLOB_BYTES) throw new Error("comparison blob unavailable");
-      totalBlobBytes += blob.stdout.length;
-      if (totalBlobBytes > COMPARISON_MAX_BLOB_BYTES) throw new Error("projection byte limit exceeded");
-      blobCache.set(objectId, blob.stdout);
-      return blob.stdout;
+      const object = blobCache.get(objectId);
+      if (!object || object.missing || object.type !== "blob" || object.size > COMPARISON_MAX_BLOB_BYTES) throw new Error("comparison blob unavailable");
+      if (!accountedBlobs.has(objectId)) {
+        totalBlobBytes += object.size;
+        accountedBlobs.add(objectId);
+        if (totalBlobBytes > COMPARISON_MAX_BLOB_BYTES) throw new Error("projection byte limit exceeded");
+      }
+      return object.bytes;
     };
     for (const [relative, kind] of requirements) {
       const target = path.join(projection, ...relative.split("/"));

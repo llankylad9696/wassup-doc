@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {readGitObjects} from "./lib/git_batch.mjs";
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
@@ -95,10 +96,13 @@ export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = nu
   // runtime files, so materialize exactly those from the release source commit when absent.
   if (sourceCommit) {
     const listed = git("git", ["ls-tree", "-r", "--name-only", sourceCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
-    for (const relative of String(listed.stdout || "").split(String.fromCharCode(10)).map(line => line.trim()).filter(Boolean)) {
-      if (!isRuntimeStatePath(relative, root) || fs.existsSync(path.join(dir, relative))) continue;
-      const shown = git("git", ["show", `${sourceCommit}:${relative}`], {cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
-      if (shown.status === 0) { fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true}); fs.writeFileSync(path.join(dir, relative), shown.stdout); }
+    const runtimePaths = String(listed.stdout || "").split(String.fromCharCode(10)).map(line => line.trim()).filter(relative => relative && isRuntimeStatePath(relative, root) && !fs.existsSync(path.join(dir, relative)));
+    const runtimeObjects = readGitObjects(root, runtimePaths.map(relative => `${sourceCommit}:${relative}`), {spawn: git});
+    for (const relative of runtimePaths) {
+      const object = runtimeObjects.get(`${sourceCommit}:${relative}`);
+      if (object?.missing || !object || object.type !== "blob") continue;
+      fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true});
+      fs.writeFileSync(path.join(dir, relative), object.bytes);
     }
   }
   const links = [];
