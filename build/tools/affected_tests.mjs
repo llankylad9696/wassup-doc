@@ -127,14 +127,17 @@ export const TEST_ENVIRONMENT_ALLOWLIST = Object.freeze([
 // changed the environment hash on every bootstrap, so 0 of ~130 cacheable tests reused across runs. Records now carry
 // per-key value digests (never values) so environmentDriftKeys() names any key that splits identities again.
 const TRACED_ENV_EXCLUDED = /^(?:PATH|PATHEXT)$/i;
-function envValue(source, wanted) {
-  const found = Object.entries(source || {}).find(([key]) => key.toUpperCase() === wanted);
-  return found ? String(found[1]) : undefined;
+// One enumeration per call: scanning the whole (Windows proxy) environment once per allowlisted key cost ~67 s of CPU
+// in one release-train run (2026-10-11 profile). First match wins, as before.
+function upperEnvironment(source) {
+  const upper = new Map();
+  for (const [key, value] of Object.entries(source || {})) { const name = key.toUpperCase(); if (!upper.has(name)) upper.set(name, String(value)); }
+  return upper;
 }
 export function canonicalTestEnvironment(source = process.env) {
-  const values = {};
+  const values = {}, upper = upperEnvironment(source);
   for (const key of TEST_ENVIRONMENT_ALLOWLIST) {
-    let value = envValue(source, key);
+    let value = upper.get(key);
     if (key === "CI" && !value) value = "1";
     if (key === "PRODUCTION_AGENT" && !value) value = "agent";
     if (key === "NODE_NO_WARNINGS") value = "1";
@@ -253,11 +256,12 @@ const isLiveTestName = test => { const base = path.posix.basename(normalize(test
 // affected-test map reran all ~600 tests (preship 50: 0 reused, 29 min). Only what reaches the child binds identity:
 // the trace preload, the temp layout and installed dependencies as files, plus harnessContractSha256 below.
 const TRACE_HARNESS_INPUTS = [TRACE_PRELOAD_RELATIVE, "build/tools/lib/contained_temp.mjs", "package-lock.json", "node_modules/.package-lock.json"];
-// The child's execution contract: its timeout and the source of every function that builds its argv or environment.
-// Editing one of these builders invalidates every test; editing anything else in the harness does not.
+// The child's execution contract: its timeout and the source of the two functions that build its environment beyond
+// the allowlist. argv (command) and allowlisted values (environmentSha256) are already identity fields, so their
+// builders are not hashed: refactoring them (e.g. the 2026-10-11 env-scan speedup) must not invalidate every test.
 function harnessContractSha256(test) {
   let timeoutMs = null; try { timeoutMs = testTimeoutMs(test); } catch {}
-  return sha256(stable({timeoutMs, builders: [hardeningTestCommand, hardeningTestArguments, quietTestEnvironment, testChildEnvironment, canonicalTestEnvironment, tracedTestEnvironment].map(fn => String(fn))}));
+  return sha256(stable({timeoutMs, builders: [quietTestEnvironment, testChildEnvironment].map(fn => String(fn))}));
 }
 function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
 export function tracedTestIdentity(root, test, inputPaths) {
