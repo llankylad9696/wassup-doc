@@ -177,10 +177,14 @@ test("trace tampering or changed environment tool and dependency installation mi
   fs.writeFileSync(traceFile, `${traceRaw} `);
   assert.equal(findComparisonPasses(fixture.root, {commit: fixture.commit}, [fixture.test]).has(fixture.test), false);
   fs.writeFileSync(traceFile, traceRaw);
-  const priorEnv = process.env.TQP_W454B8_IDENTITY;
-  process.env.TQP_W454B8_IDENTITY = "changed";
+  // Only allowlisted variables bind identity (W474): launcher noise must still hit, an allowlisted change must miss.
+  const priorEnv = process.env.TZ, priorNoise = process.env.TQP_W454B8_IDENTITY;
+  process.env.TQP_W454B8_IDENTITY = "launcher-noise";
+  assert.equal(findComparisonPasses(fixture.root, {commit: fixture.commit}, [fixture.test]).has(fixture.test), true);
+  if (priorNoise === undefined) delete process.env.TQP_W454B8_IDENTITY; else process.env.TQP_W454B8_IDENTITY = priorNoise;
+  process.env.TZ = "Pacific/Chatham";
   assert.equal(findComparisonPasses(fixture.root, {commit: fixture.commit}, [fixture.test]).has(fixture.test), false);
-  if (priorEnv === undefined) delete process.env.TQP_W454B8_IDENTITY; else process.env.TQP_W454B8_IDENTITY = priorEnv;
+  if (priorEnv === undefined) delete process.env.TZ; else process.env.TZ = priorEnv;
   const priorPath = process.env.PATH;
   const toolDirectory = path.join(fixture.root, "tool-bin");
   fs.mkdirSync(toolDirectory, {recursive: true});

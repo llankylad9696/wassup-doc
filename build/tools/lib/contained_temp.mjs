@@ -75,8 +75,10 @@ export function createTestRuntime(root, testName) {
     directory,
     environment(source = process.env) {
       // Windows environment names are case-insensitive. Avoid duplicate Temp/TEMP.
-      const env = Object.fromEntries(Object.entries(source).filter(([key]) => !/^(TEMP|TMP|TMPDIR)$/i.test(key)));
-      return {...env, TEMP: directory, TMP: directory, TMPDIR: directory};
+      // Test temp lives inside the repo: without a ceiling, git run in a fixture dir finds the outer repo, so
+      // "not a repository" fixtures stop failing and worktree adds break (preship 50, 2026-10-11).
+      const env = Object.fromEntries(Object.entries(source).filter(([key]) => !/^(TEMP|TMP|TMPDIR|GIT_CEILING_DIRECTORIES)$/i.test(key)));
+      return {...env, TEMP: directory, TMP: directory, TMPDIR: directory, GIT_CEILING_DIRECTORIES: base};
     },
     finish(passed) {
       if (finished) return;
