@@ -669,6 +669,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/treatment_qa_review.mjs",
   "build/tools/render_chapter.mjs",
   "build/gen.mjs",
+  "build/treatments/video.mjs",
+  "build/tools/test_video_treatment.mjs",
   "build/treatments/catalog_adopted.mjs",
   "build/config/hyperframes_registry_hashes.json",
   "build/schemas/hyperframes_registry_hashes.schema.json",

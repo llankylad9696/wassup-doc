@@ -12,6 +12,7 @@ import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/
 import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
 import {validateReviewedStillAsset} from "./tools/lib/reviewed_still_asset.mjs";
 import {normalizeDesignedSceneParams} from "./treatments/designed-scene.mjs";
+import {render as renderVideoTreatment} from "./treatments/video.mjs";
 import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
 import {
   loadTreatmentRegistry,
@@ -1826,7 +1827,19 @@ export function buildChapter(ch){
         const sourceCredit = sourceCreditText(media, sourceAsset) || (youtubeCreditFor(sourceAsset) ? `CREDIT: ${youtubeCreditFor(sourceAsset)}` : null);
         if (isThirdPartyVideo(media, sourceAsset) && !sourceCredit) throw new Error(`storyboard beat ${b.id} has third-party footage without its source credit identity`);
         const creditAttrs = sourceCredit ? `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"` : "";
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        if (registered.id === "video" && registered.renderer.active === "module") {
+          const renderedVideo = renderVideoTreatment({
+            params: {hostId: id, treatmentAttrs, framingCss: framedFit(asset), trackIndex: 2},
+            // Offset 0: the legacy host had no data-media-offset (the reviewed asset is already the excerpt), so the
+            // module must not skip into it a second time.
+            media: {file: asset, durationSec: sourceDuration, sourceStart: 0, creditText: sourceCredit || undefined},
+            beat: {id: b.id, startSec: cursor, durationSec: dur},
+            canvas: {width: CANVAS_WIDTH, height: CANVAS_HEIGHT},
+          });
+          hosts.push(renderedVideo.videoHostHtml);
+        } else {
+          hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        }
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);

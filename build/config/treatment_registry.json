@@ -145,8 +145,10 @@
       },
       "rightsPolicy": "reviewed-video",
       "renderer": {
-        "kind": "inline",
-        "module": "build/gen.mjs"
+        "kind": "subcomposition",
+        "module": "build/treatments/video.mjs",
+        "legacyRenderer": "build/gen.mjs",
+        "active": "module"
       },
       "qaProfile": "video-v1",
       "costClass": "medium",

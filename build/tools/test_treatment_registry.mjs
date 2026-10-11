@@ -37,6 +37,7 @@ for (const treatment of registry.treatments) {
 }
 const expectedModules = {
   "still-motion": "build/treatments/still-motion.mjs",
+  video: "build/treatments/video.mjs",
   callout: "build/treatments/callout.mjs",
   chart: "build/treatments/chart.mjs",
   "stat-callout": "build/treatments/stat-callout.mjs",

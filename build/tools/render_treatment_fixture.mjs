@@ -39,7 +39,7 @@ const COMPOSITION_DIR = path.join(FIXTURE_ROOT, "composition");
 const FRAMES_DIR = path.join(FIXTURE_ROOT, "frames");
 const CONTACT_DIR = path.join(FIXTURE_ROOT, "contact-sheets");
 const SUMMARY_FILE = path.join(FIXTURE_ROOT, "summary.json");
-const { ffmpegPath: FFMPEG } = resolveHyperframesBinaries();
+const { ffmpegPath: FFMPEG, ffprobePath: FFPROBE } = resolveHyperframesBinaries();
 const DURATION = 2;
 const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build treatment fixture inputs");
 const PAGE_RGB = [238, 0, 151];
@@ -410,6 +410,23 @@ function makeSyntheticVideo({buildOnly = false} = {}) {
   return { file, relative: relativeRoot(file), sha256: sha256(file), keyframes: tracked.keyframes, cacheHit: tracked.cacheHit };
 }
 
+function makeVideoTreatmentSource({buildOnly = false} = {}) {
+  const file = path.join(SOURCE_DIR, "reviewed-footage-with-tone.mp4");
+  if (buildOnly) fs.writeFileSync(file, "Synthetic build-only video placeholder.\n");
+  else {
+    const result = run(FFMPEG, [
+      "-hide_banner", "-loglevel", "error", "-y",
+      "-f", "lavfi", "-i", `color=c=0x2277AA:s=1920x1080:r=${PROJECT_FPS}:d=3`,
+      "-f", "lavfi", "-i", "color=c=0xFFCA24:s=320x260:r=30:d=3",
+      "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=3",
+      "-filter_complex", "[0:v][1:v]overlay=x='80+420*t':y=380:shortest=1[v]",
+      "-map", "[v]", "-map", "2:a", "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", file,
+    ]);
+    if (result.status !== 0) throw new Error(`video treatment source generation failed: ${result.stderr}`);
+  }
+  return {file, relative: relativeRoot(file), sha256: sha256(file)};
+}
+
 function fixtureTrackingKeyframe(row, timeOffsetSec = 0) {
   const keyframe = {
     t: Number(row.t) + timeOffsetSec,
@@ -480,7 +497,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = false, hoover = false} = {}) {
+function makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {fast = false, hoover = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -596,6 +613,12 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     ...(variant === "parallax" ? { fixtureProvenance: { rightsFile: parallaxPhoto.rightsFile, sourceSha256: parallaxPhoto.sourceSha256, backgroundSha256: parallaxPhoto.background.sha256, foregroundSha256: parallaxPhoto.foreground.sha256 } } : {}),
   });
   add("still-motion", "legacy-baseline", {}, imageMedia(0), { legacyBaseline: true });
+  const videoCredit = "CREDIT: Synthetic fixture footage";
+  const videoMedia = {file: footage.relative, sha256: footage.sha256, mediaType: "video", durationSec: 3, creditText: videoCredit};
+  add("video", "full-frame", {fit: "cover"}, videoMedia);
+  add("video", "offset-start", {fit: "cover"}, {...videoMedia, sourceStart: .6});
+  add("video", "credit-long-text", {fit: "cover"}, {...videoMedia, creditText: `CREDIT: ${"Synthetic reviewed source attribution ".repeat(6)}`});
+  add("video", "legacy-baseline", {}, videoMedia, {legacyBaseline: true});
   add("atmosphere", "combined-effects", { seed: "fixture-atmosphere", effects: { grain: .25, vignette: .28, "dust-scratches": .14, flicker: .05, "light-leak": .18, "paper-texture": .12, particles: .14, scanlines: .08 }, particleCount: 7 }, null, { baseImage: images[1].relative });
   if (!fast) return cases;
   const fastVariants = new Set([
@@ -604,7 +627,7 @@ function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = fal
     "map-locator:default", "map-route:default", "map-choropleth:default", "globe-corridor:default",
     "object-3d:reveal", "object-3d:callouts", "camera-rig-depth-stack:default", "parallax-zoom:default", "parallax-unzoom:default", "push-in:default", "pull-back-reveal:default", "rack-focus:default", "camera-dolly-zoom:default", "tracked-annotation:ring", "tracked-annotation:spotlight",
     "designed-scene:authored-copy", "designed-scene:synthetic-photo-base",
-    "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
+    "still-motion:parallax", "still-motion:legacy-baseline", "video:full-frame", "video:offset-start", "video:credit-long-text", "video:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
   ]);
   if (hoover) {
     fastVariants.add("map-locator:hoover");
@@ -633,6 +656,16 @@ function legacyStillFragment(item, beat) {
   };
 }
 
+export function legacyVideoFragment(item, beat) {
+  const id = `legacy_${beat.id}`;
+  const asset = item.media.file, cursor = beat.startSec, dur = beat.durationSec;
+  const creditAttrs = `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"`;
+  // This host is the gen.mjs inline legacy shape, including its deliberate absence of media offset.
+  const host = `<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(beat.id)}" ${creditAttrs}  src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;z-index:6;"></video>`;
+  const credit = `<div class="video-credit" data-credit-for="${esc(id)}" data-credit-position="bottom-left">${esc(item.media.creditText)}</div>`;
+  return {html: `<div class="tr-video" data-treatment="video" data-beat="${esc(beat.id)}">${host}${credit}</div>`, css: `.tr-video{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}.tr-video .video-credit{position:absolute;left:10%;bottom:27.8%;z-index:41;color:#fff;font:400 19px Arial,sans-serif;text-shadow:0 1px 4px #000}`, timeline: "", assets: [{role:"reviewed-video",file:asset,sha256:item.media.sha256}], qa: {expectText:[item.media.creditText],expectElements:["video-host","source-credit"]} };
+}
+
 export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
@@ -642,7 +675,8 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo({buildOnly});
-  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
+  const footage = makeVideoTreatmentSource({buildOnly});
+  const cases = makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const loaded = new Map();
@@ -681,7 +715,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     let fragment = item.componentFixture
       ? brandComponentFixture()
       : item.legacyBaseline
-        ? legacyStillFragment(item, beat)
+        ? item.treatmentId === "video" ? legacyVideoFragment(item, beat) : legacyStillFragment(item, beat)
         : renderTreatmentFragment(loaded.get(item.treatmentId), renderInput);
     fragment = stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}`, fragment);
     // Keep the tracked subject and its overlay in one treatment stacking
@@ -924,6 +958,8 @@ async function collectDomEvidence(cases) {
           const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
           const stillBackground = treatmentRoot?.querySelector('[data-role="background"]');
           const stillForeground = treatmentRoot?.querySelector('[data-role="foreground"]');
+          const videoHost = root?.querySelector('video[data-storyboard-media="true"]');
+          const videoCredit = root?.querySelector('[data-credit-position="bottom-left"]');
           const objectRoot = root?.querySelector('.tr-object-3d');
           const objectCallouts = [...(objectRoot?.querySelectorAll('[data-callout-index]') || [])].map(node => {
             const line = objectRoot.querySelector(`[data-callout-line="${node.dataset.calloutIndex}"]`);
@@ -954,6 +990,8 @@ async function collectDomEvidence(cases) {
             globeMarkers,
             stillBackgroundTransform: transformInfo(stillBackground),
             stillForegroundTransform: transformInfo(stillForeground),
+            video: videoHost ? {muted: videoHost.muted, playsInline: videoHost.playsInline, offset: Number(videoHost.dataset.mediaOffset || 0), creditRequired: videoHost.dataset.creditRequired === "true", audioPolicy: videoHost.dataset.creditAudioPolicy, creditFor: videoHost.dataset.creditFor, id: videoHost.id, rect: rectInfo(videoHost)} : null,
+            videoCredit: videoCredit ? {text: videoCredit.textContent?.trim() || "", rect: rectInfo(videoCredit), visible: visible(videoCredit)} : null,
           };
         }, { index: item.index, time, expected: item.qa?.expectText || [] });
         sample.routeLabelClearancePx = sample.routeLabels.map(label => routeStrokeClearance(sample.routePoints, label.rect, sample.routeStrokeWidthPx));
@@ -984,7 +1022,9 @@ async function collectDomEvidence(cases) {
         return bg && fg ? { scaleDelta: Math.abs(bg[0] - fg[0]), translationDeltaPx: Math.hypot(bg[4] - fg[4], bg[5] - fg[5]) } : null;
       });
       const parallaxSeparated = item.treatmentId !== "still-motion" || item.variant !== "parallax" || item.fixtureProvenance && parallaxMatrices.every(row => row && (row.scaleDelta >= .035 || row.translationDeltaPx >= 8));
-      rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, brandLayoutErrors, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsVisible, routeLabelsClear, routeGeometryValid, mapAttributionVisible, mobileMapTextLegible, brandLayoutPassed, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsVisible && routeLabelsClear && routeGeometryValid && mapAttributionVisible && mobileMapTextLegible && brandLayoutPassed && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
+      const videoContract = item.treatmentId !== "video" || samples.every(sample => sample.video?.muted && sample.video?.playsInline && sample.video.creditRequired && sample.video.audioPolicy === "stripped" && sample.video.creditFor === sample.video.id && Math.abs(sample.video.offset - Number(item.media.sourceStart || 0)) < .001);
+      const videoCreditVisible = item.treatmentId !== "video" || samples.every(sample => sample.videoCredit?.visible && sample.videoCredit.text.startsWith("CREDIT:") && sample.videoCredit.rect?.left < 500 && sample.videoCredit.rect?.top > 650);
+      rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, brandLayoutErrors, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsVisible, routeLabelsClear, routeGeometryValid, mapAttributionVisible, mobileMapTextLegible, brandLayoutPassed, trackedLayerClean, revealDistanceShrinks, parallaxSeparated, videoContract, videoCreditVisible }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsVisible && routeLabelsClear && routeGeometryValid && mapAttributionVisible && mobileMapTextLegible && brandLayoutPassed && trackedLayerClean && revealDistanceShrinks && parallaxSeparated && videoContract && videoCreditVisible });
     }
     return rows;
   } finally {
@@ -1180,6 +1220,26 @@ function metricsOf(pixel) {
   return { lumaMean: mean, lumaVariance: variance, backgroundDistance: backgroundDistance / values.length, subjectPixels, edgeRevealFraction: edgePixels ? edgeRevealPixels / edgePixels : 1 };
 }
 
+function videoPixels(pixel) {
+  const points = [[12,12],[pixel.width-13,12],[12,pixel.height-13],[pixel.width-13,pixel.height-13]];
+  const cornersFilled = points.every(([x,y]) => { const color = rgbAt(pixel,x,y,3); return color[0] > 15 && color[1] > 55 && color[2] > 85; });
+  let edgeBlack = 0, edgeTotal = 0;
+  for (let y = 8; y < pixel.height - 8; y += 12) for (const x of [8,pixel.width-9]) {
+    const [r,g,b] = rgbAt(pixel,x,y,1); edgeBlack += r < 20 && g < 20 && b < 20 ? 1 : 0; edgeTotal += 1;
+  }
+  for (let x = 8; x < pixel.width - 8; x += 12) for (const y of [8,pixel.height-9]) {
+    const [r,g,b] = rgbAt(pixel,x,y,1); edgeBlack += r < 20 && g < 20 && b < 20 ? 1 : 0; edgeTotal += 1;
+  }
+  const creditPixels = scanPixels(pixel, (r,g,b) => r > 170 && g > 170 && b > 170, (x,y) => x > pixel.width*.08 && x < pixel.width*.48 && y > pixel.height*.65 && y < pixel.height*.78).count;
+  return {cornersFilled, edgeBlackFraction: edgeTotal ? edgeBlack / edgeTotal : 1, creditPixels};
+}
+
+function hasAudioStream(file) {
+  const result = run(FFPROBE, ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "json", file]);
+  if (result.status !== 0) throw new Error(`fixture audio probe failed: ${result.stderr}`);
+  return (JSON.parse(result.stdout).streams || []).length > 0;
+}
+
 function comparePixels(a, b) {
   let absolute = 0, squared = 0;
   const length = Math.min(a.data.length, b.data.length);
@@ -1212,7 +1272,7 @@ async function makeContactSheets(cases, frameFiles) {
   return outputs;
 }
 
-async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = false} = {}) {
+async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = false, audioStripped = false} = {}) {
   const rows = [];
   for (const [index, item] of cases.entries()) {
     const a = [], b = [];
@@ -1225,6 +1285,8 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
     const determinism = a.map((frame, sample) => comparePixels(frame, b[sample]).psnr);
     const webgl = ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d"].includes(item.treatmentId);
     const still = item.treatmentId === "still-motion";
+    const video = item.treatmentId === "video";
+    const footagePixels = video ? a.map(videoPixels) : [];
     const mapMetrics = item.treatmentId.startsWith("map-") ? a.map(frame => mapPaletteMetrics(frame, item.treatmentId === "map-choropleth")) : [];
     const routeCounts = item.treatmentId === "map-route" ? a.map(routePixelCount) : [];
     const alignments = ["callout", "tracked-annotation"].includes(item.treatmentId) ? a.map(overlayAlignment) : [];
@@ -1261,8 +1323,13 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
       neutralObjectGrade: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.pinkPixels < 80),
       revealGrows: item.treatmentId !== "object-3d" || item.variant !== "reveal" || modelFrames[2].modelPixels > modelFrames[0].modelPixels * 1.05,
       lineConnected: !lineConnectivity || (lineConnectivity.largest >= 80 && lineConnectivity.spanFraction >= .45 && lineConnectivity.largestFraction >= .68),
+      videoNotBlack: !video || visual.every(metric => metric.lumaMean > 25 && metric.lumaVariance >= 8),
+      videoMotion: !video || motion >= 1,
+      videoFrameFilled: !video || footagePixels.every(metric => metric.cornersFilled && metric.edgeBlackFraction <= .02),
+      videoCreditPixels: !video || footagePixels.every(metric => metric.creditPixels >= 80),
+      videoAudioStripped: !video || audioStripped,
     };
-    rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, sourceBorder, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
+    rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, footagePixels, sourceBorder, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
   }
   const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
   const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
@@ -1310,7 +1377,9 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases, renderFps);
   const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases, renderFps);
   const domEvidence = await collectDomEvidence(built.cases);
-  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence, {fast});
+  const audioStripped = hasAudioStream(path.join(SOURCE_DIR, "reviewed-footage-with-tone.mp4")) &&
+    !hasAudioStream(path.join(ROOT, renderA.outputFile)) && !hasAudioStream(path.join(ROOT, renderB.outputFile));
+  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence, {fast, audioStripped});
   for (const row of results) {
     const dom = domEvidence.find(item => item.treatmentId === row.treatmentId && item.variant === row.variant);
     row.dom = dom || null;
@@ -1326,6 +1395,10 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
   const legacyStill = stillRows.find(row => row.variant === "legacy-baseline");
   const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame && row.checks.sourceCoverFit && row.dom?.checks.parallaxSeparated);
+  const videoRows = results.filter(row => row.treatmentId === "video");
+  const moduleVideoRows = videoRows.filter(row => row.variant !== "legacy-baseline");
+  const legacyVideo = videoRows.find(row => row.variant === "legacy-baseline");
+  const videoModuleApproved = Boolean(legacyVideo?.passed) && moduleVideoRows.length === 3 && moduleVideoRows.every(row => row.passed && row.checks.videoNotBlack && row.checks.videoMotion && row.checks.videoFrameFilled && row.checks.videoCreditPixels && row.checks.videoAudioStripped && row.dom?.checks.videoContract && row.dom?.checks.videoCreditVisible);
   const componentFixtureResult = results.find(row => row.componentFixture) || null;
   const pixelTreatmentPassed = Object.fromEntries([...new Set(results.filter(row => !row.componentFixture).map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
   const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
@@ -1367,6 +1440,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     } : null,
     treatmentPassed,
     stillMotionModuleApproved,
+    videoModuleApproved,
     globeEnabledByDefault: false,
     trackingCacheHit: built.trackingCacheHit,
     contactSheets,
