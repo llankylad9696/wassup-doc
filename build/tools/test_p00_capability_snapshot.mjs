@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {produceP00} from "./p00_bind_qualify.mjs";
+import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {
   assertTreatmentAvailable,
   buildCapabilitySnapshot,
@@ -85,5 +91,24 @@ const missingReceipt = { ...context, qualifications: [] };
 const blocked = buildCapabilitySnapshot(missingReceipt);
 assert.equal(blocked.treatments[0].status, "blocked");
 assert.throws(() => assertTreatmentAvailable(blocked, "qualified", missingReceipt), error => error.code === "CAPABILITY_UNAVAILABLE");
+
+const staleRoot=makeTestTempDir("p00-stale-profile-");
+try {
+  let staleError;
+  try { await produceP00({root:staleRoot,profile:{registrySnapshotHash:"0".repeat(64)},capabilitySnapshot:snapshot}); }
+  catch(error) { staleError=error; }
+  assert.equal(staleError?.code,"STALE_CHECKPOINT");
+  assert.equal(staleError?.action,"PAUSE_CHECKPOINT");
+  assert.equal(staleError?.retryable,false);
+  assert.match(staleError.message,/registrySnapshotHash/);
+  assert.match(staleError.message,/plan\/tools\/refresh_profile_binding\.mjs/);
+  const classified=classifyPFailure({error:staleError});
+  assert.equal(classified.status,"BLOCKED");
+  assert.equal(classified.error.code,"STALE_CHECKPOINT");
+  assert.equal(classified.error.action,"PAUSE_CHECKPOINT");
+  const errorSchema=JSON.parse(fs.readFileSync(new URL("../schemas/CommonErrorV1.schema.json",import.meta.url),"utf8"));
+  assert.deepEqual(validateJsonSchema(classified.error,errorSchema),[],"the typed pause must fit the persisted error schema");
+  assert.equal(fs.existsSync(path.join(staleRoot,"build/runtime/pipeline")),false,"stale binding cannot write a P00 receipt or COMPLETE result");
+} finally { removeTempDirSafe(staleRoot); }
 
 console.log("test_p00_capability_snapshot: passed");

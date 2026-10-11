@@ -686,6 +686,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/git_batch.mjs",
   "build/tools/lib/codex_text_client.mjs",
   "build/tools/test_codex_text_client.mjs",
+  "build/tools/test_autopilot_supervisor_p_stage.mjs",
+  "build/tools/test_p00_capability_snapshot.mjs",
   "build/qualification/treatments/index.json",
   "build/qualification/treatments/receipts/animated-bar-chart.json",
   "build/qualification/treatments/receipts/atmosphere.json",

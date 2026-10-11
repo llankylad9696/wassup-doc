@@ -67,6 +67,15 @@ export {resolveActiveTargetedSourceReviewOperation};
 
 export const MAX_DISTINCT_INPUT_RETRIES = 6;
 
+export function nextPStageStaleCompletion(prior, {stageId, inputIdentityHash, reason} = {}) {
+  if (!/^P(?:0[0-9]|1[0-3])$/.test(String(stageId || "")) ||
+      !/^sha256:[0-9a-f]{64}$/.test(String(inputIdentityHash || "")) ||
+      typeof reason !== "string" || !reason.trim()) throw new TypeError("stale P completion identity and reason are required");
+  const count = prior?.stageId === stageId && prior?.inputIdentityHash === inputIdentityHash && prior?.reason === reason
+    ? Math.min((Number(prior.count) || 0) + 1, 2) : 1;
+  return {stageId, inputIdentityHash, reason, count, pause:count >= 2};
+}
+
 // Production package wrappers return a typed outer envelope. Never treat the envelope itself as
 // a review/solver result: `{ok:true}` is not evidence. A package may optionally put one typed
 // payload under `result.value`; all other shapes fail before any work-order mutation.
@@ -7679,26 +7688,34 @@ export class AutopilotSupervisor {
         let stageResult=null;
         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
         let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
+        let staleCompletion=null;
         // W309 v2 2.2/4.3: a COMPLETE result is a claim, not completion evidence.
         if(validResult&&stageResult.status==="COMPLETE") {
           try {
             const expectedReceipt=`build/runtime/pipeline/${job.episode}/receipts/${selected.boundary.id}.json`;
             const receiptFile=path.join(this.root,expectedReceipt),receipt=json(receiptFile);
             const checked=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
-            validResult=stageResult.receiptPath===expectedReceipt&&stageResult.receiptHash===`sha256:${sha(receiptFile)}`&&
+            const receiptBound=stageResult.receiptPath===expectedReceipt&&stageResult.receiptHash===`sha256:${sha(receiptFile)}`&&
               receipt.stageRunId===stageResult.stageRunId&&receipt.runId===stageResult.runId&&
-              checked.recovery.runId===stageResult.runId&&
-              checked.recovery.states.find(row=>row.id===selected.boundary.id)?.state===RecoveryState.COMPLETED_VALID;
+              checked.recovery.runId===stageResult.runId;
+            const freshStage=checked.recovery.states.find(row=>row.id===selected.boundary.id);
+            validResult=receiptBound&&freshStage?.state===RecoveryState.COMPLETED_VALID;
+            if(receiptBound&&freshStage?.state===RecoveryState.COMPLETED_STALE&&freshStage.errors?.[0])
+              staleCompletion=nextPStageStaleCompletion(job.state?.pStageStaleCompletion,{
+                stageId:selected.boundary.id,
+                inputIdentityHash:computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),
+                reason:redactSecretText(String(freshStage.errors[0]),{root:this.root}).slice(0,500),
+              });
           } catch { validResult=false; }
         }
         try{recordPStageCodeIdentity({root:this.root,episode:job.episode,stageId:selected.boundary.id,traceDir:traceLaunch.traceDir,launcherPid:result?.pid??null});}catch{/* a missing record is treated as affected */}
         if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
           const stderr=redactSecretText(String(result?.stderr||result?.error?.message||""),{root:this.root}).slice(-1200),
             processExitedWithoutResult=!stageResult,
-            code=stageResult?.error?.code||(processExitedWithoutResult?"STAGE_PROCESS_EXITED_WITHOUT_RESULT":null),
+            code=staleCompletion?.pause?"STALE_CHECKPOINT":stageResult?.error?.code||(processExitedWithoutResult?"STAGE_PROCESS_EXITED_WITHOUT_RESULT":null),
             // A crashed stage process pauses; a launcher that never started (engine-not-ready) hands off, and a successful exit without a result is a contract failure.
-            action=stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
-            reason=redactSecretText(String(stageResult?.error?.message||stderr||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
+            action=staleCompletion?.pause?"PAUSE_CHECKPOINT":stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
+            reason=redactSecretText(String(staleCompletion?.reason||stageResult?.error?.message||stderr||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
             deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
           if(processExitedWithoutResult){
             const retryStore=openStageRetryStore({root:this.root}),retryIdentity={episodeId:job.episode,stageId:selected.boundary.id,
@@ -7708,8 +7725,9 @@ export class AutopilotSupervisor {
             retryStore.recordStageClassification({identity:retryIdentity,classification:code,attempt:(prior?.attempt||0)+1,nextEligibleAt:null,routeHealthHash:retryIdentity.routeHealthHash,lastAttemptAt:this.timestamp()});
           }
           const classification=deferred?(action==="PAUSE_CHECKPOINT"?"pause-checkpoint":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
-          const patch=deferred?{status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,action,nextEligibleAt:stageResult?.nextEligibleAt||null,provider:null,recordedAt:this.timestamp(),reason}}:
-            {status:"repair-required",failure:{stage:selected.boundary.id,classification,code,action,stderr:stderr||null,message:reason,recordedAt:this.timestamp()}};
+          const stalePatch={pStageStaleCompletion:staleCompletion?{...staleCompletion,reason:reason,recordedAt:this.timestamp()}:null};
+          const patch=deferred?{...stalePatch,status:"claimed",failure:null,deferredWorker:{status:"deferred-p-stage",stage:selected.boundary.id,code,action,nextEligibleAt:stageResult?.nextEligibleAt||null,provider:null,recordedAt:this.timestamp(),reason}}:
+            {...stalePatch,status:"repair-required",failure:{stage:selected.boundary.id,classification,code,action,stderr:stderr||null,message:reason,recordedAt:this.timestamp()}};
           this.persist(dir,job,patch);
           // W309 v2 §4.3 preserves owner-controlled infrastructure handoff for P stages.
           if(relinquishOnEngineNotReady && classification === "engine-not-ready") {
@@ -7721,6 +7739,7 @@ export class AutopilotSupervisor {
           }
           return {status:deferred?"deferred-p-stage":"failed",stage:selected.boundary.id,reason,classification,nextEligibleAt:stageResult?.nextEligibleAt||null};
         }
+        if(job.state?.pStageStaleCompletion)this.persist(dir,job,{pStageStaleCompletion:null});
         return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
       }
       revisionPending=this.hasPublishedRevision({job,policy})||Boolean(job.state?.pendingRevision);

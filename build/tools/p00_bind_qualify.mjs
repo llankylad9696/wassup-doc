@@ -6,6 +6,7 @@ import {adaptS01S08RetainedBoundary,adaptP00Readiness} from "./lib/p_retained_ad
 import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {loadAudioSourceClassRegistry,validateAudioPolicySemantics} from "./lib/audio_source_classes.mjs";
+import {assertApprovedTreatmentProjection} from "./lib/p00_context.mjs";
 
 const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(new URL("../schemas/PAudioPolicyV1.schema.json",import.meta.url),"utf8"));
 
@@ -23,6 +24,8 @@ function bindApprovedAudioPolicy({root,profile,policy}){
 }
 
 export async function produceP00(context){
+  if(!context.capabilitySnapshot)throw new Error("P00 current capability snapshot is missing or stale");
+  assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
   const boundary=adaptS01S08RetainedBoundary({context});
   const policy=context.policy;if(!policy)throw new Error("P00 policy was not resolved by the stage runtime");
   bindApprovedAudioPolicy({root:context.root,profile:context.profile,policy});

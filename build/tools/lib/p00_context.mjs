@@ -51,6 +51,13 @@ export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
   return {profile, profileHash: profile.profileHash, profileBytesSha256: sha256(bytes)};
 }
 
+/** Keep the producer and the resume resolver on the same approved treatment binding. */
+export function assertApprovedTreatmentProjection({profile, capabilitySnapshot} = {}) {
+  if (profile?.registrySnapshotHash !== hashTreatmentRegistrySnapshot(capabilitySnapshot))
+    throw Object.assign(new Error("P00 approved profile registrySnapshotHash is stale against the capability snapshot; run plan/tools/refresh_profile_binding.mjs to refresh the profile snapshot binding"),
+      {code:"STALE_CHECKPOINT", action:"PAUSE_CHECKPOINT", retryable:false});
+}
+
 /** Load and revalidate the complete provider-free P00 binding for any later stage. */
 export function loadBoundP00Context({root = process.cwd(), episode, runId} = {}) {
   if (typeof episode !== "string" || !/^EP\d{3}$/.test(episode)) fail("SCHEMA_MISMATCH", "episode must match EP###");
@@ -100,7 +107,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
   if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
-  if(selected.profile.registrySnapshotHash!==hashTreatmentRegistrySnapshot(capabilitySnapshot))fail("STALE_CHECKPOINT","P00 approved treatment projection is stale");
+  assertApprovedTreatmentProjection({profile:selected.profile,capabilitySnapshot});
   if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
   let adoptedTreeHash;const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json");
   if(fs.existsSync(adoptionFile)){const adoption=readJson(adoptionFile,"engine release adoption");adoptedTreeHash=adoption.engineTreeHash;}
