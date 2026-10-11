@@ -100,6 +100,9 @@ try {
   let expiredCalls=0;
   await runDiscoveryFrontier({root:testRoot,runId:`run-v1-${"e".repeat(64)}`,reuseIdentity,requirements:[{requirementId:"requirement-1",purpose:"fixture"}],queries:[query("requirement-1")],providers:{"fixture-local":{...provider,searchPage:async (id,text,options)=>{expiredCalls++;return provider.searchPage(id,text,options);}}},now:()=>Date.now()+86_400_001});
   assert.equal(expiredCalls,2,"expired provider pages are queried again under the configured default TTL");
+  // Live P04 2026-10-11: P03 requirement rows carry only opportunityId.
+  const p03Shaped=await runDiscoveryFrontier({root:testRoot,runId:`run-v1-${"f".repeat(64)}`,reuseIdentity,requirements:[{opportunityId:"requirement-1",purpose:"fixture"}],queries:[query("requirement-1")],providers:{"fixture-local":provider}});
+  assert.equal(p03Shaped.status,"completed","P03-shaped requirements (opportunityId only) open the frontier");
 
   let independentCalls = 0;
   const rateLimit = {

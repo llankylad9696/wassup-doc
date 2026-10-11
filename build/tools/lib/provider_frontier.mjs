@@ -119,7 +119,8 @@ function assertRecord(schema, value, label) {
 }
 
 function normalizeRequirementId(requirement) {
-  const id = requirement?.requirementId ?? requirement?.id;
+  // P03 VisualRequirementSetV1 rows carry opportunityId (same precedence as p04_discovery requirementId()); live P04 failed 2026-10-11.
+  const id = requirement?.requirementId ?? requirement?.opportunityId ?? requirement?.id;
   if (typeof id !== "string" || !id.trim()) throw new TypeError("requirement must have a nonempty requirementId or id");
   return id.trim();
 }
