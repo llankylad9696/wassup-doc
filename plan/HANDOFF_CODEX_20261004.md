@@ -2761,3 +2761,26 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   W489 (DPLA) finished in its worktree, uncommitted: review + host-verify.
 - 19:36 SHIP 60 ADOPTED 6feb3ec (19:32). Canary via bare `node autopilot.mjs --canary` fails NPM_EXECPATH_UNAVAILABLE ->
   always run `npm.cmd run autopilot -- --canary --stop-before P04` in the channel. RUNNING (task bai0d412d, .tmp/canary60.out).
+
+## UPDATE 255 (2026-10-11 20:05, Opus) — HANDOFF (user: "no new work prepare for hand off"); SAFE TO SWITCH
+- STATE: ship 60 ADOPTED 6feb3ec in titanic-works (19:32). Engine HEAD clean at ebfa1b8 + this handoff commit (branch codex/astra).
+- EP001: canary P00-P03 (hold before P04) RUNNING in the channel via `npm.cmd run autopilot -- --canary --stop-before P04`
+  (session task bs3zg9ya6, log .tmp/canary60b.out). First attempt (bare node) failed NPM_EXECPATH_UNAVAILABLE and the supervisor
+  PARKED P00 as STAGE_PROCESS_EXITED_WITHOUT_RESULT (nonretryable, nextEligibleAt null) although the launcher never started:
+  removed that single row from channel build/runtime/pipeline/stage_retries.json (backup .tmp/stage_retries.before-unpark-20261011.json).
+  BUG TO FIX: autopilot_supervisor.mjs ~7720 records a retry classification for processExitedWithoutResult even when the launcher
+  never spawned (result.result.error.code NPM_EXECPATH_UNAVAILABLE / no pid) -> must not park. Hold scripts now use npm (ebfa1b8).
+- If the canary stops at P04 with P00-P03 COMPLETE: EP001 waits for ship 61. If it failed: read .tmp/canary60b.out + repair brief.
+- READY TO MERGE (UNVERIFIED on host): W489 (DPLA live PASS receipt in .worktrees/W489), W490 cross-run CAS reuse, W491 per-unit
+  P05/P08 checkpoints + P12 QA reuse + account-free keys, W492 supervisor pass memo/timers/OmniRoute bound/EPERM heartbeat,
+  W493 per-stage gates + selective rebind. All five applied cleanly to ebfa1b8 and are saved as `git stash@{0}`
+  ("W489-W493 applied on ebfa1b8, UNVERIFIED") and as LF patches .tmp/W4{89,90,91,92,93}.patch (lane worktrees had CRLF; patches
+  normalized). Lane reports: plan/orders/W49x/W49x.report.md + .worktrees/W49x/plan/orders/W49x/REPORT.md.
+- NEXT: (1) `git stash pop`; node --check all changed files; run host tests: test_p_supervisor, test_architecture_regressions,
+  test_p_readiness, test_autopilot_supervisor_p_stage, each lane's new tests (see REPORT.md), rebind/recovery-memo tests, provider
+  tests; fix the launcher-park bug above; check no CRLF (git diff --stat, grep $'\r'). (2) Commit (W489 receipt: plan/orders/W287/
+  receipts/dpla.live.receipt.json). (3) Check LOC probe (.tmp/loc_probe.out; task bd6yn9l6s). (4) `bash plan/orders/W449/
+  ship_and_watch.sh 61` -> P04+ live; verify inter-stage gap < 30 s via stage_journal timings and W492 pass timers.
+  Note W493: first adoption may still reopen early stages (it changes shared runtime code).
+- Backlog unchanged: cross-process release-evidence cache (~19 s per stage process), stage-level skip before produce(),
+  per-treatment qualification identity, held W485/W486 after EP001, motion distill after EP001.
