@@ -2704,3 +2704,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   .tmp/publish57.out + summary.json failures, fix, re-render.
 - BACKLOG (design): qualification identity is whole-catalog (one treatment edit re-renders and re-qualifies all 62);
   scope receipts per treatment module + shared deps. Also batch per-row lineage git reads (first call ~100 s).
+- 16:50 Publish committed: video PASS (module), cut-the-curve PASS->BLOCKED (catalog S27 FAIL, likely variance),
+  callout still BLOCKED (passed --only, failed full render: check summary.json failures), us-map/us-map-flow/
+  scroll-camera-story/map-choropleth/evidence-card blocked as before. Director overrode the chain GATE to ship video
+  now (EP001 priority). Ship 57 RUNNING (task in this session; plan/orders/W449/ship57_runner.out, ship_run57.out):
+  autopilot restarts P00->P13 after adoption (P03 hold released). NEXT: watch ship_run57; if preship fails read
+  .tmp/preship.log FAIL lines; after adoption watch EP001 receipts (P03+ live) and fix blockers. After EP001:
+  requalify callout + cut-the-curve + choropleth.
