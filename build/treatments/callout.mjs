@@ -33,6 +33,7 @@ export const PARAMS_SCHEMA = {
 };
 
 const FALLBACK = { accent: "#FFC53D", ink: "#0E1626", paper: "#FFFFFF", muted: "#5B6472", body: "Arial, sans-serif", display: "Arial, sans-serif" };
+const LABEL_GAP = 64;
 const text = (value) => (typeof value === "string" ? value : "");
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -132,11 +133,26 @@ export function projectCalloutTarget(target, { sourceWidth, sourceHeight, width,
   if (left < 0 || top < 0 || right > width || bottom > height) throw new Error("CALLOUT_TARGET_UNSAFE: target is outside the visible image");
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
-function cameraPose(target, width, height, variant = "") {
-  const scale = variant === "arrow" ? 1.04 : clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 1.04, 3.6);
+function labelWidthFor(label) { return clamp(54 + text(label).length * 18, 150, 520); }
+function cameraPose(target, width, height, variant = "", label = "") {
+  const preferredScale = variant === "arrow" ? 1.04 : clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 1.04, 3.6);
   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
-  const gutterX = Math.min(16, width * (scale - 1) * .4), gutterY = Math.min(16, height * (scale - 1) * .4);
-  return { scale, x: clamp(width / 2 - centerX * scale, width - width * scale + gutterX, -gutterX), y: clamp(height / 2 - centerY * scale, height - height * scale + gutterY, -gutterY) };
+  const poseFor = (scale, cameraCenterX) => {
+    const gutterX = Math.min(16, width * (scale - 1) * .4), gutterY = Math.min(16, height * (scale - 1) * .4);
+    return { scale, x: clamp(width / 2 - cameraCenterX * scale, width - width * scale + gutterX, -gutterX), y: clamp(height / 2 - centerY * scale, height - height * scale + gutterY, -gutterY) };
+  };
+  if (text(label).trim()) {
+    const labelWidth = labelWidthFor(label);
+    for (const side of ["right", "left"]) {
+      const unionLeft = side === "right" ? target.x : target.x - LABEL_GAP - labelWidth;
+      const unionRight = side === "right" ? target.x + target.w + LABEL_GAP + labelWidth : target.x + target.w;
+      const scale = Math.min(preferredScale, width * .84 / (unionRight - unionLeft));
+      if (scale < 1.04) continue;
+      const pose = poseFor(scale, (unionLeft + unionRight) / 2);
+      try { if (annotationGeometry(label, target, width, height, pose).side === side) return pose; } catch { /* try the other side */ }
+    }
+  }
+  return poseFor(preferredScale, centerX);
 }
 function circlePath(target, beatId, width, height) {
   const seed = hashSeed(`${beatId}:${target.x.toFixed(4)}:${target.y.toFixed(4)}:${target.w.toFixed(4)}:${target.h.toFixed(4)}`);
@@ -149,18 +165,25 @@ function circlePath(target, beatId, width, height) {
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${clamp(point.x, 0, width).toFixed(2)} ${clamp(point.y, 0, height).toFixed(2)}`).join(" ") + " Z";
   return { path, length: Math.max(100, Math.round(2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2))) };
 }
-function annotationGeometry(label, target, width, height) {
-  const labelWidth = clamp(54 + text(label).length * 18, 150, 520), labelHeight = 54, gap = 18;
+function annotationGeometry(label, target, width, height, pose) {
+  const labelWidth = labelWidthFor(label), labelHeight = 54, gap = LABEL_GAP;
   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
+  // The SVG moves with the camera. Place its label in the inverse of the
+  // screen's safe area so the final composed frame keeps the full pill visible.
+  const safe = {
+    left: (width * .06 - pose.x) / pose.scale,
+    top: (height * .06 - pose.y) / pose.scale,
+    right: (width * .94 - pose.x) / pose.scale,
+    bottom: (height * .94 - pose.y) / pose.scale,
+  };
   const candidates = [
     { side: "right", x: target.x + target.w + gap, y: centerY - labelHeight / 2 },
     { side: "left", x: target.x - gap - labelWidth, y: centerY - labelHeight / 2 },
     { side: "above", x: centerX - labelWidth / 2, y: target.y - labelHeight - gap },
     { side: "below", x: centerX - labelWidth / 2, y: target.y + target.h + gap },
-  ].map(candidate => ({ ...candidate, distance: Math.hypot(candidate.x + labelWidth / 2 - centerX, candidate.y + labelHeight / 2 - centerY) }))
-    .filter(candidate => candidate.x >= 18 && candidate.y >= 18 && candidate.x + labelWidth <= width - 18 && candidate.y + labelHeight <= height - 18)
-    .sort((a, b) => a.distance - b.distance);
-  if (!candidates.length) throw new RangeError("callout target leaves no title-safe room for an adjacent label");
+  ].filter(candidate => candidate.x >= safe.left && candidate.y >= safe.top && candidate.x + labelWidth <= safe.right && candidate.y + labelHeight <= safe.bottom)
+    .sort((a, b) => (["right", "left", "below", "above"].indexOf(a.side) - ["right", "left", "below", "above"].indexOf(b.side)));
+  if (!candidates.length) throw new RangeError("callout target leaves no camera-safe room for an adjacent label");
   const placement = candidates[0];
   const labelX = placement.x, labelY = placement.y;
   let anchorX, anchorY, endX, targetY;
@@ -170,33 +193,33 @@ function annotationGeometry(label, target, width, height) {
   else { anchorX = clamp(centerX, labelX + 12, labelX + labelWidth - 12); anchorY = labelY; endX = anchorX; targetY = target.y + target.h; }
   return { endX, anchorX, anchorY, targetY, labelWidth, labelHeight, labelX, labelY, side: placement.side, gap };
 }
-function annotationLabel(label, target, width, height, colors, beatId, variant) {
+function annotationLabel(label, target, width, height, pose, colors, beatId, variant) {
   if (!text(label).trim()) return "";
-  const geometry = annotationGeometry(label, target, width, height);
+  const geometry = annotationGeometry(label, target, width, height, pose);
   const length = Math.max(1, Math.hypot(geometry.anchorX - geometry.endX, geometry.anchorY - geometry.targetY));
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`, leaderClass = variant === "arrow" ? "callout-arrow" : "callout-leader", lineRole = variant === "arrow" ? "shape" : "leader";
   return `<line data-role="${lineRole}" class="${leaderClass}" x1="${geometry.anchorX.toFixed(2)}" y1="${geometry.anchorY.toFixed(2)}" x2="${geometry.endX.toFixed(2)}" y2="${geometry.targetY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}" marker-end="url(#${markerId})"/><g data-role="label" class="callout-label" transform="translate(${geometry.labelX.toFixed(2)} ${geometry.labelY.toFixed(2)})"><rect width="${geometry.labelWidth.toFixed(2)}" height="${geometry.labelHeight}" rx="27" fill="${htmlEscape(colors.ink)}" fill-opacity=".94" stroke="${htmlEscape(colors.accent)}" stroke-width="3"/><text x="${(geometry.labelWidth / 2).toFixed(2)}" y="35" text-anchor="middle" fill="${htmlEscape(colors.paper)}">${htmlEscape(label)}</text></g>`;
 }
 
-function shapeMarkup(variant, target, label, beatId, index, width, height, colors) {
+function shapeMarkup(variant, target, label, beatId, index, width, height, pose, colors) {
   const { x, y, w, h } = target;
-  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
+  if (variant === "highlight") return `<rect data-role="shape" class="callout-highlight" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(16, h * 0.12).toFixed(2)}" fill="${htmlEscape(colors.accent)}" fill-opacity=".26" stroke="${htmlEscape(colors.accent)}" stroke-width="4"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
   if (variant === "underline") {
     const lineY = clamp(y + h, 0, height), length = Math.max(1, w);
-    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
+    return `<line data-role="shape" class="callout-underline" x1="${x.toFixed(2)}" y1="${lineY.toFixed(2)}" x2="${(x + w).toFixed(2)}" y2="${lineY.toFixed(2)}" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(5, height * 0.006).toFixed(2)}" stroke-linecap="round" stroke-dasharray="${length.toFixed(2)}" stroke-dashoffset="${length.toFixed(2)}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
   }
   if (variant === "circle") {
     const circle = circlePath(target, beatId, width, height);
-    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
+    return `<path data-role="shape" class="callout-circle" d="${circle.path}" fill="none" stroke="${htmlEscape(colors.accent)}" stroke-width="${Math.max(6, height * 0.007).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${circle.length}" stroke-dashoffset="${circle.length}"/>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
   }
   if (variant === "arrow") {
-    return annotationLabel(label, target, width, height, colors, beatId, variant);
+    return annotationLabel(label, target, width, height, pose, colors, beatId, variant);
   }
-  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, colors, beatId, variant)}`;
+  return `<g data-role="shape" class="callout-dim-shape" fill="${htmlEscape(colors.ink)}" fill-opacity=".76"><rect x="0" y="0" width="${width}" height="${Math.max(0, y).toFixed(2)}"/><rect x="0" y="${(y + h).toFixed(2)}" width="${width}" height="${Math.max(0, height - y - h).toFixed(2)}"/><rect x="0" y="${y.toFixed(2)}" width="${Math.max(0, x).toFixed(2)}" height="${h.toFixed(2)}"/><rect x="${(x + w).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0, width - x - w).toFixed(2)}" height="${h.toFixed(2)}"/></g>${annotationLabel(label, target, width, height, pose, colors, beatId, variant)}`;
 }
 function defsMarkup(beatId, colors) {
   const markerId = `callout-arrow-${hashSeed(`${beatId}:0`)}`;
-  return `<defs><marker id="${markerId}" markerWidth="12" markerHeight="12" refX="12" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
+  return `<defs><marker id="${markerId}" markerWidth="14" markerHeight="14" refX="14" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L14,7 L0,14 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
 }
 
 function timelineFor({ beatId, duration, variant, count, poses, width, height }) {
@@ -231,9 +254,9 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const resolved = resolvedCanvas(look, canvas), colors = lookColors(look), beatId = beatIdFor(beat), duration = beatDuration(beat), asset = mediaAsset(media);
   const entries = [{ target: params.target, label: params.label }, ...(Array.isArray(params.sequence) ? params.sequence.map(sequenceTarget) : [])];
   const sourceWidth = Number(media?.width) > 0 ? Number(media.width) : resolved.width, sourceHeight = Number(media?.height) > 0 ? Number(media.height) : resolved.height;
-  const targets = entries.map((entry) => projectCalloutTarget(entry.target, { sourceWidth, sourceHeight, width: resolved.width, height: resolved.height })), poses = targets.map((target) => cameraPose(target, resolved.width, resolved.height, variant));
+  const targets = entries.map((entry) => projectCalloutTarget(entry.target, { sourceWidth, sourceHeight, width: resolved.width, height: resolved.height })), poses = targets.map((target, index) => cameraPose(target, resolved.width, resolved.height, variant, entries[index].label ?? (index === 0 ? params.label : "")));
   const image = asset ? `<img data-role="media" class="callout-media" src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
-  const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, colors)}</g>`).join("");
+  const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, poses[index], colors)}</g>`).join("");
   const svg = `<svg data-role="overlay" viewBox="0 0 ${resolved.width} ${resolved.height}" preserveAspectRatio="none" aria-hidden="true">${defsMarkup(beatId, colors)}${shapes}</svg>`;
   const html = `<div class="tr-callout" data-treatment="${TREATMENT_ID}" data-beat="${htmlEscape(beatId)}" data-variant="${htmlEscape(variant)}" style="position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;"><div data-role="camera" class="callout-camera">${image}${svg}</div></div>`;
   const selector = `.tr-callout[data-beat="${cssToken(beatId, "beat")}"]`;

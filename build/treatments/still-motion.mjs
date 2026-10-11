@@ -160,7 +160,9 @@ function movement({ variant, focus, intensity, canvas, image }) {
   const coverScale = calculateCoverScale(image.width, image.height, canvas.width, canvas.height, travel);
   const baseScale = Math.max(canvas.width / Math.max(1, image.width), canvas.height / Math.max(1, image.height));
   const edgeScale = Math.max(1.03, coverScale / baseScale);
-  const origin = { x: (focusBox.x + focusBox.w / 2) * 100, y: (focusBox.y + focusBox.h / 2) * 100 };
+  // Keep the transform pivot inside the usable source image, including when a
+  // focus box touches an edge. Otherwise scaling cannot hide that source edge.
+  const origin = { x: clamp(cx * 100, 12, 88), y: clamp(cy * 100, 12, 88) };
   return { amount, scaleDelta, direction, travel, coverScale, baseScale, edgeScale, origin, safe, canvas: { width: canvas.width, height: canvas.height } };
 }
 
@@ -171,14 +173,41 @@ function timelineFor({ id, total, variant, movement: move, hasForeground }) {
   const direction = move.direction;
   const travelX = move.travel.x;
   const travelY = move.travel.y;
-  const startScale = move.edgeScale * (variant === "pull-out" ? 1 + move.scaleDelta : 1);
-  const endScale = move.edgeScale * (variant === "pull-out" ? 1 : 1 + move.scaleDelta);
+  let startScale = move.edgeScale * (variant === "pull-out" ? 1 + move.scaleDelta : 1);
+  let endScale = move.edgeScale * (variant === "pull-out" ? 1 : 1 + move.scaleDelta);
   const panStartX = variant === "pan" ? -travelX : 0;
   const panEndX = variant === "pan" ? travelX : 0;
   const panStartY = variant === "pan" ? -travelY : 0;
   const panEndY = variant === "pan" ? travelY : 0;
-  const fgStart = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.05 : variant === "pull-out" ? 1.025 : 1.01) : 1;
-  const fgEnd = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.12 : variant === "pull-out" ? 1.01 : 1.035) : 1;
+  let fgStart = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.05 : variant === "pull-out" ? 1.025 : 1.01) : 1;
+  let fgEnd = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.12 : variant === "pull-out" ? 1.01 : 1.035) : 1;
+  const parallaxDriftX = variant === "parallax" ? -26 : 0;
+  if (variant === "parallax") {
+    // GSAP eases x and scale throughout the beat. Bound both layers with the
+    // greatest translation and the least scale over the whole tween, including
+    // independent extrema. The inner 6% of the source is the usable image:
+    // this also keeps a photographed/source border away from the frame edge.
+    const inset = .06, gutter = 12, boxScale = 1.04;
+    const required = (extent, originPercent, minScale, xValues) => {
+      const boxLeft = -.02 * extent, boxWidth = boxScale * extent;
+      const pivot = boxWidth * originPercent / 100;
+      const leftRoom = pivot - inset * boxWidth;
+      const rightRoom = (1 - inset) * boxWidth - pivot;
+      const xMin = Math.min(...xValues), xMax = Math.max(...xValues);
+      return Math.max(1,
+        (boxLeft + xMax + pivot + gutter) / (leftRoom * minScale),
+        (extent + gutter - boxLeft - xMin - pivot) / (rightRoom * minScale));
+    };
+    const width = move.canvas.width, height = move.canvas.height;
+    const factor = Math.max(
+      required(width, move.origin.x, Math.min(startScale, endScale), [0, 0]),
+      required(height, move.origin.y, Math.min(startScale, endScale), [0, 0]),
+      required(width, move.origin.x, Math.min(fgStart, fgEnd), [0, parallaxDriftX]),
+      required(height, move.origin.y, Math.min(fgStart, fgEnd), [0, 0]),
+    );
+    startScale *= factor; endScale *= factor;
+    fgStart *= factor; fgEnd *= factor;
+  }
   const coveredOffset = (value, extent, scale, originPercent) => {
     const gutter = 12, bleed = extent * .02, imageExtent = extent * 1.04;
     const origin = imageExtent * originPercent / 100;
@@ -191,7 +220,6 @@ function timelineFor({ id, total, variant, movement: move, hasForeground }) {
   const bgX1 = coveredOffset(panEndX, width, endScale, move.origin.x), bgY1 = coveredOffset(panEndY, height, endScale, move.origin.y);
   const fgOffset = (value, extent, scale, originPercent) => coveredOffset(value, extent, scale, originPercent);
   const fgX0 = fgOffset(panStartX * 1.6, width, fgStart, move.origin.x), fgY0 = fgOffset(panStartY * 1.6, height, fgStart, move.origin.y);
-  const parallaxDriftX = variant === "parallax" ? -26 : 0;
   const fgX1 = fgOffset(panEndX * 1.6 + parallaxDriftX, width, fgEnd, move.origin.x), fgY1 = fgOffset(panEndY * 1.6, height, fgEnd, move.origin.y);
   return `{const root=Array.from(document.querySelectorAll(".tr-still-motion")).find((node)=>node.dataset.beat===${js(id)});if(root){const plate=root.querySelector("[data-role=still-motion-plate]");const bg=root.querySelector("[data-role=background]");const fg=root.querySelector("[data-role=foreground]");if(plate)tl.fromTo(plate,{opacity:0},{opacity:1,duration:${intro.toFixed(4)},ease:"power3.out"},t0);if(bg){tl.fromTo(bg,{scale:${startScale.toFixed(5)},x:${bgX0.toFixed(3)},y:${bgY0.toFixed(3)}},{scale:${endScale.toFixed(5)},x:${bgX1.toFixed(3)},y:${bgY1.toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.35, Math.max(0, total - settle)).toFixed(4)});}if(fg){tl.fromTo(fg,{opacity:0,scale:${fgStart.toFixed(5)},x:${fgX0.toFixed(3)},y:${fgY0.toFixed(3)}},{opacity:1,scale:${fgEnd.toFixed(5)},x:${fgX1.toFixed(3)},y:${fgY1.toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.45, Math.max(0, total - settle)).toFixed(4)});}}}`;
 }
