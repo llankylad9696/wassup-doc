@@ -117,4 +117,6 @@ export async function produceP06(context){
 }
 function mergeOptions(current,delta){const map=new Map(current.map(row=>[row.requirementId,row]));for(const row of delta){const prior=map.get(row.requirementId);if(!prior)map.set(row.requirementId,structuredClone(row));else{const ids=new Set(prior.options.map(x=>x.optionId));prior.options.push(...row.options.filter(x=>!ids.has(x.optionId)));}}return [...map.values()];}
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P06",argv,produce:produceP06});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
-if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+// No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);
+// a pending entry-module evaluation deadlocked any later dynamic import of those libraries (P03 exit 13, 2026-10-11).
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)main().then(code=>{process.exitCode=code;},error=>{console.error(error);process.exitCode=1;});

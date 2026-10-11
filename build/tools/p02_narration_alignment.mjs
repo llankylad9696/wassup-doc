@@ -170,4 +170,6 @@ export async function produceP02(context){
   return {outputs:[{role:"narration-alignment",relativePath:rel,payload:artifact,schema:"NarrationAlignmentV1"},{role:"alignment-binding",relativePath:`${base}/alignment_binding.json`,payload:envelope,schema:"P02NarrationAlignmentV1"},{role:"alignment-receipt",relativePath:`${base}/alignment_receipt.json`,payload:requirement,schema:"RequirementDerivationReceiptV1"}],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const r=await runPStage({stageId:"P02",argv,produce:produceP02});return r.status==="COMPLETE"?0:r.status==="DEFERRED"||r.status==="BACKOFF"?75:1;}
-if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+// No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);
+// a pending entry-module evaluation deadlocked any later dynamic import of those libraries (P03 exit 13, 2026-10-11).
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)main().then(code=>{process.exitCode=code;},error=>{console.error(error);process.exitCode=1;});

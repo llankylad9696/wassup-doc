@@ -204,4 +204,6 @@ export function writeP11RenderArtifacts({context,graph,closure,chapterIndex,chil
   return {outputs:[{role:"chapter-audit",relativePath:`${base}/audit.json`,payload:audit,schema:"PChapterAuditV1"},{role:"chapter-render-manifest",relativePath:`${base}/render_manifest.json`,payload:renderManifest,schema:"ChapterRenderManifestV1"}],workUnits:[]};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P11",argv,produce:produceP11});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
-if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)process.exitCode=await main();
+// No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);
+// a pending entry-module evaluation deadlocked any later dynamic import of those libraries (P03 exit 13, 2026-10-11).
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)main().then(code=>{process.exitCode=code;},error=>{console.error(error);process.exitCode=1;});
