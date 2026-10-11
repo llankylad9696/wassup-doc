@@ -2658,3 +2658,13 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (volatile fields) -> P01/P02 identity changes inside the same run -> work-unit store throws non-retryable
   STALE_CHECKPOINT (stage_retry_store reuseOrCreateWorkUnit). P01 ran 5x, P02 4x in run d33b7287. Fix in progress.
 - W479 lane (split test_engine_release_train into main + units shards) running: plan/orders/W479/.
+- 14:20 FIXED (73e3f05): EP001 frontier flapping. p_recovery_resolver returned COMPLETED_STALE when its memo guard
+  changed during validation (autopilot writing) -> frontier P03->P00/P01/P02 between 20 s probes -> completed stages
+  re-ran -> STALE_CHECKPOINT. Now an uncached re-validation. Stage identity binds previous receipt CONTENT.
+- USER DECISION 14:15: build video-treatment qualification and HOLD P03 until it lands (real footage per visual-fill
+  rule). Lanes: W480 (Sol) video module + fixture rows (still-motion precedent); W481 (Sol) still-motion parallax
+  edge reveal (would turn BLOCKED on republish; 10-09 S27 fail) + callout connectors. map-choropleth passed S27 on
+  10-09 -> qualifies on republish. us-map/us-map-flow/scroll-camera-story/evidence-card not in fixture (later).
+- Hold mechanics: after ship 55 adopts, autopilot is stopped (watcher bomted7la). After ship 56 (EP001 fixes) adopts:
+  stop autopilot, run `node build/tools/autopilot.mjs --canary --stop-before P03` in the channel (P00-P02 only).
+  After W480/W481 merge: host GPU fixture render + W364 publish sequence -> ship -> release the P03 hold.
