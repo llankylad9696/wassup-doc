@@ -162,7 +162,7 @@ try {
 
   const p00 = await produceP00(context);
   const p00Rows = await persist("P00",p00.outputs);
-  assert.equal(validatePxx.P00({context,outputs:p00Rows,phase:"post"}).ok,true);
+  assert.equal((await validatePxx.P00({context,outputs:p00Rows,phase:"post"})).ok,true);
   const bound = loadBoundP00Context({root:temp,episode,runId});
   assert.equal(bound.profile.profileId,profileId);
   assert.equal(bound.contextHash.length,64);
@@ -175,7 +175,7 @@ try {
 
   const p01 = await produceP01(context);
   const p01Rows = await persist("P01",p01.outputs);
-  { const gate=validatePxx.P01({context,outputs:p01Rows,phase:"post"}); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate)); }
+  { const gate=(await validatePxx.P01({context,outputs:p01Rows,phase:"post"})); assert.equal(gate.ok,true,JSON.stringify(gate.errors||gate)); }
   const changedDuration = {...transcript,audioDurationMs:transcript.audioDurationMs+1};
   fs.writeFileSync(path.join(temp,transcriptRelative),JSON.stringify(changedDuration));
   await assert.rejects(()=>produceP02(context),error=>error.code==="NARRATION_ALIGNMENT_AUDIO_MISMATCH");
@@ -183,10 +183,10 @@ try {
   assert.deepEqual(fs.readFileSync(path.join(temp,transcriptRelative)),transcriptBytes,"retained transcript remains byte-identical after the negative case");
   const p02 = await produceP02(context);
   const p02Rows = await persist("P02",p02.outputs);
-  assert.equal(validatePxx.P02({context,outputs:p02Rows,phase:"post"}).ok,true);
+  assert.equal((await validatePxx.P02({context,outputs:p02Rows,phase:"post"})).ok,true);
   const p03 = await produceP03(context);
   const p03Rows = await persist("P03",p03.outputs);
-  assert.equal(validatePxx.P03({context,outputs:p03Rows,phase:"post"}).ok,true);
+  assert.equal((await validatePxx.P03({context,outputs:p03Rows,phase:"post"})).ok,true);
 
   const scriptPackage=JSON.parse(fs.readFileSync(path.join(temp,`scripts/${episode}/script_package.v2.json`),"utf8"));
   const alignment=JSON.parse(fs.readFileSync(path.join(temp,`videos/${episode}/build/transcript/narration_alignment.v1.json`),"utf8"));

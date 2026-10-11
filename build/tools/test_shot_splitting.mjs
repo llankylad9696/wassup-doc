@@ -106,7 +106,7 @@ test("P07 allocation groups cap calls at sixteen whole units",()=>{
 
 test("all allocation-unit consumers use the shared helpers and row timing",()=>{
   const read=relative=>fs.readFileSync(new URL(relative,import.meta.url),"utf8");
-  assert.match(read("./p03_requirements.mjs"),/splitBaseShots\(/);assert.match(read("./p03_requirements.mjs"),/loadFrozenShotPacing\(context\)/);assert.match(read("./lib/p_stage_gates.mjs"),/verifyBaseShotPlan\(/);
+  assert.match(read("./p03_requirements.mjs"),/splitBaseShots\(/);assert.match(read("./p03_requirements.mjs"),/loadFrozenShotPacing\(context\)/);assert.match(read("./lib/p_stage_gates/P03.mjs"),/verifyBaseShotPlan\(/);
   assert.match(read("./p07_base_allocation.mjs"),/opportunityUnitKey\(/);assert.match(read("./p07_allocate.mjs"),/batchAllocationGroups\(chapterGroups\(/);assert.match(read("./p07_overlay_resolution.mjs"),/allocationRowForSpan\(/);assert.match(read("./lib/render_graph.mjs"),/allocationRowForSpan\(/);
   assert.match(read("./lib/p_media_adapters.mjs"),/allocationUnitId\(/);assert.match(read("./lib/p12_delivery_supplier.mjs"),/allocationUnitId\(/);assert.doesNotMatch(read("./lib/p_render_adapters.mjs"),/declaredAsset\?\.timelineStartMs\?\?node\.wordStartMs/);
   assert.match(read("./lib/fair_use_fallback.mjs"),/\.wordStartMs === node\.wordStartMs/);assert.match(read("./lib/treatment_fallback.mjs"),/node\.wordStartMs === beat\.wordStartMs/);assert.match(read("./lib/channel_standards.mjs"),/export function sectionName\(/);

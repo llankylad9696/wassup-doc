@@ -13,10 +13,12 @@ const input={scope:"P12_CHAPTERS",mediaManifest:media,policy:{qa:"strict"},rubri
 
 test("QA identity binds artifacts, policy, rubric, route and distinct producer/reviewer identities",()=>{
   const identity=buildQaReuseIdentity(input);
-  for(const change of [{mediaManifest:{items:[{...media.items[0],sha256:"b".repeat(64)}] }},{policy:{qa:"permissive"}},{rubric:{version:2}},{route:{provider:"codex-subscription",model:"other-model"}},{reviewerIdentity:{...reviewer,sessionId:"other-reviewer"}},{producerIdentity:{...producer,sessionId:"other-producer"}}])
+  for(const change of [{mediaManifest:{items:[{...media.items[0],sha256:"b".repeat(64)}] }},{policy:{qa:"permissive"}},{rubric:{version:2}},{route:{provider:"codex-subscription",model:"other-model"}},{reviewerIdentity:{...reviewer,model:"other-reviewer-model"}},{producerIdentity:{...producer,model:"other-producer-model"}}])
     assert.notEqual(buildQaReuseIdentity({...input,...change}).identitySha256,identity.identitySha256);
   const findingsChanged=buildQaReuseIdentity({...input,findings:[{itemId:"chapter-one",verdict:"fail",reviewerId:"different"}]});
   assert.notEqual(findingsChanged.identitySha256,identity.identitySha256);
+  // W491: session/account ids are provenance, not reuse identity (rechecked on read), so a new session reuses.
+  assert.equal(buildQaReuseIdentity({...input,reviewerIdentity:{...reviewer,sessionId:"other-reviewer"},producerIdentity:{...producer,sessionId:"other-producer"}}).identitySha256,identity.identitySha256);
 });
 
 test("QA reuse ledger records hash-only outcomes and summarizes hit rate",()=>{

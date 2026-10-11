@@ -77,17 +77,17 @@ test("R2/R4: real fractional-frame mux, first P11 publication, replay and tamper
     const produced=writeP11RenderArtifacts({context,graph,closure,chapterIndex,children:[child],mixes:[{sha256:audioReceipt.outputHash,receipt:audioReceipt}],rendered,postAudits:[postAudit]});
     const outputs=[];for(const output of produced.outputs)outputs.push(await artifact(context,output.role,output.payload,output.schema,output.relativePath));
     assert.equal(fs.existsSync(path.join(context.paths.receipts,"P11.json")),false);
-    assert.deepEqual(validateP11({context,outputs}),{ok:true,errors:[]},"first publication uses supplied writer rows");
-    assert.deepEqual(validateP11({context,outputs,phase:"resume"}),{ok:true,errors:[]},"replay does not need its own receipt");
+    assert.deepEqual((await validateP11({context,outputs})),{ok:true,errors:[]},"first publication uses supplied writer rows");
+    assert.deepEqual((await validateP11({context,outputs,phase:"resume"})),{ok:true,errors:[]},"replay does not need its own receipt");
     for(const output of outputs){const replay=await artifact(context,output.role,output.payload,output.payloadSchema,output.path);assert.equal(replay.sha256,output.sha256);assert.match(output.manifestHash,/^sha256:[a-f0-9]{64}$/);}
     const manifest=outputs.find(row=>row.role==="chapter-render-manifest"),audit=outputs.find(row=>row.role==="chapter-audit");
     assert.equal(audit.payload.chapterManifestHash,p11ManifestContentHash(manifest.payload));
     const reversed=Object.fromEntries(Object.entries(manifest.payload).reverse());assert.equal(p11ManifestContentHash(reversed),audit.payload.chapterManifestHash);
-    for(const row of outputs){const file=path.join(root,row.path),bytes=fs.readFileSync(file);fs.appendFileSync(file," ");assert.equal(validateP11({context,outputs}).ok,false,"one-byte tamper must fail even when JSON is unchanged");fs.writeFileSync(file,bytes);}
+    for(const row of outputs){const file=path.join(root,row.path),bytes=fs.readFileSync(file);fs.appendFileSync(file," ");assert.equal((await validateP11({context,outputs})).ok,false,"one-byte tamper must fail even when JSON is unchanged");fs.writeFileSync(file,bytes);}
     const changed=structuredClone(manifest.payload);changed.chapters[0].durationMs++;
     const changedRow=await artifact({...context,runId:`run-v1-${sha("changed-content")}`},"chapter-render-manifest",changed,"ChapterRenderManifestV1","changed/manifest.json");
-    assert.equal(validateP11({context,outputs:[audit,changedRow]}).ok,false,"valid writer bytes still require the matching audit content identity");
-    assert.equal(validateP11({context,outputs:[...outputs,manifest]}).ok,false,"duplicate role refuses");
+    assert.equal((await validateP11({context,outputs:[audit,changedRow]})).ok,false,"valid writer bytes still require the matching audit content identity");
+    assert.equal((await validateP11({context,outputs:[...outputs,manifest]})).ok,false,"duplicate role refuses");
   }finally{removeTempDirSafe(root);}
 });
 
