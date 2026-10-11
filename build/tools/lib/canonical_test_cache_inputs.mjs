@@ -120,9 +120,42 @@ export function gitTraceDigest(root, query, env, result = null) {
   return hash(JSON.stringify({status: run.status, stdout: normalized(run.stdout), stderr: normalized(run.stderr)}));
 }
 
+// The hidden lockfile binds installed dependencies by their set (package path -> version), not its bytes: npm writes
+// node_modules/.package-lock.json only on some installs, so identical installs (preship's `npm ci` vs the main checkout
+// that channels and adoption replays link to) never matched and every adoption re-ran its whole critical suite
+// (2026-10-11: 282 identical packages, file present in one tree and absent in the other).
+const installedSets = new Map();
+export function installedDependencyDigest(root) {
+  const key = path.resolve(root);
+  if (installedSets.has(key)) return installedSets.get(key);
+  const modules = path.join(key, "node_modules"), installed = {};
+  try {
+    const hidden = JSON.parse(read(path.join(modules, ".package-lock.json"), "utf8"));
+    for (const [name, row] of Object.entries(hidden.packages || {})) if (name.startsWith("node_modules/") && !row?.link) installed[name] = row?.version ?? null;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    const visit = (directory, prefix) => {
+      let entries; try { entries = list(directory, {withFileTypes: true}); } catch { return; }
+      for (const entry of entries) {
+        if (entry.name.startsWith(".")) continue;
+        if (entry.name.startsWith("@")) { visit(path.join(directory, entry.name), `${prefix}${entry.name}/`); continue; }
+        const name = `${prefix}${entry.name}`, packageDir = path.join(directory, entry.name);
+        let manifest; try { manifest = JSON.parse(read(path.join(packageDir, "package.json"), "utf8")); } catch { continue; }
+        installed[name] = manifest.version ?? null;
+        visit(path.join(packageDir, "node_modules"), `${name}/node_modules/`);
+      }
+    };
+    visit(modules, "node_modules/");
+  }
+  const digest = hash(JSON.stringify(Object.keys(installed).sort().map(name => [name, installed[name]])));
+  installedSets.set(key, digest);
+  return digest;
+}
+
 export function testInputDigest(root, inputPath, env = process.env) {
   const match = /^@(probe|list|tree|tool|toolpath|external|git)\/(.*)$/.exec(inputPath);
   const kind = match?.[1] || "", rest = match?.[2] ?? inputPath;
+  if (!kind && rest === "node_modules/.package-lock.json") return installedDependencyDigest(root);
   try {
     if (kind === "git") return gitTraceDigest(root, decode(rest), env);
     if (kind === "tool" || kind === "toolpath") {
