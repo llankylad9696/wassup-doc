@@ -14,7 +14,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const fixture = createTestRuntime(repo, "w474b-fixture");
 const root = fixture.directory;
 after(() => fixture.finish(true));
-const runtimeBase = path.join(root, ".tmp/test-runtime");
+const runtimeBase = path.join(root, ".tmp/t");
 
 test("identity filtering preserves the full execution environment", () => {
   const source = {Path: "lookup", SystemRoot: "windows", ComSpec: "cmd", PATHEXT: ".EXE", Temp: "old", TMP: "old", TMPDIR: "old", CUSTOM: "keep"};
@@ -92,7 +92,7 @@ test("real traced child writes only in its contained os.tmpdir and passes leave 
     assert.equal(fs.existsSync(path.join(actualTemp, marker)), false);
     const trace = collectTestTrace(root, name, {traceDir: launch.traceDir, pid: result.pid});
     assert.equal(trace.complete, true, trace.reasons.join(","));
-    assert.equal(trace.inputPaths.some(input => input.includes(".tmp/test-runtime")), false, "generated temp paths must not split cache identities");
+    assert.equal(trace.inputPaths.some(input => input.includes(".tmp/t")), false, "generated temp paths must not split cache identities");
   } finally { if (descriptor !== undefined) fs.closeSync(descriptor); launch.finish(true); }
   assert.deepEqual(fs.readdirSync(runtimeBase), []);
 });

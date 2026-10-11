@@ -10,7 +10,7 @@ import {selectWatchJob,parseWatchArgs,classifyWatchSnapshot,watchPJob,readWatchS
 
 const episode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
 const ids=Array.from({length:14},(_,i)=>`P${String(i).padStart(2,"0")}`);
-const tempRoot=path.resolve(".tmp/test-runtime");fs.mkdirSync(tempRoot,{recursive:true});
+const tempRoot=path.resolve(".tmp/t");fs.mkdirSync(tempRoot,{recursive:true});
 function fixture(){const root=fs.mkdtempSync(path.join(tempRoot,"watch-"));fs.mkdirSync(path.join(root,"production/jobs"),{recursive:true});fs.mkdirSync(path.join(root,"production/completed"),{recursive:true});return root;}
 function putJob(root,id="job-a",ep=episode,status="claimed",where="jobs",extra={}){const dir=path.join(root,"production",where,id);fs.mkdirSync(dir,{recursive:true});const job={jobId:id,episode:ep,pipelineId:"p00-p13-v1",state:{status,...extra}};fs.writeFileSync(path.join(dir,"job.json"),JSON.stringify(job));return {job,dir,file:path.join(dir,"job.json")};}
 function clean(root){fs.rmSync(root,{recursive:true,force:true});}

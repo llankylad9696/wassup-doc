@@ -11,7 +11,7 @@ const stat = file => { try { return fs.lstatSync(file); } catch (error) { if (er
 function runtimeRoot(root) {
   const repo = fs.realpathSync(root);
   let directory = repo;
-  for (const name of [".tmp", "test-runtime"]) {
+  for (const name of [".tmp", "t"]) {
     directory = path.join(directory, name);
     const info = stat(directory);
     if (info?.isSymbolicLink()) throw new Error("test runtime ancestor is a reparse point");
@@ -25,7 +25,7 @@ function runtimeRoot(root) {
 // before descent, and verify physical containment for every ordinary directory.
 export function removeContainedTemp(root, target) {
   const base = runtimeRoot(root), absolute = path.resolve(target);
-  if (!inside(base, absolute)) throw new Error("refusing temp removal outside .tmp/test-runtime");
+  if (!inside(base, absolute)) throw new Error("refusing temp removal outside .tmp/t");
   let parent = path.dirname(absolute);
   while (parent !== base) {
     const info = stat(parent);
@@ -67,7 +67,7 @@ export function createTestRuntime(root, testName) {
   // Short names: baseline checkouts nest a git worktree in here, and long Windows paths made git fail with
   // "'$GIT_DIR' too big" (2026-10-11), so every pre-existing failure looked NEW.
   const run = fs.mkdtempSync(path.join(base, "r"));
-  const name = (path.basename(String(testName)).replace(/.m?js$/, "").replace(/[^a-zA-Z0-9_.-]/g, "_") || "test").slice(0, 24);
+  const name = (path.basename(String(testName)).replace(/.m?js$/, "").replace(/[^a-zA-Z0-9_.-]/g, "_") || "test").slice(0, 10);
   const directory = path.join(run, name);
   fs.mkdirSync(directory);
   let finished = false;

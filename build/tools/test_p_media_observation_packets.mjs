@@ -8,7 +8,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {preparePMediaObservationPackets,runPMediaObservationPackets,validatePMediaObservationCoverage,inspectPMediaObservationPackets} from "./lib/p_media_observation_packets.mjs";
 import {modelCallIdentity,writeModelCallReuse} from "./lib/model_call_reuse.mjs";
 
-const base=path.resolve(process.cwd(),".tmp/test-runtime");fs.mkdirSync(base,{recursive:true});process.env.TEMP=base;process.env.TMP=base;process.env.TMPDIR=base;
+const base=path.resolve(process.cwd(),".tmp/t");fs.mkdirSync(base,{recursive:true});process.env.TEMP=base;process.env.TMP=base;process.env.TMPDIR=base;
 const root=makeTestTempDir("p-media-packets-");const episode=assertFixtureEpisode(`EP${"9"}${"02"}`),runId=`run-v1-${"a".repeat(64)}`;
 const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
 function wav(samples,extra=false,partial=false){const data=Buffer.alloc(samples*2+(partial?1:0));for(let i=0;i<samples*2;i+=2)data.writeInt16LE(i/2%1000,i);const chunks=[];const fmt=Buffer.alloc(16);fmt.writeUInt16LE(1,0);fmt.writeUInt16LE(1,2);fmt.writeUInt32LE(16000,4);fmt.writeUInt32LE(32000,8);fmt.writeUInt16LE(2,12);fmt.writeUInt16LE(16,14);const add=(id,b)=>{const h=Buffer.alloc(8);h.write(id);h.writeUInt32LE(b.length,4);chunks.push(h,b);if(b.length%2)chunks.push(Buffer.from([0]));};add("fmt ",fmt);if(extra)add("JUNK",Buffer.from([1,2,3]));add("data",data);const body=Buffer.concat([Buffer.from("WAVE"),...chunks]),head=Buffer.alloc(8);head.write("RIFF");head.writeUInt32LE(body.length,4);return Buffer.concat([head,body]);}

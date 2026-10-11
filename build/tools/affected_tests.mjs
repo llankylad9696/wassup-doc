@@ -33,7 +33,7 @@ export function affectedTestArguments(test) {
 // so they must not trigger the serial fallback (which stops at the first failure: one failure per ship, 2026-10-01).
 export function repositoryStatus(root = process.cwd()) {
   return String(git(root, ["status", "--porcelain=v1", "--untracked-files=all"])).replaceAll("\r\n", "\n")
-    .split("\n").filter(line => !/^.. "?plan\/orders\//.test(line) && !/^.. "?\.tmp\/test-runtime\//.test(line) && !isReleaseCandidateStatusLine(line)).join("\n").trim();
+    .split("\n").filter(line => !/^.. "?plan\/orders\//.test(line) && !/^.. "?\.tmp\/t\//.test(line) && !isReleaseCandidateStatusLine(line)).join("\n").trim();
 }
 
 function walkTests(root) {
