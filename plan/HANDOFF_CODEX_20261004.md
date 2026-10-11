@@ -2628,3 +2628,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - SHIP 48 ADOPTED a578e39 (05:20). New run: P00 first attempt rejected (not one valid result; repeats after every adoption, ~4 min lost; investigate), retry OK; P01 COMPLETE in new run (superseded-output fix works). P02 next. Watch task running (P04 receipt or failure).
 - W474: release_train still fails (baseline fatal: Needed a single revision -> NEW src/test_fixture.mjs) even with fixture .gitignore; held.
 - 05:55 RUNNING ship 49 (P00 alignment-freeze fix) + EP001 watch (ship_run49.out). W474 root cause found: baseline comparison checkout path too long ("$GIT_DIR too big") under W474B in-repo test runtime -> shortened run/test/baseline names in .worktrees/W474 (contained_temp.mjs, engine_release.mjs). W474 patch applies cleanly to main (.tmp/W474_full.patch + 4 new files). Verify release_train AFTER ship 49 release (load).
+
+## UPDATE 250 (2026-10-11 08:25, Opus)
+- Ship 49 adopted 07:38; P00-P02 completed in the new run (P00 first attempt rejected again, retry OK). P03 FAILED exit 13 (twice): ROOT CAUSE circular import + top-level await (p_stage_gates imports p03/p08/p09/p11 helpers; p_delivery_adapters p12/p13; entries did process.exitCode=await main()). Fixed all 14 entries (main().then) + test_p_stage_entry_no_tla reproduces 13 vs 0.
+- W474 merged 53a9465 (13 suites pass on main incl release_train).
+- RUNNING: ship 50 (W474 + TLA fix) + EP001 watch: plan/orders/W449/ship_run50.out, ship50_runner.out. Preship will rerun the full harness once (W474 changed it).
+- Backlog: post-adoption P00 first-attempt rejection (~4 min/adopt; stage-superseded journal); stage journal lock held 2-28 s per mutate (production wall clock); channel assets 7.9 GB + build 6.5 GB vs no-local-media rule.
