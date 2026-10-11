@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "loc",
-  "receiptSha256": "845d939c87c2793624b9425fc6549f4d9e0f3805fa30b4c6b438baf0ae4eda11",
+  "receiptSha256": "d469a6cf0d66637156e7adfbcc4cc06fae190ba06c7a5e9f55387fab2b0f5742",
   "credentialFingerprint": "ec4305f2f47b244c0a4ebaad7e4d7263944af247d8d9e207b18439a721e04b77",
-  "recordedAt": "2026-10-11T16:38:44.942Z"
+  "recordedAt": "2026-10-11T17:45:02.930Z"
 }

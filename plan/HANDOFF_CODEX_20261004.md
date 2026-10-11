@@ -2784,3 +2784,4 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Note W493: first adoption may still reopen early stages (it changes shared runtime code).
 - Backlog unchanged: cross-process release-evidence cache (~19 s per stage process), stage-level skip before produce(),
   per-treatment qualification identity, held W485/W486 after EP001, motion distill after EP001.
+- 20:10 LOC re-probe 19:45: DEFERRED TRANSPORT_FAILURE (still not qualified; optional provider, non-blocking). Receipt committed.
