@@ -2717,3 +2717,17 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   fixed 4df0b9f: same-candidate validate-once), adoption replaying the critical suite in a channel worktree (~15+ min;
   channel-dependent tests cannot reuse engine records; BACKLOG: channel-side per-test reuse across adoptions).
   W484 merged 833a2ed (lineage git reads batched; release-train test 276 s, was 840-1016 s).
+
+## UPDATE 253 (2026-10-11 18:45, Opus)
+- Ship 58 adopted 18:10 but P00 LOOPED: COMPLETED_STALE "P00 approved treatment projection is stale" (profile approval
+  binds registrySnapshotHash; the video publish changed it). Fixed 14092c3: plan/tools/refresh_profile_binding.mjs
+  rebinds ONLY registrySnapshotHash/qualificationRefs/profileHash/userApproval (rules + audio policy unchanged; callout
+  stays explicitly pending) using the user's standing 2026-09-28 grant verbatim. `channel_profile.mjs propose` is NOT
+  safe for this (rebuilds rules, drops audioPolicyRef). Any future qualification publish needs this rebind.
+- Ship 59 RUNNING (task bcbsi4ow1; ship59_runner.out): profile rebind + 4df0b9f (same-candidate validate-once),
+  833a2ed W484 (lineage git batching), 2aa8497 (adopt reuse inside release checkout), c34373e (installed-dependency
+  identity: ONE-TIME full test rerun this ship; afterwards adoption replays reuse). After adoption: autopilot P00->P13.
+- Lanes HELD until EP001 completes (treatment changes invalidate all qualifications + profile binding): W485 (callout
+  24 px adjacency, cut-the-curve sampling, scroll-camera-story; review: fixture-only change? CRLF in catalog_adopted.mjs),
+  W486 (us-map geography) running. After EP001: merge, full + catalog render, publish, refresh_profile_binding, ship.
+- Worktree cleanup: 5 stale removed; dirty/unmerged agent-* worktrees kept (need review). lane.sh now locks sweep+add.
