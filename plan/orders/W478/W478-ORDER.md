@@ -1,6 +1,6 @@
 # W478 batch git object reads in release/sync/adopt (release-train test 1020 s; real ships pay the same cost)
 
-Kind: implementation
+Kind: mechanical
 
 START FROM: W463 (test-local git read memo in test_engine_release_train.mjs), W474 (validate-once; 53a9465), W477
 (harness identity; 6e55450) — all merged on HEAD. The director already replaced the per-file `ls-files --error-unmatch`
