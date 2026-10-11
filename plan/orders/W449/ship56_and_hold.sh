@@ -8,5 +8,5 @@ grep -E "^\[ship|autopilot pid" $f | tail -10 | cut -c1-200
 if grep -q "autopilot pid=" $f; then
   sleep 5; cd ../channels/titanic-works
   node build/tools/autopilot.mjs --stop --wait-ms 600000 2>&1 | tail -2 | cut -c1-200; echo "HOLD: autopilot stopped $(date +%T)"
-  node build/tools/autopilot.mjs --canary --stop-before P03 > ../../Wassup\ Doc/.tmp/canary56.out 2>&1; echo "CANARY rc=$? $(date +%T)"; tail -5 "../../Wassup Doc/.tmp/canary56.out" | cut -c1-300
+  npm.cmd run autopilot -- --canary --stop-before P03 > ../../Wassup\ Doc/.tmp/canary56.out 2>&1; echo "CANARY rc=$? $(date +%T)"; tail -5 "../../Wassup Doc/.tmp/canary56.out" | cut -c1-300
 else grep -E "^FAIL |FLAKY|AFFECTED_TESTS_SUMMARY|HARDENING_SUMMARY" .tmp/preship.log | cut -c1-250; fi
