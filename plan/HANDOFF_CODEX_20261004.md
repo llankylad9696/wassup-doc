@@ -2713,3 +2713,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   requalify callout + cut-the-curve + choropleth.
 - 17:08 Ship 57 preship failed only test_video_treatment (asserted status blocked) -> fixed 6a85eb4. Ship 58 RUNNING
   (plan/orders/W449/ship58_runner.out, ship_run58.out; autopilot P00->P13 after adoption; watcher prints failures).
+- 18:08 Ship 58: preship PASS 18 min (264 reused), release 25 min (re-ran ~40 incomplete-trace tests serially ->
+  fixed 4df0b9f: same-candidate validate-once), adoption replaying the critical suite in a channel worktree (~15+ min;
+  channel-dependent tests cannot reuse engine records; BACKLOG: channel-side per-test reuse across adoptions).
+  W484 merged 833a2ed (lineage git reads batched; release-train test 276 s, was 840-1016 s).
