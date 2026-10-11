@@ -2673,3 +2673,22 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Downstream sweep: all 26 P03-P13 stage tests pass (incl. W358 real-data fixtures). Live shadow of P03-P08 deferred to
   after ship 56 adoption (shadow worktree of channel HEAD + runtime copy; old-release shadow would hit the P03 TLA bug).
   Lane routing: Sol on Codex = gpt-6-sol (lane.sh default now); lanes disable hosted web_search.
+
+## UPDATE 252 (2026-10-11 15:50, Opus)
+- Ship 55 FAILED preship (15:00): release-train (unsplit) + provider_qualification_genesis timed out under GPU-render
+  load; 269 passes recorded. Ship 56 running (started 15:21 via plan/orders/W449/ship56_and_hold.sh, task bc9qdc91y):
+  includes 73e3f05 frontier fix, W479 split, W480/W481, b9cfe78 reuse-lookup perf. After adoption the script stops the
+  autopilot and runs `autopilot --canary --stop-before P03` (P03 HOLD stays until video qualification publishes).
+- Fixture render 15:18 (36 min): still-motion PASS; video failed only fixture checks (corner probe hit the fixture label
+  chip; 19 px approved credit unmeasurable at 480x270) -> fixed (full-res credit glyph count in DOM rect). Long credits
+  were ellipsis-cut in PRODUCTION (gen.mjs chip) -> now wrap. W482 (callout arrow/labels, object-3d >=28 px) and W483
+  (choropleth edge layer) merged; fixture callout base art moved off the push-in crop. Commit 78024ae.
+- PERF 7343ef7: adoptedEngineRelease/readAdoptedProviderQualification were 100-211 s per call (lineage rows re-verified
+  with ~15 git spawns each; P05 pays it twice per candidate transfer) -> cached by (tag object, HEAD): repeat 7 s.
+  First call per process still ~100 s: next step batch the per-row git reads (git_batch) if P04/P05 show it.
+- Running: task bq4s07ohd waits for preship AFFECTED_TESTS_SUMMARY then renders `--only video,callout,object-3d,
+  map-choropleth` (summary-only.json, never summary.json). NEXT: if all PASS -> full treatment render + catalog render
+  (render_catalog_adopted_fixture.mjs) -> publish_treatment_qualification.mjs --treatment-summary --catalog-summary ->
+  ship 57 (also carries the perf/qualification commits) -> release P03 hold (autopilot --watch).
+- Lane worktree dirs .worktrees/W481 and W483 are partly undeletable (EPERM handle); W483b holds W483. Clean after EP001.
+- 5-hour quota stop raised to 98% (user). Usage 89% at 15:45 (resets 17:40).
