@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {createTestRuntime, removeContainedTemp} from "./lib/contained_temp.mjs";
+import {quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {canonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
@@ -124,37 +125,26 @@ function findComparisonBase(root, head, previous, policy) {
 }
 
 function createComparisonCheckout(root, commit) {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-baseline-"));
-  const checkout = path.join(tempRoot, "checkout");
-  const add = git(root, ["worktree", "add", "--detach", checkout, commit], {allowFailure: true});
-  if (add.status !== 0) {
-    fs.rmSync(tempRoot, {recursive: true, force: true});
-    throw new Error(`could not create comparison worktree at ${commit}: ${add.stderr || add.stdout}`);
-  }
-  const modulesSource = path.join(root, "node_modules");
-  const modulesLink = path.join(checkout, "node_modules");
-  let linkedModules = false;
-  try {
-    if (fs.existsSync(modulesSource)) {
-      fs.symlinkSync(modulesSource, modulesLink, "junction");
-      linkedModules = true;
+  const runtime = createTestRuntime(root, "erb");
+  const checkout = path.join(runtime.directory, "c");
+  let added = false;
+  const cleanup = () => {
+    // Unlink every junction before asking Git to remove its registration. The
+    // contained remover never follows node_modules or any fixture reparse point.
+    try { removeContainedTemp(root, checkout); }
+    finally {
+      try { if (added) git(root, ["worktree", "prune"], {allowFailure: true}); }
+      finally { runtime.finish(true); }
     }
-  } catch (error) {
-    git(root, ["worktree", "remove", "--force", checkout], {allowFailure: true});
-    git(root, ["worktree", "prune"], {allowFailure: true});
-    fs.rmSync(tempRoot, {recursive: true, force: true});
-    throw new Error(`could not expose the installed test dependencies in comparison worktree: ${error.message}`);
-  }
-  return {
-    root: checkout,
-    cleanup() {
-      if (linkedModules && fs.existsSync(modulesLink)) fs.unlinkSync(modulesLink);
-      const remove = git(root, ["worktree", "remove", "--force", checkout], {allowFailure: true});
-      git(root, ["worktree", "prune"], {allowFailure: true});
-      fs.rmSync(tempRoot, {recursive: true, force: true});
-      if (remove.status !== 0) throw new Error(`comparison worktree cleanup failed: ${remove.stderr || remove.stdout}`);
-    },
   };
+  try {
+    const add = git(root, ["worktree", "add", "--detach", checkout, commit], {allowFailure: true});
+    added = true;
+    if (add.status !== 0) throw new Error(`could not create comparison worktree at ${commit}: ${add.stderr || add.stdout}`);
+    const modulesSource = path.join(root, "node_modules");
+    if (fs.existsSync(modulesSource)) fs.symlinkSync(modulesSource, path.join(checkout, "node_modules"), "junction");
+    return {root: checkout, cleanup};
+  } catch (error) { cleanup(); throw error; }
 }
 
 function normalizeSuiteTest(root, value) {
@@ -630,7 +620,34 @@ function validateReusableRelease(root, file, expectedTreeHash) {
   return evidence;
 }
 
-function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselineCache = false, hotfixMode = false} = {}) {
+// A preship hardening pass publishes one canonical PASS per test. When every member
+// of this exact suite still matches its current traced identity, consume that
+// VALIDATION_RECORDED receipt instead of launching the suite again.
+export function recordedSuiteResult(root, mode, candidateTreeHash) {
+  // Preship runs --all and records its critical subset. Single-pass test results
+  // cannot stand in for the policy's multi-round stress invocation.
+  if (!["critical", "all"].includes(mode)) return null;
+  const names = planHardeningSuite(root, mode).map(canonicalTestName);
+  if (!names.length) return null;
+  const priorCandidate = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+  process.env.TEST_PLAN_CANDIDATE_TREE_HASH = candidateTreeHash;
+  try {
+    const evidence = canonicalTestEvidence(root, names, {candidateTreeHash});
+    if (evidence.results.length !== names.length || evidence.results.some(row => row.status !== "passed" || row.sourceEngineTreeHash !== candidateTreeHash)) return null;
+    const recordedIdentity = sha256(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})));
+    const receiptFile = path.join(root, "build/runtime/validation_recorded.json");
+    const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
+    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || receipt.suites?.[mode]?.identitySha256 !== recordedIdentity || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    const byTest = new Map(evidence.results.map(row => [row.test, row]));
+    const outputRows = names.map(test => ({status: "PASS", test: path.posix.basename(byTest.get(test)?.test || test)}));
+    const outputSha256 = protectedSuiteOutputEvidence(outputRows.map(row => `PASS ${row.test}`).join("\n")).outputSha256;
+    return {mode, status: "passed", failed: 0, failedTests: [], outputSha256, outputLineCount: outputRows.length, outputRows,
+      execution: "reused", validationRecorded: true, recordedIdentity };
+  } catch { return null; }
+  finally { if (priorCandidate === undefined) delete process.env.TEST_PLAN_CANDIDATE_TREE_HASH; else process.env.TEST_PLAN_CANDIDATE_TREE_HASH = priorCandidate; }
+}
+
+export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselineCache = false, hotfixMode = false} = {}) {
   const startedAt = new Date().toISOString();
   const started = Date.now();
   const sourceCommit = git(root, ["rev-parse", "HEAD"]).stdout;
@@ -640,7 +657,7 @@ function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselin
     source: {commit: sourceCommit, tree: candidateTreeHash},
     qualificationProjection,
     testInputClosure: {suite: mode, args, testCatalog: fs.existsSync(path.join(root, "build/tools/lib/hardening_test_catalog.mjs")) ? crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "build/tools/lib/hardening_test_catalog.mjs"))).digest("hex") : null},
-    commandRuntime: {command: process.execPath, args: ["build/tools/verify_project_hardening.mjs", ...args], node: process.version, platform: process.platform, arch: process.arch, ci: process.env.CI || "1", baselineCache: allowBaselineCache, hotfixMode},
+    commandRuntime: {command: process.execPath, args: ["build/tools/verify_project_hardening.mjs", ...args], node: process.version, platform: process.platform, arch: process.arch, environment: canonicalTestEnvironment({...process.env, TEST_PLAN_CANDIDATE_TREE_HASH: candidateTreeHash}), baselineCache: allowBaselineCache, hotfixMode},
     policy: fs.existsSync(path.join(root, "build/config/engine_release_policy.json")) ? crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"))).digest("hex") : null,
   };
   const {components:suiteComponents,identitySha256:suiteIdentity}=releaseSuiteReuseIdentity(suiteIdentityParts);
@@ -658,18 +675,26 @@ function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselin
       }
     }
   } catch { /* malformed or incomplete prior evidence is a cache miss */ }
+  const recorded = recordedSuiteResult(root, mode, candidateTreeHash);
+  if (recorded) {
+    appendReuseLedgerRow({ledgerPath: path.join(root,"build/runtime/reuse_ledger.jsonl"),row:{step:`release-suite:${mode}`,unitId:suiteUnitId,identitySha256:suiteIdentity,outcome:"hit",missReason:null,componentDigests:suiteComponents}});
+    appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
+    return recorded;
+  }
   appendReleaseLedger(root, {step: `suite:${mode}`, status: "started",reuseIdentitySha256:suiteIdentity});
-  const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
+  const runtime = createTestRuntime(root, `hardening-${mode}`);
+  let result;
+  try { result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: root,
-    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1", TEST_PLAN_CANDIDATE_TREE_HASH: candidateTreeHash,
+    env: quietTestEnvironment({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1", TEST_PLAN_CANDIDATE_TREE_HASH: candidateTreeHash,
       ...(allowBaselineCache ? {TEST_PLAN_ALLOW_BASELINE_CACHE: "1"} : {}),
-      ...(hotfixMode ? {TEST_PLAN_HOTFIX_MODE: "1"} : {})},
+      ...(hotfixMode ? {TEST_PLAN_HOTFIX_MODE: "1"} : {})}, runtime),
     stdio: "pipe",
     windowsHide: true,
     shell: false,
     timeout: 3_600_000,
     maxBuffer: 64 * 1024 * 1024,
-  });
+  }); } finally { runtime.finish(!result?.error && result?.status === 0); }
   const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
   const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
   if (stdout) process.stdout.write(stdout);
@@ -808,7 +833,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
   const affectedIdentity=releaseSuiteReuseIdentity({source:{commit:head,tree:tree.hash},qualificationProjection:qualificationBinding.projectionDigest,
-    testInputClosure:{tests:[...affected.tests].sort(),unmapped:[...affected.unmappedFiles].sort()},commandRuntime:{command:"runAffectedTests",node:process.version,platform:process.platform,arch:process.arch},policy:crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"build/config/engine_release_policy.json"))).digest("hex")});
+    testInputClosure:{tests:[...affected.tests].sort(),unmapped:[...affected.unmappedFiles].sort()},commandRuntime:{command:"runAffectedTests",node:process.version,platform:process.platform,arch:process.arch,environment:canonicalTestEnvironment()},policy:crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"build/config/engine_release_policy.json"))).digest("hex")});
   const affectedUnitId=`source-${head.slice(0,16)}-affected`;
   let targetedResults=null;
   try {

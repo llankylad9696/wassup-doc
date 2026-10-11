@@ -132,7 +132,7 @@ test("session noise does not split the test environment", () => {
     delete process.env.TQP_QUIET;
     const clean = canonicalTestEnvironment();
     for (const key of ["WT_SESSION", "TERM_SESSION_ID", "CODEX_THREAD_ID", "CLAUDECODE", "npm_config_cache", "npm_lifecycle_event"]) assert.equal(clean[key], undefined);
-    assert.equal(clean.npm_execpath, "fixture"); assert.equal(clean.PRODUCTION_AGENT, "fixture-agent"); assert.equal(clean.CI, "fixture-ci"); assert.equal(clean.TQP_QUIET, "1");
+    assert.equal(clean.npm_execpath, undefined); assert.equal(clean.PRODUCTION_AGENT, "fixture-agent"); assert.equal(clean.CI, "fixture-ci"); assert.equal(clean.TQP_QUIET, "1");
     process.env.TQP_QUIET = "0"; assert.equal(canonicalTestEnvironment().TQP_QUIET, "1");
     assert.equal(Object.keys(tracedTestEnvironment()).some(key => /^(?:PATH|Path)$/i.test(key)), false);
   } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
@@ -223,6 +223,7 @@ test("mutated observations and incomplete traces cannot authorize portable reuse
     reads: [input], observed: {[input]: before}, reasons: []}));
   const result = collectTestTrace(root, testName, {traceDir, pid: 42});
   assert.equal(result.complete, false); assert.ok(result.reasons.includes("input-changed-during-test"));
+  removeTempDirSafe(traceDir);
 });
 
 test("suite reuse checks every current member and changing one lib runs exactly its one consumer", () => {
@@ -280,11 +281,13 @@ test("the matching historical trace may be older than the newest three closures 
 test("a tampered trace set is never reused", () => {
   try {
     const record = getCanonicalTestCache(root, testName, {candidateTreeHash: hash(6)});
+    assert.ok(record?.traceSetSha256, "tamper fixture starts with a reusable traced PASS");
     const traceDir = path.join(root, ".git", "canonical_test_traces");
     fs.writeFileSync(path.join(traceDir, `${record.traceSetSha256}.json`), '{"schemaVersion":1,"inputPaths":[]}\n');
     process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash(10);
     assert.equal(getCanonicalTestCache(root, testName, {candidateTreeHash: hash(10)}), null);
     runAffectedTests(root, [testName], {status: () => "", stdio: "pipe"});
     assert.equal(count("build/runtime/executions.log"), 5);
+    assert.ok(getCanonicalTestCache(root, testName, {candidateTreeHash: hash(10)}), "fresh execution replaces the corrupt trace set");
   } finally { restoreCandidate(); removeTempDirSafe(root); }
 });

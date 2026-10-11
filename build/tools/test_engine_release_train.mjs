@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
+import {createTestRuntime} from "./lib/contained_temp.mjs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -25,7 +25,9 @@ import {sha256 as providerContractSha256} from "./lib/provider_contracts.mjs";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-train-"));
+const suiteStartedAt = Date.now();
+const trainRuntime = createTestRuntime(repoRoot, "engine-release-train");
+const tempRoot = trainRuntime.directory;
 const engineRoot = path.join(tempRoot, "engine");
 const channelRoot = path.join(tempRoot, "channels", "fixture");
 const testsRun = [];
@@ -254,6 +256,8 @@ function runRelease({root = engineRoot, run = recordRun, runTest = recordRun, be
 function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture.mjs", testSource = "process.exit(0);\n"} = {}) {
   fs.mkdirSync(root, {recursive: true});
   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+  // Like the engine, fixture repos ignore .tmp/: contained test runtime and baseline checkouts live there (W474B).
+  fs.writeFileSync(path.join(root, ".gitignore"), ".tmp/\n");
   fs.copyFileSync(path.join(repoRoot, "build/config/engine_tree_policy.json"), path.join(root, "build/config/engine_tree_policy.json"));
   fs.copyFileSync(path.join(repoRoot, "build/config/engine_release_policy.json"), path.join(root, "build/config/engine_release_policy.json"));
   fs.copyFileSync(path.join(repoRoot, "build/config/provider_qualification_policy.json"), path.join(root, "build/config/provider_qualification_policy.json"));
@@ -276,7 +280,7 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
   );
   fs.copyFileSync(path.join(repoRoot, "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
   fs.copyFileSync(path.join(repoRoot, ".gitattributes"), path.join(root, ".gitattributes"));
-  write(root, ".gitignore", "/build/runtime/\n/build/audit/provider_qualification_release.json\n/build/tool_invocation_log.json\n/build/tool_invocation_log.segments/\n/build/gate_manifest.json\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/build/intake/\n/build/preflight_result.json\n/build/preflight_pass.json\n/build/media_preflight_result.json\n/build/media_preflight_pass.json\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
+  write(root, ".gitignore", "/.tmp/\n/build/runtime/\n/build/audit/provider_qualification_release.json\n/build/tool_invocation_log.json\n/build/tool_invocation_log.segments/\n/build/gate_manifest.json\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/build/intake/\n/build/preflight_result.json\n/build/preflight_pass.json\n/build/media_preflight_result.json\n/build/media_preflight_pass.json\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
   write(root, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [
     {path: "src/**", tests: [testPath]},
     {path: "build/config/**", tests: [testPath]},
@@ -1067,7 +1071,7 @@ try {
   testAffectedTestDiscovery();
   testExactHeadInWorktree();
   testFailureClassification();
-  console.log("test_engine_release_train: PASS (content-addressed reuse, stress gating, release tag sync, runtime isolation, affected tests)");
+  console.log(`test_engine_release_train: PASS (wallMs=${Date.now() - suiteStartedAt}; content-addressed reuse, validate-once adoption, stress gating, release tag sync, runtime isolation, affected tests)`);
 } finally {
-  fs.rmSync(tempRoot, {recursive: true, force: true});
+  trainRuntime.finish(true);
 }

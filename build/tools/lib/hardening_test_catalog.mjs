@@ -67,8 +67,8 @@ export function hardeningTestCommand(name, file) {
   return [process.execPath, ...(basename.endsWith(".test.mjs") ? ["--test"] : []), file, ...hardeningTestArguments(name)];
 }
 
-export function quietTestEnvironment(environment) {
-  return {...environment, TQP_QUIET: "1"};
+export function quietTestEnvironment(environment = process.env, runtime = null) {
+  return {...(runtime ? runtime.environment(environment) : environment), TQP_QUIET: "1"};
 }
 
 export function discoverHardeningTests(root) {

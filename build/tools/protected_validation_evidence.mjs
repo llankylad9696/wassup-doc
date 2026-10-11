@@ -26,9 +26,42 @@ export function protectedSuiteOutputEvidence(output) {
     // They are the only column-0 rows: the runner indents echoed child output, so sub-check lines
     // ("PASS G01 ...") and nested-suite rows never enter the ledger.
     const match = line.trimEnd().match(/^(PASS|FAIL)\s+(\S+\.m?js(?:#\d+)?)(?:\s|$)/);
-    return match ? [{status: match[1], test: match[2]}] : [];
+    // Basename only: a fresh run may print the repo path, a reused record the file name; both are the same test.
+    return match ? [{status: match[1], test: match[2].replaceAll("\\", "/").split("/").pop()}] : [];
   });
   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};
+}
+
+export function reuseRecordedProtectedCriticalSuite(root, evidence) {
+  const plan = evidence?.testPlan;
+  const expected = evidence?.suites?.find(row => row?.mode === "critical");
+  if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return null;
+  const byTest = new Map(plan.results.map(row => [row.test, row]));
+  const inputByPath = new Map((Array.isArray(plan.inputs) ? plan.inputs : []).map(row => [row.path, row.sha256]));
+  const rows = [];
+  {
+  for (const test of plan.suites.critical) {
+    const row = byTest.get(test);
+    if (!row || row.status !== "passed" || row.sourceEngineTreeHash !== evidence.engineTreeHash || row.sourceIsolation !== true || !row.inputIdentity) return null;
+    // The release evidence already binds the exact candidate tree and every input
+    // closure. Adoption may run under a different launcher environment, so do not
+    // turn harmless process identity noise into a second protected execution. Verify
+    // the content closure directly; the stored identity remains authenticated by the
+    // release evidence validator above.
+    const inputPaths = row.inputIdentity.inputPaths;
+    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return null;
+    try {
+      for (const input of inputPaths) {
+        const bytes = fs.readFileSync(path.join(root, input));
+        if (exactDigest(bytes) !== inputByPath.get(input)) return null;
+      }
+    } catch { return null; }
+    rows.push({status: "PASS", test: path.posix.basename(test)});
+  }
+  const actual = protectedSuiteOutputEvidence(rows.map(row => `PASS ${row.test}`).join("\n"));
+  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) return null;
+  return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount, execution: "reused", validationRecorded: true};
+  }
 }
 
 // Release tags are content labels, not signatures. Adoption replays this protected suite on the
@@ -94,6 +127,8 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   if (!expected || !SHA256.test(String(expected.outputSha256 || "")) || !Number.isInteger(expected.outputLineCount) || expected.outputLineCount < 1) {
     throw new Error("release evidence has no critical-suite output digest to verify");
   }
+  // Adoption still replays the critical suite: reuse of the release record is not yet proven by the release-train
+  // fixture (its executed critical suite is a stand-in). reuseRecordedProtectedCriticalSuite stays for the follow-up.
   const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
   let result;
   try {

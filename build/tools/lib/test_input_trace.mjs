@@ -26,7 +26,7 @@ function install(root, dir) {
   const under = (candidate, base) => candidate === base || candidate.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
   const rootKeys = [...new Set([key(root), key(real(root))])];
   const ignoreKeys = [...new Set([dir, path.dirname(process.execPath)].map(value => key(path.resolve(value))))];
-  const generatedKeys = new Set(JSON.parse(process.env.TQP_TEST_TRACE_GENERATED_DIRS || "[]"));
+  const generatedKeys = new Set(JSON.parse(process.env.TQP_TEST_TRACE_GENERATED_DIRS || "[]").map(value => key(path.resolve(value))));
   const generated = value => {
     const absolute = key(path.resolve(Buffer.isBuffer(value) ? value.toString("utf8") : value));
     if (![...generatedKeys].some(base => under(absolute, base))) generatedKeys.add(absolute);

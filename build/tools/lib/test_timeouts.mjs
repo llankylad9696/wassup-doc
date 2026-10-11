@@ -10,7 +10,10 @@ const TREATMENT_FIXTURE_TIMEOUT_MS = 900_000;
 // The release-train test builds temporary git repos/worktrees and replays sync/adopt: ~130 s unloaded and
 // 220 s under concurrent lane load. Bounded at 8 minutes.
 const RELEASE_TRAIN_TIMEOUT_MS = 480_000;
-// The release-train test itself grew to 476 s alone by 2026-10-09 (W446-W451D) and timed out in preship; own 15-minute bound.
+// Measured p95 on the ship-44 host was 748 s (the prior pool killed a passing run at
+// its shorter bound). Keep a twenty percent headroom over that p95 and round up so
+// the pool's first pass and its isolated timeout rerun share one bound.
+export const RELEASE_TRAIN_P95_MS = 748_000;
 const RELEASE_TRAIN_TEST_TIMEOUT_MS = 900_000;
 const PIPELINE_E2E_FIXTURE_TIMEOUT_MS = 360_000;
 

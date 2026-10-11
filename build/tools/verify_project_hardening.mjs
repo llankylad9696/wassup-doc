@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {canonicalTestEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -26,7 +26,7 @@ const SOURCE_COMMIT = String(sourceCommitResult.stdout || "").trim();
 const ALLOW_BASELINE_CACHE = process.env.TEST_PLAN_ALLOW_BASELINE_CACHE === "1";
 const HOTFIX_MODE = process.env.TEST_PLAN_HOTFIX_MODE === "1";
 const pendingCanonicalResults = [];
-const TEST_CHILD_ENV = canonicalTestEnvironment();
+const TEST_CHILD_ENV = testChildEnvironment();
 const roundsArg = args.indexOf("--rounds");
 const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");
@@ -105,17 +105,20 @@ function runOne(name, round = null) {
   const startedAt = new Date().toISOString();
   const started = performance.now();
   const command = hardeningTestCommand(name, file);
-  const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV);
-  const result = spawnSync(command[0], command.slice(1), {
+  const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV, canonicalName);
+  let result;
+  try { result = spawnSync(command[0], command.slice(1), {
     cwd: ROOT,
     env: launch.env,
     stdio: "pipe",
     timeout: timeoutFor(name),
     killSignal: "SIGTERM",
-  });
+  }); } catch (error) { launch.finish(false); throw error; }
   const seconds = (performance.now() - started) / 1000;
   const endedAt = new Date().toISOString();
-  const trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: result.pid});
+  let trace;
+  try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: result.pid}); }
+  finally { launch.finish(!result.error && result.status === 0); }
   const label = round == null ? name : `${name}#${round}`;
   const afterStatus = repositoryStatus();
   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
@@ -127,7 +130,7 @@ function runOne(name, round = null) {
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
-    status: "passed", outputSha256, durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
+    status: "passed", outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true, trace});
   recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: result.error?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
   return {
     name,
@@ -139,6 +142,8 @@ function runOne(name, round = null) {
     error: mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null,
     mutation,
     outputSha256,
+    output: output.slice(-6000),
+    outputBytes: Buffer.byteLength(output),
     startedAt,
     endedAt,
     trace,
@@ -166,29 +171,29 @@ function runOneAsync(name) {
       return;
     }
     const command = hardeningTestCommand(name, file);
-    const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV);
+    const launch = tracedTestLaunch(ROOT, TEST_CHILD_ENV, canonicalName);
     const startedAt = new Date().toISOString();
-    const child = spawn(command[0], command.slice(1), {cwd: ROOT, env: launch.env, windowsHide: true, shell: false});
-    let output = "", timedOut = false;
+    let child;
+    try { child = spawn(command[0], command.slice(1), {cwd: ROOT, env: launch.env, windowsHide: true, shell: false}); }
+    catch (error) { launch.finish(false); throw error; }
+    let output = "", timedOut = false, childError = null;
     child.stdout.on("data", chunk => { output += chunk; });
     child.stderr.on("data", chunk => { output += chunk; });
     const timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutFor(name));
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      const trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid});
-      const seconds = (performance.now() - started) / 1000, status = timedOut ? 1 : Number.isInteger(code) ? code : 1;
+      let trace;
+      try { trace = collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid}); }
+      finally { launch.finish(!childError && !timedOut && code === 0); }
+      const seconds = (performance.now() - started) / 1000, status = timedOut || childError ? 1 : Number.isInteger(code) ? code : 1;
       const endedAt = new Date().toISOString();
       process.stdout.write(indentChildOutput(output));
       console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
-      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: timedOut ? "timeout" : null, trace}], CANDIDATE_TREE_HASH);
-      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt, trace});
+      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: status === 0 ? "passed" : "failed", error: childError?.message || (timedOut ? "timeout" : null), trace}], CANDIDATE_TREE_HASH);
+      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: childError?.message || (timedOut ? "timeout" : null), mutation: null, outputSha256, output: output.slice(-6000), outputBytes: Buffer.byteLength(output), startedAt, endedAt, trace});
     });
-    child.on("error", error => {
-      clearTimeout(timer); collectTestTrace(ROOT, canonicalName, {traceDir: launch.traceDir, pid: child.pid});
-      recordTestReuse(ROOT, [canonicalName], [{test: canonicalName, status: "failed", error: error.message}], CANDIDATE_TREE_HASH);
-      resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null});
-    });
+    child.on("error", error => { childError = error; });
   });
 }
 async function runAllParallel(names) {
@@ -227,10 +232,13 @@ ${batchStatus}`);
     rows[index] = {...rerun, timeoutRerun: true};
     if (rerun.mutation) return rows;
   }
-  for (const row of rows) if (row.status === 0 && !row.reused && !row.timeoutRerun && row.outputSha256) {
+  // A passing isolated rerun after pool load is still a valid result. Preserve its
+  // full output hash and bounded tail so the next validation consumes it instead of
+  // repeating the expensive test (W474 truncated-output fix).
+  for (const row of rows) if (row.status === 0 && !row.reused && row.outputSha256) {
     const canonicalName = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name;
     pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, status: "passed",
-      outputSha256: row.outputSha256, durationMs: row.seconds * 1000, startedAt: row.startedAt, endedAt: row.endedAt, sourceIsolation: true, trace: row.trace || null});
+      outputSha256: row.outputSha256, output: row.output || "", outputBytes: row.outputBytes || null, durationMs: row.seconds * 1000, startedAt: row.startedAt, endedAt: row.endedAt, sourceIsolation: true, trace: row.trace || null});
   }
   return rows;
 }

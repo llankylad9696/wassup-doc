@@ -68,6 +68,29 @@ node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?;
 # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
 node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
 node --input-type=module - "$root" <<'NODE'
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {execFileSync} from "node:child_process";
+import {computeEngineTreeHash} from "./build/tools/lib/engine_tree.mjs";
+import {canonicalTestEvidence} from "./build/tools/affected_tests.mjs";
+import {planHardeningSuite} from "./build/tools/lib/hardening_test_catalog.mjs";
+import {stableStringify} from "./build/tools/protected_validation_evidence.mjs";
+const root = process.argv[2], sourceCommit = String(execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"})).trim();
+const engineTreeHash = computeEngineTreeHash(root, sourceCommit).hash, suites = {};
+process.env.TEST_PLAN_CANDIDATE_TREE_HASH = engineTreeHash;
+for (const mode of ["critical", "all"]) {
+  const tests = planHardeningSuite(root, mode).map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
+  const evidence = canonicalTestEvidence(root, tests, {candidateTreeHash: engineTreeHash});
+  suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
+}
+const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites};
+const file = path.join(root, "build/runtime/validation_recorded.json"), temp = `${file}.${process.pid}.tmp`;
+fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temp, file);
+console.log(`VALIDATION_RECORDED preship engineTreeHash=${engineTreeHash}`);
+NODE
+record_rc=$?; [ "$record_rc" -eq 0 ] || exit "$record_rc"
+node --input-type=module - "$root" <<'NODE'
 import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
 import {reuseLedgerPath} from "./build/tools/affected_tests.mjs";
 const root = process.argv[2], rows = readReuseLedger({ledgerPath: reuseLedgerPath(root)});

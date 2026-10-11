@@ -4,13 +4,14 @@ import crypto from "node:crypto";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
+import {createTestRuntime} from "./lib/contained_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, traceImportFlag} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
-import {RELEASE_OWNER_ENV, releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
+import {releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 // The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
 import {appendReuseLedgerRow, compareReuseComponents, readReuseLedger, reuseComponentDigests} from "./lib/reuse_ledger.mjs";
@@ -110,24 +111,38 @@ function dependencyClosure(root, entry, cache = null) {
 }
 
 const CACHE_FILE = "canonical_test_results.json";
-const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/release_marker.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
+const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/contained_temp.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/release_marker.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
 const identityMemo = new Map();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
-// Shell/worktree selectors and release coordination do not affect the tests; omit them from both identity and child env.
-const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", "TQP_SHIP_PARENT_PID", RELEASE_OWNER_ENV]);
-// W454A D4: launcher/session noise split test identities (22 environment hashes over 5000 records, 2026-10-09). Dropped
-// keys are also absent from the test child (testChildEnvironment derives from this object), so identity stays exact.
-const NON_TEST_ENV_PATTERN = /^(?:npm_(?!execpath$|node_execpath$).*|INIT_CWD|TEMP|TMP|TMPDIR|WT_SESSION|WT_PROFILE_ID|TERM_SESSION_ID|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|VSCODE_.*|CODEX_THREAD_ID|CODEX_SHELL|CODEX_INTERNAL_.*|CLAUDECODE|CLAUDE_CODE.*|CLAUDE_.*SESSION.*|SESSIONNAME|PROMPT|PS1|COLUMNS|LINES|TQP_TEST_TRACE_.*|BOOTSTRAP_(?:ROOT|SNAPSHOT)|SHIP_SNAPSHOT|BAGGAGE|SENTRY-TRACE|CLAUDE_PID|CLAUDE_EFFORT|CHROME_CRASHPAD_PIPE_NAME|FPS_BROWSER_.*)$/i;
+// Only these values can change an offline hardening test.  The same allowlist is used by
+// preship, engine:release, and adopt; launcher/session, worktree, and shell noise is never
+// part of the identity.  PATH/PATHEXT remain execution-only so tool resolution is bound by
+// the traced tool digest instead of machine-specific search paths.
+export const TEST_ENVIRONMENT_ALLOWLIST = Object.freeze([
+  "CI", "PRODUCTION_AGENT", "NODE_NO_WARNINGS", "TQP_QUIET", "NODE_OPTIONS",
+  "FFMPEG_PATH", "FFPROBE_PATH",
+  "TZ", "LANG", "LC_ALL",
+]);
 // Runs 24-27 (2026-10-09): per-run launcher values (bootstrap/ship mktemp snapshot paths, Claude process and trace ids)
 // changed the environment hash on every bootstrap, so 0 of ~130 cacheable tests reused across runs. Records now carry
 // per-key value digests (never values) so environmentDriftKeys() names any key that splits identities again.
 const TRACED_ENV_EXCLUDED = /^(?:PATH|PATHEXT)$/i;
-export function canonicalTestEnvironment() {
-  return Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1", TQP_QUIET: "1"})
-    .filter(([key]) => !key.startsWith("TEST_PLAN_") && !NON_TEST_LAUNCHER_ENV.has(key) && !NON_TEST_ENV_PATTERN.test(key))
-    .map(([key, value]) => [key, key === "NODE_OPTIONS" ? String(value).split(/\s+/).filter(token => token && token !== traceImportFlag()).join(" ") : value])
-    .filter(([key, value]) => key !== "NODE_OPTIONS" || value)
-    .sort(([a], [b]) => a.localeCompare(b)));
+function envValue(source, wanted) {
+  const found = Object.entries(source || {}).find(([key]) => key.toUpperCase() === wanted);
+  return found ? String(found[1]) : undefined;
+}
+export function canonicalTestEnvironment(source = process.env) {
+  const values = {};
+  for (const key of TEST_ENVIRONMENT_ALLOWLIST) {
+    let value = envValue(source, key);
+    if (key === "CI" && !value) value = "1";
+    if (key === "PRODUCTION_AGENT" && !value) value = "agent";
+    if (key === "NODE_NO_WARNINGS") value = "1";
+    if (key === "TQP_QUIET") value = "1";
+    if (key === "NODE_OPTIONS" && value) value = value.split(/\s+/).filter(token => token && token !== traceImportFlag()).join(" ");
+    if (value !== undefined && value !== "") values[key] = value;
+  }
+  return Object.fromEntries(Object.entries(values).sort(([a], [b]) => a.localeCompare(b)));
 }
 function environmentKeyDigests(env = tracedTestEnvironment()) { return Object.fromEntries(Object.entries(env).map(([key, value]) => [key, sha256(`${key}=${value}`).slice(0, 16)])); }
 export function environmentDriftKeys(root) {
@@ -137,7 +152,11 @@ export function environmentDriftKeys(root) {
   return [...keys].filter(key => current[key] !== latest.environmentKeyDigests[key]).sort();
 }
 export function tracedTestEnvironment() { return Object.fromEntries(Object.entries(canonicalTestEnvironment()).filter(([key]) => !TRACED_ENV_EXCLUDED.test(key))); }
-const testChildEnvironment = () => quietTestEnvironment(canonicalTestEnvironment());
+// Identity normalization must never become a child environment. Keep executable
+// lookup, OS settings and caller variables intact; apply only runner defaults.
+export const testChildEnvironment = (source = process.env) => quietTestEnvironment({
+  ...source, CI: source.CI || "1", PRODUCTION_AGENT: source.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1",
+});
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (!value || typeof value !== "object") return JSON.stringify(value);
@@ -192,7 +211,7 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
   const runtimeRead = /build[\\/]runtime|production[\\/]jobs|production[\\/]completed/i.test(sourceText);
   const childProcessUse = /(?:node:child_process|child_process|\bspawn(?:Sync)?\s*\(|\bexecFile(?:Sync)?\s*\()/i.test(sourceText);
   const cacheScope = live ? "none" : (forceCandidate || mappedPaths === null || broadScan || runtimeRead || childProcessUse) ? "candidate" : "input-closure";
-  const testEnv = canonicalTestEnvironment();
+  const testEnv = quietTestEnvironment(canonicalTestEnvironment());
   const environmentSha256 = sha256(stable(testEnv));
   // Bind fresh-only policy inside the already validated runtime identity so
   // historical comparison readers cannot mistake this receipt for a cache hit.
@@ -230,8 +249,8 @@ export function mappedInputPaths(root, test) {
 }
 const isLiveTestName = test => { const base = path.posix.basename(normalize(test)); return /^test_live_.*\.mjs$/i.test(base) || /^test_.*integration_live.*\.mjs$/i.test(base); };
 
-const TRACE_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", TRACE_PRELOAD_RELATIVE, "build/config/affected_tests.json", "build/tools/lib/canonical_test_cache_inputs.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json"];
-function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, canonicalTestEnvironment()); }
+const TRACE_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/contained_temp.mjs", "build/tools/lib/test_timeouts.mjs", TRACE_PRELOAD_RELATIVE, "build/config/affected_tests.json", "build/tools/lib/canonical_test_cache_inputs.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json"];
+function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
 export function tracedTestIdentity(root, test, inputPaths) {
   const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
   const fileHashes = [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b)).map(inputPath => ({path: inputPath, sha256: tracedInputDigest(root, inputPath)}));
@@ -245,11 +264,12 @@ function traceSetDirectory(root) { return path.join(path.dirname(canonicalTestCa
 export function writeTraceSet(root, inputPaths) {
   const body = `${JSON.stringify({schemaVersion: 1, inputPaths: [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b))})}\n`, digest = sha256(body);
   const directory = traceSetDirectory(root), file = path.join(directory, `${digest}.json`);
-  if (!fs.existsSync(file)) {
+  const valid = () => { try { return sha256(fs.readFileSync(file)) === digest; } catch { return false; } };
+  if (!valid()) {
     fs.mkdirSync(directory, {recursive: true});
     const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, body, {flag: "wx"});
-    try { fs.renameSync(temp, file); } catch (error) { fs.rmSync(temp, {force: true}); if (!fs.existsSync(file)) throw error; }
+    try { fs.renameSync(temp, file); } catch (error) { fs.rmSync(temp, {force: true}); if (!valid()) throw error; }
   }
   return digest;
 }
@@ -260,10 +280,17 @@ export function readTraceSet(root, digest) {
   try { const text = fs.readFileSync(file, "utf8"); const body = JSON.parse(text); if (sha256(text) === digest && body.schemaVersion === 1 && Array.isArray(body.inputPaths) && body.inputPaths.every(item => typeof item === "string")) value = body.inputPaths; } catch {}
   return value;
 }
-export function tracedTestLaunch(root, baseEnv) {
-  const traceDir = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-test-trace-"));
+export function tracedTestLaunch(root, baseEnv, testName = "test") {
+  baseEnv = {...testChildEnvironment(), ...baseEnv};
+  const runtime = createTestRuntime(root, testName);
+  const traceDir = path.join(runtime.directory, ".trace");
+  fs.mkdirSync(traceDir);
   const options = String(baseEnv.NODE_OPTIONS || "");
-  return {traceDir, env: {...baseEnv, [TRACE_ROOT_ENV]: path.resolve(root), [TRACE_DIR_ENV]: traceDir, NODE_OPTIONS: `${options} ${traceImportFlag()}`.trim()}};
+  const generated = [...JSON.parse(baseEnv.TQP_TEST_TRACE_GENERATED_DIRS || "[]"), runtime.directory];
+  return {traceDir, finish: passed => runtime.finish(passed), env: {
+    ...quietTestEnvironment(baseEnv, runtime), [TRACE_ROOT_ENV]: path.resolve(root), [TRACE_DIR_ENV]: traceDir,
+    TQP_TEST_TRACE_GENERATED_DIRS: JSON.stringify(generated), NODE_OPTIONS: options.includes(traceImportFlag()) ? options : `${options} ${traceImportFlag()}`.trim(),
+  }};
 }
 export function collectTestTrace(root, test, {traceDir, pid}) {
   const observed = new Map();
@@ -286,7 +313,6 @@ export function collectTestTrace(root, test, {traceDir, pid}) {
       if (body.outsideCount > 0) reasons.add("outside-read");
     }
   } catch { reasons.add("trace-missing"); }
-  finally { try { fs.rmSync(traceDir, {recursive: true, force: true}); } catch {} }
   if (!Number.isInteger(pid) || !pids.has(pid)) reasons.add("trace-missing-test-process");
   for (const child of children) if (!pids.has(child)) reasons.add("trace-missing-child");
   if (path.posix.basename(normalize(test)).endsWith(".test.mjs") && !ppids.has(pid)) reasons.add("trace-missing-test-runner-child");
@@ -488,7 +514,7 @@ export function planCanonicalTestReuse(root, tests, {candidateTreeHash} = {}) {
   });
   return {executions: results.filter(row => row.action === "execute").length, reused: results.filter(row => row.action === "reuse").length, results};
 }
-function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null, status, outputSha256, durationMs = null, startedAt = null, endedAt = null, sourceIsolation = false, trace = null} = {}) {
+function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null, status, outputSha256, output = "", outputBytes = null, durationMs = null, startedAt = null, endedAt = null, sourceIsolation = false, trace = null} = {}) {
   if (status !== "passed" || sourceIsolation !== true || !candidateTreeHash || !/^[a-f0-9]{64}$/i.test(String(outputSha256 || ""))) return null;
   if (isLiveTestName(test)) return null;
   // Incomplete observations still need a fresh execution receipt for release
@@ -504,14 +530,14 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
     }
     return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
       environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
-      traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, durationMs, startedAt, endedAt, sourceIsolation: true,
+      traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
       sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: "traced", trustedBaseline: false};
   }
   const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash, forceCandidate: Boolean(trace && trace.complete !== true)});
   if (identity.cacheScope === "none") return null;
   return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256,
     inputClosureSha256: identity.inputClosureSha256, environmentSha256: identity.environmentSha256, command: identity.command,
-    environmentKeys: Object.keys(canonicalTestEnvironment()).sort(), traceFallback: trace ? trace.reasons || [] : ["untraced"], runtime: identity.runtime, fileHashes: identity.fileHashes, status, outputSha256, durationMs, startedAt, endedAt, sourceIsolation: true,
+    environmentKeys: Object.keys(canonicalTestEnvironment()).sort(), traceFallback: trace ? trace.reasons || [] : ["untraced"], runtime: identity.runtime, fileHashes: identity.fileHashes, status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
     sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: identity.cacheScope, ...(identity.reuseDisabled ? {reuseDisabled: true} : {}), trustedBaseline: false};
 }
 export function recordCanonicalTestResults(root, results = []) {
@@ -706,6 +732,56 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   if (failures.length && !continueOnFailure) throw new Error(failures.map(failed => `affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`).join("\n"));
   return rows;
 }
+export function recordedTestDurations(root) {
+  const durations = new Map();
+  for (const row of readTestCache(root).records) {
+    const durationMs = Number(row.durationMs);
+    if (typeof row.test !== "string" || !Number.isFinite(durationMs) || durationMs < 0) continue;
+    const previous = durations.get(normalize(row.test));
+    const rowTime = String(row.recordedAt || row.endedAt || "");
+    const previousTime = String(previous?.recordedAt || previous?.endedAt || "");
+    if (!previous || rowTime >= previousTime) durations.set(normalize(row.test), {durationMs, recordedAt: rowTime});
+  }
+  return new Map([...durations].map(([test, value]) => [test, value.durationMs]));
+}
+
+export function orderSerialLaneTests(root, tests, {durations = null} = {}) {
+  const recorded = durations || recordedTestDurations(root);
+  return [...tests].sort((left, right) => {
+    const leftDuration = Number(recorded.get(normalize(left))), rightDuration = Number(recorded.get(normalize(right)));
+    const leftKnown = Number.isFinite(leftDuration) && leftDuration >= 0, rightKnown = Number.isFinite(rightDuration) && rightDuration >= 0;
+    if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
+    if (!leftKnown) return normalize(left).localeCompare(normalize(right));
+    return rightDuration - leftDuration || normalize(left).localeCompare(normalize(right));
+  });
+}
+
+export function poolLanePlan(root, tests, concurrency, options = {}) {
+  const lanes = new Map();
+  for (let index = 0; index < tests.length; index += 1) {
+    const resource = hardeningTestResource(tests[index]), queue = lanes.get(resource) || [];
+    queue.push(index); lanes.set(resource, queue);
+  }
+  return [...lanes.entries()].map(([resource, queue]) => ({resource,
+    queue: resource === "general" ? queue : (() => {
+      const remaining = [...queue];
+      return orderSerialLaneTests(root, queue.map(index => tests[index]), options).map(test => {
+        const position = remaining.findIndex(index => tests[index] === test);
+        return remaining.splice(position, 1)[0];
+      });
+    })(), workers: resource === "general" ? Math.min(concurrency, queue.length) : 1}));
+}
+
+export async function runPoolLanes(lanes, runOne) {
+  const runLane = async ({queue, workers}) => {
+    let next = 0;
+    await Promise.all(Array.from({length: workers}, async () => {
+      while (next < queue.length) await runOne(queue[next++]);
+    }));
+  };
+  await Promise.all(lanes.map(runLane));
+}
+
 function fileURLToPathSafe(url) { return decodeURIComponent(new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1")); }
 async function poolMain(args) {
   const {spawn} = await import("node:child_process");
@@ -713,14 +789,28 @@ async function poolMain(args) {
   const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
   const runOne = index => new Promise(resolve => {
-    const test = tests[index], chunks = [];
+    const test = tests[index], chunks = [], startedAt = new Date(), startedClock = Date.now();
     const command = hardeningTestCommand(test, path.join(root, test));
-    const launch = tracedTestLaunch(root, testChildEnvironment());
-    const child = spawn(command[0], command.slice(1), {cwd: root, env: launch.env, windowsHide: true, shell: false});
+    const launch = tracedTestLaunch(root, testChildEnvironment(), test);
+    let child;
+    try { child = spawn(command[0], command.slice(1), {cwd: root, env: launch.env, windowsHide: true, shell: false}); }
+    catch (error) { launch.finish(false); throw error; }
     const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
-    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000), trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
-    child.on("error", error => { clearTimeout(timer); rows[index] = {test, status: "failed", exitCode: null, error: error.message, output: "", trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})}; resolve(); });
+    let childError = null;
+    child.on("error", error => { childError = error; });
+    child.on("close", code => {
+      clearTimeout(timer);
+      const passed = code === 0 && !childError, output = Buffer.concat(chunks), endedAt = new Date();
+      try {
+        rows[index] = {test, status: passed ? "passed" : "failed", exitCode: code,
+          error: childError?.message || (code === null ? "timed out or killed" : null),
+          outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000),
+          durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(),
+          trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})};
+      } finally { launch.finish(passed); }
+      resolve();
+    });
   });
   const lanes = new Map();
   for (let index = 0; index < tests.length; index += 1) {
@@ -733,7 +823,7 @@ async function poolMain(args) {
       while (next < queue.length) await runOne(queue[next++]);
     }));
   };
-  await Promise.all([...lanes.entries()].map(([resource, queue]) => runLane(queue, resource === "general" ? concurrency : 1)));
+  await runPoolLanes(poolLanePlan(root, tests, concurrency), runOne);
   console.log(JSON.stringify(rows));
 }
 
@@ -757,7 +847,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       const cacheResults = [];
       for (const row of freshResults) {
         const outputSha256 = row.outputSha256 || sha256(row.output || "");
-        if (row.status === "passed") cacheResults.push({test: row.test, candidateTreeHash, sourceCommit, status: row.status, outputSha256, sourceIsolation: true, trace: row.trace || null});
+        if (row.status === "passed") cacheResults.push({test: row.test, candidateTreeHash, sourceCommit, status: row.status, outputSha256, output: row.output || "", outputBytes: row.outputBytes || null, durationMs: row.durationMs || null, startedAt: row.startedAt || null, endedAt: row.endedAt || null, sourceIsolation: true, trace: row.trace || null});
       }
       const recorded = recordCanonicalTestResults(root, cacheResults), scopeByTest = new Map(recorded.map(record => [record.test, record.cacheScope]));
       const results = tests.map(test => {
@@ -785,23 +875,25 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
   const results = [];
   for (const test of tests) {
     const before = status(root);
+    const startedAt = new Date(), startedClock = Date.now();
     const command = hardeningTestCommand(test, path.join(root, test));
-    const launch = run === spawnSync ? tracedTestLaunch(root, testChildEnvironment()) : null;
-    const result = run(command[0], command.slice(1), {
-      cwd: root,
-      env: launch?.env || testChildEnvironment(),
-      stdio,
-      windowsHide: true,
-      shell: false,
-      timeout: timeoutMs ?? testTimeoutMs(test),
-    });
+    const launch = tracedTestLaunch(root, testChildEnvironment(), test);
+    let result, trace;
+    try {
+      result = run(command[0], command.slice(1), {
+        cwd: root, env: launch.env, stdio, windowsHide: true, shell: false,
+        timeout: timeoutMs ?? testTimeoutMs(test),
+      });
+    } finally {
+      try { trace = run === spawnSync ? collectTestTrace(root, test, {traceDir: launch.traceDir, pid: result?.pid}) : null; }
+      finally { launch.finish(!result?.error && result?.status === 0); }
+    }
     const after = status(root);
     if (before !== after) throw new Error(`affected test mutated repository state: ${test}`);
     const passed = !result.error && result.status === 0;
     const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
     const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
     const combinedOutput = `${stdout}${stderr}`;
-    const trace = launch ? collectTestTrace(root, test, {traceDir: launch.traceDir, pid: result.pid}) : null;
     const row = {
       test,
       status: passed ? "passed" : "failed",
@@ -810,6 +902,9 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       outputSha256: sha256(combinedOutput),
       outputBytes: Buffer.byteLength(combinedOutput),
       output: combinedOutput.slice(-6000),
+      durationMs: Date.now() - startedClock,
+      startedAt: startedAt.toISOString(),
+      endedAt: new Date().toISOString(),
       ...(launch ? {trace} : {}),
     };
     if (!passed && !continueOnFailure) {
