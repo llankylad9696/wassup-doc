@@ -62,7 +62,8 @@ test("titanic-works profile binds approved policy",()=>{
   const pinned="4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8";
   assert.deepEqual(profile.audioPolicyRef,{path:"build/config/titanic_works_audio_policy.json",sha256:pinned});
   assert.equal(profile.audioPolicyHash,`sha256:${pinned}`);assert.equal(profile.profileHash,profileHash(profile));
-  assert.equal(profile.profileHash,"faecc7400eb32db8ab86936ece91c705876296c58de9c9a907e52512886ca5c1");
+  // Pin of the approved profile (rebound to the 2026-10-11 treatment snapshot by refresh_profile_binding; rules/audio unchanged).
+  assert.equal(profile.profileHash,"d3ef779af29e37f5c8988962c6c02214a3a851b5aa6362b7898826ecc04fec28");
   const resolved=resolveApprovedProfile({root:ROOT,profileId:"titanic-works"});
   const routing=JSON.parse(fs.readFileSync(path.join(ROOT,"build/config/llm_routing.json"),"utf8"));
   assert.equal(buildPipelinePolicy({routing,profile:resolved.profile,root:ROOT}).audioPolicyHash,`sha256:${pinned}`);
