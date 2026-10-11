@@ -2809,3 +2809,14 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   transcript-api (yt-dlp subs already), Ollama (2 GB GPU), Tube Archivist/TubeSync (local media + ToS), YouTube.js /
   operational-API (unofficial/unlicensed), BERTopic (no corpus), SerpApi/DataForSEO (paid). Current packaging evidence = 3
   manual NexLev outliers measured 2026-09-24.
+
+## UPDATE 257 (2026-10-11 21:45, Opus) — overnight (plan/OVERNIGHT_20261011.md; heartbeat cron :13/:43; 5 h quota to 100%)
+- Ship 62 ADOPTED 21:25. P00-P03 re-ran (stage receipts miss identity-changed:configReadSet after every ship; units reuse:
+  P00 4 s, P02 4 s, P03 7 s; P01 218 s = 8 Luna p01-context-extract calls re-made because implementationHash changed with
+  W49x p_luna_routes edits — legitimate one-off).
+- INTER-STAGE GAP FIXED: 23-29 s (was ~100 s). Supervisor pass: readiness avg 15 s (max 57 s cold) is the remainder.
+- FIRST LIVE P04 FAILED: provider_frontier normalizeRequirementId ignored opportunityId (P03 VisualRequirementSetV1 rows carry
+  only opportunityId; p04_discovery's own helper accepted it; fixtures used requirementId so no test caught it). Fixed
+  0f16811 + regression test (fails on old code). Scan: no other stage has the mismatch (P08/P09 accept opportunityId).
+- RUNNING: ship 63 (plan/orders/W449/ship63_runner.out, ship_run63.out) -> autopilot P00->P13.
+- BACKLOG: fixture/production shape drift class — P04+ stage tests should consume real P03 artifacts (W358 covers P00-P03 only).
