@@ -2634,3 +2634,21 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W474 merged 53a9465 (13 suites pass on main incl release_train).
 - RUNNING: ship 50 (W474 + TLA fix) + EP001 watch: plan/orders/W449/ship_run50.out, ship50_runner.out. Preship will rerun the full harness once (W474 changed it).
 - Backlog: post-adoption P00 first-attempt rejection (~4 min/adopt; stage-superseded journal); stage journal lock held 2-28 s per mutate (production wall clock); channel assets 7.9 GB + build 6.5 GB vs no-local-media rule.
+
+## UPDATE 251 (2026-10-11 13:35, Opus)
+- Ships 50-53 all failed in PRESHIP (never reached release); each exposed a harness defect, all fixed on main:
+  in-repo test temp (git ceiling, nested trace scratch, path length: .tmp/t + 10-char names), comparison fixture,
+  release-train timeout (932 s alone -> 22 min bound), affected-pool timeout (8 min), PASS dropped when an input changed
+  before publication (now a candidate receipt), pool/parallel failures rerun once alone (FLAKY_UNDER_LOAD logged).
+- Wall-clock work (user: ships of 1 h 50 min unacceptable; only rerun what changed/failed):
+  W477 6e55450 traced identity binds a harness execution contract (child-env builders + timeout), not harness sources
+  (harness edits no longer rerun ~600 tests); adoption reuses the release critical-suite record when input bytes verify
+  (27bcb99, replay fallback); gate pin = one ls-files (d368990, was ~456 git spawns/56 s per adoption); env scan once
+  per identity (3093fbf); W478 batched git object reads (33eb50f, lane, host-verified); git-heavy test lane 3 wide,
+  longest first (6efbe85; that serial lane was ~30 min of every preship).
+- Profile of test_engine_release_train (1020 s): 635 s process spawns, 104 s stat, 67 s env scan (fixed). Next: split it
+  into parallel shards (needs per-section timings; run when the machine is idle). W478 gave only 1020 -> 996 s.
+- RUNNING: ship 55 (all of the above; full rerun once more because the contract hash changed):
+  plan/orders/W449/ship_run55.out, ship55_runner.out. Ship 54 was stopped during qualification export (ENG-rel restored).
+- Approved for after EP001: distill LottieFiles motion-design-skill + gsap-skills (timeline/perf) + ~10-20
+  awesome-ai-motion effects into engine composition rules/checks (memory project_motion_distill_after_ep001).
