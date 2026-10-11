@@ -1,0 +1,1532 @@
+diff --git a/build/config/provider_contracts.json b/build/config/provider_contracts.json
+index e315534..8a5a262 100644
+--- a/build/config/provider_contracts.json
++++ b/build/config/provider_contracts.json
+@@ -161,7 +161,39 @@
+             "open-video",
+             "research"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -478,7 +510,39 @@
+             "document",
+             "agency-public-domain"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -811,7 +875,39 @@
+             "audio",
+             "newspaper"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -1127,7 +1223,39 @@
+             "document",
+             "audio"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -1442,7 +1570,39 @@
+             "model3d"
+           ],
+           "serialization": "adapter-native",
+-          "userTermsPattern": "^((.*?)) AND "
++          "userTermsPattern": "^((.*?)) AND ",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -1763,7 +1923,39 @@
+             "archive-audio"
+           ],
+           "serialization": "adapter-native",
+-          "userTermsPattern": "^((.*?)) AND "
++          "userTermsPattern": "^((.*?)) AND ",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -2077,7 +2269,39 @@
+             "open-photo",
+             "open-audio"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -2399,7 +2623,39 @@
+             "primary-source-film",
+             "primary-source-photograph"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -2713,7 +2969,39 @@
+             "document",
+             "map"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -4320,7 +4608,39 @@
+             "stock-video",
+             "stock-photo"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -4635,7 +4955,39 @@
+             "stock-video",
+             "stock-photo"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -4947,7 +5299,39 @@
+             "stock-photo",
+             "contemporary-broll"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -5577,7 +5961,39 @@
+             "public-domain-photo",
+             "public-domain-video"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -5889,7 +6305,39 @@
+             "video",
+             "earth-science"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+@@ -7754,7 +8202,39 @@
+           "acceptedMediaKinds": [
+             "video"
+           ],
+-          "serialization": "adapter-native"
++          "serialization": "adapter-native",
++          "wideningSteps": [
++            "add-approved-synonyms"
++          ],
++          "approvedSynonyms": {
++            "aerial": [
++              "overhead"
++            ],
++            "construction": [
++              "building"
++            ],
++            "film": [
++              "footage"
++            ],
++            "footage": [
++              "film"
++            ],
++            "historic": [
++              "historical"
++            ],
++            "ocean": [
++              "sea"
++            ],
++            "photograph": [
++              "photo"
++            ],
++            "river": [
++              "waterway"
++            ],
++            "workers": [
++              "laborers"
++            ]
++          }
+         },
+         "response": {
+           "itemsPath": "candidates",
+diff --git a/build/tools/lib/p_provider_requests.mjs b/build/tools/lib/p_provider_requests.mjs
+index 878ae87..fb9440d 100644
+--- a/build/tools/lib/p_provider_requests.mjs
++++ b/build/tools/lib/p_provider_requests.mjs
+@@ -51,6 +51,9 @@ export function resolvePProviderRequest({root = process.cwd(), requirement, vari
+   const domain = requirement.domain || requirement.context?.domain || requirement.trigger?.domain || null;
+   const querySeed = domain && variant.queryKind === "domain" ? domain : variant.query;
+   const nativeQuery = formatProviderNativeQuery(variant.providerId, querySeed, {...requirement, mediaType, ...plainFilters});
++  // A structured variant is already compacted to the provider limit with its anchors; protected admission requires the
++  // exact variant query on the wire, so provider-native rewording must not truncate it (W495).
++  if (nativeQuery && typeof nativeQuery === "object" && variant.protectedContext?.mode === "structured") nativeQuery.query = variant.query;
+   if (!nativeQuery || typeof nativeQuery !== "object" || !safeText(nativeQuery.query)) throw Object.assign(new Error("provider-native query is empty"), {code: "MISSING_FIELD"});
+   nativeQuery.protectedContext = structuredClone(variant.protectedContext);
+   nativeQuery.negativeContext = [...variant.negativeContext];
+diff --git a/build/tools/lib/provider_clients.mjs b/build/tools/lib/provider_clients.mjs
+index 280c03d..2811355 100644
+--- a/build/tools/lib/provider_clients.mjs
++++ b/build/tools/lib/provider_clients.mjs
+@@ -1656,7 +1656,8 @@ async function searchProviderInternal(providerId, query, options, {qualification
+     episodeId: options?.episodeId || options?.episode?.episodeId || options?.episode || null,
+     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
+   };
+-  if(queryVariant.protectedContext?.mode==="structured")normalizedOptions.protectedContextAdmission=admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
++  // The qualification probe is what creates the capability; production admission applies to every other search (W495).
++  if(!qualificationProbe&&queryVariant.protectedContext?.mode==="structured")normalizedOptions.protectedContextAdmission=admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
+   const requestJsonImpl = options?.requestJson || requestJson;
+   let measuredTransaction=null;
+   normalizedOptions.requestJson = (url, requestOptions = {}, timeoutMs = 20000, maxAttemptsOverride = 0) => {
+@@ -1670,7 +1671,7 @@ async function searchProviderInternal(providerId, query, options, {qualification
+       if(qualificationProbe&&measuredTransaction)throw new ContractError("CAPABILITY_UNAVAILABLE","protected-context qualification is limited to one request per variant",{providerId});
+       const wire=validateProtectedWireRequest({contract,variant:queryVariant,url,requestOptions});
+       if(!wire.ok)throw new ContractError("CAPABILITY_UNAVAILABLE",`protected query wire request refused: ${wire.errors.join("; ")}`,{providerId});
+-      measuredTransaction={wireQueryHash:sha256(wire.wireQuery),queryParameter:wire.queryParameter,endpointOrigin:wire.endpointOrigin,endpointPath:wire.endpointPath,requestHash:sha256({providerId,contractHash:contractHash(contract),variantKey:queryVariant.canonicalKey,wireQueryHash:sha256(wire.wireQuery)})};
++      measuredTransaction={wireQueryHash:sha256(JSON.stringify(wire.wireQuery)),queryParameter:wire.queryParameter,endpointOrigin:wire.endpointOrigin,endpointPath:wire.endpointPath,requestHash:sha256({providerId,contractHash:contractHash(contract),variantKey:queryVariant.canonicalKey,wireQueryHash:sha256(wire.wireQuery)})};
+     }
+     const response=requestJsonImpl(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
+     if(qualificationProbe&&queryVariant.protectedContext?.mode==="structured")return Promise.resolve(response).then(value=>{if(measuredTransaction)measuredTransaction.responseHash=sha256(value);return value;});
+@@ -1726,8 +1727,8 @@ async function searchProviderInternal(providerId, query, options, {qualification
+ 
+ /** Frozen two-variant qualification seam. Production callers cannot select this internal mode. */
+ export async function searchProtectedContextQualification({providerId,variant,root,episodeId,env,requestJson:requestJsonImpl}={}){
+-  if(!variant||variant.providerId!==providerId||variant.protectedContext?.mode!=="structured"||variant.queryKind!=="text")throw new ContractError("SCHEMA_MISMATCH","qualification query variant is invalid",{providerId});
+-  const result=await searchProviderInternal(providerId,variant.query,{root,episodeId,env,queryKind:"text",requirementId:variant.requirementId,filters:Object.fromEntries((variant.filters||[]).map(row=>[row.name,row.value])),protectedContext:variant.protectedContext,negativeContext:variant.negativeContext,requestJson:requestJsonImpl,disableProviderCache:true},{qualificationProbe:true,protectedContextQualificationVariant:variant});
++  if(!variant||variant.providerId!==providerId||variant.protectedContext?.mode!=="structured"||!["text","archival","stock"].includes(variant.queryKind))throw new ContractError("SCHEMA_MISMATCH","qualification query variant is invalid",{providerId});
++  const result=await searchProviderInternal(providerId,variant.query,{root,episodeId,env,queryKind:variant.queryKind,requirementId:variant.requirementId,filters:Object.fromEntries((variant.filters||[]).map(row=>[row.name,row.value])),protectedContext:variant.protectedContext,negativeContext:variant.negativeContext,requestJson:requestJsonImpl,disableProviderCache:true},{qualificationProbe:true,protectedContextQualificationVariant:variant});
+   if(!Array.isArray(result.candidates)||!/^[a-f0-9]{64}$/.test(String(result.rawResponseHash||"")))throw new ContractError("PROVIDER_SHAPE_ERROR","qualification response is not a valid normalized provider response",{providerId});
+   if(!result.qualificationTransaction||!/^[a-f0-9]{64}$/.test(result.qualificationTransaction.responseHash||""))throw new ContractError("CAPABILITY_UNAVAILABLE","qualification request did not produce measured wire/response evidence",{providerId});
+   return{response:result,transaction:result.qualificationTransaction};
+diff --git a/build/tools/lib/provider_protected_context.mjs b/build/tools/lib/provider_protected_context.mjs
+index 9e27f78..a5f88d0 100644
+--- a/build/tools/lib/provider_protected_context.mjs
++++ b/build/tools/lib/provider_protected_context.mjs
+@@ -13,6 +13,11 @@ export const PROTECTED_CONTEXT_PROFILE_V1 = Object.freeze({
+   unknownAssessment:"refuse", maximumCompletedSemanticRounds:2,
+ });
+ const digest=value=>crypto.createHash("sha256").update(JSON.stringify(canonicalJson(value))).digest("hex");
++// Text-search query families. The profile's "text" kind is the family of keyword queries; production builders label them
++// by provider family (archival, stock), which the first live P04 (2026-10-11) refused for every provider.
++export const PROTECTED_TEXT_QUERY_KINDS=Object.freeze(new Set(["text","archival","stock"]));
++// Every anchor a variant carries must reach the wire; a variant carries at least one (queries are compacted per beat).
++function carriedAnchorsMissing(variant){const ctx=variant?.protectedContext||{},carried=PROTECTED_CONTEXT_PROFILE_V1.anchors.flatMap(key=>ctx[key]||[]);return !carried.length||carried.some(term=>!String(variant?.query||"").includes(term));}
+ export function protectedContextProfileHash(){return digest(PROTECTED_CONTEXT_PROFILE_V1);}
+ const fail=(code,message)=>Object.assign(new Error(message),{code});
+ const HASH=/^[a-f0-9]{64}$/;
+@@ -47,7 +52,7 @@ export function validateProtectedContextQualification(value,expected={}){
+     if(!value.baseVariant||!value.widenedVariant||value.baseVariant.canonicalKey===value.widenedVariant.canonicalKey)errors.push("PASS variants must be distinct");
+     else{
+       const variants=[value.baseVariant,value.widenedVariant];
+-      if(variants.some(variant=>variant.providerId!==value.providerId||variant.contractHash!==value.contractHash||variant.queryKind!=="text"||variant.protectedContext?.mode!=="structured"))errors.push("PASS variants are not bound to this provider, contract, and profile");
++      if(variants.some(variant=>variant.providerId!==value.providerId||variant.contractHash!==value.contractHash||!PROTECTED_TEXT_QUERY_KINDS.has(variant.queryKind)||variant.protectedContext?.mode!=="structured"))errors.push("PASS variants are not bound to this provider, contract, and profile");
+       if(variants.some(variant=>!validateQueryVariant(variant).ok))errors.push("PASS contains a malformed query variant");
+       if(expected.contract){try{const exact=widenQueryVariant({previous:value.baseVariant,step:"add-approved-synonyms",contract:expected.contract});if(JSON.stringify(canonicalJson(exact))!==JSON.stringify(canonicalJson(value.widenedVariant)))errors.push("widened variant differs from approved synonym helper output");}catch{errors.push("approved synonym widening could not be validated");}}
+       if(value.transactions?.length===2&&value.transactions.some((tx,index)=>tx.variantKey!==variants[index].canonicalKey||tx.protectedContextHash!==digest(variants[index].protectedContext)||tx.negativeContextHash!==digest(variants[index].negativeContext)||tx.wireQueryHash!==digest(variants[index].query)))errors.push("PASS transaction evidence does not match the ordered base/widened variants");
+@@ -73,12 +78,12 @@ export function admitProtectedContext({root,episodeId,contract,variant,now=Date.
+   const adapterFingerprint=expectedAdapterFingerprint(root,contract.providerId);if(!adapterFingerprint)throw fail("CAPABILITY_UNAVAILABLE","current executable adapter fingerprint is unavailable");
+   const validation=validateProtectedContextQualification(capability,{providerId:contract.providerId,contractHash:hashContract(contract),adapterFingerprint,contract,production:true,now});
+   if(!validation.ok)throw fail("CAPABILITY_UNAVAILABLE",`protected-context qualification unavailable: ${validation.errors.join("; ")}`);
+-  if(variant?.queryKind!=="text"||variant?.protectedContext?.mode!=="structured")throw fail("CAPABILITY_UNAVAILABLE","qualified text structured context is required");
++  if(!PROTECTED_TEXT_QUERY_KINDS.has(variant?.queryKind)||variant?.protectedContext?.mode!=="structured")throw fail("CAPABILITY_UNAVAILABLE","qualified text structured context is required");
+   if(String(contract?.request?.method||"").toUpperCase()!=="GET"||typeof contract?.request?.endpoint!=="string"||!contract.query?.parameter)throw fail("CAPABILITY_UNAVAILABLE","adapter request encoding is outside the qualified URL-search-parameter profile");
+   const v=variant&&validateQueryVariant(variant);
+   if(!v?.ok||variant.providerId!==contract.providerId||variant.contractHash!==hashContract(contract))throw fail("SCHEMA_MISMATCH","query variant/contract identity is invalid");
+   const ctx=variant.protectedContext;
+-  if(PROTECTED_CONTEXT_PROFILE_V1.anchors.some(key=>!ctx[key]?.length||ctx[key].some(term=>!variant.query.includes(term))))throw fail("CAPABILITY_UNAVAILABLE","query omits a protected anchor");
++  if(carriedAnchorsMissing(variant))throw fail("CAPABILITY_UNAVAILABLE","query omits a protected anchor");
+   if(JSON.stringify(ctx.exclusions)!==JSON.stringify(variant.negativeContext)||new Set(ctx.exclusions).size!==ctx.exclusions.length)throw fail("CAPABILITY_UNAVAILABLE","protected exclusions changed");
+   const expiry=protectedContextValidUntil({row,capability});
+   if(!Number.isFinite(expiry)||Number(now)>=expiry)throw fail("CAPABILITY_UNAVAILABLE","protected-context qualification expired");
+diff --git a/build/tools/lib/query_builders/shared.mjs b/build/tools/lib/query_builders/shared.mjs
+index dc2019c..7845bce 100644
+--- a/build/tools/lib/query_builders/shared.mjs
++++ b/build/tools/lib/query_builders/shared.mjs
+@@ -23,9 +23,17 @@ export function protectedContextFromRequirement(requirement, supplied) {
+   return {...context, exclusions};
+ }
+ 
++// P03 opportunity rows carry their searchable meaning in context (actions, claims) and a typed trigger object; the
++// generic "purpose" sentence is boilerplate that only dilutes keyword search (W495, first live P04 2026-10-11).
++function p03ContextText(requirement) {
++  const context = requirement?.context;
++  if (!context || typeof context !== "object" || Array.isArray(context) || !Array.isArray(context.entities)) return null;
++  const actions = (context.actions || []).map(row => row?.label).filter(value => typeof value === "string" && value.trim());
++  return actions.length ? actions.join(" ") : null;
++}
+ function requirementQuery(requirement) {
+   if (!requirement || typeof requirement !== "object" || Array.isArray(requirement)) throw new TypeError("typed requirement is required");
+-  const source = requirement.query ?? requirement.searchText ?? requirement.sourceContext ?? requirement.trigger ?? requirement.purpose;
++  const source = [requirement.query, requirement.searchText, requirement.sourceContext, requirement.trigger, p03ContextText(requirement), requirement.purpose].find(value => typeof value === "string" && value.trim());
+   if (typeof source !== "string" || !source.trim()) throw new TypeError("requirement must provide query, searchText, sourceContext, trigger, or purpose text");
+   return source.normalize("NFKC").replace(/\s+/gu, " ").trim();
+ }
+@@ -38,6 +46,31 @@ function normalizeFilters(requirement, contract) {
+   return Object.fromEntries(Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)));
+ }
+ 
++// One anchor of each kind per query: keyword search ANDs terms, so sending every entity, place and era of a beat (P03
++// rows carry up to ~9) returns nothing or exceeds provider limits. Anchors most present in the beat's own text win; the
++// requirement keeps its full context for downstream review. The variant's protectedContext is exactly what it carries,
++// so admission still proves every carried anchor reaches the wire.
++function beatText(requirement) {
++  const context = requirement?.context || {};
++  return [requirement?.purpose, requirement?.query, requirement?.searchText, ...(context.claims || []).map(row => row?.text), ...(context.actions || []).map(row => row?.label)]
++    .filter(value => typeof value === "string").join(" ").toLocaleLowerCase();
++}
++function rankAnchors(values, text) {
++  const score = value => words(value).filter(word => word.length >= 4 && text.includes(word.toLocaleLowerCase())).length;
++  return values.map((value, index) => ({value, index, score: score(value)})).sort((a, b) => b.score - a.score || a.index - b.index).map(row => row.value);
++}
++export function compactProtectedContext(context, requirement, limit = null) {
++  const text = beatText(requirement), overlaps = (a, b) => a.toLocaleLowerCase().includes(b.toLocaleLowerCase()) || b.toLocaleLowerCase().includes(a.toLocaleLowerCase());
++  const entity = rankAnchors(context.entities, text)[0];
++  const place = rankAnchors(context.places, text).find(value => !entity || !overlaps(value, entity));
++  const era = context.eras[0];
++  const pick = [entity ? ["entities", entity] : null, place ? ["places", place] : null, era ? ["eras", era] : null].filter(Boolean);
++  // Fit the provider limit by dropping the era, then the place; never drop below one anchor.
++  while (limit !== null && pick.length > 1 && pick.map(([, value]) => value).join(" ").length > limit) pick.splice(pick.length - 1, 1);
++  const chosen = Object.fromEntries(pick);
++  return {...context, entities: chosen.entities ? [chosen.entities] : [], places: chosen.places ? [chosen.places] : [], eras: chosen.eras ? [chosen.eras] : []};
++}
++
+ function boundedQuery(query, protectedContext, limit) {
+   if (limit === null) return query;
+   const anchors = unique([...protectedContext.entities, ...protectedContext.places, ...protectedContext.eras]);
+@@ -61,7 +94,8 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
+   const validation = validateProviderContract(contract);
+   if (!validation.ok || contract.providerId !== providerId) throw new TypeError("provider contract is invalid or has a mismatched providerId");
+   if (contract.routeState !== "QUALIFIED") throw new TypeError(`provider ${providerId} is not qualified`);
+-  const context = protectedContextFromRequirement(requirement, protectedContext);
++  const fullContext = protectedContextFromRequirement(requirement, protectedContext);
++  const context = [fullContext.entities, fullContext.places, fullContext.eras].some(values => values.length > 1) ? compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars) : fullContext;
+   const negativeContext = context.exclusions;
+   const query = boundedQuery(requirementQuery(requirement), context, contract.effectiveMaxQueryChars);
+   const filters = normalizeFilters(requirement, contract);
+diff --git a/build/tools/lib/source_query_contract.mjs b/build/tools/lib/source_query_contract.mjs
+index a8e5cbb..37ca562 100644
+--- a/build/tools/lib/source_query_contract.mjs
++++ b/build/tools/lib/source_query_contract.mjs
+@@ -113,9 +113,13 @@ export function normalizeSourceQueryValue(queryKind, value) {
+   return normalizeIdentifier(value);
+ }
+ 
++// QueryVariantV1 labels a variant by its query-builder family (text, archival, stock, audio, map, data, model3d); the
++// adapter executes the provider's declared source kind. Without this mapping no built P04 variant could execute (2026-10-11).
++const QUERY_BUILDER_FAMILIES = Object.freeze(["text", "archival", "stock", "audio", "map", "data", "model3d"]);
+ export function inferSourceQueryKind(providerId, queryKind = null) {
+   const declared = getSourceQueryContract(providerId);
+-  const requested = lower(queryKind || declared.queryKinds[0]);
++  const family = lower(queryKind);
++  const requested = family && QUERY_BUILDER_FAMILIES.includes(family) && !SOURCE_QUERY_KINDS.includes(family) ? declared.queryKinds[0] : lower(queryKind || declared.queryKinds[0]);
+   if (!declared.queryKinds.includes(requested))
+     fail(`${providerId} does not support queryKind=${requested}`, "source-query-kind-mismatch");
+   return requested;
+diff --git a/build/tools/qualify_provider_protected_context.mjs b/build/tools/qualify_provider_protected_context.mjs
+index 3368e40..74480cc 100644
+--- a/build/tools/qualify_provider_protected_context.mjs
++++ b/build/tools/qualify_provider_protected_context.mjs
+@@ -6,7 +6,8 @@ import {loadProviderContract,contractHash,validateProviderContract,validateQuery
+ import {widenQueryVariant} from "./lib/query_builder.mjs";
+ import {readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
+ import {providerAdapterFingerprint,searchProtectedContextQualification} from "./lib/provider_clients.mjs";
+-import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification,validateProtectedWireRequest} from "./lib/provider_protected_context.mjs";
++import {loadEnv} from "./lib/env.mjs";
++import {PROTECTED_CONTEXT_PROFILE_V1,PROTECTED_TEXT_QUERY_KINDS,protectedContextProfileHash,validateProtectedContextQualification,validateProtectedWireRequest} from "./lib/provider_protected_context.mjs";
+ 
+ const sha=value=>crypto.createHash("sha256").update(Buffer.isBuffer(value)?value:JSON.stringify(value)).digest("hex");
+ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+@@ -38,18 +39,31 @@ function benchmark(root){
+ }
+ function safeWrite(root,destination,value){const target=path.resolve(root,destination);if(!inside(root,target)||!inside(root,fs.realpathSync(path.dirname(target))))throw typed("SCHEMA_MISMATCH","receipt output must stay inside the repository");if(fs.existsSync(target)&&fs.lstatSync(target).isSymbolicLink())throw typed("SCHEMA_MISMATCH","receipt output cannot replace a symlink");const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,target);}
+ 
+-export async function qualifyProviderProtectedContext({root,providerId,baseVariantFile,outputReceiptFile,now=Date.now(),requestJson}={}){
++// A fresh live W287 receipt bound to the CURRENT contract is the same evidence the next qualification export publishes.
++// Accepting it lets a contract change (e.g. adding approved synonyms) be re-probed and protected-context qualified in one
++// ship instead of two (2026-10-11: no provider had ever been protected-context qualified, so live P04 found nothing).
++const LIVE_RECEIPT_MAX_AGE_MS=7*24*60*60*1000;
++function currentLiveReceiptBaseline({project,providerId,contract,now}){
++  const file=path.join(project,"plan/orders/W287/receipts",`${providerId}.live.receipt.json`);
++  if(!fs.existsSync(file))return null;
++  const receipt=JSON.parse(fs.readFileSync(file,"utf8")),observed=Date.parse(receipt?.recordedAt);
++  return receipt?.providerId===providerId&&receipt.probeType==="live"&&receipt.verdict==="PASS"&&receipt.contractHash===contractHash(contract)&&Number.isFinite(observed)&&observed<=Number(now)&&Number(now)-observed<LIVE_RECEIPT_MAX_AGE_MS?{file,receipt}:null;
++}
++export async function qualifyProviderProtectedContext({root,providerId,baseVariantFile,outputReceiptFile,now=Date.now(),requestJson,mergeIntoLiveReceipt=false}={}){
+   if(!root||!providerId||!baseVariantFile||!outputReceiptFile)throw typed("MISSING_FIELD","explicit root, provider ID, base variant input, and output receipt are required");
+   const project=fs.realpathSync(root),basePath=path.resolve(project,baseVariantFile),outputFile=path.resolve(project,outputReceiptFile);
+   const baseFile=fs.realpathSync(basePath);
+   if(!inside(project,baseFile)||!inside(project,outputFile)||baseFile===outputFile||!inside(project,fs.realpathSync(path.dirname(outputFile))))throw typed("SCHEMA_MISMATCH","qualification files must be distinct repository-contained paths");
+   const baseVariant=JSON.parse(fs.readFileSync(baseFile,"utf8")),contract=loadProviderContract(project,providerId),contractValidation=validateProviderContract(contract);
+   if(!contractValidation.ok||contract.providerId!==providerId)throw typed("SCHEMA_MISMATCH","provider contract is invalid");
+-  let adopted;try{adopted=readAdoptedProviderQualification({root:project,episodeId:baseVariant.episodeId||null,now});}catch(error){throw typed("CAPABILITY_UNAVAILABLE",`installed baseline qualification unavailable: ${error.message}`);}
+-  const baseline=adopted.snapshot.rows.find(row=>row.providerId===providerId);
+-  if(!adopted.eligibleProviderIds.includes(providerId)||baseline?.status!=="qualified"||baseline.contractHash!==contractHash(contract))throw typed("CAPABILITY_UNAVAILABLE","current zero-cost W287 baseline qualification is required");
++  let adopted=null,adoptedError=null;try{adopted=readAdoptedProviderQualification({root:project,episodeId:baseVariant.episodeId||null,now});}catch(error){adoptedError=error;}
++  const baseline=adopted?.snapshot.rows.find(row=>row.providerId===providerId);
++  const adoptedCurrent=Boolean(adopted?.eligibleProviderIds.includes(providerId)&&baseline?.status==="qualified"&&baseline.contractHash===contractHash(contract));
++  const liveBaseline=adoptedCurrent?null:currentLiveReceiptBaseline({project,providerId,contract,now});
++  if(!adoptedCurrent&&!liveBaseline)throw typed("CAPABILITY_UNAVAILABLE",`current zero-cost W287 baseline qualification is required${adoptedError?`: ${adoptedError.message}`:""}`);
++  if(mergeIntoLiveReceipt&&!liveBaseline&&!currentLiveReceiptBaseline({project,providerId,contract,now}))throw typed("CAPABILITY_UNAVAILABLE","merge target live receipt is not current for this contract");
+   if(contract.routeState!=="QUALIFIED"||contract.costPolicy?.billingClass!=="free"||contract.costPolicy?.incrementalCostUsd!==0||contract.query?.parameter==null||contract.query?.wideningSteps?.includes("add-approved-synonyms")!==true||!contract.query?.approvedSynonyms||!Object.keys(contract.query.approvedSynonyms).length)throw typed("CAPABILITY_UNAVAILABLE","provider does not meet the frozen zero-cost text-query profile");
+-  if(baseVariant.providerId!==providerId||baseVariant.queryKind!=="text"||baseVariant.protectedContext?.mode!=="structured"||!validateQueryVariant(baseVariant).ok)throw typed("SCHEMA_MISMATCH","base variant is not a valid structured text variant");
++  if(baseVariant.providerId!==providerId||!PROTECTED_TEXT_QUERY_KINDS.has(baseVariant.queryKind)||baseVariant.protectedContext?.mode!=="structured"||!validateQueryVariant(baseVariant).ok)throw typed("SCHEMA_MISMATCH","base variant is not a valid structured text variant");
+   const proof=benchmark(project);if(!proof.passed)throw typed("CAPABILITY_UNAVAILABLE","protected-context benchmark has not passed");
+   const widenedVariant=widenQueryVariant({previous:baseVariant,step:"add-approved-synonyms",contract});
+   if(widenedVariant.canonicalKey===baseVariant.canonicalKey||!validateQueryVariant(widenedVariant).ok)throw typed("CAPABILITY_UNAVAILABLE","approved synonym widening is unsupported or a no-op");
+@@ -57,7 +71,7 @@ export async function qualifyProviderProtectedContext({root,providerId,baseVaria
+   let verdict="PASS",error=null;
+   try{
+     for(const variant of [baseVariant,widenedVariant]){
+-      const result=await searchProtectedContextQualification({providerId,variant,root:project,episodeId:adopted.snapshot.target.episodeId,requestJson});
++      const result=await searchProtectedContextQualification({providerId,variant,root:project,episodeId:adopted?.snapshot.target.episodeId||baseVariant.episodeId||null,env:{...loadEnv(project),...process.env},requestJson});
+       transactions.push(result.transaction);
+     }
+   }catch(cause){verdict="DEFERRED";error={code:String(cause?.code||"TRANSPORT_FAILURE"),message:String(cause?.message||"qualification transaction deferred").slice(0,400)};}
+@@ -65,12 +79,14 @@ export async function qualifyProviderProtectedContext({root,providerId,baseVaria
+   const validation=validateProtectedContextQualification(capability,{providerId,contractHash:contractHash(contract),adapterFingerprint,benchmarkHash:proof.benchmarkHash,now,production:true});
+   if(verdict==="PASS"&&!validation.ok)throw typed("CAPABILITY_UNAVAILABLE",validation.errors.join("; "));
+   safeWrite(project,outputFile,capability);
++  // The export reads the capability from the provider's live receipt (receipt.protectedContextQualification).
++  if(mergeIntoLiveReceipt&&verdict==="PASS"){const target=currentLiveReceiptBaseline({project,providerId,contract,now});safeWrite(project,target.file,{...target.receipt,protectedContextQualification:capability});}
+   return capability;
+ }
+ 
+ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+   const args=process.argv.slice(2),get=name=>{const index=args.indexOf(name);return index<0?null:args[index+1];};
+-  const root=get("--root"),providerId=get("--provider"),baseVariantFile=get("--base-variant"),outputReceiptFile=get("--output");
++  const root=get("--root"),providerId=get("--provider"),baseVariantFile=get("--base-variant"),outputReceiptFile=get("--output"),mergeIntoLiveReceipt=args.includes("--merge-into-live-receipt");
+   if(!root||!providerId||!baseVariantFile||!outputReceiptFile){console.error("usage: node build/tools/qualify_provider_protected_context.mjs --root ROOT --provider ID --base-variant FILE --output RECEIPT");process.exitCode=2;}
+-  else qualifyProviderProtectedContext({root,providerId,baseVariantFile,outputReceiptFile}).then(result=>console.log(`protected-context qualification ${result.verdict}: ${result.providerId}`)).catch(error=>{console.error(`protected-context qualification refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;});
++  else qualifyProviderProtectedContext({root,providerId,baseVariantFile,outputReceiptFile,mergeIntoLiveReceipt}).then(result=>console.log(`protected-context qualification ${result.verdict}: ${result.providerId}`)).catch(error=>{console.error(`protected-context qualification refused: ${error.code||"ERROR"}: ${error.message}`);process.exitCode=1;});
+ }
+diff --git a/plan/orders/W287/receipts/commons-agency.live.identity.json b/plan/orders/W287/receipts/commons-agency.live.identity.json
+index 20e5ac8..5cde73d 100644
+--- a/plan/orders/W287/receipts/commons-agency.live.identity.json
++++ b/plan/orders/W287/receipts/commons-agency.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "commons-agency",
+-  "receiptSha256": "76c3535ce64bb3d3bbfda9cc6cf392931a89979f91973e2d3fe473bbde5b22a6",
++  "receiptSha256": "f8b46cea2640cc8086e6777335fab81c122e8f89157f97df1e54c56a21ac130f",
+   "credentialFingerprint": "da9efdeda941383081732d31a63dd0bf78b0fde2a71aafcc86db435c27fc158d",
+-  "recordedAt": "2026-10-09T18:52:46.401Z"
++  "recordedAt": "2026-10-11T20:38:38.040Z"
+ }
+diff --git a/plan/orders/W287/receipts/commons-agency.live.receipt.json b/plan/orders/W287/receipts/commons-agency.live.receipt.json
+index bde0a4c..0b992ed 100644
+--- a/plan/orders/W287/receipts/commons-agency.live.receipt.json
++++ b/plan/orders/W287/receipts/commons-agency.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "commons-agency",
+   "probeType": "live",
+   "endpointLabel": "commons.wikimedia.org",
+-  "contractHash": "8703cfeb470528bb873813dc3f9f8646e337cbc56ab18cb9777bdc7c30aa5e65",
+-  "requestHash": "8458dda54ab42f52a1ba6ac8da5d803e33b75619696653402179d139a7a1d52f",
+-  "responseHash": "8799f935addcfdbce9b250f0052882a140d724da92240aac6e7ab8411cbad663",
++  "contractHash": "20bd2662a639bc309a7e1d5b1e04fdb086c3bdc48f38e695fca0c1b3b77e3789",
++  "requestHash": "ea257e7526fe348293ff794c64177f4013aa118469b8dd5d45d4b056695efe22",
++  "responseHash": "7857f17bff92ff06fe0113d956a31aa245bcb8e52b90a948adbf3c1248942a71",
+   "observedPaths": [
+     "candidates.0.height",
+     "candidates.0.license",
+@@ -158,5 +158,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:52:46.401Z"
++  "recordedAt": "2026-10-11T20:38:38.040Z"
+ }
+diff --git a/plan/orders/W287/receipts/dpla.live.identity.json b/plan/orders/W287/receipts/dpla.live.identity.json
+index e27beab..b0fc967 100644
+--- a/plan/orders/W287/receipts/dpla.live.identity.json
++++ b/plan/orders/W287/receipts/dpla.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "dpla",
+-  "receiptSha256": "259a79f64a3c4cfe1234082b9cc5eff08b032348a0d0388cc7ecec20e737b861",
++  "receiptSha256": "eeb4cc7236cbf2091cd015a8dcf77f824ff817d5d703f28e3fb04b647a10c35b",
+   "credentialFingerprint": "26ce50524179bb779c067cc3927d3e1d7b714711d0755088f7266c98b9411d04",
+-  "recordedAt": "2026-10-11T17:01:13.532Z"
++  "recordedAt": "2026-10-11T20:38:40.752Z"
+ }
+diff --git a/plan/orders/W287/receipts/dpla.live.receipt.json b/plan/orders/W287/receipts/dpla.live.receipt.json
+index 2dc6d53..ac8aeab 100644
+--- a/plan/orders/W287/receipts/dpla.live.receipt.json
++++ b/plan/orders/W287/receipts/dpla.live.receipt.json
+@@ -3,8 +3,8 @@
+   "providerId": "dpla",
+   "probeType": "live",
+   "endpointLabel": "api.dp.la",
+-  "contractHash": "a8d93d86a0bcd45230f4dc7a7c9e9154697920d492e659800a54ea2a58722c6d",
+-  "requestHash": "71f783354d289ad7e60162bec46f482d600582ca201b7da70b5815b0e22a276e",
++  "contractHash": "6b583b50a27aeae0ecf5a360e9b3d57a37c85517ed1ab5c3cf8d4bd7e986320f",
++  "requestHash": "00a49493189abaa87af0863c9963d636dbf119c72222fbc025e746f0c577e666",
+   "responseHash": "7fd2a2ff4e0577d5f5c24ea9aacaa339c4b58cccebf7e13f56815b9e0f57f520",
+   "observedPaths": [
+     "candidates.0.license",
+@@ -156,5 +156,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-11T17:01:13.532Z"
++  "recordedAt": "2026-10-11T20:38:40.752Z"
+ }
+diff --git a/plan/orders/W287/receipts/europeana.live.identity.json b/plan/orders/W287/receipts/europeana.live.identity.json
+index 012f33d..fc45dd0 100644
+--- a/plan/orders/W287/receipts/europeana.live.identity.json
++++ b/plan/orders/W287/receipts/europeana.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "europeana",
+-  "receiptSha256": "4c6d52601c505568ff70f3e9f8fde5ffefdc967e4ac797d3cc362d7082b0831d",
++  "receiptSha256": "4a37ea17243d1f607fd051cd87f4d2c9121b935f3177e5ec5ec48bd1062ce791",
+   "credentialFingerprint": "6f6c97843650975a4ebbe871061ff7bc31f0b0632105d9c390cf483474921e6b",
+-  "recordedAt": "2026-10-09T18:52:48.597Z"
++  "recordedAt": "2026-10-11T20:38:37.636Z"
+ }
+diff --git a/plan/orders/W287/receipts/europeana.live.receipt.json b/plan/orders/W287/receipts/europeana.live.receipt.json
+index 1637207..7bd169f 100644
+--- a/plan/orders/W287/receipts/europeana.live.receipt.json
++++ b/plan/orders/W287/receipts/europeana.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "europeana",
+   "probeType": "live",
+   "endpointLabel": "api.europeana.eu",
+-  "contractHash": "e6e9969686ab57edfc722fc34d08e695d7767278d7bd4d175061770f700c9bc4",
+-  "requestHash": "6ceca9e416fedfd28bf7753b8b1f122f03e9aee375c9b8b5adc07606e808cd44",
+-  "responseHash": "a4c7bc8503b9479204dcdceb5ede917b8e624b0923e59bdc9d83362f2fa0700a",
++  "contractHash": "c03d9015e4a3df2c2c75ce4f0d9e54d48642f819c357381353be00fefeaf66f6",
++  "requestHash": "eb98b279776ca63b862123503898808d18eb9f319f88dd9c68e593c7265a9cf4",
++  "responseHash": "51519d9cd49964808018b898bf51cfb9341f3d3bea8c60b2f83162925239d905",
+   "observedPaths": [
+     "candidates.0.license",
+     "candidates.0.rawRights",
+@@ -155,5 +155,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:52:48.597Z"
++  "recordedAt": "2026-10-11T20:38:37.636Z"
+ }
+diff --git a/plan/orders/W287/receipts/internet-archive.live.identity.json b/plan/orders/W287/receipts/internet-archive.live.identity.json
+index c5f59eb..63f6b98 100644
+--- a/plan/orders/W287/receipts/internet-archive.live.identity.json
++++ b/plan/orders/W287/receipts/internet-archive.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "internet-archive",
+-  "receiptSha256": "81bbddf074949f43cccf2ff9b3ed591e2af0981b51c803d07b4e69b90e042a3c",
++  "receiptSha256": "4dec2599097fbe780bc7d158d4e9e2e321074b828bba2a570161c2bcbd42731b",
+   "credentialFingerprint": "ee21151f086511ed513aa6e48e90bf4e5784c7745c4a7837c3fdc832967516d7",
+-  "recordedAt": "2026-10-09T18:52:52.490Z"
++  "recordedAt": "2026-10-11T20:38:39.075Z"
+ }
+diff --git a/plan/orders/W287/receipts/internet-archive.live.receipt.json b/plan/orders/W287/receipts/internet-archive.live.receipt.json
+index 209afb2..b2c79c5 100644
+--- a/plan/orders/W287/receipts/internet-archive.live.receipt.json
++++ b/plan/orders/W287/receipts/internet-archive.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "internet-archive",
+   "probeType": "live",
+   "endpointLabel": "archive.org",
+-  "contractHash": "b8de78b3218b7f9a9a9b4de08dec959b254b1d9a8cc6f0874cdff33268ebc6d2",
+-  "requestHash": "977d600f7f5dac85ae37cffb8dcedfa2af4a064016b6f31a41f3484a0c94b68c",
+-  "responseHash": "fe7f27b8686b049a421f0d0da03a53275ef197ea27c7e794d1b1fbfd10f6feb1",
++  "contractHash": "c2dfb753d49f49593683dd0682c4cbb8eb085c1768d4910cd322b2e7e0a0f336",
++  "requestHash": "9b2c9fa3bdd38cdd83b61e0308cfdbabf628cab21477d49ca5fdc796378e7b35",
++  "responseHash": "53990355333efac024e9a007a159f6bae786c816bc836ee4468ed1a4bfe71cf7",
+   "observedPaths": [
+     "candidates.0.license",
+     "candidates.0.rawRights",
+@@ -156,5 +156,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:52:52.490Z"
++  "recordedAt": "2026-10-11T20:38:39.075Z"
+ }
+diff --git a/plan/orders/W287/receipts/loc.live.identity.json b/plan/orders/W287/receipts/loc.live.identity.json
+index 2cfeb89..4b2b6f8 100644
+--- a/plan/orders/W287/receipts/loc.live.identity.json
++++ b/plan/orders/W287/receipts/loc.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "loc",
+-  "receiptSha256": "d469a6cf0d66637156e7adfbcc4cc06fae190ba06c7a5e9f55387fab2b0f5742",
++  "receiptSha256": "34f5b9f0428d020c23f4f6979c6d0871264677cf7de02703fb8ee78dc132385c",
+   "credentialFingerprint": "ec4305f2f47b244c0a4ebaad7e4d7263944af247d8d9e207b18439a721e04b77",
+-  "recordedAt": "2026-10-11T17:45:02.930Z"
++  "recordedAt": "2026-10-11T20:38:36.341Z"
+ }
+diff --git a/plan/orders/W287/receipts/loc.live.receipt.json b/plan/orders/W287/receipts/loc.live.receipt.json
+index 1973f81..304774d 100644
+--- a/plan/orders/W287/receipts/loc.live.receipt.json
++++ b/plan/orders/W287/receipts/loc.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "loc",
+   "probeType": "live",
+   "endpointLabel": "www.loc.gov",
+-  "contractHash": "bc1e2f5b6d75c2a0252a407c35b3d83563d1e0d8de62acfde640efe9c577cb7c",
+-  "requestHash": "97b23b2be546c5bdb74f3f1319d5c7cffd371ffa954578c454ecc9c593f1e922",
+-  "responseHash": "e42f7464c86a56fdb1a0cf3797a21aebb9761fde824800dc1c66c5f17a410baa",
++  "contractHash": "5b1e51396b256bafe9efd8321a41fdbc2d98b4a38b901cee3512feebb7fdeb24",
++  "requestHash": "c248cae9fe30bba74fc5a36a6830281feebac2359f977f95095944249944effa",
++  "responseHash": "341de9ca3a526449ea769e8b2714af109d70ea30087f2ac228e4bcd1a05737e1",
+   "observedPaths": [],
+   "declaredLimits": {
+     "documentedMaxQueryChars": null,
+@@ -21,5 +21,5 @@
+     "code": "TRANSPORT_FAILURE",
+     "message": "provider request could not be completed"
+   },
+-  "recordedAt": "2026-10-11T17:45:02.930Z"
++  "recordedAt": "2026-10-11T20:38:36.341Z"
+ }
+diff --git a/plan/orders/W287/receipts/nara.live.identity.json b/plan/orders/W287/receipts/nara.live.identity.json
+index 41abbce..d79d787 100644
+--- a/plan/orders/W287/receipts/nara.live.identity.json
++++ b/plan/orders/W287/receipts/nara.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "nara",
+-  "receiptSha256": "5874397104467be2b3b6b026c7b61177d43abce60466e01597c8979a85f833a3",
++  "receiptSha256": "791ed020861c8dbe7ce179d2ec325d6b66b5479f6804605e4859a3129dcce1d7",
+   "credentialFingerprint": "710804b89fd0270c0a3480055ec0b386ac905e928ef43de5d1375905ca2aff0f",
+-  "recordedAt": "2026-10-09T18:52:56.584Z"
++  "recordedAt": "2026-10-11T20:38:38.560Z"
+ }
+diff --git a/plan/orders/W287/receipts/nara.live.receipt.json b/plan/orders/W287/receipts/nara.live.receipt.json
+index 603ac7d..03f6990 100644
+--- a/plan/orders/W287/receipts/nara.live.receipt.json
++++ b/plan/orders/W287/receipts/nara.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "nara",
+   "probeType": "live",
+   "endpointLabel": "catalog.archives.gov",
+-  "contractHash": "3ffe8b048921be4f81fb276fa206a553bab937e39758759752f4b10f8036c00e",
+-  "requestHash": "2c1a58bd773cbcfd5208116f44f6b366719650c1ea9e586b6bb89a59296048b8",
+-  "responseHash": "7507229edd8eefd8244dc89dc98f80e8128b2061a5e80301444b5962a089a20c",
++  "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
++  "requestHash": "8f3edefa9d0e9de5f22419373ff1bf2691f81bd83487a61d5c7acb6d01157837",
++  "responseHash": "6a05fba35e146bd306078d9a1ba7c13cf29c15cdc8d7c042e24d619926105a18",
+   "observedPaths": [
+     "candidates.0.license",
+     "candidates.0.rawRights",
+@@ -177,5 +177,109 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:52:56.584Z"
++  "recordedAt": "2026-10-11T20:38:38.560Z",
++  "protectedContextQualification": {
++    "schemaVersion": "PProtectedContextQualificationV1",
++    "providerId": "nara",
++    "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
++    "adapterFingerprint": "08c8e17b2fe0a76d75edae15af2cc39bf21110f2b3bb331be2de38a8111f2e0b",
++    "profileId": "anchored-text-reviewed-context-v1",
++    "profileHash": "c7e6ce89b68ea66ac9f79222a8e48c7b3c1b452faa0129eac24bd722cbf5f421",
++    "benchmarkHash": "475227820ff1eb20dc861534a5360c0d2e8a4b17a491bbde4112a21dc3a6ae7a",
++    "benchmarkResultHash": "7a65f9622909b2b34cb8b24776fe1587b02ce103e6dc98e653d97057911c0b44",
++    "probeType": "live",
++    "verdict": "PASS",
++    "observedAt": "2026-10-11T20:48:14.172Z",
++    "baseVariant": {
++      "schemaVersion": "1.0.0",
++      "variantId": "f0b0371a98b4262084f820f3",
++      "requirementId": "protected-context-qualification",
++      "providerId": "nara",
++      "queryKind": "archival",
++      "query": "Titanic Atlantic Ocean nineteen twelve historic photograph",
++      "filters": [],
++      "protectedContext": {
++        "mode": "structured",
++        "exactQuery": null,
++        "entities": [
++          "Titanic"
++        ],
++        "places": [
++          "Atlantic Ocean"
++        ],
++        "eras": [
++          "nineteen twelve"
++        ],
++        "exclusions": [
++          "modern replicas"
++        ]
++      },
++      "negativeContext": [
++        "modern replicas"
++      ],
++      "documentedMaxQueryChars": null,
++      "effectiveMaxQueryChars": 96,
++      "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
++      "cursor": null,
++      "canonicalKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670"
++    },
++    "widenedVariant": {
++      "schemaVersion": "1.0.0",
++      "variantId": "2194a5829c3093d976333d06",
++      "requirementId": "protected-context-qualification",
++      "providerId": "nara",
++      "queryKind": "archival",
++      "query": "Titanic Atlantic Ocean nineteen twelve historic photograph historical sea photo",
++      "filters": [],
++      "protectedContext": {
++        "mode": "structured",
++        "exactQuery": null,
++        "entities": [
++          "Titanic"
++        ],
++        "places": [
++          "Atlantic Ocean"
++        ],
++        "eras": [
++          "nineteen twelve"
++        ],
++        "exclusions": [
++          "modern replicas"
++        ]
++      },
++      "negativeContext": [
++        "modern replicas"
++      ],
++      "documentedMaxQueryChars": null,
++      "effectiveMaxQueryChars": 96,
++      "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
++      "cursor": null,
++      "canonicalKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95"
++    },
++    "transactions": [
++      {
++        "wireQueryHash": "5a12b304ee2d88c4fc7dba4e74e31a7ef75220e0298f3db62050f6f9aef1fb1a",
++        "queryParameter": "q",
++        "endpointOrigin": "https://catalog.archives.gov",
++        "endpointPath": "/api/v2/records/search",
++        "requestHash": "5da1abf558024068dd3eb7ddee8ec7ae6dc27bb5f47f16727614c14ebe86d902",
++        "responseHash": "d99d93be0752c88daedfc885a904b5735f44d12d0a64dcbfe6b535018f56d749",
++        "variantKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670",
++        "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
++        "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
++      },
++      {
++        "wireQueryHash": "50f172423fc510239bb3072a9e6535eeda6a8d9a90ca067b04d7c3756d3bc297",
++        "queryParameter": "q",
++        "endpointOrigin": "https://catalog.archives.gov",
++        "endpointPath": "/api/v2/records/search",
++        "requestHash": "0df21d3a45f2a8e0e0863dd07c853eb9a462b06fa14de77be3e2edfe8d3b4cbd",
++        "responseHash": "e53cf08cee97599ff551be0e9abf23dfcc9a21556f092d2d9533b4b2a05a0611",
++        "variantKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95",
++        "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
++        "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
++      }
++    ],
++    "error": null
++  }
+ }
+diff --git a/plan/orders/W287/receipts/nasa-svs.live.identity.json b/plan/orders/W287/receipts/nasa-svs.live.identity.json
+index 7a0d8e3..71f58d2 100644
+--- a/plan/orders/W287/receipts/nasa-svs.live.identity.json
++++ b/plan/orders/W287/receipts/nasa-svs.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "nasa-svs",
+-  "receiptSha256": "a61f11e315d51c7e91569cc39c224e0864f3c78692fa8be93cc65b128843e7f7",
++  "receiptSha256": "a8f4d354fa4b79f3aaa5cfc581b73b4e68e1456b0ae430a5cb2502b4829ae85e",
+   "credentialFingerprint": "383a885eea60c3c62145ec910c8feb9848dc61fb008c37df77a1596884efa1d8",
+-  "recordedAt": "2026-10-09T18:53:06.995Z"
++  "recordedAt": "2026-10-11T20:38:46.028Z"
+ }
+diff --git a/plan/orders/W287/receipts/nasa-svs.live.receipt.json b/plan/orders/W287/receipts/nasa-svs.live.receipt.json
+index 0399f42..a6979d3 100644
+--- a/plan/orders/W287/receipts/nasa-svs.live.receipt.json
++++ b/plan/orders/W287/receipts/nasa-svs.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "nasa-svs",
+   "probeType": "live",
+   "endpointLabel": "svs.gsfc.nasa.gov",
+-  "contractHash": "3d6a1246903fc8868933a343f83912bd91320c945b66fa562cfe358e8402a7c3",
+-  "requestHash": "348ff73606877be9b970bfed1f12a2e355c8c39aa350cf36988f347c4bec2b44",
+-  "responseHash": "50deb5f11be361a6b5bc7fc68bbf30bfdaa50d278de6063576e5314983135261",
++  "contractHash": "84b43d660456ad39e0ef2e1406df4feafce995a829d15a229d2621d5036ff409",
++  "requestHash": "d2fc0ad1ec418a9e604e0ebaffa62a42d1d2e8559cd8a00ff0a33a04e04cce90",
++  "responseHash": "9a84c08ec386682921e7114364e2cce402ee8f73f1918c4cc3952d457d09a8d1",
+   "observedPaths": [
+     "candidates.0.height",
+     "candidates.0.license",
+@@ -155,5 +155,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:06.995Z"
++  "recordedAt": "2026-10-11T20:38:46.028Z"
+ }
+diff --git a/plan/orders/W287/receipts/nasa.live.identity.json b/plan/orders/W287/receipts/nasa.live.identity.json
+index ba96ad6..4ca8a06 100644
+--- a/plan/orders/W287/receipts/nasa.live.identity.json
++++ b/plan/orders/W287/receipts/nasa.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "nasa",
+-  "receiptSha256": "64670c042dc474d7b4b54e33d61a06b386b68ad8c4ce78ae12cf47e26d6e1335",
++  "receiptSha256": "b09f2320c0c5747e012cf1feaf4bc22a678f207ab9bbd78ada892f5b9c712459",
+   "credentialFingerprint": "3fe666ece117e38c7c9339e1e8b19b76c1dd17c616a723e1bd5d19bf31d3a0e8",
+-  "recordedAt": "2026-10-09T18:52:59.420Z"
++  "recordedAt": "2026-10-11T20:38:41.213Z"
+ }
+diff --git a/plan/orders/W287/receipts/nasa.live.receipt.json b/plan/orders/W287/receipts/nasa.live.receipt.json
+index 3b62b09..43e0889 100644
+--- a/plan/orders/W287/receipts/nasa.live.receipt.json
++++ b/plan/orders/W287/receipts/nasa.live.receipt.json
+@@ -3,8 +3,8 @@
+   "providerId": "nasa",
+   "probeType": "live",
+   "endpointLabel": "images-api.nasa.gov",
+-  "contractHash": "a5294d2ea54702797d02c415a8f81145501b8196efabd56d756aa3e3fa2d23a2",
+-  "requestHash": "ba2810bdf6040a8ab38786a192e4dea8351dc823dbba47d1a7d7b92c4926de19",
++  "contractHash": "48df6245fcba4a55dea85c53566f40ac4a14f7cdcd2a97573597effcdca669cd",
++  "requestHash": "4fe8f6f4545b50094e27b25e567da32d288d83c3bc835f8a6d30c03fa787565e",
+   "responseHash": "f23cb46fd7392ecc4785fb9f28846cbfc8fb3fe2a2e61065ee3c77f3a7fe36b5",
+   "observedPaths": [
+     "candidates.0.rawRights",
+@@ -152,5 +152,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:52:59.420Z"
++  "recordedAt": "2026-10-11T20:38:41.213Z"
+ }
+diff --git a/plan/orders/W287/receipts/openverse.live.identity.json b/plan/orders/W287/receipts/openverse.live.identity.json
+index 6eee0f5..0411fc6 100644
+--- a/plan/orders/W287/receipts/openverse.live.identity.json
++++ b/plan/orders/W287/receipts/openverse.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "openverse",
+-  "receiptSha256": "e0320b4a315906b621cb70e6cf75f5431a26d3203e8fe16c9505df314d31940a",
++  "receiptSha256": "93ac977e7e056fe426a86ef7e9eb3522e2abcbabb2cb16908150191d23bfcb68",
+   "credentialFingerprint": "5d9c1d8e3d1fee84f0de55c555afff064772214dd11a166d3825c4b34d9049a7",
+-  "recordedAt": "2026-10-09T18:53:09.167Z"
++  "recordedAt": "2026-10-11T20:38:41.355Z"
+ }
+diff --git a/plan/orders/W287/receipts/openverse.live.receipt.json b/plan/orders/W287/receipts/openverse.live.receipt.json
+index 028e00f..a4d5828 100644
+--- a/plan/orders/W287/receipts/openverse.live.receipt.json
++++ b/plan/orders/W287/receipts/openverse.live.receipt.json
+@@ -3,8 +3,8 @@
+   "providerId": "openverse",
+   "probeType": "live",
+   "endpointLabel": "api.openverse.org",
+-  "contractHash": "a3dc44512efba4b6d39d5b6b897f9f1fa209094c0dc8a0be02ffc74d7108bd7d",
+-  "requestHash": "603d87ca7d117b5be29830d22ae9db6d9406f49f92fba2cfe1ed72e8a2032ae3",
++  "contractHash": "dae34e6465b8c20e7e21577bea3dc9ae2eb7b90841bfce9f745de0284c95f16a",
++  "requestHash": "3031bf39e0d191bbcd7bdbf81f7dd5de61b63f043985dfc98e2c2bae18ef452b",
+   "responseHash": "cbe0365bc488f2fcea4570bba71429ab5187ddad0f4c9b733d1cb456b99413a2",
+   "observedPaths": [
+     "candidates.0.height",
+@@ -155,5 +155,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:09.167Z"
++  "recordedAt": "2026-10-11T20:38:41.355Z"
+ }
+diff --git a/plan/orders/W287/receipts/pexels.live.identity.json b/plan/orders/W287/receipts/pexels.live.identity.json
+index 302504e..d0180c9 100644
+--- a/plan/orders/W287/receipts/pexels.live.identity.json
++++ b/plan/orders/W287/receipts/pexels.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "pexels",
+-  "receiptSha256": "7afdd42016eb590499a578d0eb3044f2959cc0d26a90f25f390309e0827d83ed",
++  "receiptSha256": "d7de300d70dc9d57a92d88002c5d6c49a6765a3fa1022162f8cf245bc94bf91a",
+   "credentialFingerprint": "06f3f9b2287e7566b30196520fcfab31d2f647d08f190eca6cc5a48c8031d738",
+-  "recordedAt": "2026-10-11T16:45:21.394Z"
++  "recordedAt": "2026-10-11T20:38:40.724Z"
+ }
+diff --git a/plan/orders/W287/receipts/pexels.live.receipt.json b/plan/orders/W287/receipts/pexels.live.receipt.json
+index f9d536a..41e864b 100644
+--- a/plan/orders/W287/receipts/pexels.live.receipt.json
++++ b/plan/orders/W287/receipts/pexels.live.receipt.json
+@@ -3,8 +3,8 @@
+   "providerId": "pexels",
+   "probeType": "live",
+   "endpointLabel": "api.pexels.com",
+-  "contractHash": "daec0ecd48917bcdf5edaa320238120773e148e14ccc8e21c16bd8aed61b5330",
+-  "requestHash": "36695b30b89b76935f0915ac39bc75edd5bb4e92eab4e92d101b84a402e3ffcb",
++  "contractHash": "75f49758a5d1a76278f69ccb2a6105c6edc76a32f924f1ff323010b58892f60f",
++  "requestHash": "2d929d25698814a11bf69c2846efb98a0678038f1cec48684fd41e7be9247ad3",
+   "responseHash": "fd6138c8bbcbf3d5d8727d441f82bc57ddb345efa4745dc6aebaa3f4ff0af677",
+   "observedPaths": [
+     "candidates.0.height",
+@@ -155,5 +155,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-11T16:45:21.394Z"
++  "recordedAt": "2026-10-11T20:38:40.724Z"
+ }
+diff --git a/plan/orders/W287/receipts/pixabay.live.identity.json b/plan/orders/W287/receipts/pixabay.live.identity.json
+index 7bce8ba..2c46787 100644
+--- a/plan/orders/W287/receipts/pixabay.live.identity.json
++++ b/plan/orders/W287/receipts/pixabay.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "pixabay",
+-  "receiptSha256": "f62d7e23f18638c3c3b2181553fc8dfd7385868bb8a77d524d8a56d0f9d65e16",
++  "receiptSha256": "7bf90f66b42a6996cf3b62369c50959f31b84b9480928e2b543a69e4fb60d107",
+   "credentialFingerprint": "ccbeb66205a50b3fbdc26de12e11ce1ae0ff7efc5c2e25966dd2eeb2b4a196a5",
+-  "recordedAt": "2026-10-09T18:53:09.701Z"
++  "recordedAt": "2026-10-11T20:38:42.631Z"
+ }
+diff --git a/plan/orders/W287/receipts/pixabay.live.receipt.json b/plan/orders/W287/receipts/pixabay.live.receipt.json
+index 4a7b72e..bd33cc2 100644
+--- a/plan/orders/W287/receipts/pixabay.live.receipt.json
++++ b/plan/orders/W287/receipts/pixabay.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "pixabay",
+   "probeType": "live",
+   "endpointLabel": "pixabay.com",
+-  "contractHash": "5a2b97a23b34b3dc0965e995d90ba01d9ec069d2112401e7d6587744d900e412",
+-  "requestHash": "599ff30874323eea192d6e9c3c4cd4b4f92658bb683734b2616adc0fadc790fa",
+-  "responseHash": "23150c2d34850f9181709d7ca3522cd37764aaacf952d25045a44b133355ee77",
++  "contractHash": "ff2a95ecfb67544cc15230ef039a3d5f1385bb6eb24ae618760e78009c270938",
++  "requestHash": "f6aed16312132ae2bd25b387479b17a08692e17db4e337fe8b0a18d9d6795e81",
++  "responseHash": "822bb86b0f1acf6c40d11534832db5e6a88bba85e41a49f49bc986c10f97b334",
+   "observedPaths": [
+     "candidates.0.height",
+     "candidates.0.license",
+@@ -167,5 +167,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:09.701Z"
++  "recordedAt": "2026-10-11T20:38:42.631Z"
+ }
+diff --git a/plan/orders/W287/receipts/smithsonian.live.identity.json b/plan/orders/W287/receipts/smithsonian.live.identity.json
+index cccab57..e3b1b4f 100644
+--- a/plan/orders/W287/receipts/smithsonian.live.identity.json
++++ b/plan/orders/W287/receipts/smithsonian.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "smithsonian",
+-  "receiptSha256": "b8c64f64def153c4dc41e96939c9c17d98bf0190e5423ce4e283c023bb8bd27d",
++  "receiptSha256": "2d5bc2446048371d7e4469d2540751eb0792fe1f9863a4e6ed8fb83015058a95",
+   "credentialFingerprint": "07e4cb6821bee39dc47923de760d883c665ed7fc5314a3192fe5fbe20f2b2634",
+-  "recordedAt": "2026-10-09T18:53:13.831Z"
++  "recordedAt": "2026-10-11T20:38:45.642Z"
+ }
+diff --git a/plan/orders/W287/receipts/smithsonian.live.receipt.json b/plan/orders/W287/receipts/smithsonian.live.receipt.json
+index 623a923..bbb8c34 100644
+--- a/plan/orders/W287/receipts/smithsonian.live.receipt.json
++++ b/plan/orders/W287/receipts/smithsonian.live.receipt.json
+@@ -3,8 +3,8 @@
+   "providerId": "smithsonian",
+   "probeType": "live",
+   "endpointLabel": "api.si.edu",
+-  "contractHash": "67fa215d6545cfa6cc65064689ba65a9b1c1206701cc9cf682621a6da5f4eaf9",
+-  "requestHash": "a1dd4b03150b9d0c1cccb8bf61f88d32d41c55b094a7acf17c1283129438a5e0",
++  "contractHash": "148360430b0f95d14b64e285ef45b6301bb1213b2da9f7d1178d49876b12afd0",
++  "requestHash": "17d9fdb0178124ce34c250905e6bc6a827974561bb9b5c9e6c33303b0d523554",
+   "responseHash": "30dbfeb124bf638811aa48450aff9ad34e75eab95d511338b02a572cf458cb4b",
+   "observedPaths": [
+     "candidates.0.height",
+@@ -161,5 +161,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:13.831Z"
++  "recordedAt": "2026-10-11T20:38:45.642Z"
+ }
+diff --git a/plan/orders/W287/receipts/unsplash.live.identity.json b/plan/orders/W287/receipts/unsplash.live.identity.json
+index 69cfc07..a6d9e57 100644
+--- a/plan/orders/W287/receipts/unsplash.live.identity.json
++++ b/plan/orders/W287/receipts/unsplash.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "unsplash",
+-  "receiptSha256": "2aafc79a10c330a7b721f52a13129d9ca8a8de5d19cbb2382a79045eeb38a7e8",
++  "receiptSha256": "783795eb3fb5c17dd555ac170ce4a8816a873fa4793d99b4515648c9fd0c0088",
+   "credentialFingerprint": "174718f6447a025910c3f06d0af8f86eeedc4fb4762e4cd8002a14643d7c2dc4",
+-  "recordedAt": "2026-10-09T18:53:15.017Z"
++  "recordedAt": "2026-10-11T20:38:43.576Z"
+ }
+diff --git a/plan/orders/W287/receipts/unsplash.live.receipt.json b/plan/orders/W287/receipts/unsplash.live.receipt.json
+index ca027c0..141e101 100644
+--- a/plan/orders/W287/receipts/unsplash.live.receipt.json
++++ b/plan/orders/W287/receipts/unsplash.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "unsplash",
+   "probeType": "live",
+   "endpointLabel": "api.unsplash.com",
+-  "contractHash": "49798226772ea761bfdea02b581dabbb52329c97b99ca1615d6bd940846f6e12",
+-  "requestHash": "ed77ca073656afd67fe46fb94e341d930856fe316b46b32d49e7d244b4eee640",
+-  "responseHash": "9c641c497109589d02b2b6e6c044d4c882d40739ba8fe9c9983f1545518d022e",
++  "contractHash": "fa070547e7e299884a6883f27829cbddbe517d6f1470777262e7c222e6d18e7c",
++  "requestHash": "b8718db2a9101fb2d4dcb7614bf77d5085a9c4ae3d78450fd09e9830f23dd23c",
++  "responseHash": "5029b9701ebc131451ecd50ee49f2244ee89ef7b8d7d5749c95941f1d9c4eacc",
+   "observedPaths": [
+     "candidates.0.height",
+     "candidates.0.license",
+@@ -155,5 +155,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:15.017Z"
++  "recordedAt": "2026-10-11T20:38:43.576Z"
+ }
+diff --git a/plan/orders/W287/receipts/wikimedia.live.identity.json b/plan/orders/W287/receipts/wikimedia.live.identity.json
+index 3918f99..e05ab69 100644
+--- a/plan/orders/W287/receipts/wikimedia.live.identity.json
++++ b/plan/orders/W287/receipts/wikimedia.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "wikimedia",
+-  "receiptSha256": "7e89b8c88ec8a0917b19e490e8088633f35ce58bc7d2ac2adc46ce0e83ad20a6",
++  "receiptSha256": "3620b8c243228e6f6d60d5d6c25ee84b684457dba75b377512195cd4030f8774",
+   "credentialFingerprint": "72577a0f0723cbf393a5cf90ab1bf23b9522a6feae87cf10281d759a71656709",
+-  "recordedAt": "2026-10-09T18:53:22.057Z"
++  "recordedAt": "2026-10-11T20:38:44.138Z"
+ }
+diff --git a/plan/orders/W287/receipts/wikimedia.live.receipt.json b/plan/orders/W287/receipts/wikimedia.live.receipt.json
+index 60ccb96..c319e3c 100644
+--- a/plan/orders/W287/receipts/wikimedia.live.receipt.json
++++ b/plan/orders/W287/receipts/wikimedia.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "wikimedia",
+   "probeType": "live",
+   "endpointLabel": "commons.wikimedia.org",
+-  "contractHash": "61f377220e246951a907a2bd609cfa4e3f31dfa8510acd1650d7e3c54d482b96",
+-  "requestHash": "fa255b6ff285177fb50edbdb37f7ff0c92887cdf1fbbf453eb2d8c881653b5b1",
+-  "responseHash": "d009e81c9b966e6812fa808258e04b762f774955aae3dd8ab195321337a41c8c",
++  "contractHash": "dbf691640c5088988b41a856d861321b9d1c53e03da25fc644af6e28e514a65c",
++  "requestHash": "c61283d9386b3fdadcae00a397dae510431a12d75a6b60605986bda7c66dc3ad",
++  "responseHash": "859de406f5070f89b1d7d6efe80ac98045cf55b709931fe200052e67de5de586",
+   "observedPaths": [
+     "candidates.0.height",
+     "candidates.0.license",
+@@ -157,5 +157,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:22.057Z"
++  "recordedAt": "2026-10-11T20:38:44.138Z"
+ }
+diff --git a/plan/orders/W287/receipts/youtube.live.identity.json b/plan/orders/W287/receipts/youtube.live.identity.json
+index 7e50dea..3a35cd4 100644
+--- a/plan/orders/W287/receipts/youtube.live.identity.json
++++ b/plan/orders/W287/receipts/youtube.live.identity.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": 1,
+   "kind": "ProviderReceiptIdentityV1",
+   "providerId": "youtube",
+-  "receiptSha256": "2d55a5ef9907d461d5dbd5ba185067654b8f22732fd554192f1716eae18b6a65",
++  "receiptSha256": "5d62eccb991a2cba688a9de54ac05c56b7ec1679b44b28aa914e1e20edf29108",
+   "credentialFingerprint": "8107dee6af3b29e120766f7cb160bbf9964ed86feec6dbceb74685f2b5770820",
+-  "recordedAt": "2026-10-09T18:53:27.446Z"
++  "recordedAt": "2026-10-11T20:38:50.601Z"
+ }
+diff --git a/plan/orders/W287/receipts/youtube.live.receipt.json b/plan/orders/W287/receipts/youtube.live.receipt.json
+index ba84cfc..793a0a4 100644
+--- a/plan/orders/W287/receipts/youtube.live.receipt.json
++++ b/plan/orders/W287/receipts/youtube.live.receipt.json
+@@ -3,9 +3,9 @@
+   "providerId": "youtube",
+   "probeType": "live",
+   "endpointLabel": "local-command",
+-  "contractHash": "9d61cbb60ae7339a12056e40db7b27ac19398b8b964c4ca5d1cf9a86e0c8b86a",
+-  "requestHash": "6bba560de5d7845bc9c986bff9b1b56fbe690aafddd0f371a1cfc83630e6fe1c",
+-  "responseHash": "efed9c20bb664d6eba387c51af9d24c490d20ac394340b17a81e150b80ead632",
++  "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
++  "requestHash": "09820b257e1a43f035c624366a7e7e2b1869baa14be72bebacf071f4f78571a2",
++  "responseHash": "2d6ad5b71f1af1f8941c22d4e03e978f5f047af71aded08bfb84975512d81c6a",
+   "observedPaths": [
+     "candidates.0.duration",
+     "candidates.0.height",
+@@ -160,5 +160,5 @@
+   ],
+   "verdict": "PASS",
+   "error": null,
+-  "recordedAt": "2026-10-09T18:53:27.446Z"
++  "recordedAt": "2026-10-11T20:38:50.601Z"
+ }

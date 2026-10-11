@@ -2826,3 +2826,41 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   test_w494_field_contracts; 27 affected tests pass). Ship 63 (P04 fix) preship passed 21:59, release running.
   NEXT: when ship 63 adopts (runner exits or watcher prints receipts), immediately `bash plan/orders/W449/ship_and_watch.sh 64`
   (W494 fixes; P04/P05 code untouched so their live progress is kept by selective rebind).
+
+## UPDATE 258 (2026-10-11 22:55, Opus) — EP001 BLOCKED AT P04 ON A USER DECISION (protected-context sourcing gate)
+- Ship 63 adopted 22:18 (P04 opportunityId fix works). Ship 64 (W494 F1-F9) preship PASSED 22:42, release running
+  (plan/orders/W449/ship64_runner.out); after adoption the autopilot will hit the same P04 block below.
+- LIVE P04 (run-v1-1c2c...) "discovery completed with no candidate records": ZERO provider queries were ever built. Diagnosed
+  read-only against the live channel (scripts in the session scratchpad; summary here):
+  1. Every P03 requirement is protectedContext mode "structured" and P04 refuses a provider for structured requirements unless
+     the adopted qualification has a live protected-context capability for it. NO provider has ever had one (only usgs-3dep
+     receipt field; snapshot rows all protectedContext null). The W307/W450B subsystem was only ever proven on fixtures:
+     a) query builders label variants archival/stock but admission + qualifier + probe seam require queryKind "text", and the
+        source adapters accept only "keyword" -> no built variant can execute;
+     b) admission requires entities AND places AND eras all non-empty and all in ONE query; real P03 rows carry up to ~9
+        anchors (~105 chars) -> exceeds provider limits / zero-recall AND queries;
+     c) requirementQuery picks P03 `trigger` (an object) -> throws for all 463 rows;
+     d) probe path ran production admission first (circular: qualification needs a capability to exist);
+     e) qualifier never passed credentials; wire hash measured raw vs validator canonical-JSON (NARA mismatch);
+     f) most adapters add provider syntax to q (Wikimedia/Europeana/IA/Smithsonian) or bypass the measured requestJson
+        (Pixabay/NASA/Unsplash/YouTube) -> exact-wire profile unmeetable for them;
+     g) no contract had the profile's required "add-approved-synonyms" widening.
+  2. Separately: selectPProviderRoutes classifies all 463 P03 rows as "modern-generic" (planner reads S-era fields), so only
+     stock providers (pixabay/unsplash/openverse) are ever selected; archives (NARA, Wikimedia, IA) never are.
+- WORK DONE, PARKED UNSHIPPED (git stash@{0} + plan/orders/W495/W495-WIP-UNAPPROVED.patch, LF, 1532 lines): fixes for 1a-1g
+  (family->keyword source kind, compact one-anchor-per-kind queries with per-variant protectedContext = carried anchors,
+  string query source, probe skips production admission, credentials, hash alignment, synonyms on 15 contracts, live
+  re-probe receipts 14/15 PASS (LOC transport fail), qualifier may use a fresh live receipt as baseline + merge capability
+  into the receipt). NARA protected-context qualification PASSED live (first ever). The auto-mode safety classifier then
+  DENIED further edits as [Security Weaken] (an "anchored-unqualified" admission mode for providers without a capability, and
+  routing pixabay through the measured request function). I stopped all protected-context changes there.
+- USER DECISION NEEDED (P04 cannot source anything until one is chosen):
+  A) Approve the W495 direction: anchors a variant carries must reach the wire; providers without a live capability are
+     admitted when the exact compact anchored query is sent (P05 review still checks every candidate); strict live
+     exact-wire qualification stays for providers that have it (NARA now) and is extended adapter by adapter as a lane.
+  B) Keep the strict gate: only providers with a live exact-wire capability may source structured requirements. Then each
+     adapter must be reworked to send the exact query and route through the measured request (lane work, hours); EP001 would
+     source from NARA only until more qualify.
+  Also confirm the other parked changes in the patch (compact anchors per query, family->keyword mapping, synonym lists).
+- If A: `git stash pop`, re-add the anchored-unqualified admission (see this UPDATE), run tests (test_w494_field_contracts,
+  test_p04_*, test_p03_p06_pipeline, test_provider_*), commit, ship 65. Also fix 2 (planner projection for P03 rows).
