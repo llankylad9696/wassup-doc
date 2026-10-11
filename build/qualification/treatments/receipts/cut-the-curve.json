@@ -1,52 +1,20 @@
 {
+  "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "cut-the-curve",
-  "registryHash": "c7fd09974fd77e77f4173c0ae495f69d5039ef0d59c47d55c1e806fc2b62ec11",
-  "engineCommit": "aae96a10a2172a4f2f9215dd2b4b7320684647f3",
-  "qualificationInputsHash": "162ebec4fc3ae036a1e1d363a0e958a7d56dec0a904bff59e2b66695362076ab",
+  "family": "seam-transition",
+  "registryHash": "0b121f4d1ace8a1c35b9d790337392400d38acf1cda3eaa452a4e4ea14c1a8a1",
+  "engineCommit": "66e59f44daeccc9368fd2449f19c6acb9a1b5546",
+  "rendererPath": "build/treatments/catalog_adopted.mjs",
+  "rendererHash": "850ed9c0360024fa9be8c5fc6106bd11337e308d22e1e4cb192dcebf0f9e83d9",
   "fixtureId": "treatment-fixture-v5",
-  "inputManifestHash": "6f15f52f81a58672eacd5f38b047f58ce8c6fce39c936a4fffabaac6cce3e237",
-  "renderHash": "d3095a17e37286db617b0bbdc8a926cad4625edc84876705ab99f73a14856085",
-  "outputProbe": {
-    "passed": true,
-    "evidenceRefs": [
-      "7789aeac39d95e0b809a2f3026878aefa09092f5f33a934f21b3eb7d0b54891d"
-    ],
-    "deliveryProfileHash": "6387090d308b51d205d7525c05047a0b947c12bfcc58a82c84ed724168deb282",
-    "width": 1920,
-    "height": 1080,
-    "durationMs": 276000,
-    "frameRate": 2,
-    "videoCodec": "h264",
-    "pixelFormat": "yuv420p"
-  },
-  "timingChecks": {
-    "passed": true,
-    "evidenceRefs": [
-      "78efd8fe18ea1d1fcbf6eabf7accd5448616affd0d1edabf5b5b0e1ad0e4b17f"
-    ]
-  },
-  "dataFidelityChecks": {
-    "passed": true,
-    "evidenceRefs": [
-      "78efd8fe18ea1d1fcbf6eabf7accd5448616affd0d1edabf5b5b0e1ad0e4b17f"
-    ]
-  },
-  "visualReview": {
-    "passed": true,
-    "evidenceRefs": [
-      "40a2cd12909450458e6797a7618f749e96d53283d7586dc17ecfaaa00d8f8873"
-    ]
-  },
-  "performanceMetrics": {
-    "renderWallTimeMs": 54143.062,
-    "peakMemoryBytes": 0,
-    "evidenceRefs": [
-      "d83be4ca4e11fd9ab56b22661d4c3f8ab320f77ed97a9dfa3adc1d837b4a7b9e"
-    ]
+  "fixtureHash": "d4d7ed5b1ade0c4757bb43bb06a2c5181380be31b48590b91d44765586b77dc5",
+  "toolHashes": {
+    "renderFixture": "46ccf1473ad57cdf89211a8758a2f4661d53912a245efc26e79d9b0bf693f94b",
+    "capabilityRegistry": "99c092fe699a5a225b8bf049ce05e4c37f2cf8ad77ee7a5bd69d5d776f3728b6"
   },
   "knownLimitations": [
-    "Peak-memory telemetry was unavailable in the renderer summary."
+    "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
   ],
-  "verdict": "PASS",
-  "qualifiedAt": "2026-10-04T19:41:33.055Z"
+  "verdict": "BLOCKED",
+  "reason": "BLOCKED:S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
 }

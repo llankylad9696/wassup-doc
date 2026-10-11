@@ -2,15 +2,15 @@
   "schemaVersion": "TreatmentQualificationDispositionV1",
   "treatmentId": "callout",
   "family": "annotation-v1",
-  "registryHash": "c7fd09974fd77e77f4173c0ae495f69d5039ef0d59c47d55c1e806fc2b62ec11",
-  "engineCommit": "aae96a10a2172a4f2f9215dd2b4b7320684647f3",
+  "registryHash": "0b121f4d1ace8a1c35b9d790337392400d38acf1cda3eaa452a4e4ea14c1a8a1",
+  "engineCommit": "66e59f44daeccc9368fd2449f19c6acb9a1b5546",
   "rendererPath": "build/treatments/callout.mjs",
-  "rendererHash": "ccb4bb11d50cd6278b5a2f12dcd653cc15ae5c2b1cdc6f62f9e8cfe88f8120b0",
+  "rendererHash": "8043a3ca3a0b4f42391b03bd30686da4989977d371d5733526689204211ee9f6",
   "fixtureId": "treatment-fixture-v5",
-  "fixtureHash": "c870b9cad5979203b1071ce90c662b8cdee8fb66855e738f9a1044bd4a0d2dae",
+  "fixtureHash": "ba0d79d40c21bd38fb0d1ce0b2b66b6033f059a9c3dd065effe58710236ef471",
   "toolHashes": {
-    "renderFixture": "634bc71b18dd0fcbc8df327742e3b66db8e59d855d1200cf4682fcb952aeedd5",
-    "capabilityRegistry": "4588ea1e567c18304df6ecc07a9ef0e128744ea3b6e7e69ef9e25aea9aebfd02"
+    "renderFixture": "46ccf1473ad57cdf89211a8758a2f4661d53912a245efc26e79d9b0bf693f94b",
+    "capabilityRegistry": "99c092fe699a5a225b8bf049ce05e4c37f2cf8ad77ee7a5bd69d5d776f3728b6"
   },
   "knownLimitations": [
     "BLOCKED:PIXEL_CHECKS_FAILED_OR_MISSING+S27_SEMANTIC_REVIEW_FAILED_OR_MISSING"
