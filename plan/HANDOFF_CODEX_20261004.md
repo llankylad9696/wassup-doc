@@ -2864,3 +2864,5 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Also confirm the other parked changes in the patch (compact anchors per query, family->keyword mapping, synonym lists).
 - If A: `git stash pop`, re-add the anchored-unqualified admission (see this UPDATE), run tests (test_w494_field_contracts,
   test_p04_*, test_p03_p06_pipeline, test_provider_*), commit, ship 65. Also fix 2 (planner projection for P03 rows).
+- 23:08 Ship 64 ADOPTED (W494 F1-F9 live). P00-P03 re-ran OK; P04 failed exactly as predicted ("no candidate records",
+  run-v1-4b792de2...). Job parked repair-required. Nothing running. Waiting on the UPDATE 258 decision (A or B).
