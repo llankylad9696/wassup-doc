@@ -58,6 +58,7 @@ const firstText = (...values) => values.flatMap(value => asArray(value)).map(tex
 const absoluteUrl = value => {
   try { return /^https?:\/\//i.test(String(value)) ? String(value) : ""; } catch { return ""; }
 };
+const httpsUrl = value => typeof value === "string" ? value.replace(/^http:\/\//i, "https://") : value;
 
 export function collectUrls(value, output = []) {
   if (typeof value === "string") {
@@ -1024,7 +1025,9 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     diagnostics.resolutionByPartner[partnerName] = partnerStats;
     addCandidate(output, "dpla", query, {
       providerId: id, title: firstText(source.title, item.title), description: firstText(source.description, item.description), mediaType,
-      previewUrl: absoluteUrl(item.object) || directFromView || preview, downloadUrl: resolved.url || preview, recordUrl: absoluteUrl(item.isShownAt) || `https://dp.la/item/${encodeURIComponent(id)}`,
+      // DPLA partners (e.g. NARA catalog.archives.gov) publish http:// record links; CandidateV2 accepts https only and
+      // every DPLA candidate was quarantined (live probe PROVIDER_SHAPE_ERROR, 2026-10-11). Those hosts serve HTTPS.
+      previewUrl: httpsUrl(absoluteUrl(item.object) || directFromView || preview), downloadUrl: httpsUrl(resolved.url || preview), recordUrl: httpsUrl(absoluteUrl(item.isShownAt)) || `https://dp.la/item/${encodeURIComponent(id)}`,
       thumbnailUrl: absoluteUrl(item.object), fullResolutionUrl: resolved.url || null, fullResolutionRequired: true,
       fullResolutionResolved: resolved.status === "resolved", resolutionWidth: resolved.width, resolutionHeight: resolved.height,
       resolutionPartner: partnerName, resolutionPath: resolved.source || "pending",

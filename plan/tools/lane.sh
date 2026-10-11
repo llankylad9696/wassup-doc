@@ -93,6 +93,10 @@ else
   extra=(-c sandbox_workspace_write.network_access=false)
   [ "$net" = "1" ] && extra=(-c sandbox_workspace_write.network_access=true)
 fi
+# Lane worktrees have no .env (gitignored): W488's live probes reported PEXELS/DPLA keys "absent" though the main
+# checkout had them (2026-10-11). Network lanes get the main .env PATH through the engine's ENGINE_ENV_FILE fallback
+# (build/tools/lib/env.mjs resolveEnvFile); no value is copied or printed.
+[ "$net" = "1" ] && [ -f "$root/.env" ] && export ENGINE_ENV_FILE="$root/.env"
 # Codex CLI: the repo-pinned install (build/runtime/tools/codex-cli, gitignored; set up by
 # plan/tools/setup_codex_cli.sh) — 0.156+ is required for gpt-6-* models on the ChatGPT login;
 # the global npm codex (0.147) is only a fallback. Override with LANE_CODEX_BIN.
