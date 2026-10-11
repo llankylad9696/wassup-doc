@@ -1185,7 +1185,11 @@ function gitOutput(args){
 function assertCommittedFiles(files,label){
   const status=gitOutput(["status","--porcelain=v1","--untracked-files=all","--",...files]);
   if(status)throw new Error(`${label} requires committed, clean files; commit and review these changes first:\n${status}`);
-  for(const relative of files)gitOutput(["ls-files","--error-unmatch","--",relative]);
+  // One ls-files for the whole set: a git process per file cost ~456 spawns / 56 s per adoption (2026-10-11 profile).
+  const tracked=new Set(gitOutput(["ls-files","-z","--full-name","--",...files]).split("\0").filter(Boolean));
+  const prefix=gitOutput(["rev-parse","--show-prefix"]);
+  const untracked=files.filter(relative=>!tracked.has(path.posix.normalize(`${prefix}${String(relative).replaceAll("\\","/")}`)));
+  if(untracked.length)throw new Error(`git ls-files --error-unmatch failed: ${untracked.join(", ")} not tracked`);
   return gitOutput(["rev-parse","HEAD"]);
 }
 function requireInteractiveUser(action){
