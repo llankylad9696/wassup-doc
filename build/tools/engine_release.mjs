@@ -159,7 +159,8 @@ function normalizeSuiteTest(root, value) {
 
 const COMPARISON_CACHE_SCOPES = new Set(["candidate", "input-closure", "traced"]);
 const COMPARISON_LIVE_TEST = /^(?:test_live_.*\.mjs|test_.*integration_live.*\.mjs)$/i;
-const COMPARISON_TRACE_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/test_input_trace.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json"];
+// Must match TRACE_HARNESS_INPUTS in affected_tests.mjs (W477); the rest of the harness binds via harnessContractSha256.
+const COMPARISON_TRACE_HARNESS_INPUTS = ["build/tools/lib/test_input_trace.mjs", "build/tools/lib/contained_temp.mjs", "package-lock.json", "node_modules/.package-lock.json"];
 const COMPARISON_DIGEST = /^[a-f0-9]{64}$/i;
 const COMPARISON_MAX_TREE_BYTES = 64 * 1024 * 1024;
 const COMPARISON_MAX_BLOB_BYTES = 32 * 1024 * 1024;

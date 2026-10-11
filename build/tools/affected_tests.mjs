@@ -249,7 +249,16 @@ export function mappedInputPaths(root, test) {
 }
 const isLiveTestName = test => { const base = path.posix.basename(normalize(test)); return /^test_live_.*\.mjs$/i.test(base) || /^test_.*integration_live.*\.mjs$/i.test(base); };
 
-const TRACE_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/contained_temp.mjs", "build/tools/lib/test_timeouts.mjs", TRACE_PRELOAD_RELATIVE, "build/config/affected_tests.json", "build/tools/lib/canonical_test_cache_inputs.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json"];
+// W477: harness source files used to be inputs of every traced test, so any edit to the runner, catalog, ledger or
+// affected-test map reran all ~600 tests (preship 50: 0 reused, 29 min). Only what reaches the child binds identity:
+// the trace preload, the temp layout and installed dependencies as files, plus harnessContractSha256 below.
+const TRACE_HARNESS_INPUTS = [TRACE_PRELOAD_RELATIVE, "build/tools/lib/contained_temp.mjs", "package-lock.json", "node_modules/.package-lock.json"];
+// The child's execution contract: its timeout and the source of every function that builds its argv or environment.
+// Editing one of these builders invalidates every test; editing anything else in the harness does not.
+function harnessContractSha256(test) {
+  let timeoutMs = null; try { timeoutMs = testTimeoutMs(test); } catch {}
+  return sha256(stable({timeoutMs, builders: [hardeningTestCommand, hardeningTestArguments, quietTestEnvironment, testChildEnvironment, canonicalTestEnvironment, tracedTestEnvironment].map(fn => String(fn))}));
+}
 function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
 export function tracedTestIdentity(root, test, inputPaths) {
   const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
@@ -257,8 +266,9 @@ export function tracedTestIdentity(root, test, inputPaths) {
   const environmentSha256 = sha256(stable(tracedTestEnvironment()));
   const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
   const inputClosureSha256 = sha256(stable(fileHashes));
-  const identitySha256 = sha256(stable({test: relativeTest, command, inputClosureSha256, environmentSha256, runtime, cacheScope: "traced"}));
-  return {test: relativeTest, command, fileHashes, inputClosureSha256, environmentSha256, runtime, cacheScope: "traced", identitySha256};
+  const harnessContract = harnessContractSha256(relativeTest);
+  const identitySha256 = sha256(stable({test: relativeTest, command, inputClosureSha256, environmentSha256, runtime, harnessContract, cacheScope: "traced"}));
+  return {test: relativeTest, command, fileHashes, inputClosureSha256, environmentSha256, runtime, harnessContract, cacheScope: "traced", identitySha256};
 }
 function traceSetDirectory(root) { return path.join(path.dirname(canonicalTestCachePath(root)), "canonical_test_traces"); }
 export function writeTraceSet(root, inputPaths) {
