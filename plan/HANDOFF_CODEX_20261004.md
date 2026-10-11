@@ -2820,3 +2820,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   0f16811 + regression test (fails on old code). Scan: no other stage has the mismatch (P08/P09 accept opportunityId).
 - RUNNING: ship 63 (plan/orders/W449/ship63_runner.out, ship_run63.out) -> autopilot P00->P13.
 - BACKLOG: fixture/production shape drift class — P04+ stage tests should consume real P03 artifacts (W358 covers P00-P03 only).
+- 22:15 W494 read-only audit (Luna facts on Codex B; account A Codex quota exhausted until 23:17; B lacks Sol -> lane.sh now
+  falls through on "model is not supported", bb3ad79) found 9 more production-shape mismatches P06-P12 (report:
+  .worktrees/W494/plan/orders/W494/REPORT.md). All verified + fixed 9b61377 (fixtures moved to production shapes;
+  test_w494_field_contracts; 27 affected tests pass). Ship 63 (P04 fix) preship passed 21:59, release running.
+  NEXT: when ship 63 adopts (runner exits or watcher prints receipts), immediately `bash plan/orders/W449/ship_and_watch.sh 64`
+  (W494 fixes; P04/P05 code untouched so their live progress is kept by selective rebind).
