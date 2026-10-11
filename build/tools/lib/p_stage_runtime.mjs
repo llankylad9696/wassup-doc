@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import {resolveChannelStandardsPath} from "./channel_standards.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {createRunConfig, sha256Hex, canonicalizeForHash} from "./stage_input_fingerprint.mjs";
+import {createRunConfig, sha256Hex, canonicalizeForHash, pStageReceiptContentIdentity} from "./stage_input_fingerprint.mjs";
 import {createArtifactManifest, validateArtifactManifest} from "./artifact_manifest.mjs";
 import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journal.mjs";
@@ -223,20 +223,7 @@ function deriveModelCalls(payloads,root){const found=new Map(),seenReviews=new S
 // Work-unit dependency identity is the previous stage's output content, not its receipt bytes: a re-run that
 // reproduces identical outputs (new timestamps) keeps completed downstream units reusable; changed outputs still go stale.
 function previousReceiptIdentity(file) {const receipt=json(file); return sha256Hex(JSON.stringify({stageId:receipt.stageId,runId:receipt.runId,outputs:(receipt.outputs||[]).map(o=>({role:o.role,sha256:o.sha256})).sort((a,b)=>a.role.localeCompare(b.role))}));}
-export function pStageReceiptContentIdentity(receipt) {
-  if (!receipt || !/^P(?:0[0-9]|1[0-3])$/.test(receipt.stageId) ||
-      !Array.isArray(receipt.outputs) || !receipt.outputs.length)
-    throw new TypeError("stage content identity requires a stage and nonempty outputs");
-  const roles = new Set();
-  const outputs = receipt.outputs.map(row => {
-    if (!row || typeof row.role !== "string" || !row.role.trim() || roles.has(row.role) ||
-        typeof row.sha256 !== "string" || !/^sha256:[0-9a-f]{64}$/.test(row.sha256))
-      throw new TypeError("stage content identity has invalid or duplicate output roles/hashes");
-    roles.add(row.role);
-    return {role: row.role, sha256: row.sha256};
-  }).sort((a, b) => a.role < b.role ? -1 : a.role > b.role ? 1 : 0);
-  return sha256Hex(canonicalizeForHash({stageId: receipt.stageId, outputs}));
-}
+export {pStageReceiptContentIdentity};
 
 const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/tools/p01_script_evidence.mjs"],P02:["build/tools/p02_narration_alignment.mjs"],P03:["build/tools/p03_requirements.mjs"],P04:["build/tools/p04_discovery.mjs"],P05:["build/tools/p05_checks.mjs"],P06:["build/tools/p06_inventory_gate.mjs"],P07:["build/tools/p07_allocate.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_overlay_resolution.mjs"],P08:["build/tools/p08_gap_resolution.mjs"],P09:["build/tools/p09_audio_plan.mjs"],P10:["build/tools/p10_lock_compile.mjs"],P11:["build/tools/p11_render_chapters.mjs"],P12:["build/tools/p12_delivery.mjs"],P13:["build/tools/p13_finalize.mjs"]};
 const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");

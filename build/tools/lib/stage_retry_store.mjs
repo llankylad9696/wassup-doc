@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
-import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
+import {canonicalizeForHash, pStageReceiptContentIdentity} from "./stage_input_fingerprint.mjs";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
 
 const digest=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"||value instanceof Uint8Array?value:canonicalizeForHash(value)).digest("hex")}`;
@@ -53,7 +53,11 @@ export function computePStageInputIdentity({root=process.cwd(),episodeId,stageId
   const base=path.resolve(root),hashes={};const add=rel=>{const file=path.resolve(base,rel);if(file.startsWith(`${base}${path.sep}`)){try{const stat=fs.statSync(file);if(stat.isFile())hashes[rel.replaceAll("\\","/")]=digest(fs.readFileSync(file));}catch{hashes[rel.replaceAll("\\","/")]=null;}}};
   for(const rel of ["production/EXECUTION_MAP.json","build/channel_project.json","build/config/channel_profiles.json","build/config/treatment_registry.json","build/config/delivery_profiles.json","build/config/provider_contracts.json","build/config/provider_registry.json","build/config/provider_rate_limits.json","build/config/llm_routing.json","build/config/worker_orchestration.json","production/SUPERVISOR_POLICY.json","build/gate_manifest.json","assets/TH_Converted.mp3",`production/reservations/${episodeId}/reservation.json`,`build/intake/${episodeId}.json`,`build/intake/current_input_binding.json`,`videos/${episodeId}/build/transcript/audio.json`,"build/config/narration_profile.json"])add(rel);
   for(const name of ["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"])add(`scripts/${episodeId}/${name}`);
-  let previousReceiptHash=null;if(stageId!=="P00"){const previous=`P${String(Number(stageId.slice(1))-1).padStart(2,"0")}`;add(`build/runtime/pipeline/${episodeId}/receipts/${previous}.json`);previousReceiptHash=hashes[`build/runtime/pipeline/${episodeId}/receipts/${previous}.json`]||null;}
+  // Bind the previous stage by output content, not receipt bytes: a P00 rerun with identical outputs wrote a new receipt
+  // (attempt ids, timestamps), changed P01's identity inside run d33b7287 and left P01/P02 blocked on STALE_CHECKPOINT
+  // (2026-10-11). An unreadable/output-less receipt falls back to its raw bytes (fail closed).
+  let previousReceiptHash=null;if(stageId!=="P00"){const previous=`P${String(Number(stageId.slice(1))-1).padStart(2,"0")}`,rel=`build/runtime/pipeline/${episodeId}/receipts/${previous}.json`;
+    try{previousReceiptHash=`content:${pStageReceiptContentIdentity(JSON.parse(fs.readFileSync(path.resolve(base,rel),"utf8")))}`;}catch{add(rel);previousReceiptHash=hashes[rel]||null;}}
   const jobIdentity=job?{jobId:job.jobId,episode:job.episode,revision:job.revision??0,pipelineId:job.pipelineId||null,inputs:job.inputs||{},jobDir:jobDir?path.relative(base,path.resolve(base,jobDir)).replaceAll("\\","/"):null}:null;
   return digest({episodeId,stageId,jobIdentity,hashes,previousReceiptHash});
 }

@@ -417,7 +417,11 @@ function runMemoizedBody(args, prefixErrors, memo) {
   }catch{postCommon=null;postIdentity=null;}
   if(!sameCommonGuard(common,postCommon)||!postIdentity||postIdentity.identity!==identity.identity){
     if(!sameCommonGuard(common,postCommon)){common.eligible=false;common.identity=null;}
-    recoveryMemo.delete(key);return ["stale validation: receipt or gate footprint changed during validation"];
+    // A guard change during validation only means this result must not be memoized; it is not evidence that the stage
+    // is stale. Returning a stale error made the frontier flap (P03 -> P00/P01/P02 between 20 s probes while autopilot
+    // wrote the channel) and re-ran completed stages until P01/P02 hit STALE_CHECKPOINT (2026-10-11). Re-validate the
+    // current bytes without the memo, exactly as when no memo identity is available.
+    recoveryMemo.delete(key);return validatePStageReceiptBody(args);
   }
   if(clockRollback)return errors;
   recoveryMemo.set(key,{identity:identity.identity,footprint:identity.footprint,validatedAt:now,success:true});

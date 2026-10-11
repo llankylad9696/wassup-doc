@@ -418,3 +418,20 @@ export function createRunConfig(input) {
   if (errors.length) throw new TypeError(`RunConfigV1 failed schema validation: ${errors.join("; ")}`);
   return value;
 }
+
+// Content identity of a P-stage receipt: stage id + output role/sha256 pairs only. Shared by p_stage_runtime and the
+// retry store so a rerun with identical outputs (new attempt ids/timestamps) never changes downstream identity.
+export function pStageReceiptContentIdentity(receipt) {
+  if (!receipt || !/^P(?:0[0-9]|1[0-3])$/.test(receipt.stageId) ||
+      !Array.isArray(receipt.outputs) || !receipt.outputs.length)
+    throw new TypeError("stage content identity requires a stage and nonempty outputs");
+  const roles = new Set();
+  const outputs = receipt.outputs.map(row => {
+    if (!row || typeof row.role !== "string" || !row.role.trim() || roles.has(row.role) ||
+        typeof row.sha256 !== "string" || !/^sha256:[0-9a-f]{64}$/.test(row.sha256))
+      throw new TypeError("stage content identity has invalid or duplicate output roles/hashes");
+    roles.add(row.role);
+    return {role: row.role, sha256: row.sha256};
+  }).sort((a, b) => a.role < b.role ? -1 : a.role > b.role ? 1 : 0);
+  return sha256Hex(canonicalizeForHash({stageId: receipt.stageId, outputs}));
+}

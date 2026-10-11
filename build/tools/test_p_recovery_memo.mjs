@@ -292,7 +292,16 @@ if(!process.execArgv.includes(mockFlag)){
     });
     resolve(root,{at:44000});unknownInode.mock.restore();assert.equal(count("P04"),3,"unsupported inode metadata cannot create a hit");
     gateControl.hook=input=>{if(input.stageId==="P04")fs.writeFileSync(target,"changed during gate\n");};
-    const raced=resolve(root,{at:45000});gateControl.hook=null;assert.equal(raced.states[4].state,"COMPLETED_STALE");assert.ok(raced.states[4].errors[0].includes("stale validation"));
+    // A real output change during validation is caught by the uncached re-validation of the current bytes.
+    const raced=resolve(root,{at:45000});gateControl.hook=null;assert.equal(raced.states[4].state,"COMPLETED_STALE");assert.ok(raced.states[4].errors.length>0);
+  });
+
+  test("a guard-only change during validation is a memo miss, never a stale stage (2026-10-11 frontier flapping)",()=>{
+    resetCounters();const root=makeFixture("guard-race",{through:4});resolve(root,{at:42000});
+    const routing=path.join(root,"build/config/llm_routing.json"),bytes=fs.readFileSync(routing);
+    gateControl.hook=input=>{if(input.stageId==="P04"){fs.writeFileSync(routing,bytes);const later=new Date(Date.now()+5000);fs.utimesSync(routing,later,later);}};
+    const raced=resolve(root,{at:46000});gateControl.hook=null;
+    assert.equal(raced.states[4].state,"COMPLETED_VALID",`identical bytes rewritten mid-validation keep the stage valid: ${JSON.stringify(raced.states[4].errors)}`);
   });
 
   test("P06 and P09 remain live, and closed P13 ignores purged predecessor media but rechecks final evidence",()=>{
