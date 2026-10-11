@@ -280,7 +280,9 @@ test("the matching historical trace may be older than the newest three closures 
     trace: {complete: false, reasons: ["trace-missing-child"]}});
   assert.equal(failed.cacheScope, "candidate");
   assert.equal(failed.reuseDisabled, true, "an incomplete trace retains an execution receipt, never a reusable PASS");
-  assert.notEqual(getCanonicalTestCache(root, name, {candidateTreeHash: hash("e")})?.sourceEngineTreeHash, hash("e"));
+  // Validate once: the incomplete-trace PASS counts again only for its exact candidate tree, never for another tree.
+  assert.equal(getCanonicalTestCache(root, name, {candidateTreeHash: hash("e")})?.reused, "same-candidate-fresh");
+  assert.notEqual(getCanonicalTestCache(root, name, {candidateTreeHash: hash("g")})?.sourceEngineTreeHash, hash("e"));
 });
 
 test("a tampered trace set is never reused", () => {

@@ -509,11 +509,22 @@ function tracedCandidates(rows) {
   for (const row of [...rows].reverse()) { if (row.cacheScope !== "traced" || seen.has(row.traceSetSha256)) continue; seen.add(row.traceSetSha256); output.push(row); }
   return output;
 }
+const FRESH_ONLY_SAME_CANDIDATE_MS = 24 * 60 * 60 * 1000;
 export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false, allowCrossTree = true} = {}) {
   if (!candidateTreeHash || isLiveTestName(test)) return null;
   const name = normalize(test);
-  const rows = readTestCache(root).records.filter(row => row.test === name && row.status === "passed" && row.sourceIsolation === true && row.reuseDisabled !== true && (!row.traceFallback || row.traceFallback.every(reason => reason === "untraced")));
+  const passes = readTestCache(root).records.filter(row => row.test === name && row.status === "passed" && row.sourceIsolation === true);
+  const rows = passes.filter(row => row.reuseDisabled !== true && (!row.traceFallback || row.traceFallback.every(reason => reason === "untraced")));
   for (const row of [...rows].reverse()) if (row.sourceEngineTreeHash === candidateTreeHash && recordMatches(root, row, candidateTreeHash)) return {...row, reused: "same-candidate"};
+  // Validate once (user rule 2026-10-09): an incomplete-trace PASS cannot travel to another tree, but for the exact
+  // candidate tree and identity it ran against it is still a PASS. Re-executing it in every phase (preship affected,
+  // preship hardening, release affected, release hardening: release-train ~10 min each, serial in release) was the
+  // largest repeated cost of a ship (2026-10-11). Bounded to 24 h because some of these read state outside the tree.
+  for (const row of [...passes].reverse()) {
+    if (row.reuseDisabled !== true || row.sourceEngineTreeHash !== candidateTreeHash) continue;
+    const age = Date.now() - Date.parse(String(row.recordedAt || ""));
+    if (Number.isFinite(age) && age >= 0 && age <= FRESH_ONLY_SAME_CANDIDATE_MS && recordMatches(root, row, candidateTreeHash)) return {...row, reused: "same-candidate-fresh"};
+  }
   if (allowCrossTree) for (const row of tracedCandidates(rows)) if (recordMatches(root, row, candidateTreeHash)) return {...row, reused: "traced-inputs"};
   // The static closure below (2-3 s per test: an 11-minute plan for 277 tests, 2026-10-11) can only match an
   // input-closure or trusted-baseline row; with none recorded for this test the answer is already null.
