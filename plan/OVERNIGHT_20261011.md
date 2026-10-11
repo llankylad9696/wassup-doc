@@ -11,3 +11,11 @@ Goal: EP001 delivered (P13 receipt) on the live channel. Order of work:
    callout/cut-the-curve/choropleth, motion distill, YouTube Data API provider (fixture-first until the key exists).
 Quota: stop at 98% (5 h) / 99% (weekly) -> commit + handoff UPDATE. Every checkpoint appends to the handoff.
 Morning report: top of the latest UPDATE in plan/HANDOFF_CODEX_20261004.md.
+
+User 2026-10-11 ~21:00 verbatim: "as blockers appear where it can be helped to not rerun everything it should always be
+enforcing re-use / cache where it would heavily save wall clock time. Always ask is this the fastest approach. For tonight
+you can go beyond 98% all the way to 100% of 5 hour limit just making sure that it automatically continues on quota reset
+each time. ... Stick to the goals and get the agent working. Fast as possible. As little rework as possible. As much in
+parallel as possible as is safe to do so."
+- Quota tonight: 5-hour limit up to 100%; weekly stop stays 99%. Auto-continue: session cron fcfd809e (:13/:43 heartbeat)
+  re-invokes this session after each reset; handoff UPDATE kept current so any stop is resumable.
