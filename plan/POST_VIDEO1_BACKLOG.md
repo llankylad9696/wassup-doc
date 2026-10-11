@@ -116,3 +116,17 @@ HyperFrames 0.8.67 already ships the agent inspection tools; unused by the engin
 diagnostics), `beats` (music beat map for cuts/SFX), `normalize-audio` (LUFS matching), `compare`/`grade-compare`
 (labelled comparison sheets), `media-treatment`, `benchmark` (fps/quality/worker tuning on this machine). Wire them into
 P10-P12 QA with the W462 motion/editing/sound rubrics. Remotion: not adopted (duplicate renderer; HyperFrames covers it).
+
+## YouTube research providers (user 2026-10-11, approved, after EP001)
+User verbatim: "approve Data API and Analytics, queue after EP001". Source: user-supplied deep-research report
+(Downloads/deep-research-report.md, 2026-10-11).
+- YouTube Data API v3 provider (official, API key; Node `fetch` adapter under the provider contract/registry, no client
+  library): competitor channel snapshots (channels.list + playlistItems.list + videos.list, ~1 quota unit each; reserve
+  search.list, 100/day, for discovery only), persisted immutable daily snapshots, view-velocity + channel-baseline outlier
+  scores feeding packaging_patterns sourceVideos (metricSource = measured by the engine, replacing the one-off manual NexLev
+  pass of 2026-09-24). Quota ledger; resets midnight Pacific. User adds YOUTUBE_API_KEY to .env (never edited by agents).
+- YouTube Analytics API (OAuth, own channel only) once Titanic Works has uploads: impressions CTR, retention, traffic
+  sources -> calibrate packaging/pacing; stored separately from public competitor data; refresh token never logged.
+- Not adopted: transcript-api (yt-dlp subs exist), Ollama, Tube Archivist/TubeSync, YouTube.js, YouTube-operational-API,
+  BERTopic, SerpApi/DataForSEO. Optional later (not approved yet): OpenCLIP thumbnail similarity, KeyBERT tags, Trends alpha.
+- Change lands via ship; a packaging-evidence change needs the P12 packaging rebinding check (UPDATE 246 stale binding).

@@ -2803,7 +2803,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (W491 made it session-free; provenance rechecked on read), test_p_supervisor ETIMEDOUT under load (22 s alone). Production
   gate callers all await (p_stage_runtime, stage_runner); p_recovery_resolver uses the sync p_stage_gates_eager.mjs.
   Fixed 7ac3243. RUNNING ship 62 (plan/orders/W449/ship62_runner.out, ship_run62.out) -> autopilot P00->P13 after adoption.
-- PENDING USER DECISION: deep-research report (YouTube research OSS). Proposed after EP001: YouTube Data API v3 provider
+- DECIDED (user 20:50: "approve Data API and Analytics, queue after EP001"; plan/POST_VIDEO1_BACKLOG.md) deep-research report (YouTube research OSS). Proposed after EP001: YouTube Data API v3 provider
   (automated outlier measurement + daily competitor snapshots; user adds YOUTUBE_API_KEY), YouTube Analytics OAuth once
   uploads exist, user applies for Google Trends alpha; optional OpenCLIP thumbnail similarity, KeyBERT tags. Skip
   transcript-api (yt-dlp subs already), Ollama (2 GB GPU), Tube Archivist/TubeSync (local media + ToS), YouTube.js /
