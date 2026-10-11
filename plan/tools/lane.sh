@@ -220,6 +220,8 @@ run_codex_accounts() {
       codex_log_from=$(( $(wc -l < "$log") + 1 ))  # judge exhaustion on this account's output only
       run_codex_subscription; rc=$?
       if [ $rc -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; echo "[lane] Codex account $home exhausted until $(cat "$codex_marker")" >> "$log"; continue; fi
+      # 2026-10-11: account B rejected gpt-6-sol ("model is not supported ... ChatGPT account"); try the next account.
+      if [ $rc -ne 0 ] && tail -n +"$codex_log_from" "$log" | grep -q "model is not supported"; then echo "[lane] Codex account $home does not offer this model; trying the next account" >> "$log"; continue; fi
       break
     else
       echo "[lane] Codex account $home marked exhausted until $(cat "$codex_marker")" >> "$log"
