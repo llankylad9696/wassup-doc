@@ -5,7 +5,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {readGitObjects} from "./lib/git_batch.mjs";
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
-import {validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
+import {testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
@@ -38,12 +38,17 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence) {
   const expected = evidence?.suites?.find(row => row?.mode === "critical");
   if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return null;
   const byTest = new Map(plan.results.map(row => [row.test, row]));
-  const inputByPath = new Map((Array.isArray(plan.inputs) ? plan.inputs : []).map(row => [row.path, row.sha256]));
+  const inputByPath = new Map([...(Array.isArray(plan.inputs) ? plan.inputs : []), ...(Array.isArray(plan.externalInputs) ? plan.externalInputs : [])].map(row => [row.path, row.sha256]));
   const rows = [];
   {
   for (const test of plan.suites.critical) {
     const row = byTest.get(test);
-    if (!row || row.status !== "passed" || row.sourceEngineTreeHash !== evidence.engineTreeHash || row.sourceIsolation !== true || !row.inputIdentity) return null;
+    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return null;
+    // A result the release itself reused from an earlier tree is release evidence for this tree too: the validator binds
+    // it (reusedResult.resultSha256 === resultSha256) and its inputs are re-hashed below. Requiring every critical row to
+    // have executed on this exact tree made each adoption replay the whole critical suite (~15 min, ship 58).
+    const reusedForTree = row.execution === "reused" && row.reusedResult?.resultSha256 === row.resultSha256 && SHA256.test(String(row.resultSha256 || ""));
+    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return null;
     // The release evidence already binds the exact candidate tree and every input
     // closure. Adoption may run under a different launcher environment, so do not
     // turn harmless process identity noise into a second protected execution. Verify
@@ -53,8 +58,9 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence) {
     if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return null;
     try {
       for (const input of inputPaths) {
-        const bytes = fs.readFileSync(path.join(root, input));
-        if (exactDigest(bytes) !== inputByPath.get(input)) return null;
+        // Trace keys (@probe/@list/@tool/@external/@git) carry their own digest kind; repository paths are file bytes.
+        const digest = input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input)));
+        if (digest !== inputByPath.get(input)) return null;
       }
     } catch { return null; }
     rows.push({status: "PASS", test: path.posix.basename(test)});
@@ -133,14 +139,18 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   }
   // Reuse first (W477): every critical test's recorded input bytes are re-read from this checkout and must equal the
   // release record, so a replay could only reproduce the same result. Replay (~15 min) runs only when reuse is unprovable.
+  // The inputs are re-read inside the isolated release checkout, not the channel: channel-owned files (channel_project,
+  // profiles) and retained-media absence legitimately differ from the engine tree, so a channel-root comparison could
+  // never prove reuse and every adoption replayed (~15 min, ship 58). The same checkout serves the replay on a miss.
+  const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
   let reused = null;
-  try { reused = reuse ? reuse(root, evidence) : null; } catch { reused = null; }
+  try { reused = reuse ? reuse(checkout.dir, evidence) : null; } catch { reused = null; }
   if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
-    console.error("adopt: protected critical suite reused from the release record (input bytes verified)");
+    console.error("adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)");
+    checkout.cleanup();
     return reused;
   }
   console.error("adopt: protected critical suite replay (release record reuse not provable)");
-  const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
   let result;
   try {
   result = run(process.execPath, [path.join(checkout.dir, "build/tools/verify_project_hardening.mjs"), ...args], {
