@@ -2652,3 +2652,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   plan/orders/W449/ship_run55.out, ship55_runner.out. Ship 54 was stopped during qualification export (ENG-rel restored).
 - Approved for after EP001: distill LottieFiles motion-design-skill + gsap-skills (timeline/perf) + ~10-20
   awesome-ai-motion effects into engine composition rules/checks (memory project_motion_distill_after_ep001).
+- RULE (user 2026-10-11, all accounts): Haiku 5.5 subagents allowed for small scoped tasks only; every request must stay
+  under 100k input tokens (above that the whole request bills 5x). No large files/long investigations on Haiku.
+- NEW EP001 BLOCKER (diagnosing): autopilot re-runs completed P00 (P_REUSE miss configReadSet) -> new P00 receipt hash
+  (volatile fields) -> P01/P02 identity changes inside the same run -> work-unit store throws non-retryable
+  STALE_CHECKPOINT (stage_retry_store reuseOrCreateWorkUnit). P01 ran 5x, P02 4x in run d33b7287. Fix in progress.
+- W479 lane (split test_engine_release_train into main + units shards) running: plan/orders/W479/.
