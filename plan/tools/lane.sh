@@ -29,9 +29,19 @@ if [ -z "$wt" ]; then
 fi
 case "$(cd "$wt" 2>/dev/null && pwd)" in "$root") echo "lane refused: a lane may not run in the main checkout" >&2; exit 68 ;; esac
 if [ ! -d "$wt" ]; then
+  # One dispatcher at a time sweeps and adds worktrees (2026-10-11: two parallel dispatches raced their sweeps over the
+  # same old worktree and both `worktree add` calls failed). mkdir is atomic; a lock older than 10 min is stale.
+  lock="$root/.tmp/lane_worktree.lock"; mkdir -p "$root/.tmp"
+  for _ in $(seq 1 300); do
+    mkdir "$lock" 2>/dev/null && break
+    [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ] && { rmdir "$lock" 2>/dev/null; continue; }
+    sleep 2
+  done
   # Keep the repo lean (user 2026-10-10): before adding a worktree, retire every lane whose work is already on HEAD.
   bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
-  git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
+  added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
+  rmdir "$lock" 2>/dev/null
+  [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
 fi
 # Bind the worktree identity and the dispatch authority (2026-10-02: lanes refused orders whose worktree had no
 # runtime sidecar and whose order lacked the standard authority paragraph). The director owns both, not the lane.
