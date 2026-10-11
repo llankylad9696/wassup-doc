@@ -41,3 +41,10 @@ test("same invocation-bound stale COMPLETE reason pauses on the second result",(
   assert.match(source,/staleCompletion\?\.pause\?"PAUSE_CHECKPOINT"/);
   assert.match(source,/reason=redactSecretText\(String\(staleCompletion\?\.reason/);
 });
+
+test("a rejected COMPLETE claim records its specific cause, not the generic fallback",()=>{
+  // 2026-10-11: ship 58's P00 loop (stale treatment projection) was logged only as "did not produce one valid invocation-bound result".
+  assert.match(source,/completionRejection=receiptBound\?`COMPLETE result revalidated as/);
+  assert.match(source,/catch\(error\) \{ validResult=false; completionRejection=/);
+  assert.match(source,/\(stageResult\?\.status==="COMPLETE"\?completionRejection:null\)\|\|stderr/);
+});

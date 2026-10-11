@@ -7689,6 +7689,9 @@ export class AutopilotSupervisor {
         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
         let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
         let staleCompletion=null;
+        // Why a COMPLETE claim was rejected. Without it every rejection logged the generic fallback below and the real
+        // cause (a stale projection after adoption, 2026-10-11) had to be reconstructed by hand.
+        let completionRejection=newResults.length===1?null:`expected one new invocation-bound result, found ${newResults.length}`;
         // W309 v2 2.2/4.3: a COMPLETE result is a claim, not completion evidence.
         if(validResult&&stageResult.status==="COMPLETE") {
           try {
@@ -7700,13 +7703,15 @@ export class AutopilotSupervisor {
               checked.recovery.runId===stageResult.runId;
             const freshStage=checked.recovery.states.find(row=>row.id===selected.boundary.id);
             validResult=receiptBound&&freshStage?.state===RecoveryState.COMPLETED_VALID;
+            if(!validResult)completionRejection=receiptBound?`COMPLETE result revalidated as ${freshStage?.state||"missing"}: ${freshStage?.errors?.[0]||"no recovery detail"}`:
+              `COMPLETE result is not bound to the current receipt and run (${[stageResult.receiptPath!==expectedReceipt&&"receiptPath",stageResult.receiptHash!==`sha256:${sha(receiptFile)}`&&"receiptHash",receipt.stageRunId!==stageResult.stageRunId&&"stageRunId",receipt.runId!==stageResult.runId&&"receipt.runId",checked.recovery.runId!==stageResult.runId&&"pointer.runId"].filter(Boolean).join(",")})`;
             if(receiptBound&&freshStage?.state===RecoveryState.COMPLETED_STALE&&freshStage.errors?.[0])
               staleCompletion=nextPStageStaleCompletion(job.state?.pStageStaleCompletion,{
                 stageId:selected.boundary.id,
                 inputIdentityHash:computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),
                 reason:redactSecretText(String(freshStage.errors[0]),{root:this.root}).slice(0,500),
               });
-          } catch { validResult=false; }
+          } catch(error) { validResult=false; completionRejection=`COMPLETE result validation failed: ${String(error?.message||error)}`; }
         }
         try{recordPStageCodeIdentity({root:this.root,episode:job.episode,stageId:selected.boundary.id,traceDir:traceLaunch.traceDir,launcherPid:result?.pid??null});}catch{/* a missing record is treated as affected */}
         if(!result?.ok||!validResult||stageResult.status!=="COMPLETE"){
@@ -7715,7 +7720,7 @@ export class AutopilotSupervisor {
             code=staleCompletion?.pause?"STALE_CHECKPOINT":stageResult?.error?.code||(processExitedWithoutResult?"STAGE_PROCESS_EXITED_WITHOUT_RESULT":null),
             // A crashed stage process pauses; a launcher that never started (engine-not-ready) hands off, and a successful exit without a result is a contract failure.
             action=staleCompletion?.pause?"PAUSE_CHECKPOINT":stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
-            reason=redactSecretText(String(staleCompletion?.reason||stageResult?.error?.message||stderr||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
+            reason=redactSecretText(String(staleCompletion?.reason||stageResult?.error?.message||(stageResult?.status==="COMPLETE"?completionRejection:null)||stderr||completionRejection||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
             deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
           if(processExitedWithoutResult){
             const retryStore=openStageRetryStore({root:this.root}),retryIdentity={episodeId:job.episode,stageId:selected.boundary.id,
