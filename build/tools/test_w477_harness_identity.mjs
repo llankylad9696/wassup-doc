@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {tracedTestIdentity} from "./affected_tests.mjs";
+import {protectedSuiteOutputEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
 
 const tools = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(tools, "../..");
 const listFrom = (file, name) => {
@@ -24,4 +25,19 @@ const first = tracedTestIdentity(root, test, [test]), second = tracedTestIdentit
 assert.match(first.harnessContract, /^[0-9a-f]{64}$/, "identity carries the harness execution contract");
 assert.equal(first.identitySha256, second.identitySha256, "identity is stable for unchanged inputs");
 assert.deepEqual(first.fileHashes.map(row => row.path), [test], "harness files are not implicit inputs of the identity itself");
+// Adoption reuses a provable release record instead of a ~15 min critical replay; unprovable reuse still replays.
+{
+  const digest = protectedSuiteOutputEvidence("PASS test_a.mjs");
+  const evidence = {suites: [{mode: "critical", ...digest}]};
+  let runs = 0;
+  const run = () => { runs++; return {status: 0, stdout: "PASS test_a.mjs\n", stderr: ""}; };
+  const isolate = () => ({dir: root, cleanup() {}});
+  const reused = verifyProtectedCriticalSuite(root, evidence, {run, isolate, reuse: () => ({status: "passed", ...digest, execution: "reused"})});
+  assert.equal(reused.execution, "reused");
+  assert.equal(runs, 0, "a provable release record skips the replay");
+  verifyProtectedCriticalSuite(root, evidence, {run, isolate, reuse: () => null});
+  assert.equal(runs, 1, "unprovable reuse replays");
+  verifyProtectedCriticalSuite(root, evidence, {run, isolate, reuse: () => ({status: "passed", outputSha256: "0".repeat(64), outputLineCount: digest.outputLineCount})});
+  assert.equal(runs, 2, "a reuse digest that differs from the release evidence replays");
+}
 console.log("test_w477_harness_identity: PASS");

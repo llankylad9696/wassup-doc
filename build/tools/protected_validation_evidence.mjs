@@ -119,7 +119,7 @@ export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = nu
 }
 
 export const ADOPTION_REPLAY_TIMEOUT_MS = 2_700_000;
-export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout} = {}) {
+export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout, reuse = reuseRecordedProtectedCriticalSuite} = {}) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
   const args = policy?.suites?.critical;
   if (!Array.isArray(args) || !args.includes("--critical")) throw new Error("release adoption cannot resolve the protected critical suite policy");
@@ -127,8 +127,15 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   if (!expected || !SHA256.test(String(expected.outputSha256 || "")) || !Number.isInteger(expected.outputLineCount) || expected.outputLineCount < 1) {
     throw new Error("release evidence has no critical-suite output digest to verify");
   }
-  // Adoption still replays the critical suite: reuse of the release record is not yet proven by the release-train
-  // fixture (its executed critical suite is a stand-in). reuseRecordedProtectedCriticalSuite stays for the follow-up.
+  // Reuse first (W477): every critical test's recorded input bytes are re-read from this checkout and must equal the
+  // release record, so a replay could only reproduce the same result. Replay (~15 min) runs only when reuse is unprovable.
+  let reused = null;
+  try { reused = reuse ? reuse(root, evidence) : null; } catch { reused = null; }
+  if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
+    console.error("adopt: protected critical suite reused from the release record (input bytes verified)");
+    return reused;
+  }
+  console.error("adopt: protected critical suite replay (release record reuse not provable)");
   const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
   let result;
   try {
