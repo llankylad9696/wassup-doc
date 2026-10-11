@@ -9,7 +9,7 @@ import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {loadProviderContract,contractHash,sha256} from "./lib/provider_contracts.mjs";
 import {runFixtureProbe} from "./provider_probe.mjs";
 import {validateQualificationReceipt} from "./lib/provider_qualification_evidence.mjs";
-import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification} from "./lib/provider_qualification_release.mjs";
+import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,qualificationDomainDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification,readQualificationLineage} from "./lib/provider_qualification_release.mjs";
 import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
 import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 
@@ -231,6 +231,46 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   assert.deepEqual(malformedRow,{providerId:"gpt-image-2-codex",status:"invalid",contractHash:h("null"),reason:"invalid"});
   assert.equal(validateQualificationInventory(malformedSnapshot,registry,changedContracts),true);
   assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
+});
+
+test("batched release lineage reads preserve tag, blob, and ancestry refusals",t=>{
+  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
+  const {channelRoot,target,release,processTemp}=fixture;
+  const env={...process.env,TEMP:processTemp,TMP:processTemp,TMPDIR:processTemp};
+  const git=(args,{input}={})=>{
+    const result=spawnSync("git",args,{cwd:channelRoot,encoding:"utf8",input,windowsHide:true,shell:false,env});
+    assert.equal(result.error,undefined,result.error?.message);
+    assert.equal(result.status,0,result.stderr);
+    return result.stdout.trim();
+  };
+  const verify=()=>readQualificationLineage({root:channelRoot,target});
+  const corrupt=message=>assert.throws(verify,error=>error.code==="QUALIFICATION_LINEAGE_CORRUPT"&&error.message.includes(message));
+  const tagRef=`refs/tags/${release.tagName}`,originalTag=git(["rev-parse",tagRef]),originalHead=git(["rev-parse","HEAD"]);
+  const valid=verify();assert.equal(valid.tail.releaseEvidence.tag,release.tagName);
+  try{
+    git(["tag","-f","-a",release.tagName,valid.tail.releaseEvidence.peeledCommit,"-m","engineTreeHash="+release.engineTreeHash,"-m","qualificationProjectionDigest="+"0".repeat(64)]);
+    corrupt("lineage release tag annotation is invalid");
+  }finally{git(["update-ref",tagRef,originalTag]);}
+  try{
+    git(["update-ref",tagRef,valid.tail.acceptedIdentity.sourceCommit]);
+    corrupt("lineage release tag peel changed");
+  }finally{git(["update-ref",tagRef,originalTag]);}
+  const ledger=path.join(channelRoot,"research/channel/provider-qualification",target.episodeId,"lineage.jsonl"),originalLedger=fs.readFileSync(ledger);
+  const anchorRef=`refs/wassup-doc/provider-qualification/${target.slug}/${target.episodeId}`,originalAnchor=git(["rev-parse",anchorRef]);
+  try{
+    const row=structuredClone(valid.tail);row.releaseEvidence.evidencePath="build/releases";
+    const {entryDigest,...body}=row;row.entryDigest=qualificationDomainDigest("wassup-doc:provider-qualification-ledger-entry:v1",body);
+    const ledgerBytes=Buffer.concat([canonicalQualificationBytes(row),Buffer.from("\n")]);fs.writeFileSync(ledger,ledgerBytes);
+    const anchor={...valid.anchor,entryDigest:row.entryDigest,ledgerByteLength:ledgerBytes.length,ledgerSha256:h(ledgerBytes)};
+    const anchorBytes=Buffer.concat([Buffer.from("wassup-doc:provider-qualification-anchor:v1\n"),canonicalQualificationBytes(anchor),Buffer.from("\n")]);
+    const anchorOid=git(["hash-object","-w","--stdin"],{input:anchorBytes});git(["update-ref",anchorRef,anchorOid]);
+    corrupt("lineage evidence paths are not blobs");
+  }finally{fs.writeFileSync(ledger,originalLedger);git(["update-ref",anchorRef,originalAnchor]);}
+  try{
+    git(["update-ref","HEAD",valid.tail.acceptedIdentity.sourceCommit]);
+    corrupt("release tag has not been merged into the target checkout");
+  }finally{git(["update-ref","HEAD",originalHead]);}
+  assert.equal(verify().tail.releaseEvidence.tag,release.tagName);
 });
 
 test("W287 receipt validation rejects every mutated proof boundary",()=>{

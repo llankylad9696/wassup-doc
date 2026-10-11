@@ -7,6 +7,7 @@ import {sha256 as canonicalContractContentHash} from "./provider_contracts.mjs";
 import {validateProtectedValidationEvidence,verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
 import {validateProtectedContextQualification} from "./provider_protected_context.mjs";
 import {credential, loadEnv} from "./env.mjs";
+import {readGitObjects} from "./git_batch.mjs";
 
 export const POLICY_PATH = "build/config/provider_qualification_policy.json";
 export const PROJECTION_PATH = "build/audit/provider_qualification_release.json";
@@ -99,17 +100,19 @@ function validateReleaseEvidence(root,target,evidence){
 }
 function validateReleaseEvidenceUncached(root,target,evidence){
   if(!exactKeys(evidence,["releaseIdentityHash","tag","peeledCommit","evidencePath","projectionPath"])||!hash(evidence.releaseIdentityHash)||!/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(evidence.tag)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.peeledCommit)||evidence.projectionPath!==PROJECTION_PATH||typeof evidence.evidencePath!=="string"||evidence.evidencePath.startsWith("/")||evidence.evidencePath.includes("\\")||/^[A-Za-z]:/.test(evidence.evidencePath)||evidence.evidencePath.split("/").some(p=>!p||p==="."||p===".."))throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence is malformed");
-  const peeled=git(root,["rev-parse","--verify",`${evidence.tag}^{commit}`]).trim();if(peeled!==evidence.peeledCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
-  const tagType=git(root,["cat-file","-t",evidence.tag]).trim();if(tagType!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");
-  const annotation=git(root,["for-each-ref","--format=%(contents)",`refs/tags/${evidence.tag}`]),tree=[evidence.tag.match(/engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/)?.[1],evidence.tag.match(/-([0-9a-f]{64})$/)?.[1]];
+  const tagRef=`refs/tags/${evidence.tag}`,peeledSpec=`${tagRef}^{commit}`,projectionSpec=`${evidence.peeledCommit}:${evidence.projectionPath}`,evidenceSpec=`${evidence.peeledCommit}:${evidence.evidencePath}`;
+  const objects=readGitObjects(root,[tagRef,peeledSpec,projectionSpec,evidenceSpec]);
+  const peeled=objects.get(peeledSpec)?.oid;if(peeled!==evidence.peeledCommit||objects.get(peeledSpec)?.type!=="commit")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
+  const tag=objects.get(tagRef);if(tag?.missing||tag?.type!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");
+  const rawTag=tag.bytes.toString("utf8"),separator=rawTag.search(/\r?\n\r?\n/),annotation=separator<0?"":rawTag.slice(separator).replace(/^\r?\n\r?\n/,""),tree=[evidence.tag.match(/engine-release-([0-9a-f]{64})-([0-9a-f]{64})$/)?.[1],evidence.tag.match(/-([0-9a-f]{64})$/)?.[1]];
   const engineRows=[...annotation.matchAll(/(?:^|\n)engineTreeHash=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]),projectionRows=[...annotation.matchAll(/(?:^|\n)qualificationProjectionDigest=([0-9a-f]{64})(?=\r?\n|$)/g)].map(x=>x[1]);
   if(!tree[0]||!tree[1]||engineRows.length!==1||engineRows[0]!==tree[0]||projectionRows.length!==1||projectionRows[0]!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag annotation is invalid");
-  const projectionOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.projectionPath}`]).trim(),evidenceOid=git(root,["rev-parse","--verify",`${peeled}:${evidence.evidencePath}`]).trim();
-  if(git(root,["cat-file","-t",projectionOid]).trim()!=="blob"||git(root,["cat-file","-t",evidenceOid]).trim()!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
-  const evidenceBytes=git(root,["show",`${peeled}:${evidence.evidencePath}`]);let release;try{release=JSON.parse(evidenceBytes);}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
+  const projection=objects.get(projectionSpec),releaseObject=objects.get(evidenceSpec),projectionOid=projection?.oid,evidenceOid=releaseObject?.oid;
+  if(projection?.missing||releaseObject?.missing||projection?.type!=="blob"||releaseObject?.type!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
+  let release;try{release=JSON.parse(releaseObject.bytes.toString("utf8"));}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
   if(release.releaseIdentityHash!==evidence.releaseIdentityHash||release.tagName!==evidence.tag||release.qualificationBinding?.target?.slug!==target.slug||release.qualificationBinding?.target?.episodeId!==target.episodeId||release.engineTreeHash!==tree[0]||release.qualificationBinding?.projectionDigest!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence identity does not match target");
   try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
-  const projectionBytes=Buffer.from(git(root,["cat-file","blob",projectionOid],{encoding:null}));if(exactDigest(projectionBytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
+  if(exactDigest(projection.bytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
   return {projectionOid,evidenceOid,release};
 }
 
