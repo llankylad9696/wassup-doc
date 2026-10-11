@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "pexels",
-  "receiptSha256": "d25e7e11d7df8145b50b1c06065b44b1bc2766d3e759f896568ac53c59818bf3",
-  "credentialFingerprint": "06f3f9b2287e7566b30196520fcfab31d2f647d08f190eca6cc5a48c8031d738",
-  "recordedAt": "2026-10-09T18:53:09.183Z"
+  "receiptSha256": "81c61b181c7dddbbafbbc1de0de895783df9f87366c582deb25ee6f1bf9b1ab3",
+  "credentialFingerprint": "8dc5ae4ae204941314e8799adbeccdb584a9f5185eeab01b0eb6180476318bbe",
+  "recordedAt": "2026-10-11T16:38:35.860Z"
 }

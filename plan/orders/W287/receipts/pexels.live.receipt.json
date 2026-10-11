@@ -3,23 +3,23 @@
   "providerId": "pexels",
   "probeType": "live",
   "endpointLabel": "api.pexels.com",
-  "contractHash": "b7636b3029b331ff9d9b56783d0825aedc6e8b2cd019d190ed76ede77d5e83b7",
-  "requestHash": "e333cefe28bd3eabe455bf439d84852960a67129569e19f166c62d64fd891126",
+  "contractHash": "daec0ecd48917bcdf5edaa320238120773e148e14ccc8e21c16bd8aed61b5330",
+  "requestHash": "3abe8c4100a688e86f267816bf6358793c344a887310cd32fc306da1d45c383c",
   "responseHash": null,
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
-    "effectiveMaxQueryChars": null,
+    "effectiveMaxQueryChars": 80,
     "engineSafetyCap": 80,
     "pageSize": 80,
     "maxPageSize": 80
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "FAIL",
+  "verdict": "DEFERRED",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
   },
-  "recordedAt": "2026-10-09T18:53:09.183Z"
+  "recordedAt": "2026-10-11T16:38:35.860Z"
 }

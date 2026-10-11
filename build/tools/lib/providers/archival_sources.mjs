@@ -1187,7 +1187,10 @@ export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", n
 
 export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
   const count = limitOf(limit, 25);
-  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {
+    accept: "application/json",
+    "user-agent": "TQP-hyper-media-pipeline/1.0 (read-only USGS ScienceBase API client)",
+  }}});
   const items = data.items || data.results || [];
   const output = [];
   for (const item of items.slice(0, count)) {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "usgs",
-  "receiptSha256": "30d94807bd871fb78903403c6eca25266abdea3d7f4f78e3cf5f2aac28a18748",
+  "receiptSha256": "9f95e79d5e931673125563d247ab78198c3a3c07eb4a9885621dcbf553a41630",
   "credentialFingerprint": "8a48c757f2badae3126324107ea481b6c96e1468638bffd1f34b9c97f1d79fa2",
-  "recordedAt": "2026-10-09T18:53:15.030Z"
+  "recordedAt": "2026-10-11T16:40:35.053Z"
 }

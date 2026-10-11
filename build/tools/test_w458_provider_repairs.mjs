@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {ProviderAdapterError, searchLoc, searchNoaaPhoto} from "./lib/providers/archival_sources.mjs";
+import {ProviderAdapterError, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
 
 await assert.rejects(
   () => searchNoaaPhoto("ocean", {limit: 1}),
@@ -26,5 +26,16 @@ try {
 } finally {
   fs.rmSync(stateDir, {recursive: true, force: true});
 }
+
+const usgs = await searchUsgs("Hoover Dam", {
+  limit: 1,
+  requestJson: async (url, options) => {
+    assert.match(url, /^https:\/\/www\.sciencebase\.gov\/catalog\/items\?/);
+    assert.match(options.headers["user-agent"], /USGS ScienceBase API client/);
+    assert.equal(options.headers.accept, "application/json");
+    return {items: [], total: 0};
+  },
+});
+assert.equal(usgs.candidates.length, 0);
 
 console.log("W458 provider adapter repair tests: PASS");

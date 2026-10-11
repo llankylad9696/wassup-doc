@@ -3,23 +3,23 @@
   "providerId": "usgs",
   "probeType": "live",
   "endpointLabel": "www.sciencebase.gov",
-  "contractHash": "6002b13ebe8bea86bce3896a56213ca1ebca99fd6d37dcbdba5bbafbcf536fa8",
-  "requestHash": "8e38d9b2ddf7de91136ef1ca6c2c52d98922a2e903dcf3f5d53187fb26ce85c4",
-  "responseHash": null,
+  "contractHash": "a7dee6669f8b67dfce2615060b962cd4fb99a3c2a2d2d6af95abc355c15de0d1",
+  "requestHash": "bf7e22c25f1a2565329734d5946fc6c183fbc4cc7464a015614eff0303d26f8d",
+  "responseHash": "018d3f19de6c7b6ed84f7e170824d3884a5c2607f96add86f3d044ad450277e9",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
-    "effectiveMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
     "engineSafetyCap": 96,
     "pageSize": 10,
     "maxPageSize": 10
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "FAIL",
+  "verdict": "DEFERRED",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "TRANSPORT_FAILURE",
+    "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-09T18:53:15.030Z"
+  "recordedAt": "2026-10-11T16:40:35.053Z"
 }

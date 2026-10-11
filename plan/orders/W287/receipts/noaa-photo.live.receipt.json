@@ -2,14 +2,14 @@
   "schemaVersion": "1.0.0",
   "providerId": "noaa-photo",
   "probeType": "live",
-  "endpointLabel": "www.noaa.gov",
-  "contractHash": "ac466bd050ec2171241a36784d913ba0715a5079bf05bfcbe85ed9bbd3195dc3",
-  "requestHash": "e513a4372c4ed5f8aa67f8aa4426d9bd611837cd766bd733b3d9913ea2eb7117",
+  "endpointLabel": "www.photolib.noaa.gov",
+  "contractHash": "6b771eb6a76337fae9752a37178b131e258629f7d82aafdb87de36db772e732d",
+  "requestHash": "e0e1c34b8bd58aca3af0aee446cfb9a26c185dee2b8a5692ecdd2868b8ec54d4",
   "responseHash": null,
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
-    "effectiveMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
     "engineSafetyCap": 96,
     "pageSize": 10,
     "maxPageSize": 10
@@ -18,8 +18,8 @@
   "technicalEvidencePaths": [],
   "verdict": "FAIL",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "PROVIDER_SHAPE_ERROR",
+    "message": "provider response did not match the declared shape"
   },
-  "recordedAt": "2026-10-09T18:53:07.008Z"
+  "recordedAt": "2026-10-11T16:39:39.081Z"
 }

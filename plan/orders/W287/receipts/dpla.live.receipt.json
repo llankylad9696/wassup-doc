@@ -3,23 +3,23 @@
   "providerId": "dpla",
   "probeType": "live",
   "endpointLabel": "api.dp.la",
-  "contractHash": "004723deb32a8dd262442cc731cf296490b290ac5777e1d041aa877d169e0c83",
-  "requestHash": "eada9f7875c1cb54ea97a472d674332ae0e5dcf780a35fe64dc84886dad669d7",
+  "contractHash": "5a31908efcccbe23b05e5e82581ab297a603a73a659f5379521c9ba273e1ae75",
+  "requestHash": "3042728243a2467bcfae042b9942d28d72c2421a8281b301b5438855ace09df4",
   "responseHash": null,
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
-    "effectiveMaxQueryChars": null,
+    "effectiveMaxQueryChars": 96,
     "engineSafetyCap": 96,
     "pageSize": 10,
     "maxPageSize": 10
   },
   "rightsEvidencePaths": [],
   "technicalEvidencePaths": [],
-  "verdict": "FAIL",
+  "verdict": "DEFERRED",
   "error": {
-    "code": "CAPABILITY_UNAVAILABLE",
-    "message": "contract does not define a safe live probe request"
+    "code": "AUTH_UNAVAILABLE",
+    "message": "required provider credential is unavailable"
   },
-  "recordedAt": "2026-10-09T18:52:46.411Z"
+  "recordedAt": "2026-10-11T16:39:38.762Z"
 }
