@@ -4,6 +4,7 @@
 // 2026-10-11): regenerating via `channel_profile.mjs propose` rebuilds rules from the builder and drops later-attached
 // fields. Requires a verbatim user statement (the standing grant is allowed) and refuses if any rule treatment is unqualified.
 // Usage: node plan/tools/refresh_profile_binding.mjs --profile <id> --statement "<verbatim>" [--write]
+// After --write: re-pin profileHash in build/tools/test_audio_source_classes.mjs in the same commit (ship 59 failed on it).
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import {execFileSync} from "node:child_process";
 import {loadTreatmentRegistry} from "../../build/tools/lib/treatment_registry.mjs";
 import {loadTreatmentQualifications, qualificationInputsHash} from "../../build/tools/lib/qualification_identity.mjs";
