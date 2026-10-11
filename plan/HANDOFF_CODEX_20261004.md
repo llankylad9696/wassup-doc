@@ -2731,3 +2731,17 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   24 px adjacency, cut-the-curve sampling, scroll-camera-story; review: fixture-only change? CRLF in catalog_adopted.mjs),
   W486 (us-map geography) running. After EP001: merge, full + catalog render, publish, refresh_profile_binding, ship.
 - Worktree cleanup: 5 stale removed; dirty/unmerged agent-* worktrees kept (need review). lane.sh now locks sweep+add.
+
+## UPDATE 254 (2026-10-11 19:25, Opus)
+- RUNNING: ship 60 (task b84i305sz; ship60_runner.out, ship_run60.out; preship since 18:39) -> watcher bhwd5py16 stops the
+  autopilot after adoption and runs `autopilot --canary --stop-before P04` (.tmp/canary60.out). LOC re-probe 19:45 (task
+  bd6yn9l6s, .tmp/loc_probe.out). W489 DPLA lane dispatched (plan/orders/W489). Then ship 61 (Pexels + LOC/DPLA if PASS).
+- Readiness on live channel state: READY, 124 PASS / 0 FAIL / 0 ahead-blocking; 21 UNKNOWN = optional providers/treatments +
+  runtime proofs only stages can produce. P04-P13 never ran live yet.
+- P00 "first-attempt rejection": ship-58 loop = COMPLETED_STALE projection (fixed by rebind + W487, in ship 60); ship-48 one =
+  most likely the resolver memo-guard race fixed 73e3f05. Old supervisor code logged the generic "did not produce one valid
+  invocation-bound result" and dropped the real cause.
+- WALL CLOCK FOUND: every stage waits 2.5-4.5 min before the next starts (stage itself 3-8 s) = ~1 h per episode. Profile:
+  readiness (collectPReadiness) 90-107 s cold / 48 s warm per pass; disk.reserve planEviction walks the whole channel tree
+  (37 s warm) even when free space is ample; lineage verification 51 s cold (per-process memo only). Fixing now.
+- Read-only P04-P13 reuse/cache/recovery audit running (Explore subagent) -> answers the user's caching/recovery question.
