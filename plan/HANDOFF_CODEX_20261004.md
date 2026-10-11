@@ -2616,3 +2616,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - RUNNING: ship 47 (all of the above) + EP001 watch; plan/orders/W449/ship_run47.out, runner ship47_runner.out. Machine idle except autopilot.
 - Note: actual-media qualification binds the whole llm_client.mjs; any llm_client edit forces requalification (follow-up: bind to the relevant functions).
 - 02:15 EP001 P00+P01+P02 COMPLETE (P02 01:31). Held at P03 by CONTROL_PACKET_HEAD_MISMATCH (my manual channel commit 537425b moved HEAD off the adopted packet; LESSON: channel-owned changes go in via ship, never a bare channel commit mid-run) + treatment:essential (329836e). Ship 47 adoption fixes both. Release running since 02:13.
+
+## UPDATE 247 (2026-10-11 03:20, Opus)
+- SHIP 47 ADOPTED b4a166d (03:19; release 46 min, sync+adopt 19 min). P00-P02 COMPLETED_VALID REUSED (no rerun). EP001 continues at P03. Watch task bu5xgvs8j (P03 receipt or first failure); ship 47 watch also running.
