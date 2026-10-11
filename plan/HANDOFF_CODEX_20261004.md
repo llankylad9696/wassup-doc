@@ -2692,3 +2692,15 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   ship 57 (also carries the perf/qualification commits) -> release P03 hold (autopilot --watch).
 - Lane worktree dirs .worktrees/W481 and W483 are partly undeletable (EPERM handle); W483b holds W483. Clean after EP001.
 - 5-hour quota stop raised to 98% (user). Usage 89% at 15:45 (resets 17:40).
+- 16:15 Ship 56 preship FAILED in 33 min (was 85; 60 tests reused): only test_w358_p00_p03_real -> P03 CAPABILITY_UNAVAILABLE
+  "no qualified profile treatment": any build/treatments/** change (W480-W483) changes qualificationInputsHash, so ALL
+  receipts go stale until republished. Old-release autopilot STOPPED (P00-P02 receipts kept). Narrow render
+  (--only): video APPROVED, callout PASS, object-3d PASS; map-choropleth still fails mapExtractNoSeam (was already
+  blocked; W483 edge layer kept since the catalog render started with it; revisit after EP001).
+- RUNNING chain task bu5s8qb0o (.tmp/qual_publish_ship57.out; script plan/orders/W449/qual_publish_ship57.sh):
+  full treatment render -> waits catalog render (task ba4hdxsc6, .tmp/catalog_render.out) -> publish -> GATE (video,
+  still-motion, callout, object-3d PASS and no PASS lost) -> commit receipts -> ship_and_watch.sh 57 (autopilot runs
+  P00->P13; P03 hold released because qualification ships with it). If the chain stops at GATE FAIL: read
+  .tmp/publish57.out + summary.json failures, fix, re-render.
+- BACKLOG (design): qualification identity is whole-catalog (one treatment edit re-renders and re-qualifies all 62);
+  scope receipts per treatment module + shared deps. Also batch per-row lineage git reads (first call ~100 s).
