@@ -84,7 +84,20 @@ export function resolveQualificationLineageLocation({root,target}={}){
   if(episodes.length>1)throw fail("QUALIFICATION_LINEAGE_CORRUPT",`channel ${slug} has more than one qualification lineage (${episodes.join(", ")}); later episodes inherit the channel lineage`);
   return Object.freeze({slug,episodeId:episodes[0]??null,ledgerPath:episodes[0]?LEDGER_RELATIVE({episodeId:episodes[0]}):null,refName:episodes[0]?ANCHOR_REF({slug,episodeId:episodes[0]}):null});
 }
+// Every input below is a content-addressed git object reached from the release tag ref, plus HEAD for the ancestry
+// check, so one (tag object, HEAD) pair always yields the same verdict. Re-verifying every lineage row on every read
+// (~15 git spawns + two tree hashes per row) made adoptedEngineRelease take 100 s in the 10-row EP001 channel, paid per
+// supervisor cycle and twice per P05 transfer (2026-10-11 profile). Only successes are cached; failures re-verify.
+const releaseEvidenceMemo=new Map();
 function validateReleaseEvidence(root,target,evidence){
+  let key=null;
+  if(/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(String(evidence?.tag||"")))try{const refs=git(root,["rev-parse",`refs/tags/${evidence.tag}`,"HEAD"]).trim().split(/\s+/);if(refs.length===2&&refs.every(oid=>/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)))key=JSON.stringify([real(root),target?.slug,target?.episodeId,refs,evidence]);}catch{key=null;}
+  if(key&&releaseEvidenceMemo.has(key))return structuredClone(releaseEvidenceMemo.get(key));
+  const verified=validateReleaseEvidenceUncached(root,target,evidence);
+  if(key){if(releaseEvidenceMemo.size>=256)releaseEvidenceMemo.clear();releaseEvidenceMemo.set(key,structuredClone(verified));}
+  return verified;
+}
+function validateReleaseEvidenceUncached(root,target,evidence){
   if(!exactKeys(evidence,["releaseIdentityHash","tag","peeledCommit","evidencePath","projectionPath"])||!hash(evidence.releaseIdentityHash)||!/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(evidence.tag)||!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.peeledCommit)||evidence.projectionPath!==PROJECTION_PATH||typeof evidence.evidencePath!=="string"||evidence.evidencePath.startsWith("/")||evidence.evidencePath.includes("\\")||/^[A-Za-z]:/.test(evidence.evidencePath)||evidence.evidencePath.split("/").some(p=>!p||p==="."||p===".."))throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence is malformed");
   const peeled=git(root,["rev-parse","--verify",`${evidence.tag}^{commit}`]).trim();if(peeled!==evidence.peeledCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag peel changed");
   const tagType=git(root,["cat-file","-t",evidence.tag]).trim();if(tagType!=="tag")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release tag is not annotated");

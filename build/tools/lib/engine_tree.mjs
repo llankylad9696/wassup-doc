@@ -47,11 +47,21 @@ function git(root, args) {
   return String(result.stdout || "");
 }
 
+// isEngineOwnedPath is called once per protected file (757): re-reading the policy each time cost ~15 s per adoption check.
+const policyTextMemo = new Map();
+function readPolicyText(file) {
+  const stat = fs.statSync(file), key = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+  const cached = policyTextMemo.get(file);
+  if (cached?.key === key) return cached.text;
+  const text = fs.readFileSync(file, "utf8");
+  policyTextMemo.set(file, {key, text});
+  return text;
+}
 export function loadEngineTreePolicy(root = process.cwd(), ref = null) {
   const policyRoot = !ref && !fs.existsSync(path.join(root, POLICY_PATH)) ? MODULE_ROOT : root;
   const raw = ref
     ? git(root, ["show", `${ref}:${POLICY_PATH}`])
-    : fs.readFileSync(path.join(policyRoot, POLICY_PATH), "utf8");
+    : readPolicyText(path.join(policyRoot, POLICY_PATH));
   const policy = JSON.parse(raw);
   if (policy.schemaVersion !== 1 || !Array.isArray(policy.channelOwnedPaths) || !Array.isArray(policy.runtimeStatePaths) || !Array.isArray(policy.releaseArtifactPaths)) {
     throw new Error("engine tree policy is malformed; refusing to hash an ambiguous file set");
@@ -98,7 +108,24 @@ export function engineTreeEntries(root = process.cwd(), ref = "HEAD") {
   return rows.sort((left, right) => left.path.localeCompare(right.path));
 }
 
+// A full object id names immutable content (its tree and the policy file read at that ref), so its hash never changes.
+const objectTreeHashMemo = new Map();
 export function computeEngineTreeHash(root = process.cwd(), ref = "HEAD") {
+  // Symbolic refs (HEAD, tags, rev^{commit}) resolve to the object both git reads below would peel to.
+  let object = String(ref);
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(object) && /^[A-Za-z0-9][A-Za-z0-9._\/^{}~-]*$/.test(object)) {
+    const resolved = spawnSync("git", ["rev-parse", "--verify", "--quiet", object], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+    if (!resolved.error && resolved.status === 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(String(resolved.stdout).trim())) object = String(resolved.stdout).trim();
+  }
+  if (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(object)) {
+    ref = object;
+    const key = `${path.resolve(root)}\0${ref}`;
+    if (!objectTreeHashMemo.has(key)) objectTreeHashMemo.set(key, computeEngineTreeHashUncached(root, ref));
+    return {...objectTreeHashMemo.get(key)};
+  }
+  return computeEngineTreeHashUncached(root, ref);
+}
+function computeEngineTreeHashUncached(root, ref) {
   const entries = engineTreeEntries(root, ref);
   const digest = crypto.createHash("sha256");
   digest.update("engine-tree-v1\n");

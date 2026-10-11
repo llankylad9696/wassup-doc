@@ -348,7 +348,23 @@ function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
   return {status: result.status, stdout: rawStdout ? String(result.stdout || "") : String(result.stdout || "").trim(), stderr: String(result.stderr || "").trim()};
 }
 
+// Every check below reads content-addressed git objects reached from the tag ref (and the source commit the evidence
+// names), plus targetRef for the ancestry check: the same (tag object, target commit, evidence) always yields the same
+// verdict. Only successes are cached; ~15 git spawns and two tree hashes per call ran on every supervisor cycle and every
+// provider-qualification read (2026-10-11 profile).
+const annotatedEvidenceMemo = new Map();
 export function verifyAnnotatedReleaseEvidence(root, evidence, {targetRef = "HEAD", requireAncestor = true} = {}) {
+  let key = null;
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence?.tagName || "")) && /^[A-Za-z0-9][A-Za-z0-9._\/^{}-]*$/.test(String(targetRef))) {
+    const refs = git(root, ["rev-parse", `refs/tags/${evidence.tagName}`, ...(requireAncestor ? [String(targetRef)] : [])], {allowFailure: true});
+    if (refs.status === 0) key = stableStringify([path.resolve(root), refs.stdout.split(/\s+/), requireAncestor, evidence]);
+  }
+  if (key && annotatedEvidenceMemo.has(key)) return {...annotatedEvidenceMemo.get(key)};
+  const verified = verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor});
+  if (key) { if (annotatedEvidenceMemo.size >= 256) annotatedEvidenceMemo.clear(); annotatedEvidenceMemo.set(key, {...verified}); }
+  return verified;
+}
+function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor}) {
   if (!evidence || typeof evidence !== "object" || !/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence.tagName || ""))) throw new Error("release evidence must name its content-addressed qualification-bound annotated engine-release tag");
   const tagRef = `refs/tags/${evidence.tagName}`;
   if (git(root, ["cat-file", "-t", tagRef], {allowFailure: true}).stdout !== "tag") throw new Error(`release tag ${evidence.tagName} is missing or is not annotated`);
