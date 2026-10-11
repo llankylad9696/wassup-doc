@@ -2797,3 +2797,15 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - RUNNING: ship 61 + EP001 watch (task in this session; plan/orders/W449/ship61_runner.out, ship_run61.out). After adoption
   the autopilot runs P00->P13 (P04+ live for the first time). NEXT: watch for FAILURE DETAIL; verify inter-stage gap < 30 s
   (stage_journal timings + W492 pass timers); note W493 may reopen early stages on first adoption.
+- 20:40 Ship 61 preship FAILED (281 pass / 6 fail), all from W491/W493 test/registry drift, no production defect: tests called
+  the now-async gate facade without await (w358, w466), rule_registry + test_shot_splitting pointed at the old monolithic
+  p_stage_gates.mjs (symbols now in p_stage_gates/P07.mjs, P03.mjs), test_qa_reuse_ledger expected session ids in the QA key
+  (W491 made it session-free; provenance rechecked on read), test_p_supervisor ETIMEDOUT under load (22 s alone). Production
+  gate callers all await (p_stage_runtime, stage_runner); p_recovery_resolver uses the sync p_stage_gates_eager.mjs.
+  Fixed 7ac3243. RUNNING ship 62 (plan/orders/W449/ship62_runner.out, ship_run62.out) -> autopilot P00->P13 after adoption.
+- PENDING USER DECISION: deep-research report (YouTube research OSS). Proposed after EP001: YouTube Data API v3 provider
+  (automated outlier measurement + daily competitor snapshots; user adds YOUTUBE_API_KEY), YouTube Analytics OAuth once
+  uploads exist, user applies for Google Trends alpha; optional OpenCLIP thumbnail similarity, KeyBERT tags. Skip
+  transcript-api (yt-dlp subs already), Ollama (2 GB GPU), Tube Archivist/TubeSync (local media + ToS), YouTube.js /
+  operational-API (unofficial/unlicensed), BERTopic (no corpus), SerpApi/DataForSEO (paid). Current packaging evidence = 3
+  manual NexLev outliers measured 2026-09-24.
