@@ -10,6 +10,8 @@ import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const testRoot = fs.mkdtempSync(path.join(ROOT, "build", ".tmp-w289-frontier-"));
+fs.mkdirSync(path.join(testRoot,"build/config"),{recursive:true});
+for(const name of ["maintenance_policy.json","provider_registry.json"])fs.copyFileSync(path.join(ROOT,"build/config",name),path.join(testRoot,"build/config",name));
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const runId = `run-v1-${"a".repeat(64)}`;
 const reuseIdentity = hash("W255 S12 reuse identity fixture");
@@ -87,6 +89,17 @@ try {
   assert.equal(repeatedCalls, 0, "completed W255-compatible page and candidate checkpoints are reused");
   assert.equal(resumed.queryLedger.length, 2);
   assert.equal(resumed.candidateLedger.length, 3);
+
+  const crossRunCalls=[];
+  const nextRun=await runDiscoveryFrontier({root:testRoot,runId:`run-v1-${"c".repeat(64)}`,reuseIdentity,requirements:[{requirementId:"requirement-1",purpose:"fixture"}],queries:[query("requirement-1")],providers:{"fixture-local":{...provider,searchPage:async (id,text,options)=>{crossRunCalls.push(options.cursor);return provider.searchPage(id,text,options);}}}});
+  assert.deepEqual(crossRunCalls,[],"a new run reuses both fresh provider pages");
+  assert.equal(nextRun.queryLedger.length,2);
+  let changedAdapterCalls=0;
+  await runDiscoveryFrontier({root:testRoot,runId:`run-v1-${"d".repeat(64)}`,reuseIdentity,requirements:[{requirementId:"requirement-1",purpose:"fixture"}],queries:[query("requirement-1")],providers:{"fixture-local":{...provider,adapterFingerprint:hash("changed adapter"),searchPage:async (id,text,options)=>{changedAdapterCalls++;return provider.searchPage(id,text,options);}}}});
+  assert.equal(changedAdapterCalls,2,"changed adapter contract invalidates both pages");
+  let expiredCalls=0;
+  await runDiscoveryFrontier({root:testRoot,runId:`run-v1-${"e".repeat(64)}`,reuseIdentity,requirements:[{requirementId:"requirement-1",purpose:"fixture"}],queries:[query("requirement-1")],providers:{"fixture-local":{...provider,searchPage:async (id,text,options)=>{expiredCalls++;return provider.searchPage(id,text,options);}}},now:()=>Date.now()+86_400_001});
+  assert.equal(expiredCalls,2,"expired provider pages are queried again under the configured default TTL");
 
   let independentCalls = 0;
   const rateLimit = {

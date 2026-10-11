@@ -3,10 +3,17 @@
   "providerId": "dpla",
   "probeType": "live",
   "endpointLabel": "api.dp.la",
-  "contractHash": "5a31908efcccbe23b05e5e82581ab297a603a73a659f5379521c9ba273e1ae75",
-  "requestHash": "8786c2d729f41caa0cb153f3c253bb0fee09308c4c757fb67484d82b2de26632",
-  "responseHash": "268c35ae21cea0b4c72480d2f5bdd9b61723cbf4ad9846fe3cf8c7cb23b97cdd",
+  "contractHash": "a8d93d86a0bcd45230f4dc7a7c9e9154697920d492e659800a54ea2a58722c6d",
+  "requestHash": "71f783354d289ad7e60162bec46f482d600582ca201b7da70b5815b0e22a276e",
+  "responseHash": "7fd2a2ff4e0577d5f5c24ea9aacaa339c4b58cccebf7e13f56815b9e0f57f520",
   "observedPaths": [
+    "candidates.0.license",
+    "candidates.0.rawRights",
+    "candidates.0.rights",
+    "candidates.0.rightsEvidence",
+    "candidates.0.rightsStatement",
+    "candidates.0.sizeBytes",
+    "candidates.0.technicalEvidence.bytes",
     "candidates",
     "candidates.0",
     "candidates.0.attribution",
@@ -97,7 +104,6 @@
     "candidates.0.fullResolutionUrl",
     "candidates.0.height",
     "candidates.0.id",
-    "candidates.0.license",
     "candidates.0.licenseTemplate",
     "candidates.0.mediaResolutionSource",
     "candidates.0.mediaType",
@@ -110,7 +116,6 @@
     "candidates.0.providerAssetId",
     "candidates.0.providerId",
     "candidates.0.query",
-    "candidates.0.rawRights",
     "candidates.0.recordUrl",
     "candidates.0.relevanceCoverage",
     "candidates.0.relevanceMatchedTermCount",
@@ -126,15 +131,10 @@
     "candidates.0.resolutionStatus",
     "candidates.0.resolutionWidth",
     "candidates.0.reviewable",
-    "candidates.0.rights",
     "candidates.0.rights.license",
     "candidates.0.rights.normalizedClass",
     "candidates.0.rights.provider",
-    "candidates.0.rights.rawRights",
-    "candidates.0.rights.reason",
-    "candidates.0.rights.rightsStatus",
-    "candidates.0.rights.usable",
-    "candidates.0.rightsEvidence"
+    "candidates.0.rights.rawRights"
   ],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -143,12 +143,18 @@
     "pageSize": 10,
     "maxPageSize": 10
   },
-  "rightsEvidencePaths": [],
-  "technicalEvidencePaths": [],
-  "verdict": "FAIL",
-  "error": {
-    "code": "TECHNICAL_REJECT",
-    "message": "provider record lacks measured technical evidence"
-  },
-  "recordedAt": "2026-10-11T16:48:06.526Z"
+  "rightsEvidencePaths": [
+    "candidates.0.license",
+    "candidates.0.rawRights",
+    "candidates.0.rights",
+    "candidates.0.rightsEvidence",
+    "candidates.0.rightsStatement"
+  ],
+  "technicalEvidencePaths": [
+    "candidates.0.sizeBytes",
+    "candidates.0.technicalEvidence.bytes"
+  ],
+  "verdict": "PASS",
+  "error": null,
+  "recordedAt": "2026-10-11T17:01:13.532Z"
 }

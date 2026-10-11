@@ -39,6 +39,11 @@ try {
   assert.equal(exhausted.action, "DO_NOT_REPLAY");
 
   assert.deepEqual(store.recoverCheckpoint(`work-v1-${"c".repeat(64)}`), {status: "STALE_CHECKPOINT", action: "REOPEN_CHECKPOINT", checkpoint: null});
+  const stageKey = computeWorkUnitKey({runId, stageId: "P11", unitType: "chapter", unitId: "one", producerVersion: "test-v1", inputHashes});
+  const stageStore = openCheckpointStore({root, runId, stageId: "P11"});
+  assert.equal(stageStore.writeCheckpoint(stageKey, {...initial, workUnitId: stageKey}).stageId, "P11");
+  assert.equal(stageStore.readCheckpoint(stageKey).stageId, "P11");
+  assert.throws(() => openCheckpointStore({root, runId, stageId: "P10"}).readCheckpoint(stageKey), /STALE_CHECKPOINT/);
   const saved = fs.readFileSync(path.join(root, "build", "runtime", "checkpoints", runId, `${workUnitId}.json`), "utf8");
   assert.match(saved, /outputManifestHash/);
   assert.doesNotMatch(saved, /media bytes|sourceUrl|secret/i);

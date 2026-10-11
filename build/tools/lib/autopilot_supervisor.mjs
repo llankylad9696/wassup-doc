@@ -62,6 +62,7 @@ import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
 import {openStageRetryStore,computePStageInputIdentity,stageRouteHealthHash} from "./stage_retry_store.mjs";
 import {collectPReadiness} from "./p_readiness.mjs";
+import {appendStageTimingEvents} from "./stage_timing.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -7639,6 +7640,10 @@ export class AutopilotSupervisor {
       let liveMap=null;
       try { liveMap=json(path.join(this.root,"production/EXECUTION_MAP.json")); } catch { /* validateManifest reports malformed machine state */ }
       if(isPipelineMap(liveMap)) {
+        const passStart=Date.now(),passId=crypto.randomUUID(),phaseEvents=[];
+        let phaseStage="P00";
+        const measure=(name,fn)=>{const startedAt=Date.now();try{return fn();}finally{const endedAt=Date.now();phaseEvents.push({schemaVersion:1,event:"supervisor-pass",eventId:`${passId}:${name}`,episode:job.episode,stage:phaseStage,status:"observed",phase:name,startedAt:new Date(startedAt).toISOString(),endedAt:new Date(endedAt).toISOString(),durationMs:endedAt-startedAt,recordedAt:new Date().toISOString()});}};
+        try {
         job=validateManifest(this.root,dir);
         if(job.pipelineId!=="p00-p13-v1") {
           this.releaseLease(dir,"legacy-job-migration-required");
@@ -7648,18 +7653,21 @@ export class AutopilotSupervisor {
         const pRevision=this.adoptPublishedRevision({dir,job,policy});
         if(!pRevision.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:pRevision.reason,revision:pRevision.revision||null};}
         if(pRevision.adopted)job=json(path.join(dir,"job.json"));
-        if(!dryRun){try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before */}}
-        const selected=resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()});
+        if(!dryRun){measure("engine-rebind",()=>{try{const rebind=applyPEngineRebind({root:this.root,episode:job.episode,job});if(rebind?.applied)console.log(`P engine rebind ${rebind.row.seq}: kept run ${rebind.row.runId.slice(0,16)}, reopened ${rebind.firstReopened||"none"} (${rebind.changedPathCount??rebind.changedPaths?.length} engine paths changed)`);}catch(error){/* fail closed: no rebind row, so P00 currency stays failed and P00 re-freezes as before */}});}
+        const selected=measure("recovery-boundary",()=>resolvePipelineBoundary({root:this.root,episode:job.episode,job,map:liveMap,now:this.now()}));
+        phaseStage=selected.boundary?.id||"P13";
         if(dryRun)return {status:"planned",stage:selected.boundary?.id||null,pipelineId:liveMap.pipelineId};
         if(selected.boundary&&stopBefore===selected.boundary.id){this.releaseLease(dir,"stop-before-P-boundary");return {status:"stopped-before",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};}
+        const pJobDir=path.relative(this.root,dir).replaceAll("\\","/");
+        const preStageIdentity=selected.boundary?measure("stage-input-identity",()=>computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:pJobDir})):null;
         if(selected.boundary){
-          const readiness=this.inspectPReadiness({root:this.root,episode:job.episode,jobDir:path.relative(this.root,dir).replaceAll("\\","/"),now:this.now(),owner:{instanceId:this.instanceId,pid:this.processId},boundary:selected});
+          const readiness=measure("readiness",()=>this.inspectPReadiness({root:this.root,episode:job.episode,jobDir:pJobDir,now:this.now(),owner:{instanceId:this.instanceId,pid:this.processId},boundary:selected,inputIdentityHash:preStageIdentity}));
           for(const id of readiness.summary?.aheadBlockingIds||[]){const row=readiness.rows?.find(candidate=>candidate.id===id);const stage=(row?.stages||[]).filter(candidate=>/^P\d+$/.test(candidate)).sort()[0]||"unknown";console.log(`P_READINESS_AHEAD_GAP ${id} stage=${stage}`);}
           if(!readiness.ready){const times=readiness.rows.filter(row=>readiness.summary.blockingIds.includes(row.id)&&row.nextEligibleAt).map(row=>row.nextEligibleAt).sort();return {status:readiness.disposition==="DEFERRED"?"deferred-p-stage":"engine-not-ready",reason:"P_PREREQUISITES_UNREADY",readiness,nextStage:selected.boundary.id,nextEligibleAt:times[0]||null};}
         }
         let pRetryRecovered=false;
         if(selected.boundary){
-          const inputIdentityHash=computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,now:this.now()});
+          const inputIdentityHash=preStageIdentity,routeHealthHash=stageRouteHealthHash({}, {root:this.root,env:process.env}),retryStore=openStageRetryStore({root:this.root}),park=retryStore.parkUnchanged({identity:{episodeId:job.episode,stageId:selected.boundary.id,inputIdentityHash},routeHealthHash,now:this.now()});
           if(park.parked){this.releaseLease(dir,"unchanged-P-stage-result-parked");return {status:"deferred-p-stage",stage:selected.boundary.id,nextEligibleAt:park.record?.nextEligibleAt||null,reason:"unchanged P stage failure remains parked until input, route health, or typed eligibility changes"};}
           pRetryRecovered=Boolean(park.routeChanged||park.inputChanged||park.timeEligible);
           if(pRetryRecovered&&job.state?.deferredWorker?.status==="deferred-p-stage"){this.persist(dir,job,{deferredWorker:null,failure:null,status:"claimed"});job=json(path.join(dir,"job.json"));}
@@ -7681,10 +7689,10 @@ export class AutopilotSupervisor {
           return {status:"leased",jobId:job.jobId,episode:job.episode};
         if(autopilotDrainRequested(this.root,this.processId)) return {status:"drain-requested"};
         const invocation=pipelineStageCommand({root:this.root,stage:selected.boundary,job});
-        const priorResults=new Set(listPipelineStageResults({root:this.root,episode:job.episode}));
+        const priorResults=new Set(measure("result-scan-before",()=>listPipelineStageResults({root:this.root,episode:job.episode})));
         const traceLaunch=pStageTraceLaunch({root:this.root});
-        const result=this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{...traceLaunch.env}});
-        const newResults=listPipelineStageResults({root:this.root,episode:job.episode}).filter(file=>!priorResults.has(file));
+        const result=measure("stage-execution",()=>this.executor.runPackage?.({root:this.root,episode:job.episode,stage:selected.boundary,script:invocation.packageScript,args:invocation.args,step:{kind:"p-stage",id:selected.boundary.id},env:{...traceLaunch.env}}));
+        const newResults=measure("result-scan-after",()=>listPipelineStageResults({root:this.root,episode:job.episode})).filter(file=>!priorResults.has(file));
         let stageResult=null;
         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
         let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
@@ -7708,7 +7716,7 @@ export class AutopilotSupervisor {
             if(receiptBound&&freshStage?.state===RecoveryState.COMPLETED_STALE&&freshStage.errors?.[0])
               staleCompletion=nextPStageStaleCompletion(job.state?.pStageStaleCompletion,{
                 stageId:selected.boundary.id,
-                inputIdentityHash:computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),
+                inputIdentityHash:measure("post-stage-input-identity",()=>computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:pJobDir})),
                 reason:redactSecretText(String(freshStage.errors[0]),{root:this.root}).slice(0,500),
               });
           } catch(error) { validResult=false; completionRejection=`COMPLETE result validation failed: ${String(error?.message||error)}`; }
@@ -7722,9 +7730,11 @@ export class AutopilotSupervisor {
             action=staleCompletion?.pause?"PAUSE_CHECKPOINT":stageResult?.error?.action||(processExitedWithoutResult&&result?.ok!==true&&result?.classification!=="engine-not-ready"?"PAUSE_CHECKPOINT":null),
             reason=redactSecretText(String(staleCompletion?.reason||stageResult?.error?.message||(stageResult?.status==="COMPLETE"?completionRejection:null)||stderr||completionRejection||result?.error||"P stage did not produce one valid invocation-bound result"),{root:this.root}).slice(0,500),
             deferred=validResult&&["DEFERRED","BACKOFF"].includes(stageResult.status)||action==="PAUSE_CHECKPOINT";
-          if(processExitedWithoutResult){
+          // A launcher that never spawned (engine-not-ready, e.g. NPM_EXECPATH_UNAVAILABLE) ran no stage: parking it would
+          // block the unchanged stage after the launcher is fixed (2026-10-11 canary).
+          if(processExitedWithoutResult&&result?.classification!=="engine-not-ready"){
             const retryStore=openStageRetryStore({root:this.root}),retryIdentity={episodeId:job.episode,stageId:selected.boundary.id,
-              inputIdentityHash:computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:path.relative(this.root,dir).replaceAll("\\","/")}),
+              inputIdentityHash:measure("post-stage-input-identity",()=>computePStageInputIdentity({root:this.root,episodeId:job.episode,stageId:selected.boundary.id,job,jobDir:pJobDir})),
               routeHealthHash:stageRouteHealthHash({}, {root:this.root,env:process.env})};
             const prior=retryStore.readStageAttempt(retryIdentity);
             retryStore.recordStageClassification({identity:retryIdentity,classification:code,attempt:(prior?.attempt||0)+1,nextEligibleAt:null,routeHealthHash:retryIdentity.routeHealthHash,lastAttemptAt:this.timestamp()});
@@ -7746,6 +7756,11 @@ export class AutopilotSupervisor {
         }
         if(job.state?.pStageStaleCompletion)this.persist(dir,job,{pStageStaleCompletion:null});
         return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId};
+        } finally {
+          const endedAt=Date.now();
+          phaseEvents.push({schemaVersion:1,event:"supervisor-pass",eventId:`${passId}:total`,episode:job.episode,stage:phaseStage,status:"observed",phase:"total",startedAt:new Date(passStart).toISOString(),endedAt:new Date(endedAt).toISOString(),durationMs:endedAt-passStart,recordedAt:new Date().toISOString()});
+          try{appendStageTimingEvents(this.root,phaseEvents);}catch(error){console.warn(`P supervisor timing unavailable: ${redactSecretText(String(error?.message||error),{root:this.root})}`);}
+        }
       }
       revisionPending=this.hasPublishedRevision({job,policy})||Boolean(job.state?.pendingRevision);
       if (isLegacyStartupInfrastructureFailure(job)) {

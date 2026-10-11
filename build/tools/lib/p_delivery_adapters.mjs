@@ -66,15 +66,17 @@ export function buildQaReuseIdentity({scope,mediaManifest,policy,rubric,route,re
   if((reviewerIdentity.sessionId&&reviewerIdentity.sessionId===producerIdentity.sessionId)||(reviewerIdentity.requestId&&reviewerIdentity.requestId===producerIdentity.requestId))throw new TypeError("QA reuse identity requires distinct producer and reviewer identities");
   const artifacts=mediaManifest.items.map(item=>({itemId:item.itemId,sha256:String(item.sha256||"").replace(/^sha256:/,""),kind:item.kind||item.type||null})).sort((a,b)=>a.itemId.localeCompare(b.itemId));
   if(artifacts.some(item=>!item.itemId||!hashPattern.test(item.sha256)))throw new TypeError("QA reuse identity requires current artifact hashes");
-  const components={scope,artifacts,policyHash:reuseValueHash(policy??{}),rubricHash:reuseValueHash(rubric??{}),route:route||{},reviewerIdentity,producerIdentity,findings:normalizeFindingIdentity(findings)};
+  const components={scope,artifacts,policyHash:reuseValueHash(policy??{}),rubricHash:reuseValueHash(rubric??{}),route:route?{provider:route.provider,model:route.model,transport:route.transport||null}:null,reviewerRoute:{provider:reviewerIdentity.provider,model:reviewerIdentity.model},producerRoute:{provider:producerIdentity.provider,model:producerIdentity.model},findings:normalizeFindingIdentity(findings)};
   const componentDigests=reuseComponentDigests(components);
   return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
 }
 
 function qaRequestIdentity({scope,mediaManifest,policy,rubric,route,reviewerIdentity,producerIdentity,episode,runId}){
-  // A requested reviewer may be selected dynamically. Bind the frozen route
-  // policy here and validate the actual independent identity on every read.
-  const components={scope,episode,runId,mediaManifest,policy,rubric:rubric||null,route:route||null,reviewerIdentity:reviewerIdentity||null,producerIdentity};
+  // Requests bind exact media bytes and frozen review configuration. Session,
+  // account, run, and attempt identities remain in the cached provenance.
+  const media=mediaManifest.items.map(item=>({itemId:item.itemId,kind:item.kind||item.type||null,sha256:item.sha256,frames:(item.framePackets||[]).map(row=>row.sha256),audio:(item.audioStems||[]).map(row=>row.sha256)}));
+  const reviewerRoute=reviewerIdentity?{provider:reviewerIdentity.provider,model:reviewerIdentity.model,transport:reviewerIdentity.transport||null}:null;
+  const components={scope,episode,media,policy,rubric:rubric||null,route:route?{provider:route.provider,model:route.model,transport:route.transport||null,reasoningEffort:route.reasoningEffort||null}:null,reviewerRoute,producerRoute:{provider:producerIdentity.provider,model:producerIdentity.model},implementationHash:fileHash(new URL(import.meta.url))};
   const componentDigests=reuseComponentDigests(components);
   return {componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
 }
@@ -128,6 +130,9 @@ export async function adaptS27IndependentQa({context, scope, mediaManifest, revi
   const requestIdentity=expectedReviewer&&expectedRoute||context.policy?.productionLunaTransport?qaRequestIdentity({scope,mediaManifest,policy:context.policy,rubric:context.policy?.qaRubric||context.policy?.rubric,route:expectedRoute,reviewerIdentity:expectedReviewer,producerIdentity,episode:context.episode,runId:context.runId}):null;
   const cacheFile=requestIdentity?path.join(context.root,"build/runtime/qa_reuse",`${requestIdentity.identitySha256}.json`):null;
   let review=cacheFile?readQaCache(cacheFile,requestIdentity):null;
+  // A cached review from another run or producer must pass the current
+  // provenance gate before reuse; content identity alone is insufficient.
+  if(review&&(review.runId!==context.runId||review.producerIdentity?.sessionId!==producerIdentity?.sessionId||review.producerIdentity?.requestId!==producerIdentity?.requestId))review=null;
   const reused=!!review;
   if(!review)review=await reviewer({scope, mediaManifest, episodeId: context.episode, runId: context.runId, producerIdentity});
   assertSchema(review, "PIndependentReviewV1");
@@ -524,6 +529,9 @@ function guardedP12Concat({context, args, scope} = {}) {
     return {id: row.id, file: row.path, sha256: row.sha256, expectedSeconds: expectedDurationMs / 1000};
   });
   if (entries.some(row => !Number.isFinite(row.expectedSeconds) || row.expectedSeconds <= 0)) throw Object.assign(new Error("P12 chapter manifest has an invalid locked duration"), {code: "QA_BLOCK"});
+  const profileBinding=loadDeliveryProfile(root),concatKey=reuseValueHash({chapters:entries.map(row=>({id:row.id,sha256:row.sha256,expectedSeconds:row.expectedSeconds})),graphHash:graph.graphHash,chapterInputs:chapterInputIndex.chapters.map(row=>({id:row.chapterId,sha256:row.sha256})),deliveryProfile:profileBinding.sha256,audioTool:fileHash(safeFile(root,"build/tools/mix_final_audio.mjs")),implementationHash:fileHash(new URL(import.meta.url))});
+  const reuseFile=safeFile(root,`build/runtime/qa_reuse/concat/${concatKey}.json`);
+  const cached=fs.existsSync(reuseFile)?readJson(root,`build/runtime/qa_reuse/concat/${concatKey}.json`):null;
   const concatRelative = `build/concat_manifest_${episode}.json`;
   const concatManifest = {schemaVersion: 1, episode, runId: context.stageRunId, orderedChapterIds: entries.map(row => row.id), entries, totalExpectedSeconds: entries.reduce((sum, row) => sum + row.expectedSeconds, 0)};
   writeJson(root, concatRelative, concatManifest);
@@ -532,6 +540,14 @@ function guardedP12Concat({context, args, scope} = {}) {
   const listText = entries.map(row => `file '${safeFile(root, row.file).replaceAll("\\", "/").replaceAll("'", "\\'")}'`).join("\n") + "\n";
   fs.writeFileSync(listFile, listText, {flag: "w"});
   const concatTemp = `videos/${episode}/_tmp_concat.mp4`, finalTemp = `videos/${episode}/_tmp_final.mp4`, finalPath = `videos/${episode}/${episode}_FINAL.mp4`;
+  if(cached?.schemaVersion===1&&cached.inputHash===concatKey&&cached.runId===context.runId&&cached.finalPath===finalPath&&hashPattern.test(cached.finalHash||"")&&fs.existsSync(safeFile(root,finalPath))&&projectSha(root,finalPath)===cached.finalHash&&cached.oracle?.ok===true&&cached.oracle.subjectSha256===cached.finalHash&&cached.attestation?.outputSha256===cached.finalHash){
+    const oracleRelative=`build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/render_oracle.json`,attestationPath=`build/audio_mix_${episode}.json`;
+    writeJson(root,oracleRelative,cached.oracle);
+    const attestation={...cached.attestation,runId:context.stageRunId,stageRunId:context.stageRunId,pipelineRunId:context.runId};writeJson(root,attestationPath,attestation);
+    const basePass={...cached.finalMediaPass,runId:context.stageRunId,renderOracle:{path:oracleRelative,sha256:projectSha(root,oracleRelative)},concatManifest:concatRelative,concatManifestSha256:projectSha(root,concatRelative),audio:{...cached.finalMediaPass.audio,mixAttestation:attestationPath,mixAttestationSha256:projectSha(root,attestationPath)}};
+    writeJson(root,"build/final_media_pass.json",basePass);fs.rmSync(safeFile(root,listRelative),{force:true});
+    return {status:"PASS",adapterId:"p12-guarded-concat",stageRunId:context.stageRunId,assemblyRunId:hash(`${graph.graphHash}:${concatKey}:${cached.finalHash}`),finalPath,finalHash:cached.finalHash,producerIdentity:{model:"p-stage-runtime",provider:"engine",sessionId:`p12-concat-session-${cached.finalHash}`,requestId:`p12-concat-request-${cached.finalHash}`}};
+  }
   command(ffmpegPath(), ["-hide_banner", "-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", safeFile(root, concatTemp)], "P12 chapter concat", {cwd: root});
   const duration = Number(command(ffprobePath(), ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", safeFile(root, concatTemp)], "P12 concat duration probe").stdout.trim());
   if (!Number.isFinite(duration) || duration <= 0 || Math.abs(duration - concatManifest.totalExpectedSeconds) > 0.75) throw Object.assign(new Error("P12 concat duration does not match the locked chapter set"), {code: "QA_BLOCK"});
@@ -559,8 +575,9 @@ function guardedP12Concat({context, args, scope} = {}) {
       chapterAudio, p09CueMixing: "applied-once-in-P11", narrationContinuity: "byte-identical-concat"}};
   writeJson(root, "build/final_media_pass.json", basePass);
   fs.rmSync(safeFile(root, concatTemp), {force: true}); fs.rmSync(safeFile(root, listRelative), {force: true});
-  const assemblyRunId = hash(`${context.runId}:${projectSha(root, `videos/${episode}/chapters/render_manifest.json`)}:${finalHash}`);
-  return {status: "PASS", adapterId: "p12-guarded-concat", stageRunId: context.stageRunId, assemblyRunId, finalPath, finalHash, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: context.stageRunId, requestId: context.stageRunId}};
+  const assemblyRunId = hash(`${graph.graphHash}:${concatKey}:${finalHash}`);
+  writeJson(root,`build/runtime/qa_reuse/concat/${concatKey}.json`,{schemaVersion:1,inputHash:concatKey,runId:context.runId,finalPath,finalHash,oracle:{...finalOracle,subjectSha256:finalHash},attestation:audioAttestation,finalMediaPass:basePass});
+  return {status: "PASS", adapterId: "p12-guarded-concat", stageRunId: context.stageRunId, assemblyRunId, finalPath, finalHash, producerIdentity: {model: "p-stage-runtime", provider: "engine", sessionId: `p12-concat-session-${finalHash}`, requestId: `p12-concat-request-${finalHash}`}};
 }
 
 export function createP12ProductionServices({context} = {}) {
@@ -672,6 +689,12 @@ export function createP12ProductionServices({context} = {}) {
     },
     creativeAcceptance: async ({context: active, assembly, independentReview}) => {
       if (!independentReview || independentReview.verdict !== "PASS") throw Object.assign(new Error("P12 Opus acceptance requires completed independent media review"), {code: "QA_BLOCK"});
+      const creativeIdentity={identitySha256:reuseIdentitySha256(reuseComponentDigests({episode:active.episode,finalSha256:assembly.finalHash,graphHash:assembly.graphHash,chapterManifestHash:assembly.chapterManifestHash,observedMediaHashes:[...independentReview.observedMediaHashes].sort(),findings:independentReview.findings,reviewerRoute:{provider:independentReview.reviewerIdentity?.provider,model:independentReview.reviewerIdentity?.model},policy:active.policy?.actualMediaReview||active.policy?.productionLunaTransport||null,acceptanceRoute:{provider:"claude-local",model:"claude-opus-5-5"},implementationHash:fileHash(new URL(import.meta.url))}))};
+      const creativeFile=path.join(root,"build/runtime/qa_reuse/creative",`${creativeIdentity.identitySha256}.json`);
+      const prior=readQaCache(creativeFile,creativeIdentity);
+      if(prior?.verdict==="PASS"&&prior?.reviewerIdentity?.model==="claude-opus-5-5"&&prior?.reviewerIdentity?.sessionId!==independentReview.reviewerIdentity?.sessionId&&prior?.reviewerIdentity?.requestId!==independentReview.reviewerIdentity?.requestId){
+        return {...prior,episodeId:active.episode,runId:active.runId,producerIdentity:independentReview.reviewerIdentity,inputHashes:{...prior.inputHashes,assembly:`sha256:${hash(JSON.stringify(assembly))}`},observedMediaHashes:independentReview.observedMediaHashes,...(independentReview.mediaObservation?{mediaObservation:independentReview.mediaObservation}:{})};
+      }
       const prompt = `Review the independent P12 media review for ${active.episode}. Assembly: ${JSON.stringify(assembly)}. Review: ${JSON.stringify(independentReview)}. Return JSON with verdict and findings; identify any concern and do not override missing evidence.`;
       const response = await routes.opusClient.call("p12-creative-acceptance", {userText: prompt, jsonMode: true, requestedOutputTokens: 3000});
       if (response.error) throw Object.assign(new Error(response.reason || "P12 Opus acceptance route failed"), {code: "QA_BLOCK"});
@@ -679,11 +702,13 @@ export function createP12ProductionServices({context} = {}) {
       const requestId = response.requestId || response.authoredBy?.requestId || "";
       const identity = {model: response.authoredBy?.model || "claude-opus-5-5", provider: response.authoredBy?.provider || "claude-local", sessionId: response.authoredBy?.sessionId || null, requestId};
       if(independentReview.mediaObservation&&(!identity.requestId||!identity.sessionId||identity.model!=="claude-opus-5-5"||identity.provider!=="claude-local"))throw Object.assign(new Error("P12 Gemini-backed creative acceptance requires the actual non-null Opus session and request identity"),{code:"QA_BLOCK"});
-      return {episodeId: active.episode, runId: active.runId, reviewId: `p12-creative-${requestId || active.stageRunId}`, scope: "P12_CREATIVE",
+      const creative={episodeId: active.episode, runId: active.runId, reviewId: `p12-creative-${requestId || active.stageRunId}`, scope: "P12_CREATIVE",
         producerIdentity: independentReview.reviewerIdentity, reviewerIdentity: identity, route: {provider: "claude-local", model: "claude-opus-5-5", reasoningEffort: "high"},
         inputHashes: {assembly: `sha256:${hash(JSON.stringify(assembly))}`}, observedMediaHashes: independentReview.observedMediaHashes,
         ...(independentReview.mediaObservation?{mediaObservation:independentReview.mediaObservation}:{}),findings: Array.isArray(parsed.findings) ? parsed.findings : [], verdict: parsed.verdict, requestId,
         responseId: response.responseId || null, usage: response.usage || {available: false}, reviewedAt: new Date().toISOString()};
+      if(creative.verdict==="PASS")writeQaCache(creativeFile,creativeIdentity,creative);
+      return creative;
     },
     auditFinalMedia: async ({context: active}) => {
       const result = await active.services.runPAdapterTool({adapterId: "p12-final-media-audit", tool: "final-media-audit", scope: "FINAL_MEDIA_AUDIT", args: {}});

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import crypto from "node:crypto";
 import {assertFixtureEpisode, FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
-import {resolveGaps, validateGapResolution, buildTerminalGapLedger} from "./p08_gap_resolution.mjs";
+import {resolveGaps, validateGapResolution, buildTerminalGapLedger, checkpointGap} from "./p08_gap_resolution.mjs";
 import {buildQueryVariants} from "./lib/query_builder.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {reviewP08WidenedPicks,applyReviewedWidenedPicks} from "./p08_gap_resolution.mjs";
 import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const fixtureEpisode = assertFixtureEpisode(`${FIXTURE_RANGE_LABEL.split("-")[0].slice(0, -2)}37`, "scope P08 contract tests");
 assert.match(fixtureEpisode, /^EP\d{3}$/);
@@ -88,7 +89,21 @@ assert.equal(managed.resolutions[0].opusDecisionReceipt.routeEvidence.executionH
 const managedExhausted = await resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("all configured models exhausted"), {code: "QUOTA_EXHAUSTED"}); }}, policy});
 assert.equal(managedExhausted.resolutions[0].terminalCode, "QUOTA_EXHAUSTED");
 assert.equal(managedExhausted.resolutions[0].opusDecisionReceipt, null, "exhaustion never creates a model decision receipt");
-await assert.rejects(resolveGaps({gaps: [makeGap()], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async () => { throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"}); }}, policy}), error => error.code === "AUTH_UNAVAILABLE");
+const partial=await resolveGaps({gaps: [makeGap(),makeGap({gapId:"gap-b"})], frontier: makeFrontier(), opusClient: {managedEditorialBudget: true, complete: async request => { if(JSON.parse(request.userText).gapId==="gap-a")throw Object.assign(new Error("not authorized"), {code: "AUTH_UNAVAILABLE"});return managedClient.complete(request); }}, policy});
+assert.equal(partial.deferred.length,1,"typed editorial failure is retained as a deferred gap");
+assert.equal(partial.deferred[0].code,"AUTH_UNAVAILABLE");
+assert.equal(partial.resolutions[0].gapId,"gap-b","later independent gap still resolves");
+
+// A deferred gap does not poison a later completed gap checkpoint.
+const gapRoot=makeTestTempDir("p08-gap-units"),gapContext={root:gapRoot,episode:fixtureEpisode,runId:`run-v1-${"8".repeat(64)}`,policy:{editorialModelOptions:{policyHash:"fixture"}},runConfig:{inputHashes:{}}};
+try{
+ let calls=0;const unitResolver=async({gaps})=>{calls++;return gaps[0].gapId==="gap-a"?{resolutions:[],deferred:[{gapId:"gap-a",code:"AUTH_UNAVAILABLE"}]}:{resolutions:[{gapId:"gap-b",terminalCode:"NO_COVERAGE"}],deferred:[]};};
+ const args={context:gapContext,frontier:makeFrontier(),opusClient:managedClient,policy,queryLedger:[],resolver:unitResolver};
+ assert.equal((await checkpointGap({...args,gap:makeGap()})).deferred.length,1);
+ assert.equal((await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})})).resolutions[0].gapId,"gap-b");
+ await checkpointGap({...args,gap:makeGap({gapId:"gap-b"})});assert.equal(calls,2,"completed gap is reused after a peer defers");
+ const stored=JSON.parse(fs.readFileSync(`${gapRoot}/build/runtime/pipeline/stage_retries.json`,"utf8"));assert(Object.keys(stored.workUnits).some(key=>key.includes("P08:deferred:")));
+}finally{removeTempDirSafe(gapRoot);}
 
 const p08Fixture=createLunaTransportFixture({taskName:"p08-independent-review",base:process.cwd()}),p08Context=p08Fixture.context;
 try {

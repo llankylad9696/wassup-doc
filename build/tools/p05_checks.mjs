@@ -3,13 +3,41 @@ import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS13S15CandidateChecks} from "./lib/p_media_adapters.mjs";
-import {buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
+import {buildCandidateCheckContext,runCandidateChecks,buildRejectionLedger,buildUncertaintyLedger} from "./lib/candidate_checks.mjs";
+import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store.mjs";
+import fs from "node:fs";
 import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
+const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE"]);
+const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
+export async function checkpointPair(context,pair,fairUse){
+  const identity=sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:context.policy?.productionLunaTransport||null,implementationHash,runId:context.runId});
+  const artifact={relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/${identity}.json`,schemaName:"P05PairCheckpointV1"};
+  const store=context.retryStore||openStageRetryStore({root:context.root});
+  let result;
+  try{
+    const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement),runId:context.runId},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact,produce:async()=>{
+      const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
+      return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
+    }});
+    result=JSON.parse(unit.outputBytes.toString("utf8"));
+  }catch(error){
+    if(!deferredCodes.has(error?.code))throw error;
+    const checkContext=buildCandidateCheckContext({requirement:pair.requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,adjudicationReceipt:pair.requirement.adjudicationReceipt||null});
+    const check=runCandidateChecks({candidate:pair.candidate,requirement:pair.requirement,checkContext,capabilitySnapshot:context.capabilitySnapshot,mediaProbe:{status:"UNKNOWN",reason:`deferred ${error.code}`,evidenceRef:null}});
+    // A transport failure cannot turn a prior metadata score into an eligible pair.
+    const relevance=check.checks.find(row=>row.type==="relevance");relevance.status="UNKNOWN";relevance.reason=`deferred ${error.code}; no current relevance decision`;check.decision="REJECT";
+    result={status:"DEFERRED",cause:{code:error.code,nextEligibleAt:error.nextEligibleAt||null},reviewed:{check,checkContext,checkedCandidate:pair.candidate,materialization:null}};
+    const deferredIdentity=sha({identity,cause:result.cause,at:new Date().toISOString(),nonce:crypto.randomUUID()});
+    await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:deferred:${deferredIdentity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{route:sha(context.policy?.productionLunaTransport||null)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/deferred-${deferredIdentity}.json`,schemaName:"P05DeferredPairV1"},produce:async()=>({bytes:JSON.stringify(result)})});
+  }
+  if(result.status==="COMPLETE"&&result.reviewed?.materialization?.asset){const asset=result.reviewed.materialization.asset,file=path.resolve(context.root,asset.path),base=path.resolve(context.root);if(!file.startsWith(`${base}${path.sep}`)||!fs.existsSync(file)||crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 completed pair materialization is stale"),{code:"STALE_CHECKPOINT"});}
+  return result;
+}
 function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
 export async function produceP05(context){
   const candidateSet=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"});
@@ -22,9 +50,9 @@ export async function produceP05(context){
   for(const pair of orderFallbackLast([...pairs.values()],pair=>pair.candidate?.rights?.license)){
     if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
     const fairUse=isFallbackRightsBasis(pair.candidate?.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;
-    const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
+    const unit=await checkpointPair(context,pair,fairUse),reviewed=unit.reviewed;
     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
-    if(reviewed.fairUseDenied){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);continue;}
+    if(reviewed.fairUseDenied||unit.status==="DEFERRED"){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);continue;}
     let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);
     const checkedPair=reviewed.check.checkedPair;if(!checkedPair?.sourceContentSha256||!checkedPair?.pairViewSha256)throw Object.assign(new Error("P05 attempted pair lacks source-content and pair-view identities"),{code:"SCHEMA_MISMATCH"});
     const observation={observationId:`p05-observation-${checkedPair.pairViewSha256}`,candidateId:measured.candidateId,requirementId:pair.requirement.opportunityId,sourceContentSha256:checkedPair.sourceContentSha256,pairViewSha256:checkedPair.pairViewSha256,measuredTechnical:reviewed.check.checks.find(row=>row.type==="technical")||null,relevance:reviewed.check.checkedPair.score||null,scoredBy:reviewed.relevanceReceipt?.envelope?.selectedModel||"local-candidate-checks",relevanceReceiptHash:reviewed.relevanceReceipt?sha(reviewed.relevanceReceipt):null};

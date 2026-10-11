@@ -227,7 +227,12 @@ const forwardSafeOutput=(source,destination)=>{
 };
 forwardSafeOutput(child.stdout,process.stdout);
 forwardSafeOutput(child.stderr,process.stderr);
-const heartbeat=setInterval(()=>{tracker.heartbeat("child process still running");heartbeatSideLaneRunner();},15000);
+const heartbeat=setInterval(()=>{
+  try{tracker.heartbeat("child process still running");}
+  catch(error){console.warn(`stage heartbeat deferred: ${redactSecretText(String(error?.code||error?.message||error),{env:childEnv})}`);}
+  try{heartbeatSideLaneRunner();}
+  catch(error){console.warn(`side lane heartbeat deferred: ${redactSecretText(String(error?.code||error?.message||error),{env:childEnv})}`);}
+},15000);
 // On Windows, killing the stage wrapper's immediate Node child does not reliably terminate the
 // nested stage_runner/reviewer descendants that child spawned.  That left a supposedly stopped
 // production stage continuing to spend provider quota and mutate checkpoints after Ctrl+C.  The

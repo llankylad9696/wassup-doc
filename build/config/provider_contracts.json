@@ -2976,7 +2976,10 @@
           "deadlineMs": 30000,
           "pageSize": 1,
           "allowedEndpoints": [
-            "https://api.dp.la/v2/items"
+            "https://api.dp.la/v2/items",
+            "https://s3.amazonaws.com/NARAprodstorage/",
+            "https://s3.us-east-1.amazonaws.com/NARAprodstorage/",
+            "https://nara-media-001.s3.amazonaws.com/arcmedia/"
           ]
         }
       }

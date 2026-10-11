@@ -132,7 +132,7 @@ test("P09 cue inputs recheck selected classes and wildcard silence at the gate",
 });
 
 test("P09 post gate supplies the frozen policy in producer shape",()=>{
-  const source=fs.readFileSync(path.join(ROOT,"build/tools/lib/p_stage_gates.mjs"),"utf8");
+  const source=fs.readFileSync(path.join(ROOT,"build/tools/lib/p_stage_gates/P09.mjs"),"utf8");
   assert(source.includes("const audioPolicy={document:policy,sha256:rawHash};"));
   assert(!source.includes("audioPolicyHash:frozenHash}"));
 });

@@ -13,6 +13,12 @@ function storeDir(root,episode,...parts){
   return dir;
 }
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+const stable=value=>Array.isArray(value)?`[${value.map(stable).join(",")}]`:value&&typeof value==="object"?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}`:JSON.stringify(value??null);
+function sourceKey({providerId,providerItemId,sourceUrl,contractHash,transferHash=null}){
+  if(!providerId||!providerItemId||!sourceUrl||!HEX.test(String(contractHash||"")))throw new TypeError("episode media source needs provider, item, URL and contract hash");
+  if(transferHash!==null&&!HEX.test(String(transferHash)))throw new TypeError("episode media transfer hash is invalid");
+  return sha(stable({providerId,providerItemId,sourceUrl,contractHash,transferHash}));
+}
 function verifiedRead(file,expected){
   let stat;try{stat=fs.lstatSync(file);}catch{return null;}
   if(!stat.isFile()||stat.isSymbolicLink())return null;
@@ -37,6 +43,25 @@ export function putEpisodeMedia({root,episode,bytes,extension}){
   const digest=sha(bytes),file=episodeMediaObjectPath({root,episode,sha256:digest,extension});
   writeOnce(file,bytes);
   return {sha256:digest,path:file};
+}
+/** Index only a refetch identity and digest. The bytes remain in the transient episode CAS. */
+export function putEpisodeMediaSource({root,episode,providerId,providerItemId,sourceUrl,contractHash,transferHash=null,bytes,extension}){
+  const key=sourceKey({providerId,providerItemId,sourceUrl,contractHash,transferHash});
+  const object=putEpisodeMedia({root,episode,bytes,extension});
+  const file=path.join(storeDir(root,episode,"sources"),`${key}.json`);
+  const record={schemaVersion:1,key,sha256:object.sha256,extension:safeExt(extension)};
+  const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp,`${JSON.stringify(record)}\n`,{flag:"wx"});
+  fs.renameSync(temp,file);
+  return object;
+}
+export function getEpisodeMediaSource({root,episode,providerId,providerItemId,sourceUrl,contractHash,transferHash=null,extension}){
+  const key=sourceKey({providerId,providerItemId,sourceUrl,contractHash,transferHash});
+  const file=path.join(storeDir(root,episode,"sources"),`${key}.json`);
+  let record;try{if(!fs.lstatSync(file).isFile())return null;record=JSON.parse(fs.readFileSync(file,"utf8"));}catch{return null;}
+  if(record?.schemaVersion!==1||record.key!==key||!HEX.test(String(record.sha256||""))||record.extension!==safeExt(extension))return null;
+  const bytes=getEpisodeMedia({root,episode,sha256:record.sha256,extension});
+  return bytes?{bytes,sha256:record.sha256}:null;
 }
 export function episodePreviewPath({root,episode,sourceSha256,startMs,endMs,recipe}){
   if(!HEX.test(String(sourceSha256||"")))throw new TypeError("preview key needs the source sha256");

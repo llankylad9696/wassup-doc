@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import {ProviderAdapterError, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
+import {ProviderAdapterError, searchDpla, searchLoc, searchNoaaPhoto, searchUsgs} from "./lib/providers/archival_sources.mjs";
 
 await assert.rejects(
   () => searchNoaaPhoto("ocean", {limit: 1}),
@@ -37,5 +37,50 @@ const usgs = await searchUsgs("Hoover Dam", {
   },
 });
 assert.equal(usgs.candidates.length, 0);
+
+let dplaSearches = 0, dplaHeads = 0;
+const dpla = await searchDpla("Hoover Dam", {
+  limit: 1, mediaType: "image", env: {DPLA_API_KEY: "fixture-key"}, qualificationProbe: true,
+  requestJson: async () => {
+    dplaSearches++;
+    return {count: 2, docs: [
+      {id: "restricted", object: "https://media.example/restricted.jpg", mediaMaster: "https://media.example/restricted.jpg", rights: "rights status unknown", sourceResource: {type: "image"}},
+      {id: "usable", object: "https://media.example/preview.jpg", mediaMaster: "http://media.example/full.jpg", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", sourceResource: {type: "image"}},
+    ]};
+  },
+  requestHead: async (url, options) => {
+    dplaHeads++;
+    assert.equal(url, "https://media.example/full.jpg");
+    assert.equal(options.method, "HEAD");
+    assert.equal(options.headers.accept, "image/*");
+    return new Response(null, {headers: {"content-type": "image/jpeg", "content-length": "123456"}});
+  },
+});
+assert.equal(dplaSearches + dplaHeads, 2, "DPLA measurements stay within the six-request probe budget");
+assert.equal(dpla.candidates.length, 1);
+assert.equal(dpla.candidates[0].providerId, "usable", "rights filtering precedes media measurement");
+assert.equal(dpla.candidates[0].technicalEvidence.mimeType, "image/jpeg");
+assert.equal(dpla.candidates[0].technicalEvidence.bytes, 123456);
+assert.equal(dpla.diagnostics.rejectionReasons["rights-not-usable"], 1);
+
+const boundedCalls = [];
+const pagedDpla = await searchDpla("Hoover Dam", {
+  limit: 1, mediaType: "image", env: {DPLA_API_KEY: "fixture-key"}, qualificationProbe: true,
+  requestJson: async url => {
+    const page = Number(new URL(url).searchParams.get("page"));
+    boundedCalls.push(`search:${page}`);
+    return {count: 100, docs: [{id: `page-${page}`, object: `https://media.example/thumb-${page}.jpg`, mediaMaster: `https://media.example/full-${page}.jpg`, rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", sourceResource: {type: "image"}}]};
+  },
+  requestHead: async url => {
+    const page = Number(url.match(/full-(\d+)\.jpg$/)?.[1]);
+    boundedCalls.push(`head:${page}`);
+    if (page === 1) throw new Error("unreachable image");
+    return new Response(null, {headers: page === 2 ? {} : {"content-length": "165625"}});
+  },
+});
+assert.deepEqual(boundedCalls, ["search:1", "head:1", "search:2", "head:2", "search:3", "head:3"], "DPLA finds measured bytes within the six-request cap");
+assert.deepEqual(pagedDpla.candidates.map(candidate => candidate.providerId), ["page-3"]);
+assert.equal(pagedDpla.candidates[0].technicalEvidence.bytes, 165625);
+assert.equal(pagedDpla.candidates[0].technicalEvidence.mimeType, null, "missing MIME is not invented from a URL suffix");
 
 console.log("W458 provider adapter repair tests: PASS");

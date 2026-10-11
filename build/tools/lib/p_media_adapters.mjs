@@ -70,7 +70,9 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
 }
 
 export function p04DiscoveryReuseIdentity() {
-  return reuseValueHash({contract:"p04-page-projection-v1",implementation:crypto.createHash("sha256").update(fs.readFileSync(new URL(import.meta.url))).digest("hex")});
+  // Page identity already binds the provider adapter, request, contract and normalizer.
+  // This projection version changes only when the frontier's page semantics change.
+  return reuseValueHash({contract:"p04-page-projection-v2"});
 }
 
 export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
@@ -210,11 +212,11 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
   const technicalCandidate={...candidate,contentHash:measured.fileSha256||candidate.contentHash,technical:{...candidate.technical,mimeType:measuredMime??candidate.technical.mimeType,bytes:measured.bytes??candidate.technical.bytes,codec:measured.codec??candidate.technical.codec,width:measured.width??candidate.technical.width,height:measured.height??candidate.technical.height,durationMs:measured.durationMs??candidate.technical.durationMs,audioChannels:measured.channels??candidate.technical.audioChannels},fieldStates:{...candidate.fieldStates,mimeType:measuredMime?"VALUE":candidate.fieldStates.mimeType,contentHash:measured.fileSha256?"VALUE":candidate.fieldStates.contentHash,bytes:Number.isFinite(measured.bytes)?"VALUE":candidate.fieldStates.bytes,codec:measured.codec?"VALUE":candidate.fieldStates.codec,width:Number.isInteger(measured.width)?"VALUE":candidate.fieldStates.width,height:Number.isInteger(measured.height)?"VALUE":candidate.fieldStates.height,durationMs:Number.isFinite(measured.durationMs)?"VALUE":candidate.fieldStates.durationMs,audioChannels:Number.isInteger(measured.channels)?"VALUE":candidate.fieldStates.audioChannels}};
   const {createProductionMediaServices,relevanceEvidenceHash}=await import("./p_production_media_services.mjs");
   const services=createProductionMediaServices({context});
-  if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE"});
+  if(probe?.status==="INFRASTRUCTURE")throw Object.assign(new Error(probe.reason||"media probe infrastructure failed"),{code:probe.errorClass==="MISSING_EXECUTABLE"?"CAPABILITY_UNAVAILABLE":"TRANSPORT_FAILURE",...(context.stageId==="P05"?{nextEligibleAt:probe.nextEligibleAt||null}:{})});
   const stageId=context.stageId;
   if(!["P05","P06"].includes(stageId))throw Object.assign(new Error("candidate relevance is not registered for this actual stage"),{code:"AUTH_UNAVAILABLE"});
   const relevance=await services.p05Relevance({candidate:technicalCandidate,requirement,rubric,stageId});
-  if(relevance?.cause)throw Object.assign(new Error(relevance.reason||"relevance transport failed"),{code:relevance.cause});
+  if(relevance?.cause)throw Object.assign(new Error(relevance.reason||"relevance transport failed"),{code:relevance.cause,...(stageId==="P05"?{nextEligibleAt:relevance.nextEligibleAt||null}:{})});
   const assessment=relevance.status==="VALUE"?relevance.value.protectedContextAssessment:null;
   const protectedContext= requirement.inventoryQuery?.protectedContext||requirement.protectedContext||null;
   let assessmentCheck=null;

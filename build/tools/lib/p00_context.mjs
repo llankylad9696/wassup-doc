@@ -10,8 +10,20 @@ import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {latestPEngineRebind} from "./p_engine_rebind_ledger.mjs";
+import {sha256File} from "./files.mjs";
 
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+const retainedHashMemo = new Map();
+function retainedFileHash(file) {
+  const stat = fs.statSync(file);
+  if (!stat.isFile()) fail("STALE_CHECKPOINT", `P00 retained input is not a file: ${file}`);
+  const identity = `${stat.size}:${stat.mtimeMs}:${stat.ino}`;
+  const cached = retainedHashMemo.get(file);
+  if (cached?.identity === identity) return cached.hash;
+  const hash = `sha256:${sha256File(file)}`;
+  retainedHashMemo.set(file, {identity, hash});
+  return hash;
+}
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 export function canonicalJson(value) {
@@ -97,7 +109,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
       continue;
     }
     const file = safeFile(root, relative);
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || `sha256:${sha256(fs.readFileSync(file))}` !== expected) fail("STALE_CHECKPOINT", `P00 retained input changed: ${relative}`);
+    if (!fs.existsSync(file) || retainedFileHash(file) !== expected) fail("STALE_CHECKPOINT", `P00 retained input changed: ${relative}`);
   }
   const hashCanonical = value => `sha256:${sha256(Buffer.from(canonicalizeForHash(value), "utf8"))}`;
   if (runConfig.profileHash !== `sha256:${selected.profileHash}`) fail("STALE_CHECKPOINT", "P00 run config does not bind the approved profile hash");

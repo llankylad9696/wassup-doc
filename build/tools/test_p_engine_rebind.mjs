@@ -5,7 +5,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {spawnSync} from "node:child_process";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {applyPEngineRebind, planPEngineRebind, recordPStageCodeIdentity} from "./lib/p_engine_rebind.mjs";
 import {appendPEngineRebind, latestPEngineRebind} from "./lib/p_engine_rebind_ledger.mjs";
@@ -26,11 +25,6 @@ const writeText = (root, relative, value) => {
   fs.writeFileSync(file, value);
   return file;
 };
-function runGit(root, args) {
-  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
-  if (result.error || result.status !== 0) throw new Error(`git fixture setup failed: ${result.stderr || result.error?.message || result.status}`);
-  return String(result.stdout || "").trim();
-}
 function identityRecord({episodeId, stageId, runId, receiptSha256 = null, reads = [], lists = [], trees = [], unsafeReasons = [], complete = true, commitSensitive = false, engineCommit}) {
   return {schemaVersion: "PStageCodeIdentityV1", episodeId, stageId, runId, receiptSha256, engineCommit, complete, unsafeReasons, commitSensitive, reads, lists, trees};
 }
@@ -85,6 +79,12 @@ function writeIdentity(fixture, stageId, changes) {
   const row = JSON.parse(fs.readFileSync(file, "utf8"));
   fs.writeFileSync(file, `${JSON.stringify({...row, ...changes})}\n`);
 }
+function writeCheckpoint(fixture, stageId) {
+  const workUnitId = `work-v1-${crypto.createHash("sha256").update(`${fixture.runId}:${stageId}`).digest("hex")}`;
+  const relative = `build/runtime/checkpoints/${fixture.runId}/${workUnitId}.json`;
+  writeJson(fixture.root, relative, {workUnitId, runId: fixture.runId, stageId, inputHashes: {}, status: "running", attempt: 1, retryClass: "none"});
+  return relative;
+}
 
  test("an adoption that changes no file a completed stage read keeps the run and every receipt", () => {
   const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"]});
@@ -105,8 +105,8 @@ test("an adoption that changes a file P03 read reopens from P03 only", () => {
   const fixture = makeFixture({completed: ["P01", "P02", "P03", "P04", "P05"], workUnits: true, changedPaths: ["build/tools/changed.mjs"]});
   try {
     writeIdentity(fixture, "P03", {reads: ["build/tools/changed.mjs"]});
-    fs.mkdirSync(path.join(fixture.root, "build/runtime/checkpoints", fixture.runId), {recursive: true});
-    writeText(fixture.root, `build/runtime/checkpoints/${fixture.runId}/work-v1-fixture.json`, "checkpoint\n");
+    const keptCheckpoint = writeCheckpoint(fixture, "P01");
+    const archivedCheckpoint = writeCheckpoint(fixture, "P03");
     const plan = fixture.plan();
     assert.equal(plan.firstReopened, "P03");
     assert.deepEqual(plan.reopenedStages, ["P03", "P04", "P05"]);
@@ -120,7 +120,8 @@ test("an adoption that changes a file P03 read reopens from P03 only", () => {
       assert.ok(fs.existsSync(path.join(fixture.root, archive, "files", receipt)));
     }
     assert.ok(fs.existsSync(path.join(fixture.root, archive, "files", `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/stages/P03/output.json`)));
-    assert.ok(fs.existsSync(path.join(fixture.root, `${archive}/checkpoints/work-v1-fixture.json`)));
+    assert.ok(fs.existsSync(path.join(fixture.root, keptCheckpoint)));
+    assert.ok(fs.existsSync(path.join(fixture.root, `${archive}/checkpoints/${path.basename(archivedCheckpoint)}`)));
     const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "build/runtime/pipeline/stage_retries.json"), "utf8"));
     assert.ok(store.workUnits[`${fixture.runId}:P01:fixture-role`]);
     assert.ok(store.workUnits[`${fixture.runId}:P02:fixture-role`]);
@@ -128,6 +129,61 @@ test("an adoption that changes a file P03 read reopens from P03 only", () => {
     const archivedUnits = JSON.parse(fs.readFileSync(path.join(fixture.root, archive, "work_units.json"), "utf8"));
     assert.ok(archivedUnits.workUnits[`${fixture.runId}:P03:fixture-role`]);
   } finally { cleanup(fixture); }
+});
+
+test("a P11 gate edit reopens P11 onward and archives only their checkpoints", () => {
+  const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
+  const changed = "build/tools/lib/p_stage_gates/P11.mjs";
+  const fixture = makeFixture({completed, changedPaths: [changed]});
+  try {
+    writeIdentity(fixture, "P11", {reads: [changed]});
+    const checkpoints = Object.fromEntries(Array.from({length: 9}, (_, index) => {
+      const stageId = `P${String(index + 4).padStart(2, "0")}`;
+      return [stageId, writeCheckpoint(fixture, stageId)];
+    }));
+    const plan = fixture.plan();
+    assert.equal(plan.firstReopened, "P11");
+    assert.deepEqual(plan.reopenedStages, ["P11", "P12"]);
+    const result = applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan});
+    assert.equal(result.row.archivedCheckpoints, true);
+    const archive = `build/runtime/pipeline/${fixture.episodeId}/runs/${fixture.runId}/rebind_archive/1`;
+    for (const stageId of completed) {
+      const receipt = `build/runtime/pipeline/${fixture.episodeId}/receipts/${stageId}.json`;
+      assert.equal(fs.existsSync(path.join(fixture.root, receipt)), Number(stageId.slice(1)) < 11, `${stageId} receipt`);
+    }
+    for (const [stageId, relative] of Object.entries(checkpoints)) {
+      assert.equal(fs.existsSync(path.join(fixture.root, relative)), Number(stageId.slice(1)) < 11, `${stageId} checkpoint`);
+      assert.equal(fs.existsSync(path.join(fixture.root, archive, "checkpoints", path.basename(relative))), Number(stageId.slice(1)) >= 11, `${stageId} archived checkpoint`);
+    }
+  } finally { cleanup(fixture); }
+});
+
+test("rebind refuses a checkpoint whose stage cannot be proven", () => {
+  const completed = Array.from({length: 12}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
+  const changed = "build/tools/lib/p_stage_gates/P11.mjs";
+  const fixture = makeFixture({completed, changedPaths: [changed]});
+  try {
+    writeIdentity(fixture, "P11", {reads: [changed]});
+    const opaque = writeCheckpoint(fixture, "P05");
+    const record = JSON.parse(fs.readFileSync(path.join(fixture.root, opaque), "utf8"));
+    delete record.stageId;
+    writeJson(fixture.root, opaque, record);
+    const plan = fixture.plan();
+    assert.equal(plan.firstReopened, "P11");
+    assert.throws(() => applyPEngineRebind({root: fixture.root, episode: fixture.episodeId, job: null, plan}), /checkpoint stage cannot be verified/);
+    assert.ok(fs.existsSync(path.join(fixture.root, `build/runtime/pipeline/${fixture.episodeId}/receipts/P11.json`)));
+    assert.ok(fs.existsSync(path.join(fixture.root, opaque)));
+  } finally { cleanup(fixture); }
+});
+
+test("stage execution imports only the requested gate while recovery keeps synchronous validation", () => {
+  const loader = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_stage_gates.mjs"), "utf8");
+  const runtime = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_stage_runtime.mjs"), "utf8");
+  const recovery = fs.readFileSync(path.join(REPO_ROOT, "build/tools/lib/p_recovery_resolver.mjs"), "utf8");
+  assert.match(loader, /await import\("\.\/p_stage_gates\/" \+ stageId \+ "\.mjs"\)/);
+  assert.doesNotMatch(loader, /from "\.\.\/p11_render_chapters\.mjs"/);
+  assert.match(runtime, /import \{validatePxx\} from "\.\/p_stage_gates\.mjs"/);
+  assert.match(recovery, /import \{validatePStage\} from "\.\/p_stage_gates_eager\.mjs"/);
 });
 
 test("a listed directory gaining a file reopens the stage that listed it", () => {
@@ -201,11 +257,7 @@ test("recordPStageCodeIdentity ignores the npm launcher and keeps only engine-ow
     writeJson(root, `build/runtime/pipeline/${episodeId}/current.json`, {runId});
     writeText(root, "build/tools/engine_file.mjs", "export const engine = true;\n");
     writeText(root, "committed.mjs", "export const committed = true;\n");
-    runGit(root, ["init", "--quiet"]);
-    runGit(root, ["config", "user.email", "fixture@example.invalid"]);
-    runGit(root, ["config", "user.name", "Fixture"]);
-    runGit(root, ["add", "-A"]);
-    runGit(root, ["commit", "--quiet", "-m", "trace fixture"]);
+    const git = () => "a".repeat(40);
     const makeTraces = includeStage => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tqp-p-stage-trace-test-"));
       const bodies = [
@@ -217,7 +269,7 @@ test("recordPStageCodeIdentity ignores the npm launcher and keeps only engine-ow
       return dir;
     };
     const completeTrace = makeTraces(true);
-    const complete = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: completeTrace, launcherPid: 10});
+    const complete = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: completeTrace, launcherPid: 10, git});
     assert.equal(complete.recorded, true);
     assert.equal(complete.record.complete, true);
     assert.deepEqual(complete.record.unsafeReasons, []);
@@ -225,7 +277,7 @@ test("recordPStageCodeIdentity ignores the npm launcher and keeps only engine-ow
     assert.ok(!complete.record.reads.some(file => file.startsWith("build/runtime/")));
     assert.ok(!JSON.stringify(complete.record).includes("outside/private.mjs"));
     const partialTrace = makeTraces(false);
-    const partial = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: partialTrace, launcherPid: 10});
+    const partial = recordPStageCodeIdentity({root, episode: episodeId, stageId: "P01", traceDir: partialTrace, launcherPid: 10, git});
     assert.equal(partial.recorded, true);
     assert.equal(partial.record.complete, false);
     assert.ok(partial.record.unsafeReasons.includes("node-child-without-trace"));

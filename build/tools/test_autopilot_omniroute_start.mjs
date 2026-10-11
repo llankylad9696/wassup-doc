@@ -15,7 +15,7 @@ assert.deepEqual(ensured, {root, base: "http://localhost:20128/v1"}, "watcher li
 
 let passCalled = false;
 const result = await runOmniRouteReadyWatcherPass({root, supervisor: {root},
-  ensure: async options => { assert.deepEqual(options, {root, base: "http://localhost:20128/v1"}); },
+  ensure: async () => { throw new Error("unrouted pass must not check OmniRoute"); },
   run: ({supervisor}) => { passCalled = true; return {status: "progressed", sameSupervisor: supervisor.root === root}; }
 });
 assert.equal(result.status, "progressed");
@@ -45,12 +45,15 @@ assert.equal(held.status, "blocked-omniroute-health");
 assert.equal(passCalled, false, "a failed health check holds a pass whose configured next stage uses OmniRoute");
 
 const warning = await runOmniRouteReadyWatcherPass({root: fixture, supervisor: supervisorFor("ordinary-stage"),
-  ensure: async () => { throw new Error("omniroute-start-failed"); },
+  ensure: async () => { throw new Error("unrouted pass must not check OmniRoute"); },
   run: () => { passCalled = true; return {status: "progressed"}; }
 });
 assert.equal(warning.status, "progressed", "unrelated passes proceed despite a failed OmniRoute check");
-assert.match(warning.warning, /OmniRoute health\/start check failed/);
+assert.equal(warning.warning, undefined, "unrelated passes do not touch OmniRoute");
 assert.equal(passCalled, true);
+write("build/config/llm_routing.json", {tasks: {}});
+assert.equal(nextStageUsesOmniRoute({root:fixture,supervisor:{inspectBoundary:()=>{throw new Error("route-free watcher must skip recovery");}}}),false);
+assert.equal((await runOmniRouteReadyWatcherPass({root:fixture,supervisor:{root:fixture,inspectBoundary:()=>{throw new Error("route-free watcher must skip recovery");}},ensure:async()=>{throw new Error("route-free watcher must skip health");},run:()=>({status:"progressed"})})).status,"progressed");
 removeTempDirSafe(fixture);
 
-console.log("test_autopilot_omniroute_start: PASS (local endpoint, route-scoped health hold, unrelated pass warning)");
+console.log("test_autopilot_omniroute_start: PASS (local endpoint, route-scoped health hold, unrelated pass skips health)");

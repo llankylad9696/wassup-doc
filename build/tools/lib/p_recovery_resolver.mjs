@@ -6,7 +6,7 @@ import {RecoveryState} from "./recovery_resolver.mjs";
 import {loadExecutionMap} from "../execution_map.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {validateArtifactManifest} from "./artifact_manifest.mjs";
-import {validatePStage} from "./p_stage_gates.mjs";
+import {validatePStage} from "./p_stage_gates_eager.mjs";
 import {assessP00Currency} from "./p00_context.mjs";
 import {pStageDependencyErrors} from "./p_stage_runtime.mjs";
 import {verifyModelCallReuseSync} from "./model_call_reuse.mjs";
@@ -299,7 +299,7 @@ function pRecoveryReuseIdentity({root,receipt,previousReceipt=null}={}){
   try{
     const stageId=receipt?.stageId,outputs=receipt?.outputs;if(!/^P(?:0[0-9]|1[0-3])$/.test(stageId)||!Array.isArray(outputs)||!outputs.length)throw new Error("stage receipt identity is incomplete");
     const verified=verifiedOutputPayloads(root,receipt),payloadByRole=new Map(verified.map(row=>[row.role,row.payload]));
-    const codeReadSet={};for(const relative of [...REUSE_STAGE_FILES[stageId].map(name=>`build/tools/${name}`),"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs","build/tools/lib/p00_context.mjs"]){let file=path.join(root,...relative.split("/"));if(!fs.existsSync(file))file=path.join(MODULE_ROOT,...relative.split("/"));if(!fs.existsSync(file))throw new Error("stage code read set is incomplete");codeReadSet[relative]=hash(file);}
+    const codeReadSet={};for(const relative of [...REUSE_STAGE_FILES[stageId].map(name=>`build/tools/${name}`),"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs",`build/tools/lib/p_stage_gates/${stageId}.mjs`,"build/tools/lib/p00_context.mjs"]){let file=path.join(root,...relative.split("/"));if(!fs.existsSync(file))file=path.join(MODULE_ROOT,...relative.split("/"));if(!fs.existsSync(file))throw new Error("stage code read set is incomplete");codeReadSet[relative]=hash(file);}
     const inputHashes=receipt.inputHashes;if(!inputHashes||typeof inputHashes!=="object"||Array.isArray(inputHashes))throw new Error("recorded stage input read set is incomplete");
     const outputContent=Object.fromEntries(outputs.map(row=>{if(typeof row?.role!=="string"||!/^sha256:[0-9a-f]{64}$/.test(row.sha256||""))throw new Error("stage output content identity is untraceable");const payload=payloadByRole.get(row.role);if(!payload)throw new Error("stage output trace is incomplete");return [row.role,`sha256:${crypto.createHash("sha256").update(canonicalizeForHash(stableProjection(payload))).digest("hex")}`];}).sort(([a],[b])=>a.localeCompare(b)));
     let upstreamArtifactContent=null;if(stageId!=="P00"){const dep=receipt.dependencies?.[0];if(!dep?.contentIdentity)throw new Error("upstream artifact content identity is incomplete");upstreamArtifactContent=previousReceipt?pRecoveryContentIdentity(previousReceipt,verifiedOutputPayloads(root,previousReceipt)):dep.contentIdentity;}

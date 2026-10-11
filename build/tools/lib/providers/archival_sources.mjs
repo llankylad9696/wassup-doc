@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {asUrl, request, requestJson, withTransientRetry} from "../http.mjs";
+import {asUrl, request, request as httpRequest, requestJson, withTransientRetry} from "../http.mjs";
 import {credential} from "../env.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "../lexical_normalization.mjs";
 import {HostRateLimiterError, requestWithHostRateLimit} from "../host_rate_limiter.mjs";
@@ -979,7 +979,7 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
   });
 }
 
-export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, geometryTarget = null, qualificationProbe = false} = {}) {
+export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, requestHead = httpRequest, geometryTarget = null, qualificationProbe = false} = {}) {
   const key = credential(env, "DPLA_API_KEY");
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
@@ -994,9 +994,11 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   for (const rightsUri of DPLA_FILTER_RIGHTS) {
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
+    for (let page = 1; page <= (qualificationProbe ? maxProviderRequests : 1); page++) {
+    if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
-    totalAvailable += Number(data.count || 0);
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, ...(qualificationProbe ? {page} : {}), ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    if (page === 1) totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
     for (const item of docs) {
@@ -1018,6 +1020,21 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     seen.add(String(id));
     const partnerName = firstText(item.provider?.name, item.dataProvider, item.provider, source.dataProvider, source.provider) || "unknown";
     const resolved = await resolveDplaFullResolution(item, mediaType, request, {state: resolutionState, maxResolutionRequests: maxProviderRequests - 1, maxProviderRequests, geometryTarget});
+    // Qualification observes the asset itself. Catalog formats and URL suffixes are
+    // hints; a successful HEAD with a positive content-length supplies measured bytes.
+    let measured = null;
+    if (qualificationProbe && mediaType === "image" && output.length < wanted && resolved.url && resolutionState.totalRequests < maxProviderRequests) {
+      resolutionState.totalRequests++;
+      try {
+        const response = await requestHead(httpsUrl(resolved.url), {method: "HEAD", headers: {accept: "image/*"}}, 10000);
+        const contentLength = Number(response.headers.get("content-length"));
+        const contentType = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (Number.isSafeInteger(contentLength) && contentLength > 0) measured = {contentLength, contentType: /^image\/[a-z0-9.+-]+$/.test(contentType) ? contentType : null};
+        await response.body?.cancel();
+      }
+      catch { /* Keep this record unmeasured; another candidate may be reachable. */ }
+    }
+    if (qualificationProbe && mediaType === "image" && !measured) { reject(diagnostics, "technical-unmeasured", id); continue; }
     const partnerStats = diagnostics.resolutionByPartner[partnerName] || {resolved: 0, pending: 0};
     if (resolved.status === "resolved") diagnostics.fullResolutionResolved++;
     else { diagnostics.fullResolutionPending++; incrementReason(diagnostics.resolutionReasons, resolved.reason || "pending"); }
@@ -1035,10 +1052,13 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
       previewOnly: resolved.status !== "resolved", reviewable: resolved.status === "resolved", finalMediaEligible: resolved.status === "resolved",
       rightsHolder: collectNamedValues(item, new Set(["rightsHolder", "rights_holder", "copyrightHolder", "copyright_holder"])).map(rightsText).filter(Boolean).join(" | "),
       creator: firstText(source.creator, source.contributor), date: dplaDateText(source.date), rawRights: rightsRaw,
+      mimeType: measured?.contentType || null, sizeBytes: measured?.contentLength || null,
       attribution: "Digital Public Library of America; retain the contributing institution’s item rights statement.",
     }, diagnostics);
     }
     if (Number(data.start || 0) + count < Number(data.count || 0)) next = Number(data.start || 0) + count;
+    if (!qualificationProbe || !docs.length || Number(data.start || page) + docs.length - 1 >= Number(data.count || 0)) break;
+    }
   }
   return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact top-level rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }

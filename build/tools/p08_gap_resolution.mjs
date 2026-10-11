@@ -7,6 +7,7 @@ import {widenQueryVariant, validateQueryVariant} from "./lib/query_builder.mjs";
 import {APPROVED_WIDENING_STEPS} from "./lib/query_builders/shared.mjs";
 import {loadProviderContract} from "./lib/provider_contracts.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store.mjs";
 import {pathToFileURL} from "node:url";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS12ProviderFrontier,adaptS16SelectedAssets,adaptS17ResidualEligibility,adaptS18SelectedCensus} from "./lib/p_media_adapters.mjs";
@@ -203,10 +204,10 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
       response = await call({task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL,budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}}:{}),options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",reuseProjection:{systemText,userPayload:{gap:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:policy.generatedResidualIds||[],rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed},responseContract:{jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000)}}});
     } catch (error) {
-      if(error?.code==="QUOTA_EXHAUSTED"||error?.errorClass==="QUOTA_EXHAUSTED") {results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}if(!opusClient?.managedEditorialBudget){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"PAUSED_OPUS_UNAVAILABLE",selected:null,decision:null,requestId,budgetReservationId}));continue;}throw error;
+      if(error?.code==="QUOTA_EXHAUSTED"||error?.errorClass==="QUOTA_EXHAUSTED") {results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}if(!opusClient?.managedEditorialBudget){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"PAUSED_OPUS_UNAVAILABLE",selected:null,decision:null,requestId,budgetReservationId}));continue;}if(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","CAPABILITY_UNAVAILABLE"].includes(error?.code)){deferred.push({gapId:gap.gapId,requirementId,code:error.code,nextEligibleAt:error.nextEligibleAt||null});continue;}throw error;
     }
     if (response?.errorClass || response?.error || response?.transportStatus&&response.transportStatus!=="complete") {
-      const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();if(code==="QUOTA_EXHAUSTED"){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}throw Object.assign(new Error("P08 editorial transport failed"),{code});
+      const code = String(response.errorClass || "AUTH_UNAVAILABLE").toUpperCase();if(code==="QUOTA_EXHAUSTED"){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}if(opusClient?.managedEditorialBudget&&["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","CAPABILITY_UNAVAILABLE"].includes(code)){deferred.push({gapId:gap.gapId,requirementId,code,nextEligibleAt:response.nextEligibleAt||null});continue;}throw Object.assign(new Error("P08 editorial transport failed"),{code});
     }
     if(response?.routeEvidence){if(response.routeEvidence.taskName!==TASK||![["claude-local","claude-opus-5-5"],["codex-subscription","gpt-6-astra"],["codex-subscription","gpt-6-sol"]].some(([p,m])=>p===response.provider&&m===response.model))throw new TypeError("P08 decision has invalid configured editorial route evidence");}else if ((response?.provider || response?.authoredBy?.provider) !== PROVIDER || (response?.model || response?.authoredBy?.model) !== MODEL) throw new TypeError("P08 decision did not come from the configured production Opus route");
     const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
@@ -218,6 +219,21 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
   return {resolutions: results, terminalLedger, deferred};
+}
+
+export async function checkpointGap({context,gap,frontier,opusClient,policy,resolver,queryLedger}){
+  const semantic={gap,queryLedger,policy:{wideningSteps:policy.wideningSteps,estimatedUsd:policy.estimatedUsd,maxOutputTokens:policy.maxOutputTokens,zeroCostGeneration:policy.zeroCostGeneration},editorial:context.policy?.editorialModelOptions||null,providerRegistry:context.runConfig?.inputHashes?.["build/config/provider_registry.json"]||null,implementationHash:hash(fs.readFileSync(new URL(import.meta.url))),runId:context.runId};
+  const identity=hash(stable(semantic)),store=context.retryStore||openStageRetryStore({root:context.root});
+  const artifact={relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection/gap_units/${identity}.json`,schemaName:"P08GapUnitV1"};
+  const args={store,workUnitId:`${context.episode}:P08:gap:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{gap:`sha256:${hash(stable(gap))}`,queryLedger:`sha256:${hash(stable(queryLedger))}`},dependencyIdentities:{policy:`sha256:${hash(stable(semantic.policy))}`,editorial:`sha256:${hash(stable(semantic.editorial))}`,runId:context.runId},artifact};
+  // Only a complete editorial decision is reusable. Deferred work is retained as
+  // evidence under a unique attempt key, so the next eligible attempt can retry.
+  const prior=store.readWorkUnit(args.workUnitId);
+  if(prior){const unit=await reuseOrCreateWorkUnit({...args,produce:async()=>{throw new Error("completed P08 work unit unexpectedly required production");}});return JSON.parse(unit.outputBytes.toString("utf8"));}
+  const result=await resolver({gaps:[gap],frontier,opusClient,policy});
+  const paused=result.resolutions.some(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));
+  if(result.deferred.length||paused){const attempt=hash(`${identity}:${crypto.randomUUID()}`),deferredArtifact={relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection/gap_units/deferred-${attempt}.json`,schemaName:"P08DeferredGapV1"};await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P08:deferred:${attempt}`,inputIdentityHash:`sha256:${identity}`,inputHashes:args.inputHashes,dependencyIdentities:args.dependencyIdentities,artifact:deferredArtifact,produce:async()=>({bytes:JSON.stringify({status:"DEFERRED",cause:result.deferred[0]||{code:result.resolutions[0]?.terminalCode},gapId:gap.gapId})})});return result;}
+  const unit=await reuseOrCreateWorkUnit({...args,produce:async()=>({bytes:JSON.stringify(result)})});return JSON.parse(unit.outputBytes.toString("utf8"));
 }
 
 export async function produceP08(context){
@@ -241,7 +257,8 @@ export async function produceP08(context){
     });
     const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false};
     const resolver=context.services?.p08ResolveGaps||resolveGaps;
-    const resolved=await resolver({gaps,frontier,opusClient:route.opusClient,policy});
+    const resolved={resolutions:[],deferred:[]};
+    for(const gap of gaps){const unit=await checkpointGap({context,gap,frontier,opusClient:route.opusClient,policy,resolver,queryLedger});resolved.resolutions.push(...unit.resolutions);resolved.deferred.push(...unit.deferred);}
     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});

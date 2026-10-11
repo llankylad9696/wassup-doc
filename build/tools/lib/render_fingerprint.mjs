@@ -12,17 +12,48 @@ export function renderChunkIdentity({root,chapterDir,chapterInputHash,graphHash,
   if(gpu!==true)throw new TypeError("render chunk identity requires GPU rendering");
   if(!Number.isSafeInteger(frameStart)||!Number.isSafeInteger(frameEnd)||frameStart<0||frameEnd<frameStart)throw new TypeError("render chunk identity requires exact valid frame bounds");
   if(chapterDependencyHash!==null&&!/^[a-f0-9]{64}$/i.test(chapterDependencyHash))throw new TypeError("chapter dependency hash is invalid");
-  const closureHash=chapterFingerprint(root,chapterDir,{chapterDependencyHash});
+  const portableDependency=chapterDependencyHash?portableChapterDependency(root,chapterDir):null;
+  const effectiveDependency=portableDependency||chapterDependencyHash;
+  const closureHash=chapterFingerprint(root,chapterDir,{chapterDependencyHash:effectiveDependency});
   if(!closureHash)throw new Error("render chunk asset closure is unavailable");
-  const components={chapterId,...(chapterDependencyHash?{chapterDependencyHash}:{chapterInputHash,graphHash}),assetClosureHash:closureHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd};
+  const components={chapterId,...(effectiveDependency?{chapterDependencyHash:effectiveDependency}:{chapterInputHash,graphHash}),assetClosureHash:closureHash,deliveryProfileHash,rendererHash,gpu,frameStart,frameEnd};
   const componentDigests=reuseComponentDigests(components);
   return {components,componentDigests,identitySha256:reuseIdentitySha256(componentDigests)};
+}
+function portableChapterDependency(root,chDir){
+  const file=path.join(chDir,"render-inputs.json");
+  if(!fs.existsSync(file))return null;
+  if(!fs.lstatSync(file).isFile())throw new Error("portable chapter render inputs are unsafe");
+  const input=JSON.parse(fs.readFileSync(file,"utf8"));
+  const hash=/^[a-f0-9]{64}$/;
+  if(input?.schemaVersion!=="PChapterInputV1"||!Array.isArray(input.assets)||!hash.test(String(input.narration?.sha256||""))||input.narration.path!==`sha256:${input.narration.sha256}`||!hash.test(String(input.audioMixSha256||""))||input.assets.some(row=>!hash.test(String(row.sourceHash||""))||row.path!==`sha256:${row.sourceHash}`))throw new Error("portable chapter render inputs are malformed");
+  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 export function chapterFingerprint(root,chDir,{chapterDependencyHash=null}={}){
   root=path.resolve(root);chDir=path.resolve(chDir);
   const mode=resolveEpisodeMode(root).mode,legacyInput=mode==="missing"?null:path.join(chDir,sliceBasename(mode));
   const indexFile=path.join(chDir,"index.html"),inputFile=chapterDependencyHash||!legacyInput||!fs.existsSync(legacyInput)?path.join(chDir,"p"):legacyInput;
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
+  if(chapterDependencyHash&&fs.existsSync(path.join(chDir,"render-inputs.json"))){
+    const portable=portableChapterDependency(root,chDir);
+    if(portable!==chapterDependencyHash)throw new Error("portable chapter dependency differs from current render inputs");
+    const timeline=path.join(chDir,"timeline.json");if(!fs.existsSync(timeline))return null;
+    const referenced=[];
+    const canonicalSource=(source,baseDir,visited=new Set())=>source.replace(/(?:src|href)=["']([^"']+)["']|url\(["']?([^"')]+)["']?\)|@import\s+["']([^"']+)["']/gi,(match,first,second,third)=>{
+      const ref=(first||second||third||"").trim();if(!ref||/^(?:https?:|data:|#|%23)/i.test(ref))return match;
+      const clean=ref.split(/[?#]/)[0].replaceAll("/",path.sep),file=path.resolve(/^(?:assets|fonts|vendor)[\\/]/i.test(clean)?root:baseDir,clean);
+      if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw new Error(`${path.basename(chDir)} references missing or unsafe render input: ${ref}`);
+      const digest=sha256File(file);referenced.push(digest);
+      if(/\.css$/i.test(file)){
+        if(visited.has(file))return match.replace(ref,`sha256:${digest}`);
+        visited.add(file);const css=canonicalSource(fs.readFileSync(file,"utf8"),path.dirname(file),visited);
+        return match.replace(ref,`sha256:${crypto.createHash("sha256").update(css).digest("hex")}`);
+      }
+      return match.replace(ref,`sha256:${digest}`);
+    });
+    const html=canonicalSource(fs.readFileSync(indexFile,"utf8"),chDir);
+    return crypto.createHash("sha256").update(JSON.stringify({html,referenced:referenced.sort(),portable,timeline:sha256File(timeline)})).digest("hex");
+  }
   const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),deliveryProfile=path.join(root,"build/config/delivery_profiles.json"),refs=new Set([indexFile,inputFile,...(!chapterDependencyHash&&fs.existsSync(pkgFile)?[pkgFile]:[]),...(!chapterDependencyHash&&fs.existsSync(deliveryProfile)?[deliveryProfile]:[])]);
   // TRANSITIVE CSS (2026-08-06): the fingerprint only ever walked references made by index.html
   // itself. If a chapter ever links a stylesheet, everything that stylesheet references (a

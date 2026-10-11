@@ -14,6 +14,7 @@ import {jobDirectoryForEpisode} from "./job_store.mjs";
 
 const UNSAFE_TRACE_REASONS = new Set(["shell-spawn", "shell-exec", "worker-thread", "fs-glob", "module-hooks-unavailable", "nested-trace", "root-listing", "root-wide-read", "trace-unreadable", "trace-foreign", "node-child-without-trace", "trace-stage-runner-missing", "trace-stage-script-missing"]);
 const STAGES = Array.from({length: 13}, (_, index) => `P${String(index + 1).padStart(2, "0")}`);
+const CHECKPOINT_STAGES = ["P00", ...STAGES];
 const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const normalizeRelative = value => String(value).replaceAll("\\", "/").replace(/^\.\//, "");
 const shaBytes = bytes => `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
@@ -190,7 +191,7 @@ export function pStageTraceLaunch({root} = {}) {
   return {traceDir, env};
 }
 
-export function recordPStageCodeIdentity({root, episode, stageId, traceDir, launcherPid} = {}) {
+export function recordPStageCodeIdentity({root, episode, stageId, traceDir, launcherPid, git = runGit} = {}) {
   let result = {recorded: false, error: "stage code identity could not be recorded"};
   try {
     void launcherPid;
@@ -217,7 +218,7 @@ export function recordPStageCodeIdentity({root, episode, stageId, traceDir, laun
     const unsafeReasons = new Set([...reasons].filter(reason => UNSAFE_TRACE_REASONS.has(reason)));
     const commitSensitive = [...reasons].some(reason => reason === "git-metadata-read" || reason === "tool-cwd-in-root:git" || reason === "tool-root-arg:git");
     if (commitSensitive) unsafeReasons.add("git-metadata-read");
-    const engineCommit = runGit(rootPath, ["rev-parse", "HEAD"]).trim();
+    const engineCommit = git(rootPath, ["rev-parse", "HEAD"]).trim();
     if (!/^[0-9a-f]{40}$/i.test(engineCommit)) throw new Error("current engine commit is unavailable");
     let receiptSha256 = null;
     const currentReceipt = receiptIsCurrent(rootPath, episode, stageId, runId);
@@ -315,15 +316,30 @@ function moveRelative(root, sourceRelative, archiveRelative) {
   renameWithRetry(source.target, dest);
   return true;
 }
-function moveDirectory(root, sourceRelative, archiveRelative) {
-  const source = lstatContained(root, sourceRelative, {walkTree: true}), destination = lstatContained(root, archiveRelative);
-  if (!source.exists) return false;
-  if (destination.exists) throw new Error("engine rebind checkpoint archive destination already exists");
-  if (!source.stat.isDirectory()) throw new Error("engine rebind checkpoint path is not a directory");
-  const dest = contained(root, archiveRelative), parentRel = path.posix.dirname(normalizeRelative(archiveRelative));
-  if (parentRel && parentRel !== ".") { lstatContained(root, parentRel); fs.mkdirSync(contained(root, parentRel), {recursive: true}); lstatContained(root, parentRel); }
-  renameWithRetry(source.target, dest);
-  return true;
+function checkpointArchivePaths(root, episode, runId, reopenedStages) {
+  const directory = `build/runtime/checkpoints/${runId}`;
+  const found = lstatContained(root, directory);
+  if (!found.exists) return [];
+  if (!found.stat.isDirectory()) throw new Error("engine rebind checkpoint path is not a directory");
+  const receiptOwners = new Map();
+  for (const stageId of CHECKPOINT_STAGES) {
+    const current = receiptIsCurrent(root, episode, stageId, runId);
+    for (const key of current?.receipt.workUnits || []) {
+      if (receiptOwners.has(key) && receiptOwners.get(key) !== stageId) throw new Error("checkpoint work unit belongs to multiple stages");
+      receiptOwners.set(key, stageId);
+    }
+  }
+  const reopened = new Set(reopenedStages);
+  const paths = [];
+  for (const entry of fs.readdirSync(found.target, {withFileTypes: true})) {
+    if (!entry.isFile() || !/^work-v1-[0-9a-f]{64}\.json$/.test(entry.name)) throw new Error("engine rebind checkpoint directory contains an unclassified entry");
+    const relative = `${directory}/${entry.name}`, checkpoint = readJson(root, relative);
+    if (checkpoint.runId !== runId || checkpoint.workUnitId !== entry.name.slice(0, -5)) throw new Error("engine rebind checkpoint identity is invalid");
+    const owner = checkpoint.stageId || receiptOwners.get(checkpoint.workUnitId);
+    if (!CHECKPOINT_STAGES.includes(owner) || (checkpoint.stageId && receiptOwners.has(checkpoint.workUnitId) && receiptOwners.get(checkpoint.workUnitId) !== owner)) throw new Error("engine rebind checkpoint stage cannot be verified");
+    if (reopened.has(owner)) paths.push(relative);
+  }
+  return paths.sort(lexical);
 }
 function archivedStagePaths(root, episode, runId, stageId, workUnits) {
   const paths = new Set([receiptFile(episode, stageId), `build/runtime/pipeline/${episode}/runs/${runId}/stages/${stageId}/receipt.json`, codeIdentityFile(episode, stageId)]);
@@ -362,6 +378,8 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
   if (fs.existsSync(ledger) && !latest && fs.readFileSync(ledger, "utf8").trim()) throw new Error("engine rebind ledger is malformed");
   const seq = (latest?.seq || 0) + 1, archive = `build/runtime/pipeline/${episode}/runs/${runId}/rebind_archive/${seq}`;
   const workUnitState = workUnitsForStages(rootPath, runId, plan.reopenedStages || []), archivedUnits = workUnitState.rows;
+  const affectedCheckpointStages = plan.firstReopened ? STAGES.slice(STAGES.indexOf(plan.firstReopened)) : [];
+  const checkpointPaths = plan.archiveCheckpoints ? checkpointArchivePaths(rootPath, episode, runId, affectedCheckpointStages) : [];
   const archiveWorkUnits = `${archive}/work_units.json`;
   const hasArchiveState = Boolean(plan.firstReopened || (plan.reopenedStages || []).length || plan.archiveCheckpoints);
   const existingWorkUnits = hasArchiveState ? lstatContained(rootPath, archiveWorkUnits) : {exists: false};
@@ -382,7 +400,7 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
     atomicJson(rootPath, stageRetriesFile(), workUnitState.store);
   }
   let archivedCheckpoints = false;
-  if (plan.archiveCheckpoints) archivedCheckpoints = moveDirectory(rootPath, `build/runtime/checkpoints/${runId}`, `${archive}/checkpoints`);
+  for (const relative of checkpointPaths) archivedCheckpoints = moveRelative(rootPath, relative, `${archive}/checkpoints/${path.posix.basename(relative)}`) || archivedCheckpoints;
   const row = appendPEngineRebind({root: rootPath, episode, runId, row: {
     fromEngineCommit: plan.base.engineCommit, fromAdoptedEngineTreeHash: plan.base.adoptedEngineTreeHash,
     engineCommit: plan.head, adoptedEngineTreeHash: currentAdoptedTree(rootPath, computeEngineTreeHash),

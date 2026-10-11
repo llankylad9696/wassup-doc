@@ -12,6 +12,8 @@ import {renameWithRetry} from "./files.mjs";
 import {requirePStageContext} from "./stage_context.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {validatePxx} from "./p_stage_gates.mjs";
+import {buildPGateContext} from "./p_gate_context.mjs";
+export {buildPGateContext} from "./p_gate_context.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 import {buildCapabilitySnapshot,validateCapabilitySnapshot} from "./capability_registry.mjs";
 import {loadTreatmentQualifications,qualificationInputsHash} from "./qualification_identity.mjs";
@@ -45,21 +47,6 @@ const hashFile = file => `sha256:${crypto.createHash("sha256").update(fs.readFil
 const validateArtifactPayload = (payload, schemaName) => validateSchema(payload, schema(schemaName));
 const safeRelative = p => typeof p === "string" && p.length > 0 && !p.includes("\0") && !path.isAbsolute(p) && !path.win32.isAbsolute(p) && !/^[a-z]:/i.test(p) && p.replaceAll("\\","/").split("/").every(x=>x && x!=="." && x!=="..");
 const contained = (root, rel) => { if(!safeRelative(rel)) throw new Error("unsafe project-relative artifact path"); const f=path.resolve(root,rel); if(!f.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("artifact path escapes project root"); return f; };
-export function buildPGateContext({root,episode,jobId,runId,stageId,stageRunId,receipt,phase="post",context:sourceContext=null,outputs=[]}={}) {
-  const base=sourceContext||{root:path.resolve(root),episode,jobId,runId,stageId,stageRunId,paths:{base:path.join(root,"build/runtime/pipeline",episode),receipts:path.join(root,"build/runtime/pipeline",episode,"receipts"),run:path.join(root,"build/runtime/pipeline",episode,"runs",runId)}};
-  if(stageId==="P00"){
-    const config=outputs.find(row=>row.role==="run-config")?.payload||base.runConfig;
-    const policy=outputs.find(row=>row.role==="policy")?.payload||base.policy;
-    const capabilitySnapshot=outputs.find(row=>row.role==="capability-snapshot")?.payload||base.capabilitySnapshot;
-    const rootPath=path.resolve(root||base.root),inputSet=outputs.find(row=>row.role==="input-set")?.payload;
-    let profile=base.profile||null;if(!profile&&inputSet?.profileId)profile=resolveApprovedProfile({root:rootPath,profileId:inputSet.profileId}).profile;
-    return {...base,root:rootPath,episode,jobId,runId,stageId,stageRunId,runConfig:config,policy,capabilitySnapshot,profile,policyHash:config?.policyHash||null,capabilitySnapshotHash:config?.capabilitySnapshotHash||null,inputHashes:config?.inputHashes||{},adoptedEngineTreeHash:config?.adoptedEngineTreeHash||null,receipt,phase};
-  }
-  const assessment=assessP00Currency({root:root||base.root,episode:episode||base.episode,runId:runId||base.runId});
-  if(!assessment.ok)throw Object.assign(new Error(`P00 context is stale: ${assessment.errors.join("; ")}`),{code:assessment.code||"STALE_CHECKPOINT"});
-  const bound=assessment.context;
-  return {...base,root:path.resolve(root||base.root),episode:episode||base.episode,jobId:jobId||base.jobId,runId:runId||base.runId,stageId:stageId||base.stageId,stageRunId:stageRunId||base.stageRunId,runConfig:bound.runConfig,policy:bound.policy,capabilitySnapshot:bound.capabilitySnapshot,profile:bound.profile,policyHash:bound.runConfig.policyHash,capabilitySnapshotHash:bound.runConfig.capabilitySnapshotHash,retainedBoundary:bound.retainedBoundary,inputHashes:bound.inputHashes,adoptedEngineTreeHash:bound.runConfig.adoptedEngineTreeHash,contextHash:bound.contextHash,receipt,phase};
-}
 export function validatePStageResult(value){const errors=validateSchema(value,schema("PipelineStageResultV1"));if(value?.status==="COMPLETE"){if(typeof value.receiptPath!=="string"||!value.receiptPath||typeof value.receiptHash!=="string"||value.error!==null||value.nextEligibleAt!==null)errors.push("COMPLETE result must bind a receipt and have no error or eligibility time");}else if(["DEFERRED","BACKOFF","BLOCKED"].includes(value?.status)){if(value.receiptPath!==null||value.receiptHash!==null||!value.error||typeof value.error!=="object")errors.push("failure result must contain a typed error and no receipt");}else errors.push("stage result status is invalid");return {ok:errors.length===0,errors};}
 function atomic(file, bytes) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,bytes,{flag:"wx"}); const fd=fs.openSync(tmp,"r+"); try{try{fs.fsyncSync(fd);}catch(error){if(error.code!=="EPERM")throw error;}}finally{fs.closeSync(fd);} renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
 function parseArgs(argv) { const out={}; for(let i=0;i<argv.length;i++){const k=argv[i]; if(!["--episode","--job"].includes(k)||out[k]||!argv[i+1]||argv[i+1].startsWith("--")) throw new Error("unsupported or incomplete stage arguments"); out[k]=argv[++i];} if(Object.keys(out).length!==2) throw new Error("--episode and --job are required"); return out; }
@@ -127,7 +114,7 @@ export async function resolvePStageContext({root=process.cwd(),stageId,argv=[],e
   const inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobRel}),routeHealthHash=stageRouteHealthHash(contextPolicy||{},{root,env}),retryStore=openStageRetryStore({root}),priorRetry=retryStore.readStageAttempt({episodeId:episode,stageId,inputIdentityHash});
   const context={root:path.resolve(root),episode,jobId:job.jobId,jobDir,runId,runConfig,policy:contextPolicy||null,capabilitySnapshot:contextCapability||null,profile:contextProfile||null,deliveryProfile:contextDelivery||null,stageId,stageRunId,inputIdentityHash,routeHealthHash,retryStore,attempt:(priorRetry?.attempt||0)+1,
     serviceCapability:Object.freeze({pipelineId:"p00-p13-v1",stageId,episodeId:episode,jobId:job.jobId,runId,stageRunId}),
-    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
+    paths:{base:bdir,run:runDir,receipts:path.join(bdir,"receipts"),attempt:path.join(runDir,"stages",stageId,"attempts",stageRunId)},checkpointStore:openCheckpointStore({root,runId,stageId}),services:{...(serviceOverrides||{}),adapterTools:serviceOverrides?.adapterTools instanceof Map?serviceOverrides.adapterTools:new Map()}};
   // These lane-owned modules are installed by W358A/W358B in the combined checkout.
   // Resolve them lazily so this isolated lane still validates against its declared boundary.
   const p00ContextModule=path.join(root,"build","tools","lib","p00_context.mjs");
@@ -229,7 +216,7 @@ const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/
 const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");
 function pReuseCodeDigests(root,stageId) {
   const entries={};
-  for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs","build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
+  for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs",`build/tools/lib/p_stage_gates/${stageId}.mjs`,"build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
   return entries;
 }
 function pReuseComponents({root,receipt,previousReceipt=null}={}) {

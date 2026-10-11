@@ -19,6 +19,7 @@ function validateRecord(record, runId) {
   if (!record || typeof record !== "object" || Array.isArray(record)) throw new TypeError("checkpoint record must be an object");
   if (!isWorkUnitKey(record.workUnitId)) throw new TypeError("checkpoint workUnitId is invalid");
   if (record.runId !== runId) throw new TypeError("checkpoint runId does not match store");
+  if (record.stageId != null && (typeof record.stageId !== "string" || !/^P(?:0\d|1[0-3])$/.test(record.stageId))) throw new TypeError("checkpoint stageId is invalid");
   if (!record.inputHashes || typeof record.inputHashes !== "object" || Array.isArray(record.inputHashes)) throw new TypeError("checkpoint inputHashes must be an object");
   for (const [name, hash] of Object.entries(record.inputHashes)) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name) || typeof hash !== "string" || !HASH.test(hash)) throw new TypeError(`checkpoint input hash is invalid: ${name}`);
@@ -53,8 +54,9 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
-export function openCheckpointStore({root, runId} = {}) {
+export function openCheckpointStore({root, runId, stageId = null} = {}) {
   const directory = storePath(root, runId);
+  if (stageId !== null && (typeof stageId !== "string" || !/^P(?:0\d|1[0-3])$/.test(stageId))) throw new TypeError("checkpoint stageId is invalid");
   fs.mkdirSync(directory, {recursive: true});
   const fileFor = id => {
     if (!isWorkUnitKey(id)) throw new TypeError("checkpoint workUnitId is invalid");
@@ -67,10 +69,15 @@ export function openCheckpointStore({root, runId} = {}) {
     try { record = JSON.parse(fs.readFileSync(file, "utf8")); }
     catch (error) { throw new Error(`checkpoint is malformed: ${error.message}`); }
     validateRecord(record, runId);
+    if (stageId && record.stageId && record.stageId !== stageId) throw new Error("STALE_CHECKPOINT: stored checkpoint stage differs");
     if (record.workUnitId !== workUnitId) throw new Error("STALE_CHECKPOINT: stored work unit identity differs");
     return record;
   }
   function writeCheckpoint(workUnitId, record) {
+    if (stageId) {
+      if (record?.stageId && record.stageId !== stageId) throw new Error("STALE_CHECKPOINT: record stage differs");
+      record = {...record, stageId};
+    }
     validateRecord(record, runId);
     if (record.workUnitId !== workUnitId) throw new Error("STALE_CHECKPOINT: record does not match workUnitId");
     const file = fileFor(workUnitId), lockPath = `${file}.lock`, lockFd = acquire(lockPath);

@@ -148,6 +148,11 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   const index=path.join(dir,"index.html"),tmp=`${index}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,html,{flag:"wx"});renameWithRetry(tmp,index,{removeSourceOnFailure:true});
   const timelineDoc={schemaVersion:"PChapterTimelineV1",compositionId,canvas:{width,height},durationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,items:timeline};
   const timelinePath=path.join(dir,"timeline.json"),timelineBytes=JSON.stringify(timelineDoc,null,2)+"\n";fs.writeFileSync(timelinePath,timelineBytes);
+  // The validated P10 child carries transient run paths. Preserve its render-relevant
+  // configuration with paths replaced by the content hashes already checked above.
+  const {runId,contextHash,graphHash,closureHash,alignmentHash,assetManifestHash,...renderInput}=chapterInput;
+  const portableInput={...renderInput,narration:{...renderInput.narration,path:`sha256:${renderInput.narration.sha256}`},assets:renderInput.assets.map(asset=>({...asset,path:`sha256:${asset.sourceHash}`})),audioMixSha256:chapterAudio.sha256};
+  fs.writeFileSync(path.join(dir,"render-inputs.json"),`${JSON.stringify(portableInput)}\n`);
   const manifest={schemaVersion:"PChapterManifestV1",episodeId:ep,runId:context.runId,stageRunId:context.stageRunId,chapterId:chapterInput.chapterId,graphHash:renderGraph.graphHash,contextHash:context.contextHash,inputHash:crypto.createHash("sha256").update(`${JSON.stringify(chapterInput,null,2)}\n`).digest("hex"),audioMixHash:chapterAudio.sha256,audioReceipt:chapterAudio.receipt,html:{path:`${dirRel}/index.html`,sha256:hashFile(index)},timeline:{path:`${dirRel}/timeline.json`,sha256:hashFile(timelinePath)},supportingAssets:support,renderInputs:[{path:chapterAudio.path,sha256:chapterAudio.sha256}]};
   const fingerprintMarker=path.join(dir,"p");fs.writeFileSync(fingerprintMarker,`${JSON.stringify({inputHash:manifest.inputHash,audioMixHash:chapterAudio.sha256,graphHash:renderGraph.graphHash})}\n`);
   const target=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}/manifest.json`);fs.writeFileSync(target,JSON.stringify(manifest,null,2)+"\n");return manifest;

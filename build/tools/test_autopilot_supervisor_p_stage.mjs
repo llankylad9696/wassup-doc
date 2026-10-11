@@ -25,6 +25,7 @@ test("crashed P stage parks unchanged inputs and persists redacted stderr",()=>{
     assert.match(source,/STAGE_PROCESS_EXITED_WITHOUT_RESULT/);
     assert.match(source,/action=staleCompletion\?\.pause\?"PAUSE_CHECKPOINT":stageResult\?\.error\?\.action\|\|\(processExitedWithoutResult&&result\?\.ok!==true&&result\?\.classification!=="engine-not-ready"\?"PAUSE_CHECKPOINT"/);
     assert.match(source,/stderr:stderr\|\|null/);
+    assert.match(source,/if\(processExitedWithoutResult&&result\?\.classification!=="engine-not-ready"\)\{\s*const retryStore/,"a launcher that never spawned must not park the stage");
   }finally{removeTempDirSafe(root);}
 });
 

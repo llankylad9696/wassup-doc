@@ -13,7 +13,7 @@ import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
 import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
 import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from "./rights_licenses.mjs";
 import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
-import {getEpisodeMedia,putEpisodeMedia} from "./episode_media_cas.mjs";
+import {getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSource} from "./episode_media_cas.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -44,9 +44,11 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const extension=path.extname(ownedPath||candidate.directUrl||"").replace(/[^.a-z0-9]/gi,"").slice(0,12)||({video:".mp4",image:".bin",audio:".bin",data:".json",designed:".bin"}[mediaKind]);
   const sourceObjectKey=sha(`${candidate.providerId}\0${candidate.providerItemId}\0${candidate.contentHash||sha(candidate)}`);
   const file=path.join(workspace,`${sourceObjectKey.slice(0,40)}${extension}`);
+  const sourceIdentity=!ownedPath&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
   let bytes=null;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
   else if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||""))&&(bytes=getEpisodeMedia({root,episode:context.episode,sha256:candidate.contentHash,extension})))fs.writeFileSync(file,bytes,{flag:"wx"});
+  else if(sourceIdentity&&(bytes=getEpisodeMediaSource(sourceIdentity)?.bytes)&&(!candidate.contentHash||sha(bytes)===candidate.contentHash))fs.writeFileSync(file,bytes,{flag:"wx"});
   else if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
   else if(typeof ownedPath==="string"){
     const rootsDoc=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_library_roots.json"),"utf8"));
@@ -77,7 +79,7 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
   if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
   else fs.writeFileSync(file,bytes,{flag:"wx"});
-  try{putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
+  try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
   const relativePath=path.relative(root,file).replaceAll("\\","/");
   const providerContract=candidate.providerId==="owned-library"?{}:loadProviderContract(root,candidate.providerId);
   const probe=probePSourceTechnical({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});

@@ -33,7 +33,7 @@ if(!process.execArgv.includes(mockFlag)){
   const counters={gate:new Map(),currency:0};
   const gateControl={fail:new Set(),throws:new Set(),hook:null};
   const currencyControl={fail:false};
-  const pStageGatesUrl=new URL("./lib/p_stage_gates.mjs",import.meta.url);
+  const pStageGatesUrl=new URL("./lib/p_stage_gates_eager.mjs",import.meta.url);
   const p00ContextUrl=new URL("./lib/p00_context.mjs",import.meta.url);
   mock.module(pStageGatesUrl,{exports:{validatePStage:input=>{
     const stageId=input.stageId;counters.gate.set(stageId,(counters.gate.get(stageId)||0)+1);
@@ -119,8 +119,9 @@ if(!process.execArgv.includes(mockFlag)){
     const engine=path.join(scratchRoot,`${name}-engine`),lib=path.join(engine,"build/tools/lib"),tools=path.join(engine,"build/tools"),schemas=path.join(engine,"build/schemas");
     fs.mkdirSync(lib,{recursive:true});fs.mkdirSync(schemas,{recursive:true});
     fs.copyFileSync(path.join(projectRoot,"build/tools/lib/p_recovery_resolver.mjs"),path.join(lib,"p_recovery_resolver.mjs"));
-    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs","model_call_reuse.mjs"];
+    const modules=["recovery_resolver.mjs","execution_map.mjs","schema_check.mjs","artifact_manifest.mjs","p_stage_gates_eager.mjs","p_stage_gates.mjs","p00_context.mjs","p_stage_runtime.mjs","stage_input_fingerprint.mjs","validate_once_policy.mjs","model_call_reuse.mjs"];
     for(const name of modules){const file=path.join(name==="execution_map.mjs"?tools:lib,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,"export {};\n");}
+    fs.mkdirSync(path.join(lib,"p_stage_gates"),{recursive:true});fs.writeFileSync(path.join(lib,"p_stage_gates","P00.mjs"),"export {};\n");
     writeJson(engine,"build/schemas/PipelineStageReceiptV1.schema.json",{type:"object"});writeJson(engine,"build/schemas/FixtureSchemaV1.schema.json",{type:"object"});
     const spec=(file)=>pathToFileURL(file),hashCanonical=value=>{
       const normalize=value=>Array.isArray(value)?value.map(normalize):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,normalize(value[key])])):value;
@@ -142,7 +143,8 @@ if(!process.execArgv.includes(mockFlag)){
       "execution_map.mjs":{loadExecutionMap:()=>map},
       "schema_check.mjs":{validate:()=>[]},
       "artifact_manifest.mjs":{validateArtifactManifest:()=>({ok:true,errors:[]})},
-      "p_stage_gates.mjs":{validatePStage:({stageId})=>{gateCalls.set(stageId,(gateCalls.get(stageId)||0)+1);return {ok:true,errors:[]};}},
+      "p_stage_gates_eager.mjs":{validatePStage:({stageId})=>{gateCalls.set(stageId,(gateCalls.get(stageId)||0)+1);return {ok:true,errors:[]};}},
+      "p_stage_gates.mjs":{},
       "p00_context.mjs":{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"synthetic-current-context",inputHashes:{},runConfig:{runId},profile:{}}})},
       "p_stage_runtime.mjs":{pStageDependencyErrors:depErrors,pStageReceiptContentIdentity:contentIdentity},
       "stage_input_fingerprint.mjs":{canonicalizeForHash:hashCanonical,sha256Hex:value=>`sha256:${crypto.createHash("sha256").update(value).digest("hex")}`},
@@ -330,7 +332,7 @@ if(!process.execArgv.includes(mockFlag)){
 
 async function runFreshProcessProbe(){
   const {mock}=await import("node:test"),root=process.env.W454B7_PROBE_ROOT;
-  mock.module(new URL("./lib/p_stage_gates.mjs",import.meta.url),{exports:{validatePStage:({stageId})=>{globalThis.__w454b7Calls??={};globalThis.__w454b7Calls[stageId]=(globalThis.__w454b7Calls[stageId]||0)+1;return {ok:true,errors:[]};}}});
+  mock.module(new URL("./lib/p_stage_gates_eager.mjs",import.meta.url),{exports:{validatePStage:({stageId})=>{globalThis.__w454b7Calls??={};globalThis.__w454b7Calls[stageId]=(globalThis.__w454b7Calls[stageId]||0)+1;return {ok:true,errors:[]};}}});
   mock.module(new URL("./lib/p_stage_runtime.mjs",import.meta.url),{exports:{pStageDependencyErrors:()=>[],pStageReceiptContentIdentity:()=>"sha256:"+"0".repeat(64)}});
   mock.module(new URL("./lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:()=>({ok:true,errors:[],context:{contextHash:"fixture-context-current",inputHashes:{}}})}});
   const {resolvePRecovery}=await import("./lib/p_recovery_resolver.mjs"),{loadExecutionMap}=await import("./execution_map.mjs"),{assertFixtureEpisode}=await import("./lib/fixture_episode.mjs");
@@ -349,7 +351,7 @@ async function runRealP04Regression(){
   const {mock}=await import("node:test");
   mock.module(new URL("./lib/p00_context.mjs",import.meta.url),{exports:{assessP00Currency:({runId})=>({ok:true,errors:[],context:{contextHash:"real-p04-fixture-context",inputHashes:{},runConfig:{runId}}}),resolveApprovedProfile:()=>null,loadBoundP00Context:()=>null}});
   const [resolverModule,mapModule,artifactModule,runtimeModule,gateModule,fingerprintModule,fixtureModule]=await Promise.all([
-    import("./lib/p_recovery_resolver.mjs"),import("./execution_map.mjs"),import("./lib/artifact_manifest.mjs"),import("./lib/p_stage_runtime.mjs"),import("./lib/p_stage_gates.mjs"),import("./lib/stage_input_fingerprint.mjs"),import("./lib/fixture_episode.mjs"),
+    import("./lib/p_recovery_resolver.mjs"),import("./execution_map.mjs"),import("./lib/artifact_manifest.mjs"),import("./lib/p_stage_runtime.mjs"),import("./lib/p_stage_gates/P04.mjs"),import("./lib/stage_input_fingerprint.mjs"),import("./lib/fixture_episode.mjs"),
   ]);
   const {resolvePRecovery}=resolverModule,{loadExecutionMap}=mapModule,{createArtifactManifest}=artifactModule,{pStageReceiptContentIdentity}=runtimeModule,{validateP04}=gateModule,{canonicalizeForHash,sha256Hex}=fingerprintModule,{assertFixtureEpisode}=fixtureModule;
   const root=path.join(projectRoot,".tmp",`w454b7-real-p04-${process.pid}`),episode=assertFixtureEpisode(`EP9${String(process.pid%100).padStart(2,"0")}`,"real W454B7 P04 registry reference regression"),runId=`run-v1-${sha256Hex(`real-p04:${process.pid}`).slice(7)}`,jobId=`fixture-real-p04-${process.pid}`,base=`build/runtime/pipeline/${episode}`,map=loadExecutionMap(projectRoot);

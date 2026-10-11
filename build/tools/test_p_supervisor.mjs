@@ -533,7 +533,7 @@ await test("G02f heartbeat history integrity", ({root, policy}) => {
 await test("G06i workflow heartbeat races", ({root, policy}) => {
   const proofRoot=()=>fixture().root, writeAt=write, readAt=read, racePolicy=policy;
 {
-  const runScenario=({heartbeats=0,raceBefore=false,raceAfter=false,transientWindow=false,mutation=null,deferred=false}={})=>{
+  const runScenario=({heartbeats=0,raceBefore=false,raceAfter=false,transientWindow=false,transientRename=false,mutation=null,deferred=false}={})=>{
     const r=proofRoot(),jobDir=path.join(r,"production/jobs/heartbeat-workflow");fs.mkdirSync(jobDir,{recursive:true});writeAt(r,"production/jobs/heartbeat-workflow/job.json",{jobId:"heartbeat-workflow",episode:`${episode}`,state:{status:"running"}});writeAt(r,"build/episode_cursor.json",{schemaVersion:2,episode:`${episode}`});
     const tracker=beginStage("autonomous-recovery",{root:r,episode:`${episode}`,next:"stop before P7",command:["node","fixture"]}),previous=process.env.STAGE_RUN_ID;process.env.STAGE_RUN_ID=tracker.runId;
     let beforeSeen=false,afterSeen=false;
@@ -543,12 +543,13 @@ await test("G06i workflow heartbeat races", ({root, policy}) => {
       if(phase==="before"&&transientWindow){const active=readStageJournal(r).active[tracker.runId],files=["build/stage_journal.json.lock",`build/stage_journal.json.${active.pid}.tmp`,`build/STAGE_STATUS.md.${active.pid}.tmp`];for(const file of files)writeAt(r,file,"canonical transient fixture");const snap=snapshotFiles(r);for(const file of files)fs.rmSync(path.join(r,file),{force:true});return snap;}
       return snapshotFiles(r);
     };
-    const adapter={run:task=>{if(!deferred)writeAt(r,task.allowedArtifacts[0],{episode:`${episode}`,queries:["fixture"]});for(let i=0;i<heartbeats;i++)tracker.heartbeat("child process still running");mutation?.({r,task,tracker});const paths=reasoningSidecarPaths(task,r),result={ok:!deferred,status:deferred?"deferred-rate-limit":undefined,runId:task.runId,taskFile:paths[0],resultFile:paths[1]};writeAt(r,paths[0],task);writeAt(r,paths[1],result);return result;}};
+    const adapter={run:task=>{if(!deferred)writeAt(r,task.allowedArtifacts[0],{episode:`${episode}`,queries:["fixture"]});for(let i=0;i<heartbeats;i++){const rename=fs.renameSync;let injected=false;if(transientRename)fs.renameSync=(from,to)=>{if(!injected&&to===path.join(r,"build","stage_journal.json")){injected=true;throw Object.assign(new Error("transient Windows rename"),{code:"EPERM"});}return rename(from,to);};try{tracker.heartbeat("child process still running");}finally{fs.renameSync=rename;}if(transientRename)assert.equal(injected,true,"heartbeat journal rename received one EPERM");}mutation?.({r,task,tracker});const paths=reasoningSidecarPaths(task,r),result={ok:!deferred,status:deferred?"deferred-rate-limit":undefined,runId:task.runId,taskFile:paths[0],resultFile:paths[1]};writeAt(r,paths[0],task);writeAt(r,paths[1],result);return result;}};
     const stage={id:"P03",outerSupervisor:{workflow:[{id:"author-research-queries",kind:"author",artifact:`research/${episode}/archive_queries.json`}]}},job={jobId:"heartbeat-workflow",episode:`${episode}`},result=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:adapter,observeChanges}).executeWorkflow(stage,job,jobDir,JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))));
     if(previous===undefined)delete process.env.STAGE_RUN_ID;else process.env.STAGE_RUN_ID=previous;
     fs.rmSync(r,{recursive:true,force:true});return result;
   };
   const six=runScenario({heartbeats:6});assert.equal(six.ok,true,"real workflow accepts six canonical parent heartbeats");assert.deepEqual(six.reasoningRuns[0].changedFiles,[`research/${episode}/archive_queries.json`],"workflow evidence retains only declared artifact after sidecar and heartbeat provenance");
+  assert.equal(runScenario({heartbeats:1,transientRename:true}).ok,true,"one Windows EPERM during heartbeat rename retries without losing the workflow");
   assert.equal(runScenario({raceBefore:true}).ok,true,"heartbeat between control-before and generic-before snapshot passes");
   assert.equal(runScenario({raceAfter:true}).ok,true,"heartbeat between control-after and generic-after snapshot passes");
   assert.equal(runScenario({transientWindow:true}).ok,true,"exact current-parent lock/temp atomic-write window is isolated");

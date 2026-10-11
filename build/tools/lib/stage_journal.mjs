@@ -253,7 +253,7 @@ function renderStatus(root,journal) {
 // antivirus/indexer or a concurrent reader has the destination open. Keep
 // the journal mutation fail-closed, but absorb only this transient collision
 // inside a short bounded window; never fall back to a non-atomic write.
-function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:5,baseDelayMs:25,removeSourceOnFailure:true}); }
+function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:8,baseDelayMs:25,removeSourceOnFailure:true}); }
 
 /** Open the stage-journal lock file exclusively, waiting (bounded) for live owners. Shared by journal mutation and
  *  channel runtime sync so both wait the same way (the sync failed instantly on a millisecond journal write three
@@ -527,7 +527,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       // resulting timeout killed Video 1 S13 (2026-09-29). A skipped heartbeat is harmless; the next one catches up.
       let journal;
       try { journal=update("running",note ? {note:String(note)} : {},{recordHistory:false,lockTimeoutMs:250}); }
-      catch (error) { if (/lock timeout/.test(String(error?.message))) return; throw error; }
+      catch (error) { if (/lock timeout/.test(String(error?.message)) || ["EPERM","EACCES","EBUSY"].includes(error?.code)) return; throw error; }
       const current=journal.active?.[runId];
       if (current) recordTimingSignal(()=>recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt}));
     },

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {episodeMediaObjectPath,episodePreviewPath,getEpisodeMedia,putEpisodeMedia} from "./lib/episode_media_cas.mjs";
+import {episodeMediaObjectPath,episodePreviewPath,getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSource} from "./lib/episode_media_cas.mjs";
 
 const episode=assertFixtureEpisode("EP"+"901");
 function tempRoot(){return fs.mkdtempSync(path.join(os.tmpdir(),"episode-media-cas-"));}
@@ -65,5 +65,20 @@ test("preview keys bind source, window and recipe",()=>{
     assert.notEqual(episodePreviewPath({...base,recipe:{crop:"wide"}}),first);
     assert.notEqual(episodePreviewPath({...base,endMs:5000}),first);
     assert.notEqual(episodePreviewPath({...base,sourceSha256:"d".repeat(64)}),first);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test("a new run resolves an unadvertised source hash only after verifying CAS bytes",()=>{
+  const root=tempRoot();
+  try{
+    const source={root,episode,providerId:"fixture-provider",providerItemId:"item-one",sourceUrl:"https://example.test/item-one.mp4",contractHash:"a".repeat(64),extension:".mp4"};
+    const bytes=Buffer.from("downloaded in first run"),object=putEpisodeMediaSource({...source,bytes});
+    assert.equal(getEpisodeMediaSource(source).sha256,object.sha256);
+    assert.deepEqual(getEpisodeMediaSource(source).bytes,bytes);
+    assert.equal(getEpisodeMediaSource({...source,contractHash:"b".repeat(64)}),null,"changed provider contract misses");
+    assert.equal(getEpisodeMediaSource({...source,transferHash:"c".repeat(64)}),null,"changed transfer configuration misses");
+    assert.equal(getEpisodeMediaSource({...source,sourceUrl:"https://example.test/other.mp4"}),null,"changed source URL misses");
+    fs.writeFileSync(object.path,"changed bytes");
+    assert.equal(getEpisodeMediaSource(source),null,"tampered bytes cannot serve a second run");
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
