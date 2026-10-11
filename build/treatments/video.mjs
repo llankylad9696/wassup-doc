@@ -38,6 +38,6 @@ export function render(input = {}) {
   const label = credit ? (/^CREDIT:\s*/i.test(credit) ? credit : `CREDIT: ${credit}`) : "";
   const creditHtml = credit ? `<div class="video-credit" data-credit-for="${esc(id)}" data-credit-position="bottom-left">${esc(label)}</div>` : "";
   const html = `<div class="tr-video" data-treatment="video" data-beat="${esc(beat.id)}">${videoHostHtml}${creditHtml}</div>`;
-  const css = `.tr-video[data-beat="${esc(beat.id)}"]{position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden}.tr-video .video-credit{position:absolute;left:10%;bottom:27.8%;max-width:720px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:41;color:#fff;font:400 19px Arial,sans-serif;opacity:.8;text-shadow:0 1px 4px rgba(0,0,0,.8)}`;
+  const css = `.tr-video[data-beat="${esc(beat.id)}"]{position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden}.tr-video .video-credit{position:absolute;left:10%;bottom:27.8%;max-width:720px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;z-index:41;color:#fff;font:400 19px Arial,sans-serif;opacity:.8;text-shadow:0 1px 4px rgba(0,0,0,.8)}`;
   return { html, videoHostHtml, css, timeline: "", assets: [{ role: "reviewed-video", file: media.file, ...(media.sha256 ? { sha256: media.sha256 } : {}) }], qa: { expectText: credit ? [label] : [], expectElements: ["video-host", ...(credit ? ["source-credit"] : [])] } };
 }

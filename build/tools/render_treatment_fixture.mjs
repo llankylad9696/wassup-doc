@@ -39,6 +39,7 @@ const COMPOSITION_DIR = path.join(FIXTURE_ROOT, "composition");
 const FRAMES_DIR = path.join(FIXTURE_ROOT, "frames");
 const CONTACT_DIR = path.join(FIXTURE_ROOT, "contact-sheets");
 const SUMMARY_FILE = path.join(FIXTURE_ROOT, "summary.json");
+const PARTIAL_SUMMARY_FILE = path.join(FIXTURE_ROOT, "summary-only.json");
 const { ffmpegPath: FFMPEG, ffprobePath: FFPROBE } = resolveHyperframesBinaries();
 const DURATION = 2;
 const FIXTURE_EPISODE = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build treatment fixture inputs");
@@ -270,7 +271,7 @@ export function calloutFixtureSpec() {
 
 export function calloutFixtureSvg() {
   const s = calloutFixtureSpec();
-  return `<svg width="${s.width}" height="${s.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/><circle cx="${s.subject.cx}" cy="${s.subject.cy}" r="${s.subject.r}" fill="${s.subject.fill}" stroke="#F8F4EA" stroke-width="${s.subject.strokeWidth}"/><rect x="1110" y="420" width="590" height="120" rx="24" fill="#071A33" opacity=".92"/><text x="1150" y="495" fill="#F8F4EA" font-size="54" font-family="Arial" font-weight="700">SOURCE DETAIL</text><rect x="6" y="6" width="1908" height="1068" fill="none" stroke="#00FF00" stroke-width="12"/></svg>`;
+  return `<svg width="${s.width}" height="${s.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/><circle cx="${s.subject.cx}" cy="${s.subject.cy}" r="${s.subject.r}" fill="${s.subject.fill}" stroke="#F8F4EA" stroke-width="${s.subject.strokeWidth}"/><rect x="385" y="760" width="590" height="120" rx="24" fill="#071A33" opacity=".92"/><text x="425" y="835" fill="#F8F4EA" font-size="54" font-family="Arial" font-weight="700">SOURCE DETAIL</text><rect x="6" y="6" width="1908" height="1068" fill="none" stroke="#00FF00" stroke-width="12"/></svg>`;
 }
 
 export function choroplethFixtureCameras() {
@@ -666,7 +667,7 @@ export function legacyVideoFragment(item, beat) {
   return {html: `<div class="tr-video" data-treatment="video" data-beat="${esc(beat.id)}">${host}${credit}</div>`, css: `.tr-video{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden}.tr-video .video-credit{position:absolute;left:10%;bottom:27.8%;z-index:41;color:#fff;font:400 19px Arial,sans-serif;text-shadow:0 1px 4px #000}`, timeline: "", assets: [{role:"reviewed-video",file:asset,sha256:item.media.sha256}], qa: {expectText:[item.media.creditText],expectElements:["video-host","source-credit"]} };
 }
 
-export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false} = {}) {
+export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false, only = null} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
@@ -676,7 +677,10 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo({buildOnly});
   const footage = makeVideoTreatmentSource({buildOnly});
-  const cases = makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {fast, hoover});
+  // --only (director iteration): render just the named treatments (their legacy baselines included). Its summary is
+  // written beside summary.json, never over it, so a partial run can never feed qualification publishing.
+  const cases = makeCases(images, video, footage, maps, globeTexture, parallaxPhoto, {fast, hoover}).filter(item => !only || only.includes(item.treatmentId));
+  if (only && !cases.length) throw new Error(`fixture --only matched no treatment: ${only.join(",")}`);
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
   const loaded = new Map();
@@ -1221,7 +1225,8 @@ function metricsOf(pixel) {
 }
 
 function videoPixels(pixel) {
-  const points = [[12,12],[pixel.width-13,12],[12,pixel.height-13],[pixel.width-13,pixel.height-13]];
+  // The top-right probe sits below the fixture's own variant label chip (which covers the frame corner at 480x270).
+  const points = [[12,12],[pixel.width-13,Math.round(pixel.height*.2)],[12,pixel.height-13],[pixel.width-13,pixel.height-13]];
   const cornersFilled = points.every(([x,y]) => { const color = rgbAt(pixel,x,y,3); return color[0] > 15 && color[1] > 55 && color[2] > 85; });
   let edgeBlack = 0, edgeTotal = 0;
   for (let y = 8; y < pixel.height - 8; y += 12) for (const x of [8,pixel.width-9]) {
@@ -1232,6 +1237,21 @@ function videoPixels(pixel) {
   }
   const creditPixels = scanPixels(pixel, (r,g,b) => r > 170 && g > 170 && b > 170, (x,y) => x > pixel.width*.08 && x < pixel.width*.48 && y > pixel.height*.65 && y < pixel.height*.78).count;
   return {cornersFilled, edgeBlackFraction: edgeTotal ? edgeBlack / edgeTotal : 1, creditPixels};
+}
+
+// The approved credit style is small (sourceCreditOverlay: 19 px at 1080p, 63% opacity): at the 480x270 analysis scale
+// its glyphs blur below any brightness threshold, so glyph pixels are counted at full resolution inside the credit box
+// the DOM pass reported. No box, or no glyphs brighter than the box's own background, counts as zero (fail closed).
+async function videoCreditGlyphPixels(file, rect) {
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return 0;
+  const left = Math.max(0, Math.floor(rect.left) - 4), top = Math.max(0, Math.floor(rect.top) - 4);
+  const width = Math.min(CANVAS.width - left, Math.ceil(rect.width) + 8), height = Math.min(CANVAS.height - top, Math.ceil(rect.height) + 8);
+  if (width <= 0 || height <= 0) return 0;
+  const { data, info } = await sharp(file).extract({ left, top, width, height }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const luma = [];
+  for (let offset = 0; offset < data.length; offset += info.channels) luma.push(.2126 * data[offset] + .7152 * data[offset + 1] + .0722 * data[offset + 2]);
+  const background = [...luma].sort((x, y) => x - y)[Math.floor(luma.length / 2)];
+  return luma.filter(value => value >= background + 60).length;
 }
 
 function hasAudioStream(file) {
@@ -1293,6 +1313,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
     const modelFrames = item.treatmentId === "object-3d" ? a.map(modelFrameMetric) : [];
     const lineConnectivity = item.treatmentId === "chart" && item.variant === "line" ? connectedColorMetric(a[2], RGB.chartLine) : null;
     const dom = domEvidence.find(row => row.treatmentId === item.treatmentId && row.variant === item.variant);
+    if (video) for (const [sample, metric] of footagePixels.entries()) metric.creditPixels = await videoCreditGlyphPixels(firstFrames[index * 3 + sample], dom?.samples?.[sample]?.videoCredit?.rect);
     const sourceBorder = item.treatmentId === "callout" || item.treatmentId === "still-motion"
       ? a.map(sourceBorderMetric) : [];
     const mapSeams = item.treatmentId.startsWith("map-") ? a.map((frame, sample) => {
@@ -1365,9 +1386,9 @@ async function runS27FixtureReviews(contactSheets) {
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
 
-export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false } = {}) {
+export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false, only = null } = {}) {
   resolveFixtureBrowser();
-  const built = await buildTreatmentFixtureComposition({fast, hoover});
+  const built = await buildTreatmentFixtureComposition({fast, hoover, only});
   recordHyperframesDoctor();
   // Hardening fast mode keeps 18 representative beats across every treatment; pixel-only samples
   // use 5 fps so the 10%/50%/90% checks land on exact timeline frames.
@@ -1452,6 +1473,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
       ...s27.rows.filter(row => !row.passed).map(row => ({ treatmentId: row.treatmentId, kind: "s27", verdict: row.verdict, errorClass: row.errorClass || null, reason: row.reason || row.note || null })),
     ],
   };
+  if (only) { summary.partialOnly = only; fs.writeFileSync(PARTIAL_SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`); return summary; }
   fs.writeFileSync(SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
 }
@@ -1476,9 +1498,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exit(0);
     }
     const pixelOnly = process.argv.includes("--pixel-only");
-    const summary = await buildAndRenderTreatmentFixture({ pixelOnly, fast: process.argv.includes("--fast"), hoover: process.argv.includes("--hoover") });
+    const onlyIndex = process.argv.indexOf("--only"), only = onlyIndex >= 0 ? String(process.argv[onlyIndex + 1] || "").split(",").map(value => value.trim()).filter(Boolean) : null;
+    if (only && !only.length) throw new Error("--only needs a comma-separated treatment id list");
+    const summary = await buildAndRenderTreatmentFixture({ pixelOnly, fast: process.argv.includes("--fast"), hoover: process.argv.includes("--hoover"), only });
     console.log(`render_treatment_fixture: ${summary.status.toUpperCase()} (${summary.beatCount} beats, ${summary.durationSec}s, ${Object.keys(summary.contactSheets).length} contact sheets)`);
-    console.log(SUMMARY_FILE);
+    console.log(only ? PARTIAL_SUMMARY_FILE : SUMMARY_FILE);
     if (summary.status === "failed" || !summary.pixelChecksPassed) process.exitCode = 1;
   } catch (error) {
     console.error(`render_treatment_fixture: FAIL classification=${error.classification || "treatment_bug"}`);

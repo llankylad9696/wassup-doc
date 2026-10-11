@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { render as renderStill } from "../treatments/still-motion.mjs";
 import { render as renderCallout } from "../treatments/callout.mjs";
+import { computeCalloutLabelLayout, computeScaleLayout, render as renderObject3d } from "../treatments/object-3d.mjs";
 
 function stillTween(timeline, role) {
   const pattern = role === "bg"
@@ -60,7 +61,62 @@ for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surroun
   }
   assert.ok(labelX + labelW <= target.x * canvas.width || labelX >= (target.x + target.w) * canvas.width || labelY + labelH <= target.y * canvas.height || labelY >= (target.y + target.h) * canvas.height,
     `${variant} label does not cover subject`);
+  assert.ok(Math.abs(x1 - labelX) < .1 || Math.abs(x1 - labelX - labelW) < .1 || Math.abs(y1 - labelY) < .1 || Math.abs(y1 - labelY - labelH) < .1,
+    `${variant} connector starts on a label edge`);
   assert.ok(Math.hypot(x2 - x1, y2 - y1) >= 60, `${variant} connector is long enough to read`);
+  if (variant === "arrow") {
+    const box = { left: target.x * canvas.width, right: (target.x + target.w) * canvas.width, top: target.y * canvas.height, bottom: (target.y + target.h) * canvas.height };
+    assert.ok(x2 >= box.left && x2 <= box.right && y2 >= box.top && y2 <= box.bottom, "arrow tip enters target edge zone");
+    const edgeInset = Math.min(x2 - box.left, box.right - x2, y2 - box.top, box.bottom - y2);
+    assert.ok(edgeInset >= 24 && edgeInset <= Math.min(box.right - box.left, box.bottom - box.top) * .12,
+      "arrow tip stays in the target edge zone and survives fourfold reduction");
+    assert.match(output.html, /class="callout-arrow"[^>]*stroke-width="12"/);
+    assert.match(output.html, /markerWidth="30" markerHeight="30"/);
+    assert.ok(labelX + labelW <= box.left, "left-side subject uses open left gutter for its label");
+  }
+  const sourceDetail = { x: 1110, y: 420, w: 590, h: 120 };
+  assert.ok(labelX + labelW <= sourceDetail.x || labelX >= sourceDetail.x + sourceDetail.w || labelY + labelH <= sourceDetail.y || labelY >= sourceDetail.y + sourceDetail.h,
+    `${variant} label clears the other salient fixture content`);
 }
 
-console.log("test_w481_treatment_geometry: PASS (full parallax tween coverage and five camera-safe callout connectors)");
+const unlabelledArrow = renderCallout({ params: { variant: "arrow", target }, media: { file: "source.png", width: 1920, height: 1080 }, beat: { id: "unlabelled-arrow", durationSec: 4 }, canvas });
+assert.match(unlabelledArrow.html, /class="callout-arrow"[^>]*stroke-width="12"[^>]*marker-end="url\(#callout-arrow-/, "an arrow without a label still has a visible shaft and head");
+
+const sequenceTargets = [target, { x: .56, y: .36, w: .13, h: .2 }, { x: .74, y: .60, w: .12, h: .16 }];
+const sequence = renderCallout({ params: { variant: "circle", target: sequenceTargets[0], label: "First", sequence: sequenceTargets.slice(1).map((entry, index) => ({ target: entry, label: `Next ${index}` })) }, media: { file: "source.png", width: 1920, height: 1080 }, beat: { id: "sequence", durationSec: 6 }, canvas });
+const boxes = [...sequence.html.matchAll(/class="callout-label" transform="translate\(([\d.]+) ([\d.]+)\)"><rect width="([\d.]+)" height="([\d.]+)"/g)].map(match => ({ x: +match[1], y: +match[2], w: +match[3], h: +match[4] }));
+assert.equal(boxes.length, sequenceTargets.length);
+for (let index = 0; index < boxes.length; index += 1) {
+  const box = boxes[index];
+  for (const other of [...sequenceTargets.map(entry => ({ x: entry.x * canvas.width, y: entry.y * canvas.height, w: entry.w * canvas.width, h: entry.h * canvas.height })), ...boxes.filter((_, item) => item !== index)]) {
+    assert.ok(box.x + box.w <= other.x || box.x >= other.x + other.w || box.y + box.h <= other.y || box.y >= other.y + other.h,
+      `label ${index} does not intersect a target or another label`);
+  }
+}
+
+const objectCallouts = renderObject3d({ params: { variant: "callouts", callouts: [{ label: "Vertex", point: [0, .5, 0] }], proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" }, beat: { id: "object-label", durationSec: 4 }, canvas });
+const objectScale = renderObject3d({ params: { variant: "scale", modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.75, proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" }, beat: { id: "object-scale", durationSec: 4 }, canvas });
+for (const [name, css, selector] of [["Vertex", objectCallouts.css, "object3d-callout"], ["scale indicator", objectScale.css, "object3d-scale-labels"]]) {
+  const rule = css.match(new RegExp(`\\.${selector}\\{[^}]*font-size:clamp\\((\\d+)px,([\\d.]+)vw,(\\d+)px\\)`));
+  assert.ok(rule, `${name} has a bounded font rule`);
+  for (const frameWidth of [1080, 1920]) assert.ok(Math.min(+rule[3], Math.max(+rule[1], frameWidth * +rule[2] / 100)) >= 28, `${name} is at least 28 px at ${frameWidth}px`);
+}
+for (const side of ["left", "right"]) {
+  const placed = [];
+  for (const anchorY of [180, 190, 900]) {
+    const box = computeCalloutLabelLayout({ width: 1920, height: 1080, anchorX: 900, anchorY, labelWidth: 310, labelHeight: 72, side, occupied: placed });
+    assert.ok(box, `${side} has room for a measured callout label`);
+    assert.ok(box.x >= 1920 * .05 && box.x + box.w <= 1920 * .95 && box.y >= 1080 * .05 && box.y + box.h <= 1080 * .95, `${side} label is title-safe`);
+    assert.equal(box.endX, side === "left" ? box.x + box.w : box.x, "connector joins the label edge");
+    for (const previous of placed) assert.ok(box.y + box.h <= previous.y || box.y >= previous.y + previous.h, "measured labels do not overlap");
+    placed.push(box);
+  }
+}
+for (const projectedBounds of [{ left: 480, right: 1160, top: 210, bottom: 900 }, { left: 410, right: 1370, top: 150, bottom: 940 }, { left: 350, right: 1290, top: 110, bottom: 965 }]) {
+  const layout = computeScaleLayout({ projectedBounds, width: 1920, height: 1080, widgetWidth: 350, labelHeight: 96, objectHeightMeters: 2, referenceHeightMeters: 1.75 });
+  assert.ok(layout, "scale label has room beside the projected model");
+  assert.ok(layout.bounds.left >= 1920 * .05 && layout.bounds.right <= 1920 * .95 && layout.bounds.top >= 1080 * .05 && layout.bounds.bottom <= 1080 * .95,
+    "scale indicator including its shadow stays title-safe through zoomed positions");
+}
+
+console.log("test_w481_treatment_geometry: PASS (parallax coverage, callout arrow/labels, object labels and scale margin)");

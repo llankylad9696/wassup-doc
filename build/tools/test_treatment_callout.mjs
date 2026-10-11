@@ -40,7 +40,10 @@ for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surroun
     const x = Number(connector[3]), y = Number(connector[4]), target = targets[index];
     const touchesEdge = ((Math.abs(x - target.x) < .02 || Math.abs(x - target.x - target.w) < .02) && y >= target.y - .02 && y <= target.y + target.h + .02)
       || ((Math.abs(y - target.y) < .02 || Math.abs(y - target.y - target.h) < .02) && x >= target.x - .02 && x <= target.x + target.w + .02);
-    assert.ok(touchesEdge, `${variant}: connector ${index} ends at the subject bbox edge`);
+    const insideEdgeZone = x >= target.x && x <= target.x + target.w && y >= target.y && y <= target.y + target.h
+      && Math.min(x - target.x, target.x + target.w - x, y - target.y, target.y + target.h - y) <= 40;
+    assert.ok(variant === "arrow" ? insideEdgeZone : touchesEdge,
+      `${variant}: connector ${index} ends at the subject bbox edge zone`);
   }
   assert.match(output.html, /transform="translate\([\d.]+ [\d.]+\)"/, `${variant}: label is positioned beside its target`);
   assert.match(output.css, /#31D6C4/);

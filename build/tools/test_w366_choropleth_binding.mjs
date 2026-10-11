@@ -23,6 +23,38 @@ test("Natural Earth country polygons and buffered Cape Town edge sit in the coun
   assert.ok(extents.get("BWA").right>0);const edge=18.65,latitude=-33.78,radius=2/scale*360,a=merc(edge-radius,latitude),b=merc(edge+radius,latitude);assert.ok(a[0]>=0&&b[0]<=w&&Math.abs(a[1]-b[1])<1);
   const zaf=geo.features.find(f=>f.properties.ADM0_A3==="ZAF"),ring=zaf.geometry.type==="Polygon"?zaf.geometry.coordinates[0]:zaf.geometry.coordinates[0][0],inside=(x,y)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)hit=!hit;}return hit;};assert.ok(inside(edge-radius,latitude)&&inside(edge+radius,latitude));assert.equal(zaf.properties.ADM0_A3,"ZAF");
 });
+
+test("choropleth fill and edge overlap cover the east extract probe window",()=>{
+  const geo=JSON.parse(fs.readFileSync("build/fixtures/maps/natural-earth-admin0-southern-africa.geojson","utf8"));
+  const manifest=JSON.parse(fs.readFileSync("build/fixtures/maps/cape-town/manifest.json","utf8"));
+  const zaf=geo.features.find(feature=>feature.properties.ADM0_A3==="ZAF");
+  assert.ok(zaf);
+  const polygons=zaf.geometry.type==="Polygon"?[zaf.geometry.coordinates]:zaf.geometry.coordinates;
+  const inRing=(ring,[x,y])=>{let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};
+  const inCountry=point=>polygons.some(rings=>rings.reduce((inside,ring)=>inside!==inRing(ring,point),false));
+  const longitude=manifest.plan.bbox[2],latitude=-34.035;
+  const distanceToSegment=(point,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/length)):0;return Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dy);};
+  for(const camera of Object.values(choroplethFixtureCameras())){
+    const scale=512*2**camera.zoom,centerX=(camera.center[0]+180)/360*scale,centerY=(1-Math.asinh(Math.tan(camera.center[1]*Math.PI/180))/Math.PI)/2*scale;
+    const project=([lon,lat])=>[960+(lon+180)/360*scale-centerX,540+(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*scale-centerY];
+    const segments=polygons.flatMap(rings=>rings.flatMap(ring=>ring.slice(1).map((point,index)=>[project(ring[index]),project(point)])));
+    const [screenX,screenY]=project([longitude,latitude]);
+    // The pixel judge averages a three-by-three window around each two-pixel-offset probe at quarter size.
+    for(const side of [-2,2])for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const native=[(Math.floor(screenX/4+side)+dx)*4+2,(Math.floor(screenY/4)+dy)*4+2];
+      const mercX=(centerX+native[0]-960)/scale,mercY=(centerY+native[1]-540)/scale;
+      const coordinate=[mercX*360-180,Math.atan(Math.sinh(Math.PI*(1-2*mercY)))*180/Math.PI];
+      const distance=Math.min(...segments.map(([a,b])=>distanceToSegment(native,a,b)));
+      assert.ok(inCountry(coordinate)||distance<=4,`uncovered extract probe pixel at zoom ${camera.zoom}: ${coordinate}`);
+    }
+  }
+  const params={extractBounds:manifest.plan.bbox};
+  const runtime=mode=>mapRuntimeTimeline({selector:".m",rootId:"m",mode,duration:4,params,theme});
+  assert.match(runtime("choropleth"),/id:"wd-choropleth-edge"/);
+  assert.match(runtime("choropleth"),/"line-width":8/);
+  assert.match(runtime("choropleth"),/buffer:512,tolerance:0/);
+  for(const mode of ["locator","route"])assert.doesNotMatch(runtime(mode),/wd-choropleth-edge/);
+});
 test("map runtime awaits declared world/source readiness and rejects incomplete themed layers",()=>{
   const hash="a".repeat(64),params={worldGeoJsonFile:"world.json",regionsGeoJsonFile:"regions.json",__regionValueFillExpression:["match",["get","id"],"zaf","#FF9A5C","rgba(0,0,0,0)"],regions:[{id:"ZAF"}],regionIdProperty:"ADM0_A3"};
   const runtime=mapRuntimeTimeline({selector:".m",rootId:"m",mode:"choropleth",duration:4,params,theme});
@@ -40,7 +72,9 @@ test("emitted seek cannot copy before world and thematic sources settle",async()
   globalThis.fetch=async url=>({ok:true,json:async()=>{if(String(url).includes("world.json"))return worldGate;if(String(url).includes("regions.json"))return{type:"FeatureCollection",features:[{type:"Feature",id:"ZAF",properties:{ADM0_A3:"ZAF"},geometry:{type:"Polygon",coordinates:[[[18,-34],[19,-34],[19,-33],[18,-33],[18,-34]]]}}]};return style;}});
   const hash="a".repeat(64),params={styleFile:"style.json",pmtilesFile:"base.pmtiles",worldGeoJsonFile:"world.json",regionsGeoJsonFile:"regions.json",__regionValueFillExpression:["match",["get","ADM0_A3"],"zaf","#FF9A5C","rgba(0,0,0,0)"],regions:[{id:"ZAF"}],regionIdProperty:"ADM0_A3",wideCamera:{center:[25,-27],zoom:4.9},targetCamera:{center:[25,-27],zoom:5}};
   const runtime=mapRuntimeTimeline({selector:".m",rootId:"m",mode:"choropleth",duration:4,params,theme}),tl={fromTo(){return tl;},to(){return tl;}};new Function("tl","t0",runtime)(tl,0);
-  const waits=[],event={detail:{time:0,waitUntil:p=>waits.push(p)}};globalThis.window.seek(event);await Promise.resolve();await Promise.resolve();assert.equal(copied,0);assert.equal(sourceRows.has("wd-world-base"),false);releaseWorld({type:"FeatureCollection",features:[]});for(let i=0;i<8&&!sourceRows.has("wd-choropleth");i++)await new Promise(resolve=>setTimeout(resolve,0));assert.ok(sourceRows.has("wd-world-base"));assert.ok(sourceRows.has("wd-choropleth"));assert.ok(layers.some(x=>x.id==="wd-world-base-fill"));assert.ok(layers.some(x=>x.id==="wd-choropleth-fill"));assert.ok(layers.findIndex(x=>x.id==="wd-choropleth-fill")<layers.findIndex(x=>x.id==="map-roads"));await Promise.all(waits);assert.ok(copied>0);
+  const waits=[],event={detail:{time:0,waitUntil:p=>waits.push(p)}};globalThis.window.seek(event);await Promise.resolve();await Promise.resolve();assert.equal(copied,0);assert.equal(sourceRows.has("wd-world-base"),false);releaseWorld({type:"FeatureCollection",features:[]});for(let i=0;i<8&&!sourceRows.has("wd-choropleth");i++)await new Promise(resolve=>setTimeout(resolve,0));assert.ok(sourceRows.has("wd-world-base"));assert.ok(sourceRows.has("wd-choropleth"));assert.ok(layers.some(x=>x.id==="wd-world-base-fill"));assert.ok(layers.some(x=>x.id==="wd-choropleth-fill"));assert.ok(layers.findIndex(x=>x.id==="wd-choropleth-fill")<layers.findIndex(x=>x.id==="map-roads"));
+  const edge=layers.find(x=>x.id==="wd-choropleth-edge");assert.ok(edge);assert.ok(layers.findIndex(x=>x.id==="map-roads")<layers.indexOf(edge));assert.ok(layers.indexOf(edge)<layers.findIndex(x=>x.id==="map-labels"));assert.deepEqual(edge.paint["line-color"],params.__regionValueFillExpression);assert.equal(edge.paint["line-width"],8);
+  await Promise.all(waits);assert.ok(copied>0);
   delete globalThis.document;delete globalThis.window;delete globalThis.fetch;
 });
 

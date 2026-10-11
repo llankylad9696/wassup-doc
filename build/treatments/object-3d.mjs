@@ -261,18 +261,18 @@ export function computeScaleLayout({ projectedBounds, width, height, widgetWidth
     || width <= 0 || height <= 0 || widgetWidth <= 0 || labelHeight <= 0 || objectHeightMeters <= 0 || referenceHeightMeters <= 0
     || ![projectedBounds.left, projectedBounds.right, projectedBounds.top, projectedBounds.bottom].every(finite)
     || projectedBounds.right <= projectedBounds.left || projectedBounds.bottom <= projectedBounds.top) return null;
-  const safeInsetX = width * 0.05;
-  const safeInsetY = height * 0.05;
+  const safeInsetX = width * 0.06;
+  const safeInsetY = height * 0.06;
   const clearance = 48.02 * width / 1920 + 2;
   const shadow = 2;
   const effectiveWidth = Math.max(widgetWidth, 88);
   const rightX = projectedBounds.right + clearance + shadow;
   const leftX = projectedBounds.left - clearance - shadow - effectiveWidth;
-  const x = rightX + effectiveWidth <= width - safeInsetX ? rightX : leftX >= safeInsetX ? leftX : null;
-  if (x === null || projectedBounds.bottom > height - safeInsetY) return null;
+  const x = rightX + effectiveWidth + shadow <= width - safeInsetX ? rightX : leftX - shadow >= safeInsetX ? leftX : null;
+  if (x === null || projectedBounds.bottom + shadow > height - safeInsetY) return null;
   const baselineY = projectedBounds.bottom;
   const labelGap = 8 * height / 1080;
-  const maximumBarHeight = Math.min(height * 0.28, baselineY - safeInsetY - labelHeight - labelGap);
+  const maximumBarHeight = Math.min(height * 0.28, baselineY - safeInsetY - labelHeight - labelGap - shadow);
   if (maximumBarHeight <= 0) return null;
   const unitScale = maximumBarHeight / Math.max(objectHeightMeters, referenceHeightMeters);
   const objectBarHeight = objectHeightMeters * unitScale;
@@ -284,6 +284,25 @@ export function computeScaleLayout({ projectedBounds, width, height, widgetWidth
     barsTop: labelHeight + labelGap,
     bounds: { left: x - shadow, top: baselineY - labelHeight - labelGap - Math.max(objectBarHeight, referenceBarHeight) - shadow, right: x + effectiveWidth + shadow, bottom: baselineY + shadow },
   };
+}
+
+/** Place a measured HTML label inside the frame; its connector ends on the label edge. */
+export function computeCalloutLabelLayout({ width, height, anchorX, anchorY, labelWidth, labelHeight, side, occupied = [] }) {
+  if (![width, height, anchorX, anchorY, labelWidth, labelHeight].every(finite)
+    || width <= 0 || height <= 0 || labelWidth <= 0 || labelHeight <= 0 || !["left", "right"].includes(side)) return null;
+  const insetX = width * .06, insetY = height * .06, gap = 12;
+  if (labelWidth > width - insetX * 2 || labelHeight > height - insetY * 2) return null;
+  const x = side === "left" ? insetX : width - insetX - labelWidth;
+  const preferredY = clamp(anchorY - labelHeight / 2, insetY, height - insetY - labelHeight);
+  const positions = [preferredY];
+  for (let step = 1; step <= 4; step += 1) {
+    positions.push(clamp(preferredY + step * (labelHeight + gap), insetY, height - insetY - labelHeight));
+    positions.push(clamp(preferredY - step * (labelHeight + gap), insetY, height - insetY - labelHeight));
+  }
+  const y = positions.find(candidate => !occupied.some(box => x < box.x + box.w + gap && x + labelWidth + gap > box.x
+    && candidate < box.y + box.h + gap && candidate + labelHeight + gap > box.y));
+  if (y === undefined) return null;
+  return { x, y, w: labelWidth, h: labelHeight, endX: side === "left" ? x + labelWidth : x, endY: y + labelHeight / 2 };
 }
 
 export function projectStageBoundsToRoot({ projectedBounds, canvasWidth, canvasHeight, stageRect, rootRect, rootWidth, rootHeight }) {
@@ -318,6 +337,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const smoothstep = (value) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 const cameraForProgress = ${cameraPoseForProgress.toString()};
 const computeScaleLayout = ${computeScaleLayout.toString()};
+const computeCalloutLabelLayout = ${computeCalloutLabelLayout.toString()};
 const projectStageBoundsToRoot = ${projectStageBoundsToRoot.toString()};
 const root = document.querySelector('.tr-object-3d[data-beat="${esc(id)}"]');
 const canvas = root?.querySelector('[data-object3d-canvas]');
@@ -425,6 +445,10 @@ if (root && canvas && stage) {
     const width = CONFIG.canvas.width;
     const height = CONFIG.canvas.height;
     const dimensions = bounds.size;
+    const placed = [];
+    const rootRect = root.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const rootScaleX = width / rootRect.width, rootScaleY = height / rootRect.height;
     CONFIG.params.callouts?.forEach((callout, index) => {
       const label = root.querySelector('[data-callout-index="' + index + '"]');
       const line = root.querySelector('[data-callout-line="' + index + '"]');
@@ -439,14 +463,16 @@ if (root && canvas && stage) {
         point = new THREE.Vector3((Number(raw[0]) || 0) * dimensions.x * 0.5, (Number(raw[1]) || 0) * dimensions.y * 0.5, (Number(raw[2]) || 0) * dimensions.z * 0.5);
       }
       const projected = point.project(camera);
-      const x = (projected.x * 0.5 + 0.5) * width;
-      const y = (-projected.y * 0.5 + 0.5) * height;
+      const x = ((stageRect.left + (projected.x * 0.5 + 0.5) * stageRect.width) - rootRect.left) * rootScaleX;
+      const y = ((stageRect.top + (-projected.y * 0.5 + 0.5) * stageRect.height) - rootRect.top) * rootScaleY;
       const side = callout.side === 'left' ? 'left' : 'right';
-      const endX = side === 'left' ? width * 0.14 : width * 0.82;
-      const endY = 190 + index * 110;
-      line.setAttribute('x1', x.toFixed(2)); line.setAttribute('y1', y.toFixed(2)); line.setAttribute('x2', endX.toFixed(2)); line.setAttribute('y2', endY.toFixed(2));
-      label.style.left = side === 'left' ? '5%' : '84%';
-      label.style.top = ((endY / height) * 100).toFixed(3) + '%';
+      const layout = computeCalloutLabelLayout({ width, height, anchorX: x, anchorY: y,
+        labelWidth: label.offsetWidth, labelHeight: label.offsetHeight, side, occupied: placed });
+      if (!layout) { root.dataset.object3dError = 'MODEL3D_CALLOUT_LAYOUT_UNSAFE'; throw new Error('MODEL3D_CALLOUT_LAYOUT_UNSAFE'); }
+      placed.push(layout);
+      line.setAttribute('x1', x.toFixed(2)); line.setAttribute('y1', y.toFixed(2)); line.setAttribute('x2', layout.endX.toFixed(2)); line.setAttribute('y2', layout.endY.toFixed(2));
+      label.style.left = layout.x.toFixed(2) + 'px';
+      label.style.top = layout.y.toFixed(2) + 'px';
     });
   };
   const updateScaleIndicator = () => {
@@ -631,9 +657,9 @@ ${cssSelector} .object3d-loading{position:absolute;z-index:5;right:4.5%;bottom:7
 ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;font-family:monospace;font-size:16px;color:${palette.accent2};}
 ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
 ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
-${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
+${cssSelector} .object3d-callout{position:absolute;z-index:4;box-sizing:border-box;max-width:20%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(${MIN_LABEL_FONT_PX}px,2vw,40px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
 ${cssSelector} .object3d-scale{position:absolute;z-index:3;box-sizing:border-box;pointer-events:none;}
-${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,1.5vw,32px);font-weight:700;line-height:1.1;}
+${cssSelector} .object3d-scale-labels{position:absolute;inset:0 auto auto 0;display:flex;flex-direction:column;gap:4px;white-space:nowrap;color:${palette.accent2};font-size:clamp(${MIN_LABEL_FONT_PX}px,2vw,40px);font-weight:700;line-height:1.1;}
 ${cssSelector} .object3d-scale-label{display:block;}
 ${cssSelector} .object3d-scale-bars{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;}
 ${cssSelector} .object3d-scale-bar{display:block;width:32px;min-height:1px;background:${palette.accent2};border-radius:4px 4px 0 0;box-shadow:0 0 0 2px ${palette.background};}

@@ -2619,9 +2619,13 @@ function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText, {
   const fontPx = Number(style.fontPxAt1080p ?? style.minimumFontPxAt1080p ?? 19) * CANVAS_HEIGHT / 1080;
   const weight = Number(style.fontWeight ?? 400), color = style.color || style.textColor || "#FFFFFF", shadow = style.shadow || "0 1px 4px rgba(0,0,0,0.42)";
   const label = /^CREDIT:\s*/i.test(String(creditText)) ? String(creditText) : `CREDIT: ${creditText}`;
-  const height = Math.ceil(fontPx * 1.5), top = Math.round(CANVAS_HEIGHT - bottom - height);
-  const width = Math.min(720, Math.max(120, Math.ceil(label.length * fontPx * 0.58 + 4)));
-  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-layout-role="source-credit" data-credit-for="${esc(creditFor)}" data-credit-position="bottom-left" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" style="left:${safe}px;top:${top}px;width:${width}px;height:${height}px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:block;width:${width}px;height:${height}px;overflow:hidden;background:none;border:0;box-shadow:none;padding:0;max-width:720px;"><span style="font-family:var(--font-body);font-weight:${weight};font-size:${fontPx.toFixed(2)}px;color:${color};opacity:${opacity};text-shadow:${shadow};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span></div></div>`);
+  // A credit wider than the 720 px chip wraps onto extra lines growing upward (the hard rule needs the complete credit;
+  // the single-line ellipsis cut long source attributions). One-line credits keep their exact markup.
+  const estimatedWidth = Math.ceil(label.length * fontPx * 0.58 + 4), lines = estimatedWidth > 720 ? Math.ceil(estimatedWidth / (720 * 0.9)) : 1;
+  const height = Math.ceil(fontPx * 1.5 * lines), top = Math.round(CANVAS_HEIGHT - bottom - height);
+  const width = Math.min(720, Math.max(120, estimatedWidth));
+  const textFlow = lines > 1 ? "display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.5;" : "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-layout-role="source-credit" data-credit-for="${esc(creditFor)}" data-credit-position="bottom-left" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" style="left:${safe}px;top:${top}px;width:${width}px;height:${height}px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:block;width:${width}px;height:${height}px;overflow:hidden;background:none;border:0;box-shadow:none;padding:0;max-width:720px;"><span style="font-family:var(--font-body);font-weight:${weight};font-size:${fontPx.toFixed(2)}px;color:${color};opacity:${opacity};text-shadow:${shadow};${textFlow}">${esc(label)}</span></div></div>`);
   if (entire || dur <= 0.6) {
     const fade = Math.min(0.15, dur / 4);
     tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:1,duration:${fade},ease:'power2.out'},${start.toFixed(4)});`);
