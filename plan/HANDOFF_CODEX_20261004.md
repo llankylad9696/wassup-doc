@@ -2745,3 +2745,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   readiness (collectPReadiness) 90-107 s cold / 48 s warm per pass; disk.reserve planEviction walks the whole channel tree
   (37 s warm) even when free space is ample; lineage verification 51 s cold (per-process memo only). Fixing now.
 - Read-only P04-P13 reuse/cache/recovery audit running (Explore subagent) -> answers the user's caching/recovery question.
+- 19:15 COMMITTED 0a83a52 (rides ship 61): readiness disk rows use probeFreeSpace (both planEviction tree walks were unused by
+  the verdict) -> readiness warm 48 s -> 8 s, cold 90 s -> 28 s per supervisor pass; supervisor records the specific reason a
+  COMPLETE claim is rejected (completionRejection). Tests: test_p_readiness (+guard), test_autopilot_supervisor_p_stage
+  (+guard), test_p_supervisor, architecture pass. Ship 60 preship PASSED 19:03; engine:release at 4b4435c running.
+- BACKLOG: cross-process cache for validateReleaseEvidence (cold ~19 s per stage process with W484; key = tag object + HEAD;
+  needs tamper-safety design before persisting verdicts). Verify inter-stage gap in the ship-61 canary (expect < 30 s).
+- Usage 91% (5 h) at 19:15.
