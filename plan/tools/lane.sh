@@ -99,7 +99,9 @@ if [ -n "${LANE_EFFORT:-}" ]; then
     *) echo "lane refused: LANE_EFFORT '$LANE_EFFORT' is not allowed (low|medium|high; xhigh wastes wall clock)" >&2; exit 67 ;; esac
 fi
 common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="$effort"
-  -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
+  -c features.apps=false -c features.browser_use=false -c features.computer_use=false -c web_search="disabled")
+# Codex 0.156 sends the hosted web_search tool by default; Agent.Space rejects it ("Hosted tool web_search is not
+# supported"), which failed every Sol/Astra lane at start (W480/W481, 2026-10-11). Lanes work offline anyway (net=0).
 
 run_agent_space() {
   "$codex_bin" exec -C "$wt" \
