@@ -12,8 +12,10 @@ const entry = registry.treatments.find(row => row.id === "video");
 assert.equal(TREATMENT_ID, "video");
 assert.deepEqual(entry.paramsSchema, PARAMS_SCHEMA);
 assert.deepEqual(entry.renderer, {kind:"subcomposition",module:"build/treatments/video.mjs",legacyRenderer:"build/gen.mjs",active:"module"});
-assert.equal(entry.status, "blocked");
-assert.deepEqual(entry.qualificationRefs, []);
+// Status follows the published receipt (publish_treatment_qualification owns it), not a frozen literal.
+{const receipt=JSON.parse(fs.readFileSync(path.join(ROOT,"build/qualification/treatments/receipts/video.json"),"utf8"));
+assert.equal(entry.status, receipt.verdict === "PASS" ? "qualified" : "blocked");
+if (entry.status === "blocked") assert.deepEqual(entry.qualificationRefs, []); else assert.ok(entry.qualificationRefs.length > 0);}
 
 const input = {
   params: {hostId:"fixture_vid",fit:"cover",trackIndex:2,treatmentAttrs:'data-treatment-id="video"'},
