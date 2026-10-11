@@ -257,8 +257,13 @@ test("a PASS cannot bind to bytes changed between trace collection and batch pub
   write(name, "export {};\n"); write(input, '{"v":1}');
   const inputPaths = [name, input], inputHashes = Object.fromEntries(inputPaths.map(item => [item, testInputDigest(root, item)]));
   write(input, '{"v":2}');
-  assert.equal(recordCanonicalTestResult(root, name, {candidateTreeHash: hash("e"), status: "passed", outputSha256: hash("f"), sourceIsolation: true,
-    trace: {complete: true, inputPaths, inputHashes}}), null);
+  // Never a traced (reusable) record for the changed bytes, but the PASS keeps a fresh candidate-scope receipt so
+  // release evidence for this tree still exists (preship 52 failed when it was dropped).
+  const record = recordCanonicalTestResult(root, name, {candidateTreeHash: hash("e"), status: "passed", outputSha256: hash("f"), sourceIsolation: true,
+    trace: {complete: true, inputPaths, inputHashes}});
+  assert.ok(record, "the passing execution still leaves a receipt");
+  assert.notEqual(record.cacheScope, "traced");
+  assert.deepEqual(record.traceFallback, ["input-changed-before-publication"]);
 });
 
 test("the matching historical trace may be older than the newest three closures (W463)", () => {

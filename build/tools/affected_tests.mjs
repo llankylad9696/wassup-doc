@@ -534,11 +534,12 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
     // Parallel hardening publishes at batch end. Another test may have changed
     // a runtime input after this test exited; never bind its PASS to those new
     // bytes simply because publication happens later.
+    // The PASS still needs a fresh candidate-scope receipt (falls through below): returning null left preship 52 with
+    // no evidence for a passing test and failed the whole ship after 50 min.
     if (trace.inputHashes && identity.fileHashes.some(input => trace.inputHashes[input.path] !== input.sha256)) {
       console.log(`CACHE_TRACE_INCOMPLETE test=${normalize(test)} reasons=input-changed-before-publication`);
-      return null;
-    }
-    return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
+      trace = {complete: false, reasons: ["input-changed-before-publication"]};
+    } else return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
       environmentSha256: identity.environmentSha256, environmentKeys: Object.keys(tracedTestEnvironment()).sort(), command: identity.command, runtime: identity.runtime,
       traceSetSha256: writeTraceSet(root, identity.fileHashes.map(row => row.path)), environmentKeyDigests: environmentKeyDigests(), status, outputSha256, outputBytes: Number.isInteger(outputBytes) ? outputBytes : Buffer.byteLength(String(output || "")), outputTail: String(output || "").slice(-6000), durationMs, startedAt, endedAt, sourceIsolation: true,
       sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: "traced", trustedBaseline: false};
