@@ -2627,3 +2627,4 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 ## UPDATE 249 (2026-10-11 05:35, Opus)
 - SHIP 48 ADOPTED a578e39 (05:20). New run: P00 first attempt rejected (not one valid result; repeats after every adoption, ~4 min lost; investigate), retry OK; P01 COMPLETE in new run (superseded-output fix works). P02 next. Watch task running (P04 receipt or failure).
 - W474: release_train still fails (baseline fatal: Needed a single revision -> NEW src/test_fixture.mjs) even with fixture .gitignore; held.
+- 05:55 RUNNING ship 49 (P00 alignment-freeze fix) + EP001 watch (ship_run49.out). W474 root cause found: baseline comparison checkout path too long ("$GIT_DIR too big") under W474B in-repo test runtime -> shortened run/test/baseline names in .worktrees/W474 (contained_temp.mjs, engine_release.mjs). W474 patch applies cleanly to main (.tmp/W474_full.patch + 4 new files). Verify release_train AFTER ship 49 release (load).
