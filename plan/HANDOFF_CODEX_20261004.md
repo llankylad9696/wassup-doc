@@ -2752,3 +2752,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - BACKLOG: cross-process cache for validateReleaseEvidence (cold ~19 s per stage process with W484; key = tag object + HEAD;
   needs tamper-safety design before persisting verdicts). Verify inter-stage gap in the ship-61 canary (expect < 30 s).
 - Usage 91% (5 h) at 19:15.
+- 19:35 P04-P13 audit done (plan/orders/W490/AUDIT_P04_P13.md): runId binds engineCommit so every adoption orphans P04 pages /
+  P05-P09 media / P11 renders (P11 fingerprint hashes runId paths -> full GPU re-render per new run); P05/P08 no per-unit
+  checkpoint and one error aborts the stage; P12 QA never reused (attempt id in key); reuse keys include Codex account; rebind
+  reopens from P00 on any shared gate-file edit and archives all checkpoints. RUNNING Sol lanes (task b9v8yftke): W490 cross-run
+  CAS reuse, W491 per-unit checkpoints + P12 QA reuse, W492 supervisor pass memo/timers/OmniRoute bound + stage_journal EPERM
+  heartbeat crash, W493 per-stage rebind. PLAN: review/merge, include in ship 61 so they land while EP001 holds before P04.
+  W489 (DPLA) finished in its worktree, uncommitted: review + host-verify.
