@@ -5,22 +5,22 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 11,
+  "generation": 12,
   "predecessor": {
-    "generation": 10,
-    "digest": "d8aef93653468330947d5144a00061e2f9ed43aa2c908f920bd836cf1e17eb94",
-    "adoptionDigest": "4ad9aa5a4db66374f7c2a09ff77aa31bf8c8adf6424c0fb74f3807ba4a847a1a"
+    "generation": 11,
+    "digest": "1bb2526f2e8f3eed011edac900c02dcbb3df1e1d868ef1d94f02923733b33a6f",
+    "adoptionDigest": "55c749ce6f631ad4ded8cee2d4e77e8670047fe29fe440816917b2db0d9452ac"
   },
-  "inventoryHash": "2076e796683fa585bb9c8ee9dbfa55d68bf0675a5c691d44104347240a142734",
+  "inventoryHash": "7c79acc2e00033eff8e6d090a09b17aa9316202dddaaf808ad7aef0a4f70cd5f",
   "sourceHashes": {
     "registry": "f370ee222d46e769c9f5bee1c833c8c91948a464394599dc4b672a4274a039ad",
-    "contracts": "59f9c55d2aaf67bdd6aeab75c02d56a8f715f59c6f97af338de4997fce19d4f3",
+    "contracts": "c9bcb4e9a2067a130ab3fb7ad7846e7e75390b03838af752b55c9375b2edcb96",
     "docs": "2641f449703a929cb10a769b11c94832f5cd66bfda16fd824e4ab73a654df7d3",
-    "receipts": "a71901744758727f1abcb6eeb75ffe5cbcb701a56bc9d010bbb5d92865aee0f4"
+    "receipts": "6890411de3706aba6a8ca1f8b40cf2e36112819591fb0fad048b093d7f2118cb"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "ae565a7c88a6c9349a5105fc552da7dc58ceff8f08038f5ebbbf792f5d98bd62",
-  "issuedAt": "2026-10-11T16:39:08.111Z",
+  "validatorEngineTreeHash": "b244034db360d75aa9b9a26377b08a5ee79a6b5383327c0faee89dbd3c21d0de",
+  "issuedAt": "2026-10-11T18:36:52.418Z",
   "rows": [
     {
       "providerId": "agent-space",
@@ -81,7 +81,7 @@
     {
       "providerId": "dpla",
       "status": "invalid",
-      "contractHash": "5a31908efcccbe23b05e5e82581ab297a603a73a659f5379521c9ba273e1ae75",
+      "contractHash": "a8d93d86a0bcd45230f4dc7a7c9e9154697920d492e659800a54ea2a58722c6d",
       "reason": "source-incomplete"
     },
     {
