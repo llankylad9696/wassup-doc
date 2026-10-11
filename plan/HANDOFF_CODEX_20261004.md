@@ -2759,3 +2759,5 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   CAS reuse, W491 per-unit checkpoints + P12 QA reuse, W492 supervisor pass memo/timers/OmniRoute bound + stage_journal EPERM
   heartbeat crash, W493 per-stage rebind. PLAN: review/merge, include in ship 61 so they land while EP001 holds before P04.
   W489 (DPLA) finished in its worktree, uncommitted: review + host-verify.
+- 19:36 SHIP 60 ADOPTED 6feb3ec (19:32). Canary via bare `node autopilot.mjs --canary` fails NPM_EXECPATH_UNAVAILABLE ->
+  always run `npm.cmd run autopilot -- --canary --stop-before P04` in the channel. RUNNING (task bai0d412d, .tmp/canary60.out).
