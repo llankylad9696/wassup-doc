@@ -122,7 +122,9 @@ run_codex_subscription() {
   # User 2026-10-04: Astra may run on Codex ONLY when Agent.Space is out of balance (set LANE_ASTRA_ON_CODEX=1).
   # User 2026-10-07: "you can also use sol 6.1 if astra is having issues on codex lanes" (LANE_CODEX_MODEL=gpt-6.1-sol).
   case "${LANE_CODEX_MODEL:-$model}" in *luna*|*sol*) ;; *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1 (Agent.Space exhausted)" >> "$log"; return 64; } ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
-  "$codex_bin" exec -C "$wt" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
+  # Codex names Sol "gpt-6-sol" (Agent.Space: "gpt-6.1-sol"); user 2026-10-11: Sol runs on both Codex accounts.
+  local codex_model="${LANE_CODEX_MODEL:-$model}"; case "$codex_model" in gpt-6.1-sol) codex_model=gpt-6-sol ;; esac
+  "$codex_bin" exec -C "$wt" -m "$codex_model" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$dispatch" >> "$log" 2>&1
 }
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
@@ -230,7 +232,8 @@ if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
 fi
 # Luna lanes default to the Codex subscription; Agent.Space carries other tiers and is the configured
 # quota fallback for Luna.
-if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*) true ;; *) false ;; esac && any_codex_available; then
+# Sol joins Luna on the Codex subscription by default (user 2026-10-11; Agent.Space quota is scarce).
+if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*|*sol*) true ;; *) false ;; esac && any_codex_available; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
