@@ -9,7 +9,7 @@ const fixtureEpisode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0],"exe
 const hash="a".repeat(64);
 
 test("P06 overlay option schema binds motion and data lineage with pair hashes",()=>{
-  const value={schemaVersion:"POverlayOptionSetV1",episodeId:fixtureEpisode,runId:`run-v1-${hash}`,items:[{optionId:"option-a",requirementId:"requirement-a",kind:"motion",sourceRef:"source-a",sourceContentSha256:hash,pairViewSha256:hash,rightsRef:hash,materializationRef:hash,checkRef:hash},{optionId:"option-b",requirementId:"requirement-b",kind:"data",sourceRef:"source-b",sourceContentSha256:"b".repeat(64),pairViewSha256:"c".repeat(64),rightsRef:"d".repeat(64),materializationRef:"e".repeat(64),checkRef:"f".repeat(64)}]};
+  const value={schemaVersion:"POverlayOptionSetV1",episodeId:fixtureEpisode,runId:`run-v1-${hash}`,items:[{optionId:"option-a",requirementId:"requirement-a",candidateId:"candidate-a",treatmentId:"still-motion",kind:"motion",sourceRef:"source-a",sourceContentSha256:hash,pairViewSha256:hash,rightsRef:hash,materializationRef:hash,checkRef:hash},{optionId:"option-b",requirementId:"requirement-b",candidateId:"candidate-b",treatmentId:"chart",kind:"data",sourceRef:"source-b",sourceContentSha256:"b".repeat(64),pairViewSha256:"c".repeat(64),rightsRef:"d".repeat(64),materializationRef:"e".repeat(64),checkRef:"f".repeat(64)}]};
   assert.equal(validatePOverlayOptionSet(value).ok,true);
   assert.equal(validatePOverlayOptionSet({...value,items:[value.items[0],{...value.items[1],sourceRef:value.items[0].sourceRef}]}).ok,false);
   const schema=JSON.parse(fs.readFileSync(new URL("../schemas/POverlayOptionSetV1.schema.json",import.meta.url),"utf8"));
@@ -30,6 +30,10 @@ test("P06 overlay set includes checked data and motion source lineage",()=>{
   assert.deepEqual(value.items.map(row=>row.pairViewSha256).sort(),pairHashes.sort());
   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger,checks,materializations:{...materializations,assets:materializations.assets.map((row,index)=>index?row:{...row,sourceHash:"9".repeat(64)})},requirements}),/measured pair bytes/);
   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,{...ledgers[0].options[0],optionId:"duplicate-candidate"}]}],dataSourceLedger,checks,materializations,requirements}),/ambiguous candidate/);
+  // W494 F1: real P04 emits one option per candidate/treatment; P06 keeps each and carries candidate + treatment.
+  const perTreatment=buildPOverlayOptionSet({motionOptionLedgers:[{...ledgers[0],options:[...ledgers[0].options,{...ledgers[0].options[0],optionId:"motion-option-ken-burns",treatmentId:"ken-burns"}]},ledgers[1]],dataSourceLedger,checks,materializations,requirements});
+  assert.deepEqual(perTreatment.items.filter(row=>row.candidateId===candidateIds[0]).map(row=>row.treatmentId).sort(),["ken-burns","still-motion"]);
+  assert.ok(perTreatment.items.every(row=>row.sourceRef.startsWith("source-v1-")&&row.sourceRef!==row.candidateId),"sourceRef stays opaque lineage");
   assert.throws(()=>buildPOverlayOptionSet({motionOptionLedgers:ledgers,dataSourceLedger:{...dataSourceLedger,sources:[{...dataSourceLedger.sources[0],dataKinds:["other-kind"]}]},checks,materializations,requirements}),/complete current P04 data source/);
 });
 

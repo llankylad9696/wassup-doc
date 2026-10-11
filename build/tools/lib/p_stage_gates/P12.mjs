@@ -33,7 +33,7 @@ export function validateP12({context,outputs=[],phase="post"}={}){
       }
       if(!chapterById.size||chapterById.size!==(manifest.chapters||[]).length||JSON.stringify([...chapterById.keys()].sort())!==JSON.stringify([...audited].sort())||audit.chapters.some(row=>{
         const chapter=chapterById.get(row.chapterId),checkIds=(row.checks||[]).map(check=>check.id);
-        return row.pass!==true||!chapter||row.inputHash!==chapter.sha256||checkIds.length!==6||new Set(checkIds).size!==6||["structure","sequence","text","layout","content","media"].some(id=>!checkIds.includes(id))||row.checks.some(check=>check.status!=="PASS");
+        return row.pass!==true||!chapter||row.inputHash!==chapter.inputFingerprint||checkIds.length!==6||new Set(checkIds).size!==6||["structure","sequence","text","layout","content","media"].some(id=>!checkIds.includes(id))||row.checks.some(check=>check.status!=="PASS");
       }))errors.push("P12 chapter QA is not complete, current, and passing");
     }
     const reviewRows=reviews.reviews||[],chapterReview=reviewRows.find(row=>row.scope==="P12_CHAPTERS"),finalReview=reviewRows.find(row=>row.scope==="P12_FINAL"),creative=reviewRows.find(row=>row.scope==="P12_CREATIVE");

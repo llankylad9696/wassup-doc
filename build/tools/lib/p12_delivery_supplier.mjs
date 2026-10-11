@@ -135,16 +135,17 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const mergedChecks=mergeRows([...checks.items||[],...read(context,"P06","checks","PipelineArtifactSetV1").items||[]],row=>`${row.candidateId}\0${row.requirementId}`,"P12 checked rows");
   const mergedCandidates=mergeRows([...checkedCandidates.items||[],...read(context,"P06","candidates","PipelineArtifactSetV1").items||[]],row=>row.candidateId,"P12 candidates");
   const opportunities=read(context,"P03","opportunities","PipelineArtifactSetV1").items;
+  const overlayOptions=read(context,"P06","overlay-options","POverlayOptionSetV1").items;
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
-    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,root}), chapterAudit, chapterReview, independentReview};
+    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), chapterAudit, chapterReview, independentReview};
 }
 
 function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}
 
-export function buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks, candidates, sourceMaterializations, scriptPackage,opportunities=[],root=null}) {
+export function buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks, candidates, sourceMaterializations, scriptPackage,opportunities=[],overlayOptions=[],root=null}) {
   const censusRows = census.allocations || [], materialized = new Map((sourceMaterializations.assets || []).map(row => [row.candidateId, row]));
   const selected = new Map((selectedAssets.assets || []).map(row => [row.candidateId, row])), checkByPair = new Map(), candidateById = new Map();
   for(const row of candidates||[]){if(!row?.candidateId)fail("SCHEMA_MISMATCH","P12 candidate row lacks candidateId");if(candidateById.has(row.candidateId)){if(JSON.stringify(candidateById.get(row.candidateId))!==JSON.stringify(row))fail("SCHEMA_MISMATCH","P12 candidate rows contain differing duplicates");continue;}candidateById.set(row.candidateId,row);}
@@ -155,7 +156,8 @@ export function buildP12ClipUseRecords({allocation, overlays, census, selectedAs
   const beatRowCountsByBeat = beatRowCounts(allocation.beats || []);
   const uses = [];
   for (const row of allocation.beats || []) for (const requirementId of row.opportunityIds || []) uses.push({row, candidateId: row.candidateId, requirementId, beatId: row.beatId});
-  for (const row of overlays.overlays || []) uses.push({row, candidateId: row.selectedCandidateId || row.candidateId, requirementId: row.opportunityId, beatId: row.beatId});
+  const overlayRequirementByOption = new Map((overlayOptions || []).map(option => [option.optionId, option.requirementId]));
+  for (const row of overlays.overlays || []) uses.push({row, candidateId: row.selectedCandidateId || row.candidateId, requirementId: row.opportunityId || overlayRequirementByOption.get(row.optionId), beatId: row.beatId});
   for (const use of uses) {
     const {candidateId, requirementId} = use; if (!candidateId || !requirementId) fail("MISSING_FIELD", "P12 selected use is missing candidateId or requirementId");
     const source = materialized.get(candidateId), selectedSource = selected.get(candidateId), candidate = candidateById.get(candidateId), check = checkByPair.get(`${candidateId}\0${requirementId}`);

@@ -14,10 +14,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["optionId", "requirementId", "kind", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef"],
+        "required": ["optionId", "requirementId", "candidateId", "treatmentId", "kind", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef"],
         "properties": {
           "optionId": {"type": "string", "minLength": 1},
           "requirementId": {"type": "string", "minLength": 1},
+          "candidateId": {"type": "string", "minLength": 1},
+          "treatmentId": {"type": "string", "minLength": 1},
           "kind": {"enum": ["data", "motion"]},
           "sourceRef": {"type": "string", "minLength": 1},
           "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},

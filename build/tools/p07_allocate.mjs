@@ -151,10 +151,11 @@ export function buildOverlayOptions({options,requirements,allocation,alignment,i
     if(!op.beatId)continue;
     const optionRows=(options||[]).filter(row=>row.requirementId===op.opportunityId);
     for(const row of optionRows){
-      const candidateId=typeof row.sourceRef==="string"?row.sourceRef:(row.sourceRef?.candidateId||row.sourceRef?.id);
+      // P06 sourceRef is opaque lineage (source-v1-...); the candidate and treatment are their own fields (W494 F2).
+      const candidateId=row.candidateId;
       if(!row.optionId||!row.sourceRef||! /^[a-f0-9]{64}$/.test(row.sourceContentSha256||"")||! /^[a-f0-9]{64}$/.test(row.pairViewSha256||"")||!row.rightsRef||!row.materializationRef||!row.checkRef||!candidateId)continue;
       const inventoryRow=inventory.usable.find(item=>item.opportunityId===op.opportunityId&&item.candidateId===candidateId);
-      const treatmentOptions=treatmentIds.has(row.kind)?[row.kind]:(inventoryRow?.treatmentOptions||[]).filter(id=>treatmentIds.has(id));
+      const treatmentOptions=row.treatmentId?(treatmentIds.has(row.treatmentId)?[row.treatmentId]:[]):treatmentIds.has(row.kind)?[row.kind]:(inventoryRow?.treatmentOptions||[]).filter(id=>treatmentIds.has(id));
       const wordIds=op.sourceSpan?.wordIds||op.wordIds||[];if(!wordIds.length||wordIds.some(id=>!words.has(id)))continue;
       const interval=[...wordIds].map(id=>words.get(id)).sort((a,b)=>a.startMs-b.startMs);
       for(const treatmentId of treatmentOptions.length===1?treatmentOptions:treatmentRanking?rankedTreatmentIdsFor({ranking:treatmentRanking,opportunityId:op.opportunityId}).filter(id=>treatmentOptions.includes(id)).slice(0,1):[]){

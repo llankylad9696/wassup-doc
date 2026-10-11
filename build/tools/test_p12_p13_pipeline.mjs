@@ -62,7 +62,7 @@ function setupP12({failedAudit = false} = {}) {
   const graph = {schemaVersion: "RenderGraphV2", episodeId: episode, graphHash};
   const chapterManifest = JSON.parse(fs.readFileSync(path.join(root, chapterManifestRelative), "utf8"));
   const chapterAudit = {schemaVersion: "PChapterAuditV1", episodeId: episode, runId, renderGraphHash: graphHash, chapterManifestHash: manifestHash,
-    chapters: [{chapterId: "chapter-one", inputHash: chapterHash, checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
+    chapters: [{chapterId: "chapter-one", inputHash: sha("chapter-input"), checks: ["structure", "sequence", "text", "layout", "content", "media"].map(id => ({id, status: failedAudit && id === "content" ? "FAIL" : "PASS"})), pass: !failedAudit}], findings: failedAudit ? ["chapter-one: content audit failed"] : []};
   const producer = {model: "p-stage-runtime", provider: "engine", sessionId: "p11-producer", requestId: "p11-request"};
   let reviewIndex = 0; const p12Order = [];
   const services = {

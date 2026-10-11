@@ -279,7 +279,7 @@ export async function produceP08(context){
   if(selectedOverlayOptions.size!==(overlays.overlays||[]).length)throw Object.assign(new Error("P08 overlay selection lacks a unique P06 checked source lineage row"),{code:"STALE_CHECKPOINT"});
   const sourceByCandidate=new Map((source.assets||[]).map(row=>[row.candidateId,row]));
   for(const overlay of overlays.overlays||[]){
-    const option=selectedOverlayOptions.get(overlay.optionId),sourceCandidate=typeof option?.sourceRef==="string"?option.sourceRef:(option?.sourceRef?.candidateId||option?.sourceRef?.id),material=sourceByCandidate.get(overlay.selectedCandidateId),requirement=overlayRequirements.find(row=>row.opportunityId===option?.requirementId);
+    const option=selectedOverlayOptions.get(overlay.optionId),sourceCandidate=option?.candidateId,material=sourceByCandidate.get(overlay.selectedCandidateId),requirement=overlayRequirements.find(row=>row.opportunityId===option?.requirementId);
     if(!option||!requirement||requirement.beatId!==overlay.beatId||!option.sourceRef||sourceCandidate!==overlay.selectedCandidateId||! /^[a-f0-9]{64}$/.test(option.sourceContentSha256||"")||! /^[a-f0-9]{64}$/.test(option.pairViewSha256||"")||!option.rightsRef||!option.materializationRef||!option.checkRef||!material||material.sourceHash!==option.sourceContentSha256)throw Object.assign(new Error(`P08 overlay ${overlay.optionId} does not bind the current checked source, rights, preview, materialization and check lineage`),{code:"RIGHTS_BLOCK"});
   }
   const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});

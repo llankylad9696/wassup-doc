@@ -17,9 +17,11 @@ const option={optionId:"sfx-option",kind:"sfx",requirementId:"event-one",candida
 test("P07 consumes exact P06 overlay lineage",()=>{
   const source=fs.readFileSync("build/tools/p07_allocate.mjs","utf8");
   for(const token of ["role:\"overlay-options\"","schema:\"POverlayOptionSetV1\"","sourceRef","sourceContentSha256","pairViewSha256","rightsRef","materializationRef","checkRef"])assert.ok(source.includes(token),`missing P06 lineage binding ${token}`);
-  const lineage={optionId:"option-checked",requirementId:"op-one",sourceRef:"candidate-overlay",sourceContentSha256:"d".repeat(64),pairViewSha256:"e".repeat(64),rightsRef:"rights-ref",materializationRef:"material-ref",checkRef:"check-ref",kind:"overlay"};
+  // Production P06 shape (W494 F2): opaque sourceRef lineage, candidate and treatment as their own fields, kind motion|data.
+  const lineage={optionId:"option-checked",requirementId:"op-one",candidateId:"candidate-overlay",treatmentId:"overlay-treatment",sourceRef:`source-v1-${"a".repeat(64)}`,sourceContentSha256:"d".repeat(64),pairViewSha256:"e".repeat(64),rightsRef:"rights-ref",materializationRef:"material-ref",checkRef:"check-ref",kind:"motion"};
   const rows=buildOverlayOptions({options:[lineage],requirements:[{opportunityId:"op-one",beatId:"beat-one",kind:"overlay",candidateTreatmentIds:["overlay-treatment"],sourceSpan:{wordIds:["word-one"]}}],alignment:{words:[{wordId:"word-one",startMs:10,endMs:20}]},inventory:{usable:[{opportunityId:"op-one",candidateId:"candidate-overlay",treatmentOptions:["overlay-treatment"]}]}});
-  assert.equal(rows.length,1);assert.equal(rows[0].optionId,lineage.optionId);assert.equal(rows[0].selectedCandidateId,"candidate-overlay");assert.equal(rows[0].sourceContentSha256,lineage.sourceContentSha256);
+  assert.equal(rows.length,1);assert.equal(rows[0].optionId,lineage.optionId);assert.equal(rows[0].selectedCandidateId,"candidate-overlay");assert.equal(rows[0].treatmentId,"overlay-treatment");assert.equal(rows[0].sourceContentSha256,lineage.sourceContentSha256);
+  assert.equal(buildOverlayOptions({options:[{...lineage,treatmentId:"not-a-candidate-treatment"}],requirements:[{opportunityId:"op-one",beatId:"beat-one",kind:"overlay",candidateTreatmentIds:["overlay-treatment"],sourceSpan:{wordIds:["word-one"]}}],alignment:{words:[{wordId:"word-one",startMs:10,endMs:20}]},inventory:{usable:[]}}).length,0,"an option's own treatment must be a candidate treatment of its requirement");
 });
 
 test("P09 producer and gate share policy requirements and silence",()=>{
