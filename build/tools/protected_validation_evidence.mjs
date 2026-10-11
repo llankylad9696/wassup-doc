@@ -284,7 +284,10 @@ export function validateProtectedValidationEvidence(evidence, {
         runtime: identity.runtime,
         cacheScope: identity.cacheScope,
         ...(identity.cacheScope === "candidate" ? {candidateTreeHash: plan.candidateEngineTreeHash} : {}),
+        // W477: traced identities bind the harness execution contract digest instead of harness source files.
+        ...(identity.harnessContract !== undefined ? {harnessContract: identity.harnessContract} : {}),
       };
+      if (identity.harnessContract !== undefined && !SHA256.test(String(identity.harnessContract))) throw new Error("canonical test plan harness contract is malformed for " + row.test);
       if (sha256(expectedIdentity) !== identity.identitySha256) throw new Error("canonical test plan identity hash is invalid for " + row.test);
       const resultSha = sha256({test: row.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
         outputSha256: row.outputSha256, sourceIsolation: row.sourceIsolation, sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit});
