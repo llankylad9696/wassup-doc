@@ -2668,3 +2668,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Hold mechanics: after ship 55 adopts, autopilot is stopped (watcher bomted7la). After ship 56 (EP001 fixes) adopts:
   stop autopilot, run `node build/tools/autopilot.mjs --canary --stop-before P03` in the channel (P00-P02 only).
   After W480/W481 merge: host GPU fixture render + W364 publish sequence -> ship -> release the P03 hold.
+- 14:50 W480+W481 merged (f77f416, 990b216; host tests pass). GPU treatment fixture render running (task b39k7c2zk,
+  .tmp/fixture_render.out), then catalog fixture render (bsenkdmeg), then publish_treatment_qualification (W364 seq).
+  Downstream sweep: all 26 P03-P13 stage tests pass (incl. W358 real-data fixtures). Live shadow of P03-P08 deferred to
+  after ship 56 adoption (shadow worktree of channel HEAD + runtime copy; old-release shadow would hit the P03 TLA bug).
+  Lane routing: Sol on Codex = gpt-6-sol (lane.sh default now); lanes disable hosted web_search.
