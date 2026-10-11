@@ -23,7 +23,7 @@ export function testTimeoutMs(name, {includeLive = false} = {}) {
   const fallback = includeLive ? LIVE_TEST_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
   if (base === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
   if (base === "test_pipeline_e2e_fixture.mjs") return PIPELINE_E2E_FIXTURE_TIMEOUT_MS;
-  if (base === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
+  if (["test_engine_release_train.mjs", "test_engine_release_train_units.mjs"].includes(base)) return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);
   // test_p_recovery_memo re-runs itself in a child bounded by this timeout; 287 s alone, >470 s pooled on 2026-10-10, and
   // the killed child surfaced as exit 1 (not a timeout), so the pool never re-ran it alone (ships 35 and 37).
   if (base === "test_p_recovery_memo.mjs") return Math.max(RELEASE_TRAIN_TEST_TIMEOUT_MS, fallback);

@@ -680,6 +680,7 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/lib/release_train_fixture.mjs",
   "build/tools/lib/git_batch.mjs",
   "build/tools/lib/codex_text_client.mjs",
   "build/tools/test_codex_text_client.mjs",

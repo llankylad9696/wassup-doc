@@ -6,7 +6,7 @@ const ENGINE_TEST_ROOTS = ["engine/tests", "engine-tests"];
 export const CRITICAL_TESTS = Object.freeze([
   "test_provider_contracts.mjs", "test_source_query_contract.mjs", "test_architecture_regressions.mjs", "test_director_tooling_scope.mjs", "test_undefined_identifiers.mjs", "test_workspace_hygiene.mjs", "test_hardening_harness.mjs", "test_execution_blueprint.mjs",
   "test_production_readiness_registry.mjs", "test_domain_portability.mjs", "test_channel_init_portability.mjs", "test_creative_director.mjs", "test_review_gateway_contracts.mjs",
-  "test_engine_release_train.mjs",
+  "test_engine_release_train.mjs", "test_engine_release_train_units.mjs",
   "test_review_gateway_qualification.mjs", "test_review_provider_pool.mjs", "test_worker_orchestration.mjs", "test_runtime_record_migrations.mjs", "test_worker_scheduler_failure.mjs", "test_review_scoring.mjs",
   "test_p_supervisor.mjs", "test_p_readiness_ahead_gaps.mjs", "test_autopilot_drain.mjs", "test_stage_input_fingerprint.mjs", "test_workflow_resume_cursor.mjs",
   "test_workflow_resume_preflight.mjs", "test_autopilot_workflow_resume_integration.mjs",
@@ -40,6 +40,7 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_channel_init_portability.mjs": "git-heavy",
   "test_channel_projects.mjs": "git-heavy",
   "test_engine_release_train.mjs": "git-heavy",
+  "test_engine_release_train_units.mjs": "git-heavy",
   "test_hyperframes_catalog.mjs": "git-heavy",
   "test_niche_presets.mjs": "git-heavy",
   "test_provider_qualification_genesis.mjs": "git-heavy",
