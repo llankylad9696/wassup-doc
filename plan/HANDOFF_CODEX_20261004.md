@@ -2711,3 +2711,5 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   autopilot restarts P00->P13 after adoption (P03 hold released). NEXT: watch ship_run57; if preship fails read
   .tmp/preship.log FAIL lines; after adoption watch EP001 receipts (P03+ live) and fix blockers. After EP001:
   requalify callout + cut-the-curve + choropleth.
+- 17:08 Ship 57 preship failed only test_video_treatment (asserted status blocked) -> fixed 6a85eb4. Ship 58 RUNNING
+  (plan/orders/W449/ship58_runner.out, ship_run58.out; autopilot P00->P13 after adoption; watcher prints failures).
