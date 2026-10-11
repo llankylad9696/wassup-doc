@@ -2785,3 +2785,15 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Backlog unchanged: cross-process release-evidence cache (~19 s per stage process), stage-level skip before produce(),
   per-treatment qualification identity, held W485/W486 after EP001, motion distill after EP001.
 - 20:10 LOC re-probe 19:45: DEFERRED TRANSPORT_FAILURE (still not qualified; optional provider, non-blocking). Receipt committed.
+
+## UPDATE 256 (2026-10-11 20:10, Opus)
+- Canary on ship 60 PASSED: P00-P03 COMPLETE (P_REUSE hits), stopped before P04 (.tmp/canary60b.out). Inter-stage gap still ~2 min.
+- COMMITTED 7c91c67: W489-W493 (stash popped) + launcher-park fix (autopilot_supervisor: a launcher that never spawned,
+  classification engine-not-ready, no longer records a parking retry row; guard in test_autopilot_supervisor_p_stage) +
+  DPLA receipts re-copied from .worktrees/W489 (contract gained NARA media endpoints -> new contractHash). Host-verified 37
+  focused tests incl. test_p_supervisor, test_architecture_regressions, test_p_readiness, test_p_recovery_memo,
+  test_provider_qualification_release (that one fails while receipts are uncommitted: fixture clones HEAD; passes after commit).
+- Profile binding checked (refresh_profile_binding dry-run): registrySnapshotHash unchanged -> no rebind needed for ship 61.
+- RUNNING: ship 61 + EP001 watch (task in this session; plan/orders/W449/ship61_runner.out, ship_run61.out). After adoption
+  the autopilot runs P00->P13 (P04+ live for the first time). NEXT: watch for FAILURE DETAIL; verify inter-stage gap < 30 s
+  (stage_journal timings + W492 pass timers); note W493 may reopen early stages on first adoption.
