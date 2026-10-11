@@ -46,6 +46,7 @@ function makeRepo({testName = "test_reuse.mjs", testSource = "export const value
   write(root, "build/tools/lib/hardening_test_catalog.mjs", "export {};\n");
   write(root, "build/tools/lib/test_timeouts.mjs", "export {};\n");
   write(root, "build/tools/lib/test_input_trace.mjs", "export {};\n");
+  write(root, "build/tools/lib/contained_temp.mjs", "export {};\n");
   write(root, "build/config/affected_tests.json", '{"schemaVersion":1,"mappings":[]}\n');
   write(root, "build/config/engine_tree_policy.json", fs.readFileSync(path.resolve("build/config/engine_tree_policy.json"), "utf8"));
   write(root, `build/tools/${testName}`, testSource);
@@ -56,7 +57,7 @@ function makeRepo({testName = "test_reuse.mjs", testSource = "export const value
   return {root, commit, test: `build/tools/${testName}`, fixtureEpisode};
 }
 function tracePaths(testPath) {
-  return [testPath, "build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/test_input_trace.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json", "build/tools/lib/fixture-dependency.mjs"];
+  return [testPath, "build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/test_input_trace.mjs", "build/tools/lib/contained_temp.mjs", "package.json", "package-lock.json", "node_modules/.package-lock.json", "build/tools/lib/fixture-dependency.mjs"];
 }
 function recordPass(fixture, {scope = "traced", inputPaths = tracePaths(fixture.test)} = {}) {
   const treeHash = computeEngineTreeHash(fixture.root, fixture.commit).hash;

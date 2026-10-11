@@ -225,11 +225,15 @@ ${batchStatus}`);
   }
   // A timeout under parallel load is load, not a verdict (2026-10-09: tests 4-5x slower than alone timed out while
   // lanes ran). Re-run each timed-out test once, alone, with its full timeout; only a second failure counts.
+  // Assertion failures get the same single solo rerun (preship 51: a deadline assertion failed only under load); a
+  // solo pass is logged FLAKY_UNDER_LOAD for a test fix, a solo failure still fails.
   for (let index = 0; index < rows.length; index += 1) {
-    if (!rows[index].timedOut) continue;
-    console.log(`HARDENING_TIMEOUT_RERUN ${rows[index].name}`);
+    if (rows[index].status === 0 || rows[index].mutation) continue;
+    const timedOut = rows[index].timedOut;
+    console.log(`${timedOut ? "HARDENING_TIMEOUT_RERUN" : "HARDENING_FAILURE_RERUN"} ${rows[index].name}`);
     const rerun = runOne(rows[index].name);
-    rows[index] = {...rerun, timeoutRerun: true};
+    rows[index] = {...rerun, ...(timedOut ? {timeoutRerun: true} : {failureRerun: true})};
+    if (rerun.status === 0 && !timedOut) console.log(`FLAKY_UNDER_LOAD ${rows[index].name} failed in parallel and passed alone`);
     if (rerun.mutation) return rows;
   }
   // A passing isolated rerun after pool load is still a valid result. Preserve its

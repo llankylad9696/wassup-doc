@@ -25,8 +25,11 @@ function write(file, value) { fs.mkdirSync(path.dirname(file), {recursive: true}
 function json(file, value) { write(file, `${JSON.stringify(value, null, 2)}\n`); }
 function read(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
 function commit(root, message) { command(root, ["add", "-A"]); command(root, ["commit", "-m", message]); return command(root, ["rev-parse", "HEAD"]).stdout; }
+let fixtureCount = 0;
 function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = `${FIXTURE_EP_901}`, pendingCount = 1} = {}) {
-  const root = path.join(base, name);
+  // Short dir names: repair worktrees nest .worktrees/automatic-repair-release-* under the fixture, and the
+  // ENG-rel checkout path pushed git past its Windows path limit ('$GIT_DIR' too big, preship 51).
+  const root = path.join(base, `f${++fixtureCount}`);
   fs.mkdirSync(root, {recursive: true});
   command(root, ["init", "-b", "engine-test"]);
   command(root, ["config", "user.name", "Repair Runner Test"]);

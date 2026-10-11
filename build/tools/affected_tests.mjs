@@ -732,10 +732,16 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false});
   // A pool kill on timeout is load, not a verdict (2026-10-09: three passing tests were killed in preship under pool
   // load and cost a 45-minute bootstrap cycle). Re-run each timed-out test once, alone, with its full timeout.
+  // Same for assertion failures (preship 51: a deadline assertion failed only under pool load and cost a 54-min cycle):
+  // every pool failure reruns once alone. A solo pass is a valid pass, logged FLAKY_UNDER_LOAD for a test fix; a solo
+  // failure stays a failure.
   for (let index = 0; index < rows.length; index += 1) {
-    if (rows[index]?.status === "passed" || rows[index]?.exitCode !== null) continue;
+    if (rows[index]?.status === "passed") continue;
+    const timedOut = rows[index]?.exitCode === null;
     const [rerun] = runAffectedTests(root, [tests[index]], {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false});
-    if (rerun) rows[index] = {...rerun, poolTimeoutRerun: true};
+    if (!rerun) continue;
+    rows[index] = {...rerun, ...(timedOut ? {poolTimeoutRerun: true} : {poolFailureRerun: true})};
+    if (rerun.status === "passed" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
   }
   // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
   const failures = rows.filter(row => row.status !== "passed");
