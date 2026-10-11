@@ -2619,3 +2619,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 247 (2026-10-11 03:20, Opus)
 - SHIP 47 ADOPTED b4a166d (03:19; release 46 min, sync+adopt 19 min). P00-P02 COMPLETED_VALID REUSED (no rerun). EP001 continues at P03. Watch task bu5xgvs8j (P03 receipt or first failure); ship 47 watch also running.
+
+## UPDATE 248 (2026-10-11 03:45, Opus)
+- After ship 47: new run re-ran P00 ok, P01 FAILED nonretryable STALE_CHECKPOINT on predecessor run manifest at shared path scripts/EP001/script_package.v2.json.manifest.json (class: every adoption breaks shared-path stage outputs). Fixed (commit after 6a19264): writePArtifact moves an older run output+manifest into runs/<oldRun>/superseded/ first; same-run rewrites still refused; 17 P suites pass.
+- RUNNING: ship 48 + EP001 watch (plan/orders/W449/ship_run48.out, ship48_runner.out). Job repair-required -> reopened by adoption.
