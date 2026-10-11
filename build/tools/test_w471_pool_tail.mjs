@@ -22,7 +22,7 @@ test("serial lanes start with the pool and use longest-processing-time order", a
   const byResource = new Map(plan.map(lane => [lane.resource, lane]));
   assert.deepEqual(byResource.get("git-heavy").queue.map(index => tests[index]), [tests[1], tests[0], tests[2]]);
   assert.deepEqual(byResource.get("fs-heavy").queue.map(index => tests[index]), [tests[3]]);
-  assert.equal(byResource.get("git-heavy").workers, 1);
+  assert.equal(byResource.get("git-heavy").workers, 3, "git-heavy runs three wide (2026-10-11: one serial lane set preship wall clock)");
   assert.equal(byResource.get("fs-heavy").workers, 1);
 
   const started = [];
@@ -30,7 +30,7 @@ test("serial lanes start with the pool and use longest-processing-time order", a
   const release = new Promise(resolve => { releaseResolve = resolve; });
   const running = runPoolLanes(plan, async index => { started.push(index); await release; });
   await new Promise(resolve => setImmediate(resolve));
-  const firstByLane = plan.map(lane => lane.queue[0]);
+  const firstByLane = plan.flatMap(lane => lane.queue.slice(0, lane.workers));
   assert.deepEqual(new Set(started), new Set(firstByLane), "every lane enters at pool start");
   releaseResolve();
   await running;

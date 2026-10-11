@@ -58,6 +58,12 @@ export function hardeningTestArguments(name) {
   return [];
 }
 
+// Workers per dedicated resource lane. git-heavy tests each build their own temp repos; they were serialized for load
+// timeouts, not conflicts, and one serial lane (~30 min: release-train 955 s + genesis 272 s + ...) set every preship's
+// wall clock (2026-10-11). Generous timeouts plus the solo rerun of any pooled failure cover the load. Longest-first.
+const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3});
+export const resourceLaneWorkers = resource => RESOURCE_LANE_WORKERS[resource] || 1;
+
 export function hardeningTestResource(name) {
   return RESOURCE_BY_TEST[path.posix.basename(String(name).replaceAll("\\", "/"))] || "general";
 }

@@ -9,7 +9,7 @@ import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {TRACE_DIR_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, traceImportFlag} from "./lib/test_input_trace.mjs";
-import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
+import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 // The untracked release-candidate projection must not disable result caching/recording during a release (2026-10-09).
@@ -790,7 +790,7 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
         const position = remaining.findIndex(index => tests[index] === test);
         return remaining.splice(position, 1)[0];
       });
-    })(), workers: resource === "general" ? Math.min(concurrency, queue.length) : 1}));
+    })(), workers: Math.min(resource === "general" ? concurrency : resourceLaneWorkers(resource), queue.length)}));
 }
 
 export async function runPoolLanes(lanes, runOne) {

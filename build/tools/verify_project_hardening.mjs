@@ -5,9 +5,9 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {testChildEnvironment, collectTestTrace, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -211,7 +211,7 @@ async function runAllParallel(names) {
       while (next < queue.length) rows.push(await runOneAsync(queue[next++]));
     }));
   };
-  const dedicated = [...lanes.entries()].filter(([resource]) => resource !== "general").map(([, queue]) => runLane(queue, 1));
+  const dedicated = [...lanes.entries()].filter(([resource]) => resource !== "general").map(([resource, queue]) => runLane(orderSerialLaneTests(ROOT, queue), resourceLaneWorkers(resource)));
   await Promise.all([runLane(general, ALL_CONCURRENCY), ...dedicated]);
   const batchStatus = repositoryStatus();
   if (batchStatus !== beforeStatus) {
