@@ -61,7 +61,7 @@ test("anchored-unqualified admission is the approved path; a stale capability st
   const adapters = fs.readFileSync(new URL("./lib/p_media_adapters.mjs", import.meta.url), "utf8");
   assert.match(adapters, /if\(capability&&capability\.adapterFingerprint!==currentFingerprint\)\{skippedProviders\.push/);
   const requests = fs.readFileSync(new URL("./lib/p_provider_requests.mjs", import.meta.url), "utf8");
-  assert.match(requests, /variant\.protectedContext\?\.mode === "structured"\) nativeQuery\.query = variant\.query;/, "the exact anchored query is what goes to the provider");
+  assert.match(requests, /variant\.protectedContext\?\.mode === "structured" \|\| planQuery\)\) nativeQuery\.query = variant\.query;/, "the exact anchored (or shot-plan) query is what goes to the provider");
 });
 
 // Ship 65 (2026-10-12): the first live P04 with W495 built queries for six providers and every page still failed.
@@ -148,4 +148,27 @@ test("modern years are not historical, and P08 gap fill always offers the stock 
   assert.ok(fill.includes("pixabay") && fill.includes("unsplash"), "gap fill can use generic stock footage");
   const p08 = fs.readFileSync(new URL("./p08_gap_resolution.mjs", import.meta.url), "latin1");
   assert.match(p08, /adaptS12ProviderFrontier\(\{context,requirements:opportunitySet\.items,fillProviders:true\}\)/);
+});
+
+test("W496 shot plans drive the search set: archives get subject/location (+era pre-2000), stock gets generic/location", async () => {
+  const {finalizeVisualPlan} = await import("./lib/p03_visual_plan.mjs");
+  const {resolvePProviderRequest} = await import("./lib/p_provider_requests.mjs");
+  const {variantContextMatchesRequirement} = await import("./lib/p_media_adapters.mjs");
+  const {planQueryValues} = await import("./lib/query_builders/shared.mjs");
+  const visualPlan = finalizeVisualPlan({visualRole: "process", idealShot: "Workers pouring concrete into Hoover Dam forms", subject: "concrete pour", place: "Black Canyon",
+    era: {label: "1930s", fromYear: 1933, toYear: 1935}, mustShow: ["construction workers"], mustAvoid: ["office workers"],
+    queries: {literal: "Hoover Dam concrete pour", location: "Black Canyon aerial", action: "workers pouring concrete", era: "Hoover Dam construction 1933", generic: "concrete pouring construction"}});
+  const requirement = {...p03Row, visualPlan, inventoryQuery: {protectedContext}};
+  const archive = buildQueryVariants({requirement, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
+  assert.deepEqual(archive.map(row => row.query), ["Hoover Dam concrete pour", "Black Canyon aerial", "Hoover Dam construction 1933"]);
+  assert.equal(archive[0].protectedContext.mode, "structured", "a phrase naming an anchor carries it");
+  assert.deepEqual(archive[0].protectedContext.places, ["Hoover Dam"]);
+  assert.equal(archive[1].protectedContext.mode, "exact-query", "a phrase with no anchor is sent exactly");
+  const stockContract = loadProviderContract(".", "pixabay");
+  const stock = buildQueryVariants({requirement, providerId: "pixabay", contract: stockContract, protectedContext});
+  assert.deepEqual(stock.map(row => row.query), ["concrete pouring construction", "Black Canyon aerial", "workers pouring concrete"]);
+  const request = resolvePProviderRequest({root: ".", requirement, variant: stock[1], contract: stockContract, env: {}});
+  assert.equal(request.nativeQuery.query, "Black Canyon aerial", "stock-noise stripping never edits a plan phrase");
+  assert.equal(variantContextMatchesRequirement(stock[1].protectedContext, protectedContext, planQueryValues(requirement)), true);
+  assert.equal(variantContextMatchesRequirement({...stock[1].protectedContext, exactQuery: "anything else"}, protectedContext, planQueryValues(requirement)), false, "only the plan's own phrases may skip anchors");
 });

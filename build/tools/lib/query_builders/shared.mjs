@@ -101,10 +101,38 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
   const id = requirement.requirementId ?? requirement.opportunityId ?? requirement.id;
   if (typeof id !== "string" || !id.trim()) throw new TypeError("requirementId is required");
   const kind = queryKind || requirement.queryKind || "text";
+  if (kind === "archival" || kind === "stock") {
+    const planned = planVariants({requirement, requirementId: id, providerId, contract, fullContext, filters, cursor, family: kind});
+    if (planned) return planned;
+  }
   if (kind === "archival") return archivalVariants({requirement, requirementId: id, providerId, contract, fullContext, filters, cursor});
   const context = [fullContext.entities, fullContext.places, fullContext.eras].some(values => values.length > 1) ? compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars) : fullContext;
   const query = boundedQuery(requirementQuery(requirement), context, contract.effectiveMaxQueryChars);
   return [makeVariant({requirementId: id, providerId, contract, queryKind: kind, query, filters, context, negativeContext: context.exclusions, cursor})];
+}
+
+// W496: the shot's Opus visual plan supplies its search set. Archives get the literal subject, an establishing location and,
+// for pre-2000 shots, archival era phrasing; stock libraries get the generic B-roll phrase and the location (plus the action
+// for process shots) - the "Texas flyover" behaviour. A query that names requirement anchors carries exactly those anchors
+// (admission proves they reach the wire); a planner phrase with none is sent as that exact query, and P05's visual judge
+// checks every result against the plan's mustAvoid/era/place.
+export const planQueryValues = requirement => Object.values(requirement?.visualPlan?.queries || {}).filter(value => typeof value === "string" && value.trim());
+function planVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family}) {
+  const plan = requirement.visualPlan;
+  if (!plan?.queries || plan.schemaVersion !== "VisualPlanV1") return null;
+  const historical = Number.isInteger(plan.era?.toYear) && plan.era.toYear < 2000;
+  const kinds = family === "archival" ? ["literal", "location", ...(historical ? ["era"] : [])] : ["generic", "location", ...(plan.visualRole === "process" ? ["action"] : [])];
+  const seen = new Set(), max = contract.effectiveMaxQueryChars, variants = [];
+  for (const key of kinds) {
+    const query = typeof plan.queries[key] === "string" ? plan.queries[key].normalize("NFKC").replace(/\s+/gu, " ").trim() : "";
+    if (!query || seen.has(query.toLocaleLowerCase()) || (max !== null && query.length > max)) continue;
+    seen.add(query.toLocaleLowerCase());
+    const carried = {...fullContext, entities: fullContext.entities.filter(term => query.includes(term)), places: fullContext.places.filter(term => query.includes(term)), eras: fullContext.eras.filter(term => query.includes(term))};
+    const anchored = carried.entities.length + carried.places.length + carried.eras.length > 0;
+    const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
+    variants.push(makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor}));
+  }
+  return variants.length ? variants : null;
 }
 
 // Archive search engines AND every term. Live recall 2026-10-12 (IA / Smithsonian / Europeana / Commons hits):

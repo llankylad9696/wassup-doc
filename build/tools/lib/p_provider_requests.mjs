@@ -7,6 +7,7 @@ import {providerAdapterFingerprint, providerCorpusFingerprint} from "./provider_
 import {normalizeCandidateV2} from "./candidate_normalizer.mjs";
 import {sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {contractHash as hashContract, validateQueryVariant} from "./provider_contracts.mjs";
+import {planQueryValues} from "./query_builders/shared.mjs";
 
 const HASH = /^[a-f0-9]{64}$/i;
 const stable = value => Array.isArray(value) ? `[${value.map(stable).join(",")}]`
@@ -50,10 +51,12 @@ export function resolvePProviderRequest({root = process.cwd(), requirement, vari
   const filters = Object.fromEntries(Object.entries(plainFilters).filter(([name]) => name !== "mediaType"));
   const domain = requirement.domain || requirement.context?.domain || requirement.trigger?.domain || null;
   const querySeed = domain && variant.queryKind === "domain" ? domain : variant.query;
-  const nativeQuery = formatProviderNativeQuery(variant.providerId, querySeed, {...requirement, mediaType, ...plainFilters});
+  // A shot-plan query (W496) is already the exact phrase to search: no stock-noise stripping or word compaction.
+  const planQuery = planQueryValues(requirement).includes(variant.query);
+  const nativeQuery = formatProviderNativeQuery(variant.providerId, querySeed, {...requirement, mediaType, ...plainFilters, ...(planQuery ? {exactQuery: true} : {})});
   // A structured variant is already compacted to the provider limit with its anchors; protected admission requires the
   // exact variant query on the wire, so provider-native rewording must not truncate it (W495).
-  if (nativeQuery && typeof nativeQuery === "object" && variant.protectedContext?.mode === "structured") nativeQuery.query = variant.query;
+  if (nativeQuery && typeof nativeQuery === "object" && (variant.protectedContext?.mode === "structured" || planQuery)) nativeQuery.query = variant.query;
   if (!nativeQuery || typeof nativeQuery !== "object" || !safeText(nativeQuery.query)) throw Object.assign(new Error("provider-native query is empty"), {code: "MISSING_FIELD"});
   nativeQuery.protectedContext = structuredClone(variant.protectedContext);
   nativeQuery.negativeContext = [...variant.negativeContext];

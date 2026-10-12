@@ -183,7 +183,7 @@ function conciseSubjectAnchor(query, item = {}) {
 }
 
 export function formatProviderNativeQuery(providerId, query, item = {}) {
-  const q = compactProviderQuery(query, providerId === "pixabay" || providerId === "pexels" ? 3 : 6) || text(query);
+  const q = item.exactQuery ? text(query) : compactProviderQuery(query, providerId === "pixabay" || providerId === "pexels" ? 3 : 6) || text(query);
   const era = normalizeSpokenNumbers(text(item.queryContext?.era || `${item.visualIntent || ""} ${item.narrativeContext || ""}`)).match(/\b(?:18|19|20)\d{2}s?\b/);
   const firstYear = era ? Number(era[0].slice(0, 4)) : null;
   const params = {q};
@@ -192,7 +192,7 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
     case "wikimedia":
       endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
     case "commons-agency":
-      endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${conciseSubjectAnchor(query, item) || q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
+      endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${item.exactQuery ? q : conciseSubjectAnchor(query, item) || q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
     case "internet-archive":
       endpoint = "/advancedsearch.php"; params.q = `(${q}) AND mediatype:${item.mediaType === "video" ? "movies" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "texts" : "image"} AND ${IA_ALLOWED_RIGHTS_QUERY}`; if (firstYear) params.q += ` AND date:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`; break;
     case "nara": endpoint = "/api/v2/records/search"; params.q = q; params.typeOfMaterials = ({video:"Moving Images",audio:"Sound Recordings",map:"Maps and Charts",document:"Textual Records",image:"Photographs and other Graphic Materials"})[item.mediaType] || "Photographs and other Graphic Materials"; break;

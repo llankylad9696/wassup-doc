@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import {planQueryValues} from "./query_builders/shared.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -70,8 +71,10 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
 }
 
 // W495 compact queries carry a subset of the requirement's anchors; mode, exact query and exclusions must be unchanged.
-export function variantContextMatchesRequirement(variantContext, requirementContext) {
+export function variantContextMatchesRequirement(variantContext, requirementContext, planQueries = []) {
   if (JSON.stringify(variantContext) === JSON.stringify(requirementContext)) return true;
+  // W496: a shot-plan phrase naming no anchor is sent as that exact query; only the shot plan's own queries qualify.
+  if (variantContext?.mode === "exact-query" && requirementContext?.mode === "structured") return planQueries.includes(variantContext.exactQuery);
   if (!variantContext || !requirementContext || variantContext.mode !== requirementContext.mode || (variantContext.exactQuery ?? null) !== (requirementContext.exactQuery ?? null)) return false;
   if (JSON.stringify(variantContext.exclusions ?? []) !== JSON.stringify(requirementContext.exclusions ?? [])) return false;
   return ["entities", "places", "eras"].every(key => Array.isArray(variantContext[key]) && variantContext[key].every(term => (requirementContext[key] || []).includes(term)));
@@ -122,7 +125,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
         const built=buildQueryVariants(requestOptions);
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
         const variants=supplied.length?supplied:queries.length===0?built:[];
-        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext,planQueryValues(requirement)))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
       }
       catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
     }

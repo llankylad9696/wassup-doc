@@ -458,10 +458,10 @@ export function openProviderFrontier(config = {}) {
 }
 
 /** Return the first resumable page, skipping independent provider frontiers in cooldown. */
-export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),requirementId=null,queryVariantId=null} = {}) {
+export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),requirementId=null,queryVariantId=null,providerId=null} = {}) {
   if (!frontier || !Array.isArray(frontier.queries)) throw new TypeError("provider frontier is required");
   for (const query of frontier.queries) {
-    if(requirementId&&query.requirementId!==requirementId||queryVariantId&&(query.variantId!==queryVariantId&&query.queryVariantId!==queryVariantId))continue;
+    if(requirementId&&query.requirementId!==requirementId||queryVariantId&&(query.variantId!==queryVariantId&&query.queryVariantId!==queryVariantId)||providerId&&query.providerId!==providerId)continue;
     const circuit = readProviderCircuit(frontier, query.providerId);
     const circuitEligibility = Date.parse(circuit?.nextEligibleAt || "");
     if (circuit?.externalHold || Number.isFinite(circuitEligibility) && circuitEligibility > Number(now)) continue;
@@ -805,11 +805,11 @@ function promoteDeferred(frontier, work) {
 }
 
 /** Reconcile to the first incomplete page and reopen only a deferred page past eligibility. */
-export function resumeFrontier(frontier, {now = frontier?.now?.() ?? Date.now()} = {}) {
-  const work = nextPageWork(frontier, {now});
+export function resumeFrontier(frontier, {now = frontier?.now?.() ?? Date.now(), providerId = null} = {}) {
+  const work = nextPageWork(frontier, {now, providerId});
   if (work?.status === "eligible-deferred") {
     promoteDeferred(frontier, work);
-    return nextPageWork(frontier, {now});
+    return nextPageWork(frontier, {now, providerId});
   }
   if (work?.status === "resume-candidates") return {...work, response: fromSavedResponse(work.checkpoint)};
   return work;
@@ -916,13 +916,15 @@ function candidateRows(frontier) {
 /** Run ready pages serially; each response and candidate checkpoint survives a process restart. */
 export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery} = {}) {
   const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery});
-  for (;;) {
-    let work = resumeFrontier(frontier);
+  // One worker per provider (W496, 2026-10-12): pages stay serial within a provider (rate limits, circuits) while providers
+  // run concurrently; plan-driven searches raise an episode to a few thousand requests. Checkpoint writes are synchronous.
+  const drain = async providerId => { for (;;) {
+    let work = resumeFrontier(frontier, {providerId});
     if (work?.status === "cycle") throw work.error;
     if (!isWorkReady(work)) break;
     if (work.status === "eligible-deferred") {
       promoteDeferred(frontier, work);
-      work = nextPageWork(frontier);
+      work = nextPageWork(frontier, {providerId});
       if (!isWorkReady(work)) continue;
     }
     if (work.status === "resume-candidates") {
@@ -954,7 +956,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
       const target = fanout[index]; const savedWork = pageWorkFromCheckpoint(frontier, target.query, target.cursor, target.adapter);
       for (const candidate of checkpoints[index].pageResponse.candidates) recordCandidate(frontier, savedWork, candidate);
     }
-  }
+  } };
+  await Promise.all([...new Set(frontier.queries.map(query => query.providerId))].map(drain));
   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
   const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
   const candidateRecords = [];
