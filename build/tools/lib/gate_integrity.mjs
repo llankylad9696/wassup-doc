@@ -772,6 +772,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p07_p11_pipeline.mjs",
   "build/tools/p00_bind_qualify.mjs",
   "build/tools/p01_script_evidence.mjs",
+  "build/tools/lib/text_repair.mjs",
+  "build/tools/test_w503_text_repair.mjs",
   "build/tools/p02_narration_alignment.mjs",
   "build/tools/lib/narration_reread.mjs",
   "build/tools/test_narration_reread.mjs",

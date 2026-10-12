@@ -7,13 +7,14 @@ import {convertRetainedScript,validateScriptPackage,writeScriptPackageAtomic} fr
 import {scriptAuthoringIdentityStatus,scriptAuthoringPaths} from "./validate_script_package.mjs";
 import {adaptS06ScriptPackage} from "./lib/p_retained_adapters.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
+import {repairMojibake,repairJsonStrings} from "./lib/text_repair.mjs";
 
-const read=(root,rel)=>JSON.parse(fs.readFileSync(path.join(root,rel),"utf8"));
+const read=(root,rel)=>repairJsonStrings(JSON.parse(fs.readFileSync(path.join(root,rel),"utf8")));
 export async function produceP01(context){
   const paths=scriptAuthoringPaths({root:context.root,episode:context.episode}), identity=scriptAuthoringIdentityStatus({root:context.root,episode:context.episode,legacyOnly:true});if(!identity.current)throw new Error(`retained script authoring evidence is stale: ${identity.errors.join("; ")}`);
   const scriptDir=`scripts/${context.episode}/`,required=["script.md","narration.txt","beats.json","sources.json","pronunciations.json","authoring_manifest.json","standards_preflight.json"],fileByName=Object.fromEntries([...paths.legacyInputs,...required.map(name=>scriptDir+name)].map(rel=>[path.basename(rel).toLowerCase(),rel]));
   for(const name of required)if(!fileByName[name])throw new Error(`required retained script input is not declared: ${name}`);
-  const scriptText=fs.readFileSync(path.join(context.root,fileByName["script.md"]),"utf8"),narrationText=fs.readFileSync(path.join(context.root,fileByName["narration.txt"]),"utf8");const spokenFindings=validateSpokenText(narrationText,{locale:"en-GB"});if(spokenFindings.length)throw new Error(`retained spoken narration contains numeric or invalid notation: ${spokenFindings.map(x=>x.token||x.type).join(",")}`);
+  const scriptText=repairMojibake(fs.readFileSync(path.join(context.root,fileByName["script.md"]),"utf8")),narrationText=repairMojibake(fs.readFileSync(path.join(context.root,fileByName["narration.txt"]),"utf8"));const spokenFindings=validateSpokenText(narrationText,{locale:"en-GB"});if(spokenFindings.length)throw new Error(`retained spoken narration contains numeric or invalid notation: ${spokenFindings.map(x=>x.token||x.type).join(",")}`);
   const beats=read(context.root,fileByName["beats.json"]),sources=read(context.root,fileByName["sources.json"]),pronunciations=read(context.root,fileByName["pronunciations.json"]),standards=read(context.root,fileByName["standards_preflight.json"]);if(standards.status!=="PASS")throw new Error("retained standards preflight is not PASS");const claimsPath=fileByName["claims.json"],claims=claimsPath?read(context.root,claimsPath):[];
   const authoring=await adaptS06ScriptPackage({context,retained:{scriptText,beats,claims,sources,pronunciations,paths,lunaClient:context.services?.lunaClient,opusClient:context.services?.opusClient}});
   const beatRows=Array.isArray(beats)?beats:beats?.beats;
