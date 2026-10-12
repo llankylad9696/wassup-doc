@@ -106,7 +106,9 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
       if(structuredContext){
         const capability=protectedContextByProvider[providerId];
         let currentFingerprint=null;try{currentFingerprint=providerAdapterFingerprint(providerId);}catch{}
-        if(!capability||capability.adapterFingerprint!==currentFingerprint){skippedProviders.push({providerId,code:"CAPABILITY_UNAVAILABLE",reason:"protected-context-unqualified"});protectedContextRefused=true;providerVariants.length=0;break;}
+        // User decision 2026-10-12 (W495): no capability -> anchored-unqualified admission at search time; a capability
+        // bound to a different adapter build is stale and still refuses the provider.
+        if(capability&&capability.adapterFingerprint!==currentFingerprint){skippedProviders.push({providerId,code:"CAPABILITY_UNAVAILABLE",reason:"protected-context-unqualified"});protectedContextRefused=true;providerVariants.length=0;break;}
       }
       try{
         const built=buildQueryVariants(requestOptions);

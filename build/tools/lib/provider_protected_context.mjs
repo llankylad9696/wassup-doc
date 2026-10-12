@@ -13,6 +13,11 @@ export const PROTECTED_CONTEXT_PROFILE_V1 = Object.freeze({
   unknownAssessment:"refuse", maximumCompletedSemanticRounds:2,
 });
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(canonicalJson(value))).digest("hex");
+// Text-search query families. The profile's "text" kind is the family of keyword queries; production builders label them
+// by provider family (archival, stock), which the first live P04 (2026-10-11) refused for every provider.
+export const PROTECTED_TEXT_QUERY_KINDS=Object.freeze(new Set(["text","archival","stock"]));
+// Every anchor a variant carries must reach the wire; a variant carries at least one (queries are compacted per beat).
+function carriedAnchorsMissing(variant){const ctx=variant?.protectedContext||{},carried=PROTECTED_CONTEXT_PROFILE_V1.anchors.flatMap(key=>ctx[key]||[]);return !carried.length||carried.some(term=>!String(variant?.query||"").includes(term));}
 export function protectedContextProfileHash(){return digest(PROTECTED_CONTEXT_PROFILE_V1);}
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const HASH=/^[a-f0-9]{64}$/;
@@ -47,7 +52,7 @@ export function validateProtectedContextQualification(value,expected={}){
     if(!value.baseVariant||!value.widenedVariant||value.baseVariant.canonicalKey===value.widenedVariant.canonicalKey)errors.push("PASS variants must be distinct");
     else{
       const variants=[value.baseVariant,value.widenedVariant];
-      if(variants.some(variant=>variant.providerId!==value.providerId||variant.contractHash!==value.contractHash||variant.queryKind!=="text"||variant.protectedContext?.mode!=="structured"))errors.push("PASS variants are not bound to this provider, contract, and profile");
+      if(variants.some(variant=>variant.providerId!==value.providerId||variant.contractHash!==value.contractHash||!PROTECTED_TEXT_QUERY_KINDS.has(variant.queryKind)||variant.protectedContext?.mode!=="structured"))errors.push("PASS variants are not bound to this provider, contract, and profile");
       if(variants.some(variant=>!validateQueryVariant(variant).ok))errors.push("PASS contains a malformed query variant");
       if(expected.contract){try{const exact=widenQueryVariant({previous:value.baseVariant,step:"add-approved-synonyms",contract:expected.contract});if(JSON.stringify(canonicalJson(exact))!==JSON.stringify(canonicalJson(value.widenedVariant)))errors.push("widened variant differs from approved synonym helper output");}catch{errors.push("approved synonym widening could not be validated");}}
       if(value.transactions?.length===2&&value.transactions.some((tx,index)=>tx.variantKey!==variants[index].canonicalKey||tx.protectedContextHash!==digest(variants[index].protectedContext)||tx.negativeContextHash!==digest(variants[index].negativeContext)||tx.wireQueryHash!==digest(variants[index].query)))errors.push("PASS transaction evidence does not match the ordered base/widened variants");
@@ -71,15 +76,19 @@ export function admitProtectedContext({root,episodeId,contract,variant,now=Date.
   if(row?.status!=="qualified"||row.contractHash!==hashContract(contract)||!(baseline.eligibleProviderIds||[]).includes(contract?.providerId))throw fail("CAPABILITY_UNAVAILABLE","baseline provider qualification is not current");
   const capability=baseline.protectedContextByProvider?.[contract.providerId];
   const adapterFingerprint=expectedAdapterFingerprint(root,contract.providerId);if(!adapterFingerprint)throw fail("CAPABILITY_UNAVAILABLE","current executable adapter fingerprint is unavailable");
-  const validation=validateProtectedContextQualification(capability,{providerId:contract.providerId,contractHash:hashContract(contract),adapterFingerprint,contract,production:true,now});
-  if(!validation.ok)throw fail("CAPABILITY_UNAVAILABLE",`protected-context qualification unavailable: ${validation.errors.join("; ")}`);
-  if(variant?.queryKind!=="text"||variant?.protectedContext?.mode!=="structured")throw fail("CAPABILITY_UNAVAILABLE","qualified text structured context is required");
+  const validation=capability?validateProtectedContextQualification(capability,{providerId:contract.providerId,contractHash:hashContract(contract),adapterFingerprint,contract,production:true,now}):{ok:false,errors:["no protected-context capability"]};
+  // User decision 2026-10-12 (W495, DECISIONS.md "Protected-context sourcing"): without a live capability a structured
+  // variant is still admitted when it is a text query carrying every one of its anchors and unchanged exclusions (checked
+  // below; P04 sends that exact query) - "anchored-unqualified". Providers WITH a capability keep the measured exact-wire check.
+  const anchoredUnqualified=!validation.ok;
+  if(!PROTECTED_TEXT_QUERY_KINDS.has(variant?.queryKind)||variant?.protectedContext?.mode!=="structured")throw fail("CAPABILITY_UNAVAILABLE","qualified text structured context is required");
   if(String(contract?.request?.method||"").toUpperCase()!=="GET"||typeof contract?.request?.endpoint!=="string"||!contract.query?.parameter)throw fail("CAPABILITY_UNAVAILABLE","adapter request encoding is outside the qualified URL-search-parameter profile");
   const v=variant&&validateQueryVariant(variant);
   if(!v?.ok||variant.providerId!==contract.providerId||variant.contractHash!==hashContract(contract))throw fail("SCHEMA_MISMATCH","query variant/contract identity is invalid");
   const ctx=variant.protectedContext;
-  if(PROTECTED_CONTEXT_PROFILE_V1.anchors.some(key=>!ctx[key]?.length||ctx[key].some(term=>!variant.query.includes(term))))throw fail("CAPABILITY_UNAVAILABLE","query omits a protected anchor");
+  if(carriedAnchorsMissing(variant))throw fail("CAPABILITY_UNAVAILABLE","query omits a protected anchor");
   if(JSON.stringify(ctx.exclusions)!==JSON.stringify(variant.negativeContext)||new Set(ctx.exclusions).size!==ctx.exclusions.length)throw fail("CAPABILITY_UNAVAILABLE","protected exclusions changed");
+  if(anchoredUnqualified)return{mode:"anchored-unqualified",qualificationIdentityDigest:baseline.acceptedIdentityDigest||baseline.binding?.projectionDigest,capabilityDigest:null,contractHash:hashContract(contract),adapterFingerprint,profileHash:protectedContextProfileHash(),expiresAt:null};
   const expiry=protectedContextValidUntil({row,capability});
   if(!Number.isFinite(expiry)||Number(now)>=expiry)throw fail("CAPABILITY_UNAVAILABLE","protected-context qualification expired");
   return{qualificationIdentityDigest:baseline.acceptedIdentityDigest||baseline.binding?.projectionDigest,capabilityDigest:digest(capability),contractHash:hashContract(contract),adapterFingerprint:capability.adapterFingerprint,profileHash:capability.profileHash,expiresAt:new Date(expiry).toISOString()};

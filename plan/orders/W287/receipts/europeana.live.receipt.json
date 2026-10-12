@@ -3,9 +3,9 @@
   "providerId": "europeana",
   "probeType": "live",
   "endpointLabel": "api.europeana.eu",
-  "contractHash": "e6e9969686ab57edfc722fc34d08e695d7767278d7bd4d175061770f700c9bc4",
-  "requestHash": "6ceca9e416fedfd28bf7753b8b1f122f03e9aee375c9b8b5adc07606e808cd44",
-  "responseHash": "a4c7bc8503b9479204dcdceb5ede917b8e624b0923e59bdc9d83362f2fa0700a",
+  "contractHash": "c03d9015e4a3df2c2c75ce4f0d9e54d48642f819c357381353be00fefeaf66f6",
+  "requestHash": "eb98b279776ca63b862123503898808d18eb9f319f88dd9c68e593c7265a9cf4",
+  "responseHash": "51519d9cd49964808018b898bf51cfb9341f3d3bea8c60b2f83162925239d905",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:52:48.597Z"
+  "recordedAt": "2026-10-11T20:38:37.636Z"
 }

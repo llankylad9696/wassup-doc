@@ -3,8 +3,8 @@
   "providerId": "nasa",
   "probeType": "live",
   "endpointLabel": "images-api.nasa.gov",
-  "contractHash": "a5294d2ea54702797d02c415a8f81145501b8196efabd56d756aa3e3fa2d23a2",
-  "requestHash": "ba2810bdf6040a8ab38786a192e4dea8351dc823dbba47d1a7d7b92c4926de19",
+  "contractHash": "48df6245fcba4a55dea85c53566f40ac4a14f7cdcd2a97573597effcdca669cd",
+  "requestHash": "4fe8f6f4545b50094e27b25e567da32d288d83c3bc835f8a6d30c03fa787565e",
   "responseHash": "f23cb46fd7392ecc4785fb9f28846cbfc8fb3fe2a2e61065ee3c77f3a7fe36b5",
   "observedPaths": [
     "candidates.0.rawRights",
@@ -152,5 +152,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:52:59.420Z"
+  "recordedAt": "2026-10-11T20:38:41.213Z"
 }

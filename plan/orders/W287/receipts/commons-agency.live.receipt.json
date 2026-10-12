@@ -3,9 +3,9 @@
   "providerId": "commons-agency",
   "probeType": "live",
   "endpointLabel": "commons.wikimedia.org",
-  "contractHash": "8703cfeb470528bb873813dc3f9f8646e337cbc56ab18cb9777bdc7c30aa5e65",
-  "requestHash": "8458dda54ab42f52a1ba6ac8da5d803e33b75619696653402179d139a7a1d52f",
-  "responseHash": "8799f935addcfdbce9b250f0052882a140d724da92240aac6e7ab8411cbad663",
+  "contractHash": "20bd2662a639bc309a7e1d5b1e04fdb086c3bdc48f38e695fca0c1b3b77e3789",
+  "requestHash": "ea257e7526fe348293ff794c64177f4013aa118469b8dd5d45d4b056695efe22",
+  "responseHash": "7857f17bff92ff06fe0113d956a31aa245bcb8e52b90a948adbf3c1248942a71",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -158,5 +158,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:52:46.401Z"
+  "recordedAt": "2026-10-11T20:38:38.040Z"
 }

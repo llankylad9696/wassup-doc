@@ -3,8 +3,8 @@
   "providerId": "smithsonian",
   "probeType": "live",
   "endpointLabel": "api.si.edu",
-  "contractHash": "67fa215d6545cfa6cc65064689ba65a9b1c1206701cc9cf682621a6da5f4eaf9",
-  "requestHash": "a1dd4b03150b9d0c1cccb8bf61f88d32d41c55b094a7acf17c1283129438a5e0",
+  "contractHash": "148360430b0f95d14b64e285ef45b6301bb1213b2da9f7d1178d49876b12afd0",
+  "requestHash": "17d9fdb0178124ce34c250905e6bc6a827974561bb9b5c9e6c33303b0d523554",
   "responseHash": "30dbfeb124bf638811aa48450aff9ad34e75eab95d511338b02a572cf458cb4b",
   "observedPaths": [
     "candidates.0.height",
@@ -161,5 +161,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:53:13.831Z"
+  "recordedAt": "2026-10-11T20:38:45.642Z"
 }

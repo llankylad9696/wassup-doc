@@ -3,9 +3,9 @@
   "providerId": "nara",
   "probeType": "live",
   "endpointLabel": "catalog.archives.gov",
-  "contractHash": "3ffe8b048921be4f81fb276fa206a553bab937e39758759752f4b10f8036c00e",
-  "requestHash": "2c1a58bd773cbcfd5208116f44f6b366719650c1ea9e586b6bb89a59296048b8",
-  "responseHash": "7507229edd8eefd8244dc89dc98f80e8128b2061a5e80301444b5962a089a20c",
+  "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
+  "requestHash": "8f3edefa9d0e9de5f22419373ff1bf2691f81bd83487a61d5c7acb6d01157837",
+  "responseHash": "6a05fba35e146bd306078d9a1ba7c13cf29c15cdc8d7c042e24d619926105a18",
   "observedPaths": [
     "candidates.0.license",
     "candidates.0.rawRights",
@@ -177,5 +177,109 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:52:56.584Z"
+  "recordedAt": "2026-10-11T20:38:38.560Z",
+  "protectedContextQualification": {
+    "schemaVersion": "PProtectedContextQualificationV1",
+    "providerId": "nara",
+    "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
+    "adapterFingerprint": "08c8e17b2fe0a76d75edae15af2cc39bf21110f2b3bb331be2de38a8111f2e0b",
+    "profileId": "anchored-text-reviewed-context-v1",
+    "profileHash": "c7e6ce89b68ea66ac9f79222a8e48c7b3c1b452faa0129eac24bd722cbf5f421",
+    "benchmarkHash": "475227820ff1eb20dc861534a5360c0d2e8a4b17a491bbde4112a21dc3a6ae7a",
+    "benchmarkResultHash": "7a65f9622909b2b34cb8b24776fe1587b02ce103e6dc98e653d97057911c0b44",
+    "probeType": "live",
+    "verdict": "PASS",
+    "observedAt": "2026-10-11T20:48:14.172Z",
+    "baseVariant": {
+      "schemaVersion": "1.0.0",
+      "variantId": "f0b0371a98b4262084f820f3",
+      "requirementId": "protected-context-qualification",
+      "providerId": "nara",
+      "queryKind": "archival",
+      "query": "Titanic Atlantic Ocean nineteen twelve historic photograph",
+      "filters": [],
+      "protectedContext": {
+        "mode": "structured",
+        "exactQuery": null,
+        "entities": [
+          "Titanic"
+        ],
+        "places": [
+          "Atlantic Ocean"
+        ],
+        "eras": [
+          "nineteen twelve"
+        ],
+        "exclusions": [
+          "modern replicas"
+        ]
+      },
+      "negativeContext": [
+        "modern replicas"
+      ],
+      "documentedMaxQueryChars": null,
+      "effectiveMaxQueryChars": 96,
+      "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
+      "cursor": null,
+      "canonicalKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670"
+    },
+    "widenedVariant": {
+      "schemaVersion": "1.0.0",
+      "variantId": "2194a5829c3093d976333d06",
+      "requirementId": "protected-context-qualification",
+      "providerId": "nara",
+      "queryKind": "archival",
+      "query": "Titanic Atlantic Ocean nineteen twelve historic photograph historical sea photo",
+      "filters": [],
+      "protectedContext": {
+        "mode": "structured",
+        "exactQuery": null,
+        "entities": [
+          "Titanic"
+        ],
+        "places": [
+          "Atlantic Ocean"
+        ],
+        "eras": [
+          "nineteen twelve"
+        ],
+        "exclusions": [
+          "modern replicas"
+        ]
+      },
+      "negativeContext": [
+        "modern replicas"
+      ],
+      "documentedMaxQueryChars": null,
+      "effectiveMaxQueryChars": 96,
+      "contractHash": "3dff16cf2ee5f31bdb0d42dd654e20293274ced520bb3db846586d6f80206157",
+      "cursor": null,
+      "canonicalKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95"
+    },
+    "transactions": [
+      {
+        "wireQueryHash": "5a12b304ee2d88c4fc7dba4e74e31a7ef75220e0298f3db62050f6f9aef1fb1a",
+        "queryParameter": "q",
+        "endpointOrigin": "https://catalog.archives.gov",
+        "endpointPath": "/api/v2/records/search",
+        "requestHash": "5da1abf558024068dd3eb7ddee8ec7ae6dc27bb5f47f16727614c14ebe86d902",
+        "responseHash": "d99d93be0752c88daedfc885a904b5735f44d12d0a64dcbfe6b535018f56d749",
+        "variantKey": "f0b0371a98b4262084f820f363c0a3bb2bce9f2eb433128c2019efbe4d520670",
+        "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
+        "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
+      },
+      {
+        "wireQueryHash": "50f172423fc510239bb3072a9e6535eeda6a8d9a90ca067b04d7c3756d3bc297",
+        "queryParameter": "q",
+        "endpointOrigin": "https://catalog.archives.gov",
+        "endpointPath": "/api/v2/records/search",
+        "requestHash": "0df21d3a45f2a8e0e0863dd07c853eb9a462b06fa14de77be3e2edfe8d3b4cbd",
+        "responseHash": "e53cf08cee97599ff551be0e9abf23dfcc9a21556f092d2d9533b4b2a05a0611",
+        "variantKey": "2194a5829c3093d976333d064f634ddb2ac2588b44580cb12c031eebecf14a95",
+        "protectedContextHash": "f386f8e0df1be8dd9ad79e01ac27a47aeb622a326807d43dd06c26fe7ec02fea",
+        "negativeContextHash": "b0743d79f5e686aaafda565b586570e87fac794811f9070989b8def518d35bf4"
+      }
+    ],
+    "error": null
+  }
 }

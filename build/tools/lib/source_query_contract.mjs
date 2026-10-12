@@ -113,9 +113,13 @@ export function normalizeSourceQueryValue(queryKind, value) {
   return normalizeIdentifier(value);
 }
 
+// QueryVariantV1 labels a variant by its query-builder family (text, archival, stock, audio, map, data, model3d); the
+// adapter executes the provider's declared source kind. Without this mapping no built P04 variant could execute (2026-10-11).
+const QUERY_BUILDER_FAMILIES = Object.freeze(["text", "archival", "stock", "audio", "map", "data", "model3d"]);
 export function inferSourceQueryKind(providerId, queryKind = null) {
   const declared = getSourceQueryContract(providerId);
-  const requested = lower(queryKind || declared.queryKinds[0]);
+  const family = lower(queryKind);
+  const requested = family && QUERY_BUILDER_FAMILIES.includes(family) && !SOURCE_QUERY_KINDS.includes(family) ? declared.queryKinds[0] : lower(queryKind || declared.queryKinds[0]);
   if (!declared.queryKinds.includes(requested))
     fail(`${providerId} does not support queryKind=${requested}`, "source-query-kind-mismatch");
   return requested;

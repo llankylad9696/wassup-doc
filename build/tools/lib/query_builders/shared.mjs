@@ -23,9 +23,17 @@ export function protectedContextFromRequirement(requirement, supplied) {
   return {...context, exclusions};
 }
 
+// P03 opportunity rows carry their searchable meaning in context (actions, claims) and a typed trigger object; the
+// generic "purpose" sentence is boilerplate that only dilutes keyword search (W495, first live P04 2026-10-11).
+function p03ContextText(requirement) {
+  const context = requirement?.context;
+  if (!context || typeof context !== "object" || Array.isArray(context) || !Array.isArray(context.entities)) return null;
+  const actions = (context.actions || []).map(row => row?.label).filter(value => typeof value === "string" && value.trim());
+  return actions.length ? actions.join(" ") : null;
+}
 function requirementQuery(requirement) {
   if (!requirement || typeof requirement !== "object" || Array.isArray(requirement)) throw new TypeError("typed requirement is required");
-  const source = requirement.query ?? requirement.searchText ?? requirement.sourceContext ?? requirement.trigger ?? requirement.purpose;
+  const source = [requirement.query, requirement.searchText, requirement.sourceContext, requirement.trigger, p03ContextText(requirement), requirement.purpose].find(value => typeof value === "string" && value.trim());
   if (typeof source !== "string" || !source.trim()) throw new TypeError("requirement must provide query, searchText, sourceContext, trigger, or purpose text");
   return source.normalize("NFKC").replace(/\s+/gu, " ").trim();
 }
@@ -36,6 +44,31 @@ function normalizeFilters(requirement, contract) {
   const unsupported = Object.keys(filters).filter(key => !contract.filters.supported.includes(key));
   if (unsupported.length) throw new TypeError(`provider contract does not support filters: ${unsupported.sort().join(", ")}`);
   return Object.fromEntries(Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// One anchor of each kind per query: keyword search ANDs terms, so sending every entity, place and era of a beat (P03
+// rows carry up to ~9) returns nothing or exceeds provider limits. Anchors most present in the beat's own text win; the
+// requirement keeps its full context for downstream review. The variant's protectedContext is exactly what it carries,
+// so admission still proves every carried anchor reaches the wire.
+function beatText(requirement) {
+  const context = requirement?.context || {};
+  return [requirement?.purpose, requirement?.query, requirement?.searchText, ...(context.claims || []).map(row => row?.text), ...(context.actions || []).map(row => row?.label)]
+    .filter(value => typeof value === "string").join(" ").toLocaleLowerCase();
+}
+function rankAnchors(values, text) {
+  const score = value => words(value).filter(word => word.length >= 4 && text.includes(word.toLocaleLowerCase())).length;
+  return values.map((value, index) => ({value, index, score: score(value)})).sort((a, b) => b.score - a.score || a.index - b.index).map(row => row.value);
+}
+export function compactProtectedContext(context, requirement, limit = null) {
+  const text = beatText(requirement), overlaps = (a, b) => a.toLocaleLowerCase().includes(b.toLocaleLowerCase()) || b.toLocaleLowerCase().includes(a.toLocaleLowerCase());
+  const entity = rankAnchors(context.entities, text)[0];
+  const place = rankAnchors(context.places, text).find(value => !entity || !overlaps(value, entity));
+  const era = context.eras[0];
+  const pick = [entity ? ["entities", entity] : null, place ? ["places", place] : null, era ? ["eras", era] : null].filter(Boolean);
+  // Fit the provider limit by dropping the era, then the place; never drop below one anchor.
+  while (limit !== null && pick.length > 1 && pick.map(([, value]) => value).join(" ").length > limit) pick.splice(pick.length - 1, 1);
+  const chosen = Object.fromEntries(pick);
+  return {...context, entities: chosen.entities ? [chosen.entities] : [], places: chosen.places ? [chosen.places] : [], eras: chosen.eras ? [chosen.eras] : []};
 }
 
 function boundedQuery(query, protectedContext, limit) {
@@ -61,7 +94,8 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
   const validation = validateProviderContract(contract);
   if (!validation.ok || contract.providerId !== providerId) throw new TypeError("provider contract is invalid or has a mismatched providerId");
   if (contract.routeState !== "QUALIFIED") throw new TypeError(`provider ${providerId} is not qualified`);
-  const context = protectedContextFromRequirement(requirement, protectedContext);
+  const fullContext = protectedContextFromRequirement(requirement, protectedContext);
+  const context = [fullContext.entities, fullContext.places, fullContext.eras].some(values => values.length > 1) ? compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars) : fullContext;
   const negativeContext = context.exclusions;
   const query = boundedQuery(requirementQuery(requirement), context, contract.effectiveMaxQueryChars);
   const filters = normalizeFilters(requirement, contract);

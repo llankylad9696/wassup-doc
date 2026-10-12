@@ -3,9 +3,9 @@
   "providerId": "pixabay",
   "probeType": "live",
   "endpointLabel": "pixabay.com",
-  "contractHash": "5a2b97a23b34b3dc0965e995d90ba01d9ec069d2112401e7d6587744d900e412",
-  "requestHash": "599ff30874323eea192d6e9c3c4cd4b4f92658bb683734b2616adc0fadc790fa",
-  "responseHash": "23150c2d34850f9181709d7ca3522cd37764aaacf952d25045a44b133355ee77",
+  "contractHash": "ff2a95ecfb67544cc15230ef039a3d5f1385bb6eb24ae618760e78009c270938",
+  "requestHash": "f6aed16312132ae2bd25b387479b17a08692e17db4e337fe8b0a18d9d6795e81",
+  "responseHash": "822bb86b0f1acf6c40d11534832db5e6a88bba85e41a49f49bc986c10f97b334",
   "observedPaths": [
     "candidates.0.height",
     "candidates.0.license",
@@ -167,5 +167,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:53:09.701Z"
+  "recordedAt": "2026-10-11T20:38:42.631Z"
 }

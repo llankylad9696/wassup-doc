@@ -1656,7 +1656,8 @@ async function searchProviderInternal(providerId, query, options, {qualification
     episodeId: options?.episodeId || options?.episode?.episodeId || options?.episode || null,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
-  if(queryVariant.protectedContext?.mode==="structured")normalizedOptions.protectedContextAdmission=admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
+  // The qualification probe is what creates the capability; production admission applies to every other search (W495).
+  if(!qualificationProbe&&queryVariant.protectedContext?.mode==="structured")normalizedOptions.protectedContextAdmission=admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
   const requestJsonImpl = options?.requestJson || requestJson;
   let measuredTransaction=null;
   normalizedOptions.requestJson = (url, requestOptions = {}, timeoutMs = 20000, maxAttemptsOverride = 0) => {
@@ -1666,11 +1667,14 @@ async function searchProviderInternal(providerId, query, options, {qualification
     if(parsed)for(const [key,value] of parsed.searchParams)if(queryNames.has(key)&&queryTermsForLimit(contract,value).length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});
     if(typeof requestOptions.body==="string"){try{const body=JSON.parse(requestOptions.body);for(const [key,value]of Object.entries(body))if(queryNames.has(key)&&typeof value==="string"&&value.length>maximum)throw new ContractError("CAPABILITY_UNAVAILABLE","query exceeds the effective character limit",{providerId,length:value.length,effectiveMaxQueryChars:maximum});}catch(error){if(error instanceof ContractError)throw error;}}
     if(queryVariant.protectedContext?.mode==="structured"){
-      if(!qualificationProbe)admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
+      const admission=qualificationProbe?null:admitProtectedContext({root:normalizedOptions.root,episodeId:normalizedOptions.episodeId,contract,variant:queryVariant});
+      // User decision 2026-10-12 (W495): anchored-unqualified admission already proved the exact anchored query; the
+      // measured exact-wire check applies to providers that hold a live capability.
+      if(admission?.mode==="anchored-unqualified")return requestJsonImpl(url,requestOptions,timeoutMs,maxAttemptsOverride);
       if(qualificationProbe&&measuredTransaction)throw new ContractError("CAPABILITY_UNAVAILABLE","protected-context qualification is limited to one request per variant",{providerId});
       const wire=validateProtectedWireRequest({contract,variant:queryVariant,url,requestOptions});
       if(!wire.ok)throw new ContractError("CAPABILITY_UNAVAILABLE",`protected query wire request refused: ${wire.errors.join("; ")}`,{providerId});
-      measuredTransaction={wireQueryHash:sha256(wire.wireQuery),queryParameter:wire.queryParameter,endpointOrigin:wire.endpointOrigin,endpointPath:wire.endpointPath,requestHash:sha256({providerId,contractHash:contractHash(contract),variantKey:queryVariant.canonicalKey,wireQueryHash:sha256(wire.wireQuery)})};
+      measuredTransaction={wireQueryHash:sha256(JSON.stringify(wire.wireQuery)),queryParameter:wire.queryParameter,endpointOrigin:wire.endpointOrigin,endpointPath:wire.endpointPath,requestHash:sha256({providerId,contractHash:contractHash(contract),variantKey:queryVariant.canonicalKey,wireQueryHash:sha256(wire.wireQuery)})};
     }
     const response=requestJsonImpl(url,requestOptions,timeoutMs,qualificationProbe?1:maxAttemptsOverride);
     if(qualificationProbe&&queryVariant.protectedContext?.mode==="structured")return Promise.resolve(response).then(value=>{if(measuredTransaction)measuredTransaction.responseHash=sha256(value);return value;});
@@ -1726,8 +1730,8 @@ async function searchProviderInternal(providerId, query, options, {qualification
 
 /** Frozen two-variant qualification seam. Production callers cannot select this internal mode. */
 export async function searchProtectedContextQualification({providerId,variant,root,episodeId,env,requestJson:requestJsonImpl}={}){
-  if(!variant||variant.providerId!==providerId||variant.protectedContext?.mode!=="structured"||variant.queryKind!=="text")throw new ContractError("SCHEMA_MISMATCH","qualification query variant is invalid",{providerId});
-  const result=await searchProviderInternal(providerId,variant.query,{root,episodeId,env,queryKind:"text",requirementId:variant.requirementId,filters:Object.fromEntries((variant.filters||[]).map(row=>[row.name,row.value])),protectedContext:variant.protectedContext,negativeContext:variant.negativeContext,requestJson:requestJsonImpl,disableProviderCache:true},{qualificationProbe:true,protectedContextQualificationVariant:variant});
+  if(!variant||variant.providerId!==providerId||variant.protectedContext?.mode!=="structured"||!["text","archival","stock"].includes(variant.queryKind))throw new ContractError("SCHEMA_MISMATCH","qualification query variant is invalid",{providerId});
+  const result=await searchProviderInternal(providerId,variant.query,{root,episodeId,env,queryKind:variant.queryKind,requirementId:variant.requirementId,filters:Object.fromEntries((variant.filters||[]).map(row=>[row.name,row.value])),protectedContext:variant.protectedContext,negativeContext:variant.negativeContext,requestJson:requestJsonImpl,disableProviderCache:true},{qualificationProbe:true,protectedContextQualificationVariant:variant});
   if(!Array.isArray(result.candidates)||!/^[a-f0-9]{64}$/.test(String(result.rawResponseHash||"")))throw new ContractError("PROVIDER_SHAPE_ERROR","qualification response is not a valid normalized provider response",{providerId});
   if(!result.qualificationTransaction||!/^[a-f0-9]{64}$/.test(result.qualificationTransaction.responseHash||""))throw new ContractError("CAPABILITY_UNAVAILABLE","qualification request did not produce measured wire/response evidence",{providerId});
   return{response:result,transaction:result.qualificationTransaction};

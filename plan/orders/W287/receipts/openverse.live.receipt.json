@@ -3,8 +3,8 @@
   "providerId": "openverse",
   "probeType": "live",
   "endpointLabel": "api.openverse.org",
-  "contractHash": "a3dc44512efba4b6d39d5b6b897f9f1fa209094c0dc8a0be02ffc74d7108bd7d",
-  "requestHash": "603d87ca7d117b5be29830d22ae9db6d9406f49f92fba2cfe1ed72e8a2032ae3",
+  "contractHash": "dae34e6465b8c20e7e21577bea3dc9ae2eb7b90841bfce9f745de0284c95f16a",
+  "requestHash": "3031bf39e0d191bbcd7bdbf81f7dd5de61b63f043985dfc98e2c2bae18ef452b",
   "responseHash": "cbe0365bc488f2fcea4570bba71429ab5187ddad0f4c9b733d1cb456b99413a2",
   "observedPaths": [
     "candidates.0.height",
@@ -155,5 +155,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:53:09.167Z"
+  "recordedAt": "2026-10-11T20:38:41.355Z"
 }

@@ -161,7 +161,39 @@
             "open-video",
             "research"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -478,7 +510,39 @@
             "document",
             "agency-public-domain"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -811,7 +875,39 @@
             "audio",
             "newspaper"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -1127,7 +1223,39 @@
             "document",
             "audio"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -1442,7 +1570,39 @@
             "model3d"
           ],
           "serialization": "adapter-native",
-          "userTermsPattern": "^((.*?)) AND "
+          "userTermsPattern": "^((.*?)) AND ",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -1763,7 +1923,39 @@
             "archive-audio"
           ],
           "serialization": "adapter-native",
-          "userTermsPattern": "^((.*?)) AND "
+          "userTermsPattern": "^((.*?)) AND ",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -2077,7 +2269,39 @@
             "open-photo",
             "open-audio"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -2399,7 +2623,39 @@
             "primary-source-film",
             "primary-source-photograph"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -2713,7 +2969,39 @@
             "document",
             "map"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -4320,7 +4608,39 @@
             "stock-video",
             "stock-photo"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -4635,7 +4955,39 @@
             "stock-video",
             "stock-photo"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -4947,7 +5299,39 @@
             "stock-photo",
             "contemporary-broll"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -5577,7 +5961,39 @@
             "public-domain-photo",
             "public-domain-video"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -5889,7 +6305,39 @@
             "video",
             "earth-science"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",
@@ -7754,7 +8202,39 @@
           "acceptedMediaKinds": [
             "video"
           ],
-          "serialization": "adapter-native"
+          "serialization": "adapter-native",
+          "wideningSteps": [
+            "add-approved-synonyms"
+          ],
+          "approvedSynonyms": {
+            "aerial": [
+              "overhead"
+            ],
+            "construction": [
+              "building"
+            ],
+            "film": [
+              "footage"
+            ],
+            "footage": [
+              "film"
+            ],
+            "historic": [
+              "historical"
+            ],
+            "ocean": [
+              "sea"
+            ],
+            "photograph": [
+              "photo"
+            ],
+            "river": [
+              "waterway"
+            ],
+            "workers": [
+              "laborers"
+            ]
+          }
         },
         "response": {
           "itemsPath": "candidates",

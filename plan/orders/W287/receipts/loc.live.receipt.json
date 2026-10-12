@@ -3,9 +3,9 @@
   "providerId": "loc",
   "probeType": "live",
   "endpointLabel": "www.loc.gov",
-  "contractHash": "bc1e2f5b6d75c2a0252a407c35b3d83563d1e0d8de62acfde640efe9c577cb7c",
-  "requestHash": "97b23b2be546c5bdb74f3f1319d5c7cffd371ffa954578c454ecc9c593f1e922",
-  "responseHash": "e42f7464c86a56fdb1a0cf3797a21aebb9761fde824800dc1c66c5f17a410baa",
+  "contractHash": "5b1e51396b256bafe9efd8321a41fdbc2d98b4a38b901cee3512feebb7fdeb24",
+  "requestHash": "c248cae9fe30bba74fc5a36a6830281feebac2359f977f95095944249944effa",
+  "responseHash": "341de9ca3a526449ea769e8b2714af109d70ea30087f2ac228e4bcd1a05737e1",
   "observedPaths": [],
   "declaredLimits": {
     "documentedMaxQueryChars": null,
@@ -21,5 +21,5 @@
     "code": "TRANSPORT_FAILURE",
     "message": "provider request could not be completed"
   },
-  "recordedAt": "2026-10-11T17:45:02.930Z"
+  "recordedAt": "2026-10-11T20:38:36.341Z"
 }

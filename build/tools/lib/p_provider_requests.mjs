@@ -51,6 +51,9 @@ export function resolvePProviderRequest({root = process.cwd(), requirement, vari
   const domain = requirement.domain || requirement.context?.domain || requirement.trigger?.domain || null;
   const querySeed = domain && variant.queryKind === "domain" ? domain : variant.query;
   const nativeQuery = formatProviderNativeQuery(variant.providerId, querySeed, {...requirement, mediaType, ...plainFilters});
+  // A structured variant is already compacted to the provider limit with its anchors; protected admission requires the
+  // exact variant query on the wire, so provider-native rewording must not truncate it (W495).
+  if (nativeQuery && typeof nativeQuery === "object" && variant.protectedContext?.mode === "structured") nativeQuery.query = variant.query;
   if (!nativeQuery || typeof nativeQuery !== "object" || !safeText(nativeQuery.query)) throw Object.assign(new Error("provider-native query is empty"), {code: "MISSING_FIELD"});
   nativeQuery.protectedContext = structuredClone(variant.protectedContext);
   nativeQuery.negativeContext = [...variant.negativeContext];
@@ -111,11 +114,27 @@ export function classifyDeferredDiscovery({requirements=[],queryLedger=[],candid
 }
 
 /** Explicitly route only providers compatible with this requirement and current qualification set. */
+// P03 opportunity rows keep their meaning in context.{entities,places,eras,actions,claims}; the provider-fit planner reads
+// visualIntent/narrativeContext/queryContext/entityName. Without this projection every P03 row classified as
+// "modern-generic" and archives were never selected (first live P04, 2026-10-11).
+export function p03PlannerFields(requirement = {}) {
+  const context = requirement?.context;
+  if (!context || typeof context !== "object" || Array.isArray(context) || !Array.isArray(context.entities)) return {};
+  const labels = (rows, key) => (rows || []).map(row => row?.[key]).filter(value => typeof value === "string" && value.trim());
+  const entities = labels(context.entities, "name"), places = labels(context.places, "label"), eras = labels(context.eras, "label"), actions = labels(context.actions, "label");
+  return {
+    visualIntent: [requirement.purpose, ...actions].filter(Boolean).join(" "),
+    narrativeContext: labels(context.claims, "text").join(" "),
+    entityName: entities[0] || null,
+    queryContext: {subject: entities[0] || places[0] || null, entities, places, eras, era: eras[0] || null, activity: actions[0] || null},
+  };
+}
+
 export function selectPProviderRoutes({root = process.cwd(), requirement, qualifiedProviderIds = []} = {}) {
   if (!requirement || typeof requirement !== "object" || !Array.isArray(qualifiedProviderIds)) throw new TypeError("requirement and qualifiedProviderIds are required");
   const registry = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "provider_registry.json"), "utf8"));
   const requirementMedia = requirement.mediaType || requirement.requestedMediaType || requirement.context?.mediaType;
-  const source = {...requirement, mediaType: requirementMedia, contentClass: requirement.contentClass || requirement.visualRole || requirement.context?.contentClass};
+  const source = {...p03PlannerFields(requirement), ...requirement, mediaType: requirementMedia, contentClass: requirement.contentClass || requirement.visualRole || requirement.context?.contentClass};
   const eligible = new Set(qualifiedProviderIds);
   const routes = registry.providers.filter(row => eligible.has(row.id)).map(row => {
     const mediaOk = !requirementMedia || (row.capabilities || []).some(type => type === requirementMedia || providerProfileSupportsMediaType(row.id, requirementMedia));

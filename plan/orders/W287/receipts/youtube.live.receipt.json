@@ -3,9 +3,9 @@
   "providerId": "youtube",
   "probeType": "live",
   "endpointLabel": "local-command",
-  "contractHash": "9d61cbb60ae7339a12056e40db7b27ac19398b8b964c4ca5d1cf9a86e0c8b86a",
-  "requestHash": "6bba560de5d7845bc9c986bff9b1b56fbe690aafddd0f371a1cfc83630e6fe1c",
-  "responseHash": "efed9c20bb664d6eba387c51af9d24c490d20ac394340b17a81e150b80ead632",
+  "contractHash": "4ce9fe1fb142699979760517fff397ee18eb6d566acc47b67d8c0357b6720072",
+  "requestHash": "09820b257e1a43f035c624366a7e7e2b1869baa14be72bebacf071f4f78571a2",
+  "responseHash": "2d6ad5b71f1af1f8941c22d4e03e978f5f047af71aded08bfb84975512d81c6a",
   "observedPaths": [
     "candidates.0.duration",
     "candidates.0.height",
@@ -160,5 +160,5 @@
   ],
   "verdict": "PASS",
   "error": null,
-  "recordedAt": "2026-10-09T18:53:27.446Z"
+  "recordedAt": "2026-10-11T20:38:50.601Z"
 }
