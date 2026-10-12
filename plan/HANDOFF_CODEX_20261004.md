@@ -2968,3 +2968,12 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   hashes before calling the producer, revalidates via stage gate, records the decision (P04/P13 stay non-reusable).
   Files: p_stage_runtime.mjs, gate_integrity.mjs (W503 also edits gate_integrity - merge both registrations), new
   test_w505_stage_short_circuit.mjs. Acceptance passed except W358 (sandbox EPERM - run on main). Diff in .worktrees/W505.
+- ~11:55 W506 S-era premium gates -> P11 FINISHED, NOT YET INTEGRATED: new lib/p_premium_gates.mjs (+ test_w506, 8
+  fixtures) wired into p_chapter_audit.mjs; gate_integrity registration (AUTO; merge with W503/W505 registrations).
+  Ported: content dupe, CSS risk, layout (chapter coverage/timing), prose (visible meta text), readability, render
+  signature (chapter pacing/static holds/accents), on-screen text typos. NOT ported: cross-reference (stat values vs
+  script) - P chapter has no stat field/script text in its inputs -> needs a follow-up order feeding P11 the script/
+  storyboard stat values (also episode-wide render-signature and legacy card-host geometry/face-zone). Tests passed in
+  worktree. Diff in .worktrees/W506.
+- Integration order suggestion: W504, W503, W505, W506 (gate_integrity.mjs touched by W503/W505/W506 - apply in turn,
+  hand-merge registry lines), then finish W502. W508 (facts audit) still running.
