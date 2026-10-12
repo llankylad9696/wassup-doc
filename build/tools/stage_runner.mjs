@@ -17,6 +17,7 @@ import {heartbeatSupervisorSideLaneLeaseFromEnv} from "./lib/supervisor_side_lan
 import {loadExecutionMap} from "./execution_map.mjs";
 import {validatePxx} from "./lib/p_stage_gates.mjs";
 import {validatePStageReceipt,validatePStageResult} from "./lib/p_stage_runtime.mjs";
+import {createStageResourceSampler,profileDirectory,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -212,7 +213,11 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,timingStageId:timingStageId||undefined,timingTool:approvedScript,declaredStage:journalStage===stage?undefined:stage,jobId:pJobId||undefined,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
-const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
+const wallclockStartedAt=new Date().toISOString();
+const profileArgs=isPStage?[`--cpu-prof`,`--cpu-prof-interval=50000`,`--cpu-prof-dir=${profileDirectory(process.cwd(),runnerEpisode,stage)}`,`--cpu-prof-name=${tracker.runId}.cpuprofile`]:[];
+if(isPStage)fs.mkdirSync(profileDirectory(process.cwd(),runnerEpisode,stage),{recursive:true});
+const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
+const resourceSampler=isPStage?createStageResourceSampler(child.pid):null;
 const heartbeatSideLaneRunner=()=>heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{stageRunnerPid:process.pid,journalStage,stageRunId:tracker.runId});
 heartbeatSideLaneRunner();
 const forwardSafeOutput=(source,destination)=>{
@@ -247,8 +252,26 @@ const stop=signal=>{
 };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
 let settled=false;
-child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; });
-child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+function emitWallclockReview(code){
+  if(!isPStage)return;
+  const resources=resourceSampler?.stop()||{};
+  try{
+    const episode=String(runnerEpisode).toUpperCase(),runsRoot=path.join(process.cwd(),"build/runtime/pipeline",episode,"runs");
+    let metrics=null,resultStatus=null;
+    if(fs.existsSync(runsRoot))for(const run of fs.readdirSync(runsRoot,{withFileTypes:true}).filter(row=>row.isDirectory())){
+      const file=path.join(runsRoot,run.name,"stages",stage,"attempts",tracker.runId,"wallclock_metrics.json");
+      if(fs.existsSync(file)){metrics=readJson(file);try{resultStatus=readJson(path.join(path.dirname(file),"result.json")).status;}catch{}break;}
+    }
+    const ownCpuMs=metrics?.processCpuMs??resources.rootCpuMs??null;
+    // A root-only CPU value must not be labelled as process-tree CPU when OS sampling was denied.
+    const processCpuMs=ownCpuMs==null||!resources.cpuTreeObserved?null:ownCpuMs+(resources.childCpuMs||0);
+    const status=process.exitCode===0?"completed":code===REVIEW_YIELD_EXIT_CODE?"parked":["DEFERRED","BACKOFF"].includes(resultStatus)||code===75?"deferred":"failed";
+    const record=writeStageWallclockReview({root:process.cwd(),episode,stage,runId:tracker.runId,status,startedAt:wallclockStartedAt,endedAt:new Date().toISOString(),processCpuMs,peakRssBytes:Math.max(metrics?.peakRssBytes||0,resources.peakRssBytes||0)||null,workUnits:metrics?.workUnits,provider:metrics?.provider,modelCalls:metrics?.modelCalls});
+    console.log(`STAGE_WALLCLOCK_REVIEW ${stage} ${record.verdict} ${record.wallMs}ms ${record.processCpuMs??"unknown"}ms ${record.profile.summary.topSelf[0]?.location||"unknown"}`);
+  }catch(error){console.error(`STAGE_WALLCLOCK_REVIEW ${stage} unavailable: ${redactSecretText(String(error?.message||error),{env:childEnv})}`);}
+}
+child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; emitWallclockReview(null); });
+child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); try{ const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
   // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
@@ -293,4 +316,6 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
       tracker.fail(`engine gate: ${gateError}${redactSecretText(error?.message||String(error),{env:childEnv})}`);
       process.exitCode=1;
     }
-  } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;} });
+  } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;}
+  } finally { emitWallclockReview(code); }
+});

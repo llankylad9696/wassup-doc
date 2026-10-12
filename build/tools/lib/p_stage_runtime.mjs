@@ -33,6 +33,7 @@ import {buildTreatmentFitCatalog,essentialRuleFitErrors} from "./treatment_ranki
 import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256,compareReuseComponents} from "./reuse_ledger.mjs";
 import {stableReuseProjection} from "./reuse_identity.mjs";
 import {fileURLToPath} from "node:url";
+import {appendStageTimingEvents} from "./stage_timing.mjs";
 
 const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
 const P_RUNTIME_MODULE_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
@@ -168,12 +169,40 @@ export async function runPAdapterTool({context,adapterId,tool,args={},scope}={})
   return result;
 }
 export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce,services}={}) {
+  const cpuAtStart=process.cpuUsage();
+  const stageStartedMs=Date.now();
+  const phaseTimes=[];
+  const timed=async(phase,fn)=>{const startedAt=new Date().toISOString();try{return await fn();}finally{const endedAt=new Date().toISOString();phaseTimes.push({phase,startedAt,endedAt,durationMs:Math.max(0,Date.parse(endedAt)-Date.parse(startedAt))});}};
+  const writePhaseTimes=episode=>{if(!/^EP\d{3}$/.test(String(episode||"")))return;try{appendStageTimingEvents(root,phaseTimes.map(row=>({event:"p-stage-phase",eventId:`${episode}:${env.STAGE_RUN_ID}:${row.phase}`,episode,stage:stageId,runId:String(env.STAGE_RUN_ID||"unknown"),tool:"p-stage-runtime",status:"observed",recordedAt:row.endedAt,...row})));}catch{/* observational timing cannot change a stage result */}};
+  const writeWallclockMetrics=(context,receipt,reused,failed)=>{
+    if(!context?.paths?.attempt)return;
+    try{
+      writePhaseTimes(context.episode);
+      const cpu=process.cpuUsage(cpuAtStart);const units=receipt?Math.max(1,receipt.workUnits?.length||0):null;
+      let workUnits={fresh:units===null?null:reused?0:units,reused:units===null?null:reused?units:0,failed:failed?1:0,total:units};
+      let provider={calls:null,latencyMs:null};
+      if(stageId==="P04"&&receipt){
+        const queryOutput=receipt.outputs?.find(row=>row.role==="query-ledger");
+        if(queryOutput){
+          const queryLedger=json(contained(root,queryOutput.path)).items;
+          if(Array.isArray(queryLedger)){
+            const rows=queryLedger.filter(row=>row.providerId!=="owned-library"),dispatched=reused?[]:rows.filter(row=>Number.isFinite(Date.parse(row.dispatchedAt||""))&&Date.parse(row.dispatchedAt)>=stageStartedMs);
+            const elapsed=dispatched.map(row=>Number(row.elapsedMs)).filter(value=>Number.isFinite(value)&&value>=0);
+            provider={calls:dispatched.length,latencyMs:elapsed.length===dispatched.length?elapsed.reduce((sum,value)=>sum+value,0):null};
+            workUnits={fresh:dispatched.length,reused:rows.filter(row=>row.status==="completed"&&!dispatched.includes(row)).length,failed:rows.filter(row=>["failed","error","blocked"].includes(row.status)).length,total:rows.length};
+          }
+        }
+      }
+      const row={processCpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:process.resourceUsage().maxRSS*(process.platform==="darwin"?1:1024),workUnits,provider,modelCalls:Array.isArray(receipt?.modelCalls)?reused?0:receipt.modelCalls.filter(call=>!call.reusedFrom).length:null};
+      atomic(path.join(context.paths.attempt,"wallclock_metrics.json"),`${JSON.stringify(row)}\n`);
+    }catch{/* observational telemetry never changes a stage verdict */}
+  };
   let context;
   try {
-    context=await resolvePStageContext({root,stageId,argv,env,services});
-    const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
+    context=await timed("context",()=>resolvePStageContext({root,stageId,argv,env,services}));
+    const pre=await timed("pre-gate",()=>validatePxx[stageId]?.({context,outputs:[],phase:"pre"}));if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
     if(typeof produce!=="function") throw new Error("stage producer is required");
-    const {receipt}=await completePStage({context,produce});
+    const {receipt,reused}=await timed("produce-commit",()=>completePStage({context,produce}));
     const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
     const receiptHash=hashFile(contained(root,receiptPath));
     // Supervisor completion binds the result to the receipt's producer attempt.
@@ -181,7 +210,7 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     // invocation writes a fresh result under the current attempt directory.
     const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:receipt.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
     const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
-    atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
+    atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); writeWallclockMetrics(context,receipt,reused,false); return payload;
   } catch(error) {
     let attempt=context?.attempt||Number(error?.attempt)||1;
     if(!context){try{const parsed={};for(let i=0;i<argv.length;i++)if(["--episode","--job"].includes(argv[i])&&argv[i+1])parsed[argv[i]]=argv[++i];const episode=String(parsed["--episode"]||"").toUpperCase(),jobPath=String(parsed["--job"]||"").replaceAll("\\","/"),job=json(contained(root,`${jobPath}/job.json`)),inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobPath}),prior=openStageRetryStore({root}).readStageAttempt({episodeId:episode,stageId,inputIdentityHash});attempt=(prior?.attempt||0)+1;}catch{/* a malformed pre-run invocation has no retry identity */}}
@@ -196,8 +225,8 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     const payload={schemaVersion:"PipelineStageResultV1",episodeId:context?.episode||String(invocationArgs["--episode"]||"").toUpperCase()||null,jobId:context?.jobId||null,runId:context?.runId||null,stageId,stageRunId:context?.stageRunId||String(env.STAGE_RUN_ID||"unknown"),status:classified.status,receiptPath:null,receiptHash:null,error:err,nextEligibleAt:classified.nextEligibleAt,inputIdentityHash:context?.inputIdentityHash||null,routeHealthHash:context?.routeHealthHash||null,invocation:{episodeArg:invocationArgs["--episode"]||null,jobPath:String(invocationArgs["--job"]||"").replaceAll("\\","/")||null}};
     const resultCheck=validatePStageResult(payload);
     if(!resultCheck.ok) throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
-    if(context){context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`);}
-    else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});return written.payload;}
+    if(context){context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`);writeWallclockMetrics(context,null,false,true);}
+    else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});writePhaseTimes(written.payload.episodeId);try{const cpu=process.cpuUsage(cpuAtStart);atomic(path.join(path.dirname(contained(root,written.path)),"wallclock_metrics.json"),`${JSON.stringify({processCpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:process.resourceUsage().maxRSS*(process.platform==="darwin"?1:1024),workUnits:{fresh:null,reused:null,failed:1,total:null},provider:{calls:null,latencyMs:null},modelCalls:null})}\n`);}catch{}return written.payload;}
     return payload;
   }
 }

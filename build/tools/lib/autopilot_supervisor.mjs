@@ -7707,6 +7707,17 @@ export class AutopilotSupervisor {
         const newResults=measure("result-scan-after",()=>listPipelineStageResults({root:this.root,episode:job.episode})).filter(file=>!priorResults.has(file));
         let stageResult=null;
         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
+        if(newResults.length===1){
+          try{
+            const invocationId=path.basename(path.dirname(newResults[0]));
+            const review=json(path.join(this.root,"build/runtime/stage_wallclock_reviews",job.episode,selected.boundary.id,`${invocationId}.json`));
+            if(review.stage===selected.boundary.id&&review.runId===invocationId)
+              console.log(`STAGE_WALLCLOCK_REVIEW ${review.stage} ${review.verdict} ${review.wallMs}ms ${review.processCpuMs??"unknown"}ms ${review.profile?.summary?.topSelf?.[0]?.location||"unknown"}`);
+          }catch{/* the runner owns diagnostic persistence; supervisor output is observational */}
+        }else{
+          const line=String(result?.stdout||"").split(/\r?\n/).findLast(row=>row.startsWith(`STAGE_WALLCLOCK_REVIEW ${selected.boundary.id} `));
+          if(line)console.log(redactSecretText(line,{root:this.root}).slice(0,400));
+        }
         let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
         let staleCompletion=null;
         // Why a COMPLETE claim was rejected. Without it every rejection logged the generic fallback below and the real

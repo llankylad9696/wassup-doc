@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StageWallclockReviewV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episode", "stage", "runId", "status", "startedAt", "endedAt", "wallMs", "processCpuMs", "waitMs", "peakRssBytes", "phases", "workUnits", "provider", "modelCalls", "profile", "history", "budgetMs", "verdict", "reviewPath", "workItemPath"],
+  "properties": {
+    "schemaVersion": {"const": "StageWallclockReviewV1"},
+    "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "stage": {"type": "string", "pattern": "^P(0[0-9]|1[0-3])$"},
+    "runId": {"type": "string", "minLength": 1},
+    "status": {"enum": ["completed", "failed", "deferred", "parked", "interrupted"]},
+    "startedAt": {"type": "string", "format": "date-time"},
+    "endedAt": {"type": "string", "format": "date-time"},
+    "wallMs": {"type": "number", "minimum": 0},
+    "processCpuMs": {"type": ["number", "null"], "minimum": 0},
+    "waitMs": {"type": ["number", "null"]},
+    "peakRssBytes": {"type": ["number", "null"], "minimum": 0},
+    "phases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
+    "workUnits": {"type": "object", "additionalProperties": false, "required": ["fresh", "reused", "failed", "total"], "properties": {"fresh": {"type": ["integer", "null"], "minimum": 0}, "reused": {"type": ["integer", "null"], "minimum": 0}, "failed": {"type": ["integer", "null"], "minimum": 0}, "total": {"type": ["integer", "null"], "minimum": 0}}},
+    "provider": {"type": "object", "additionalProperties": false, "required": ["calls", "latencyMs"], "properties": {"calls": {"type": ["integer", "null"], "minimum": 0}, "latencyMs": {"type": ["number", "null"], "minimum": 0}}},
+    "modelCalls": {"type": ["integer", "null"], "minimum": 0},
+    "profile": {"type": "object", "additionalProperties": false, "required": ["path", "summary", "status"], "properties": {"path": {"type": ["string", "null"]}, "status": {"enum": ["complete", "missing", "malformed"]}, "summary": {"type": "object", "additionalProperties": false, "required": ["samples", "topSelf", "topInclusive"], "properties": {"samples": {"type": "integer", "minimum": 0}, "topSelf": {"$ref": "#/$defs/frames"}, "topInclusive": {"$ref": "#/$defs/frames"}}}}},
+    "history": {"type": "object", "additionalProperties": false, "required": ["completedRuns", "medianMs", "bestMs"], "properties": {"completedRuns": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"], "minimum": 0}, "bestMs": {"type": ["number", "null"], "minimum": 0}}},
+    "budgetMs": {"type": "integer", "minimum": 1},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "CPU_BOUND_HOTSPOT"]},
+    "reviewPath": {"type": "string"},
+    "workItemPath": {"type": ["string", "null"]}
+  },
+  "$defs": {"frames": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["location", "samples", "share"], "properties": {"location": {"type": "string"}, "samples": {"type": "integer", "minimum": 0}, "share": {"type": "number", "minimum": 0, "maximum": 1}}}}}
+}

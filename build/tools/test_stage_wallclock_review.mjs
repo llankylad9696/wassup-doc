@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {createStageResourceSampler,readProfileSummary,retainProfiles,reviewVerdict,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
+
+const root=makeTestTempDir("stage-wallclock-");
+const episode=["EP","901"].join(""),stage="P04";
+const put=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));return file;};
+try{
+  fs.copyFileSync(path.join(process.cwd(),"build/config/duration_budgets.json"),put("build/config/duration_budgets.json",""));
+  fs.mkdirSync(path.join(root,"plan/tools"),{recursive:true});
+  const profile={nodes:[{id:1,children:[2],callFrame:{functionName:"(root)",url:"",lineNumber:0}},{id:2,children:[3],callFrame:{functionName:"hot",url:`file://${root.replaceAll("\\","/")}/build/tools/p04_discovery.mjs?api_key=DO_NOT_PERSIST`,lineNumber:27}},{id:3,callFrame:{functionName:"child",url:`file://${root.replaceAll("\\","/")}/build/tools/p04_discovery.mjs`,lineNumber:33}}],samples:[2,2,2,3]};
+  put(`build/runtime/stage_profiles/${episode}/${stage}/success.cpuprofile`,profile);
+  const extracted=readProfileSummary(root,episode,stage,"success");
+  assert(!fs.readFileSync(path.join(root,`build/runtime/stage_profiles/${episode}/${stage}/success.cpuprofile`),"utf8").includes("DO_NOT_PERSIST"),"raw CPU profile is sanitized before retention");
+  assert.equal(extracted.summary.samples,4);
+  assert.equal(extracted.summary.topSelf[0].share,0.75);
+  assert.equal(extracted.summary.topInclusive.find(row=>row.location.endsWith("p04_discovery.mjs:28"))?.share,1);
+  assert(!JSON.stringify(extracted).includes(root),"profile summary contains only relative paths");
+  const startedAt="2026-10-12T10:00:00.000Z";
+  put(`build/runtime/stage_timing/${episode}.jsonl`,`${JSON.stringify({stage,runId:"success",phase:"produce-commit",durationMs:700})}\n${JSON.stringify({stage,runId:"success",phase:"secret=should-not-persist",durationMs:10})}\n`);
+  const base={root,episode,stage,startedAt,processCpuMs:700,peakRssBytes:4096,workUnits:{fresh:8,reused:2,failed:0,total:10},provider:{calls:4,latencyMs:300},modelCalls:1};
+  const first=writeStageWallclockReview({...base,runId:"success",status:"completed",endedAt:"2026-10-12T10:00:01.000Z"});
+  assert.equal(first.verdict,"CPU_BOUND_HOTSPOT");
+  assert.equal(first.waitMs,300);
+  assert.equal(first.workUnits.total,10);
+  assert.deepEqual(first.phases,[{phase:"produce-commit",durationMs:700},{phase:"unknown",durationMs:10}]);
+  assert(fs.existsSync(path.join(root,first.workItemPath)));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,first.reviewPath),"utf8")),first);
+  const second=writeStageWallclockReview({...base,runId:"failure",status:"failed",endedAt:"2026-10-12T12:00:01.000Z",profile:{path:null,status:"missing",summary:{samples:0,topSelf:[],topInclusive:[]}}});
+  assert.equal(second.verdict,"OVER_TARGET");
+  assert.equal(second.history.completedRuns,1);
+  assert.equal(second.history.medianMs,1000);
+  const third=writeStageWallclockReview({...base,runId:"success2",status:"completed",endedAt:"2026-10-12T10:00:02.000Z",profile:extracted});
+  assert.equal(third.workItemPath,first.workItemPath,"same stage and hotspot deduplicate to one order");
+  assert.equal(reviewVerdict({wallMs:1500,budgetMs:10000,medianMs:1000,profile:{topSelf:[]}}),"SLOWER_THAN_HISTORY");
+  assert.equal(reviewVerdict({wallMs:500,budgetMs:10000,medianMs:1000,profile:{topSelf:[]}}),"OK");
+  for(let n=0;n<5;n++)put(`build/runtime/stage_profiles/${episode}/${stage}/extra${n}.cpuprofile`,profile);
+  put(`build/runtime/stage_profiles/${["EP","902"].join("")}/${stage}/cross-episode.cpuprofile`,profile);
+  retainProfiles(root,episode,stage,3);
+  const retained=[episode,["EP","902"].join("")].reduce((total,id)=>total+fs.readdirSync(path.join(root,`build/runtime/stage_profiles/${id}/${stage}`)).filter(name=>name.endsWith(".cpuprofile")).length,0);
+  assert.equal(retained,3,"raw profile cap spans episodes for each stage");
+  assert(!JSON.stringify(first).includes("DO_NOT_PERSIST"),"review records exclude profile URL query content");
+  const sampler=createStageResourceSampler(100,{intervalMs:60000,readRows:async()=>[
+    {pid:100,ppid:1,identity:"a",cpuMs:30,rssBytes:1000},
+    {pid:101,ppid:100,identity:"b",cpuMs:70,rssBytes:2000},
+    {pid:102,ppid:101,identity:"c",cpuMs:40,rssBytes:3000},
+    {pid:200,ppid:1,identity:"x",cpuMs:999,rssBytes:9999},
+  ]});
+  await sampler.sample();
+  assert.deepEqual(sampler.stop(),{rootCpuMs:30,childCpuMs:110,peakRssBytes:6000,cpuTreeObserved:true});
+  const denied=createStageResourceSampler(100,{intervalMs:60000,readRows:async()=>[]});
+  await denied.sample();
+  assert.deepEqual(denied.stop(),{rootCpuMs:null,childCpuMs:null,peakRssBytes:null,cpuTreeObserved:false},"denied process-tree sampling cannot report partial CPU as complete");
+  console.log("test_stage_wallclock_review: PASS (profile summary, success/failure records, verdicts, dedupe, retention, paths only)");
+}finally{removeTempDirSafe(root);}

@@ -65,6 +65,11 @@ export const GATE_FILES_HARDCODED = [
   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
   "build/tools/lib/p_stage_gates.mjs",
   "build/tools/lib/p_stage_runtime.mjs",
+  "build/tools/lib/stage_wallclock_review.mjs",
+  "build/schemas/StageWallclockReviewV1.schema.json",
+  "build/tools/test_stage_wallclock_review.mjs",
+  "build/tools/test_stage_wallclock_overhead.mjs",
+  "build/tools/test_stage_wallclock_overhead.ps1",
   "build/tools/test_w505_stage_short_circuit.mjs",
   "build/tools/lib/p_readiness.mjs",
   "build/tools/test_p_readiness_ahead_gaps.mjs",

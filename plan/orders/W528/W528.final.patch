@@ -1,0 +1,536 @@
+diff --git a/build/schemas/StageWallclockReviewV1.schema.json b/build/schemas/StageWallclockReviewV1.schema.json
+new file mode 100644
+index 0000000..dd78a39
+--- /dev/null
++++ b/build/schemas/StageWallclockReviewV1.schema.json
+@@ -0,0 +1,31 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "StageWallclockReviewV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["schemaVersion", "episode", "stage", "runId", "status", "startedAt", "endedAt", "wallMs", "processCpuMs", "waitMs", "peakRssBytes", "phases", "workUnits", "provider", "modelCalls", "profile", "history", "budgetMs", "verdict", "reviewPath", "workItemPath"],
++  "properties": {
++    "schemaVersion": {"const": "StageWallclockReviewV1"},
++    "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
++    "stage": {"type": "string", "pattern": "^P(0[0-9]|1[0-3])$"},
++    "runId": {"type": "string", "minLength": 1},
++    "status": {"enum": ["completed", "failed", "deferred", "parked", "interrupted"]},
++    "startedAt": {"type": "string", "format": "date-time"},
++    "endedAt": {"type": "string", "format": "date-time"},
++    "wallMs": {"type": "number", "minimum": 0},
++    "processCpuMs": {"type": ["number", "null"], "minimum": 0},
++    "waitMs": {"type": ["number", "null"]},
++    "peakRssBytes": {"type": ["number", "null"], "minimum": 0},
++    "phases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
++    "workUnits": {"type": "object", "additionalProperties": false, "required": ["fresh", "reused", "failed", "total"], "properties": {"fresh": {"type": ["integer", "null"], "minimum": 0}, "reused": {"type": ["integer", "null"], "minimum": 0}, "failed": {"type": ["integer", "null"], "minimum": 0}, "total": {"type": ["integer", "null"], "minimum": 0}}},
++    "provider": {"type": "object", "additionalProperties": false, "required": ["calls", "latencyMs"], "properties": {"calls": {"type": ["integer", "null"], "minimum": 0}, "latencyMs": {"type": ["number", "null"], "minimum": 0}}},
++    "modelCalls": {"type": ["integer", "null"], "minimum": 0},
++    "profile": {"type": "object", "additionalProperties": false, "required": ["path", "summary", "status"], "properties": {"path": {"type": ["string", "null"]}, "status": {"enum": ["complete", "missing", "malformed"]}, "summary": {"type": "object", "additionalProperties": false, "required": ["samples", "topSelf", "topInclusive"], "properties": {"samples": {"type": "integer", "minimum": 0}, "topSelf": {"$ref": "#/$defs/frames"}, "topInclusive": {"$ref": "#/$defs/frames"}}}}},
++    "history": {"type": "object", "additionalProperties": false, "required": ["completedRuns", "medianMs", "bestMs"], "properties": {"completedRuns": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"], "minimum": 0}, "bestMs": {"type": ["number", "null"], "minimum": 0}}},
++    "budgetMs": {"type": "integer", "minimum": 1},
++    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "CPU_BOUND_HOTSPOT"]},
++    "reviewPath": {"type": "string"},
++    "workItemPath": {"type": ["string", "null"]}
++  },
++  "$defs": {"frames": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["location", "samples", "share"], "properties": {"location": {"type": "string"}, "samples": {"type": "integer", "minimum": 0}, "share": {"type": "number", "minimum": 0, "maximum": 1}}}}}
++}
+diff --git a/build/tools/lib/autopilot_supervisor.mjs b/build/tools/lib/autopilot_supervisor.mjs
+index bd3b6ea..59dca20 100644
+--- a/build/tools/lib/autopilot_supervisor.mjs
++++ b/build/tools/lib/autopilot_supervisor.mjs
+@@ -7707,6 +7707,17 @@ export class AutopilotSupervisor {
+         const newResults=measure("result-scan-after",()=>listPipelineStageResults({root:this.root,episode:job.episode})).filter(file=>!priorResults.has(file));
+         let stageResult=null;
+         if(newResults.length===1){try{stageResult=json(newResults[0]);}catch{/* invalid result fails closed below */}}
++        if(newResults.length===1){
++          try{
++            const invocationId=path.basename(path.dirname(newResults[0]));
++            const review=json(path.join(this.root,"build/runtime/stage_wallclock_reviews",job.episode,selected.boundary.id,`${invocationId}.json`));
++            if(review.stage===selected.boundary.id&&review.runId===invocationId)
++              console.log(`STAGE_WALLCLOCK_REVIEW ${review.stage} ${review.verdict} ${review.wallMs}ms ${review.processCpuMs??"unknown"}ms ${review.profile?.summary?.topSelf?.[0]?.location||"unknown"}`);
++          }catch{/* the runner owns diagnostic persistence; supervisor output is observational */}
++        }else{
++          const line=String(result?.stdout||"").split(/\r?\n/).findLast(row=>row.startsWith(`STAGE_WALLCLOCK_REVIEW ${selected.boundary.id} `));
++          if(line)console.log(redactSecretText(line,{root:this.root}).slice(0,400));
++        }
+         let validResult=stageResult&&validatePStageResult(stageResult).ok&&stageResult.episodeId===job.episode&&stageResult.jobId===job.jobId&&stageResult.stageId===selected.boundary.id;
+         let staleCompletion=null;
+         // Why a COMPLETE claim was rejected. Without it every rejection logged the generic fallback below and the real
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 91a2541..d026fc3 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -65,6 +65,11 @@ export const GATE_FILES_HARDCODED = [
+   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
+   "build/tools/lib/p_stage_gates.mjs",
+   "build/tools/lib/p_stage_runtime.mjs",
++  "build/tools/lib/stage_wallclock_review.mjs",
++  "build/schemas/StageWallclockReviewV1.schema.json",
++  "build/tools/test_stage_wallclock_review.mjs",
++  "build/tools/test_stage_wallclock_overhead.mjs",
++  "build/tools/test_stage_wallclock_overhead.ps1",
+   "build/tools/test_w505_stage_short_circuit.mjs",
+   "build/tools/lib/p_readiness.mjs",
+   "build/tools/test_p_readiness_ahead_gaps.mjs",
+diff --git a/build/tools/lib/p_stage_runtime.mjs b/build/tools/lib/p_stage_runtime.mjs
+index 88dca6d..7d1596a 100644
+--- a/build/tools/lib/p_stage_runtime.mjs
++++ b/build/tools/lib/p_stage_runtime.mjs
+@@ -33,6 +33,7 @@ import {buildTreatmentFitCatalog,essentialRuleFitErrors} from "./treatment_ranki
+ import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256,compareReuseComponents} from "./reuse_ledger.mjs";
+ import {stableReuseProjection} from "./reuse_identity.mjs";
+ import {fileURLToPath} from "node:url";
++import {appendStageTimingEvents} from "./stage_timing.mjs";
+ 
+ const STAGES = new Set(Array.from({length: 14}, (_, i) => `P${String(i).padStart(2,"0")}`));
+ const P_RUNTIME_MODULE_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
+@@ -168,12 +169,40 @@ export async function runPAdapterTool({context,adapterId,tool,args={},scope}={})
+   return result;
+ }
+ export async function runPStage({stageId,argv=[],env=process.env,root=process.cwd(),produce,services}={}) {
++  const cpuAtStart=process.cpuUsage();
++  const stageStartedMs=Date.now();
++  const phaseTimes=[];
++  const timed=async(phase,fn)=>{const startedAt=new Date().toISOString();try{return await fn();}finally{const endedAt=new Date().toISOString();phaseTimes.push({phase,startedAt,endedAt,durationMs:Math.max(0,Date.parse(endedAt)-Date.parse(startedAt))});}};
++  const writePhaseTimes=episode=>{if(!/^EP\d{3}$/.test(String(episode||"")))return;try{appendStageTimingEvents(root,phaseTimes.map(row=>({event:"p-stage-phase",eventId:`${episode}:${env.STAGE_RUN_ID}:${row.phase}`,episode,stage:stageId,runId:String(env.STAGE_RUN_ID||"unknown"),tool:"p-stage-runtime",status:"observed",recordedAt:row.endedAt,...row})));}catch{/* observational timing cannot change a stage result */}};
++  const writeWallclockMetrics=(context,receipt,reused,failed)=>{
++    if(!context?.paths?.attempt)return;
++    try{
++      writePhaseTimes(context.episode);
++      const cpu=process.cpuUsage(cpuAtStart);const units=receipt?Math.max(1,receipt.workUnits?.length||0):null;
++      let workUnits={fresh:units===null?null:reused?0:units,reused:units===null?null:reused?units:0,failed:failed?1:0,total:units};
++      let provider={calls:null,latencyMs:null};
++      if(stageId==="P04"&&receipt){
++        const queryOutput=receipt.outputs?.find(row=>row.role==="query-ledger");
++        if(queryOutput){
++          const queryLedger=json(contained(root,queryOutput.path)).items;
++          if(Array.isArray(queryLedger)){
++            const rows=queryLedger.filter(row=>row.providerId!=="owned-library"),dispatched=reused?[]:rows.filter(row=>Number.isFinite(Date.parse(row.dispatchedAt||""))&&Date.parse(row.dispatchedAt)>=stageStartedMs);
++            const elapsed=dispatched.map(row=>Number(row.elapsedMs)).filter(value=>Number.isFinite(value)&&value>=0);
++            provider={calls:dispatched.length,latencyMs:elapsed.length===dispatched.length?elapsed.reduce((sum,value)=>sum+value,0):null};
++            workUnits={fresh:dispatched.length,reused:rows.filter(row=>row.status==="completed"&&!dispatched.includes(row)).length,failed:rows.filter(row=>["failed","error","blocked"].includes(row.status)).length,total:rows.length};
++          }
++        }
++      }
++      const row={processCpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:process.resourceUsage().maxRSS*(process.platform==="darwin"?1:1024),workUnits,provider,modelCalls:Array.isArray(receipt?.modelCalls)?reused?0:receipt.modelCalls.filter(call=>!call.reusedFrom).length:null};
++      atomic(path.join(context.paths.attempt,"wallclock_metrics.json"),`${JSON.stringify(row)}\n`);
++    }catch{/* observational telemetry never changes a stage verdict */}
++  };
+   let context;
+   try {
+-    context=await resolvePStageContext({root,stageId,argv,env,services});
+-    const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
++    context=await timed("context",()=>resolvePStageContext({root,stageId,argv,env,services}));
++    const pre=await timed("pre-gate",()=>validatePxx[stageId]?.({context,outputs:[],phase:"pre"}));if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
+     if(typeof produce!=="function") throw new Error("stage producer is required");
+-    const {receipt}=await completePStage({context,produce});
++    const {receipt,reused}=await timed("produce-commit",()=>completePStage({context,produce}));
+     const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
+     const receiptHash=hashFile(contained(root,receiptPath));
+     // Supervisor completion binds the result to the receipt's producer attempt.
+@@ -181,7 +210,7 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
+     // invocation writes a fresh result under the current attempt directory.
+     const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:receipt.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
+     const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
+-    atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
++    atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); writeWallclockMetrics(context,receipt,reused,false); return payload;
+   } catch(error) {
+     let attempt=context?.attempt||Number(error?.attempt)||1;
+     if(!context){try{const parsed={};for(let i=0;i<argv.length;i++)if(["--episode","--job"].includes(argv[i])&&argv[i+1])parsed[argv[i]]=argv[++i];const episode=String(parsed["--episode"]||"").toUpperCase(),jobPath=String(parsed["--job"]||"").replaceAll("\\","/"),job=json(contained(root,`${jobPath}/job.json`)),inputIdentityHash=computePStageInputIdentity({root,episodeId:episode,stageId,job,jobDir:jobPath}),prior=openStageRetryStore({root}).readStageAttempt({episodeId:episode,stageId,inputIdentityHash});attempt=(prior?.attempt||0)+1;}catch{/* a malformed pre-run invocation has no retry identity */}}
+@@ -196,8 +225,8 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
+     const payload={schemaVersion:"PipelineStageResultV1",episodeId:context?.episode||String(invocationArgs["--episode"]||"").toUpperCase()||null,jobId:context?.jobId||null,runId:context?.runId||null,stageId,stageRunId:context?.stageRunId||String(env.STAGE_RUN_ID||"unknown"),status:classified.status,receiptPath:null,receiptHash:null,error:err,nextEligibleAt:classified.nextEligibleAt,inputIdentityHash:context?.inputIdentityHash||null,routeHealthHash:context?.routeHealthHash||null,invocation:{episodeArg:invocationArgs["--episode"]||null,jobPath:String(invocationArgs["--job"]||"").replaceAll("\\","/")||null}};
+     const resultCheck=validatePStageResult(payload);
+     if(!resultCheck.ok) throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
+-    if(context){context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`);}
+-    else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});return written.payload;}
++    if(context){context.retryStore.recordStageClassification({identity:{episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash},classification:code,attempt,lastAttemptAt:new Date().toISOString(),nextEligibleAt:classified.nextEligibleAt,routeHealthHash:context.routeHealthHash});atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`);writeWallclockMetrics(context,null,false,true);}
++    else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});writePhaseTimes(written.payload.episodeId);try{const cpu=process.cpuUsage(cpuAtStart);atomic(path.join(path.dirname(contained(root,written.path)),"wallclock_metrics.json"),`${JSON.stringify({processCpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:process.resourceUsage().maxRSS*(process.platform==="darwin"?1:1024),workUnits:{fresh:null,reused:null,failed:1,total:null},provider:{calls:null,latencyMs:null},modelCalls:null})}\n`);}catch{}return written.payload;}
+     return payload;
+   }
+ }
+diff --git a/build/tools/lib/stage_wallclock_review.mjs b/build/tools/lib/stage_wallclock_review.mjs
+new file mode 100644
+index 0000000..c0bdb28
+--- /dev/null
++++ b/build/tools/lib/stage_wallclock_review.mjs
+@@ -0,0 +1,176 @@
++import fs from "node:fs";
++import path from "node:path";
++import crypto from "node:crypto";
++import {execFile} from "node:child_process";
++import {validate} from "./schema_check.mjs";
++import {redactSecretText} from "./secret_redaction.mjs";
++import {renameWithRetry} from "./files.mjs";
++
++const STAGE=/^P(?:0\d|1[0-3])$/;
++const EPISODE=/^EP\d{3}$/;
++const KEEP_PROFILES=3;
++const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/StageWallclockReviewV1.schema.json",import.meta.url),"utf8"));
++const safeId=value=>typeof value==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(value);
++const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
++const relative=(root,file)=>path.relative(root,file).replaceAll("\\","/");
++const inside=(root,file)=>{const base=path.resolve(root),target=path.resolve(base,file);if(!target.startsWith(`${base}${path.sep}`))throw new Error("review path escapes checkout");for(let current=target;current!==base;current=path.dirname(current)){try{if(fs.lstatSync(current).isSymbolicLink())throw new Error("review path crosses a link");}catch(error){if(error.code!=="ENOENT")throw error;}}return target;};
++const finite=value=>Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;
++const median=values=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b);return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;};
++
++function processRows(){
++  return new Promise(resolve=>{
++    const windows=process.platform==="win32";
++    const command=windows?"powershell.exe":"ps";
++    const args=windows?["-NoProfile","-NonInteractive","-Command","Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate,UserModeTime,KernelModeTime,WorkingSetSize | ConvertTo-Json -Compress"]:["-eo","pid=,ppid=,time=,rss="];
++    execFile(command,args,{windowsHide:true,timeout:15000,maxBuffer:8*1024*1024},(error,stdout)=>{
++      if(error)return resolve([]);
++      try{
++        if(windows){const parsed=JSON.parse(stdout);resolve((Array.isArray(parsed)?parsed:[parsed]).map(row=>({pid:Number(row.ProcessId),ppid:Number(row.ParentProcessId),identity:String(row.CreationDate||row.ProcessId),cpuMs:(Number(row.UserModeTime||0)+Number(row.KernelModeTime||0))/10000,rssBytes:Number(row.WorkingSetSize||0)})));}
++        else resolve(stdout.trim().split(/\r?\n/).map(line=>{const match=line.trim().match(/^(\d+)\s+(\d+)\s+([\d:-]+)\s+(\d+)$/);if(!match)return null;const [dayPart,timePart]=match[3].includes("-")?match[3].split("-"):["0",match[3]];const parts=timePart.split(":").map(Number);return {pid:Number(match[1]),ppid:Number(match[2]),identity:match[1],cpuMs:(Number(dayPart)*86400+parts.reduce((n,v)=>n*60+v,0))*1000,rssBytes:Number(match[4])*1024};}).filter(Boolean));
++      }catch{resolve([]);}
++    });
++  });
++}
++export function createStageResourceSampler(rootPid,{intervalMs=10000,readRows=processRows}={}){
++  const known=new Set([rootPid]),cpuByProcess=new Map();let peakRssBytes=0,busy=false,observed=false;
++  async function sample(){
++    if(busy)return;busy=true;
++    try{
++      const rows=await readRows();if(rows.some(row=>row.pid===rootPid))observed=true;let changed=true;
++      while(changed){changed=false;for(const row of rows)if(known.has(row.ppid)&&!known.has(row.pid)){known.add(row.pid);changed=true;}}
++      let currentRss=0;
++      for(const row of rows)if(known.has(row.pid)){
++        currentRss+=finite(row.rssBytes)||0;
++        const key=`${row.pid}:${row.identity}`;
++        cpuByProcess.set(key,Math.max(cpuByProcess.get(key)||0,finite(row.cpuMs)||0));
++      }
++      peakRssBytes=Math.max(peakRssBytes,currentRss);
++    }finally{busy=false;}
++  }
++  const timer=setInterval(()=>{void sample();},intervalMs);
++  const first=setTimeout(()=>{void sample();},0);
++  return {sample,stop(){clearTimeout(first);clearInterval(timer);return {rootCpuMs:observed?[...cpuByProcess].filter(([key])=>key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,childCpuMs:observed?[...cpuByProcess].filter(([key])=>!key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,peakRssBytes:peakRssBytes||null,cpuTreeObserved:observed};}};
++}
++
++export function profileDirectory(root,episode,stage){
++  if(!EPISODE.test(episode)||!STAGE.test(stage))throw new Error("invalid profile identity");
++  return inside(root,`build/runtime/stage_profiles/${episode}/${stage}`);
++}
++function frameLocation(root,frame){
++  const raw=String(frame?.url||"").split(/[?#]/,1)[0];
++  let label="unknown";
++  if(raw.startsWith("node:"))label=raw;
++  else if(raw.startsWith("file:")){
++    try{const file=decodeURIComponent(new URL(raw).pathname).replace(/^\/([a-zA-Z]:\/)/,"$1");const full=path.resolve(file);label=full.startsWith(`${path.resolve(root)}${path.sep}`)?relative(root,full):path.basename(full);}catch{label="external";}
++  }else if(raw&&!path.isAbsolute(raw)&&!path.win32.isAbsolute(raw)&&!raw.replaceAll("\\","/").split("/").includes("..")&&!raw.includes("://"))label=raw.replaceAll("\\","/");
++  else if(raw)label=path.basename(raw);
++  return redactSecretText(`${label}:${Math.max(0,Number(frame?.lineNumber??-1)+1)}`,{root});
++}
++export function summarizeCpuProfile(profile,{root=process.cwd(),limit=8}={}){
++  if(!profile||!Array.isArray(profile.nodes)||!Array.isArray(profile.samples))throw new Error("CPU profile is malformed");
++  const nodes=new Map(profile.nodes.map(node=>[node.id,node]));
++  const parents=new Map();for(const node of profile.nodes){if(node.parent!=null)parents.set(node.id,node.parent);for(const child of node.children||[])parents.set(child,node.id);}
++  const counts=new Map();const inclusive=new Map();
++  const usable=profile.samples.filter(id=>!new Set(["(idle)","(program)","(root)"]).has(nodes.get(id)?.callFrame?.functionName));
++  for(const id of usable){
++    const node=nodes.get(id);if(!node)continue;
++    counts.set(id,(counts.get(id)||0)+1);
++    const seen=new Set();let current=node;
++    while(current&&!seen.has(current.id)){seen.add(current.id);inclusive.set(current.id,(inclusive.get(current.id)||0)+1);current=nodes.get(parents.get(current.id));}
++  }
++  const total=usable.length;
++  const top=(map)=>[...map].filter(([id])=>!new Set(["(idle)","(program)","(root)"]).has(nodes.get(id)?.callFrame?.functionName)).map(([id,count])=>({location:frameLocation(root,nodes.get(id)?.callFrame),samples:count,share:total?count/total:0})).sort((a,b)=>b.samples-a.samples||a.location.localeCompare(b.location)).slice(0,limit);
++  return {samples:total,topSelf:top(counts),topInclusive:top(inclusive)};
++}
++export function readProfileSummary(root,episode,stage,runId){
++  profileDirectory(root,episode,stage);
++  if(!safeId(runId))throw new Error("invalid profile run ID");
++  const exact=inside(root,`build/runtime/stage_profiles/${episode}/${stage}/${runId}.cpuprofile`);
++  const file=exact;
++  if(!fs.existsSync(file))return {path:null,summary:{samples:0,topSelf:[],topInclusive:[]},status:"missing"};
++  try{
++    const original=readJson(file);
++    const sanitized={startTime:original.startTime,endTime:original.endTime,nodes:original.nodes?.map(node=>({id:node.id,callFrame:{functionName:redactSecretText(String(node.callFrame?.functionName||""),{root}),scriptId:String(node.callFrame?.scriptId||"0"),url:frameLocation(root,node.callFrame).replace(/:\d+$/,""),lineNumber:node.callFrame?.lineNumber??-1,columnNumber:node.callFrame?.columnNumber??-1},hitCount:node.hitCount??0,...(node.parent!=null?{parent:node.parent}:{}),...(Array.isArray(node.children)?{children:node.children}:{})})),samples:original.samples,timeDeltas:original.timeDeltas};
++    const summary=summarizeCpuProfile(sanitized,{root});
++    const temporary=`${file}.${process.pid}.tmp`;fs.writeFileSync(temporary,JSON.stringify(sanitized));renameWithRetry(temporary,file,{removeSourceOnFailure:true});
++    return {path:relative(root,file),summary,status:"complete"};
++  }
++  catch{try{fs.rmSync(file,{force:true});fs.rmSync(`${file}.${process.pid}.tmp`,{force:true});}catch{}return {path:null,summary:{samples:0,topSelf:[],topInclusive:[]},status:"malformed"};}
++}
++export function retainProfiles(root,episode,stage,keep=KEEP_PROFILES){
++  profileDirectory(root,episode,stage);
++  const base=inside(root,"build/runtime/stage_profiles");if(!fs.existsSync(base))return;
++  const files=[];
++  for(const folder of fs.readdirSync(base,{withFileTypes:true}).filter(row=>row.isDirectory()&&!row.isSymbolicLink()&&EPISODE.test(row.name))){
++    const dir=inside(root,path.join("build/runtime/stage_profiles",folder.name,stage));if(!fs.existsSync(dir)||!fs.lstatSync(dir).isDirectory())continue;
++    for(const row of fs.readdirSync(dir,{withFileTypes:true}).filter(item=>item.isFile()&&!item.isSymbolicLink()&&item.name.endsWith(".cpuprofile"))){const file=path.join(dir,row.name);files.push({file,mtime:fs.statSync(file).mtimeMs});}
++  }
++  files.sort((a,b)=>b.mtime-a.mtime);
++  for(const row of files.slice(keep))fs.rmSync(row.file);
++}
++function historyRoots(root){
++  const roots=new Set([path.resolve(root)]);
++  for(let parent=path.resolve(root),depth=0;depth<4;depth++,parent=path.dirname(parent)){
++    const channels=path.join(parent,"channels");
++    if(!fs.existsSync(channels)||!fs.lstatSync(channels).isDirectory()||fs.lstatSync(channels).isSymbolicLink())continue;
++    for(const row of fs.readdirSync(channels,{withFileTypes:true})){
++      if(!row.isDirectory()||row.isSymbolicLink())continue;
++      const project=path.join(channels,row.name);
++      if(fs.existsSync(path.join(project,"build/channel_project.json")))roots.add(project);
++    }
++  }
++  return [...roots];
++}
++function history(root,stage,currentRunId){
++  const records=[];
++  for(const project of historyRoots(root)){
++    const base=path.join(project,"build/runtime/stage_wallclock_reviews");if(!fs.existsSync(base))continue;
++    for(const episode of fs.readdirSync(base,{withFileTypes:true}).filter(row=>row.isDirectory()&&EPISODE.test(row.name))){
++      const dir=path.join(base,episode.name,stage);if(!fs.existsSync(dir))continue;
++      for(const row of fs.readdirSync(dir,{withFileTypes:true}).filter(x=>x.isFile()&&x.name.endsWith(".json"))){try{const record=readJson(path.join(dir,row.name));if(record.runId!==currentRunId&&record.status==="completed"&&finite(record.wallMs)!==null)records.push(record);}catch{}}
++    }
++  }
++  return records;
++}
++function phaseRows(root,episode,stage,runId){
++  const file=inside(root,`build/runtime/stage_timing/${episode}.jsonl`);if(!fs.existsSync(file))return [];
++  return fs.readFileSync(file,"utf8").split(/\r?\n/).filter(Boolean).flatMap(line=>{try{const row=JSON.parse(line);return row.stage===stage&&row.runId===runId&&row.phase&&finite(row.durationMs)!==null?[{phase:/^[a-zA-Z0-9_.:-]{1,80}$/.test(String(row.phase))?String(row.phase):"unknown",durationMs:row.durationMs}]:[];}catch{return [];}});
++}
++export function reviewVerdict({wallMs,budgetMs,medianMs,profile,workUnits=null,previous=[]}){
++  const top=profile?.topSelf?.[0];
++  const growing=top&&workUnits?.total>0&&previous.some(row=>row.workUnits?.total>0&&row.workUnits.total<workUnits.total&&row.profile?.summary?.topSelf?.some(frame=>frame.location===top.location&&frame.share<top.share));
++  if(top&&(top.share>0.25||growing))return "CPU_BOUND_HOTSPOT";
++  if(wallMs>budgetMs)return "OVER_TARGET";
++  if(medianMs!==null&&wallMs>medianMs*1.2)return "SLOWER_THAN_HISTORY";
++  return "OK";
++}
++function queueWorkItem(root,record){
++  const top=record.profile.summary.topSelf[0]?.location||"stage-total";
++  const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
++  const dir=inside(root,fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock");fs.mkdirSync(dir,{recursive:true});
++  const file=path.join(dir,`stage-wallclock-${record.stage}-${key}.json`);
++  const evidence={schemaVersion:1,kind:"stage-speed-up",stage:record.stage,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,workUnits:record.workUnits,profile:record.profile.summary};
++  fs.writeFileSync(file,`${JSON.stringify(evidence,null,2)}\n`);
++  return relative(root,file);
++}
++export function writeStageWallclockReview({root=process.cwd(),episode,stage,runId,status,startedAt,endedAt,processCpuMs=null,peakRssBytes=null,workUnits=null,provider=null,modelCalls=null,profile=null}={}){
++  if(!EPISODE.test(episode)||!STAGE.test(stage)||!safeId(runId)||!Number.isFinite(Date.parse(startedAt))||!Number.isFinite(Date.parse(endedAt)))throw new Error("invalid wall-clock review identity");
++  const wallMs=Math.max(0,Date.parse(endedAt)-Date.parse(startedAt));
++  const prior=history(root,stage,runId),durations=prior.map(row=>row.wallMs),medianMs=median(durations),bestMs=durations.length?Math.min(...durations):null;
++  const budgetMs=readJson(inside(root,"build/config/duration_budgets.json")).stages?.[stage]?.budgetMs;
++  if(!Number.isSafeInteger(budgetMs)||budgetMs<=0)throw new Error("duration budget missing for stage");
++  const profileData=profile||readProfileSummary(root,episode,stage,runId);
++  const reviewPath=`build/runtime/stage_wallclock_reviews/${episode}/${stage}/${runId}.json`;
++  const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null};
++  record.verdict=reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
++  if(record.verdict!=="OK"){
++    const top=record.profile.summary.topSelf[0]?.location||"stage-total";
++    const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
++    record.workItemPath=`${fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock"}/stage-wallclock-${stage}-${key}.json`;
++  }
++  const errors=validate(record,schema);if(errors.length)throw new Error(`wall-clock review is invalid: ${errors.join("; ")}`);
++  if(record.workItemPath)queueWorkItem(root,record);
++  const file=inside(root,reviewPath);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`${JSON.stringify(record,null,2)}\n`);
++  retainProfiles(root,episode,stage);
++  return record;
++}
+diff --git a/build/tools/stage_runner.mjs b/build/tools/stage_runner.mjs
+index 4791518..551db7b 100644
+--- a/build/tools/stage_runner.mjs
++++ b/build/tools/stage_runner.mjs
+@@ -17,6 +17,7 @@ import {heartbeatSupervisorSideLaneLeaseFromEnv} from "./lib/supervisor_side_lan
+ import {loadExecutionMap} from "./execution_map.mjs";
+ import {validatePxx} from "./lib/p_stage_gates.mjs";
+ import {validatePStageReceipt,validatePStageResult} from "./lib/p_stage_runtime.mjs";
++import {createStageResourceSampler,profileDirectory,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
+ 
+ const args=process.argv.slice(2),separator=args.indexOf("--");
+ if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
+@@ -212,7 +213,11 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
+ const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,timingStageId:timingStageId||undefined,timingTool:approvedScript,declaredStage:journalStage===stage?undefined:stage,jobId:pJobId||undefined,allowDescendants:true}});
+ childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
+ const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
+-const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
++const wallclockStartedAt=new Date().toISOString();
++const profileArgs=isPStage?[`--cpu-prof`,`--cpu-prof-interval=50000`,`--cpu-prof-dir=${profileDirectory(process.cwd(),runnerEpisode,stage)}`,`--cpu-prof-name=${tracker.runId}.cpuprofile`]:[];
++if(isPStage)fs.mkdirSync(profileDirectory(process.cwd(),runnerEpisode,stage),{recursive:true});
++const child=spawn(childCommand,[...profileArgs,...childArgv.slice(1)],{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
++const resourceSampler=isPStage?createStageResourceSampler(child.pid):null;
+ const heartbeatSideLaneRunner=()=>heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{stageRunnerPid:process.pid,journalStage,stageRunId:tracker.runId});
+ heartbeatSideLaneRunner();
+ const forwardSafeOutput=(source,destination)=>{
+@@ -247,8 +252,26 @@ const stop=signal=>{
+ };
+ process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
+ let settled=false;
+-child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; });
+-child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
++function emitWallclockReview(code){
++  if(!isPStage)return;
++  const resources=resourceSampler?.stop()||{};
++  try{
++    const episode=String(runnerEpisode).toUpperCase(),runsRoot=path.join(process.cwd(),"build/runtime/pipeline",episode,"runs");
++    let metrics=null,resultStatus=null;
++    if(fs.existsSync(runsRoot))for(const run of fs.readdirSync(runsRoot,{withFileTypes:true}).filter(row=>row.isDirectory())){
++      const file=path.join(runsRoot,run.name,"stages",stage,"attempts",tracker.runId,"wallclock_metrics.json");
++      if(fs.existsSync(file)){metrics=readJson(file);try{resultStatus=readJson(path.join(path.dirname(file),"result.json")).status;}catch{}break;}
++    }
++    const ownCpuMs=metrics?.processCpuMs??resources.rootCpuMs??null;
++    // A root-only CPU value must not be labelled as process-tree CPU when OS sampling was denied.
++    const processCpuMs=ownCpuMs==null||!resources.cpuTreeObserved?null:ownCpuMs+(resources.childCpuMs||0);
++    const status=process.exitCode===0?"completed":code===REVIEW_YIELD_EXIT_CODE?"parked":["DEFERRED","BACKOFF"].includes(resultStatus)||code===75?"deferred":"failed";
++    const record=writeStageWallclockReview({root:process.cwd(),episode,stage,runId:tracker.runId,status,startedAt:wallclockStartedAt,endedAt:new Date().toISOString(),processCpuMs,peakRssBytes:Math.max(metrics?.peakRssBytes||0,resources.peakRssBytes||0)||null,workUnits:metrics?.workUnits,provider:metrics?.provider,modelCalls:metrics?.modelCalls});
++    console.log(`STAGE_WALLCLOCK_REVIEW ${stage} ${record.verdict} ${record.wallMs}ms ${record.processCpuMs??"unknown"}ms ${record.profile.summary.topSelf[0]?.location||"unknown"}`);
++  }catch(error){console.error(`STAGE_WALLCLOCK_REVIEW ${stage} unavailable: ${redactSecretText(String(error?.message||error),{env:childEnv})}`);}
++}
++child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; emitWallclockReview(null); });
++child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); try{ const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+   // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
+   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
+   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
+@@ -293,4 +316,6 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
+       tracker.fail(`engine gate: ${gateError}${redactSecretText(error?.message||String(error),{env:childEnv})}`);
+       process.exitCode=1;
+     }
+-  } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;} });
++  } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;}
++  } finally { emitWallclockReview(code); }
++});
+diff --git a/build/tools/test_stage_wallclock_overhead.mjs b/build/tools/test_stage_wallclock_overhead.mjs
+new file mode 100644
+index 0000000..c3c283c
+--- /dev/null
++++ b/build/tools/test_stage_wallclock_overhead.mjs
+@@ -0,0 +1,28 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.mjs";
++import {runDiscoveryFrontier} from "./p04_discovery.mjs";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++
++const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
++const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
++{
++  const fixture=makeTestTempDir("wallclock-overhead-stage-");
++  try{
++    fs.mkdirSync(path.join(fixture,"build/config"),{recursive:true});
++    for(const name of ["maintenance_policy.json","provider_registry.json"])fs.copyFileSync(path.join(root,"build/config",name),path.join(fixture,"build/config",name));
++    const contract=loadProviderContract(root,"fixture-local");
++    const requirements=Array.from({length:350},(_,i)=>({requirementId:`requirement-${i}`,purpose:"fixture"}));
++    const queries=requirements.map(row=>buildQueryVariant({contract,query:`fixture media ${row.requirementId}`,requirementId:row.requirementId}));
++    const provider={adapterFingerprint:hash("adapter"),corpusFingerprint:hash("corpus"),searchPage:async()=>({rawResponseHash:hash("raw"),page:{cursor:null,nextCursor:null,rawResponseHash:hash("raw")},candidates:[]})};
++    const started=performance.now();
++    const result=await runDiscoveryFrontier({root:fixture,runId:`run-v1-${hash("benchmark")}`,reuseIdentity:hash("benchmark"),requirements,queries,providers:{"fixture-local":provider}});
++    assert.equal(result.queryLedger.length,350,"stage-sized P04 fixture must process all pages");
++    assert(["completed","terminal"].includes(result.status));
++    console.log(`test_stage_wallclock_overhead: PASS (P04 350 pages, ${Math.round(performance.now()-started)}ms)`);
++  }finally{removeTempDirSafe(fixture);}
++}
+diff --git a/build/tools/test_stage_wallclock_overhead.ps1 b/build/tools/test_stage_wallclock_overhead.ps1
+new file mode 100644
+index 0000000..3baab6c
+--- /dev/null
++++ b/build/tools/test_stage_wallclock_overhead.ps1
+@@ -0,0 +1,37 @@
++$ErrorActionPreference = 'Stop'
++$workspace = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
++$profileDir = Join-Path $workspace ('.tmp\w528-overhead-' + [guid]::NewGuid().ToString('N'))
++$resolvedRoot = [IO.Path]::GetFullPath($workspace).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
++$resolvedProfile = [IO.Path]::GetFullPath($profileDir)
++if (-not $resolvedProfile.StartsWith($resolvedRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Profile directory escapes the worktree' }
++New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
++try {
++  $runner = Get-Content -LiteralPath (Join-Path $workspace 'build/tools/stage_runner.mjs') -Raw
++  if (-not $runner.Contains('--cpu-prof-interval=50000')) { throw 'Benchmark interval differs from stage runner' }
++  function Invoke-StageFixture([bool]$profiled, [int]$index) {
++    $args = @()
++    if ($profiled) { $args += @('--cpu-prof', '--cpu-prof-interval=50000', "--cpu-prof-dir=$profileDir", "--cpu-prof-name=pair-$index.cpuprofile") }
++    $args += 'build/tools/test_stage_wallclock_overhead.mjs'
++    $watch = [Diagnostics.Stopwatch]::StartNew()
++    & node @args *> $null
++    $exitCode = $LASTEXITCODE
++    $watch.Stop()
++    if ($exitCode -ne 0) { throw "P04 stage-sized fixture failed with exit $exitCode" }
++    return [double]$watch.ElapsedMilliseconds
++  }
++  [void](Invoke-StageFixture $false -1)
++  $baseline = @(); $sampled = @()
++  for ($i = 0; $i -lt 2; $i++) {
++    $baseline += Invoke-StageFixture $false $i
++    $sampled += Invoke-StageFixture $true $i
++  }
++  $baseMedian = (($baseline | Measure-Object -Average).Average)
++  $sampledMedian = (($sampled | Measure-Object -Average).Average)
++  $overheadPercent = 100 * ($sampledMedian / $baseMedian - 1)
++  $profiles = @(Get-ChildItem -LiteralPath $profileDir -Filter '*.cpuprofile' -File)
++  if ($profiles.Count -ne 2) { throw "Expected two raw profiles, found $($profiles.Count)" }
++  Write-Output ('P04 350-page profile overhead: baseline={0}ms sampled={1}ms median={2:N2}%' -f ($baseline -join ','), ($sampled -join ','), $overheadPercent)
++  if ($overheadPercent -ge 3) { throw 'Sampled CPU profile exceeded the three percent wall-clock bound' }
++} finally {
++  if (Test-Path -LiteralPath $profileDir) { Remove-Item -LiteralPath $profileDir -Recurse -Force }
++}
+diff --git a/build/tools/test_stage_wallclock_review.mjs b/build/tools/test_stage_wallclock_review.mjs
+new file mode 100644
+index 0000000..1de1d61
+--- /dev/null
++++ b/build/tools/test_stage_wallclock_review.mjs
+@@ -0,0 +1,58 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
++import {createStageResourceSampler,readProfileSummary,retainProfiles,reviewVerdict,writeStageWallclockReview} from "./lib/stage_wallclock_review.mjs";
++
++const root=makeTestTempDir("stage-wallclock-");
++const episode=["EP","901"].join(""),stage="P04";
++const put=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));return file;};
++try{
++  fs.copyFileSync(path.join(process.cwd(),"build/config/duration_budgets.json"),put("build/config/duration_budgets.json",""));
++  fs.mkdirSync(path.join(root,"plan/tools"),{recursive:true});
++  const profile={nodes:[{id:1,children:[2],callFrame:{functionName:"(root)",url:"",lineNumber:0}},{id:2,children:[3],callFrame:{functionName:"hot",url:`file://${root.replaceAll("\\","/")}/build/tools/p04_discovery.mjs?api_key=DO_NOT_PERSIST`,lineNumber:27}},{id:3,callFrame:{functionName:"child",url:`file://${root.replaceAll("\\","/")}/build/tools/p04_discovery.mjs`,lineNumber:33}}],samples:[2,2,2,3]};
++  put(`build/runtime/stage_profiles/${episode}/${stage}/success.cpuprofile`,profile);
++  const extracted=readProfileSummary(root,episode,stage,"success");
++  assert(!fs.readFileSync(path.join(root,`build/runtime/stage_profiles/${episode}/${stage}/success.cpuprofile`),"utf8").includes("DO_NOT_PERSIST"),"raw CPU profile is sanitized before retention");
++  assert.equal(extracted.summary.samples,4);
++  assert.equal(extracted.summary.topSelf[0].share,0.75);
++  assert.equal(extracted.summary.topInclusive.find(row=>row.location.endsWith("p04_discovery.mjs:28"))?.share,1);
++  assert(!JSON.stringify(extracted).includes(root),"profile summary contains only relative paths");
++  const startedAt="2026-10-12T10:00:00.000Z";
++  put(`build/runtime/stage_timing/${episode}.jsonl`,`${JSON.stringify({stage,runId:"success",phase:"produce-commit",durationMs:700})}\n${JSON.stringify({stage,runId:"success",phase:"secret=should-not-persist",durationMs:10})}\n`);
++  const base={root,episode,stage,startedAt,processCpuMs:700,peakRssBytes:4096,workUnits:{fresh:8,reused:2,failed:0,total:10},provider:{calls:4,latencyMs:300},modelCalls:1};
++  const first=writeStageWallclockReview({...base,runId:"success",status:"completed",endedAt:"2026-10-12T10:00:01.000Z"});
++  assert.equal(first.verdict,"CPU_BOUND_HOTSPOT");
++  assert.equal(first.waitMs,300);
++  assert.equal(first.workUnits.total,10);
++  assert.deepEqual(first.phases,[{phase:"produce-commit",durationMs:700},{phase:"unknown",durationMs:10}]);
++  assert(fs.existsSync(path.join(root,first.workItemPath)));
++  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,first.reviewPath),"utf8")),first);
++  const second=writeStageWallclockReview({...base,runId:"failure",status:"failed",endedAt:"2026-10-12T12:00:01.000Z",profile:{path:null,status:"missing",summary:{samples:0,topSelf:[],topInclusive:[]}}});
++  assert.equal(second.verdict,"OVER_TARGET");
++  assert.equal(second.history.completedRuns,1);
++  assert.equal(second.history.medianMs,1000);
++  const third=writeStageWallclockReview({...base,runId:"success2",status:"completed",endedAt:"2026-10-12T10:00:02.000Z",profile:extracted});
++  assert.equal(third.workItemPath,first.workItemPath,"same stage and hotspot deduplicate to one order");
++  assert.equal(reviewVerdict({wallMs:1500,budgetMs:10000,medianMs:1000,profile:{topSelf:[]}}),"SLOWER_THAN_HISTORY");
++  assert.equal(reviewVerdict({wallMs:500,budgetMs:10000,medianMs:1000,profile:{topSelf:[]}}),"OK");
++  for(let n=0;n<5;n++)put(`build/runtime/stage_profiles/${episode}/${stage}/extra${n}.cpuprofile`,profile);
++  put(`build/runtime/stage_profiles/${["EP","902"].join("")}/${stage}/cross-episode.cpuprofile`,profile);
++  retainProfiles(root,episode,stage,3);
++  const retained=[episode,["EP","902"].join("")].reduce((total,id)=>total+fs.readdirSync(path.join(root,`build/runtime/stage_profiles/${id}/${stage}`)).filter(name=>name.endsWith(".cpuprofile")).length,0);
++  assert.equal(retained,3,"raw profile cap spans episodes for each stage");
++  assert(!JSON.stringify(first).includes("DO_NOT_PERSIST"),"review records exclude profile URL query content");
++  const sampler=createStageResourceSampler(100,{intervalMs:60000,readRows:async()=>[
++    {pid:100,ppid:1,identity:"a",cpuMs:30,rssBytes:1000},
++    {pid:101,ppid:100,identity:"b",cpuMs:70,rssBytes:2000},
++    {pid:102,ppid:101,identity:"c",cpuMs:40,rssBytes:3000},
++    {pid:200,ppid:1,identity:"x",cpuMs:999,rssBytes:9999},
++  ]});
++  await sampler.sample();
++  assert.deepEqual(sampler.stop(),{rootCpuMs:30,childCpuMs:110,peakRssBytes:6000,cpuTreeObserved:true});
++  const denied=createStageResourceSampler(100,{intervalMs:60000,readRows:async()=>[]});
++  await denied.sample();
++  assert.deepEqual(denied.stop(),{rootCpuMs:null,childCpuMs:null,peakRssBytes:null,cpuTreeObserved:false},"denied process-tree sampling cannot report partial CPU as complete");
++  console.log("test_stage_wallclock_review: PASS (profile summary, success/failure records, verdicts, dedupe, retention, paths only)");
++}finally{removeTempDirSafe(root);}

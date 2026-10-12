@@ -1,0 +1,176 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {execFile} from "node:child_process";
+import {validate} from "./schema_check.mjs";
+import {redactSecretText} from "./secret_redaction.mjs";
+import {renameWithRetry} from "./files.mjs";
+
+const STAGE=/^P(?:0\d|1[0-3])$/;
+const EPISODE=/^EP\d{3}$/;
+const KEEP_PROFILES=3;
+const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/StageWallclockReviewV1.schema.json",import.meta.url),"utf8"));
+const safeId=value=>typeof value==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(value);
+const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
+const relative=(root,file)=>path.relative(root,file).replaceAll("\\","/");
+const inside=(root,file)=>{const base=path.resolve(root),target=path.resolve(base,file);if(!target.startsWith(`${base}${path.sep}`))throw new Error("review path escapes checkout");for(let current=target;current!==base;current=path.dirname(current)){try{if(fs.lstatSync(current).isSymbolicLink())throw new Error("review path crosses a link");}catch(error){if(error.code!=="ENOENT")throw error;}}return target;};
+const finite=value=>Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;
+const median=values=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b);return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;};
+
+function processRows(){
+  return new Promise(resolve=>{
+    const windows=process.platform==="win32";
+    const command=windows?"powershell.exe":"ps";
+    const args=windows?["-NoProfile","-NonInteractive","-Command","Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate,UserModeTime,KernelModeTime,WorkingSetSize | ConvertTo-Json -Compress"]:["-eo","pid=,ppid=,time=,rss="];
+    execFile(command,args,{windowsHide:true,timeout:15000,maxBuffer:8*1024*1024},(error,stdout)=>{
+      if(error)return resolve([]);
+      try{
+        if(windows){const parsed=JSON.parse(stdout);resolve((Array.isArray(parsed)?parsed:[parsed]).map(row=>({pid:Number(row.ProcessId),ppid:Number(row.ParentProcessId),identity:String(row.CreationDate||row.ProcessId),cpuMs:(Number(row.UserModeTime||0)+Number(row.KernelModeTime||0))/10000,rssBytes:Number(row.WorkingSetSize||0)})));}
+        else resolve(stdout.trim().split(/\r?\n/).map(line=>{const match=line.trim().match(/^(\d+)\s+(\d+)\s+([\d:-]+)\s+(\d+)$/);if(!match)return null;const [dayPart,timePart]=match[3].includes("-")?match[3].split("-"):["0",match[3]];const parts=timePart.split(":").map(Number);return {pid:Number(match[1]),ppid:Number(match[2]),identity:match[1],cpuMs:(Number(dayPart)*86400+parts.reduce((n,v)=>n*60+v,0))*1000,rssBytes:Number(match[4])*1024};}).filter(Boolean));
+      }catch{resolve([]);}
+    });
+  });
+}
+export function createStageResourceSampler(rootPid,{intervalMs=10000,readRows=processRows}={}){
+  const known=new Set([rootPid]),cpuByProcess=new Map();let peakRssBytes=0,busy=false,observed=false;
+  async function sample(){
+    if(busy)return;busy=true;
+    try{
+      const rows=await readRows();if(rows.some(row=>row.pid===rootPid))observed=true;let changed=true;
+      while(changed){changed=false;for(const row of rows)if(known.has(row.ppid)&&!known.has(row.pid)){known.add(row.pid);changed=true;}}
+      let currentRss=0;
+      for(const row of rows)if(known.has(row.pid)){
+        currentRss+=finite(row.rssBytes)||0;
+        const key=`${row.pid}:${row.identity}`;
+        cpuByProcess.set(key,Math.max(cpuByProcess.get(key)||0,finite(row.cpuMs)||0));
+      }
+      peakRssBytes=Math.max(peakRssBytes,currentRss);
+    }finally{busy=false;}
+  }
+  const timer=setInterval(()=>{void sample();},intervalMs);
+  const first=setTimeout(()=>{void sample();},0);
+  return {sample,stop(){clearTimeout(first);clearInterval(timer);return {rootCpuMs:observed?[...cpuByProcess].filter(([key])=>key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,childCpuMs:observed?[...cpuByProcess].filter(([key])=>!key.startsWith(`${rootPid}:`)).reduce((n,[,value])=>n+value,0):null,peakRssBytes:peakRssBytes||null,cpuTreeObserved:observed};}};
+}
+
+export function profileDirectory(root,episode,stage){
+  if(!EPISODE.test(episode)||!STAGE.test(stage))throw new Error("invalid profile identity");
+  return inside(root,`build/runtime/stage_profiles/${episode}/${stage}`);
+}
+function frameLocation(root,frame){
+  const raw=String(frame?.url||"").split(/[?#]/,1)[0];
+  let label="unknown";
+  if(raw.startsWith("node:"))label=raw;
+  else if(raw.startsWith("file:")){
+    try{const file=decodeURIComponent(new URL(raw).pathname).replace(/^\/([a-zA-Z]:\/)/,"$1");const full=path.resolve(file);label=full.startsWith(`${path.resolve(root)}${path.sep}`)?relative(root,full):path.basename(full);}catch{label="external";}
+  }else if(raw&&!path.isAbsolute(raw)&&!path.win32.isAbsolute(raw)&&!raw.replaceAll("\\","/").split("/").includes("..")&&!raw.includes("://"))label=raw.replaceAll("\\","/");
+  else if(raw)label=path.basename(raw);
+  return redactSecretText(`${label}:${Math.max(0,Number(frame?.lineNumber??-1)+1)}`,{root});
+}
+export function summarizeCpuProfile(profile,{root=process.cwd(),limit=8}={}){
+  if(!profile||!Array.isArray(profile.nodes)||!Array.isArray(profile.samples))throw new Error("CPU profile is malformed");
+  const nodes=new Map(profile.nodes.map(node=>[node.id,node]));
+  const parents=new Map();for(const node of profile.nodes){if(node.parent!=null)parents.set(node.id,node.parent);for(const child of node.children||[])parents.set(child,node.id);}
+  const counts=new Map();const inclusive=new Map();
+  const usable=profile.samples.filter(id=>!new Set(["(idle)","(program)","(root)"]).has(nodes.get(id)?.callFrame?.functionName));
+  for(const id of usable){
+    const node=nodes.get(id);if(!node)continue;
+    counts.set(id,(counts.get(id)||0)+1);
+    const seen=new Set();let current=node;
+    while(current&&!seen.has(current.id)){seen.add(current.id);inclusive.set(current.id,(inclusive.get(current.id)||0)+1);current=nodes.get(parents.get(current.id));}
+  }
+  const total=usable.length;
+  const top=(map)=>[...map].filter(([id])=>!new Set(["(idle)","(program)","(root)"]).has(nodes.get(id)?.callFrame?.functionName)).map(([id,count])=>({location:frameLocation(root,nodes.get(id)?.callFrame),samples:count,share:total?count/total:0})).sort((a,b)=>b.samples-a.samples||a.location.localeCompare(b.location)).slice(0,limit);
+  return {samples:total,topSelf:top(counts),topInclusive:top(inclusive)};
+}
+export function readProfileSummary(root,episode,stage,runId){
+  profileDirectory(root,episode,stage);
+  if(!safeId(runId))throw new Error("invalid profile run ID");
+  const exact=inside(root,`build/runtime/stage_profiles/${episode}/${stage}/${runId}.cpuprofile`);
+  const file=exact;
+  if(!fs.existsSync(file))return {path:null,summary:{samples:0,topSelf:[],topInclusive:[]},status:"missing"};
+  try{
+    const original=readJson(file);
+    const sanitized={startTime:original.startTime,endTime:original.endTime,nodes:original.nodes?.map(node=>({id:node.id,callFrame:{functionName:redactSecretText(String(node.callFrame?.functionName||""),{root}),scriptId:String(node.callFrame?.scriptId||"0"),url:frameLocation(root,node.callFrame).replace(/:\d+$/,""),lineNumber:node.callFrame?.lineNumber??-1,columnNumber:node.callFrame?.columnNumber??-1},hitCount:node.hitCount??0,...(node.parent!=null?{parent:node.parent}:{}),...(Array.isArray(node.children)?{children:node.children}:{})})),samples:original.samples,timeDeltas:original.timeDeltas};
+    const summary=summarizeCpuProfile(sanitized,{root});
+    const temporary=`${file}.${process.pid}.tmp`;fs.writeFileSync(temporary,JSON.stringify(sanitized));renameWithRetry(temporary,file,{removeSourceOnFailure:true});
+    return {path:relative(root,file),summary,status:"complete"};
+  }
+  catch{try{fs.rmSync(file,{force:true});fs.rmSync(`${file}.${process.pid}.tmp`,{force:true});}catch{}return {path:null,summary:{samples:0,topSelf:[],topInclusive:[]},status:"malformed"};}
+}
+export function retainProfiles(root,episode,stage,keep=KEEP_PROFILES){
+  profileDirectory(root,episode,stage);
+  const base=inside(root,"build/runtime/stage_profiles");if(!fs.existsSync(base))return;
+  const files=[];
+  for(const folder of fs.readdirSync(base,{withFileTypes:true}).filter(row=>row.isDirectory()&&!row.isSymbolicLink()&&EPISODE.test(row.name))){
+    const dir=inside(root,path.join("build/runtime/stage_profiles",folder.name,stage));if(!fs.existsSync(dir)||!fs.lstatSync(dir).isDirectory())continue;
+    for(const row of fs.readdirSync(dir,{withFileTypes:true}).filter(item=>item.isFile()&&!item.isSymbolicLink()&&item.name.endsWith(".cpuprofile"))){const file=path.join(dir,row.name);files.push({file,mtime:fs.statSync(file).mtimeMs});}
+  }
+  files.sort((a,b)=>b.mtime-a.mtime);
+  for(const row of files.slice(keep))fs.rmSync(row.file);
+}
+function historyRoots(root){
+  const roots=new Set([path.resolve(root)]);
+  for(let parent=path.resolve(root),depth=0;depth<4;depth++,parent=path.dirname(parent)){
+    const channels=path.join(parent,"channels");
+    if(!fs.existsSync(channels)||!fs.lstatSync(channels).isDirectory()||fs.lstatSync(channels).isSymbolicLink())continue;
+    for(const row of fs.readdirSync(channels,{withFileTypes:true})){
+      if(!row.isDirectory()||row.isSymbolicLink())continue;
+      const project=path.join(channels,row.name);
+      if(fs.existsSync(path.join(project,"build/channel_project.json")))roots.add(project);
+    }
+  }
+  return [...roots];
+}
+function history(root,stage,currentRunId){
+  const records=[];
+  for(const project of historyRoots(root)){
+    const base=path.join(project,"build/runtime/stage_wallclock_reviews");if(!fs.existsSync(base))continue;
+    for(const episode of fs.readdirSync(base,{withFileTypes:true}).filter(row=>row.isDirectory()&&EPISODE.test(row.name))){
+      const dir=path.join(base,episode.name,stage);if(!fs.existsSync(dir))continue;
+      for(const row of fs.readdirSync(dir,{withFileTypes:true}).filter(x=>x.isFile()&&x.name.endsWith(".json"))){try{const record=readJson(path.join(dir,row.name));if(record.runId!==currentRunId&&record.status==="completed"&&finite(record.wallMs)!==null)records.push(record);}catch{}}
+    }
+  }
+  return records;
+}
+function phaseRows(root,episode,stage,runId){
+  const file=inside(root,`build/runtime/stage_timing/${episode}.jsonl`);if(!fs.existsSync(file))return [];
+  return fs.readFileSync(file,"utf8").split(/\r?\n/).filter(Boolean).flatMap(line=>{try{const row=JSON.parse(line);return row.stage===stage&&row.runId===runId&&row.phase&&finite(row.durationMs)!==null?[{phase:/^[a-zA-Z0-9_.:-]{1,80}$/.test(String(row.phase))?String(row.phase):"unknown",durationMs:row.durationMs}]:[];}catch{return [];}});
+}
+export function reviewVerdict({wallMs,budgetMs,medianMs,profile,workUnits=null,previous=[]}){
+  const top=profile?.topSelf?.[0];
+  const growing=top&&workUnits?.total>0&&previous.some(row=>row.workUnits?.total>0&&row.workUnits.total<workUnits.total&&row.profile?.summary?.topSelf?.some(frame=>frame.location===top.location&&frame.share<top.share));
+  if(top&&(top.share>0.25||growing))return "CPU_BOUND_HOTSPOT";
+  if(wallMs>budgetMs)return "OVER_TARGET";
+  if(medianMs!==null&&wallMs>medianMs*1.2)return "SLOWER_THAN_HISTORY";
+  return "OK";
+}
+function queueWorkItem(root,record){
+  const top=record.profile.summary.topSelf[0]?.location||"stage-total";
+  const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
+  const dir=inside(root,fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock");fs.mkdirSync(dir,{recursive:true});
+  const file=path.join(dir,`stage-wallclock-${record.stage}-${key}.json`);
+  const evidence={schemaVersion:1,kind:"stage-speed-up",stage:record.stage,hotspot:top,latestReview:record.reviewPath,verdict:record.verdict,wallMs:record.wallMs,budgetMs:record.budgetMs,history:record.history,workUnits:record.workUnits,profile:record.profile.summary};
+  fs.writeFileSync(file,`${JSON.stringify(evidence,null,2)}\n`);
+  return relative(root,file);
+}
+export function writeStageWallclockReview({root=process.cwd(),episode,stage,runId,status,startedAt,endedAt,processCpuMs=null,peakRssBytes=null,workUnits=null,provider=null,modelCalls=null,profile=null}={}){
+  if(!EPISODE.test(episode)||!STAGE.test(stage)||!safeId(runId)||!Number.isFinite(Date.parse(startedAt))||!Number.isFinite(Date.parse(endedAt)))throw new Error("invalid wall-clock review identity");
+  const wallMs=Math.max(0,Date.parse(endedAt)-Date.parse(startedAt));
+  const prior=history(root,stage,runId),durations=prior.map(row=>row.wallMs),medianMs=median(durations),bestMs=durations.length?Math.min(...durations):null;
+  const budgetMs=readJson(inside(root,"build/config/duration_budgets.json")).stages?.[stage]?.budgetMs;
+  if(!Number.isSafeInteger(budgetMs)||budgetMs<=0)throw new Error("duration budget missing for stage");
+  const profileData=profile||readProfileSummary(root,episode,stage,runId);
+  const reviewPath=`build/runtime/stage_wallclock_reviews/${episode}/${stage}/${runId}.json`;
+  const record={schemaVersion:"StageWallclockReviewV1",episode,stage,runId,status,startedAt,endedAt,wallMs,processCpuMs:finite(processCpuMs),waitMs:finite(processCpuMs)===null?null:wallMs-processCpuMs,peakRssBytes:finite(peakRssBytes),phases:phaseRows(root,episode,stage,runId),workUnits:workUnits||{fresh:null,reused:null,failed:null,total:null},provider:provider||{calls:null,latencyMs:null},modelCalls:modelCalls??null,profile:profileData,history:{completedRuns:prior.length,medianMs,bestMs},budgetMs,verdict:null,reviewPath,workItemPath:null};
+  record.verdict=reviewVerdict({wallMs,budgetMs,medianMs,profile:profileData.summary,workUnits:record.workUnits,previous:prior});
+  if(record.verdict!=="OK"){
+    const top=record.profile.summary.topSelf[0]?.location||"stage-total";
+    const key=crypto.createHash("sha256").update(`${record.stage}:${top}`).digest("hex").slice(0,16);
+    record.workItemPath=`${fs.existsSync(path.join(root,"plan","tools"))?"plan/orders/auto":"build/runtime/repair_queue/stage_wallclock"}/stage-wallclock-${stage}-${key}.json`;
+  }
+  const errors=validate(record,schema);if(errors.length)throw new Error(`wall-clock review is invalid: ${errors.join("; ")}`);
+  if(record.workItemPath)queueWorkItem(root,record);
+  const file=inside(root,reviewPath);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`${JSON.stringify(record,null,2)}\n`);
+  retainProfiles(root,episode,stage);
+  return record;
+}
