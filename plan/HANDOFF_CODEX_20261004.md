@@ -3173,3 +3173,13 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Running: ship 71 (plan/orders/W449/ship71_runner.out; restarts EP001 watcher). Lanes W523 (Sol, C) and W524 (Sol, A) from 75562dc
   (before af396aa: rebase their diff onto HEAD when integrating; W523 touches engine_release/protected_validation_evidence/affected_tests).
 - Claude 5h at 86% (resets 19:20 SAST). Next: on ship 71 result, check EP001 P01 -> P03 visual plans; integrate W523 -> ship 72; W524 before P12.
+
+## UPDATE 273 (2026-10-12 18:20 SAST, Opus director)
+- W524 integrated 3265b7f (fail-closed P12 watch-through binding + readiness row). Director live probe: Codex Luna sees JPEG (--image,
+  prompt on stdin), answers CANNOT_HEAR for WAV. Decision: P12 watch-through splits modality: Luna frames + qualified Gemini audio.
+  W525 (Sol, account B) dispatched for it (plan/orders/W525/dispatch.out rc= when done).
+- W523 (identity 575 s -> 17 s, persisted identity table, stress reuse, adopt reuse) is APPLIED AND STAGED on main, not committed:
+  director moved its identity table into <git-common-dir>/tqp-cache (repositoryCacheDirectory in lib/verified_release_cache.mjs).
+  Acceptance running (list .tmp/w523_accept.txt, outputs .tmp/w523acc/). If all pass: commit "W523 ..." then ship 72 after ship 71.
+  If interrupted: rerun those tests (`node <file>` each) before committing; patch also saved as plan/orders/W523/W523.final.patch.
+- Ship 71 running (release step since 18:01; plan/orders/W449/ship71_runner.out). Claude 5h 89% (resets 19:20 SAST).
