@@ -7,16 +7,19 @@ import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 
-export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null}) {
+export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[]}) {
   const ids=new Set(opportunities.map(row=>row.opportunityId));
   const wordIds=new Set(opportunities.flatMap(row=>row.sourceSpan?.wordIds||row.wordIds||[]));
   const words=wordAlignment.words.filter(row=>wordIds.has(row.wordId));
   const usable=inventory.usable.filter(row=>ids.has(row.opportunityId));
-  const projectedInventory={episodeId:inventory.episodeId,usable,candidateHash:reuseValueHash(usable),capabilitySnapshot:inventory.capabilitySnapshot,capabilitySnapshotHash:inventory.capabilitySnapshotHash,terminalGap:inventory.terminalGap||[],qualifiedTreatmentCoverage:{opportunities:(inventory.qualifiedTreatmentCoverage?.opportunities||[]).filter(row=>ids.has(row.opportunityId))}};
+  const candidateIds=new Set(usable.map(row=>row.candidateId));
+  const projectedCandidates=candidates.filter(row=>candidateIds.has(row.candidateId));
+  const projectedChecks=checks.filter(row=>ids.has(row.requirementId)&&candidateIds.has(row.candidateId));
+  const projectedInventory={episodeId:inventory.episodeId,usable,candidateHash:reuseValueHash({usable,candidates:projectedCandidates,checks:projectedChecks}),capabilitySnapshot:inventory.capabilitySnapshot,capabilitySnapshotHash:inventory.capabilitySnapshotHash,terminalGap:inventory.terminalGap||[],qualifiedTreatmentCoverage:{opportunities:(inventory.qualifiedTreatmentCoverage?.opportunities||[]).filter(row=>ids.has(row.opportunityId))}};
   const chapters=(wordAlignment.chapters||[]).filter(ch=>words.some(word=>word.startMs<ch.endMs&&word.endMs>ch.startMs));
   const alignment={episodeId:wordAlignment.episodeId,words,chapters};
   const ranking=treatmentRanking?{rows:treatmentRanking.rows.filter(row=>ids.has(row.opportunityId)),shortlistSize:treatmentRanking.shortlistSize,fallbackDepth:treatmentRanking.fallbackDepth,policyHash:treatmentRanking.policyHash,profileHash:treatmentRanking.profileHash,catalogHash:treatmentRanking.catalogHash}:null;
-  return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking};
+  return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks};
 }
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText} from "./lib/storyboard_variety.mjs";
 
@@ -157,11 +160,22 @@ function reservation(budget, estimatedUsd) {
   return {reservationId: text(budget.reservationId) ? budget.reservationId : `opus-budget-${hash(JSON.stringify(budget)).slice(0, 24)}`, amountUsd: estimatedUsd};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const ops = opportunityRows(opportunities);
   if (ops.some(op => !isObject(op) || !text(op.opportunityId) || !text(op.beatId))) throw new TypeError("opportunities contain missing or malformed IDs");
+  const candidatesById = new Map(candidates.map(row => [row.candidateId, row]));
+  const checksByPair = new Map(checks.map(row => [`${row.requirementId}\0${row.candidateId}`, row]));
+  const candidateSummaryFor = (row, op) => {
+    const candidate = candidatesById.get(row.candidateId);
+    const visual = checksByPair.get(`${op.opportunityId}\0${row.candidateId}`)?.visualAssessment;
+    return {caption: visual?.caption ?? null, visualScore: visual?.score ?? null,
+      visualVerdict: visual?.verdict ?? null, shotScale: visual?.shotScale ?? null,
+      mediaType: candidate?.mediaType ?? row.kind ?? null,
+      durationMs: candidate?.technical?.durationMs ?? row.durationMs ?? null,
+      providerId: candidate?.providerId ?? null};
+  };
   const words = alignmentMap(wordAlignment);
   const groups = new Map();
   for (const op of ops) {
@@ -177,7 +191,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
         const qualified = treatment?.status === "qualified" || op.qualifiedTreatmentIds?.includes(treatmentId) || (coverage && op.candidateTreatmentIds?.includes(treatmentId));
         if (qualified) {
           const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...op, ...row }) : null;
-          if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, ...(subjectBbox ? {subjectBbox} : {})});
+          if (treatmentId !== "camera-dolly-zoom" || subjectBbox) existing.options.set(`${row.candidateId}\0${treatmentId}`, {candidateId: row.candidateId, treatmentId, candidateSummary: candidateSummaryFor(row, op), ...(subjectBbox ? {subjectBbox} : {})});
         }
       }
     }
@@ -201,18 +215,20 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
   const managedEditorial=Boolean(opusClient?.managedEditorialBudget);
-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: ops.map(op => op.opportunityId), words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const compactOptions = [...groups.values()].map(group => ({beatId: group.beatId, opportunityIds: group.opportunityIds, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, wordIds: group.wordIds, options: group.options}));
+  const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
+  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs])})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
+    "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; never choose a candidate whose caption contradicts the narration.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
   ].join("\n");
-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:ops,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
+  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{})};
   const decide=async({attempt=0,repair=null}={})=>{
   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);

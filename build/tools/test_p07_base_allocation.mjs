@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {allocateBaseAndSignature, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
+import {allocateBaseAndSignature, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
 import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
@@ -52,6 +52,43 @@ assert.equal(valid.episodeId, episodeId);
 assert.equal(validateStoryboardAllocation(valid, context).ok, true);
 assert.deepEqual(valid.beats.map(row => [row.wordStartMs, row.wordEndMs]), [[0, 500], [500, 1000]], "timing comes from word alignment");
 assert.equal(valid.beats[1].opusDecisionReceipt.model, "claude-opus-5-5");
+const barePayload = JSON.parse(allocationRoute.userText);
+assert.deepEqual(barePayload.options[0].options[0].candidateSummary,
+  {caption:null,visualScore:null,visualVerdict:null,shotScale:null,mediaType:null,durationMs:null,providerId:null});
+assert.equal(barePayload.opportunities[0].visualRole,null);
+assert.equal(barePayload.opportunities[0].idealShot,null);
+
+const visualOpportunities = structuredClone(opportunities);
+visualOpportunities.requirements[0].visualPlan = {visualRole:"process",idealShot:"Workers assembling a dam spillway"};
+const visualCandidates = [
+  {candidateId:"candidate-base",mediaType:"video",technical:{durationMs:4200},providerId:"archive-one"},
+  {candidateId:"candidate-signature",mediaType:"image",technical:{durationMs:null},providerId:"archive-two"},
+];
+const visualChecks = [{candidateId:"candidate-base",requirementId:"op-base",visualAssessment:{caption:"Workers assembling concrete spillway forms",score:91,verdict:"MATCH",shotScale:"wide"}}];
+let visualRequest;
+await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,checks:visualChecks,
+  opusClient:clientFor(decision(choices),request=>{visualRequest=request;}),opusBudget:budget});
+const visualPayload=JSON.parse(visualRequest.userText);
+assert.deepEqual(visualPayload.options[0].options[0].candidateSummary,
+  {caption:"Workers assembling concrete spillway forms",visualScore:91,visualVerdict:"MATCH",shotScale:"wide",mediaType:"video",durationMs:4200,providerId:"archive-one"});
+assert.deepEqual(visualPayload.options[1].options[0].candidateSummary,
+  {caption:null,visualScore:null,visualVerdict:null,shotScale:null,mediaType:"image",durationMs:null,providerId:"archive-two"});
+assert.equal(visualPayload.opportunities[0].visualRole,"process");
+assert.equal(visualPayload.opportunities[0].idealShot,"Workers assembling a dam spillway");
+assert.equal(visualPayload.opportunities[1].visualRole,null);
+assert.equal(visualPayload.opportunities[1].idealShot,null);
+assert.match(visualRequest.systemText,/caption best shows the shot's idealShot/);
+let changedCaptionRequest;
+await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,
+  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}],
+  opusClient:clientFor(decision(choices),request=>{changedCaptionRequest=request;}),opusBudget:budget});
+assert.notEqual(changedCaptionRequest.requestId,visualRequest.requestId,"caption changes must invalidate allocation request identity");
+const projectedVisual=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
+const projectedChanged=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
+  checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}]});
+assert.deepEqual(projectedVisual.candidates.map(row=>row.candidateId),["candidate-base"]);
+assert.deepEqual(projectedVisual.checks.map(row=>row.requirementId),["op-base"]);
+assert.notEqual(projectedVisual.inventory.candidateHash,projectedChanged.inventory.candidateHash,"caption changes must invalidate the chapter checkpoint input");
 
 const editorialText=JSON.stringify(decision(choices)),editorialHash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:canonicalizeForHash(value)).digest("hex")}`,editorialPolicy={policyHash:`sha256:${"b".repeat(64)}`,group:{models:["gpt-6-astra"]}};
 const editorialRouteEvidence={schemaVersion:"PEditorialRouteEvidenceV1",taskName:"p07-base-allocation",stageId:"P07",runId:`run-v1-${"a".repeat(64)}`,policyHash:editorialPolicy.policyHash,logicalUnitId:editorialHash("unit"),executionHash:"",configuredModels:["gpt-6-astra"],selectedModel:"gpt-6-astra",provider:"codex-subscription",transport:"codex-exec",accountId:"codex-a",reasoningEffort:"high",returnedModel:"gpt-6-astra",modelEvidence:"provider-response",identitySource:"provider",sessionId:"codex-session",requestId:"codex-request",responseId:"codex-response",providerRequestId:null,providerResponseId:null,budgetReservationId:"codex-budget",promptHash:editorialHash("prompt"),responseHash:editorialHash(editorialText),usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString(),attempts:[{attemptId:"attempt-codex",provider:"codex-subscription",transport:"codex-exec",model:"gpt-6-astra",accountId:"codex-a",status:"completed",code:null,nextEligibleAt:null,requestId:"codex-request",responseId:"codex-response",usage:{available:false},startedAt:new Date(0).toISOString(),completedAt:new Date(1).toISOString()}]};
