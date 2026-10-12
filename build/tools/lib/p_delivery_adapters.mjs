@@ -32,6 +32,9 @@ import {reuseValueHash} from "./reuse_identity.mjs";
 const hashPattern = /^[a-f0-9]{64}$/i;
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
+export function acceptsP12ConcatCache({cached,concatKey,finalPath,root}){
+  return cached?.schemaVersion===1&&cached.inputHash===concatKey&&cached.finalPath===finalPath&&hashPattern.test(cached.finalHash||"")&&fs.existsSync(safeFile(root,finalPath))&&projectSha(root,finalPath)===cached.finalHash&&cached.oracle?.ok===true&&cached.oracle.subjectSha256===cached.finalHash&&cached.attestation?.outputSha256===cached.finalHash;
+}
 const fileHash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const require = createRequire(import.meta.url);
 const ffmpegBinary = () => { try { const value=require("ffmpeg-static");const file=typeof value==="string"?value:value?.path;return file&&fs.existsSync(file)?file:"ffmpeg";}catch{return "ffmpeg";} };
@@ -540,7 +543,7 @@ function guardedP12Concat({context, args, scope} = {}) {
   const listText = entries.map(row => `file '${safeFile(root, row.file).replaceAll("\\", "/").replaceAll("'", "\\'")}'`).join("\n") + "\n";
   fs.writeFileSync(listFile, listText, {flag: "w"});
   const concatTemp = `videos/${episode}/_tmp_concat.mp4`, finalTemp = `videos/${episode}/_tmp_final.mp4`, finalPath = `videos/${episode}/${episode}_FINAL.mp4`;
-  if(cached?.schemaVersion===1&&cached.inputHash===concatKey&&cached.runId===context.runId&&cached.finalPath===finalPath&&hashPattern.test(cached.finalHash||"")&&fs.existsSync(safeFile(root,finalPath))&&projectSha(root,finalPath)===cached.finalHash&&cached.oracle?.ok===true&&cached.oracle.subjectSha256===cached.finalHash&&cached.attestation?.outputSha256===cached.finalHash){
+  if(acceptsP12ConcatCache({cached,concatKey,finalPath,root})){
     const oracleRelative=`build/runtime/pipeline/${episode}/runs/${context.runId}/delivery/render_oracle.json`,attestationPath=`build/audio_mix_${episode}.json`;
     writeJson(root,oracleRelative,cached.oracle);
     const attestation={...cached.attestation,runId:context.stageRunId,stageRunId:context.stageRunId,pipelineRunId:context.runId};writeJson(root,attestationPath,attestation);

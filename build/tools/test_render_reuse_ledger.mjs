@@ -63,3 +63,22 @@ test("a new run skips GPU rendering only while chapter bytes and config match",a
     await render();assert.equal(renders,3);
   }finally{removeTempDirSafe(root);}
 });
+
+test("chapter probes overlap while GPU renders remain serial",async()=>{
+  const {root,chapterDir}=fixture();
+  try{
+    for(const id of ["two","three"])fs.cpSync(chapterDir,path.join(root,"videos","fixture","chapters",id),{recursive:true});
+    fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
+    fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));
+    const context={root,episode:"fixture",runId:"run-one",stageRunId:"stage-one",deliveryProfile:loadDeliveryProfile(root),renderGraphHash:"e".repeat(64)};
+    const compositions=["one","two","three"].map(chapterId=>({chapterId,durationMs:1000,inputHash:digest}));
+    let activeGpu=0,maxGpu=0,activeProbes=0,maxProbes=0;
+    const render=()=>renderPChapterSet({context,compositions,issueGrant:()=>({stageRunId:context.stageRunId,parentRunId:context.stageRunId,env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture"}}),consumeGrant:()=>true,
+      renderSessionFactory:async()=>({cliSha256:"1".repeat(64),render:async({outputPath,gpu})=>{assert.equal(gpu,true);activeGpu++;maxGpu=Math.max(maxGpu,activeGpu);await new Promise(resolve=>setTimeout(resolve,10));fs.writeFileSync(outputPath,"rendered chapter");activeGpu--;return {};},close:async()=>{}}),
+      probeChild:async()=>{activeProbes++;maxProbes=Math.max(maxProbes,activeProbes);await new Promise(resolve=>setTimeout(resolve,30));activeProbes--;return {status:0,stdout:JSON.stringify({streams:[{codec_type:"video",codec_name:"h264",r_frame_rate:"30/1",width:1920,height:1080}],format:{duration:"1"}})};}});
+    await render();assert.equal(maxGpu,1,"only one GPU render may be active");
+    maxProbes=0;const replay=await render();
+    assert.equal(replay.filter(row=>row.reused).length,3);
+    assert(maxProbes>1,"independent chapter probes use the bounded non-GPU pool");
+  }finally{removeTempDirSafe(root);}
+});

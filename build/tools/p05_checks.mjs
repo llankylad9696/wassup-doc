@@ -15,16 +15,36 @@ const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",
 const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE"]);
 const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
 export async function checkpointPair(context,pair,fairUse){
-  const identity=sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:context.policy?.productionLunaTransport||null,implementationHash,runId:context.runId});
-  const artifact={relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/${identity}.json`,schemaName:"P05PairCheckpointV1"};
+  const identity=sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:context.policy?.productionLunaTransport||null,implementationHash});
+  const artifact={relativePath:`build/runtime/pipeline/${context.episode}/checks_cache/${identity}.json`,schemaName:"P05PairCheckpointV1"};
   const store=context.retryStore||openStageRetryStore({root:context.root});
   let result;
   try{
-    const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement),runId:context.runId},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact,produce:async()=>{
+    const producePair=async()=>{
       const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
       return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
-    }});
+    };
+    const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact,produce:producePair});
     result=JSON.parse(unit.outputBytes.toString("utf8"));
+    if(result.status==="COMPLETE"){
+      const asset=result.reviewed?.materialization?.asset;
+      if(asset){
+        const base=path.resolve(context.root),oldFile=path.resolve(base,asset.path),workspace=path.resolve(base,"videos",context.episode,"_work"),current=path.resolve(workspace,context.runId);
+        if(!oldFile.startsWith(`${workspace}${path.sep}`))throw Object.assign(new Error("P05 cached pair media is outside the episode workspace"),{code:"STALE_CHECKPOINT"});
+        const cachedMediaUsable=fs.existsSync(oldFile)&&fs.lstatSync(oldFile).isFile()&&!fs.lstatSync(oldFile).isSymbolicLink()&&crypto.createHash("sha256").update(fs.readFileSync(oldFile)).digest("hex")===asset.sourceHash;
+        // A prior run's media can be purged (P13) or changed; re-check this pair once for the current run instead of aborting P05.
+        if(!cachedMediaUsable){if(!unit.reused)throw Object.assign(new Error("P05 cached pair media is stale"),{code:"STALE_CHECKPOINT"});
+          const fresh=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}:run:${context.runId}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact:{relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/recheck-${identity}.json`,schemaName:"P05PairCheckpointV1"},produce:producePair});
+          result=JSON.parse(fresh.outputBytes.toString("utf8"));}else{
+        const newFile=path.join(current,path.basename(oldFile));
+        if(oldFile!==newFile){fs.mkdirSync(current,{recursive:true});if(fs.existsSync(newFile)){if(!fs.lstatSync(newFile).isFile()||fs.lstatSync(newFile).isSymbolicLink()||crypto.createHash("sha256").update(fs.readFileSync(newFile)).digest("hex")!==asset.sourceHash)throw Object.assign(new Error("P05 current run media conflicts with cached pair"),{code:"STALE_CHECKPOINT"});}else fs.copyFileSync(oldFile,newFile);}
+        const oldRelative=asset.path,newRelative=path.relative(base,newFile).replaceAll("\\","/");
+        const rebind=value=>typeof value==="string"?(value===oldRelative?newRelative:value===oldFile?newFile:value):Array.isArray(value)?value.map(rebind):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,rebind(item)])):value;
+        result=rebind(result);}
+      }
+    }
+    const runFile=path.resolve(context.root,`build/runtime/pipeline/${context.episode}/runs/${context.runId}/checks/units/${identity}.json`);
+    fs.mkdirSync(path.dirname(runFile),{recursive:true});fs.writeFileSync(runFile,`${JSON.stringify(result)}\n`);
   }catch(error){
     if(!deferredCodes.has(error?.code))throw error;
     const checkContext=buildCandidateCheckContext({requirement:pair.requirement,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,adjudicationReceipt:pair.requirement.adjudicationReceipt||null});

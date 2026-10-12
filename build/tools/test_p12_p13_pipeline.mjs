@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {produceP12, produceP13, adaptS27IndependentQa} from "./lib/p_delivery_adapters.mjs";
+import {produceP12, produceP13, adaptS27IndependentQa, acceptsP12ConcatCache} from "./lib/p_delivery_adapters.mjs";
 import {validateP12, validateP13} from "./lib/p_stage_gates.mjs";
 import {purgeP13RunMedia} from "./lib/episode_media_retention.mjs";
 import {DELIVERY_FILES} from "./lib/delivery_integrity.mjs";
@@ -151,6 +151,12 @@ function p13Services(context, {interruptFirstPurge = false} = {}) {
 
 try {
   const {context: p12Context, services: p12AdapterServices, chapterManifest, chapterBytes, chapterHash, p12Order} = setupP12();
+  const concatCache={schemaVersion:1,inputHash:"semantic-key",runId:"previous-run",finalPath:finalRelative,finalHash:sha("cached final"),oracle:{ok:true,subjectSha256:sha("cached final")},attestation:{outputSha256:sha("cached final")}};
+  write(finalRelative,"cached final");
+  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"semantic-key",finalPath:finalRelative,root}),true,"matching concat bytes and inputs cross a run boundary");
+  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"changed-key",finalPath:finalRelative,root}),false,"changed concat inputs invalidate reuse");
+  write(finalRelative,"tampered final");
+  assert.equal(acceptsP12ConcatCache({cached:concatCache,concatKey:"semantic-key",finalPath:finalRelative,root}),false,"changed final bytes invalidate reuse");
   const p12Result = await produceP12(p12Context, p12AdapterServices);
   assert.deepEqual(p12Order, ["final-watchthrough", "final-media-audit", "package"], "P12 samples the current final before audit and packages only after both checks");
   assert.deepEqual(p12Result.outputs.map(row => row.role), ["chapter-audit", "reviews", "assembly", "verification"]);
