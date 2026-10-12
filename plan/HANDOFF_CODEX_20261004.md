@@ -3314,3 +3314,13 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   apply after ship 78 ends: `git apply --include=plan/tools/ship_release.sh plan/orders/W530A/W530A.final.patch`.
 - W530B test fixture sharing (genesis, qualification_release) applied to working tree; its release_train edits rejected.
   Watch test_engine_release_train: its fixture may now reuse at adopt (assertion "+1 critical run" may need to become "+0").
+
+## UPDATE 291 (2026-10-12 23:55 SAST)
+- Ship 78 OK (46 min), ship 79 OK (28.7 min; SHIP_WALLCLOCK_REVIEW SLOWER_THAN_HISTORY, 228 reruns from harness edit).
+  Ship 79 adopt still 491 s: isolated checkout lacked the release's packaged qualification projection. Fixed e436a47
+  (verified on live evidence: critical reuse 12.6 s, no replay). Same commit: weekly-limit reset parse.
+- Ship 80 running (bg, plan/orders/W449/ship80_runner.out) with e436a47.
+- EP001 BLOCKED at P03 (deferred, 14 beats): production Claude CLI account hit its WEEKLY limit
+  ("resets Oct 14, 8pm (Africa/Harare)", HTTP 429). This session's account differs (80% weekly). Needs user: log the
+  production CLI into an account with weekly quota, or wait until 2026-10-14 18:00Z. P01-P03 stage reviews OK.
+- Later speed item: split harness identity (runner launch contract vs scheduler) so runner-only edits do not rerun all tests.
