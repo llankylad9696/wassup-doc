@@ -9,7 +9,7 @@ import {computeS12ReuseIdentity} from "./s12_reuse_identity.mjs";
 import {providerAdapterFingerprint, providerCorpusFingerprint, providerSearchIsCacheable, searchProviderPage, CORPUS_STATE_UNKNOWN} from "./provider_clients.mjs";
 import {buildQueryVariant, contractHash as providerContractHash, loadProviderContract, sha256, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, validateCandidateV2} from "./candidate_normalizer.mjs";
-import {admitProtectedContext} from "./provider_protected_context.mjs";
+import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
 import {credential, loadEnv} from "./env.mjs";
 import {readSharedProviderPage, writeSharedProviderPage} from "./shared_provider_cache.mjs";
 
@@ -157,6 +157,10 @@ function loadFrontierContract(frontier, providerId) {
 
 // Frontier rows carry resolvedRequest beside the strict QueryVariantV1 keys; admission and adapters get the variant alone.
 function queryVariantOf(query){const {resolvedRequest,...variant}=query;return variant;}
+// Protected (structured) context guards text searches. A requirement's structured context is inherited by all of its
+// variants, including spatial (usgs-3dep) and domain (brandfetch) queries that carry no text to protect; admitting those
+// threw CAPABILITY_UNAVAILABLE and paused the whole of P04 (2026-10-13). They are not protected-context queries.
+export function protectedTextQuery(query){return query.protectedContext?.mode==="structured"&&PROTECTED_TEXT_QUERY_KINDS.has(query.queryKind);}
 
 // A resolved requestKey also binds advisory positive/protected context. Those fields are
 // admitted per requirement but do not alter the provider's search bytes. Keep the exact
@@ -179,7 +183,7 @@ export function wireRequestKey(query) {
 }
 
 function protectedAdmissionIdentity(frontier,query){
-  if(query.protectedContext?.mode!=="structured")return null;
+  if(!protectedTextQuery(query))return null;
   return admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now()});
 }
 
@@ -201,7 +205,7 @@ function pageIdentity(frontier, query, cursor, adapter) {
     providerContract: `sha256:${providerContractHash(contract)}`,
     cursor: hashPrefixed(cursor),
     filters: hashPrefixed(query.filters || {}),
-    ...(query.protectedContext?.mode==="structured"?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
+    ...(protectedTextQuery(query)?{protectedAdmission:`sha256:${sha256(protectedAdmissionIdentity(frontier,query))}`}:{}) ,
   };
   const pageKey = providerPageReuseKey({requirementId:query.requirementId,providerId:query.providerId,query:query.canonicalKey,filters:query.filters||{},cursor,contractHash:providerContractHash(contract),credentialFingerprint,inputHashes});
   const workUnitId = computeWorkUnitKey({
@@ -313,7 +317,7 @@ function readProviderCircuit(frontier, providerId) {
 }
 
 function candidateIdentity(frontier, query, candidateId, adapter) {
-  const protectedAdmission=query.protectedContext?.mode==="structured"?protectedAdmissionIdentity(frontier,query):null;
+  const protectedAdmission=protectedTextQuery(query)?protectedAdmissionIdentity(frontier,query):null;
   const corpusIdentity = adapter.corpusFingerprint === CORPUS_STATE_UNKNOWN
     ? {state: CORPUS_STATE_UNKNOWN, retryIdentity: frontier.unknownCorpusNonce}
     : adapter.corpusFingerprint ?? "remote-corpus-unenumerable";
@@ -324,7 +328,7 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     adapterFingerprint: adapter.adapterFingerprint,
     corpusFingerprint: corpusIdentity,
     s12ReuseIdentity: frontier.reuseIdentity,
-    ...(query.protectedContext?.mode==="structured"?{queryVariant:query.canonicalKey}:{}),
+    ...(protectedTextQuery(query)?{queryVariant:query.canonicalKey}:{}),
     ...(protectedAdmission?{protectedAdmission}:{}),
   })}`;
   const inputHashes = {
@@ -333,7 +337,7 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
     providerCorpus: hashPrefixed(corpusIdentity),
     s12Reuse: `sha256:${frontier.reuseIdentity}`,
     providerContract: `sha256:${providerContractHash(loadFrontierContract(frontier, query.providerId))}`,
-    ...(query.protectedContext?.mode==="structured"?{queryVariant:`sha256:${sha256(query.canonicalKey)}`}:{}) ,
+    ...(protectedTextQuery(query)?{queryVariant:`sha256:${sha256(query.canonicalKey)}`}:{}) ,
     ...(protectedAdmission?{protectedAdmission:`sha256:${sha256(protectedAdmission)}`}:{}) ,
   };
   const workUnitId = computeWorkUnitKey({
