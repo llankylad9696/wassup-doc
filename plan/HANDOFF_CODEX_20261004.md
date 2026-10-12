@@ -3256,3 +3256,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   533 provider pages are cached under channel build/runtime/provider_pages, so the restart reuses them.
 - Ship 75 running (21:03, plan/orders/W449/ship75_runner.out): everything since ship 71 + W527. With P04 stopped the drain should
   complete at once. After adoption: P03 reopens (9 beats re-planned from cache + Opus), P04 resumes from cached pages on fast code.
+
+## UPDATE 283 (2026-10-12 21:40 SAST, Opus director)
+- User HARD RULE (DECISIONS.md W528 row + memory feedback_stage_wallclock_review): after every P stage check wall clock, find and
+  implement speed-ups. W528 (Sol, C) builds the automatic per-stage review (CPU profile, CPU vs wait, history, queued speed-up items).
+- P04 O(n^2) scheduler fixed (nextPageWork skips settled queries; 120 pages 15,238 -> 958 checkpoint reads; scale test).
+  W529 (Sol, A): P04 dedupe, early stop, allowed per-provider concurrency, cross-channel metadata cache.
+- Ship 75 restarted 21:2x with: P03 capacity pause, W523-W527, Gemini fix, requalifications, both P04 CPU fixes.
+  plan/orders/W449/ship75_runner.out. EP001 waits for it (P04 stopped; 533 cached pages reused on restart).
