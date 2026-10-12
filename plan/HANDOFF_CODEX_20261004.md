@@ -3224,3 +3224,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   build/qualification/gemini_p_audio_v1.json when QUALIFIED. W526 (Sol, C) narrows qualification bindings so this stops recurring.
 - Lane-created files carry sandbox-only ACLs (icacls shows only S-1-5-21-... capability SIDs): writes from main fail with
   errno -4094 UNKNOWN. Workaround: rm the file and rewrite. Copy lane outputs with `cat src > dst`, not cp.
+
+## UPDATE 279 (2026-10-12 19:55 SAST, Opus director)
+- P09 audio re-qualified (cb87704); W526 integrated (636fb18): qualifications bind only route-executed code (route_implementation_identity.mjs);
+  P09 audio, P12 Gemini media, Luna image re-QUALIFIED live once for the new format ($0); W525 live probe still COMPLETE.
+- Ship 73 timings so far: preship 19:25-19:47 (22 min, was 36), engine:release 19:47-19:51 (3.5 min, was 20). Adopt in progress.
+- Ship 74 auto-starts after ship 73 succeeds (background chain; plan/orders/W449/ship74_runner.out) and carries HEAD incl. 1058ac3,
+  cb87704, 636fb18. After ship 73 adopts: verify EP001 rebind reopened P03 -> 463/463 visual plans.
