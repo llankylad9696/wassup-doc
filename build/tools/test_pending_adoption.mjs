@@ -5,6 +5,7 @@ import test from "node:test";
 import {applyPendingAdoption, queuePendingAdoption, readPendingAdoption} from "./lib/pending_adoption.mjs";
 import {autopilotDrainRequested, clearShipDrainRequest, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const dirs = [];
 const hash = "a".repeat(64), tag = `engine-release-${hash}-${"b".repeat(64)}`;
@@ -115,13 +116,16 @@ test("timed-out ship removes its drain request and an exited ship is swept", () 
   assert.equal(fs.existsSync(path.join(runtime, "autopilot_drain_request.json")), false);
 });
 
-test("ship uses a short drain wait and queues only on timeout", () => {
+test("ship uses a short drain wait and queues only on timeout", () => runEngineOnly(path.resolve("."), "test_pending_adoption.mjs ship_release.sh queue contract", () => {
   const ship = fs.readFileSync(path.resolve("plan/tools/ship_release.sh"), "utf8");
+  // The drain owner must be the Windows PID the watcher can see; an MSYS $$ looked dead and the watcher deleted the ship's request.
+  assert.match(ship, /ship_winpid="\$\(cat \/proc\/\$\$\/winpid/);
+  assert.match(ship, /--clear-ship-drain[^\n]*--ship-pid "\$ship_winpid"/);
   assert.match(ship, /SHIP_DRAIN_WAIT_MS:-60000/);
   assert.match(ship, /autopilot drain timed out[\s\S]*pending_adoption\.mjs" --queue/);
   assert.match(ship, /if \[ ! -f "\$channel\/build\/tools\/lib\/pending_adoption\.mjs" \]; then[\s\S]*--launch-bridge/);
   assert.match(ship, /adoption queued for next stage boundary/);
   assert.match(ship, /--queue[\s\S]*--clear-ship-drain/);
-});
+}));
 
 test.after(() => { for (const dir of dirs) fs.rmSync(dir, {recursive: true, force: true}); });

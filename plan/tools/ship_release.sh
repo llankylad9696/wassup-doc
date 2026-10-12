@@ -40,7 +40,10 @@ done
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 ship_started_at="$(date +%s%3N)"
 ship_id="${ship_started_at}-$$"
-export TQP_SHIP_PARENT_PID="$$"
+# Windows PID (not the Git Bash PID): the watcher checks ship liveness with the OS process table; an MSYS $ looked dead and the
+# watcher deleted the ship's own drain request (ship 75 preship, 2026-10-12).
+ship_winpid="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
+export TQP_SHIP_PARENT_PID="$ship_winpid"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
 # Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
@@ -246,7 +249,7 @@ elif [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
   if [ ! -f "$channel/build/tools/lib/pending_adoption.mjs" ]; then
     node "$root/build/tools/lib/pending_adoption.mjs" --launch-bridge --channel-root "$channel" --engine-root "$root"
   fi
-  node "$root/build/tools/lib/pending_adoption.mjs" --clear-ship-drain --channel-root "$channel" --ship-pid "$$"
+  node "$root/build/tools/lib/pending_adoption.mjs" --clear-ship-drain --channel-root "$channel" --ship-pid "$ship_winpid"
   say "adoption queued for next stage boundary: $tag (ship $ship_id)"
   exit 0
 else
