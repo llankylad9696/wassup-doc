@@ -191,3 +191,8 @@ test("offset resolver ignores rejected, unindexed, stale-hash and too-late momen
   assert.equal(late.has("n3"),false,"an 8 s node cannot start 5 s before the end");
   assert.equal(late.get("n1").sourceOffsetMs,85000,"a 5 s node still fits in the remaining 5 s of source");
 });
+
+test("P10 feeds moment offsets into chapter excerpt windows (fair-use windows take precedence)",()=>{
+  const p10=fs.readFileSync(new URL("./p10_lock_compile.mjs",import.meta.url),"utf8");
+  assert.match(p10,/excerptWindows=momentOffsetsForGraph\(\{[^;]*excerptWindows:excerptWindowsForGraph\(/,"P10 must wrap the fair-use windows with momentOffsetsForGraph");
+});

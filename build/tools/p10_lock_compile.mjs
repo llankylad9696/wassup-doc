@@ -11,6 +11,7 @@ import {loadFramingPolicy} from "./lib/media_geometry.mjs";
 import {allocationNeedsDataValues,bindAllocationDataValues} from "./lib/p_data_values.mjs";
 import {enforceFairUseCaps,excerptCreditsForGraph,excerptWindowsForGraph} from "./lib/fair_use_fallback.mjs";
 import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
+import {momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -156,7 +157,8 @@ export async function produceP10(context){
   if(!/^[a-z0-9][a-z0-9-]*$/.test(context.profile?.channelId||""))throw Object.assign(new Error("P10 requires the approved profile channelId"),{code:"MISSING_FIELD"});
   enforceFairUseCaps({root:context.root,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,alignment});
   const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
-  const excerptWindows=excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy});
+  // W510: long source videos start at their best-judged moment; fair-use excerpt windows (bound to the original bytes) win.
+  const excerptWindows=momentOffsetsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,checks,allocation:boundAllocation,overlays,excerptWindows:excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy})});
   // W513: derivatives (letterbox crop, overlay treatment, archival restore, still upscale). Fair-use windows above are bound to the
   // ORIGINAL source bytes; everything from here on (usage record, chapter inputs, P11) sees the derivative path + sha.
   const framingPolicy=loadFramingPolicy(context.root);
