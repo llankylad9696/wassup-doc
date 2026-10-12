@@ -2939,3 +2939,18 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   already-dispatched IDs first; check plan/orders/<ID>/dispatch.out for "rc=").
 - Integration recipe per lane: cd .worktrees/<ID>; git add -N <new files>; git diff > ../../.tmp/<id>.patch; on main
   git apply --check/apply; review; run the order's acceptance tests on main; commit with lane + director notes.
+
+## UPDATE 262 (2026-10-12 ~11:35 local, Opus) - account switch; queue STOPPED (user: let running lanes finish, start no new queue)
+- Queue runner .tmp/lane_queue.sh STOPPED (user instruction). It had dispatched W507 2 s before the kill; that W507 run
+  was killed immediately (no worktree, no codex child, dispatch.out removed). NOT dispatched: W507, W509, W510, W511,
+  W512 (orders frozen in plan/orders/<ID>/). Do not start them until the user says so.
+- FINISHED, NOT YET INTEGRATED: W504 P05/P11/P12 cross-run reuse (lane report plan/orders/W504/W504.report.md: all
+  acceptance tests passed in worktree; diff unstaged in .worktrees/W504). Next session: integrate via the recipe below.
+- STILL RUNNING (let finish; background shells of the old session - if that session is gone, the lane.sh processes keep
+  running; check `ps -ef | grep lane\.` and plan/orders/<ID>/dispatch.out for "rc="): W502 fair-use any provider
+  (gpt-6.1-sol; conflicts with W497 in p_media_adapters adaptS13S15CandidateChecks - merge by hand), W503 mojibake,
+  W505 stage short-circuit, W506 S-era premium gates -> P11, W508 S-era classification part 2 (luna, facts; report at
+  .worktrees/W508/plan/orders/W508/REPORT.md -> write further carry-over orders from it).
+- After all integrated: full test pass; plan/tools/p04_smoke.mjs --offline and --live; ship once; EP001 resumes from
+  P03 (visual plans, ~50 Opus calls); visually verify final video.
+- Quota at handoff: 5 h 92% (resets 13:10 local), weekly 58%.
