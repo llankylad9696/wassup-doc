@@ -6,6 +6,7 @@ import {validate as validateSchema} from "./schema_check.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {canonicalJson} from "./provider_contracts.mjs";
 import {sha256File} from "./render_fingerprint.mjs";
+import {auditPPremiumGates} from "./p_premium_gates.mjs";
 
 const checkNames=["structure","sequence","text","layout","content","media"];
 const HASH=/^[a-f0-9]{64}$/i;
@@ -45,6 +46,17 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   checks.media=checks.media&&sourceOffsetsValid&&!new RegExp('<video\\b(?![^>]*\\bmuted\\b)[^>]*>','i').test(html);
   if(hyperframesCheck?.status!=="PASS")findings.push(`pinned HyperFrames check failed: ${hyperframesCheck?.errors?.join("; ")||"status not PASS"}`);
   for(const name of checkNames)if(!checks[name])findings.push(`${name} audit failed`);
+  if(composition?.schemaVersion==="PChapterManifestV1"&&timeline.schemaVersion!=="PChapterTimelineV1")findings.push("premium audit requires current PChapterTimelineV1");
+  if(timeline.schemaVersion==="PChapterTimelineV1"){
+    try{
+      const readConfig=(relative,fallback)=>{const file=path.join(root,relative);return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):fallback;};
+      const auditRules={...readConfig("build/audit_rules.json",{}),...readConfig(`videos/${context.episode}/audit_rules.json`,{})};
+      const productionStrings=renderGraph.nodes.flatMap(row=>[row.rationale,row.spoken_summary,row.reuseRationale,row.thematicReason].filter(value=>typeof value==="string"));
+      const readableIds=renderGraph.nodes.filter(row=>/stat|chart|comparison|list|quote|citation|evidence-card|designed-scene/i.test(row.treatmentId||"")).map(row=>row.nodeId);
+      const premium=auditPPremiumGates({html,timeline,config:{auditRules,productionStrings,readableIds,renderSignature:readConfig("build/config/render_signature_profile.json",{}),spell:readConfig("build/spell_config.json",{langs:["en"],ignore:[]})}});
+      for(const [gate,issues] of Object.entries(premium))for(const issue of issues)findings.push(`premium ${gate}: ${issue}`);
+    }catch(error){findings.push(`premium audit could not evaluate chapter: ${error.message}`);}
+  }
   const rows=checkNames.map(id=>({id,status:checks[id]&&hyperframesCheck?.status==="PASS"?"PASS":"FAIL"}));
   return {schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:renderGraph.graphHash,chapterManifestHash:hash(JSON.stringify(composition)),chapters:[{chapterId:chapterInput.chapterId,inputHash:composition.inputHash,checks:rows,pass:rows.every(row=>row.status==="PASS")&&findings.length===0}],findings};
 }
