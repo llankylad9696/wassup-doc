@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import {performance} from "node:perf_hooks";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {execFileSync} from "node:child_process";
@@ -399,16 +400,27 @@ function preparedSignature(root,target){
   const extra=["build/runtime/engine_release_adoption.json",POLICY_PATH].map(relative=>{try{const stat=fs.statSync(path.join(root,relative));return [relative,stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];}catch{return [relative,null];}});
   return JSON.stringify([lineageStatSignature(root,target),extra]);
 }
+// Every call re-stats the identity files a deletion or swap touches (microseconds); the full signature (recursive ledger listing +
+// every bound file) is re-checked on a monotonic clock that a caller or test cannot freeze.
+const QUICK_BOUND_FILES=[LINEAGE_BASE,PROJECTION_PATH,"build/config/provider_registry.json","build/config/provider_contracts.json","build/config/provider_docs_audit.json",
+  POLICY_PATH,"build/runtime/engine_release_adoption.json","build/channel_project.json","build/production_mode.json",".env"];
+function quickSignature(root,target,releaseFile=null,ledgerFile=null){
+  return JSON.stringify([...QUICK_BOUND_FILES,path.posix.join(LINEAGE_BASE,target.episodeId||""),...(releaseFile?[releaseFile]:[]),...(ledgerFile?[ledgerFile]:[])]
+    .map(relative=>{try{const stat=fs.statSync(path.join(root,relative));return [stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];}catch{return null;}}));
+}
 export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now(), cache="use"}={}) {
   if(cache==="bypass")return readAdoptedProviderQualificationUncached({root,episodeId,now,cache});
-  const key=`${path.resolve(root)}\0${episodeId||""}`,hit=preparedQualificationMemo.get(key),clock=Date.now();
+  const key=`${path.resolve(root)}\0${episodeId||""}`,hit=preparedQualificationMemo.get(key),clock=performance.now();
   let prepared=null;
-  if(hit&&clock-hit.checkedAt<PREPARED_RECHECK_MS)prepared=hit.prepared;
-  else if(hit){try{if(preparedSignature(root,hit.target)===hit.signature){hit.checkedAt=clock;prepared=hit.prepared;}}catch{}}
+  if(hit&&quickSignature(root,hit.target,hit.releaseFile,hit.ledgerFile)===hit.quick){
+    if(clock-hit.checkedAt<PREPARED_RECHECK_MS)prepared=hit.prepared;
+    else{try{if(preparedSignature(root,hit.target)===hit.signature){hit.checkedAt=clock;prepared=hit.prepared;}}catch{}}
+  }
   if(!prepared){
     const result=readAdoptedProviderQualificationUncached({root,episodeId,now,cache,prepareOnly:true});
     if(preparedQualificationMemo.size>=8)preparedQualificationMemo.clear();
-    preparedQualificationMemo.set(key,{prepared:result,target:result.target,signature:preparedSignature(root,result.target),checkedAt:clock});
+    const ledgerFile=(()=>{try{return resolveQualificationLineageLocation({root,target:result.target}).ledgerPath||null;}catch{return null;}})();
+    preparedQualificationMemo.set(key,{prepared:result,target:result.target,releaseFile:result.tail?.releaseEvidence?.evidencePath||null,ledgerFile,quick:quickSignature(root,result.target,result.tail?.releaseEvidence?.evidencePath||null,ledgerFile),signature:preparedSignature(root,result.target),checkedAt:clock});
     prepared=result;
   }
   return finishAdoptedProviderQualification(prepared,now);
