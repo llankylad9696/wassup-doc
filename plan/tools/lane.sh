@@ -38,7 +38,13 @@ if [ ! -d "$wt" ]; then
     sleep 2
   done
   # Keep the repo lean (user 2026-10-10): before adding a worktree, retire every lane whose work is already on HEAD.
-  bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
+  # Wall clock (2026-10-12): a sweep costs ~35 s per kept worktree (git status + a process query each); three parallel dispatches paid
+  # 8 min each, serially, behind this lock. Sweep at most once per 30 min; the stamp is touched only after a sweep ran.
+  stamp="$root/.tmp/lane_close_sweep.stamp"
+  if [ -z "$(find "$stamp" -maxdepth 0 -mmin -30 2>/dev/null)" ]; then
+    bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
+    touch "$stamp"
+  fi
   added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
