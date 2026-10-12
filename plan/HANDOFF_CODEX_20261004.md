@@ -2906,3 +2906,27 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   qualification memo (12-requirement live P04 spent 90 of 291 s re-reading config per admission). ship_and_watch now runs
   plan/tools/p04_smoke.mjs --offline before shipping (exit 8 on failure).
 - RUNNING: ship 67 (plan/orders/W449/ship67_runner.out, ship_run67.out) -> autopilot P00->P13.
+
+## UPDATE 261 (2026-10-12 ~11:30 local, Opus) - EP001 HELD at P03/P04; full engine build-out in parallel
+- USER DECISIONS today (plan/ONE_SHOT_BUILD/DECISIONS.md, verbatim): intelligent media selection before EP001; hold EP001
+  at P03/P04 and land ALL fixes incl. backlog first (S-era carry-over, fair-use approval, reuse everywhere, lowest wall
+  clock, parallel); creative decisions Opus 5.5 only (editorial group models = [claude-opus-5-5]).
+- EP001 state: channel still on ship-65 engine; P00-P03 complete, P04 parked; ships 66/67/68 were stopped before any
+  channel change. Do NOT ship until the build-out below is integrated (then ship once; P03 reruns with visual plans).
+- LANDED on main: 62d0b3c W496 P03 visual plan (Opus editorial, per-beat cached; live trial 24/24 shots, modern shots
+  Present day) + latent P07-P09 editorial-route bugs (Codex target lacked root; codex-b model-unsupported -> now skips;
+  duplicate editorial task list removed); afee2c3 W498 P07 sees candidate captions/scores/roles (lane + p07_allocate
+  wiring); a094bf5 W496 WP2 shot plans drive searches (archival literal/location/era, stock generic/location/action;
+  anchor-less plan phrases as exact-query; verbatim to the wire) + provider-parallel frontier; 41a8f58 streaming JSON
+  reader chunk-boundary bug (strings emptied) + W365 test; e27570c modern-year routing + P08 stock fill.
+- RUNNING LANES (plan/tools/lane.sh, worktrees .worktrees/<ID>; reports plan/orders/<ID>/<ID>.report.md, lane-side
+  REPORT.md for facts lanes): W497 P05 visual judge (gpt-6.1-sol), W499 S-era carry-over audit (luna, facts), W502 fair-use
+  lane for any provider's non-open media under existing caps, W503 mojibake repair at ingestion, W504 P05/P11/P12
+  cross-run reuse, W505 stage producer short-circuit. Lane sandbox cannot git-commit: integrate from worktree diffs
+  (git -C .worktrees/<ID> diff > patch; git apply) then run the acceptance tests on main.
+- DONE audits: W500 fair use (plan/orders/W500/REPORT.md), W501 reuse/wall clock (plan/orders/W501/REPORT.md).
+- NEXT: integrate lanes as they finish; from W499 write carry-over implementation orders (colour match/look_grade,
+  near-duplicate, watermark/burned text, media_enhance, sequence audit, ...); then backlog lanes: critic->targeted repair
+  loop, moment-level indexing of long videos, sequence/continuity scoring, learning memory (cross-episode usage ledger,
+  accepted/rejected media, source trust), footage->script feedback, P08 fallback ladder. Then one ship + EP001 from P03.
+- Quota: 5 h window 82% at 11:15; production Opus calls (visual plan, P07-P09) use the same Claude account.
