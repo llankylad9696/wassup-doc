@@ -3283,3 +3283,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   queued speed-up items) and prints STAGE_WALLCLOCK_REVIEW. Director reverted one unrequested change (non-COMPLETE exit code).
 - Ship 76 (preship since 21:35) then auto ship 77 (W528 + W529). After EP001 resumes: read STAGE_WALLCLOCK_REVIEW lines and the
   queued speed-up items after EVERY stage (user hard rule) and act on them.
+
+## UPDATE 287 (2026-10-12 21:55 SAST)
+- Ship 76 FAILED preship: test_pending_adoption not hermetic to TQP_SHIP_PARENT_PID (fixed). Ship 77 running since 21:50
+  (W527 fixes + W528 + W529 + everything since ship 71). plan/orders/W449/ship77_runner.out.
+- Preship speed-up (189ff60, ships in 78): changed tests run first with EARLY_FAIL lines in .tmp/preship.log; watch for
+  PRESHIP_EARLY_FAILURES during a ship and start fixing immediately.
