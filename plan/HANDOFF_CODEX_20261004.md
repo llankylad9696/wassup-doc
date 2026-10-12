@@ -2964,3 +2964,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   build/tools/lib/text_repair.mjs + test_w503_text_repair.mjs; edits gate_integrity, p_retained_adapters,
   p01_script_evidence). Acceptance passed in worktree except W358 (sandbox EPERM spawning git - run W358 on main).
   Diff unstaged in .worktrees/W503 (report plan/orders/W503/W503.report.md). Integrate per recipe.
+- ~11:50 W505 stage short-circuit FINISHED, NOT YET INTEGRATED: runPStage checks recorded reuse identity + artifact
+  hashes before calling the producer, revalidates via stage gate, records the decision (P04/P13 stay non-reusable).
+  Files: p_stage_runtime.mjs, gate_integrity.mjs (W503 also edits gate_integrity - merge both registrations), new
+  test_w505_stage_short_circuit.mjs. Acceptance passed except W358 (sandbox EPERM - run on main). Diff in .worktrees/W505.
