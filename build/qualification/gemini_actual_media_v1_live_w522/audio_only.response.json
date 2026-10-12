@@ -1,0 +1,44 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w457a-review-audio_only",
+    "itemId": "audio_only",
+    "observations": [
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "2"
+        ],
+        "answer": "three"
+      },
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "1"
+        ],
+        "answer": "THREE TONES"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [
+      {
+        "code": "audio_tones_detected",
+        "severity": "info",
+        "mediaIds": [
+          "2"
+        ],
+        "detail": "Three distinct tone bursts were heard in the audio stream."
+      },
+      {
+        "code": "visible_text_verified",
+        "severity": "info",
+        "mediaIds": [
+          "1"
+        ],
+        "detail": "The text 'THREE TONES' is clearly visible in the provided image."
+      }
+    ],
+    "mayAccept": true
+  },
+  "sha256": "a57677892991b12d1990e4058c22daa94b85e7a84c8d5922fe7f08969d406111"
+}

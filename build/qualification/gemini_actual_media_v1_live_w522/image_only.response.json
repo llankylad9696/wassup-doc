@@ -1,0 +1,37 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w457a-review-image_only",
+    "itemId": "image_only",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "1"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "2"
+        ],
+        "answer": "two"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [
+      {
+        "code": "unimodal-observation-pass",
+        "severity": "info",
+        "mediaIds": [
+          "1",
+          "2"
+        ],
+        "detail": "The text in the image 'TWO TONES' and the number of audio bursts 'two' were both clearly and unambiguously identified."
+      }
+    ],
+    "mayAccept": true
+  },
+  "sha256": "598f62aa534eb806eb9bd8d6dd18ebcbf40e4867bc5e0db12a954e1098922225"
+}

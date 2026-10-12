@@ -1,0 +1,45 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w457a-review-combined_mismatch",
+    "itemId": "combined_mismatch",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "1"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "2"
+        ],
+        "answer": "three"
+      },
+      {
+        "questionId": "correspondence",
+        "mediaIds": [
+          "1",
+          "2"
+        ],
+        "answer": "mismatch"
+      }
+    ],
+    "verdict": "FAIL",
+    "findings": [
+      {
+        "code": "MISMATCHED_PAIR",
+        "severity": "error",
+        "mediaIds": [
+          "1",
+          "2"
+        ],
+        "detail": "The visual text indicates two tones but three distinct tone bursts are heard in the audio."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "d6edda86c1ca968ddd0a8e45c02f2de38252591212ed2c023b6ab1b7d121195a"
+}
