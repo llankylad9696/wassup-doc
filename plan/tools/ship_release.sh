@@ -38,6 +38,9 @@ done
 [ "$replace_rehearsal_scratch" = 0 ] || [ "$rehearse" = 1 ] || { echo "--replace-rehearsal-scratch requires --rehearse" >&2; exit 2; }
 [ "$genesis" = 0 ] || { [ "$only_restart" = 0 ] && [ "$rehearse" = 0 ] && [ -z "$invalidate_s12_reason" ]; } || { echo "--genesis-release cannot be combined with --restart-only, --rehearse or --then-invalidate-s12" >&2; exit 2; }
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+ship_started_at="$(date +%s%3N)"
+ship_id="${ship_started_at}-$$"
+export TQP_SHIP_PARENT_PID="$$"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
 # Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
@@ -91,7 +94,7 @@ record_release_step() {
 }
 stop_autopilot() {
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
-  (cd "$channel" && node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
+  (cd "$channel" && TQP_RETAIN_DRAIN_ON_TIMEOUT="${SHIP_QUEUE_ON_TIMEOUT:-0}" node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
   # channel_sync performs the authoritative deep sweep immediately before its dirty check.
   # Keep this post-stop diagnostic quick to avoid walking the channel twice.
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop --quick
@@ -231,7 +234,25 @@ if [ "$genesis" = 1 ]; then
   exit 0
 fi
 say "stopping autopilot for $slug"
-stop_autopilot
+if stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)"; then
+  printf '%s\n' "$stop_output"
+elif [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
+  printf '%s\n' "$stop_output" | tail -1
+  node "$root/build/tools/lib/pending_adoption.mjs" --queue --channel-root "$channel" --engine-root "$root" \
+    --release "$tag" --hash "$hash" --ship-id "$ship_id" --ship-started-at "$ship_started_at" \
+    --slug "$slug" --episode "$episode" >/dev/null
+  # A watcher started from an older engine cannot load the new boundary hook.
+  # The bridge owns a separate scoped drain, then invokes the same adoption path.
+  if [ ! -f "$channel/build/tools/lib/pending_adoption.mjs" ]; then
+    node "$root/build/tools/lib/pending_adoption.mjs" --launch-bridge --channel-root "$channel" --engine-root "$root"
+  fi
+  node "$root/build/tools/lib/pending_adoption.mjs" --clear-ship-drain --channel-root "$channel" --ship-pid "$$"
+  say "adoption queued for next stage boundary: $tag (ship $ship_id)"
+  exit 0
+else
+  printf '%s\n' "$stop_output" | tail -1
+  exit 1
+fi
 # A safely drained package can still leave a dead-owner lock. The sync sweep clears dead-owner locks only after
 # they are >= 30 s old, so wait that out once when needed and let channel_sync perform its authoritative sweep.
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
@@ -285,6 +306,7 @@ if [ -n "$invalidate_s12_reason" ]; then
   fi
 fi
 refresh_packet_identity "$channel" "channel/$slug" "release" || exit 1
+node "$root/build/tools/lib/pending_adoption.mjs" --clear --channel-root "$channel" --ship-started-at "$ship_started_at"
 say "resume audit (advisory)"
 (cd "$channel" && npm.cmd run resume:audit -- --episode "$episode") || say "resume audit reports upcoming stops; see the stage/gate rows above"
 if [ "$restart" = 1 ]; then start_autopilot; fi

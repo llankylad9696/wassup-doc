@@ -52,8 +52,25 @@ export function removeAutopilotWatcher(root, pid = process.pid) {
 }
 
 export function autopilotDrainRequested(root, pid = process.pid) {
-  const request = readJson(path.join(root, ...REQUEST_FILE.split("/")));
+  const file = path.join(root, ...REQUEST_FILE.split("/"));
+  const request = readJson(file);
+  // A ship owns its request. A ship that has returned (including a timed-out
+  // ship) must never keep the watcher from claiming the next stage.
+  if (request?.shipPid && !isProcessAlive(request.shipPid)) {
+    if (readJson(file)?.requestId === request.requestId) fs.rmSync(file, {force: true});
+    return null;
+  }
   return request?.schemaVersion === 1 && request.supervisorPid === Number(pid) ? request : null;
+}
+
+export function liveStageOwners(root) { return stageOwners(root); }
+
+export function clearShipDrainRequest(root, shipPid) {
+  const file = path.join(root, ...REQUEST_FILE.split("/"));
+  const request = readJson(file);
+  if (request?.shipPid !== Number(shipPid)) return false;
+  if (readJson(file)?.requestId === request.requestId) fs.rmSync(file, {force: true});
+  return true;
 }
 
 export function acknowledgeAutopilotDrain(root, pid = process.pid) {
@@ -104,33 +121,42 @@ function stopDescendants(pid) {
   catch (error) { return error?.code === "ESRCH"; }
 }
 
-export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, pollMs = 250, now = () => Date.now(), stopTree = stopDescendants} = {}) {
+export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, pollMs = 250, now = () => Date.now(), stopTree = stopDescendants,
+  retainOnTimeout = process.env.TQP_RETAIN_DRAIN_ON_TIMEOUT === "1"} = {}) {
   const started = now(), supervisorPids = liveSupervisorPids(root);
   if (supervisorPids.length > 1) throw new Error(`multiple live autopilot supervisors own this channel (${supervisorPids.join(", ")}); refusing to stop ambiguously`);
   const supervisorPid = supervisorPids[0] || null;
   const requestId = crypto.randomUUID();
   if (supervisorPid) {
-    atomicJson(path.join(root, ...REQUEST_FILE.split("/")), {schemaVersion: 1, requestId, supervisorPid, requestedAt: new Date().toISOString(), action: "drain-and-stop"});
+    atomicJson(path.join(root, ...REQUEST_FILE.split("/")), {schemaVersion: 1, requestId, supervisorPid, shipPid: Number(process.env.TQP_SHIP_PARENT_PID) || process.pid, requestedAt: new Date().toISOString(), action: "drain-and-stop"});
   }
-  let treeStopped = false;
-  while (now() - started <= waitMs) {
-    const owners = stageOwners(root);
-    if (supervisorPid) {
-      const status = readJson(path.join(root, ...STATUS_FILE.split("/")));
-      if (status?.requestId === requestId && status.status === "drained" && owners.length === 0) {
-        if (!treeStopped && isProcessAlive(supervisorPid)) treeStopped = stopTree(supervisorPid);
-        if (!isProcessAlive(supervisorPid) && stageOwners(root).length === 0)
-          return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: treeStopped};
-      } else if (!isProcessAlive(supervisorPid) && owners.length === 0) {
-        return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: false, reason: "supervisor-exited-after-package-boundary"};
+  const clearOwnRequest = () => {
+    const file = path.join(root, ...REQUEST_FILE.split("/"));
+    if (readJson(file)?.requestId === requestId) fs.rmSync(file, {force: true});
+  };
+  let treeStopped = false, timedOut = false;
+  try {
+    while (now() - started <= waitMs) {
+      const owners = stageOwners(root);
+      if (supervisorPid) {
+        const status = readJson(path.join(root, ...STATUS_FILE.split("/")));
+        if (status?.requestId === requestId && status.status === "drained" && owners.length === 0) {
+          if (!treeStopped && isProcessAlive(supervisorPid)) treeStopped = stopTree(supervisorPid);
+          if (!isProcessAlive(supervisorPid) && stageOwners(root).length === 0) {
+            return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: treeStopped};
+          }
+        } else if (!isProcessAlive(supervisorPid) && owners.length === 0) {
+          return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: false, reason: "supervisor-exited-after-package-boundary"};
+        }
+      } else if (!owners.length) {
+        return {status: "stopped", supervisorPid: null, requestId, stageOwners: [], descendantsStopped: false, reason: "no-live-supervisor-or-stage-owner"};
       }
-    } else if (!owners.length) {
-      return {status: "stopped", supervisorPid: null, requestId, stageOwners: [], descendantsStopped: false, reason: "no-live-supervisor-or-stage-owner"};
+      sleep(Math.min(pollMs, Math.max(1, waitMs - (now() - started))));
     }
-    sleep(Math.min(pollMs, Math.max(1, waitMs - (now() - started))));
-  }
-  const owners = stageOwners(root);
-  throw new Error(`autopilot drain timed out after ${waitMs}ms; no stage owner was killed; liveStageOwners=${JSON.stringify(owners)}`);
+    const owners = stageOwners(root);
+    timedOut = true;
+    throw new Error(`autopilot drain timed out after ${waitMs}ms; no stage owner was killed; liveStageOwners=${JSON.stringify(owners)}`);
+  } finally { if (!timedOut || !retainOnTimeout) clearOwnRequest(); }
 }
 
 export const AUTOPILOT_DRAIN_FILES = Object.freeze({request: REQUEST_FILE, status: STATUS_FILE, owner: OWNER_FILE});

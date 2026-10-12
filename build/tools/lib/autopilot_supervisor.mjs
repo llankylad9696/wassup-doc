@@ -40,6 +40,7 @@ import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
 import {JOB_STATE_SCHEMA_VERSION, migrateJobStateRecord} from "./job_state.mjs";
 import {autopilotDrainRequested} from "./autopilot_drain.mjs";
+import {applyPendingAdoption} from "./pending_adoption.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -7565,6 +7566,14 @@ export class AutopilotSupervisor {
     const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null,
       sideChildrenStopped: stopSupervisorSideLaneChildren({root: this.root, isProcessAlive: this.isProcessAlive, stopTree: this.stopSideStageTree}).length});
     if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
+    if (!dryRun && fs.existsSync(path.join(this.root, "build/runtime/pending_adoption.json"))) {
+      let engineRoot;
+      try { engineRoot = json(path.join(this.root, "build/channel_project.json")).engineRoot; }
+      catch { return {status: "pending-adoption-failed", reason: "CHANNEL_PROJECT_UNREADABLE"}; }
+      if (typeof engineRoot !== "string" || !engineRoot) return {status: "pending-adoption-failed", reason: "ENGINE_ROOT_MISSING"};
+      const adoption = applyPendingAdoption({root: this.root, engineRoot, processId: this.processId});
+      if (adoption) return adoption;
+    }
     const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json");
     let rawMap;
     try { rawMap = json(mapFile); }

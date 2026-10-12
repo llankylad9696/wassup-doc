@@ -210,6 +210,9 @@ export const GATE_FILES_HARDCODED = [
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
+  "build/tools/lib/autopilot_drain.mjs",
+  "build/tools/lib/pending_adoption.mjs",
+  "build/tools/test_pending_adoption.mjs",
   "build/tools/lib/stage_input_fingerprint.mjs",
   "build/tools/test_production_routing.mjs",
   "build/tools/test_autopilot_workflow_resume_integration.mjs",
