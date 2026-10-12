@@ -3127,3 +3127,16 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (same env as start_autopilot: PRODUCTION_AGENT=agent, CODEX_CLI_PATH). P05 waits for W517 (P05 fingerprint capture) - shipping W517
   after P05 ran would reopen P05. P11 waits for W516; P12 has W519 already. When W517 lands: integrate, ship, canary --stop-before P11
   (or the watcher if W516 is in). W516/W517 dispatch to Sol at 16:05 (session job; plan/orders/<ID>/dispatch.out).
+
+## UPDATE 269 (2026-10-12 16:36 local, Opus) - SHIP 69 ADOPTED; EP001 CANARY RUNNING (stop before P05); W520 on host tests
+- Ship 69 (release 7be1ce1, engine 87f24fd, incl. W515/W518/W519 + P04 cwd fix) adopted in titanic-works 16:31 (16 protected files
+  re-pinned, delegated). Timings: preship 36 min, release 20 min, adopt 21 min (adopt re-runs critical hardening in a replay copy -
+  wall-clock target, not yet ordered).
+- EP001: `npm.cmd run autopilot -- --canary --stop-before P05` in the channel (PRODUCTION_AGENT=agent, CODEX_CLI_PATH as start_autopilot)
+  -> channel build/runtime/autopilot_canary_p05.log (CANARY_EXIT= at end). EXPECT the engine rebind to reopen P03: the 09:19 P03 output has
+  NO visualPlan on any of 279 base shots. If P03 is not reopened, that is a bug to fix before P04 runs (P04 must search from shot plans).
+- Integrated after ship 69 (main, not yet shipped): 7c71dc6 W516 P11 cross-reference (+ordinals), 2459b8f W517 fingerprints, a30a24d
+  lane.sh sweep throttle + 13 stale lane worktrees retired. W520 (qualification verification cache) applied to main INDEX (staged, not
+  committed) - host tests running (.tmp/w520m_*.out); commit only if all pass incl. genesis.
+- NEXT: W520 commit -> ship 70 (W516/W517/W520) -> continue EP001 past P05 (canary --stop-before P11 not needed once W516 ships: run the
+  watcher). User is adding Codex accounts B (replaced) + C (~/.codex-c, registered in .tmp/codex_homes); verify Sol/Luna on both after login.
