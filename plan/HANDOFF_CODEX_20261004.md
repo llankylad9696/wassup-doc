@@ -3183,3 +3183,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Acceptance running (list .tmp/w523_accept.txt, outputs .tmp/w523acc/). If all pass: commit "W523 ..." then ship 72 after ship 71.
   If interrupted: rerun those tests (`node <file>` each) before committing; patch also saved as plan/orders/W523/W523.final.patch.
 - Ship 71 running (release step since 18:01; plan/orders/W449/ship71_runner.out). Claude 5h 89% (resets 19:20 SAST).
+
+## UPDATE 274 (2026-10-12 18:30 SAST, Opus director)
+- W523 committed 3f8453c (acceptance 15/15 on main). Background chain: waits for ship 71 SHIP_EXIT, then (only if 0) runs ship 72
+  (W523+W524) -> plan/orders/W449/ship72_runner.out. Compare ship 72 phase times vs ship 69 (36/20/21 min) in the next UPDATE;
+  ship 73+ should show the warm-cache numbers. W525 (Sol, B) running.
