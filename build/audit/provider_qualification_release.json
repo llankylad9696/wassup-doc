@@ -5,22 +5,22 @@
     "slug": "titanic-works",
     "episodeId": "EP001"
   },
-  "generation": 15,
+  "generation": 16,
   "predecessor": {
-    "generation": 14,
-    "digest": "e00cb34e1c7063270ca36bc45a4e05fd207932894f27e67b93947f0172244178",
-    "adoptionDigest": "195549cf9a9d83ecb96ffe9ce056d7bc59c6789749ca2329e6cbbb7a6503e12d"
+    "generation": 15,
+    "digest": "2263fa9671bd46ae47a5f1f5b71cab9a54920d90c42d9e7c9fe6a2f022ce0410",
+    "adoptionDigest": "61f4a559f89eee742877a9e6f9f2140482cadb66eb7ea8484fdccb6e50e83b87"
   },
-  "inventoryHash": "57332000d36b1f8fa4d896144e6d4b84eb27f4c12accf762f4054738844e5198",
+  "inventoryHash": "42070db78a3a28f588d968453b4d87e3955ecb14715fc9bdbca0eb415893d303",
   "sourceHashes": {
     "registry": "f370ee222d46e769c9f5bee1c833c8c91948a464394599dc4b672a4274a039ad",
-    "contracts": "81ae37c8c9d440c8e1b59ad2af2fe87962de7c5277fc139d3ce34c67a4f65c29",
+    "contracts": "2de5ac7c08a42b887bc37225af71af059c7f8f977b0fe4f918363e52cd437bcc",
     "docs": "2641f449703a929cb10a769b11c94832f5cd66bfda16fd824e4ab73a654df7d3",
-    "receipts": "1583072216ce4f77be5499665efbf079bc71bb5b7bf161bbb65b759e6b425ee4"
+    "receipts": "09273274c56e0dcbd8c5d996a5011d81d8373f58147534eeccbfa634e96b6cbb"
   },
   "policyHash": "1b46aa2d13fc3b2db69de6be55df53fb447e7981e533b40f798042c4b2ada042",
-  "validatorEngineTreeHash": "a8b0df539620b3b5ac84e95ee411fcb73699dab94c9b88cfd2a0cb1dbcb6e247",
-  "issuedAt": "2026-10-12T06:34:40.236Z",
+  "validatorEngineTreeHash": "7be1ce18fd0d21811bbe3d52e2e61cbbc25a5ae88a24e8f67e7def5d8060553b",
+  "issuedAt": "2026-10-12T13:12:14.738Z",
   "rows": [
     {
       "providerId": "agent-space",
@@ -62,13 +62,13 @@
     {
       "providerId": "commons-agency",
       "status": "qualified",
-      "contractHash": "20bd2662a639bc309a7e1d5b1e04fdb086c3bdc48f38e695fca0c1b3b77e3789",
-      "receiptHash": "98f5b0e6ae8ac43ba32d17aa44d7b9bb1ed16bac1d12f2c48e6b90439d103884",
+      "contractHash": "73567e18ac3d8f7734f79a8091db34b6b7461ebd86ffa3323f9deb52b0086fd6",
+      "receiptHash": "886ce6b8709adfebe59cdf641afbe206cbc6ec35fc0fdfcd652d9fe7fcc30aa5",
       "docsHash": "2641f449703a929cb10a769b11c94832f5cd66bfda16fd824e4ab73a654df7d3",
-      "requestHash": "ea257e7526fe348293ff794c64177f4013aa118469b8dd5d45d4b056695efe22",
+      "requestHash": "d41c32ed03add380b539c050aed15e5ffb1e3a4dd22d3817cc2e0e2b1b171fb6",
       "responseHash": "7857f17bff92ff06fe0113d956a31aa245bcb8e52b90a948adbf3c1248942a71",
-      "observedAt": "2026-10-12T06:30:38.261Z",
-      "expiresAt": "2026-10-19T06:30:38.261Z",
+      "observedAt": "2026-10-12T07:57:55.817Z",
+      "expiresAt": "2026-10-19T07:57:55.817Z",
       "protectedContext": null,
       "credentialFingerprint": "da9efdeda941383081732d31a63dd0bf78b0fde2a71aafcc86db435c27fc158d"
     },
@@ -302,13 +302,13 @@
     {
       "providerId": "wikimedia",
       "status": "qualified",
-      "contractHash": "dbf691640c5088988b41a856d861321b9d1c53e03da25fc644af6e28e514a65c",
-      "receiptHash": "141d4251931629c6af28cb7bfa964c8f6619aeeab5d32f98eb9f8fa16eadb781",
+      "contractHash": "0c10c4755c441a94e4869a39dab1fa10fbf118d3de94a55bb67223344351a2a2",
+      "receiptHash": "02e38bb6e4161528274ec2f43cf0cf6326c0f7dfcb9e7f75fd5df5b98a6e3311",
       "docsHash": "2641f449703a929cb10a769b11c94832f5cd66bfda16fd824e4ab73a654df7d3",
-      "requestHash": "c61283d9386b3fdadcae00a397dae510431a12d75a6b60605986bda7c66dc3ad",
+      "requestHash": "19810dd63fb7568c93f19c8557fc6e363b32166bdf93e9112947f266d56c3a34",
       "responseHash": "859de406f5070f89b1d7d6efe80ac98045cf55b709931fe200052e67de5de586",
-      "observedAt": "2026-10-12T06:30:40.620Z",
-      "expiresAt": "2026-10-19T06:30:40.620Z",
+      "observedAt": "2026-10-12T07:57:58.008Z",
+      "expiresAt": "2026-10-19T07:57:58.008Z",
       "protectedContext": null,
       "credentialFingerprint": "72577a0f0723cbf393a5cf90ab1bf23b9522a6feae87cf10281d759a71656709"
     },
