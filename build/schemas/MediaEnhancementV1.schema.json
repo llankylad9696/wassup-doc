@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "MediaEnhancementV1.schema.json",
+  "title": "MediaEnhancementV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "policyHash", "poolLimit", "rows"],
+  "properties": {
+    "schemaVersion": {"const": "MediaEnhancementV1"},
+    "episodeId": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "runId": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "policyHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "poolLimit": {"type": "integer", "minimum": 0},
+    "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}
+  },
+  "$defs": {
+    "dims": {"type": "object", "additionalProperties": false, "required": ["width", "height"], "properties": {"width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}}},
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "candidateId", "kind", "sourcePath", "sourceSha256", "recipe", "recipeHash", "before", "after", "crop", "overlayFindings", "archivalRestoration", "evidentiary", "generated", "upscale", "disclosureFlags", "replacementRequired", "replacementReason", "derivativePath", "derivativeSha256", "reused", "probeCached", "rights"],
+      "properties": {
+        "assetId": {"type": "string", "minLength": 1},
+        "candidateId": {"type": ["string", "null"]},
+        "kind": {"enum": ["video", "image"]},
+        "sourcePath": {"type": "string", "minLength": 1},
+        "sourceSha256": {"$ref": "#/$defs/hash"},
+        "recipe": {"type": "object"},
+        "recipeHash": {"$ref": "#/$defs/hash"},
+        "before": {"$ref": "#/$defs/dims"},
+        "after": {"$ref": "#/$defs/dims"},
+        "crop": {"type": "object", "required": ["detected", "bars", "rect"], "properties": {"detected": {"type": "boolean"}, "bars": {"type": "object"}, "rect": {"type": ["object", "null"]}}},
+        "overlayFindings": {"type": "array", "items": {"type": "object", "required": ["detection", "treatment", "reason"], "properties": {"detection": {"type": "object"}, "treatment": {"enum": ["crop", "crop-edge", "delogo", "replace"]}, "reason": {"type": "string"}}}},
+        "archivalRestoration": {"type": "boolean"},
+        "evidentiary": {"type": "boolean"},
+        "generated": {"type": "boolean"},
+        "upscale": {"type": ["object", "null"]},
+        "disclosureFlags": {"type": "array", "items": {"type": "string"}},
+        "replacementRequired": {"type": "boolean"},
+        "replacementReason": {"type": ["string", "null"]},
+        "derivativePath": {"type": ["string", "null"]},
+        "derivativeSha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+        "reused": {"type": "boolean"},
+        "probeCached": {"type": "boolean"},
+        "rights": {"type": "object", "required": ["receiptHash", "carriedFromOriginal"], "properties": {"receiptHash": {"$ref": "#/$defs/hash"}, "carriedFromOriginal": {"const": true}}}
+      }
+    }
+  }
+}

@@ -138,7 +138,7 @@ export async function applyConfiguredMediaEnhancements({ root = process.cwd(), m
 
 export function registerDerivative({ original, derivative, originalRights = null, reviewIdentity = null } = {}) {
   if (!derivative?.provenance || derivative.provenance.originalSha256 !== derivative.sourceSha256) throw new MediaEnhancementError("DERIVATIVE_PROVENANCE_INVALID", "derivative registration requires a hash-bound original");
-  return { sourceFile: original, file: derivative.derivativeFile, derivativeOf: original, reviewedOriginal: original, reviewIdentity, provenance: { ...derivative.provenance, rights: originalRights ? { ...originalRights, carriedFromOriginal: true } : derivative.provenance.rights }, disclosureFlags: [...new Set([...(derivative.provenance.disclosureFlags || []), "ai-upscaled"])], retention: derivative.provenance.retention };
+  return { sourceFile: original, file: derivative.derivativeFile, derivativeOf: original, reviewedOriginal: original, reviewIdentity, provenance: { ...derivative.provenance, rights: originalRights ? { ...originalRights, carriedFromOriginal: true } : derivative.provenance.rights }, disclosureFlags: [...new Set(Array.isArray(derivative.provenance.disclosureFlags) ? derivative.provenance.disclosureFlags : ["ai-upscaled"])], retention: derivative.provenance.retention };
 }
 
 export async function evictMediaEnhancementDerivatives({ root = process.cwd(), episode = null, dryRun = false, recipeByPath = null } = {}) {

@@ -125,6 +125,7 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/PAudioPolicyV1.schema.json",
   "build/tools/test_p07_p10_contract.mjs",
   "build/tools/test_w507_visual_integrity.mjs",
+  "build/tools/test_w513_media_enhance.mjs",
   "build/tools/lib/provider_qualification_release.mjs",
   "build/tools/lib/validate_once_policy.mjs",
   "build/tools/lib/provider_qualification_migration_root.mjs",
@@ -973,6 +974,9 @@ export const GATE_FILES_AUTO = [
   "build/schemas/RenderGraphV2.schema.json",
   "build/schemas/AssetClosureV1.schema.json",
   "build/tools/p10_lock_compile.mjs",
+  // W513 media enhancement: P10-only content-addressed derivatives (crop, overlay treatment, archival restore, still upscale).
+  "build/tools/lib/p_media_enhance.mjs",
+  "build/schemas/MediaEnhancementV1.schema.json",
   "build/tools/lib/render_graph.mjs",
   "build/tools/test_render_graph_compile.mjs",
   "build/tools/lib/assembly_handoff.mjs",

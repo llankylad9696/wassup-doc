@@ -169,9 +169,10 @@ export async function produceP11(context){
   const graph=readPArtifact({context,stageId:"P10",role:"graph",schema:"RenderGraphV2"});
   const closure=readPArtifact({context,stageId:"P10",role:"closure",schema:"AssetClosureV1"});
   const chapterIndex=readPArtifact({context,stageId:"P10",role:"chapter-input",schema:"PChapterInputIndexV1"});
-  const visual=readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
-  const audio=readPArtifact({context,stageId:"P09",role:"assets",schema:"AssetMaterializationManifestV1"});
-  const manifest={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...visual.assets,...audio.assets]};
+  // W513: P10 publishes the canonical combined manifest after media enhancement (derivative path + sha for enhanced visuals;
+  // audio rows are the P09 rows unchanged). Reading P08 here would disagree with the chapter inputs P10 bound.
+  const manifest=readPArtifact({context,stageId:"P10",role:"enhanced-assets",schema:"AssetMaterializationManifestV1"});
+  if(manifest.episodeId!==context.episode||manifest.runId!==context.runId)throw Object.assign(new Error("P11 enhanced asset manifest identity is stale"),{code:"STALE_CHECKPOINT"});
   const bound=await loadBoundP00Context({root:context.root,episode:context.episode,runId:context.runId});
   if(bound.contextHash!==context.contextHash)throw Object.assign(new Error("P11 loaded a different P00 contextHash"),{code:"STALE_CHECKPOINT"});
   if(chapterIndex.schemaVersion!=="PChapterInputIndexV1"||chapterIndex.contextHash!==bound.contextHash||chapterIndex.episodeId!==context.episode||chapterIndex.runId!==context.runId||chapterIndex.graphHash!==graph.graphHash)throw Object.assign(new Error("P10 PChapterInputIndex binding is stale"),{code:"STALE_CHECKPOINT"});
