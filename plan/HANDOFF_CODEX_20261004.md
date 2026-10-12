@@ -3277,3 +3277,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 76 running; background chain starts ship 77 (W529) only if ship 76 succeeds. W528 lane still running.
 - Next P04 lever (after real timings): documented per-provider concurrency/rate limits (research each provider's docs, $0) and YouTube
   search quota (Data API search = 100 units; 295 searches may exceed a 10k/day key) - verify which YouTube path P04 uses.
+
+## UPDATE 286 (2026-10-12 21:50 SAST)
+- W528 integrated (af2a63b): every P stage now writes a wall-clock review (build/runtime/stage_profiles + review record, verdict,
+  queued speed-up items) and prints STAGE_WALLCLOCK_REVIEW. Director reverted one unrequested change (non-COMPLETE exit code).
+- Ship 76 (preship since 21:35) then auto ship 77 (W528 + W529). After EP001 resumes: read STAGE_WALLCLOCK_REVIEW lines and the
+  queued speed-up items after EVERY stage (user hard rule) and act on them.
