@@ -2900,3 +2900,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Known after-EP001: Wikimedia page-2 "did not advance its cursor" (moot with pagesPerQuery 1); Europeana has no coverage
   for US dam subjects (correct NO_COVERAGE); stock providers routed 0 for EP001 (planner classes all beats historical);
   P06 synonym recovery cannot widen anchors-only archival queries (COVERAGE_BLOCK path) - entity-only variant covers it.
+- 10:35 Ship 66 STOPPED during preship (no channel change) and superseded by ship 67 (e27570c): modern years (2022/2026)
+  were classed historical so stock providers never ran (now 180 beats route to pixabay/unsplash in P04); user 10:30 asked
+  stock always be available for widening -> P08 gap fill routes stock to every requirement (fillProviders); adopted
+  qualification memo (12-requirement live P04 spent 90 of 291 s re-reading config per admission). ship_and_watch now runs
+  plan/tools/p04_smoke.mjs --offline before shipping (exit 8 on failure).
+- RUNNING: ship 67 (plan/orders/W449/ship67_runner.out, ship_run67.out) -> autopilot P00->P13.
