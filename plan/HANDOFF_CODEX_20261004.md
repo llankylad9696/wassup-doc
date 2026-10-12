@@ -3341,3 +3341,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - P04 paused "qualified text structured context is required": non-text variants (map/audio/model3d/data/spatial/domain) inherited
   structured context. Fixed (protectedTextQuery, test_p04_protected_kinds). Ship 83 running (plan/orders/W449/ship83_runner.out).
 - Lane W532 (Sol, bg): isolate per-query admission errors so one bad query never pauses P04. Collect plan/orders/W532/.
+
+## UPDATE 294 (2026-10-13 01:40 SAST)
+- Ship 83 FAILED at sync: stop_autopilot returned the post-stop diagnostic's status, so a timed-out drain looked like success and
+  the ship synced into a live P04 (refused). Fixed f7ff5cf (return the stop's own status; contract test). Its retained drain
+  request is owned by the dead ship pid, so the supervisor sweeps it.
+- W532 integrated 84ab2ba (per-query admission refusal, director limited the lookup to first pages; scale reads unchanged).
+- P04 RUNNING live since 00:50 (provider_pages 533 -> 4490). Ship 84 running: expected path = drain timeout -> adoption queued
+  for the P04 boundary. Bridge watcher running. Quota 5h 23%, weekly 85%.
