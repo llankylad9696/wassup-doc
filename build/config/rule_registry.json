@@ -299,6 +299,18 @@
       "tier": "AUTO"
     },
     {
+      "file": "build/config/coverage_feedback.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/p05_moment_index.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/fallback_ladder.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/vo_master_policy.json",
       "tier": "HARDCODED"
     },
@@ -1081,6 +1093,25 @@
       "id": "config-governance-affected-tests",
       "statement": "build/config/affected_tests.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/affected_tests.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-p05-moment-index",
+      "statement": "build/config/p05_moment_index.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/p05_moment_index.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
           "kind": "gate",
@@ -2501,6 +2532,44 @@
       "id": "config-governance-treatment-registry",
       "statement": "build/config/treatment_registry.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_registry.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-coverage-feedback",
+      "statement": "build/config/coverage_feedback.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/coverage_feedback.json: \"schemaVersion\": \"CoverageFeedbackPolicyV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-fallback-ladder",
+      "statement": "build/config/fallback_ladder.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/fallback_ladder.json: \"schemaVersion\": \"FallbackLadderPolicyV1\",",
       "enforcement": [
         {
           "kind": "gate",

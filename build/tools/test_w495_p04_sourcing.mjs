@@ -147,7 +147,9 @@ test("modern years are not historical, and P08 gap fill always offers the stock 
   assert.ok(!primary.includes("pixabay"), "a 1932 beat sources from archives first");
   assert.ok(fill.includes("pixabay") && fill.includes("unsplash"), "gap fill can use generic stock footage");
   const p08 = fs.readFileSync(new URL("./p08_gap_resolution.mjs", import.meta.url), "latin1");
-  assert.match(p08, /adaptS12ProviderFrontier\(\{context,requirements:opportunitySet\.items,fillProviders:true\}\)/);
+  // W515 moved the P08 frontier into buildP08FrontierKit (shared with the P12 repair); the stock fill is unchanged.
+  assert.match(p08, /adaptS12ProviderFrontier\(\{context,requirements,fillProviders:true\}\)/);
+  assert.match(p08, /buildP08FrontierKit\(\{context,requirements:opportunitySet\.items\}\)/);
 });
 
 test("W496 shot plans drive the search set: archives get subject/location (+era pre-2000), stock gets generic/location", async () => {
