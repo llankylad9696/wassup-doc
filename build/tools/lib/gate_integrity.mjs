@@ -688,7 +688,9 @@ export const GATE_FILES_HARDCODED = [
 export const GATE_FILES_AUTO = [
   // W506 remains AUTO until the protected baseline can be reapproved at release.
   "build/tools/lib/p_premium_gates.mjs",
+  "build/tools/lib/p_crossref_gate.mjs",
   "build/tools/lib/p_chapter_audit.mjs",
+  "build/tools/test_w516_crossref_gate.mjs",
   "build/tools/test_w506_premium_gates.mjs",
   // W511 channel media memory (usage, accepted/rejected, source trust) stays AUTO until the next protected-baseline reapproval.
   "build/tools/lib/channel_media_memory.mjs",

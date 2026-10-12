@@ -2,6 +2,7 @@
 // supplies emitted HTML, the locked timeline, and frozen channel configuration.
 import nspell from "nspell";
 import dictionaryEn from "dictionary-en";
+import {checkPCrossref} from "./p_crossref_gate.mjs";
 
 const en = nspell(typeof dictionaryEn === "function" ? await new Promise((resolve, reject) => dictionaryEn((error, dictionary) => error ? reject(error) : resolve(dictionary))) : dictionaryEn);
 const textOnly = html => String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, " ")
@@ -131,5 +132,6 @@ export function auditPPremiumGates({html,timeline,config={}}) {
     readability:checkPReadability(clips,{readableIds:config.readableIds}),
     renderSignature:checkPRenderSignature({html,timeline,profile:config.renderSignature}),
     text:checkPText(html,config.spell),
+    crossref:checkPCrossref({html,chapterId:config.chapterId,narrationWords:config.narrationWords,boundDataValues:config.boundDataValues}),
   };
 }

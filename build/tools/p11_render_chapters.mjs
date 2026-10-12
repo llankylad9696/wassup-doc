@@ -185,7 +185,20 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
   const ready=validateGraphChapterInput({renderGraph:graph,chapterInput:chapterIndex,children,assetClosure:closure,narrationHash:chapterIndex.alignmentHash,deliveryProfileHash:context.deliveryProfile?.sha256,context});
   if(!ready.ok)throw Object.assign(new Error(`P11 chapter input is stale: ${ready.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
   if(chapterIndex.closureHash!==closure.closureHash||chapterIndex.profileHash!==context.deliveryProfile?.sha256||chapterIndex.retainedAudio.sha256!==sha256File(projectFile(context.root,chapterIndex.retainedAudio.path)))throw Object.assign(new Error("P11 chapter index closure/profile/audio bindings are stale"),{code:"STALE_CHECKPOINT"});
-  if(renderGraphNeedsDataValues({renderGraph:graph,capabilitySnapshot:context.capabilitySnapshot})){const dataValues=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});const bound=verifyDataValueBindings({renderGraph:graph,dataValues,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId});if(!bound.ok)throw Object.assign(new Error(`P11 data-value bindings are stale: ${bound.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});}
+  const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
+  const alignmentBinding=readPArtifact({context,stageId:"P02",role:"alignment-binding",schema:"P02NarrationAlignmentV1"});
+  if(String(alignment.provenance?.inputFingerprint||"").replace(/^sha256:/,"")!==chapterIndex.alignmentHash)throw Object.assign(new Error("P11 narration alignment differs from the P10 chapter input"),{code:"STALE_CHECKPOINT"});
+  let dataValues=null;
+  if(renderGraphNeedsDataValues({renderGraph:graph,capabilitySnapshot:context.capabilitySnapshot})){dataValues=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});const bound=verifyDataValueBindings({renderGraph:graph,dataValues,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId});if(!bound.ok)throw Object.assign(new Error(`P11 data-value bindings are stale: ${bound.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});}
+  const chapterCrossref=chapterInput=>{
+    const span=alignmentBinding.chapterWordSpans?.find(row=>row.chapterId===chapterInput.chapterId);
+    if(span&&(span.startMs!==chapterInput.spokenStartMs||span.endMs!==chapterInput.spokenEndMs))throw Object.assign(new Error(`P11 chapter ${chapterInput.chapterId} narration span differs from P10`),{code:"STALE_CHECKPOINT"});
+    const words=alignment.words||[],start=words.findIndex(row=>row.wordId===span?.startWordId),end=words.findIndex(row=>row.wordId===span?.endWordId);
+    const narrationWords=start>=0&&end>=start?words.slice(start,end+1):null;
+    const ids=new Set(graph.nodes.filter(row=>row.kind==="visual"&&row.wordStartMs<chapterInput.presentationEndMs&&row.wordEndMs>chapterInput.presentationStartMs).flatMap(row=>row.treatmentParameters?.dataValueBinding?.valueIds||[]));
+    const boundDataValues=(dataValues?.values||[]).filter(row=>ids.has(row.valueId));
+    return {narrationWords,boundDataValues};
+  };
   const only=onlyChapterIds===null?null:new Set(onlyChapterIds);
   if(only){const known=new Set(children.map(row=>row.chapterId));if(!only.size||[...only].some(id=>!known.has(id)))throw Object.assign(new Error("P11 subset render names an unknown or empty chapter set"),{code:"STALE_CHECKPOINT"});}
   const targets=only?children.filter(row=>only.has(row.chapterId)):children;
@@ -193,7 +206,7 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
     const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});
     const composition=await (context.services?.emitPChapter||emitPChapter)({context,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
     const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
-    const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check});
+    const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check,...chapterCrossref(chapterInput)});
     if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
     return {composition,mix,audit};
   });
