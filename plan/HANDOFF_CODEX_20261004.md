@@ -3211,3 +3211,16 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 
 ## UPDATE 277 (2026-10-12 18:45 SAST) - ship 72 FAILED preship (SHIP_EXIT=7, 16 min); log saved plan/orders/W449/ship72_preship.log
 - Next: read its FAIL lines, fix, then ship 73 = W523+W524+W525+marker fix. EP001 watcher keeps running on ship 71's engine meanwhile.
+
+## UPDATE 278 (2026-10-12 19:50 SAST, Opus director)
+- Ship 72 failure fixed (harness guard follows W523 stress contract, 62e31b4).
+- EP001 reached P04 (P00-P03 18:29-18:40). P03 planned 388/463 shots: 9 beats lost plans because the shared Opus quota (my 5h
+  window) ran out mid-P03. Fix 5d…(P03 commit): capacity loss now PAUSES P03 (QUOTA_EXHAUSTED -> DEFER until reset) instead of
+  completing without plans; cached beats are reused so a resume only calls the missing beats. Shipping in ship 73
+  (started 19:25, plan/orders/W449/ship73_runner.out). After adoption the rebind should reopen P03 (its traced code changed) ->
+  verify 463/463 planned.
+- Gemini P12 observer fixed + re-qualified live (1058ac3); W525 live end-to-end probe COMPLETE. NOT in ship 73 -> ship 74.
+- P09 audio qualification went stale (binds whole llm_client.mjs): live re-qualification running (.tmp/p09q.out); commit
+  build/qualification/gemini_p_audio_v1.json when QUALIFIED. W526 (Sol, C) narrows qualification bindings so this stops recurring.
+- Lane-created files carry sandbox-only ACLs (icacls shows only S-1-5-21-... capability SIDs): writes from main fail with
+  errno -4094 UNKNOWN. Workaround: rm the file and rewrite. Copy lane outputs with `cat src > dst`, not cp.
