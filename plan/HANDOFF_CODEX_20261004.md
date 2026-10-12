@@ -2954,3 +2954,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - After all integrated: full test pass; plan/tools/p04_smoke.mjs --offline and --live; ship once; EP001 resumes from
   P03 (visual plans, ~50 Opus calls); visually verify final video.
 - Quota at handoff: 5 h 92% (resets 13:10 local), weekly 58%.
+- ~11:40 W502 lane ENDED UNFINISHED (blocked by order allowlist, not by a bug). Partial diff in .worktrees/W502
+  (candidate_normalizer.mjs, fair_use_fallback.mjs, test_fair_use_fallback.mjs: 17 pass / 3 fail). Needs two more files:
+  build/schemas/CandidateV2.schema.json must allow rights.originalRights; build/tools/lib/p_render_adapters.mjs must draw
+  the lower-left CREDIT label on still images. Next: amend W502 order Files: with those two (director decision, in scope
+  of user's fair-use directive) and either finish on main directly or re-dispatch on the same worktree; then merge with
+  W497's adaptS13S15CandidateChecks changes. W358 test hit EPERM spawning git in the sandbox (env, not code).
