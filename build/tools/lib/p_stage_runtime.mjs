@@ -173,10 +173,13 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     context=await resolvePStageContext({root,stageId,argv,env,services});
     const pre=await validatePxx[stageId]?.({context,outputs:[],phase:"pre"});if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
     if(typeof produce!=="function") throw new Error("stage producer is required");
-    const result=await produce(context); const receipt=await commitPStage({context,...result});
+    const {receipt}=await completePStage({context,produce});
     const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
     const receiptHash=hashFile(contained(root,receiptPath));
-    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:context.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
+    // Supervisor completion binds the result to the receipt's producer attempt.
+    // A reused receipt therefore retains its original stageRunId even though this
+    // invocation writes a fresh result under the current attempt directory.
+    const payload={schemaVersion:"PipelineStageResultV1",episodeId:context.episode,jobId:context.jobId,runId:context.runId,stageId,stageRunId:receipt.stageRunId,status:"COMPLETE",receiptPath,receiptHash,error:null,nextEligibleAt:null};
     const resultCheck=validatePStageResult(payload);if(!resultCheck.ok)throw new Error(`stage result invalid: ${resultCheck.errors.join("; ")}`);
     atomic(path.join(context.paths.attempt,"result.json"),`${JSON.stringify(payload,null,2)}\n`); return payload;
   } catch(error) {
@@ -214,6 +217,9 @@ export {pStageReceiptContentIdentity};
 
 const P_REUSE_STAGE_FILES={P00:["build/tools/p00_bind_qualify.mjs"],P01:["build/tools/p01_script_evidence.mjs"],P02:["build/tools/p02_narration_alignment.mjs"],P03:["build/tools/p03_requirements.mjs"],P04:["build/tools/p04_discovery.mjs"],P05:["build/tools/p05_checks.mjs"],P06:["build/tools/p06_inventory_gate.mjs"],P07:["build/tools/p07_allocate.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_overlay_resolution.mjs"],P08:["build/tools/p08_gap_resolution.mjs"],P09:["build/tools/p09_audio_plan.mjs"],P10:["build/tools/p10_lock_compile.mjs"],P11:["build/tools/p11_render_chapters.mjs"],P12:["build/tools/p12_delivery.mjs"],P13:["build/tools/p13_finalize.mjs"]};
 const pReuseLedgerPath=(root,episode)=>path.join(root,"build","runtime","pipeline",episode,"reuse_ledger.jsonl");
+// P04's provider preflight and frontier eligibility are live checks. P13 owns the
+// purge/close side effect and must inspect the current transient-media census.
+const P_NON_REUSABLE_STAGES=new Set(["P04","P13"]);
 function pReuseCodeDigests(root,stageId) {
   const entries={};
   for(const relative of [...P_REUSE_STAGE_FILES[stageId],"build/tools/lib/p_stage_runtime.mjs","build/tools/lib/p_stage_gates.mjs",`build/tools/lib/p_stage_gates/${stageId}.mjs`,"build/tools/lib/p00_context.mjs"]){let file=path.resolve(root,relative);if(!file.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error(`stage code read set is unsafe: ${relative}`);if(!fs.existsSync(file))file=path.resolve(P_RUNTIME_MODULE_ROOT,relative);if(!fs.existsSync(file))throw new Error(`stage code read set is incomplete: ${relative}`);entries[relative]=hashFile(file);}
@@ -266,6 +272,61 @@ export function recordPStageReuseBoundary({root=process.cwd(),receipt,previousRe
 export function readPStageReuseBoundary({root=process.cwd(),episode,stageId}={}) {
   const rows=readReuseLedger({ledgerPath:pReuseLedgerPath(root,episode)});
   return [...rows].reverse().find(row=>row.step==="p-stage-receipt"&&row.unitId===stageId)||null;
+}
+
+function recordPStageShortCircuit(context,identity,outcome,reason=null) {
+  const ledgerPath=pReuseLedgerPath(context.root,context.episode);
+  appendReuseLedgerRow({ledgerPath,row:{step:"p-stage-short-circuit",unitId:context.stageId,identitySha256:identity?.identitySha256||reuseIdentitySha256({stageId:context.stageId,incomplete:true}),outcome,missReason:outcome==="miss"?reason:null,componentDigests:identity?.componentDigests||{}}});
+}
+
+export async function tryReusePStageReceipt({context,validateReceipt=validatePStageReceipt}={}) {
+  const stageId=context.stageId,receiptFile=path.join(context.paths.receipts,`${stageId}.json`);
+  const reject=(reason,identity=null)=>{recordPStageShortCircuit(context,identity,"miss",reason);return {receipt:null,reason};};
+  if(P_NON_REUSABLE_STAGES.has(stageId))return reject("non-reusable-stage");
+  if(!fs.existsSync(receiptFile))return reject("receipt-missing");
+  let receipt;
+  try{receipt=json(receiptFile);}catch{return reject("receipt-malformed");}
+  if(receipt?.episodeId!==context.episode||receipt?.jobId!==context.jobId||receipt?.runId!==context.runId||receipt?.stageId!==stageId)return reject("receipt-owner-changed");
+  const lastFailure=context.retryStore?.readStageAttempt?.({episodeId:context.episode,stageId,inputIdentityHash:context.inputIdentityHash});
+  if(lastFailure&&!(Date.parse(receipt.completedAt||"")>Date.parse(lastFailure.lastAttemptAt||"")))return reject("retry-after-failure");
+  for(const row of receipt.outputs||[]){
+    try{if(hashFile(contained(context.root,row.path))!==row.sha256||hashFile(contained(context.root,row.manifestPath))!==row.manifestHash)return reject("artifact-hash-changed");}
+    catch{return reject("artifact-missing");}
+  }
+  const prior=readPStageReuseBoundary({root:context.root,episode:context.episode,stageId});
+  if(!prior||!(["ran","hit","miss"].includes(prior.outcome)))return reject("reuse-identity-missing");
+  let previousReceipt=null;
+  if(stageId!=="P00"){
+    const previousId=`P${String(Number(stageId.slice(1))-1).padStart(2,"0")}`;
+    try{previousReceipt=json(path.join(context.paths.receipts,`${previousId}.json`));}
+    catch{return reject("predecessor-missing");}
+    try{const previousCheck=await validateReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId:previousId,receipt:previousReceipt,phase:"resume"});if(!previousCheck?.ok)return reject("predecessor-gate-failed");}
+    catch{return reject("predecessor-gate-error");}
+  }
+  // The existing ledger identity binds the output content, upstream content,
+  // implementation/read-set code, frozen inputs, config, and policy. Substitute
+  // the current frozen input set so a stale receipt cannot supply its own truth.
+  const currentReceipt={...receipt,inputHashes:context.runConfig.inputHashes};
+  const identity=pStageReuseIdentity({root:context.root,receipt:currentReceipt,previousReceipt});
+  if(!identity.complete)return reject("identity-incomplete",identity);
+  if(identity.identitySha256!==prior.identitySha256){
+    const changed=compareReuseComponents(prior.componentDigests,identity.componentDigests);
+    return reject(changed[0]||"identity-changed",identity);
+  }
+  let check;
+  try{check=await validateReceipt({root:context.root,episode:context.episode,jobId:context.jobId,runId:context.runId,stageId,receipt,phase:"resume"});}
+  catch{return reject("receipt-gate-error",identity);}
+  if(!check?.ok)return reject("receipt-gate-failed",identity);
+  recordPStageShortCircuit(context,identity,"hit");
+  return {receipt,reason:"hit"};
+}
+
+export async function completePStage({context,produce,commit=commitPStage,validateReceipt=validatePStageReceipt}={}) {
+  const reused=await tryReusePStageReceipt({context,validateReceipt});
+  if(reused.receipt)return {...reused,reused:true};
+  const produced=await produce(context);
+  const receipt=await commit({context,...produced});
+  return {receipt,reason:reused.reason,reused:false};
 }
 
 // Caller independently validates receipt bytes, outputs, owner and gates.
