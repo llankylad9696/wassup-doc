@@ -47,13 +47,24 @@ function configPath(root) {
   return path.resolve(root || DEFAULT_ROOT, CONTRACT_FILE);
 }
 
+// Parsed once per file version (size/mtime/ctime/ino): the provider frontier loads a contract for every page (EP001 P04 2026-10-12).
+// Callers still receive a structuredClone of the entry, so the memo is never mutated.
+const contractsDocumentMemo = new Map();
+function readContractsDocument(file) {
+  const stat = fs.statSync(file), key = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`, hit = contractsDocumentMemo.get(file);
+  if (hit?.key === key) return hit.document;
+  const document = JSON.parse(fs.readFileSync(file, "utf8"));
+  contractsDocumentMemo.set(file, {key, document});
+  return document;
+}
+
 export function loadProviderContract(root = DEFAULT_ROOT, providerId) {
   if (typeof providerId !== "string" || !providerId.trim()) {
     throw new ContractError("MISSING_FIELD", "providerId is required to load a provider contract");
   }
   const file = configPath(root);
   let document;
-  try { document = JSON.parse(fs.readFileSync(file, "utf8")); }
+  try { document = readContractsDocument(file); }
   catch (error) {
     throw new ContractError("SCHEMA_MISMATCH", `provider contract config could not be read: ${error.message}`, {path: file});
   }

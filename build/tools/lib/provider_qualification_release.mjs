@@ -389,10 +389,31 @@ function readVerifiedLineage(root,target,{cache="use"}={}){
 }
 // The verified lineage and release are time-independent. Usability depends on exact caller time and current credentials,
 // so derive it on every read rather than reusing a per-minute result (which could admit an expired row).
-export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now(), cache="use"}={}) {
-  return readAdoptedProviderQualificationUncached({root,episodeId,now,cache});
+// EP001 P04 2026-10-12: the provider frontier admits every page through this reader; re-reading and re-verifying the lineage,
+// projection, release evidence and credentials per page used ~73% of a core for 85+ minutes. The time-independent preparation
+// (file bytes, lineage, release evidence, credential fingerprints) is reused while every bound input's stat signature is unchanged,
+// re-checked at most every PREPARED_RECHECK_MS; usability at the exact caller time is still derived on every call.
+const PREPARED_RECHECK_MS=5000;
+const preparedQualificationMemo=new Map();
+function preparedSignature(root,target){
+  const extra=["build/runtime/engine_release_adoption.json",POLICY_PATH].map(relative=>{try{const stat=fs.statSync(path.join(root,relative));return [relative,stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];}catch{return [relative,null];}});
+  return JSON.stringify([lineageStatSignature(root,target),extra]);
 }
-function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Date.now(), cache="use"}={}) {
+export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now(), cache="use"}={}) {
+  if(cache==="bypass")return readAdoptedProviderQualificationUncached({root,episodeId,now,cache});
+  const key=`${path.resolve(root)}\0${episodeId||""}`,hit=preparedQualificationMemo.get(key),clock=Date.now();
+  let prepared=null;
+  if(hit&&clock-hit.checkedAt<PREPARED_RECHECK_MS)prepared=hit.prepared;
+  else if(hit){try{if(preparedSignature(root,hit.target)===hit.signature){hit.checkedAt=clock;prepared=hit.prepared;}}catch{}}
+  if(!prepared){
+    const result=readAdoptedProviderQualificationUncached({root,episodeId,now,cache,prepareOnly:true});
+    if(preparedQualificationMemo.size>=8)preparedQualificationMemo.clear();
+    preparedQualificationMemo.set(key,{prepared:result,target:result.target,signature:preparedSignature(root,result.target),checkedAt:clock});
+    prepared=result;
+  }
+  return finishAdoptedProviderQualification(prepared,now);
+}
+function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Date.now(), cache="use", prepareOnly=false}={}) {
   try {
     const targetInfo=parse(path.join(root,"build/channel_project.json")),target={slug:normalizeSlug(targetInfo.slug),episodeId:episodeId||parse(path.join(root,"build/production_mode.json")).episode};
     if(!/^EP\d{3}$/.test(target.episodeId||""))throw fail("qualification-evidence-stale","current channel episode identity is invalid");
@@ -418,11 +439,22 @@ function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Dat
       verifiedLineageMemo.set(releaseKey,{release});
     }
     if(release.releaseIdentityHash!==tail.releaseEvidence.releaseIdentityHash||release.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","authenticated release evidence differs from lineage tail");
-    const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});
-    if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));
     if(JSON.stringify(qualificationBinding(snapshot,bytes))!==JSON.stringify(release.qualificationBinding)||!canonicalQualificationBytes(acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release})).equals(canonicalQualificationBytes(tail.acceptedIdentity))) throw fail("qualification-evidence-stale","installed projection does not match accepted lineage identity");
     if(adoption&&(adoption.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest||adoption.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash||adoption.highestAcceptedQualificationGeneration!==tail.acceptedIdentity.generation)) throw fail("qualification-evidence-stale","runtime adoption cache differs from anchored lineage");
-    const fingerprints=snapshot.schemaVersion===4?currentProviderCredentialFingerprints({root,registry}):new Map(),usable=row=>qualifiedRowUsable({row,now,currentCredentialFingerprint:fingerprints.get(row.providerId)??null});
+    const fingerprints=snapshot.schemaVersion===4?currentProviderCredentialFingerprints({root,registry}):new Map();
+    const prepared={root,target,snapshot,tail,fingerprints,release,lineage};
+    return prepareOnly?prepared:finishAdoptedProviderQualification(prepared,now);
+  } catch(error) {
+    if(error.code==="ENOENT") throw fail("qualification-evidence-stale","adopted provider qualification projection is missing");
+    throw error;
+  }
+}
+// Time-dependent usability, derived at the exact caller time on every read.
+function finishAdoptedProviderQualification({root,snapshot,tail,fingerprints,release,lineage},now){
+  try {
+    const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});
+    if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));
+    const usable=row=>qualifiedRowUsable({row,now,currentCredentialFingerprint:fingerprints.get(row.providerId)??null});
     const protectedContextByProvider=Object.fromEntries(snapshot.schemaVersion>=3?snapshot.rows.filter(row=>usable(row).usable&&row.protectedContext&&now<protectedContextValidUntil({row,capability:row.protectedContext})&&validateProtectedContextQualification(row.protectedContext,{providerId:row.providerId,contractHash:row.contractHash,now,production:true}).ok).map(row=>[row.providerId,row.protectedContext]):[]);
     return {snapshot,eligibleProviderIds:snapshot.rows.filter(row=>usable(row).usable).map(row=>row.providerId),ineligibleProviderReasons:Object.fromEntries(snapshot.rows.filter(row=>row.status==="qualified"&&!usable(row).usable).map(row=>[row.providerId,usable(row).reason])),issuedAt:snapshot.issuedAt,protectedContextByProvider,binding:release.qualificationBinding,acceptedIdentity:tail.acceptedIdentity,acceptedIdentityDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid};
   } catch(error) {

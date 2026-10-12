@@ -324,3 +324,15 @@ test("W287 receipt validation rejects every mutated proof boundary",()=>{
   const changedContract={...contract,providerId:"different-provider"};
   assert.equal(validateQualificationReceipt({receipt:valid,contract:changedContract,now:Date.now()}).ok,false,"provider/contract binding failures deny qualification");
 });
+
+test("prepared qualification reuse re-checks bound files: a changed projection is refused after the recheck interval",async t=>{
+  // EP001 P04 2026-10-12: per-page re-verification cost ~73% of a core; the prepared read is reused while bound inputs are unchanged.
+  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
+  const read=()=>readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
+  const first=read();assert.ok(first.eligibleProviderIds.length>0);
+  assert.deepEqual(read().eligibleProviderIds,first.eligibleProviderIds,"an unchanged channel reuses the prepared read");
+  const projection=path.join(fixture.channelRoot,"build/audit/provider_qualification_release.json");
+  fs.writeFileSync(projection,fs.readFileSync(projection,"utf8").replace(/\n$/,"\n\n"));
+  await new Promise(resolve=>setTimeout(resolve,5200));
+  assert.throws(read,error=>/qualification-evidence-stale|projection/i.test(`${error.code} ${error.message}`),"a changed projection must fail closed at the next recheck");
+});
