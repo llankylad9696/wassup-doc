@@ -3047,3 +3047,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (4) W513 must-avoid helper into the P05 visual judge; (5) P06 COVERAGE_BLOCK with replanRequests -> automatic P03
   reopen via the recovery resolver (today needs a manual reset); (6) W512 P08 ladder happy path on real P05 check data
   (fixture from channel EP001 P04/P05 artifacts once they exist).
+- ~14:10 INTEGRATED 9f79e27 W513 media enhancement (P10; P11 reads P10 enhanced-assets) and c13201d W510 moment offsets
+  wired into P10 (+guard). Host-verified incl. plan/tools/test_offline_p00_p13_rehearsal.mjs. All lane worktrees retired
+  (W511 had a test-fixture junction pointing inside itself: link removed first, then deleted).
+- W515 order written (production wiring of W509 seams, W511 repair memory, W513 must-avoid, auto-reopen for P10 overlay
+  and P06 coverage-feedback blocks). A session background job dispatches it via lane.sh at 16:05 (Codex A reset 16:00).
+  If the session is gone: check plan/orders/W515/dispatch.out; if absent, dispatch it manually.
+- Background: affected tests since f5c7af1 in .worktrees/VERIFY (pinned at ee752b2) -> .tmp/affected_verify1.out.
+- AFTER W515: full affected run on HEAD, p04_smoke --offline/--live, gate repin via release, ONE ship, EP001 resumes at P03.
