@@ -3241,3 +3241,9 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 74 running (plan/orders/W449/ship74_runner.out): P03 capacity pause, W523-W526, Gemini fix, requalifications, P04 perf.
   If it fails on drain again: wait for P04 to end (budget 20:41) and rerun ship 74 (release is reused by tag).
 - W527 (Sol, B) dispatched: pending adoption applied by the supervisor at the next stage boundary; ship never lost to a long stage.
+
+## UPDATE 281 (2026-10-12 20:36 SAST)
+- W527 done and verified in its worktree (8/8 acceptance incl. test_ship_release, test_p_supervisor): ship waits 60 s, else queues
+  pending adoption applied by the supervisor at the next stage boundary; stale drain requests cleared. NOT yet on main because it edits
+  plan/tools/ship_release.sh while ship 74 runs. After ship 74 exits: `git apply --3way plan/orders/W527/W527.final.patch`, re-run
+  test_pending_adoption + test_ship_release + test_autopilot_drain, commit "W527 ...", retire .worktrees/W527.
