@@ -2982,3 +2982,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   DISPATCHED W507 (gpt-6.1-sol) 11:55; W508 (facts) still running. Stop dispatching at 99% (5 h window; 94% at 11:54,
   resets 13:10 local). Next session: if W507 dispatch.out has "rc=", it ended; dispatch the next ID that has no
   dispatch.out.
+- CORRECTION (user, ~12:00): serial one-at-a-time mode applied ONLY to the outgoing session's tail. W507 is the last
+  lane this session starts. NEXT ACCOUNT: normal mode - parallel lanes (up to six, disjoint write sets): integrate
+  W504/W503/W505/W506 (+ W507 when done, W508 report), finish W502, dispatch W509-W512 in parallel where write sets
+  are disjoint.
