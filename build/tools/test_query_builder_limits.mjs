@@ -35,8 +35,14 @@ const [variant] = buildQueryVariants({requirement, providerId: "fixture-local", 
 assert.equal(variant.documentedMaxQueryChars, null);
 assert.equal(variant.effectiveMaxQueryChars, 160);
 assert.ok(variant.query.length <= 160);
-for (const protectedTerm of [...protectedContext.entities, ...protectedContext.places, ...protectedContext.eras]) assert.ok(variant.query.includes(protectedTerm));
-assert.deepEqual(variant.protectedContext, {...protectedContext, exclusions: ["modern replica"]});
+// Archive search ANDs every term (W495 live recall): archival variants carry entity + place, then the entity alone; the
+// era stays in the requirement for P05 review and is not a query term.
+for (const protectedTerm of [...protectedContext.entities, ...protectedContext.places]) assert.ok(variant.query.includes(protectedTerm));
+assert.ok(!variant.query.includes("nineteen forty two"));
+assert.deepEqual(variant.protectedContext, {...protectedContext, eras: [], exclusions: ["modern replica"]});
+const ladder = buildQueryVariants({requirement, providerId: "fixture-local", contract, protectedContext});
+assert.deepEqual(ladder.map(row => row.query), ["Harbor Commission Port Royal", "Harbor Commission"]);
+assert.deepEqual(ladder[1].protectedContext, {...protectedContext, places: [], eras: [], exclusions: ["modern replica"]});
 assert.deepEqual(variant.negativeContext, ["modern replica"]);
 assert.equal(validateQueryVariant(variant).ok, true);
 assert.throws(()=>buildQueryVariant({root:process.cwd(),episodeId:"EP001",contract,query:variant.query,queryKind:"text",protectedContext,negativeContext:protectedContext.exclusions}),error=>["qualification-evidence-stale","CAPABILITY_UNAVAILABLE","QUALIFICATION_LINEAGE_MIGRATION_REQUIRED"].includes(error.code),"direct structured construction requires installed adopted capability");
@@ -53,15 +59,18 @@ assert.equal(validateQueryVariant(unprotected).ok, false);
 assert.equal(buildQueryVariants({requirement, providerId: "fixture-local", contract, protectedContext})[0].canonicalKey, variant.canonicalKey);
 assert.notEqual(buildQueryVariants({requirement: {...requirement, cursor: "page-3"}, providerId: "fixture-local", contract, protectedContext})[0].canonicalKey, variant.canonicalKey);
 
-const widened = widenQueryVariant({previous: variant, step: "add-approved-synonyms", contract});
-assert.notEqual(widened.canonicalKey, variant.canonicalKey);
-assert.equal(widened.cursor, variant.cursor);
-assert.deepEqual(widened.negativeContext, variant.negativeContext);
-assert.ok(widened.query.startsWith(variant.query));
+// Synonym widening applies to families whose queries carry beat words (stock); archival queries are anchors only.
+const stockContract = {...structuredClone(contract), engineSafetyClass: "stock"};
+const [stockVariant] = buildQueryVariants({requirement, providerId: "fixture-local", contract: stockContract, protectedContext});
+const widened = widenQueryVariant({previous: stockVariant, step: "add-approved-synonyms", contract: stockContract});
+assert.notEqual(widened.canonicalKey, stockVariant.canonicalKey);
+assert.equal(widened.cursor, stockVariant.cursor);
+assert.deepEqual(widened.negativeContext, stockVariant.negativeContext);
+assert.ok(widened.query.startsWith(stockVariant.query));
 assert.ok(widened.query.includes("Harbor Commission"));
 assert.ok(widened.query.includes("Port Royal"));
-assert.ok(widened.query.includes("nineteen forty two"));
-assert.throws(() => widenQueryVariant({previous: widened, step: "add-approved-synonyms", contract}), /duplicate|no change/i);
+assert.throws(() => widenQueryVariant({previous: widened, step: "add-approved-synonyms", contract: stockContract}), /duplicate|no change/i);
+assert.throws(() => widenQueryVariant({previous: variant, step: "add-approved-synonyms", contract}), /duplicate|no change/i, "an anchors-only archival query has no approved synonym to add");
 assert.throws(() => widenQueryVariant({previous: variant, step: "drop-entity", contract}), /not enumerated/i);
 const [clamped] = buildQueryVariants({requirement: {...requirement, query: "detail ".repeat(30)}, providerId: "fixture-local", contract, protectedContext});
 assert.ok(clamped.query.length <= 160);

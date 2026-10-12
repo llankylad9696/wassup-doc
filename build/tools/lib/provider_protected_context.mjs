@@ -17,7 +17,7 @@ const digest=value=>crypto.createHash("sha256").update(JSON.stringify(canonicalJ
 // by provider family (archival, stock), which the first live P04 (2026-10-11) refused for every provider.
 export const PROTECTED_TEXT_QUERY_KINDS=Object.freeze(new Set(["text","archival","stock"]));
 // Every anchor a variant carries must reach the wire; a variant carries at least one (queries are compacted per beat).
-function carriedAnchorsMissing(variant){const ctx=variant?.protectedContext||{},carried=PROTECTED_CONTEXT_PROFILE_V1.anchors.flatMap(key=>ctx[key]||[]);return !carried.length||carried.some(term=>!String(variant?.query||"").includes(term));}
+export function carriedAnchorsMissing(variant){const ctx=variant?.protectedContext||{},carried=PROTECTED_CONTEXT_PROFILE_V1.anchors.flatMap(key=>ctx[key]||[]);return !carried.length||carried.some(term=>!String(variant?.query||"").includes(term));}
 export function protectedContextProfileHash(){return digest(PROTECTED_CONTEXT_PROFILE_V1);}
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const HASH=/^[a-f0-9]{64}$/;

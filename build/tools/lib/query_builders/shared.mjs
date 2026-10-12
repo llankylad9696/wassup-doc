@@ -95,15 +95,36 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
   if (!validation.ok || contract.providerId !== providerId) throw new TypeError("provider contract is invalid or has a mismatched providerId");
   if (contract.routeState !== "QUALIFIED") throw new TypeError(`provider ${providerId} is not qualified`);
   const fullContext = protectedContextFromRequirement(requirement, protectedContext);
-  const context = [fullContext.entities, fullContext.places, fullContext.eras].some(values => values.length > 1) ? compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars) : fullContext;
-  const negativeContext = context.exclusions;
-  const query = boundedQuery(requirementQuery(requirement), context, contract.effectiveMaxQueryChars);
   const filters = normalizeFilters(requirement, contract);
   const cursor = requirement.cursor ?? null;
   if (cursor !== null && contract.pagination.style === "none") throw new TypeError("provider contract does not support cursor pagination");
   const id = requirement.requirementId ?? requirement.opportunityId ?? requirement.id;
   if (typeof id !== "string" || !id.trim()) throw new TypeError("requirementId is required");
-  return [makeVariant({requirementId: id, providerId, contract, queryKind: queryKind || requirement.queryKind || "text", query, filters, context, negativeContext, cursor})];
+  const kind = queryKind || requirement.queryKind || "text";
+  if (kind === "archival") return archivalVariants({requirement, requirementId: id, providerId, contract, fullContext, filters, cursor});
+  const context = [fullContext.entities, fullContext.places, fullContext.eras].some(values => values.length > 1) ? compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars) : fullContext;
+  const query = boundedQuery(requirementQuery(requirement), context, contract.effectiveMaxQueryChars);
+  return [makeVariant({requirementId: id, providerId, contract, queryKind: kind, query, filters, context, negativeContext: context.exclusions, cursor})];
+}
+
+// Archive search engines AND every term. Live recall 2026-10-12 (IA / Smithsonian / Europeana / Commons hits):
+// "Lake Mead shoreline Arizona 1932 reservoir level falling" 0/0/0/0; "Lake Mead shoreline Arizona" 2/178/0/57;
+// "Lake Mead" 790/404/4/2861. So archival queries carry anchors only - entity + place, then the entity alone - with no
+// beat filler and no era term; the requirement's full context (era included) is still what P05 reviews each candidate against.
+function archivalVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor}) {
+  const compact = compactProtectedContext(fullContext, requirement, contract.effectiveMaxQueryChars);
+  const ladder = [{...compact, eras: []}];
+  if (compact.entities.length && compact.places.length) ladder.push({...compact, places: [], eras: []});
+  const seen = new Set();
+  const variants = ladder.flatMap(context => {
+    const query = [...context.entities, ...context.places].join(" ").trim();
+    if (!query || seen.has(query) || (contract.effectiveMaxQueryChars !== null && query.length > contract.effectiveMaxQueryChars)) return [];
+    seen.add(query);
+    return [makeVariant({requirementId, providerId, contract, queryKind: "archival", query, filters, context, negativeContext: context.exclusions, cursor})];
+  });
+  if (variants.length) return variants;
+  // No entity or place anchor: the era is the only subject this beat carries.
+  return [makeVariant({requirementId, providerId, contract, queryKind: "archival", query: boundedQuery(requirementQuery(requirement), compact, contract.effectiveMaxQueryChars), filters, context: compact, negativeContext: compact.exclusions, cursor})];
 }
 
 export function makeVariant({requirementId, providerId, contract, queryKind, query, filters, context, negativeContext, cursor}) {

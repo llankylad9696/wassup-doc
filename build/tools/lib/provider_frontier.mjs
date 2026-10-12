@@ -360,7 +360,8 @@ function makeFailure(error, nowMs) {
             : code === "CAPABILITY_UNAVAILABLE" ? "provider route is unavailable"
               : code === "SCHEMA_MISMATCH" || code === "MISSING_FIELD" ? "provider input did not satisfy its contract"
                 : code === "STALE_CHECKPOINT" ? "frontier checkpoint identity is stale"
-                  : "provider response did not satisfy its declared shape";
+                  // Keep the adapter's reason (a missing key read as a shape error on 2026-10-12); URL query strings can carry keys.
+                  : `provider response did not satisfy its declared shape: ${String(error?.message || "").replace(/\?[^\s"']*/g, "?<redacted>").slice(0, 200)}`;
   return {
     code,
     action,
@@ -421,7 +422,7 @@ function uniqueQueries(queries, requirements) {
 
 /** Open a run-bound set of query/provider page and candidate work units. */
 export function openProviderFrontier(config = {}) {
-  const {root = process.cwd(), episodeId=null, runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now} = config;
+  const {root = process.cwd(), episodeId=null, runId, requirements, queries, providers = {}, checkpointStore = null, reuseIdentity = null, now, pagesPerQuery = Infinity} = config;
   if (!Object.hasOwn(config, "requirements") && !Object.hasOwn(config, "queries")) return openLegacyProviderFrontier({root, runId});
   if (typeof runId !== "string" || !/^run-v1-[a-f0-9]{64}$/.test(runId)) throw new TypeError("provider frontier runId is invalid");
   if (!Array.isArray(requirements) || !requirements.length) throw new TypeError("provider frontier requires a nonempty requirement list");
@@ -445,6 +446,7 @@ export function openProviderFrontier(config = {}) {
     reuseIdentity: identity,
     unknownCorpusNonce: crypto.randomUUID(),
     now: typeof now === "function" ? now : () => Date.now(),
+    pagesPerQuery: Number.isSafeInteger(pagesPerQuery) && pagesPerQuery > 0 ? pagesPerQuery : Infinity,
   };
   frontier.store = frontier.checkpointStore;
   frontier.nextPageWork = options => nextPageWork(frontier, options);
@@ -466,6 +468,7 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),re
     const adapter = providerAdapter(query.providerId, frontier.providers);
     let cursor = query.cursor ?? null;
     const visited = new Set();
+    let pages = 0;
     for (;;) {
       const key = cursorKey(cursor);
       if (visited.has(key)) return {status: "cycle", query, cursor, adapter, ...getPageCheckpoint(frontier, query, cursor, adapter), error: errorWithCode("PROVIDER_SHAPE_ERROR", "provider cursor repeated within one query frontier")};
@@ -474,7 +477,7 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),re
       const checkpoint = page.checkpoint;
       if (!checkpoint) return {status: "pending", query, cursor, adapter, ...page, attempt: 1};
       if (checkpoint.status === "completed" || checkpoint.status === "terminal") {
-        if (checkpoint.status === "terminal" || checkpoint.pageEntry?.nextCursor === null) break;
+        if (checkpoint.status === "terminal" || checkpoint.pageEntry?.nextCursor === null || ++pages >= frontier.pagesPerQuery) break;
         cursor = checkpoint.pageEntry.nextCursor;
         continue;
       }
@@ -911,8 +914,8 @@ function candidateRows(frontier) {
 }
 
 /** Run ready pages serially; each response and candidate checkpoint survives a process restart. */
-export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now} = {}) {
-  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now});
+export async function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root = process.cwd(), episodeId=null, runId, reuseIdentity, now, pagesPerQuery} = {}) {
+  const frontier = openProviderFrontier({root, episodeId, runId: runId || checkpointStore?.runId, requirements, queries, providers, checkpointStore, reuseIdentity, now, pagesPerQuery});
   for (;;) {
     let work = resumeFrontier(frontier);
     if (work?.status === "cycle") throw work.error;

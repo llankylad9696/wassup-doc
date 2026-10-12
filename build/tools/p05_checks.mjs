@@ -39,6 +39,17 @@ export async function checkpointPair(context,pair,fairUse){
   return result;
 }
 function mergeMaterialization(assets,incoming){const sameCandidate=assets.filter(row=>row.candidateId===incoming.candidateId);for(const row of sameCandidate)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||sha(row.recipe)!==sha(incoming.recipe))throw Object.assign(new Error(`candidate ${incoming.candidateId} has conflicting bytes, rights, or refetch recipe`),{code:"SCHEMA_MISMATCH"});const key=`${incoming.candidateId}\0${incoming.sourceHash}\0${incoming.kind}`;if(!assets.some(row=>`${row.candidateId}\0${row.sourceHash}\0${row.kind}`===key))assets.push(incoming);}
+// Each pair downloads its source and makes a relevance call; serially, a shortlisted episode (~3.7k pairs) takes hours.
+// Open-rights pairs need no fair-use admission, so they run up front on a small pool; one candidate's pairs stay on one
+// worker (its materialization is shared). Fair-use pairs still run afterwards in order, after the open checks they cite.
+const P05_PAIR_CONCURRENCY=4;
+async function precheckOpenPairs(context,openPairs){
+  const byCandidate=new Map();for(const pair of openPairs){const list=byCandidate.get(pair.candidate.candidateId)||[];list.push(pair);byCandidate.set(pair.candidate.candidateId,list);}
+  const groups=[...byCandidate.values()],results=new Map();let next=0;
+  const worker=async()=>{while(next<groups.length){const group=groups[next++];for(const pair of group)results.set(pair,await checkpointPair(context,pair,null));}};
+  await Promise.all(Array.from({length:Math.min(P05_PAIR_CONCURRENCY,groups.length)},worker));
+  return results;
+}
 export async function produceP05(context){
   const candidateSet=readPArtifact({context,stageId:"P04",role:"candidates",schema:"PipelineArtifactSetV1"});
   const optionSet=readPArtifact({context,stageId:"P04",role:"motion-options",schema:"PipelineArtifactSetV1"});
@@ -47,10 +58,12 @@ export async function produceP05(context){
   const pairs=new Map();for(const ledger of optionSet.items)for(const option of ledger.options){const key=`${option.candidateId}\0${ledger.requirementId}`;pairs.set(key,{candidate:candidateById.get(option.candidateId),requirement:reqById.get(ledger.requirementId)});}
   const checks=[],contexts=[],measuredCandidates=new Map(),lunaCalls=[],observations=[],reviews=[];
   const sourceMaterializations=structuredClone(readPArtifact({context,stageId:"P04",role:"source-materializations",schema:"AssetMaterializationManifestV1"}));
-  for(const pair of orderFallbackLast([...pairs.values()],pair=>pair.candidate?.rights?.license)){
-    if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
+  const ordered=orderFallbackLast([...pairs.values()],pair=>pair.candidate?.rights?.license);
+  for(const pair of ordered)if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
+  const prechecked=await precheckOpenPairs(context,ordered.filter(pair=>!isFallbackRightsBasis(pair.candidate.rights?.license)));
+  for(const pair of ordered){
     const fairUse=isFallbackRightsBasis(pair.candidate?.rights?.license)?buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})}):null;
-    const unit=await checkpointPair(context,pair,fairUse),reviewed=unit.reviewed;
+    const unit=prechecked.get(pair)||await checkpointPair(context,pair,fairUse),reviewed=unit.reviewed;
     if(reviewed.materialization?.asset)mergeMaterialization(sourceMaterializations.assets,reviewed.materialization.asset);
     if(reviewed.fairUseDenied||unit.status==="DEFERRED"){reviewed.check.candidateHash=sha(pair.candidate);checks.push(reviewed.check);if(reviewed.checkContext&&!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);continue;}
     let measured=pair.candidate;if(reviewed.checkedCandidate){measured={...pair.candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates};const prior=measuredCandidates.get(measured.candidateId);if(prior&&(prior.contentHash!==measured.contentHash||sha(prior.technical)!==sha(measured.technical)))throw Object.assign(new Error(`candidate ${measured.candidateId} produced conflicting measured technical evidence`),{code:"STALE_CHECKPOINT"});measuredCandidates.set(measured.candidateId,measured);}reviewed.check.candidateHash=sha(measured);if(reviewed.check.checkedPair)reviewed.check.checkedPair.check.candidateHash=reviewed.check.candidateHash;checks.push(reviewed.check);if(reviewed.relevanceReceipt)lunaCalls.push(reviewed.relevanceReceipt);if(!contexts.some(row=>row.requirement.opportunityId===reviewed.checkContext.requirement.opportunityId&&row.contextHash===reviewed.checkContext.contextHash))contexts.push(reviewed.checkContext);

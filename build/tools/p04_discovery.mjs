@@ -42,8 +42,8 @@ export function deferredForUncovered({degraded = [], uncovered = []} = {}) {
 const deferralError = row => { const cause = row?.errors?.at(-1) || {}; return Object.assign(new Error(cause.message || "provider frontier has unfinished work"), {code: cause.code || "TRANSPORT_FAILURE", nextEligibleAt: cause.nextEligibleAt || undefined}); };
 
 /** Execute the resumable provider/query/page discovery frontier. */
-export function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root, runId, reuseIdentity, now} = {}) {
-  return runFrontier({requirements, queries, providers, checkpointStore, root, runId, reuseIdentity, now});
+export function runDiscoveryFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery} = {}) {
+  return runFrontier({requirements, queries, providers, checkpointStore, root, episodeId, runId, reuseIdentity, now, pagesPerQuery});
 }
 
 function mergeOwnedCandidates(frontier,requirements,owned){
@@ -280,6 +280,26 @@ export function validateMotionOptionLedger(value) {
   return {ok: errors.length === 0, errors};
 }
 
+// P05 downloads and reviews every (candidate, requirement) pair serially; live P04 returns ~9 candidates per provider per
+// requirement, so 463 requirements would reach tens of thousands of pairs. Each requirement keeps its best-ranked
+// candidates by provider relevance (video first on ties - real footage leads the visual-fill priority), at most
+// SHORTLIST_PER_PROVIDER from one provider while others remain, plus every owned-library asset (no transfer cost).
+// 463 EP001 requirements share ~39 archival queries, so equal scores would hand every beat of a subject the same eight;
+// each earlier pick lowers a candidate by SHORTLIST_REUSE_PENALTY for later requirements to spread the options P07 allocates.
+const SHORTLIST_PER_REQUIREMENT=8,SHORTLIST_PER_PROVIDER=3,SHORTLIST_REUSE_PENALTY=15;
+export function shortlistMotionOptions(ledgers,candidateRecords){
+  const records=new Map(candidateRecords.map(row=>[row.candidateId,row])),uses=new Map();
+  return ledgers.map(ledger=>{
+    const ranked=[...new Map(ledger.options.map(option=>[option.candidateId,option])).values()].map(option=>{const record=records.get(option.candidateId);return {candidateId:option.candidateId,providerId:option.providerId,score:(Number(record?.relevance?.score)||0)-SHORTLIST_REUSE_PENALTY*(uses.get(option.candidateId)||0),video:/video/.test(String(record?.mediaType||""))?1:0};})
+      .sort((a,b)=>b.score-a.score||b.video-a.video||a.candidateId.localeCompare(b.candidateId));
+    const keep=new Set(ranked.filter(row=>row.providerId==="owned-library").map(row=>row.candidateId)),perProvider=new Map();let picked=0;
+    for(const row of ranked){if(picked>=SHORTLIST_PER_REQUIREMENT)break;if(keep.has(row.candidateId)||(perProvider.get(row.providerId)||0)>=SHORTLIST_PER_PROVIDER)continue;perProvider.set(row.providerId,(perProvider.get(row.providerId)||0)+1);keep.add(row.candidateId);picked++;}
+    for(const row of ranked){if(picked>=SHORTLIST_PER_REQUIREMENT)break;if(!keep.has(row.candidateId)){keep.add(row.candidateId);picked++;}}
+    for(const candidateId of keep)uses.set(candidateId,(uses.get(candidateId)||0)+1);
+    return {...ledger,options:ledger.options.filter(option=>keep.has(option.candidateId))};
+  });
+}
+
 const artifactSet=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
 export async function produceP04(context){
   const requirements=readPArtifact({context,stageId:"P03",role:"requirements",schema:"VisualRequirementSetV1"});
@@ -291,7 +311,8 @@ export async function produceP04(context){
   if(productionFrontier&&essential.length&&!(acquisition.eligibleProviderIds||[]).length)throw Object.assign(new Error("no registered, enabled, documented, probed, zero-cost provider route can satisfy essential P04 requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:[],ineligibleProviderIds:acquisition.allProviderIds||[],essentialRequirementIds:essential.map(row=>row.opportunityId)}});
   const deferral=resolveDeferredFrontier({frontier,requirements:opportunities.items});if(deferral.action==="throw")throw deferralError(deferral.row);
   if(productionFrontier&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
-  const discovered=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const discoveredAll=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  const discovered=productionFrontier?{...discoveredAll,motionOptionLedgers:shortlistMotionOptions(discoveredAll.motionOptionLedgers,frontier.candidateRecords||[])}:discoveredAll;
   const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
   const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
   const waitFor=deferredForUncovered({degraded:deferral.degraded,uncovered});if(waitFor)throw deferralError(waitFor.row);

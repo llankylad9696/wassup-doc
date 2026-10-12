@@ -63,3 +63,75 @@ test("anchored-unqualified admission is the approved path; a stale capability st
   const requests = fs.readFileSync(new URL("./lib/p_provider_requests.mjs", import.meta.url), "utf8");
   assert.match(requests, /variant\.protectedContext\?\.mode === "structured"\) nativeQuery\.query = variant\.query;/, "the exact anchored query is what goes to the provider");
 });
+
+// Ship 65 (2026-10-12): the first live P04 with W495 built queries for six providers and every page still failed.
+test("compact variant contexts match their requirement as an anchor subset with unchanged mode, exactQuery and exclusions", async () => {
+  const {variantContextMatchesRequirement: match} = await import("./lib/p_media_adapters.mjs");
+  assert.equal(match({...protectedContext, entities: ["concrete dam"], places: [], eras: []}, protectedContext), true);
+  assert.equal(match({...protectedContext, entities: ["Boulder City"]}, protectedContext), false, "an anchor the requirement lacks");
+  assert.equal(match({...protectedContext, entities: ["concrete dam"], exclusions: []}, protectedContext), false, "exclusions dropped");
+  assert.equal(match({...protectedContext, mode: "exact-query"}, protectedContext), false);
+});
+
+test("archival queries are anchors only: entity + place, then the entity alone; no era or beat filler", () => {
+  const variants = buildQueryVariants({requirement: p03Row, providerId: "internet-archive", contract: loadProviderContract(".", "internet-archive"), protectedContext});
+  assert.ok(variants.length === 2, "entity + place, then entity");
+  assert.deepEqual(variants[1].protectedContext.places, []);
+  for (const variant of variants) {
+    assert.deepEqual(variant.protectedContext.eras, []);
+    assert.equal(variant.query, [...variant.protectedContext.entities, ...variant.protectedContext.places].join(" "));
+    assert.doesNotMatch(variant.query, /1932|constructing|poured/);
+  }
+});
+
+test("P04 shortlists each requirement before P05 transfers: best relevance, provider spread, owned assets kept", async () => {
+  const {shortlistMotionOptions} = await import("./p04_discovery.mjs");
+  const records = [];
+  const options = [];
+  for (const [providerId, count] of [["wikimedia", 6], ["youtube", 6], ["internet-archive", 2], ["owned-library", 1]]) for (let index = 0; index < count; index++) {
+    const candidateId = `${providerId}:${index}`;
+    records.push({candidateId, mediaType: providerId === "youtube" ? "video" : "image", relevance: {score: providerId === "wikimedia" ? 90 - index : 50 - index}});
+    options.push({candidateId, providerId, treatmentId: "t1"}, {candidateId, providerId, treatmentId: "t2"});
+  }
+  const [ledger] = shortlistMotionOptions([{requirementId: "r1", options}], records);
+  const kept = [...new Set(ledger.options.map(option => option.candidateId))];
+  assert.equal(kept.length, 9, "eight ranked candidates plus the owned asset");
+  assert.ok(kept.includes("owned-library:0"));
+  assert.ok(kept.filter(id => id.startsWith("wikimedia:")).length === 3, "one provider cannot take every slot while others remain");
+  assert.equal(ledger.options.length, kept.length * 2, "every treatment of a kept candidate survives");
+});
+
+test("frontier adapter calls receive credentials and the strict variant; page ids accept the protected text kinds", () => {
+  const frontier = fs.readFileSync(new URL("./lib/provider_frontier.mjs", import.meta.url), "utf8");
+  assert.match(frontier, /env: resolved\.env \|\| frontierEnv\(frontier\),/, "adapters read keys only from options.env");
+  assert.match(frontier, /queryVariant: queryVariantOf\(query\),/);
+  assert.match(frontier, /variant:queryVariantOf\(query\),now:frontier\.now\(\)/);
+  const contracts = fs.readFileSync(new URL("./lib/provider_contracts.mjs", import.meta.url), "utf8");
+  assert.match(contracts, /context\.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS\.has\(queryKind\)/);
+  const clients = fs.readFileSync(new URL("./lib/provider_clients.mjs", import.meta.url), "utf8");
+  assert.match(clients, /: contract\.pagination\?\.pageSize \?\? undefined,/, "absent limit defaults to the contract page size (rows=NaN)");
+});
+
+test("Commons agency srsearch fits CirrusSearch's 300 characters and the user terms fit the contract limit", async () => {
+  const {searchCommonsAgency} = await import("./lib/providers/archival_sources.mjs");
+  const {queryTermsForLimit} = await import("./lib/provider_query_terms.mjs");
+  const contract = loadProviderContract(".", "commons-agency");
+  const urls = [];
+  await searchCommonsAgency("Hoover Dam construction workers pouring concrete Black Canyon Colorado River Nevada Arizona aerial", {limit: 50, requestJson: async url => { urls.push(String(url)); return {query: {search: []}}; }}).catch(() => {});
+  assert.ok(urls.length);
+  for (const url of urls) {
+    const search = new URL(url).searchParams.get("srsearch");
+    assert.ok(search.length <= 300, `srsearch ${search.length} chars`);
+    assert.ok(queryTermsForLimit(contract, search).length <= contract.effectiveMaxQueryChars);
+  }
+});
+
+test("requirements that share a query get spread shortlists, not the same eight", async () => {
+  const {shortlistMotionOptions} = await import("./p04_discovery.mjs");
+  const records = Array.from({length: 16}, (_, index) => ({candidateId: `wikimedia:${index}`, mediaType: "image", relevance: {score: 80 - index}}));
+  const options = records.map(row => ({candidateId: row.candidateId, providerId: "wikimedia", treatmentId: "t1"}));
+  const [first, second] = shortlistMotionOptions([{requirementId: "r1", options}, {requirementId: "r2", options}], records);
+  const a = new Set(first.options.map(row => row.candidateId)), b = second.options.map(row => row.candidateId);
+  assert.ok(a.has("wikimedia:0"), "the best match leads the first beat");
+  assert.ok(b.filter(id => !a.has(id)).length >= 4, "the next beat on the same subject reaches further down the ranking");
+});

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
+import {admitProtectedContext, carriedAnchorsMissing, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
 import {ContractError, FIELD_STATES} from "./provider_contract_primitives.mjs";
 export {ContractError, FIELD_STATES};
 
@@ -241,7 +241,8 @@ export function validateQueryVariant(value) {
     try { normalizeProtectedContext(value.protectedContext, value.query); }
     catch (error) { errors.push(error.message); }
     if(value.protectedContext.mode==="structured"){
-      for(const key of ["entities","places","eras"])if(!value.protectedContext[key]?.length||value.protectedContext[key].some(term=>!value.query.includes(term)))errors.push(`query must preserve every protected ${key} anchor`);
+      // One rule with admission (W495): at least one anchor, and every anchor the variant carries reaches the query.
+      if(carriedAnchorsMissing(value))errors.push("query must preserve every protected anchor it carries");
       if(JSON.stringify(value.protectedContext.exclusions)!==JSON.stringify(value.negativeContext))errors.push("negativeContext must preserve protected exclusions in order");
     }
   }

@@ -380,12 +380,15 @@ export function readAdoptedProviderQualification({root, episodeId=null, now=Date
     validateQualificationInventory(snapshot,registry,contracts);
     if(snapshot.sourceHashes?.registry!==exactDigest(registryBytes)||snapshot.sourceHashes?.contracts!==exactDigest(contractsBytes)||snapshot.sourceHashes?.docs!==exactDigest(docsBytes)||snapshot.policyHash!==exactDigest(policyBytes))throw fail("qualification-evidence-stale","qualification source or policy inputs changed after export");
     for(const row of snapshot.rows)if(row.status==="qualified"&&row.docsHash!==exactDigest(docsBytes))throw fail("qualification-evidence-stale",`provider documentation evidence changed for ${row.providerId}`);
-    const releaseFile=tail.releaseEvidence.evidencePath,release=parse(path.join(root,releaseFile));
+    const releaseFile=tail.releaseEvidence.evidencePath;
     const releaseKey=JSON.stringify([lineageStatSignature(root,target),releaseFile,(()=>{try{const stat=fs.statSync(path.join(root,releaseFile));return [stat.size,stat.mtimeMs];}catch{return null;}})(),tail.entryDigest]),releaseHit=verifiedLineageMemo.get(releaseKey);
-    if(!releaseHit||Date.now()-releaseHit.at>=600_000){
+    // The parsed release evidence is only read below, so the verified object is shared with its memo entry.
+    let release=releaseHit&&Date.now()-releaseHit.at<600_000?releaseHit.release:null;
+    if(!release){
+      release=parse(path.join(root,releaseFile));
       validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
       verifyAnnotatedReleaseEvidence(root,release,{targetRef:tail.releaseEvidence.tag,requireAncestor:true});
-      verifiedLineageMemo.set(releaseKey,{at:Date.now()});
+      verifiedLineageMemo.set(releaseKey,{at:Date.now(),release});
     }
     if(release.releaseIdentityHash!==tail.releaseEvidence.releaseIdentityHash||release.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","authenticated release evidence differs from lineage tail");
     const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});
