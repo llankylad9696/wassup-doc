@@ -3188,3 +3188,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - W523 committed 3f8453c (acceptance 15/15 on main). Background chain: waits for ship 71 SHIP_EXIT, then (only if 0) runs ship 72
   (W523+W524) -> plan/orders/W449/ship72_runner.out. Compare ship 72 phase times vs ship 69 (36/20/21 min) in the next UPDATE;
   ship 73+ should show the warm-cache numbers. W525 (Sol, B) running.
+
+## UPDATE 275 (2026-10-12 18:32 SAST, Opus director)
+- Ship 71 OK (SHIP_EXIT=0, 54 min: preship 28, release 14, sync+adopt 11). Watcher restarted 18:26; EP001 P00 running 18:27 in run
+  run-v1-92464ac9... (current run created 16:35; its receipts dir is empty so P01-P03 run fresh here). Resume-audit "P03 REUSE" rows read
+  the episode-level receipts from run 3d0e (09:19, pre-W496, 0 visual plans): verify P03 in the CURRENT run attaches visual plans
+  (build/runtime/pipeline/EP001/visual_plans must fill; P03 stderr "P03 visual plan: N/M").
+- Ship 72 (W523+W524) auto-started after ship 71 (background chain, plan/orders/W449/ship72_runner.out); it stops the watcher for
+  sync+adopt, then restarts it. W525 running (Sol, B).
