@@ -377,6 +377,19 @@
     "agentSpaceEnabled": false,
     "onExhausted": "PAUSE_CHECKPOINT"
   },
+  "pFinalWatchthrough": {
+    "schemaVersion": 1,
+    "id": "p12-split-watchthrough-v1",
+    "imageTask": "p12-independent-review",
+    "imageProvider": "codex-subscription",
+    "imageModel": "gpt-6-luna",
+    "imageQualificationPath": "build/qualification/luna_image_watchthrough_v1.json",
+    "audioTask": "gemini-actual-media-observer",
+    "audioProvider": "gemini",
+    "audioModel": "gemini-3-flash-preview",
+    "audioQualificationPath": "build/qualification/gemini_actual_media_v1.json",
+    "mayAccept": false
+  },
   "opusOutageAction": "PAUSE_CHECKPOINT",
   "tasks": {
     "p01-context-extract": {

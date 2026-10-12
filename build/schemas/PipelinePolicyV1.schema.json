@@ -204,6 +204,32 @@
         }
       }
     },
+    "finalWatchthrough": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "policyHash"],
+      "properties": {
+        "group": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "id", "imageTask", "imageProvider", "imageModel", "imageQualificationPath", "audioTask", "audioProvider", "audioModel", "audioQualificationPath", "mayAccept"],
+          "properties": {
+            "schemaVersion": {"const": 1},
+            "id": {"const": "p12-split-watchthrough-v1"},
+            "imageTask": {"const": "p12-independent-review"},
+            "imageProvider": {"const": "codex-subscription"},
+            "imageModel": {"const": "gpt-6-luna"},
+            "imageQualificationPath": {"const": "build/qualification/luna_image_watchthrough_v1.json"},
+            "audioTask": {"const": "gemini-actual-media-observer"},
+            "audioProvider": {"const": "gemini"},
+            "audioModel": {"const": "gemini-3-flash-preview"},
+            "audioQualificationPath": {"const": "build/qualification/gemini_actual_media_v1.json"},
+            "mayAccept": {"const": false}
+          }
+        },
+        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
     "actualMediaReview": {
       "type": "object",
       "additionalProperties": false,

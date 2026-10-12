@@ -21,7 +21,7 @@ import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
-import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport} from "./p_actual_media_review.mjs";
+import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport,inspectPFinalWatchthroughCapability} from "./p_actual_media_review.mjs";
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
@@ -616,7 +616,7 @@ export function createP12ProductionServices({context} = {}) {
     writeP12DeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
     prepareP12FinalWatchthrough: input => prepareP12FinalWatchthrough(input),
     runFinalWatchthroughReview: async ({context: active, sheet, packets, exactMediaHashes} = {}) => {
-      const transport = active.services?.p12ActualMediaReviewTransport;
+      const transport = active.services?.finalWatchthroughReviewTransport;
       if (typeof transport !== "function") throw Object.assign(new Error("P12 qualified final-watch-through observer is unavailable"), {code: "AUTH_UNAVAILABLE", action: "DEFER", errorClass: "AUTH_UNAVAILABLE"});
       if (!Array.isArray(packets) || !packets.length || !Array.isArray(exactMediaHashes) || !exactMediaHashes.length) throw Object.assign(new Error("P12 final-watch-through media census is incomplete"), {code: "MISSING_FIELD"});
       const expected = [];
@@ -627,17 +627,25 @@ export function createP12ProductionServices({context} = {}) {
       }
       if (JSON.stringify([...expected].sort()) !== JSON.stringify([...exactMediaHashes].sort())) throw Object.assign(new Error("P12 watch-through exact media hashes differ from the persisted samples"), {code: "STALE_CHECKPOINT"});
       // W515: the critic may attach an optional per-FAIL defect object (schema-validated below); absent verdicts keep the loop heuristics.
-      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, producerId: active.stageRunId,
+      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, sheet, producerId: active.stageRunId,
         producerRequestId: active.stageRunId, root, defectContract: CRITIC_DEFECT_CONTRACT});
-      const routeCheck = validateLunaReceipt(envelope?.routeEvidence, {context: active, taskName: "p12-independent-review", policyHash: active.policy?.productionLunaTransport?.policyHash});
       const observed = (envelope?.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort();
       const review = envelope?.review;
-      if (!routeCheck.ok || !envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
-          envelope.route?.provider !== "codex-subscription" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.reasoningEffort !== "high" ||
-          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
+      if (!envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
+          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.observerContract !== "p12-split-watchthrough-v1" || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
         throw Object.assign(new Error("P12 final-watch-through observer did not authenticate the exact current JPEG/WAV sample bytes"), {code: "QA_BLOCK"});
       }
-      for (const row of review.verdicts) if (row.authoredBy?.model !== "gpt-6-luna") throw Object.assign(new Error("P12 sample observation lacks qualified Luna authorship"), {code: "QA_BLOCK"});
+      const capability=inspectPFinalWatchthroughCapability({root,policy:active.policy});
+      if(capability.status!=="PASS"||review.verdicts.length!==packets.length)throw Object.assign(new Error("P12 split observer qualification or sample coverage is missing"),{code:"QA_BLOCK"});
+      for (let index=0;index<packets.length;index++) {
+        const row=review.verdicts[index],packet=packets[index],parts=row?.modalityVerdicts;
+        const frame=parts?.find(part=>part.authoredBy?.modality==="image/jpeg"),audio=parts?.find(part=>part.authoredBy?.modality==="audio/wav");
+        const frameReceipt=frame?.receipt,audioReceipt=audio?.receipt;
+        const validLuna=validateLunaReceipt(frameReceipt,{context:{...active,runId:frameReceipt?.runId},taskName:"p12-independent-review",policyHash:active.policy?.productionLunaTransport?.policyHash}).ok;
+        const imageHashes=(frameReceipt?.outputBudget?.boundedResponse?.request?.imageAttachments||[]).map(item=>String(item.sha256).replace(/^sha256:/,""));
+        const gemMedia=audioReceipt?.media||[];
+        if(row?.beat!==packet.sampleId||!Array.isArray(parts)||parts.length!==2||!frame||!audio||frame.authoredBy.provider!=="codex-subscription"||frame.authoredBy.model!=="gpt-6-luna"||audio.authoredBy.provider!=="gemini"||audio.authoredBy.model!=="gemini-3-flash-preview"||!validLuna||frameReceipt.provider!=="codex-subscription"||frameReceipt.selectedModel!=="gpt-6-luna"||frameReceipt.reasoningEffort!=="high"||frameReceipt.requestId===active.stageRunId||frameReceipt.sessionId===active.stageRunId||JSON.stringify(imageHashes)!==JSON.stringify(packet.frames.map(item=>item.sha256))||JSON.stringify(frame.mediaHashes)!==JSON.stringify(packet.frames.map(item=>item.sha256))||audioReceipt?.provider!=="gemini"||audioReceipt?.model!=="gemini-3-flash-preview"||audioReceipt?.endpoint!=="generateContent"||audioReceipt?.finishReason!=="STOP"||audioReceipt?.qualificationFingerprint!==capability.qualificationRefs[1]||gemMedia.length!==2||gemMedia[0].sha256!==packet.frames[0].sha256||gemMedia[1].sha256!==packet.audio.sha256||gemMedia[1].mimeType!=="audio/wav"||audioReceipt.requestId===active.stageRunId||JSON.stringify(audio.mediaHashes)!==JSON.stringify([packet.audio.sha256])||row.verdict!==(frame.verdict==="PASS"&&frame.narrationVisualMatch===true&&frame.textOverflow===false&&audio.verdict==="PASS"?"PASS":"FAIL"))throw Object.assign(new Error("P12 sample lacks independent exact JPEG and WAV authorship"),{code:"QA_BLOCK"});
+      }
       for (const row of review.verdicts) {
         const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample: (sheet.samples || []).find(item => item.beat === row.beat), beat: row.beat});
         if (defectErrors.length) throw Object.assign(new Error(`P12 critic defect object is malformed: ${defectErrors.join("; ")}`), {code: "QA_BLOCK"});

@@ -1,0 +1,583 @@
+diff --git a/build/config/llm_routing.json b/build/config/llm_routing.json
+index 8a7bc60..0712292 100644
+--- a/build/config/llm_routing.json
++++ b/build/config/llm_routing.json
+@@ -377,6 +377,19 @@
+     "agentSpaceEnabled": false,
+     "onExhausted": "PAUSE_CHECKPOINT"
+   },
++  "pFinalWatchthrough": {
++    "schemaVersion": 1,
++    "id": "p12-split-watchthrough-v1",
++    "imageTask": "p12-independent-review",
++    "imageProvider": "codex-subscription",
++    "imageModel": "gpt-6-luna",
++    "imageQualificationPath": "build/qualification/luna_image_watchthrough_v1.json",
++    "audioTask": "gemini-actual-media-observer",
++    "audioProvider": "gemini",
++    "audioModel": "gemini-3-flash-preview",
++    "audioQualificationPath": "build/qualification/gemini_actual_media_v1.json",
++    "mayAccept": false
++  },
+   "opusOutageAction": "PAUSE_CHECKPOINT",
+   "tasks": {
+     "p01-context-extract": {
+diff --git a/build/qualification/luna_image_watchthrough_v1.json b/build/qualification/luna_image_watchthrough_v1.json
+new file mode 100644
+index 0000000..e45514e
+--- /dev/null
++++ b/build/qualification/luna_image_watchthrough_v1.json
+@@ -0,0 +1,22 @@
++{
++  "schemaVersion": 1,
++  "status": "DEFERRED",
++  "source": "sandbox-probe",
++  "model": "gpt-6-luna",
++  "reasoningEffort": "high",
++  "images": [
++    {
++      "path": "plan/orders/W524/frame-one.jpg",
++      "sha256": "b472a44da85b718b021f00aaee5130203b26b815d70aed8b8616c174d17aec70",
++      "byteLength": 292
++    },
++    {
++      "path": "plan/orders/W524/frame-two.jpg",
++      "sha256": "b4e867ff3e3969ca15ec6077bf707aaf47ae9168715614c27e0c01a687031032",
++      "byteLength": 293
++    }
++  ],
++  "code": "EPERM",
++  "observedAt": "2026-10-12T16:18:59.245Z",
++  "evidenceHash": "fceeb8178514fbdaadb3ea327d746fb34d9fddf360ddf1c56d85cd4b4e0407a6"
++}
+diff --git a/build/schemas/PipelinePolicyV1.schema.json b/build/schemas/PipelinePolicyV1.schema.json
+index 16ff03c..098e57e 100644
+--- a/build/schemas/PipelinePolicyV1.schema.json
++++ b/build/schemas/PipelinePolicyV1.schema.json
+@@ -204,6 +204,32 @@
+         }
+       }
+     },
++    "finalWatchthrough": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["group", "policyHash"],
++      "properties": {
++        "group": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": ["schemaVersion", "id", "imageTask", "imageProvider", "imageModel", "imageQualificationPath", "audioTask", "audioProvider", "audioModel", "audioQualificationPath", "mayAccept"],
++          "properties": {
++            "schemaVersion": {"const": 1},
++            "id": {"const": "p12-split-watchthrough-v1"},
++            "imageTask": {"const": "p12-independent-review"},
++            "imageProvider": {"const": "codex-subscription"},
++            "imageModel": {"const": "gpt-6-luna"},
++            "imageQualificationPath": {"const": "build/qualification/luna_image_watchthrough_v1.json"},
++            "audioTask": {"const": "gemini-actual-media-observer"},
++            "audioProvider": {"const": "gemini"},
++            "audioModel": {"const": "gemini-3-flash-preview"},
++            "audioQualificationPath": {"const": "build/qualification/gemini_actual_media_v1.json"},
++            "mayAccept": {"const": false}
++          }
++        },
++        "policyHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
++      }
++    },
+     "actualMediaReview": {
+       "type": "object",
+       "additionalProperties": false,
+diff --git a/build/tools/lib/codex_bounded_response.mjs b/build/tools/lib/codex_bounded_response.mjs
+index 3a3fd07..8c9b469 100644
+--- a/build/tools/lib/codex_bounded_response.mjs
++++ b/build/tools/lib/codex_bounded_response.mjs
+@@ -54,7 +54,7 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
+   if (!taskName || model !== "gpt-6-luna" || !isCodexAccount(accountId) || transport !== "codex-exec" || !["medium", "high"].includes(reasoningEffort) || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !HASH.test(policyHash || "") || !launcher?.launcherHash || !HASH.test(launcher.launcherHash) || typeof launcher.version !== "string" || !launcher.version || !Number.isFinite(clock)) fail();
+   const maxResponseBytes = requestedOutputTokens * 4, maxWireBytes = maxResponseBytes * 6 + 256;
+   if (!Number.isSafeInteger(maxResponseBytes) || !Number.isSafeInteger(maxWireBytes)) fail();
+-  if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"].includes(key))) fail();
++  if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash", "imageAttachments"].includes(key))) fail();
+   const normalizedRequest = {
+     systemText: request.systemText === undefined ? "" : request.systemText,
+     userText: request.userText === undefined ? "" : request.userText,
+@@ -62,6 +62,9 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
+     configurationManifestHash: request.configurationManifestHash === undefined ? null : request.configurationManifestHash,
+     inputManifestHash: request.inputManifestHash === undefined ? null : request.inputManifestHash,
+   };
++  const images=request.imageAttachments===undefined?[]:request.imageAttachments;
++  if (!Array.isArray(images) || images.length > 16 || images.some(row => !row || Object.keys(row).sort().join("|") !== "byteLength|path|sha256" || typeof row.path !== "string" || !row.path || row.path.includes("\0") || !HASH.test(row.sha256 || "") || !Number.isSafeInteger(row.byteLength) || row.byteLength < 4 || row.byteLength > 20_000_000)) fail();
++  if(images.length)normalizedRequest.imageAttachments=images;
+   const configurationHash = normalizedRequest.configurationManifestHash;
+   if (configurationHash !== null && (typeof configurationHash !== "string" || (!P00_CONTEXT_HASH.test(configurationHash) && !HASH.test(configurationHash)))) error("output-budget-rejected", "bounded configuration manifest hash is invalid");
+   if (typeof normalizedRequest.systemText !== "string" || typeof normalizedRequest.userText !== "string" || (normalizedRequest.inputManifestHash !== null && !HASH.test(normalizedRequest.inputManifestHash))) fail();
+@@ -74,17 +77,20 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
+   const requestBytes = byteLength(stdinPayload) + byteLength(JSON.stringify(wireSchema));
+   // Codex CLI adds its own system/tool prompt: live usage for a 20-byte prompt was 20,687 and 23,184 input tokens
+   // (codex 0.156.1, 2026-10-10), so the old 2,048 allowance under-counted unsafely.
+-  const estimatedInputTokens = Math.ceil(requestBytes / 2) + CODEX_CLI_OVERHEAD_TOKENS;
++  // The CLI does not expose image-token counts before dispatch. Hash and measure
++  // the JPEG bytes, then reserve a conservative image estimate plus CLI overhead.
++  const imageInputTokens = images.reduce((sum, row) => sum + Math.max(8192, Math.ceil(row.byteLength / 8)), 0);
++  const estimatedInputTokens = Math.ceil(requestBytes / 2) + CODEX_CLI_OVERHEAD_TOKENS + imageInputTokens;
+   const reservedOutputTokens = requestedOutputTokens + Math.ceil(requestedOutputTokens * 0.35);
+   if (!Number.isSafeInteger(requestBytes) || estimatedInputTokens + reservedOutputTokens > boundedContextCeilingTokens) fail();
+   const body = {
+     schemaVersion: 1, admissionClass: "bounded-response-v1", provider: "codex-subscription", transport, model, accountId, taskName, reasoningEffort, requestedOutputTokens,
+-    maxResponseBytes, maxWireBytes, boundedContextCeilingTokens, requestBytes, estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, configurationManifestHash: normalizedRequest.configurationManifestHash, inputManifestHash: normalizedRequest.inputManifestHash,
++    maxResponseBytes, maxWireBytes, boundedContextCeilingTokens, requestBytes, ...(images.length?{imageInputTokens}:{}), estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, configurationManifestHash: normalizedRequest.configurationManifestHash, inputManifestHash: normalizedRequest.inputManifestHash,
+     policyHash, launcherHash: launcher.launcherHash, launcherVersion: launcher.version, wireSchemaHash: hashCodexValue(wireSchema), stdinHash: sha(stdinPayload), preparedRequestId,
+     observedAt: clock, expiresAt: clock + 60_000,
+   };
+   if (typeof preparedRequestId !== "string" || !preparedRequestId || !Number.isSafeInteger(body.expiresAt)) fail();
+-  const requestHash = hashCodexValue({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, boundedContextCeilingTokens, requestBytes, estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, policyHash, launcherHash: body.launcherHash, wireSchemaHash: body.wireSchemaHash, stdinHash: body.stdinHash });
++  const requestHash = hashCodexValue({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, boundedContextCeilingTokens, requestBytes, ...(images.length?{imageInputTokens}:{}), estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, policyHash, launcherHash: body.launcherHash, wireSchemaHash: body.wireSchemaHash, stdinHash: body.stdinHash });
+   const boundedResponse = { ...body, requestHash };
+   boundedResponse.evidenceHash = hashCodexValue(boundedResponse);
+   const budget = {
+diff --git a/build/tools/lib/codex_text_client.mjs b/build/tools/lib/codex_text_client.mjs
+index 51614ab..bacea27 100644
+--- a/build/tools/lib/codex_text_client.mjs
++++ b/build/tools/lib/codex_text_client.mjs
+@@ -16,18 +16,18 @@ export async function selectCodexAccounts({root,clock=Date.now,detailed=false,ho
+ function cooldownUntil(root,id,homeDir){try{const text=fs.readFileSync(codexCooldownMarker(root,id,{homeDir}),"utf8").trim(),date=Date.parse(text);return Number.isFinite(date)?{nextEligibleAt:new Date(date).toISOString()}:null;}catch{return null;}}
+ function eligible(root,id,now,homeDir){try{const raw=fs.readFileSync(codexCooldownMarker(root,id,{homeDir}),"utf8").trim(),time=Date.parse(raw);if(!Number.isFinite(time))throw Object.assign(new Error("malformed Codex quota marker"),{code:"TRANSPORT_FAILURE"});return time<=now;}catch(e){if(e.code==="ENOENT")return true;throw e;}}
+ function launcherInfo(root,env,resolveLauncher){const repo=path.join(root,"build","runtime","tools","codex-cli","node_modules");try{const pkg=JSON.parse(fs.readFileSync(path.join(repo,"@openai","codex","package.json"),"utf8")),bin=pkg.bin,rel=typeof bin==="string"?bin:bin?.codex;if(rel){const script=path.join(repo,"@openai","codex",rel);if(fs.existsSync(script))return {command:process.execPath,args:[script]};}}catch{}const resolved=resolveLauncher({configuredPath:env.CODEX_CLI_PATH,platform:process.platform});if(typeof resolved==="string")return {command:resolved,args:[]};if(resolved?.found&&resolved.runnable)return {command:resolved.executable,args:resolved.prefixArgs||[]};if(resolved?.command)return resolved;throw Object.assign(new Error("Codex CLI launcher is unavailable"),{code:"AUTH_UNAVAILABLE"});}
+-export async function callCodexText({root,model,reasoningEffort,systemText,userText,responseContract,requestedOutputTokens,requestId:preparedRequestId=null,maxOutputTokens,providerOutputTokens=maxOutputTokens,timeoutMs,account,nativeReservation,preparedLaunch,boundedResponse,outputBudget,env=process.env,spawnImpl=nodeSpawn,resolveLauncher=resolveCodexLauncher,verifyPreparedLauncher,clock=Date.now}={}){if(!allowed.has(model)||!["medium","high"].includes(reasoningEffort))throw Object.assign(new Error("unsupported Codex subscription route"),{code:"AUTH_UNAVAILABLE"});let cli,argv,stdinPayload,boundedSchema=null,boundedMode=false,engineResponseId=null;
++export async function callCodexText({root,model,reasoningEffort,systemText,userText,responseContract,imageAttachments=[],requestedOutputTokens,requestId:preparedRequestId=null,maxOutputTokens,providerOutputTokens=maxOutputTokens,timeoutMs,account,nativeReservation,preparedLaunch,boundedResponse,outputBudget,env=process.env,spawnImpl=nodeSpawn,resolveLauncher=resolveCodexLauncher,verifyPreparedLauncher,clock=Date.now}={}){if(!allowed.has(model)||!["medium","high"].includes(reasoningEffort))throw Object.assign(new Error("unsupported Codex subscription route"),{code:"AUTH_UNAVAILABLE"});let cli,argv,stdinPayload,boundedSchema=null,boundedMode=false,engineResponseId=null;
+  if(model==="gpt-6-luna"&&boundedResponse){
+   const reject=()=>{throw Object.assign(new Error("prepared bounded Luna admission is missing or changed"),{code:"output-budget-rejected",errorClass:"output-budget-rejected",preDispatch:true,admissionReason:"ADMISSION_EVIDENCE_INVALID"});};
+   if(!preparedLaunch||preparedLaunch.kind!=="bounded-response-v1"||preparedLaunch.id!==boundedResponse.preparedRequestId||preparedLaunch.accountId!==account?.id||preparedLaunch.model!==model||preparedLaunch.transport!=="codex-exec"||preparedLaunch.reasoningEffort!==reasoningEffort||preparedLaunch.requestedOutputTokens!==requestedOutputTokens||preparedLaunch.expiresAt<=clock()||requestedOutputTokens!==outputBudget?.requestedOutputTokens||nativeReservation!=null||(maxOutputTokens!==undefined&&maxOutputTokens!==requestedOutputTokens)||(providerOutputTokens!==undefined&&providerOutputTokens!==null))reject();
+-  const preparedRequest={systemText,userText,responseContract:responseContract===undefined?null:responseContract,configurationManifestHash:preparedLaunch.request.configurationManifestHash,inputManifestHash:preparedLaunch.request.inputManifestHash};
++  const preparedRequest={systemText,userText,responseContract:responseContract===undefined?null:responseContract,configurationManifestHash:preparedLaunch.request.configurationManifestHash,inputManifestHash:preparedLaunch.request.inputManifestHash,imageAttachments};
+   if(preparedRequestId&&preparedRequestId!==boundedResponse.requestHash)reject();preparedRequestId=boundedResponse.requestHash;engineResponseId=hashCodexValue({requestHash:boundedResponse.requestHash,identity:"response-id-v1"});
+   if(!preparedRequest.responseContract||preparedRequest.responseContract.type!=="object"||preparedRequest.responseContract.additionalProperties!==false||!Array.isArray(preparedRequest.responseContract.required)||!preparedRequest.responseContract.properties)reject();
+   try{const checked=verifyBoundedRequest({boundedResponse,budget:outputBudget,request:preparedRequest,taskName:preparedLaunch.taskName,model,accountId:account?.id,transport:"codex-exec",reasoningEffort,requestedOutputTokens,policyHash:preparedLaunch.policyHash,launcher:preparedLaunch.launcher,clock});stdinPayload=checked.stdinPayload;boundedSchema=checked.wireSchema;}catch{reject();}
+   if(stdinPayload!==preparedLaunch.stdinPayload||JSON.stringify(boundedSchema)!==JSON.stringify(preparedLaunch.wireSchema)||!outputBudget||outputBudget.reservationSupported!==false||outputBudget.reservedOutputTokens!==null||outputBudget.providerOutputTokens!==null||outputBudget.inputTokens!==null||outputBudget.measurementStatus!=="unavailable")reject();
+   cli=preparedLaunch.launcher;if(typeof verifyPreparedLauncher==="function")await verifyPreparedLauncher(preparedLaunch);else reject();
+   const scratch=path.join(root,"build","runtime","codex-text",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});const output=path.join(scratch,"answer.txt"),schemaFile=path.join(scratch,"wire-schema.json");fs.writeFileSync(schemaFile,JSON.stringify(boundedSchema),{flag:"wx"});
+-  argv=[...cli.args,"exec","--json","--ephemeral","-m","gpt-6-luna","-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort=\"${reasoningEffort}\"`,"-c","notify=[]","-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false","--output-schema",schemaFile,"-o",output,"-"];boundedMode=true;
++  argv=[...cli.args,"exec","--json","--ephemeral","-m","gpt-6-luna","-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort=\"${reasoningEffort}\"`,"-c","notify=[]","-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false","--output-schema",schemaFile,"-o",output,...(imageAttachments.length?["--image",imageAttachments.map(row=>path.resolve(root,row.path)).join(",")]:[]),"-"];boundedMode=true;
+  }else if(model==="gpt-6-luna"){
+   const profile=preparedLaunch?.profile,res=profile?.reservationControlMapping,measurement=preparedLaunch?.measurement;
+   const envelope=preparedLaunch?.envelope,capability=preparedLaunch?.capability,expectedReservation=requestedOutputTokens+Math.ceil(requestedOutputTokens*.35),reject=reason=>{throw Object.assign(new Error("prepared Luna admission is missing or changed"),{code:"output-budget-rejected",errorClass:"output-budget-rejected",preDispatch:true,completionStatus:"rejected-before-dispatch",admissionReason:reason});};
+diff --git a/build/tools/lib/final_watchthrough.mjs b/build/tools/lib/final_watchthrough.mjs
+index 9a62ca2..f34aa51 100644
+--- a/build/tools/lib/final_watchthrough.mjs
++++ b/build/tools/lib/final_watchthrough.mjs
+@@ -98,6 +98,20 @@ export function validateFinalWatchthroughReview({episode, sheet, review, reviewe
+       errors.push(`final watch-through review is malformed or not bound to sample ${sample.beat}`);
+       continue;
+     }
++    if (review.observerContract === "p12-split-watchthrough-v1") {
++      const parts = row.modalityVerdicts;
++      if (!Array.isArray(parts) || parts.length !== 2 || parts[0]?.authoredBy?.provider !== "codex-subscription" || parts[0]?.authoredBy?.model !== "gpt-6-luna" || parts[0]?.authoredBy?.modality !== "image/jpeg" ||
++          parts[1]?.authoredBy?.provider !== "gemini" || parts[1]?.authoredBy?.model !== "gemini-3-flash-preview" || parts[1]?.authoredBy?.modality !== "audio/wav" ||
++          !parts[0].receipt || !parts[1].receipt || JSON.stringify(parts[0].mediaHashes) !== JSON.stringify(sample.frames.map(frame => `sha256:${frame.sha256}`)) && JSON.stringify(parts[0].mediaHashes) !== JSON.stringify(sample.frames.map(frame => frame.sha256)) ||
++          ![sample.audio?.sha256, `sha256:${sample.audio?.sha256}`].includes(parts[1].mediaHashes?.[0]) || parts[1].mediaHashes?.length !== 1 ||
++          row.verdict !== (parts[0].verdict === "PASS" && parts[0].narrationVisualMatch === true && parts[0].textOverflow === false && parts[1].verdict === "PASS" ? "PASS" : "FAIL") ||
++          (row.verdict === "FAIL" && !["image/jpeg", "audio/wav"].includes(row.defect?.modality))) errors.push(`final watch-through split authorship is invalid for ${sample.beat}`);
++      const imageReceipt=parts?.[0]?.receipt,audioReceipt=parts?.[1]?.receipt;
++      if(imageReceipt?.provider!=="codex-subscription"||imageReceipt.selectedModel!=="gpt-6-luna"||imageReceipt.reasoningEffort!=="high"||imageReceipt.taskName!=="p12-independent-review"||imageReceipt.requestId===producerRunId||
++          JSON.stringify((imageReceipt?.outputBudget?.boundedResponse?.request?.imageAttachments||[]).map(item=>String(item.sha256).replace(/^sha256:/,"")))!==JSON.stringify(sample.frames.map(frame=>frame.sha256))||
++          audioReceipt?.provider!=="gemini"||audioReceipt.model!=="gemini-3-flash-preview"||audioReceipt.endpoint!=="generateContent"||audioReceipt.finishReason!=="STOP"||audioReceipt.requestId===producerRunId||
++          audioReceipt.media?.length!==2||audioReceipt.media[0].sha256!==sample.frames[0].sha256||audioReceipt.media[1].sha256!==sample.audio?.sha256||audioReceipt.media[1].mimeType!=="audio/wav")errors.push(`final watch-through media receipts are invalid for ${sample.beat}`);
++    }
+     // W515: the optional repair routing hint is checked against the sample it is bound to; absent is valid.
+     const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample});
+     if (defectErrors.length) { errors.push(...defectErrors); continue; }
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 0567c34..f6c0bd2 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -1010,6 +1010,9 @@ export const GATE_FILES_AUTO = [
+   "build/tools/test_route_health_codex_accounts.mjs",
+   "build/tools/p13_finalize.mjs",
+   "build/tools/lib/p_delivery_adapters.mjs",
++  "build/tools/lib/luna_image_watchthrough_qualification.mjs",
++  "build/tools/qualify_luna_image_watchthrough.mjs",
++  "build/tools/test_w525_watchthrough_split.mjs",
+   "build/tools/test_p11_render_route.mjs",
+   "build/tools/test_render_oracle_static.mjs",
+   "build/tools/test_p12_p13_pipeline.mjs",
+diff --git a/build/tools/lib/luna_image_watchthrough_qualification.mjs b/build/tools/lib/luna_image_watchthrough_qualification.mjs
+new file mode 100644
+index 0000000..51c319e
+--- /dev/null
++++ b/build/tools/lib/luna_image_watchthrough_qualification.mjs
+@@ -0,0 +1,39 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {spawn} from "node:child_process";
++import {selectCodexAccounts} from "./codex_text_client.mjs";
++import {codexAccountHome} from "./codex_accounts.mjs";
++
++const RELATIVE="build/qualification/luna_image_watchthrough_v1.json";
++const FRAMES=["plan/orders/W524/frame-one.jpg","plan/orders/W524/frame-two.jpg"];
++const ROUTE_FILES=["build/tools/lib/codex_bounded_response.mjs","build/tools/lib/codex_text_client.mjs","build/tools/lib/p_codex_admission_services.mjs","build/tools/lib/p_luna_routes.mjs","build/tools/lib/p_actual_media_review.mjs"];
++const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
++const canonical=value=>JSON.stringify(value,(_,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
++const imageFile=(root,relative)=>{const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new Error("image qualification path escapes root");const bytes=fs.readFileSync(file);if(bytes[0]!==0xff||bytes[1]!==0xd8||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9)throw new Error("image qualification requires JPEG bytes");return {file,sha256:sha(bytes),byteLength:bytes.length};};
++const implementationHashes=root=>Object.fromEntries(ROUTE_FILES.map(relative=>[relative,sha(fs.readFileSync(path.join(root,relative)))]));
++export function inspectLunaImageWatchthroughQualification({root=process.cwd()}={}){
++ try{
++  const record=JSON.parse(fs.readFileSync(path.join(root,RELATIVE),"utf8")),{evidenceHash,...body}=record;
++  if(record.status==="DEFERRED"&&sha(canonical(body))===evidenceHash)return {status:"FAIL",code:"IMAGE_QUALIFICATION_DEFERRED",detail:record.code||"AUTH_UNAVAILABLE"};
++  if(record.schemaVersion!==1||record.status!=="QUALIFIED"||record.source!=="live"||record.model!=="gpt-6-luna"||record.reasoningEffort!=="high"||sha(canonical(body))!==evidenceHash||canonical(record.implementationHashes)!==canonical(implementationHashes(root))||Date.parse(record.expiresAt)<=Date.now()||!Array.isArray(record.images)||record.images.length!==2||!Array.isArray(record.cases)||record.cases.length!==2||record.cases.some(row=>row.pass!==true||!row.probeId||!row.responseSha256||sha(row.answer||"")!==row.responseSha256)||record.cases[0].answer?.toLowerCase().includes("blue")!==true||record.cases[0].answer?.toLowerCase().includes("magenta")!==true||record.cases[1].answer?.toLowerCase().includes("false")!==true)return {status:"FAIL",code:"IMAGE_QUALIFICATION_INVALID"};
++  for(let i=0;i<2;i++){const actual=imageFile(root,FRAMES[i]),saved=record.images[i];if(saved.path!==FRAMES[i]||saved.sha256!==actual.sha256||saved.byteLength!==actual.byteLength)return {status:"FAIL",code:"IMAGE_QUALIFICATION_STALE"};}
++  return {status:"PASS",code:"QUALIFIED",fingerprint:evidenceHash};
++ }catch{return {status:"FAIL",code:"IMAGE_QUALIFICATION_MISSING"};}
++}
++function invoke({root,account,prompt,images}){return new Promise((resolve,reject)=>{
++ const args=["exec","-m","gpt-6-luna","-s","read-only","-c","approval_policy=\"never\"","-c","model_reasoning_effort=\"high\"","--image",images.map(row=>row.file).join(","),"-"];
++ const child=spawn("codex",args,{cwd:root,env:{...process.env,CODEX_HOME:codexAccountHome(account.id)},shell:false,windowsHide:true,stdio:["pipe","pipe","pipe"]});let stdout="",stderr="";
++ child.stdout.on("data",chunk=>{stdout+=chunk.toString();if(stdout.length>100000)child.kill();});child.stderr.on("data",chunk=>{stderr+=chunk.toString();if(stderr.length>100000)child.kill();});child.on("error",reject);child.on("close",code=>code===0?resolve({answer:stdout.trim(),stderr:stderr.slice(0,4000)}):reject(Object.assign(new Error(stderr.slice(0,500)||`Codex exited ${code}`),{code})));child.stdin.end(prompt);
++ });}
++export async function qualifyLunaImageWatchthrough({root=process.cwd()}={}){
++ const images=FRAMES.map(relative=>({path:relative,...imageFile(root,relative)}));const accounts=await selectCodexAccounts({root});if(!accounts.length)throw new Error("no authenticated Codex subscription account is available");
++ const cases=[];for(const [id,prompt,check] of [["description","Describe the actual colors of image one and image two in one sentence. Do not infer from filenames.",answer=>/blue/i.test(answer)&&/magenta/i.test(answer)],["mismatch","Are the attached images red and green respectively? Answer TRUE or FALSE and name their actual colors.",answer=>/false/i.test(answer)&&/blue/i.test(answer)&&/magenta/i.test(answer)]]){
++  const result=await invoke({root,account:accounts[0],prompt,images});const pass=check(result.answer);cases.push({id,promptSha256:sha(prompt),answer:result.answer,probeId:`w525-${id}-${crypto.randomUUID()}`,cliSessionId:null,responseSha256:sha(result.answer),pass});if(!pass)throw new Error(`Luna image qualification ${id} failed`);
++ }
++ const record={schemaVersion:1,status:"QUALIFIED",source:"live",model:"gpt-6-luna",reasoningEffort:"high",accountId:accounts[0].id,implementationHashes:implementationHashes(root),images:images.map(({path,sha256,byteLength})=>({path,sha256,byteLength})),cases,createdAt:new Date().toISOString(),expiresAt:"2026-12-31T00:00:00.000Z"};record.evidenceHash=sha(canonical(record));fs.mkdirSync(path.dirname(path.join(root,RELATIVE)),{recursive:true});fs.writeFileSync(path.join(root,RELATIVE),JSON.stringify(record,null,2)+"\n");return {status:"QUALIFIED",qualificationPath:RELATIVE,evidenceHash:record.evidenceHash};
++}
++export function recordLunaImageQualificationDefer({root=process.cwd(),code}={}){
++ if(inspectLunaImageWatchthroughQualification({root}).status==="PASS")return JSON.parse(fs.readFileSync(path.join(root,RELATIVE),"utf8"));
++ const record={schemaVersion:1,status:"DEFERRED",source:"sandbox-probe",model:"gpt-6-luna",reasoningEffort:"high",images:FRAMES.map(relative=>{const {sha256,byteLength}=imageFile(root,relative);return {path:relative,sha256,byteLength};}),code:String(code||"AUTH_UNAVAILABLE").slice(0,80),observedAt:new Date().toISOString()};record.evidenceHash=sha(canonical(record));fs.mkdirSync(path.dirname(path.join(root,RELATIVE)),{recursive:true});fs.writeFileSync(path.join(root,RELATIVE),JSON.stringify(record,null,2)+"\n");return record;
++}
+diff --git a/build/tools/lib/p12_critic_defect.mjs b/build/tools/lib/p12_critic_defect.mjs
+index bb2fd10..c027ada 100644
+--- a/build/tools/lib/p12_critic_defect.mjs
++++ b/build/tools/lib/p12_critic_defect.mjs
+@@ -16,6 +16,7 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
+   type: "object", additionalProperties: false, required: ["problem", "severity", "cause", "recommendedAction"],
+   properties: {
+     problem: {type: "string", minLength: 12, maxLength: 600},
++    modality: {enum: ["image/jpeg", "audio/wav"]},
+     severity: {enum: ["critical", "major", "minor"]},
+     timestamp: {type: "number", minimum: 0},
+     beatId: {type: "string", minLength: 1, maxLength: 160},
+@@ -31,7 +32,7 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
+ 
+ /** Text appended to the critic prompt: the defect is optional and only valid on a FAIL verdict. */
+ export const CRITIC_DEFECT_PROMPT = `If and only if the verdict is "FAIL", you may add a "defect" object so the failure can be repaired at its own component:
+-"defect":{"problem":"<what is wrong, concrete>","severity":"critical"|"major"|"minor","timestamp":<seconds in the final video>,"beatId":"<beat id>","chapterId":"<chapter id>","cause":"retrieval"|"continuity"|"pacing"|"text-overflow"|"ambiguous","recommendedAction":"re-search"(retrieval)|"next-shortlist"(continuity)|"retime"(pacing)|"retime-or-reframe"(text-overflow)|"human-review"(ambiguous),"replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
++"defect":{"problem":"<what is wrong, concrete>","modality":"image/jpeg"|"audio/wav","severity":"critical"|"major"|"minor","timestamp":<seconds in the final video>,"beatId":"<beat id>","chapterId":"<chapter id>","cause":"retrieval"|"continuity"|"pacing"|"text-overflow"|"ambiguous","recommendedAction":"re-search"(retrieval)|"next-shortlist"(continuity)|"retime"(pacing)|"retime-or-reframe"(text-overflow)|"human-review"(ambiguous),"replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
+ Use cause "retrieval" when the footage itself is wrong for the sentence, "continuity" when it is acceptable alone but breaks the sequence, "pacing" for a timing mismatch, "text-overflow" for clipped composited text and "ambiguous" when you cannot name one component. Omit "defect" on PASS and whenever you are unsure; never invent identifiers.`;
+ 
+ /** The request-side contract a transport forwards to the critic route (prompt suffix plus the schema the response is checked against). */
+diff --git a/build/tools/lib/p_actual_media_review.mjs b/build/tools/lib/p_actual_media_review.mjs
+index ed51e30..54c6145 100644
+--- a/build/tools/lib/p_actual_media_review.mjs
++++ b/build/tools/lib/p_actual_media_review.mjs
+@@ -1,13 +1,17 @@
+ import crypto from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
+-import {buildPipelinePolicy,validatePActualMediaPolicy} from "./p_pipeline_policy.mjs";
++import {buildPipelinePolicy,validatePActualMediaPolicy,validatePFinalWatchthroughPolicy} from "./p_pipeline_policy.mjs";
+ import {preparePMediaObservationPackets,runPMediaObservationPackets,validatePMediaObservationCoverage,inspectPMediaObservationPackets} from "./p_media_observation_packets.mjs";
+ import {admitLunaOutputBudget,validateLunaReceipt} from "./p_luna_routes.mjs";
+ import {isCodexAccount} from "./codex_accounts.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
+ import {reuseValueHash} from "./reuse_identity.mjs";
+ import {CRITIC_DEFECT_CONTRACT,validateCriticDefect} from "./p12_critic_defect.mjs";
++import {inspectLunaImageWatchthroughQualification} from "./luna_image_watchthrough_qualification.mjs";
++import {createGeminiActualMediaObserver,inspectGeminiActualMediaObserver} from "./gemini_actual_media_observer.mjs";
++import {runLunaCompletion} from "./p_luna_routes.mjs";
++import {finalWatchthroughPrompt} from "./final_watchthrough.mjs";
+ 
+ const chapterReviewPrefix="chapterReview/";
+ export function mergePChapterReviews(parts) {
+@@ -36,13 +40,40 @@ function bound(root,relative){const bytes=fs.readFileSync(safeFile(root,relative
+ function packetFile(root,row){if(!row||typeof row.path!=="string"||!row.path||path.isAbsolute(row.path)||path.win32.isAbsolute(row.path)||row.path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw Object.assign(new Error("P12 media packet path is unsafe"),{code:"MISSING_FIELD"});const base=path.resolve(root),file=path.resolve(base,row.path);if(!file.startsWith(`${base}${path.sep}`))throw Object.assign(new Error("P12 media packet escapes the project root"),{code:"MISSING_FIELD"});const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||!/^[a-f0-9]{64}$/i.test(hashValue(row.sha256))||sha(fs.readFileSync(file))!==hashValue(row.sha256))throw Object.assign(new Error(`P12 media packet is missing, unsafe, or stale: ${row.path}`),{code:"STALE_CHECKPOINT"});return {path:row.path,sha256:`sha256:${hashValue(row.sha256)}`,mediaType:row.mediaType};}
+ function unavailable(){return Object.assign(new Error("P12 actual-media review transport is unavailable; defer without consuming semantic repair"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED"});}
+ /** The watch-through has a stricter modality contract than the Gemini chapter/final review. */
+-export function inspectPFinalWatchthroughCapability({policy}={}){
++export function inspectPFinalWatchthroughCapability({root,policy}={}){
+  const route=policy?.productionLunaTransport;
+  if(!route||route.group?.outputAdmissionClass!=="bounded-response-v1")return {status:"FAIL",code:"WATCHTHROUGH_ROUTE_UNQUALIFIED",modalities:[],serviceBindings:{transport:false}};
+- // codex exec exposes --image, but the qualified bounded-response admission in p_luna_routes.mjs
+- // accepts text only. It has no authenticated WAV attachment or media input measurement.
+- return {status:"FAIL",code:"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",modalities:[],serviceBindings:{transport:false},
+-  detail:"P12 Luna bounded-response admission qualifies text only; JPEG and WAV observation has no qualified receipt path."};
++ if(!policy?.finalWatchthrough?.group||!root)return {status:"FAIL",code:"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",modalities:[],serviceBindings:{transport:false}};
++ try{const routing=readJson(root,"build/config/llm_routing.json"),checked=validatePFinalWatchthroughPolicy({routing});if(!checked.ok||checked.policyHash!==policy.finalWatchthrough.policyHash||canonical(checked.group)!==canonical(policy.finalWatchthrough.group))return {status:"FAIL",code:"WATCHTHROUGH_POLICY_STALE",modalities:[],serviceBindings:{transport:false}};}catch{return {status:"FAIL",code:"WATCHTHROUGH_POLICY_UNREADABLE",modalities:[],serviceBindings:{transport:false}};}
++ const image=inspectLunaImageWatchthroughQualification({root}),audio=inspectGeminiActualMediaObserver({root});
++ const missing=[...(image.status==="PASS"?[]:[`image/jpeg: ${image.code}`]),...(audio.status==="PASS"?[]:[`audio/wav: ${audio.code}`])];
++ return {status:missing.length?"FAIL":"PASS",code:missing.length?"WATCHTHROUGH_MODALITY_UNQUALIFIED":"QUALIFIED",modalities:[...(image.status==="PASS"?["image/jpeg"]:[]),...(audio.status==="PASS"?["audio/wav"]:[])],qualificationRefs:[image.fingerprint||null,audio.qualificationRefs?.[0]||null].filter(Boolean),serviceBindings:{transport:!missing.length},detail:missing.join("; ")};
++}
++
++const FRAME_RESPONSE_SCHEMA={type:"object",additionalProperties:false,required:["verdict","narrationVisualMatch","textOverflow","observedNarration","note"],properties:{verdict:{enum:["PASS","FAIL"]},narrationVisualMatch:{type:"boolean"},textOverflow:{type:"boolean"},observedNarration:{type:"string"},note:{type:"string"}}};
++const watchHash=value=>sha(Buffer.from(canonical(value)));
++function watchCacheFile(context,key){return path.join(context.root,"build/runtime/watchthrough_samples",context.episode,`${key}.json`);}
++function readWatchCache(context,key,validate){try{const record=JSON.parse(fs.readFileSync(watchCacheFile(context,key),"utf8")),{entryHash,...body}=record;if(record.key!==key||entryHash!==watchHash(body)||!validate(record))return null;return record;}catch{return null;}}
++function writeWatchCache(context,key,record){const file=watchCacheFile(context,key),body={key,...record},entry={...body,entryHash:watchHash(body)};fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,JSON.stringify(entry)+"\n",{flag:"wx"});fs.renameSync(tmp,file);return entry;}
++function imagePrompt(sample){return `Independent final picture review. Observe ONLY the attached chronological JPEG frames. The supplied narration is context, not visual evidence. Narration: ${sample.narration}. Visual intent: ${JSON.stringify(sample.intent||{})}. Beat window: ${JSON.stringify(sample.window)}. Check factual match, continuity, timing and clipped composited text. Return verdict PASS only if all sampled frames support the narration and no text is clipped. The note must say: shows: <concrete visible detail> | narration: <relation to sentence> | verdict because: <reason>. Describe the actual picture. Return only the required JSON fields.`;}
++function audioQuestions(sample){return [{questionId:"frame_context",mediaIds:["frame"],question:"Briefly describe the attached reference frame. Do not use it to infer audio."},{questionId:"audio_match",mediaIds:["audio"],question:`Listen to the WAV. Start the answer with MATCH or MISMATCH, then transcribe the intelligible speech. Does the audible narration match this expected segment: ${sample.narration}? If speech is unclear, answer MISMATCH and say why.`}];}
++function currentWatchMedia(root,packet){return {frames:packet.frames.map(row=>({...packetFile(root,row),byteLength:fs.statSync(safeFile(root,row.path)).size})),audio:packetFile(root,packet.audio)};}
++function validImageCache(context,record,frames){const receipt=record?.receipt,source={...context,runId:receipt?.runId};let parsed;try{parsed=JSON.parse(record.responseText);}catch{return false;}const {authoredBy:_author,...result}=record.result||{};return record?.modality==="image/jpeg"&&canonical(parsed)===canonical(result)&&record.result?.authoredBy?.provider==="codex-subscription"&&record.result.authoredBy.model==="gpt-6-luna"&&record.result.authoredBy.modality==="image/jpeg"&&["PASS","FAIL"].includes(record.result.verdict)&&record.responseHash===hashValue(receipt?.responseHash)&&validateLunaReceipt(receipt,{context:source,taskName:"p12-independent-review",policyHash:context.policy.productionLunaTransport.policyHash,responseText:record.responseText}).ok&&canonical(receipt?.outputBudget?.boundedResponse?.request?.imageAttachments)===canonical(frames.map(row=>({path:row.path,sha256:row.sha256,byteLength:row.byteLength})));}
++function validAudioCache(record,audio,frame,qualification){const evidence=record?.receipt,observation=record?.observation,answer=observation?.observations?.find(row=>row.questionId==="audio_match")?.answer||"",match=/^MATCH\b/i.test(answer)&&observation?.verdict==="PASS";return record?.modality==="audio/wav"&&record.result?.authoredBy?.provider==="gemini"&&record.result.authoredBy.model==="gemini-3-flash-preview"&&record.result.authoredBy.modality==="audio/wav"&&record.result.answer===answer&&record.result.verdict===(match?"PASS":"FAIL")&&evidence?.provider==="gemini"&&evidence.model==="gemini-3-flash-preview"&&evidence.endpoint==="generateContent"&&evidence.qualificationFingerprint===qualification&&evidence.finishReason==="STOP"&&evidence.media?.length===2&&evidence.media[0].sha256===hashValue(frame.sha256)&&evidence.media[0].mimeType==="image/jpeg"&&evidence.media[1].sha256===hashValue(audio.sha256)&&evidence.media[1].mimeType==="audio/wav"&&evidence.requestId===observation?.requestId&&evidence.providerResponseId;}
++async function reviewWatchSample({context,services,packet,sample,capability,producerId,producerRequestId}){
++ const media=currentWatchMedia(context.root,packet),imageQualification=inspectLunaImageWatchthroughQualification({root:context.root}).fingerprint,audioQualification=inspectGeminiActualMediaObserver({root:context.root}).qualificationRefs?.[0];
++ const imageText=imagePrompt(sample),imageSystem="You are an independent final video frame reviewer. Observe the attached images only.",images=media.frames.map(row=>({path:row.path,sha256:row.sha256,byteLength:row.byteLength})),routing=readJson(context.root,"build/config/llm_routing.json");
++ const imageKey=watchHash({modality:"image/jpeg",media:images.map(row=>row.sha256),prompt:[imageSystem,imageText],contract:FRAME_RESPONSE_SCHEMA,model:"gpt-6-luna",route:context.policy.productionLunaTransport.policyHash,qualification:imageQualification});
++ let image=readWatchCache(context,imageKey,row=>validImageCache(context,row,media.frames));
++ if(!image){const response=await runLunaCompletion({context,taskName:"p12-independent-review",routing,accountSelector:services.selectCodexAccounts,transport:services.codexTextTransport,input:{logicalUnitId:`watch-image:${imageKey}`,modality:"image/jpeg",systemText:imageSystem,userText:imageText,responseJsonSchema:FRAME_RESPONSE_SCHEMA,imageAttachments:images,requestedOutputTokens:1800}});if(response instanceof Error||response?.errorClass)throw response;const receipt=response?.routeEvidence,parsed=JSON.parse(response?.text||"null");if(!validateLunaReceipt(receipt,{context,taskName:"p12-independent-review",policyHash:context.policy.productionLunaTransport.policyHash,responseText:response.text}).ok||receipt.provider!=="codex-subscription"||receipt.selectedModel!=="gpt-6-luna"||receipt.reasoningEffort!=="high"||receipt.requestId===producerRequestId||receipt.sessionId===producerId||!["PASS","FAIL"].includes(parsed?.verdict)||typeof parsed.narrationVisualMatch!=="boolean"||typeof parsed.textOverflow!=="boolean"||typeof parsed.observedNarration!=="string"||typeof parsed.note!=="string")throw Object.assign(new Error("P12 image observer lacks exact Luna media receipt"),{code:"QA_BLOCK"});image=writeWatchCache(context,imageKey,{modality:"image/jpeg",result:{...parsed,authoredBy:{provider:"codex-subscription",model:"gpt-6-luna",modality:"image/jpeg"}},receipt,responseText:response.text,responseHash:hashValue(receipt.responseHash)});}
++ const questions=audioQuestions(sample),audioKey=watchHash({modality:"audio/wav",media:media.audio.sha256,referenceFrame:media.frames[0].sha256,questions,model:"gemini-3-flash-preview",qualification:audioQualification,route:context.policy.finalWatchthrough.policyHash});
++ let audio=readWatchCache(context,audioKey,row=>validAudioCache(row,media.audio,media.frames[0],audioQualification));
++ if(!audio){const observer=services.watchthroughGeminiObserver||createGeminiActualMediaObserver({root:context.root}).observe,requestId=`watch-${audioKey.slice(0,24)}-${crypto.randomUUID()}`,result=await observer({schemaVersion:1,requestId,episode:context.episode,runId:context.runId,scope:"P12_FINAL",itemId:packet.sampleId,producer:{provider:"engine",model:"p-stage-runtime",requestId:producerRequestId,sessionId:producerId},frames:[{mediaId:"frame",path:media.frames[0].path,sha256:hashValue(media.frames[0].sha256),mimeType:"image/jpeg"}],audio:[{mediaId:"audio",path:media.audio.path,sha256:hashValue(media.audio.sha256),mimeType:"audio/wav"}],promptQuestions:questions,qualificationPath:"build/qualification/gemini_actual_media_v1.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"});if(!result?.ok)throw Object.assign(new Error(result?.reason||"Gemini audio observation deferred"),{code:result?.code||"AUTH_UNAVAILABLE",errorClass:result?.errorClass||"AUTH_UNAVAILABLE",action:"DEFER"});const answer=result.observation?.observations?.find(row=>row.questionId==="audio_match")?.answer||"",match=/^MATCH\b/i.test(answer)&&result.observation.verdict==="PASS";audio=writeWatchCache(context,audioKey,{modality:"audio/wav",result:{verdict:match?"PASS":"FAIL",answer,authoredBy:{provider:"gemini",model:"gemini-3-flash-preview",modality:"audio/wav"}},observation:result.observation,receipt:result.evidence});if(!validAudioCache(audio,media.audio,media.frames[0],audioQualification))throw Object.assign(new Error("P12 audio observer lacks exact Gemini media receipt"),{code:"QA_BLOCK"});}
++ const frameVerdict=image.result,audioVerdict=audio.result,passed=frameVerdict.verdict==="PASS"&&frameVerdict.narrationVisualMatch&&!frameVerdict.textOverflow&&audioVerdict.verdict==="PASS";const failedModality=frameVerdict.verdict==="FAIL"||!frameVerdict.narrationVisualMatch||frameVerdict.textOverflow?"image/jpeg":"audio/wav";
++ const note=`shows: ${frameVerdict.observedNarration} | narration: ${audioVerdict.answer}; ${sample.narration} | verdict because: ${passed?"picture and spoken WAV agree with the beat":`${failedModality} observation failed: ${failedModality==="image/jpeg"?frameVerdict.note:audioVerdict.answer}`}`;
++ const row={beat:sample.beat,frames:sample.frames,reviewInputSha256:sha(JSON.stringify({frames:sample.frames.map(x=>x.sha256),audio:sample.audio.sha256})),verdict:passed?"PASS":"FAIL",narrationVisualMatch:frameVerdict.narrationVisualMatch&&audioVerdict.verdict==="PASS",textOverflow:frameVerdict.textOverflow,observedNarration:frameVerdict.observedNarration,note,authoredBy:{provider:"split-observer",model:"gpt-6-luna+gemini-3-flash-preview",modality:"image/jpeg+audio/wav"},modalityVerdicts:[{...frameVerdict,receipt:image.receipt,mediaHashes:media.frames.map(x=>x.sha256)},{...audioVerdict,receipt:audio.receipt,mediaHashes:[media.audio.sha256]}]};
++ if(!passed)row.defect={problem:`${failedModality} observation: ${failedModality==="image/jpeg"?frameVerdict.note:audioVerdict.answer}`.slice(0,600).padEnd(12," "),severity:"major",cause:failedModality==="image/jpeg"&&frameVerdict.textOverflow?"text-overflow":"ambiguous",recommendedAction:failedModality==="image/jpeg"&&frameVerdict.textOverflow?"retime-or-reframe":"human-review",modality:failedModality};
++ return row;
+ }
+ 
+ export function createPFinalWatchthroughReviewTransport({context,services={}}={}){
+@@ -55,12 +86,13 @@ export function createPFinalWatchthroughReviewTransport({context,services={}}={}
+    ids.add(sample.sampleId);
+    for(const media of [...sample.frames,sample.audio])packetFile(context.root,media);
+   }
+-  // A text response or a frame-only response cannot attest that the WAV bytes were heard.
+-  // Keep the stage deferred until the director qualifies an audio-capable Luna route.
+-  const capability=inspectPFinalWatchthroughCapability({policy:context.policy});
++  const capability=inspectPFinalWatchthroughCapability({root:context.root,policy:context.policy});
+   if(capability.status!=="PASS")throw Object.assign(new Error(capability.detail||"P12 final watch-through Luna media route is unqualified"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED",capabilityCode:capability.code});
+-  if(typeof services.finalWatchthroughQualifiedTransport!=="function")throw unavailable();
+-  return services.finalWatchthroughQualifiedTransport(request);
++  const sheet=request.sheet;if(!sheet||sheet.episode!==context.episode||sheet.samples?.length!==request.packets.length||sheet.samples.some((sample,index)=>sample.beat!==request.packets[index].sampleId))throw Object.assign(new Error("P12 watch-through semantic sheet differs from the media census"),{code:"STALE_CHECKPOINT"});
++  const verdicts=[];for(let index=0;index<request.packets.length;index++)verdicts.push(await reviewWatchSample({context,services,packet:request.packets[index],sample:sheet.samples[index],capability,producerId:request.producerId,producerRequestId:request.producerRequestId}));
++  for(const packet of request.packets)for(const medium of [...packet.frames,packet.audio])packetFile(context.root,medium);
++  const observedMediaHashes=verdicts.flatMap(row=>row.modalityVerdicts.flatMap(verdict=>verdict.mediaHashes));
++  return {reviewerId:`watchthrough-${verdicts[0].modalityVerdicts[0].receipt.requestId}`,requestId:verdicts[0].modalityVerdicts[0].receipt.requestId,responseId:verdicts[0].modalityVerdicts[0].receipt.responseId,observedMediaHashes,review:{observerContract:"p12-split-watchthrough-v1",finalSha256:sheet.finalSha256,verdicts}};
+  };
+ }
+ function createNativePActualMediaReviewTransport({context,routeClients,services={}}={}){
+diff --git a/build/tools/lib/p_codex_admission_services.mjs b/build/tools/lib/p_codex_admission_services.mjs
+index 620fc75..7602342 100644
+--- a/build/tools/lib/p_codex_admission_services.mjs
++++ b/build/tools/lib/p_codex_admission_services.mjs
+@@ -1,4 +1,6 @@
+ import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
+ import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, hashCodexValue } from "./codex_admission_catalogue.mjs";
+ import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256, canonicalJson } from "./codex_native_request.mjs";
+ import { callCodexText } from "./codex_text_client.mjs";
+@@ -21,6 +23,19 @@ function validateCapability(capability, { model, accountId, transport, launcher,
+ }
+ export function createProductionCodexAdmissionServices({ context, env = process.env, clock = Date.now, dependencies = {} } = {}) {
+   if (!context?.root) throw new TypeError("Codex admission services require a project root");
++  const verifyImages = rows => {
++    if (!Array.isArray(rows) || rows.length > 16) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++    const base = path.resolve(context.root);
++    for (const row of rows) {
++      if (!row || typeof row.path !== "string" || !row.path || row.path.includes(",") || path.isAbsolute(row.path) || path.win32.isAbsolute(row.path) || row.path.split(/[\\/]/).some(part => !part || part === "." || part === "..") || !HASH.test(row.sha256 || "")) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++      const file = path.resolve(base, row.path);
++      if (!file.startsWith(`${base}${path.sep}`)) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++      let cursor = base;
++      for (const part of path.relative(base, file).split(path.sep)) { cursor = path.join(cursor, part); if (fs.lstatSync(cursor).isSymbolicLink()) refuse("MODALITY_MEASUREMENT_UNQUALIFIED"); }
++      const bytes = fs.readFileSync(file);
++      if (bytes.length !== row.byteLength || `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}` !== row.sha256 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++    }
++  };
+   const catalogue = dependencies.catalogue || CODEX_MODEL_CATALOGUE;
+   const profiles = dependencies.profiles || QUALIFIED_CODEX_CLI_PROFILES;
+   let lastClock = null;
+@@ -96,8 +111,9 @@ export function createProductionCodexAdmissionServices({ context, env = process.
+     if (frozen?.group?.outputAdmissionClass !== "bounded-response-v1" || !spec || spec.provider !== "codex-subscription" || spec.model !== model || spec.reasoningEffort !== reasoningEffort || policyHash !== frozen.policyHash || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || requestedOutputTokens > spec.maxTokens) refuse("BOUNDED_RESPONSE_NOT_FROZEN");
+     if (!Number.isSafeInteger(frozen.group.boundedContextCeilingTokens) || frozen.group.boundedContextCeilingTokens < 1 || boundedContextCeilingTokens !== frozen.group.boundedContextCeilingTokens) refuse("BOUNDED_CONTEXT_CEILING_UNAVAILABLE");
+     if (transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
+-    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"]);
++    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash", "imageAttachments"]);
+     if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !allowedKeys.has(key))) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
++    verifyImages(request.imageAttachments || []);
+     const launcher = await installed(), preparedRequestId = crypto.randomUUID(), observedAt = now();
+     const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, boundedContextCeilingTokens, clock: () => observedAt });
+     const expiresAt = built.boundedResponse.expiresAt;
+@@ -113,11 +129,12 @@ export function createProductionCodexAdmissionServices({ context, env = process.
+       if (record.expiresAt <= now()) { prepared.delete(id); refuse("ADMISSION_EVIDENCE_EXPIRED"); }
+       const currentInputManifestHash = context.runConfig?.inputHashes ? hashCodexValue(context.runConfig.inputHashes) : null;
+       if (context.policy?.productionLunaTransport?.group?.outputAdmissionClass !== "bounded-response-v1" || context.policy?.productionLunaTransport?.policyHash !== record.policyHash || (context.contextHash || null) !== record.request.configurationManifestHash || currentInputManifestHash !== record.request.inputManifestHash) refuse("CONFIGURATION_BINDING_CHANGED");
+-      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash };
++      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash, imageAttachments: request.imageAttachments || [] };
+       if (record.taskName !== request.taskName || record.model !== request.model || record.accountId !== request.account?.id || record.transport !== "codex-exec" || record.reasoningEffort !== request.reasoningEffort || record.requestedOutputTokens !== request.requestedOutputTokens) refuse("REQUEST_IDENTITY_CHANGED");
+       try { verifyBoundedRequest({ boundedResponse: evidence, budget: request.outputBudget, request: boundedRequest, taskName: record.taskName, model: record.model, accountId: record.accountId, transport: record.transport, reasoningEffort: record.reasoningEffort, requestedOutputTokens: record.requestedOutputTokens, policyHash: record.policyHash, launcher: record.launcher, clock: now }); }
+       catch { refuse("ADMISSION_EVIDENCE_INVALID"); }
+       if (evidence.evidenceHash !== record.boundedResponse.evidenceHash || request.outputBudget?.admissionEvidenceHash !== evidence.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
++      verifyImages(record.request.imageAttachments || []);
+       const current = await installed(); verifyLauncherUnchanged(record.launcher, current);
+       prepared.delete(id);
+       return callCodexText({ ...request, requestId: request.requestId || record.boundedResponse.requestHash, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });
+diff --git a/build/tools/lib/p_delivery_adapters.mjs b/build/tools/lib/p_delivery_adapters.mjs
+index 8899864..ae58715 100644
+--- a/build/tools/lib/p_delivery_adapters.mjs
++++ b/build/tools/lib/p_delivery_adapters.mjs
+@@ -21,7 +21,7 @@ import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.
+ import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
+ import {validateLunaReceipt} from "./p_luna_routes.mjs";
+-import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport} from "./p_actual_media_review.mjs";
++import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport,inspectPFinalWatchthroughCapability} from "./p_actual_media_review.mjs";
+ import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
+ import {readPArtifact} from "./p_stage_runtime.mjs";
+ import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
+@@ -616,7 +616,7 @@ export function createP12ProductionServices({context} = {}) {
+     writeP12DeliveryPackageArtifacts: input => writeP12DeliveryPackageArtifacts(input),
+     prepareP12FinalWatchthrough: input => prepareP12FinalWatchthrough(input),
+     runFinalWatchthroughReview: async ({context: active, sheet, packets, exactMediaHashes} = {}) => {
+-      const transport = active.services?.p12ActualMediaReviewTransport;
++      const transport = active.services?.finalWatchthroughReviewTransport;
+       if (typeof transport !== "function") throw Object.assign(new Error("P12 qualified final-watch-through observer is unavailable"), {code: "AUTH_UNAVAILABLE", action: "DEFER", errorClass: "AUTH_UNAVAILABLE"});
+       if (!Array.isArray(packets) || !packets.length || !Array.isArray(exactMediaHashes) || !exactMediaHashes.length) throw Object.assign(new Error("P12 final-watch-through media census is incomplete"), {code: "MISSING_FIELD"});
+       const expected = [];
+@@ -627,17 +627,25 @@ export function createP12ProductionServices({context} = {}) {
+       }
+       if (JSON.stringify([...expected].sort()) !== JSON.stringify([...exactMediaHashes].sort())) throw Object.assign(new Error("P12 watch-through exact media hashes differ from the persisted samples"), {code: "STALE_CHECKPOINT"});
+       // W515: the critic may attach an optional per-FAIL defect object (schema-validated below); absent verdicts keep the loop heuristics.
+-      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, producerId: active.stageRunId,
++      const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, sheet, producerId: active.stageRunId,
+         producerRequestId: active.stageRunId, root, defectContract: CRITIC_DEFECT_CONTRACT});
+-      const routeCheck = validateLunaReceipt(envelope?.routeEvidence, {context: active, taskName: "p12-independent-review", policyHash: active.policy?.productionLunaTransport?.policyHash});
+       const observed = (envelope?.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort();
+       const review = envelope?.review;
+-      if (!routeCheck.ok || !envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
+-          envelope.route?.provider !== "codex-subscription" || envelope.route?.model !== "gpt-6-luna" || envelope.route?.reasoningEffort !== "high" ||
+-          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
++      if (!envelope?.reviewerId || envelope.reviewerId === active.stageRunId || !envelope.requestId || !envelope.responseId ||
++          JSON.stringify(observed) !== JSON.stringify([...expected].sort()) || review?.observerContract !== "p12-split-watchthrough-v1" || review?.finalSha256 !== sheet.finalSha256 || !Array.isArray(review.verdicts)) {
+         throw Object.assign(new Error("P12 final-watch-through observer did not authenticate the exact current JPEG/WAV sample bytes"), {code: "QA_BLOCK"});
+       }
+-      for (const row of review.verdicts) if (row.authoredBy?.model !== "gpt-6-luna") throw Object.assign(new Error("P12 sample observation lacks qualified Luna authorship"), {code: "QA_BLOCK"});
++      const capability=inspectPFinalWatchthroughCapability({root,policy:active.policy});
++      if(capability.status!=="PASS"||review.verdicts.length!==packets.length)throw Object.assign(new Error("P12 split observer qualification or sample coverage is missing"),{code:"QA_BLOCK"});
++      for (let index=0;index<packets.length;index++) {
++        const row=review.verdicts[index],packet=packets[index],parts=row?.modalityVerdicts;
++        const frame=parts?.find(part=>part.authoredBy?.modality==="image/jpeg"),audio=parts?.find(part=>part.authoredBy?.modality==="audio/wav");
++        const frameReceipt=frame?.receipt,audioReceipt=audio?.receipt;
++        const validLuna=validateLunaReceipt(frameReceipt,{context:{...active,runId:frameReceipt?.runId},taskName:"p12-independent-review",policyHash:active.policy?.productionLunaTransport?.policyHash}).ok;
++        const imageHashes=(frameReceipt?.outputBudget?.boundedResponse?.request?.imageAttachments||[]).map(item=>String(item.sha256).replace(/^sha256:/,""));
++        const gemMedia=audioReceipt?.media||[];
++        if(row?.beat!==packet.sampleId||!Array.isArray(parts)||parts.length!==2||!frame||!audio||frame.authoredBy.provider!=="codex-subscription"||frame.authoredBy.model!=="gpt-6-luna"||audio.authoredBy.provider!=="gemini"||audio.authoredBy.model!=="gemini-3-flash-preview"||!validLuna||frameReceipt.provider!=="codex-subscription"||frameReceipt.selectedModel!=="gpt-6-luna"||frameReceipt.reasoningEffort!=="high"||frameReceipt.requestId===active.stageRunId||frameReceipt.sessionId===active.stageRunId||JSON.stringify(imageHashes)!==JSON.stringify(packet.frames.map(item=>item.sha256))||JSON.stringify(frame.mediaHashes)!==JSON.stringify(packet.frames.map(item=>item.sha256))||audioReceipt?.provider!=="gemini"||audioReceipt?.model!=="gemini-3-flash-preview"||audioReceipt?.endpoint!=="generateContent"||audioReceipt?.finishReason!=="STOP"||audioReceipt?.qualificationFingerprint!==capability.qualificationRefs[1]||gemMedia.length!==2||gemMedia[0].sha256!==packet.frames[0].sha256||gemMedia[1].sha256!==packet.audio.sha256||gemMedia[1].mimeType!=="audio/wav"||audioReceipt.requestId===active.stageRunId||JSON.stringify(audio.mediaHashes)!==JSON.stringify([packet.audio.sha256])||row.verdict!==(frame.verdict==="PASS"&&frame.narrationVisualMatch===true&&frame.textOverflow===false&&audio.verdict==="PASS"?"PASS":"FAIL"))throw Object.assign(new Error("P12 sample lacks independent exact JPEG and WAV authorship"),{code:"QA_BLOCK"});
++      }
+       for (const row of review.verdicts) {
+         const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample: (sheet.samples || []).find(item => item.beat === row.beat), beat: row.beat});
+         if (defectErrors.length) throw Object.assign(new Error(`P12 critic defect object is malformed: ${defectErrors.join("; ")}`), {code: "QA_BLOCK"});
+diff --git a/build/tools/lib/p_luna_routes.mjs b/build/tools/lib/p_luna_routes.mjs
+index ee70e25..4cf2244 100644
+--- a/build/tools/lib/p_luna_routes.mjs
++++ b/build/tools/lib/p_luna_routes.mjs
+@@ -69,9 +69,9 @@ export async function admitLunaOutputBudget({context,taskName,accountId,transpor
+  const spec=checked.taskSpecs[taskName];if(!spec||context.stageId!==P_LUNA_TASKS[taskName]?.stageId||!Number.isInteger(requestedOutputTokens)||requestedOutputTokens<1||requestedOutputTokens>spec.maxTokens)throw fail("output-budget-rejected","Luna task, stage, or logical output budget is invalid");
+  if(checked.group.outputAdmissionClass==="bounded-response-v1"){
+   if(transport!=="codex-exec")throw fail("output-budget-rejected","bounded admission supports text child-process transport only",{preDispatch:true,admissionReason:"SESSION_ADMISSION_UNQUALIFIED"});
+-  if((request?.modality&&request.modality!=="text")||["media","images","audio","files","attachments"].some(key=>request?.[key]!==undefined))throw fail("output-budget-rejected","bounded admission does not qualify media or non-text requests",{preDispatch:true,admissionReason:"MODALITY_MEASUREMENT_UNQUALIFIED"});
++  if((request?.modality&&request.modality!=="text")||["media","images","audio","files","attachments"].some(key=>request?.[key]!==undefined)||(request?.imageAttachments?.length&&taskName!=="p12-independent-review"))throw fail("output-budget-rejected","bounded admission does not qualify this media request",{preDispatch:true,admissionReason:"MODALITY_MEASUREMENT_UNQUALIFIED"});
+   const prepare=context.services?.prepareBoundedCodexRequest;if(typeof prepare!=="function")throw fail("output-budget-rejected","bounded Codex preparation service is unavailable",{preDispatch:true});
+-  const boundedRequest={systemText:request?.systemText||"",userText:request?.userText||"",responseContract:request?.responseContract??null,configurationManifestHash:context.contextHash||null,inputManifestHash:context.runConfig?.inputHashes?sha(context.runConfig.inputHashes):null};
++  const boundedRequest={systemText:request?.systemText||"",userText:request?.userText||"",responseContract:request?.responseContract??null,configurationManifestHash:context.contextHash||null,inputManifestHash:context.runConfig?.inputHashes?sha(context.runConfig.inputHashes):null,imageAttachments:request?.imageAttachments||[]};
+   const prepared=await prepare({request:boundedRequest,taskName,model:spec.model,accountId,transport,requestedOutputTokens,reasoningEffort:spec.reasoningEffort||P_LUNA_TASKS[taskName]?.reasoningEffort,policyHash:frozen.policyHash,boundedContextCeilingTokens:checked.group.boundedContextCeilingTokens});
+   const evidence=prepared?.boundedResponse,budget=prepared?.budget;
+   if(!evidence||evidence.admissionClass!=="bounded-response-v1"||!budget||budget.admissionClass!=="bounded-response-v1"||budget.admitted!==true||budget.requestHash!==evidence.requestHash||budget.admissionEvidenceHash!==evidence.evidenceHash||budget.requestedOutputTokens!==requestedOutputTokens||budget.maxResponseBytes!==requestedOutputTokens*4||budget.maxWireBytes!==budget.maxResponseBytes*6+256||budget.reservationSupported!==false||budget.measurementStatus!=="unavailable"||evidence.policyHash!==frozen.policyHash||evidence.model!==spec.model||evidence.accountId!==accountId||evidence.transport!==transport||evidence.taskName!==taskName||sha(Object.fromEntries(Object.entries(evidence).filter(([name])=>name!=="evidenceHash")))!==evidence.evidenceHash)throw fail("output-budget-rejected","bounded Codex admission evidence is invalid",{preDispatch:true});
+@@ -94,8 +94,8 @@ export async function runLunaCompletion({context,taskName,input={},routing,accou
+  const frozenRoutingHash=context.runConfig?.inputHashes?.["build/config/llm_routing.json"];try{const liveRoutingHash=`sha256:${crypto.createHash("sha256").update(fs.readFileSync(path.join(context.root,"build","config","llm_routing.json"))).digest("hex")}`;if(!frozenRoutingHash||liveRoutingHash!==frozenRoutingHash)return fail("STALE_CHECKPOINT","live llm_routing.json differs from the frozen P00 input identity");}catch{return fail("STALE_CHECKPOINT","frozen llm_routing.json input identity cannot be verified");}
+  const expectedHash=context.policy.productionLunaTransport.policyHash,liveHash=lunaPolicyHash(check);if(expectedHash!==liveHash)return fail("STALE_CHECKPOINT","live Luna route policy differs from frozen P00 policy");
+  const spec=check.taskSpecs[taskName],requested=input.requestedOutputTokens??spec.maxTokens;if(!Number.isInteger(requested)||requested<1||requested>spec.maxTokens)return fail("output-budget-rejected","requested Luna output exceeds configured task ceiling");
+- if(check.group.outputAdmissionClass==="bounded-response-v1"&&((input.modality&&input.modality!=="text")||["media","mediaRequest","actualMedia","image","images","audio","video","files","attachments"].some(key=>input[key]!==undefined)))return fail("output-budget-rejected","bounded Luna admission does not qualify media or non-text requests",{preDispatch:true,admissionReason:"MODALITY_MEASUREMENT_UNQUALIFIED"});
+- const bounded=check.group.outputAdmissionClass==="bounded-response-v1",prompt={systemText:input.systemText||"",userText:input.userText||"",contract:bounded?(input.responseJsonSchema||null):(input.responseJsonSchema||input.structuredContract||null)},promptHash=sha(prompt);
++ if(check.group.outputAdmissionClass==="bounded-response-v1"&&((input.modality&&input.modality!=="text"&&input.modality!=="image/jpeg")||["media","mediaRequest","actualMedia","image","images","audio","video","files","attachments"].some(key=>input[key]!==undefined)||(input.imageAttachments!==undefined&&taskName!=="p12-independent-review")))return fail("output-budget-rejected","bounded Luna admission does not qualify this media request",{preDispatch:true,admissionReason:"MODALITY_MEASUREMENT_UNQUALIFIED"});
++ const bounded=check.group.outputAdmissionClass==="bounded-response-v1",prompt={systemText:input.systemText||"",userText:input.userText||"",contract:bounded?(input.responseJsonSchema||null):(input.responseJsonSchema||input.structuredContract||null),...(input.imageAttachments?.length?{imageAttachments:input.imageAttachments}:{})},promptHash=sha(prompt);
+  if(bounded&&(!prompt.contract||prompt.contract.type!=="object"||prompt.contract.additionalProperties!==false||!Array.isArray(prompt.contract.required)||!prompt.contract.properties))return fail("output-budget-rejected","bounded Luna route requires a strict responseJsonSchema",{preDispatch:true});
+  const configuredHost=String(process.env.P_EDITORIAL_HOST||"").toLowerCase();if(configuredHost&&!['claude','codex'].includes(configuredHost))return fail("AUTH_UNAVAILABLE","unknown operator host for Luna transport");
+  const sessionApi=await import("./p_editorial_session.mjs");let registration=sessionApi.readEditorialSessionRegistration({context});const host=bounded?"codex-exec":(configuredHost||(registration?"codex":"claude"));if(!bounded&&host==="codex"&&!registration)return fail("AUTH_UNAVAILABLE","registered Codex session is absent or expired");const selection=(!bounded&&host==="codex")?[{id:registration?.accountId||context.services?.registeredAccountId||null,host:"codex"}]:await (accountSelector||context.services?.selectCodexAccounts|| (async options=>(await import("./codex_text_client.mjs")).selectCodexAccounts(options)))({root:context.root,clock,detailed:true});const accounts=Array.isArray(selection)?selection:selection?.accounts||[];
+@@ -140,7 +140,7 @@ export async function runLunaCompletion({context,taskName,input={},routing,accou
+   const {capability,measurement,budget,boundedResponse}=admitted;budgetInput=measurement?.inputTokens??null;
+   const row={key,identity,status:"pending",provider:"codex-subscription",accountId:account.id,transport:host==="codex"?"codex-session":"codex-exec",startedAt:old?.startedAt||new Date(clock()).toISOString(),deadline:new Date(deadline).toISOString(),requestId:bounded?admitted.boundedResponse.requestHash:(host==="codex"?(old?.requestId||crypto.randomUUID()):null),attempts:attempts.slice()};journal.rows=journal.rows.filter(r=>r.key!==key);journal.rows.push(row);writeJournal(file,journal);
+   try{
+-   const nativeReservation=admitted.nativeReservation;let result;if(host==="codex"&&!transport){result=await sessionApi.requestEditorialSessionCompletion({context,taskName,input,model:spec.model,reasoningEffort:rule.reasoningEffort,maxOutputTokens:budget.providerOutputTokens,deadline,policyHash:expectedHash,nativeReservation,outputBudget:budget,requestId:row.requestId});}else{const send=transport||context.services?.codexTextTransport;if(typeof send!=="function")throw fail("AUTH_UNAVAILABLE","registered Codex transport is unavailable");result=await send({root:context.root,systemText:prompt.systemText,userText:prompt.userText,responseContract:prompt.contract,context,taskName,input,prompt,model:spec.model,reasoningEffort:rule.reasoningEffort,requestedOutputTokens:requested,account,timeoutMs:Math.max(1,deadline-clock()),providerOutputTokens:boundedResponse?null:budget.providerOutputTokens,maxOutputTokens:boundedResponse?requested:budget.providerOutputTokens,outputBudget:budget,boundedResponse,nativeReservation,deadline,requestId:row.requestId});}
++   const nativeReservation=admitted.nativeReservation;let result;if(host==="codex"&&!transport){result=await sessionApi.requestEditorialSessionCompletion({context,taskName,input,model:spec.model,reasoningEffort:rule.reasoningEffort,maxOutputTokens:budget.providerOutputTokens,deadline,policyHash:expectedHash,nativeReservation,outputBudget:budget,requestId:row.requestId});}else{const send=transport||context.services?.codexTextTransport;if(typeof send!=="function")throw fail("AUTH_UNAVAILABLE","registered Codex transport is unavailable");result=await send({root:context.root,systemText:prompt.systemText,userText:prompt.userText,responseContract:prompt.contract,imageAttachments:prompt.imageAttachments,context,taskName,input,prompt,model:spec.model,reasoningEffort:rule.reasoningEffort,requestedOutputTokens:requested,account,timeoutMs:Math.max(1,deadline-clock()),providerOutputTokens:boundedResponse?null:budget.providerOutputTokens,maxOutputTokens:boundedResponse?requested:budget.providerOutputTokens,outputBudget:budget,boundedResponse,nativeReservation,deadline,requestId:row.requestId});}
+    if(result?.errorClass||result?.error)throw Object.assign(new Error(result.reason||result.error||"Codex completion failed"),{...result});
+    const actual=result?.provider,actualTransport=result?.transport;if(actual!=="codex-subscription"||actualTransport!==row.transport||result.accountId!==account.id||result.modelUsed!==spec.model||result.returnedModel&&result.returnedModel!==spec.model)throw fail("PROVIDER_SHAPE_ERROR","Codex route returned conflicting actual identity");
+    const responseText=typeof result.text==="string"?result.text:"";let completionValidation=null;if(boundedResponse){try{const checkedCompletion=validateBoundedCompletion({text:responseText,boundedResponse,validation:result.boundedValidation,responseContract:prompt.contract}),complete=validateLlmCompletion({response:{text:responseText,finishReason:"completed",requestId:result.requestId,responseId:result.responseId,usage:result.usage},provider:"codex-subscription",model:spec.model,responseJsonSchema:prompt.contract});if(!complete.ok||result.finishReason!=="completed"||result.terminalEventType!==result.boundedValidation?.terminalEventType||result.rawResponseHash!==result.boundedValidation?.rawResponseHash||checkedCompletion.value===null)throw new Error(complete.reason||"bounded terminal or payload evidence is missing");completionValidation=result.boundedValidation;}catch(error){throw fail("invalid-structured-completion",`bounded Luna output failed independent completion validation: ${error.message}`);}}
+diff --git a/build/tools/lib/p_pipeline_policy.mjs b/build/tools/lib/p_pipeline_policy.mjs
+index cc1166c..bd332a5 100644
+--- a/build/tools/lib/p_pipeline_policy.mjs
++++ b/build/tools/lib/p_pipeline_policy.mjs
+@@ -6,6 +6,7 @@ import {profileHash as computeProfileHash} from "./channel_profile_validator.mjs
+ 
+ const ACTUAL_MEDIA_GROUP={schemaVersion:1,id:"p12-gemini-actual-media-v1",task:"gemini-actual-media-observer",provider:"gemini",model:"gemini-3-flash-preview",transport:"generateContent",adapterId:"gemini-generate-content-image-audio-v1",mayAccept:false,scopes:["P12_CHAPTERS","P12_FINAL"],qualificationPath:"build/qualification/gemini_actual_media_v1.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
+ const ACTUAL_MEDIA_TASK={provider:"gemini",model:"gemini-3-flash-preview",requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:"gemini-generate-content-image-audio-v1"};
++const FINAL_WATCHTHROUGH_GROUP={schemaVersion:1,id:"p12-split-watchthrough-v1",imageTask:"p12-independent-review",imageProvider:"codex-subscription",imageModel:"gpt-6-luna",imageQualificationPath:"build/qualification/luna_image_watchthrough_v1.json",audioTask:"gemini-actual-media-observer",audioProvider:"gemini",audioModel:"gemini-3-flash-preview",audioQualificationPath:"build/qualification/gemini_actual_media_v1.json",mayAccept:false};
+ const safeRelative=value=>typeof value==="string"&&!!value&&!value.startsWith("/")&&!/^[A-Za-z]:/.test(value)&&value.replaceAll("\\","/").split("/").every(part=>part&&part!=="."&&part!=="..");
+ export function validatePActualMediaPolicy({routing}={}) {
+   const group=routing?.pActualMediaReview,taskSpec=routing?.tasks?.[ACTUAL_MEDIA_GROUP.task];
+@@ -16,6 +17,12 @@ export function validatePActualMediaPolicy({routing}={}) {
+   if(!same(taskSpec,ACTUAL_MEDIA_TASK))return {ok:false,reason:"P12 actual-media observer task differs from the frozen W379 contract",group,taskSpec,policyHash:null};
+   return {ok:true,reason:null,group,taskSpec,policyHash:sha256Hex(canonicalizeForHash({group,taskSpec}))};
+ }
++export function validatePFinalWatchthroughPolicy({routing}={}) {
++  const group=routing?.pFinalWatchthrough;
++  if(group===undefined)return {ok:true,group:null,policyHash:null};
++  if(canonicalizeForHash(group)!==canonicalizeForHash(FINAL_WATCHTHROUGH_GROUP))return {ok:false,reason:"P12 final watch-through route differs from the approved split observer policy"};
++  return {ok:true,group,policyHash:sha256Hex(canonicalizeForHash(group))};
++}
+ 
+ // Engine relevance rubric for P05/P06 candidate scoring, frozen into the P00 policy hash (2026-10-08).
+ export const P05_RELEVANCE_RUBRIC=Object.freeze({minimumScore:60,minimumCoverage:0.5,observationRequired:false});
+@@ -25,6 +32,7 @@ export function buildPipelinePolicy({routing,profile,root}={}) {
+   const lunaCheck=validateProductionLunaPolicy(routing);if(!lunaCheck.ok)throw new Error(lunaCheck.reason);
+   policy.productionLunaTransport={group:lunaCheck.group,taskSpecs:lunaCheck.taskSpecs,policyHash:lunaPolicyHash(lunaCheck)};
+   const actual=validatePActualMediaPolicy({routing});if(!actual.ok)throw new Error(actual.reason);if(actual.group)policy.actualMediaReview={group:actual.group,taskSpec:actual.taskSpec,policyHash:actual.policyHash};
++  const watchthrough=validatePFinalWatchthroughPolicy({routing});if(!watchthrough.ok)throw new Error(watchthrough.reason);if(watchthrough.group)policy.finalWatchthrough={group:watchthrough.group,policyHash:watchthrough.policyHash};
+   const ref=profile?.audioPolicyRef, declaredHash=profile?.audioPolicyHash;
+   if(profile&&profile.status!=="APPROVED")throw Object.assign(new Error("PipelinePolicyV1 requires the approved profile"),{code:"SCHEMA_MISMATCH"});
+   if(profile&&(!profile.profileHash||profile.profileHash!==computeProfileHash(profile)))throw Object.assign(new Error("approved profile hash is missing or inconsistent with profile bytes"),{code:"STALE_CHECKPOINT"});
+diff --git a/build/tools/lib/p_readiness.mjs b/build/tools/lib/p_readiness.mjs
+index 7f0e71e..9fb427f 100644
+--- a/build/tools/lib/p_readiness.mjs
++++ b/build/tools/lib/p_readiness.mjs
+@@ -145,7 +145,7 @@ export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null
+         const routing=loadJson(absolute,"build/config/llm_routing.json").value,policy=buildPipelinePolicy({routing});
+         const cap=(checks?.["route.watchthrough:p12-independent-review"]||inspectPFinalWatchthroughCapability)({root:absolute,policy});
+         const ready=cap.status==="PASS"&&cap.serviceBindings?.transport===true&&["image/jpeg","audio/wav"].every(type=>cap.modalities?.includes(type));
+-        return row("route.watchthrough:p12-independent-review",["P12"],ready?"PASS":"FAIL",ready?"WATCHTHROUGH_OBSERVER_READY":cap.code||"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",ready?"Qualified Luna observer can review exact final JPEG and WAV samples.":cap.detail||"P12 final watch-through cannot authenticate exact JPEG and WAV observations.",{evidence:[{path:"build/config/llm_routing.json",sha256:sha(fs.readFileSync(file(absolute,"build/config/llm_routing.json")))},{symbol:"p12-final-watchthrough-luna-observer"}]});
++        return row("route.watchthrough:p12-independent-review",["P12"],ready?"PASS":"FAIL",ready?"WATCHTHROUGH_OBSERVER_READY":cap.code||"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",ready?"Qualified Luna JPEG and Gemini WAV observers can review exact final samples.":cap.detail||"P12 final watch-through cannot authenticate exact JPEG and WAV observations.",{evidence:[{path:"build/config/llm_routing.json",sha256:sha(fs.readFileSync(file(absolute,"build/config/llm_routing.json")))},{symbol:"p12-final-watchthrough-split-observer"}]});
+       }catch(e){return row("route.watchthrough:p12-independent-review",["P12"],"UNKNOWN","WATCHTHROUGH_INSPECTION_UNAVAILABLE",e.message);}
+     }));
+     const media=stageRow("route.observation:p05",["P05"],remaining,()=>{try{const channel=loadJson(absolute,"build/channel_project.json").value,p=resolveApprovedProfile({root:absolute,profileId:channel.profileId||channel.channelProfileId}).profile,required=p.relevanceRubric?.observationRequired===true;if(!required)return row("route.observation:p05",["P05"],"NOT_APPLICABLE","OBSERVATION_NOT_REQUIRED","Approved profile does not require observation.",{required:false,applicability:"not-applicable"});return row("route.observation:p05",["P05"],"FAIL","P05_OBSERVER_NOT_WIRED","Required media observation service is not wired.");}catch(e){return row("route.observation:p05",["P05"],"UNKNOWN","PROFILE_UNAVAILABLE",e.message);}});rows.push(media);
+diff --git a/build/tools/qualify_luna_image_watchthrough.mjs b/build/tools/qualify_luna_image_watchthrough.mjs
+new file mode 100644
+index 0000000..6e27bcc
+--- /dev/null
++++ b/build/tools/qualify_luna_image_watchthrough.mjs
+@@ -0,0 +1,2 @@
++import {qualifyLunaImageWatchthrough,recordLunaImageQualificationDefer} from "./lib/luna_image_watchthrough_qualification.mjs";
++try{console.log(JSON.stringify(await qualifyLunaImageWatchthrough({root:process.cwd()})));}catch(error){const evidence=recordLunaImageQualificationDefer({root:process.cwd(),code:error.code});console.error(JSON.stringify({status:"DEFERRED",code:evidence.code,reason:String(error.message).slice(0,200),evidenceHash:evidence.evidenceHash}));process.exitCode=75;}
+diff --git a/build/tools/test_w525_watchthrough_split.mjs b/build/tools/test_w525_watchthrough_split.mjs
+new file mode 100644
+index 0000000..a79c264
+--- /dev/null
++++ b/build/tools/test_w525_watchthrough_split.mjs
+@@ -0,0 +1,22 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {createBoundedRequest,verifyBoundedRequest} from "./lib/codex_bounded_response.mjs";
++import {validateFinalWatchthroughReview} from "./lib/final_watchthrough.mjs";
++
++const h="sha256:"+"a".repeat(64),contract={type:"object",additionalProperties:false,required:["verdict"],properties:{verdict:{enum:["PASS","FAIL"]}}};
++test("bounded Luna image admission binds exact JPEG byte measurements and order",()=>{
++ const input={taskName:"p12-independent-review",model:"gpt-6-luna",accountId:"codex-a",transport:"codex-exec",reasoningEffort:"high",requestedOutputTokens:1200,request:{systemText:"review",userText:"describe",responseContract:contract,imageAttachments:[{path:"one.jpg",sha256:h,byteLength:11000},{path:"two.jpg",sha256:"sha256:"+"b".repeat(64),byteLength:9000}]},policyHash:h,launcher:{launcherHash:h,version:"test"},preparedRequestId:"test-request",boundedContextCeilingTokens:131072,clock:()=>1000};
++ const admitted=createBoundedRequest(input);
++ assert.equal(admitted.boundedResponse.imageInputTokens,16384);
++ assert.deepEqual(verifyBoundedRequest({boundedResponse:admitted.boundedResponse,budget:admitted.budget,request:input.request,taskName:input.taskName,model:input.model,accountId:input.accountId,transport:input.transport,reasoningEffort:input.reasoningEffort,requestedOutputTokens:input.requestedOutputTokens,policyHash:h,launcher:input.launcher,clock:()=>1001}).wireSchema,admitted.wireSchema);
++ assert.throws(()=>verifyBoundedRequest({boundedResponse:admitted.boundedResponse,budget:admitted.budget,request:{...input.request,imageAttachments:[...input.request.imageAttachments].reverse()},taskName:input.taskName,model:input.model,accountId:input.accountId,transport:input.transport,reasoningEffort:input.reasoningEffort,requestedOutputTokens:input.requestedOutputTokens,policyHash:h,launcher:input.launcher,clock:()=>1001}),/does not match/);
++});
++test("split watch-through review rejects forged modality authorship and conjunction",()=>{
++ const frame={path:"frame.jpg",sha256:"a".repeat(64)},audio={path:"audio.wav",sha256:"b".repeat(64)},sheet={schemaVersion:1,episode:"EP901",producerRunId:"producer",finalSha256:"c".repeat(64),samples:[{beat:"one",narration:"Narration",frames:[frame],audio,window:[0,1]}],sourceHashes:{source:"d".repeat(64)}};
++ const row={beat:"one",frames:[frame],reviewInputSha256:"e".repeat(64),verdict:"PASS",narrationVisualMatch:true,textOverflow:false,observedNarration:"A blue rectangle",note:"shows: a blue rectangle | narration: matching words | verdict because: both media agree",authoredBy:{provider:"split-observer",model:"two",modality:"image/jpeg+audio/wav"},modalityVerdicts:[{verdict:"PASS",narrationVisualMatch:true,textOverflow:false,authoredBy:{provider:"codex-subscription",model:"gpt-6-luna",modality:"image/jpeg"},receipt:{provider:"codex-subscription",selectedModel:"gpt-6-luna",reasoningEffort:"high",taskName:"p12-independent-review",requestId:"review-image",outputBudget:{boundedResponse:{request:{imageAttachments:[{sha256:h}]}}}},mediaHashes:[frame.sha256]},{verdict:"PASS",authoredBy:{provider:"gemini",model:"gemini-3-flash-preview",modality:"audio/wav"},receipt:{provider:"gemini",model:"gemini-3-flash-preview",endpoint:"generateContent",finishReason:"STOP",requestId:"review-audio",media:[{sha256:frame.sha256},{sha256:audio.sha256,mimeType:"audio/wav"}]},mediaHashes:[audio.sha256]}]};
++ const review={schemaVersion:1,episode:"EP901",reviewerRunId:"reviewer",reviewSheetSha256:"f".repeat(64),finalSha256:sheet.finalSha256,sourceHashes:sheet.sourceHashes,inputHashes:{one:row.reviewInputSha256},observerContract:"p12-split-watchthrough-v1",verdicts:[row]};
++ const check=value=>validateFinalWatchthroughReview({episode:"EP901",sheet,review:value,expectedSheetSha256:review.reviewSheetSha256});
++ assert.equal(check(review).ok,true);
++ assert.equal(check({...review,verdicts:[{...row,modalityVerdicts:[row.modalityVerdicts[1],row.modalityVerdicts[0]]}]}).ok,false);
++ assert.equal(check({...review,verdicts:[{...row,modalityVerdicts:[row.modalityVerdicts[0],{...row.modalityVerdicts[1],verdict:"FAIL"}]}]}).ok,false);
++});

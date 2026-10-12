@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { CODEX_MODEL_CATALOGUE, QUALIFIED_CODEX_CLI_PROFILES, lookupCodexModel, hashCodexValue } from "./codex_admission_catalogue.mjs";
 import { resolvePinnedCodexLauncher, buildCodexEnvelope, inspectCodexProfile, measurePreparedRequest, verifyLauncherUnchanged, verifyMeasurementEvidence, sha256, canonicalJson } from "./codex_native_request.mjs";
 import { callCodexText } from "./codex_text_client.mjs";
@@ -21,6 +23,19 @@ function validateCapability(capability, { model, accountId, transport, launcher,
 }
 export function createProductionCodexAdmissionServices({ context, env = process.env, clock = Date.now, dependencies = {} } = {}) {
   if (!context?.root) throw new TypeError("Codex admission services require a project root");
+  const verifyImages = rows => {
+    if (!Array.isArray(rows) || rows.length > 16) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+    const base = path.resolve(context.root);
+    for (const row of rows) {
+      if (!row || typeof row.path !== "string" || !row.path || row.path.includes(",") || path.isAbsolute(row.path) || path.win32.isAbsolute(row.path) || row.path.split(/[\\/]/).some(part => !part || part === "." || part === "..") || !HASH.test(row.sha256 || "")) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+      const file = path.resolve(base, row.path);
+      if (!file.startsWith(`${base}${path.sep}`)) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+      let cursor = base;
+      for (const part of path.relative(base, file).split(path.sep)) { cursor = path.join(cursor, part); if (fs.lstatSync(cursor).isSymbolicLink()) refuse("MODALITY_MEASUREMENT_UNQUALIFIED"); }
+      const bytes = fs.readFileSync(file);
+      if (bytes.length !== row.byteLength || `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}` !== row.sha256 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+    }
+  };
   const catalogue = dependencies.catalogue || CODEX_MODEL_CATALOGUE;
   const profiles = dependencies.profiles || QUALIFIED_CODEX_CLI_PROFILES;
   let lastClock = null;
@@ -96,8 +111,9 @@ export function createProductionCodexAdmissionServices({ context, env = process.
     if (frozen?.group?.outputAdmissionClass !== "bounded-response-v1" || !spec || spec.provider !== "codex-subscription" || spec.model !== model || spec.reasoningEffort !== reasoningEffort || policyHash !== frozen.policyHash || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || requestedOutputTokens > spec.maxTokens) refuse("BOUNDED_RESPONSE_NOT_FROZEN");
     if (!Number.isSafeInteger(frozen.group.boundedContextCeilingTokens) || frozen.group.boundedContextCeilingTokens < 1 || boundedContextCeilingTokens !== frozen.group.boundedContextCeilingTokens) refuse("BOUNDED_CONTEXT_CEILING_UNAVAILABLE");
     if (transport !== "codex-exec") refuse("SESSION_ADMISSION_UNQUALIFIED");
-    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"]);
+    const allowedKeys = new Set(["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash", "imageAttachments"]);
     if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !allowedKeys.has(key))) refuse("MODALITY_MEASUREMENT_UNQUALIFIED");
+    verifyImages(request.imageAttachments || []);
     const launcher = await installed(), preparedRequestId = crypto.randomUUID(), observedAt = now();
     const built = createBoundedRequest({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, boundedContextCeilingTokens, clock: () => observedAt });
     const expiresAt = built.boundedResponse.expiresAt;
@@ -113,11 +129,12 @@ export function createProductionCodexAdmissionServices({ context, env = process.
       if (record.expiresAt <= now()) { prepared.delete(id); refuse("ADMISSION_EVIDENCE_EXPIRED"); }
       const currentInputManifestHash = context.runConfig?.inputHashes ? hashCodexValue(context.runConfig.inputHashes) : null;
       if (context.policy?.productionLunaTransport?.group?.outputAdmissionClass !== "bounded-response-v1" || context.policy?.productionLunaTransport?.policyHash !== record.policyHash || (context.contextHash || null) !== record.request.configurationManifestHash || currentInputManifestHash !== record.request.inputManifestHash) refuse("CONFIGURATION_BINDING_CHANGED");
-      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash };
+      const boundedRequest = { systemText: request.systemText, userText: request.userText, responseContract: request.responseContract ?? null, configurationManifestHash: record.request.configurationManifestHash, inputManifestHash: record.request.inputManifestHash, imageAttachments: request.imageAttachments || [] };
       if (record.taskName !== request.taskName || record.model !== request.model || record.accountId !== request.account?.id || record.transport !== "codex-exec" || record.reasoningEffort !== request.reasoningEffort || record.requestedOutputTokens !== request.requestedOutputTokens) refuse("REQUEST_IDENTITY_CHANGED");
       try { verifyBoundedRequest({ boundedResponse: evidence, budget: request.outputBudget, request: boundedRequest, taskName: record.taskName, model: record.model, accountId: record.accountId, transport: record.transport, reasoningEffort: record.reasoningEffort, requestedOutputTokens: record.requestedOutputTokens, policyHash: record.policyHash, launcher: record.launcher, clock: now }); }
       catch { refuse("ADMISSION_EVIDENCE_INVALID"); }
       if (evidence.evidenceHash !== record.boundedResponse.evidenceHash || request.outputBudget?.admissionEvidenceHash !== evidence.evidenceHash) refuse("ADMISSION_EVIDENCE_INVALID");
+      verifyImages(record.request.imageAttachments || []);
       const current = await installed(); verifyLauncherUnchanged(record.launcher, current);
       prepared.delete(id);
       return callCodexText({ ...request, requestId: request.requestId || record.boundedResponse.requestHash, preparedLaunch: record, env, spawnImpl: dependencies.spawnImpl, verifyPreparedLauncher: async () => verifyLauncherUnchanged(record.launcher, await installed()), clock: now });

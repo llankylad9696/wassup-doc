@@ -98,6 +98,20 @@ export function validateFinalWatchthroughReview({episode, sheet, review, reviewe
       errors.push(`final watch-through review is malformed or not bound to sample ${sample.beat}`);
       continue;
     }
+    if (review.observerContract === "p12-split-watchthrough-v1") {
+      const parts = row.modalityVerdicts;
+      if (!Array.isArray(parts) || parts.length !== 2 || parts[0]?.authoredBy?.provider !== "codex-subscription" || parts[0]?.authoredBy?.model !== "gpt-6-luna" || parts[0]?.authoredBy?.modality !== "image/jpeg" ||
+          parts[1]?.authoredBy?.provider !== "gemini" || parts[1]?.authoredBy?.model !== "gemini-3-flash-preview" || parts[1]?.authoredBy?.modality !== "audio/wav" ||
+          !parts[0].receipt || !parts[1].receipt || JSON.stringify(parts[0].mediaHashes) !== JSON.stringify(sample.frames.map(frame => `sha256:${frame.sha256}`)) && JSON.stringify(parts[0].mediaHashes) !== JSON.stringify(sample.frames.map(frame => frame.sha256)) ||
+          ![sample.audio?.sha256, `sha256:${sample.audio?.sha256}`].includes(parts[1].mediaHashes?.[0]) || parts[1].mediaHashes?.length !== 1 ||
+          row.verdict !== (parts[0].verdict === "PASS" && parts[0].narrationVisualMatch === true && parts[0].textOverflow === false && parts[1].verdict === "PASS" ? "PASS" : "FAIL") ||
+          (row.verdict === "FAIL" && !["image/jpeg", "audio/wav"].includes(row.defect?.modality))) errors.push(`final watch-through split authorship is invalid for ${sample.beat}`);
+      const imageReceipt=parts?.[0]?.receipt,audioReceipt=parts?.[1]?.receipt;
+      if(imageReceipt?.provider!=="codex-subscription"||imageReceipt.selectedModel!=="gpt-6-luna"||imageReceipt.reasoningEffort!=="high"||imageReceipt.taskName!=="p12-independent-review"||imageReceipt.requestId===producerRunId||
+          JSON.stringify((imageReceipt?.outputBudget?.boundedResponse?.request?.imageAttachments||[]).map(item=>String(item.sha256).replace(/^sha256:/,"")))!==JSON.stringify(sample.frames.map(frame=>frame.sha256))||
+          audioReceipt?.provider!=="gemini"||audioReceipt.model!=="gemini-3-flash-preview"||audioReceipt.endpoint!=="generateContent"||audioReceipt.finishReason!=="STOP"||audioReceipt.requestId===producerRunId||
+          audioReceipt.media?.length!==2||audioReceipt.media[0].sha256!==sample.frames[0].sha256||audioReceipt.media[1].sha256!==sample.audio?.sha256||audioReceipt.media[1].mimeType!=="audio/wav")errors.push(`final watch-through media receipts are invalid for ${sample.beat}`);
+    }
     // W515: the optional repair routing hint is checked against the sample it is bound to; absent is valid.
     const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample});
     if (defectErrors.length) { errors.push(...defectErrors); continue; }

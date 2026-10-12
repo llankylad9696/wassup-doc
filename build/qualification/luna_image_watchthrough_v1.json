@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "status": "QUALIFIED",
+  "source": "live",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "high",
+  "accountId": "codex-a",
+  "implementationHashes": {
+    "build/tools/lib/codex_bounded_response.mjs": "0c506a2123dbd7e06b2f035f34d53050281f029899c3515cd815bb3eea555484",
+    "build/tools/lib/codex_text_client.mjs": "9bacd878800f44ac047d8e2cd430f9b61c3f492cd876bddf688a1149f21c2671",
+    "build/tools/lib/p_codex_admission_services.mjs": "f584457f934427af4862d31e1e10b6b759ce90e4507382b097e675ac12184097",
+    "build/tools/lib/p_luna_routes.mjs": "21ddc004b457b1e6bd0975eff896e456731002d364ada4945a62bc0ab9106b28",
+    "build/tools/lib/p_actual_media_review.mjs": "a5e67bedf28220458da9ed404d63222790f6514fe6cd90caea81bb11a86f32ed"
+  },
+  "images": [
+    {
+      "path": "plan/orders/W524/frame-one.jpg",
+      "sha256": "b472a44da85b718b021f00aaee5130203b26b815d70aed8b8616c174d17aec70",
+      "byteLength": 292
+    },
+    {
+      "path": "plan/orders/W524/frame-two.jpg",
+      "sha256": "b4e867ff3e3969ca15ec6077bf707aaf47ae9168715614c27e0c01a687031032",
+      "byteLength": 293
+    }
+  ],
+  "cases": [
+    {
+      "id": "description",
+      "promptSha256": "0e6b6195ad5acb2bdea8f84881e0c7c9ba120393d7002287cd5590b965df9262",
+      "answer": "Image one is a muted slate blue; image two is a muted berry magenta.",
+      "probeId": "w525-description-939084fa-6f07-401e-89e3-5731a62e10bc",
+      "cliSessionId": null,
+      "responseSha256": "8aba4b093cefda0c4559999a4bcc27efbbc2bdc46bb5983015953719ac7f7b1b",
+      "pass": true
+    },
+    {
+      "id": "mismatch",
+      "promptSha256": "af6a7e0919f5e3c0ee09c0953ef6794714eb97ce33e1d7c151c34e2150c6c826",
+      "answer": "FALSE. Image #1 is blue; image #2 is magenta.",
+      "probeId": "w525-mismatch-d578fb86-b648-4ad8-8ec5-7a1eff574c55",
+      "cliSessionId": null,
+      "responseSha256": "b434200f7703ac7337d4bc607cd1cec80835d417314688d420d7b6ec4004c86e",
+      "pass": true
+    }
+  ],
+  "createdAt": "2026-10-12T16:33:27.952Z",
+  "expiresAt": "2026-12-31T00:00:00.000Z",
+  "evidenceHash": "4a78c36d67cf911747aa9d28f8bd1d3439ed4ecded4b2ed22aefe9726ee50e07"
+}

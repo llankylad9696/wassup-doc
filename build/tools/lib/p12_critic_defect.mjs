@@ -16,6 +16,7 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
   type: "object", additionalProperties: false, required: ["problem", "severity", "cause", "recommendedAction"],
   properties: {
     problem: {type: "string", minLength: 12, maxLength: 600},
+    modality: {enum: ["image/jpeg", "audio/wav"]},
     severity: {enum: ["critical", "major", "minor"]},
     timestamp: {type: "number", minimum: 0},
     beatId: {type: "string", minLength: 1, maxLength: 160},
@@ -31,7 +32,7 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
 
 /** Text appended to the critic prompt: the defect is optional and only valid on a FAIL verdict. */
 export const CRITIC_DEFECT_PROMPT = `If and only if the verdict is "FAIL", you may add a "defect" object so the failure can be repaired at its own component:
-"defect":{"problem":"<what is wrong, concrete>","severity":"critical"|"major"|"minor","timestamp":<seconds in the final video>,"beatId":"<beat id>","chapterId":"<chapter id>","cause":"retrieval"|"continuity"|"pacing"|"text-overflow"|"ambiguous","recommendedAction":"re-search"(retrieval)|"next-shortlist"(continuity)|"retime"(pacing)|"retime-or-reframe"(text-overflow)|"human-review"(ambiguous),"replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
+"defect":{"problem":"<what is wrong, concrete>","modality":"image/jpeg"|"audio/wav","severity":"critical"|"major"|"minor","timestamp":<seconds in the final video>,"beatId":"<beat id>","chapterId":"<chapter id>","cause":"retrieval"|"continuity"|"pacing"|"text-overflow"|"ambiguous","recommendedAction":"re-search"(retrieval)|"next-shortlist"(continuity)|"retime"(pacing)|"retime-or-reframe"(text-overflow)|"human-review"(ambiguous),"replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
 Use cause "retrieval" when the footage itself is wrong for the sentence, "continuity" when it is acceptable alone but breaks the sequence, "pacing" for a timing mismatch, "text-overflow" for clipped composited text and "ambiguous" when you cannot name one component. Omit "defect" on PASS and whenever you are unsure; never invent identifiers.`;
 
 /** The request-side contract a transport forwards to the critic route (prompt suffix plus the schema the response is checked against). */

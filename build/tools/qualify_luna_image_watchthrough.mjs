@@ -1,0 +1,2 @@
+import {qualifyLunaImageWatchthrough,recordLunaImageQualificationDefer} from "./lib/luna_image_watchthrough_qualification.mjs";
+try{console.log(JSON.stringify(await qualifyLunaImageWatchthrough({root:process.cwd()})));}catch(error){const evidence=recordLunaImageQualificationDefer({root:process.cwd(),code:error.code});console.error(JSON.stringify({status:"DEFERRED",code:evidence.code,reason:String(error.message).slice(0,200),evidenceHash:evidence.evidenceHash}));process.exitCode=75;}

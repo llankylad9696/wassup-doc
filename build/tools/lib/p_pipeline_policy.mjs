@@ -6,6 +6,7 @@ import {profileHash as computeProfileHash} from "./channel_profile_validator.mjs
 
 const ACTUAL_MEDIA_GROUP={schemaVersion:1,id:"p12-gemini-actual-media-v1",task:"gemini-actual-media-observer",provider:"gemini",model:"gemini-3-flash-preview",transport:"generateContent",adapterId:"gemini-generate-content-image-audio-v1",mayAccept:false,scopes:["P12_CHAPTERS","P12_FINAL"],qualificationPath:"build/qualification/gemini_actual_media_v1.json",spendAuthorityPath:"build/config/standing_user_authorizations.json"};
 const ACTUAL_MEDIA_TASK={provider:"gemini",model:"gemini-3-flash-preview",requiresVision:true,requiresAudio:true,maxTokens:8192,mayAccept:false,allowModelFallback:false,fallbackModels:[],adapterContractVersion:"gemini-generate-content-image-audio-v1"};
+const FINAL_WATCHTHROUGH_GROUP={schemaVersion:1,id:"p12-split-watchthrough-v1",imageTask:"p12-independent-review",imageProvider:"codex-subscription",imageModel:"gpt-6-luna",imageQualificationPath:"build/qualification/luna_image_watchthrough_v1.json",audioTask:"gemini-actual-media-observer",audioProvider:"gemini",audioModel:"gemini-3-flash-preview",audioQualificationPath:"build/qualification/gemini_actual_media_v1.json",mayAccept:false};
 const safeRelative=value=>typeof value==="string"&&!!value&&!value.startsWith("/")&&!/^[A-Za-z]:/.test(value)&&value.replaceAll("\\","/").split("/").every(part=>part&&part!=="."&&part!=="..");
 export function validatePActualMediaPolicy({routing}={}) {
   const group=routing?.pActualMediaReview,taskSpec=routing?.tasks?.[ACTUAL_MEDIA_GROUP.task];
@@ -16,6 +17,12 @@ export function validatePActualMediaPolicy({routing}={}) {
   if(!same(taskSpec,ACTUAL_MEDIA_TASK))return {ok:false,reason:"P12 actual-media observer task differs from the frozen W379 contract",group,taskSpec,policyHash:null};
   return {ok:true,reason:null,group,taskSpec,policyHash:sha256Hex(canonicalizeForHash({group,taskSpec}))};
 }
+export function validatePFinalWatchthroughPolicy({routing}={}) {
+  const group=routing?.pFinalWatchthrough;
+  if(group===undefined)return {ok:true,group:null,policyHash:null};
+  if(canonicalizeForHash(group)!==canonicalizeForHash(FINAL_WATCHTHROUGH_GROUP))return {ok:false,reason:"P12 final watch-through route differs from the approved split observer policy"};
+  return {ok:true,group,policyHash:sha256Hex(canonicalizeForHash(group))};
+}
 
 // Engine relevance rubric for P05/P06 candidate scoring, frozen into the P00 policy hash (2026-10-08).
 export const P05_RELEVANCE_RUBRIC=Object.freeze({minimumScore:60,minimumCoverage:0.5,observationRequired:false});
@@ -25,6 +32,7 @@ export function buildPipelinePolicy({routing,profile,root}={}) {
   const lunaCheck=validateProductionLunaPolicy(routing);if(!lunaCheck.ok)throw new Error(lunaCheck.reason);
   policy.productionLunaTransport={group:lunaCheck.group,taskSpecs:lunaCheck.taskSpecs,policyHash:lunaPolicyHash(lunaCheck)};
   const actual=validatePActualMediaPolicy({routing});if(!actual.ok)throw new Error(actual.reason);if(actual.group)policy.actualMediaReview={group:actual.group,taskSpec:actual.taskSpec,policyHash:actual.policyHash};
+  const watchthrough=validatePFinalWatchthroughPolicy({routing});if(!watchthrough.ok)throw new Error(watchthrough.reason);if(watchthrough.group)policy.finalWatchthrough={group:watchthrough.group,policyHash:watchthrough.policyHash};
   const ref=profile?.audioPolicyRef, declaredHash=profile?.audioPolicyHash;
   if(profile&&profile.status!=="APPROVED")throw Object.assign(new Error("PipelinePolicyV1 requires the approved profile"),{code:"SCHEMA_MISMATCH"});
   if(profile&&(!profile.profileHash||profile.profileHash!==computeProfileHash(profile)))throw Object.assign(new Error("approved profile hash is missing or inconsistent with profile bytes"),{code:"STALE_CHECKPOINT"});

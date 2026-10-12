@@ -54,7 +54,7 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
   if (!taskName || model !== "gpt-6-luna" || !isCodexAccount(accountId) || transport !== "codex-exec" || !["medium", "high"].includes(reasoningEffort) || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !HASH.test(policyHash || "") || !launcher?.launcherHash || !HASH.test(launcher.launcherHash) || typeof launcher.version !== "string" || !launcher.version || !Number.isFinite(clock)) fail();
   const maxResponseBytes = requestedOutputTokens * 4, maxWireBytes = maxResponseBytes * 6 + 256;
   if (!Number.isSafeInteger(maxResponseBytes) || !Number.isSafeInteger(maxWireBytes)) fail();
-  if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"].includes(key))) fail();
+  if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash", "imageAttachments"].includes(key))) fail();
   const normalizedRequest = {
     systemText: request.systemText === undefined ? "" : request.systemText,
     userText: request.userText === undefined ? "" : request.userText,
@@ -62,6 +62,9 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
     configurationManifestHash: request.configurationManifestHash === undefined ? null : request.configurationManifestHash,
     inputManifestHash: request.inputManifestHash === undefined ? null : request.inputManifestHash,
   };
+  const images=request.imageAttachments===undefined?[]:request.imageAttachments;
+  if (!Array.isArray(images) || images.length > 16 || images.some(row => !row || Object.keys(row).sort().join("|") !== "byteLength|path|sha256" || typeof row.path !== "string" || !row.path || row.path.includes("\0") || !HASH.test(row.sha256 || "") || !Number.isSafeInteger(row.byteLength) || row.byteLength < 4 || row.byteLength > 20_000_000)) fail();
+  if(images.length)normalizedRequest.imageAttachments=images;
   const configurationHash = normalizedRequest.configurationManifestHash;
   if (configurationHash !== null && (typeof configurationHash !== "string" || (!P00_CONTEXT_HASH.test(configurationHash) && !HASH.test(configurationHash)))) error("output-budget-rejected", "bounded configuration manifest hash is invalid");
   if (typeof normalizedRequest.systemText !== "string" || typeof normalizedRequest.userText !== "string" || (normalizedRequest.inputManifestHash !== null && !HASH.test(normalizedRequest.inputManifestHash))) fail();
@@ -74,17 +77,20 @@ function requestBody({ taskName, model, accountId, transport, reasoningEffort, r
   const requestBytes = byteLength(stdinPayload) + byteLength(JSON.stringify(wireSchema));
   // Codex CLI adds its own system/tool prompt: live usage for a 20-byte prompt was 20,687 and 23,184 input tokens
   // (codex 0.156.1, 2026-10-10), so the old 2,048 allowance under-counted unsafely.
-  const estimatedInputTokens = Math.ceil(requestBytes / 2) + CODEX_CLI_OVERHEAD_TOKENS;
+  // The CLI does not expose image-token counts before dispatch. Hash and measure
+  // the JPEG bytes, then reserve a conservative image estimate plus CLI overhead.
+  const imageInputTokens = images.reduce((sum, row) => sum + Math.max(8192, Math.ceil(row.byteLength / 8)), 0);
+  const estimatedInputTokens = Math.ceil(requestBytes / 2) + CODEX_CLI_OVERHEAD_TOKENS + imageInputTokens;
   const reservedOutputTokens = requestedOutputTokens + Math.ceil(requestedOutputTokens * 0.35);
   if (!Number.isSafeInteger(requestBytes) || estimatedInputTokens + reservedOutputTokens > boundedContextCeilingTokens) fail();
   const body = {
     schemaVersion: 1, admissionClass: "bounded-response-v1", provider: "codex-subscription", transport, model, accountId, taskName, reasoningEffort, requestedOutputTokens,
-    maxResponseBytes, maxWireBytes, boundedContextCeilingTokens, requestBytes, estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, configurationManifestHash: normalizedRequest.configurationManifestHash, inputManifestHash: normalizedRequest.inputManifestHash,
+    maxResponseBytes, maxWireBytes, boundedContextCeilingTokens, requestBytes, ...(images.length?{imageInputTokens}:{}), estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, configurationManifestHash: normalizedRequest.configurationManifestHash, inputManifestHash: normalizedRequest.inputManifestHash,
     policyHash, launcherHash: launcher.launcherHash, launcherVersion: launcher.version, wireSchemaHash: hashCodexValue(wireSchema), stdinHash: sha(stdinPayload), preparedRequestId,
     observedAt: clock, expiresAt: clock + 60_000,
   };
   if (typeof preparedRequestId !== "string" || !preparedRequestId || !Number.isSafeInteger(body.expiresAt)) fail();
-  const requestHash = hashCodexValue({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, boundedContextCeilingTokens, requestBytes, estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, policyHash, launcherHash: body.launcherHash, wireSchemaHash: body.wireSchemaHash, stdinHash: body.stdinHash });
+  const requestHash = hashCodexValue({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, boundedContextCeilingTokens, requestBytes, ...(images.length?{imageInputTokens}:{}), estimatedInputTokens, reservedOutputTokens, request: normalizedRequest, policyHash, launcherHash: body.launcherHash, wireSchemaHash: body.wireSchemaHash, stdinHash: body.stdinHash });
   const boundedResponse = { ...body, requestHash };
   boundedResponse.evidenceHash = hashCodexValue(boundedResponse);
   const budget = {

@@ -182,7 +182,8 @@ note_codex_exhausted() {
       [ "$(date -d "$when" +%s)" -le "$(date +%s)" ] && when="$(date -d "tomorrow $clock")"
     fi
   fi
-  if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
+  # ISO 8601 with offset: parseable by both `date -d` here and Date.parse in lib/codex_accounts.mjs.
+  if [ -n "$when" ]; then date -d "$when" -Iseconds > "$codex_marker"; else date -d "+6 hours" -Iseconds > "$codex_marker"; fi
 }
 # Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
 # Each account is a CODEX_HOME directory holding its own `codex login`: the default home plus every
