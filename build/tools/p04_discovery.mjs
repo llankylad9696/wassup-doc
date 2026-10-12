@@ -333,8 +333,11 @@ export async function produceP04(context){
   if(productionFrontier&&uncovered.length)throw Object.assign(new Error("P04 completed without a usable source option for one or more essential requirements"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],essentialRequirementIds:uncovered.map(row=>row.opportunityId),frontierHash:digest({queryLedger:frontier.queryLedger,candidateLedger:frontier.candidateLedger})}});
   const dataValues=await resolvePDataValues({opportunities:opportunities.items,episodeId:context.episode,runId:context.runId,channelProfile:context.profile,registryRoot:context.root,root:context.root,transport:context.services?.dataSourceTransport||null});
   const material={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[]};const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/discovery`;
+  const refusedRows=(frontier.queryLedger||[]).filter(row=>row.status==="terminal"&&row.errors?.some(error=>error.action==="QUARANTINE_UNIT"&&["CAPABILITY_UNAVAILABLE","SCHEMA_MISMATCH","MISSING_FIELD"].includes(error.code)));
   return {outputs:[
     {role:"query-ledger",relativePath:`${base}/query_ledger.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",frontier.queryLedger),schema:"PipelineArtifactSetV1"},
+    // Dedicated receipt-bound view: count rows by requirement and their terminal error codes.
+    {role:"admission-refusals",relativePath:`${base}/admission_refusals.json`,payload:artifactSet(context.episode,context.runId,"queryLedger",refusedRows),schema:"PipelineArtifactSetV1"},
     {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:artifactSet(context.episode,context.runId,"candidateLedger",frontier.candidateLedger),schema:"PipelineArtifactSetV1"},
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:artifactSet(context.episode,context.runId,"candidates",frontier.candidateRecords),schema:"PipelineArtifactSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:artifactSet(context.episode,context.runId,"motionOptions",discovered.motionOptionLedgers),schema:"PipelineArtifactSetV1"},

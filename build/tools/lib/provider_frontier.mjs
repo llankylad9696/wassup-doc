@@ -351,12 +351,76 @@ function candidateIdentity(frontier, query, candidateId, adapter) {
   return {candidateKey, workUnitId, inputHashes};
 }
 
+function admissionIdentity(frontier, query, cursor, adapter) {
+  // Admission can fail before pageIdentity exists. Bind the refusal to the exact query inputs and
+  // qualification evidence so changing either opens only this query again.
+  const optionalHash = file => {
+    const cache = frontier.admissionFileHashes || (frontier.admissionFileHashes = new Map());
+    if (!cache.has(file)) cache.set(file, fs.existsSync(file) ? sha256(fs.readFileSync(file)) : null);
+    return cache.get(file);
+  };
+  const inputHashes = {
+    requirement: hashPrefixed(frontier.requirements.get(query.requirementId)),
+    query: hashPrefixed(query),
+    cursor: hashPrefixed(cursor),
+    reuse: `sha256:${frontier.reuseIdentity}`,
+    adapter: `sha256:${adapter.adapterFingerprint}`,
+    contractFile: hashPrefixed(optionalHash(path.join(frontier.root, "build/config/provider_contracts.json"))),
+    qualification: hashPrefixed(optionalHash(path.join(frontier.root, "research/channel/provider-qualification", String(frontier.episodeId || ""), "lineage.jsonl"))),
+    projection: hashPrefixed(optionalHash(path.join(frontier.root, "build/audit/provider_qualification_release.json"))),
+  };
+  const pageKey = `${PAGE_PREFIX}${sha256({admission: inputHashes, requirementId: query.requirementId, providerId: query.providerId})}`;
+  const workUnitId = computeWorkUnitKey({runId: frontier.runId, stageId: "P04", unitType: "query-admission", unitId: pageKey, producerVersion: PRODUCER_VERSION, inputHashes});
+  return {pageKey, workUnitId, inputHashes};
+}
+
+function admissionFailure(error) {
+  if (!["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error?.code)) return false;
+  // A missing/unreadable contract file is a shared configuration failure, not a variant refusal.
+  if (/provider contract config could not be read/i.test(String(error.message))) return false;
+  return true;
+}
+
+function refusedPage(frontier, query, cursor, adapter, error) {
+  const identity = admissionIdentity(frontier, query, cursor, adapter);
+  const existing = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
+  if (existing) return {...identity, checkpoint: existing};
+  const failure = makeFailure(error, Number(frontier.now()));
+  const queryVariantId = `admission-${sha256({query: query.canonicalKey, cursor}).slice(0, 24)}`;
+  const entry = recordEntry(frontier.runId, query, queryVariantId, identity.pageKey, cursor, {
+    status: "terminal", attempt: 1, errors: [{code: failure.code, action: "QUARANTINE_UNIT", message: failure.message, retryAfterMs: null, nextEligibleAt: null}],
+    completedAt: new Date(Number(frontier.now())).toISOString(),
+  });
+  const checkpoint = pageCheckpointRecord(frontier, identity.workUnitId, identity.inputHashes, "terminal", 1, "terminal", {
+    pageKey: identity.pageKey, queryVariantId, pageEntry: entry, candidateRows: [], admissionRefused: true,
+  });
+  return {...identity, checkpoint: frontier.checkpointStore.writeCheckpoint(identity.workUnitId, checkpoint)};
+}
+
 function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(query.providerId, frontier.providers)) {
+  // Admission is decided on a query's first page; later pages exist only after it was admitted. Skipping the refusal
+  // lookup there keeps P04 at one checkpoint read per page (W529 scale budget).
+  if (cursor !== (query.cursor ?? null) && !query.admissionError) return getPageCheckpointCore(frontier, query, cursor, adapter);
+  const admission = admissionIdentity(frontier, query, cursor, adapter);
+  const priorRefusal = frontier.checkpointStore.readCheckpoint(admission.workUnitId);
+  if (priorRefusal) {
+    if (!priorRefusal.admissionRefused || priorRefusal.status !== "terminal" || stable(priorRefusal.inputHashes) !== stable(admission.inputHashes) || priorRefusal.pageKey !== admission.pageKey || !priorRefusal.pageEntry) throw errorWithCode("STALE_CHECKPOINT", "query admission checkpoint is malformed");
+    assertRecord(QUERY_SCHEMA, priorRefusal.pageEntry, "query admission ledger entry");
+    return {...admission, checkpoint: priorRefusal};
+  }
+  if (query.admissionError) return refusedPage(frontier, query, cursor, adapter, query.admissionError);
+  try { return getPageCheckpointCore(frontier, query, cursor, adapter); }
+  catch (error) { if (!admissionFailure(error)) throw error; return refusedPage(frontier, query, cursor, adapter, error); }
+}
+
+function getPageCheckpointCore(frontier, query, cursor, adapter) {
   const identity = pageIdentity(frontier, query, cursor, adapter);
+  // Validate the page variant before dispatch, even when no page checkpoint exists yet.
+  const queryVariantId = pageVariantId(frontier, query, cursor);
   const checkpoint = frontier.checkpointStore.readCheckpoint(identity.workUnitId);
   if (checkpoint) {
     if (stable(checkpoint.inputHashes) !== stable(identity.inputHashes)) throw errorWithCode("STALE_CHECKPOINT", "page checkpoint input hashes do not match the current frontier");
-    if (checkpoint.pageKey !== identity.pageKey || checkpoint.queryVariantId !== pageVariantId(frontier, query, cursor))
+    if (checkpoint.pageKey !== identity.pageKey || checkpoint.queryVariantId !== queryVariantId)
       throw errorWithCode("STALE_CHECKPOINT", "page checkpoint identity does not match its content key");
     if (checkpoint.pageEntry) {
       assertRecord(QUERY_SCHEMA, checkpoint.pageEntry, "QueryLedgerV2 checkpoint entry");
@@ -462,12 +526,16 @@ function uniqueQueries(queries, requirements) {
   return queries.map(value => {
     const query = value?.queryVariant || value;
     const validation = validateQueryVariant(query);
-    if (!validation.ok) throw new TypeError(`query variant failed validation: ${validation.errors.join("; ")}`);
+    // Keep identifiable invalid variants in the frontier so one bad input is recorded as its
+    // own terminal admission instead of preventing every independent query from starting.
+    if (typeof query?.requirementId !== "string" || !query.requirementId.trim() || typeof query?.providerId !== "string" || !query.providerId.trim() || typeof query?.canonicalKey !== "string" || !HASH.test(query.canonicalKey)) throw new TypeError("query variant lacks a stable admission identity");
     if (!requirements.has(query.requirementId)) throw new TypeError(`query variant references unknown requirement ${query.requirementId}`);
     const key = `${query.requirementId}\0${query.providerId}\0${query.canonicalKey}`;
     if (seen.has(key)) throw new TypeError("duplicate query variant identity");
     seen.add(key);
-    return {...query, ...(value?.resolvedRequest ? {resolvedRequest: structuredClone(value.resolvedRequest)} : {})};
+    const row = {...query, ...(value?.resolvedRequest ? {resolvedRequest: structuredClone(value.resolvedRequest)} : {})};
+    if (!validation.ok) Object.defineProperty(row, "admissionError", {value: errorWithCode("SCHEMA_MISMATCH", `query variant failed validation: ${validation.errors.join("; ")}`)});
+    return row;
   });
 }
 
@@ -1102,6 +1170,19 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   await Promise.all([...frontier.queriesByProvider.keys()].flatMap(providerId =>
     Array.from({length: providerConcurrentLimit(frontier.root, providerId)}, () => drain(providerId))));
   const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
+  const refused = queriesOut.filter(row => row.status === "terminal" && row.errors.some(error => error.action === "QUARANTINE_UNIT" && ["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error.code)));
+  const refusedByRequirement = [...new Set(refused.map(row => row.requirementId))].sort().map(requirementId => {
+    const rows = refused.filter(row => row.requirementId === requirementId);
+    return {requirementId, count: rows.length, codes: Object.fromEntries([...new Set(rows.map(row => row.errors.at(-1).code))].sort().map(code => [code, rows.filter(row => row.errors.at(-1).code === code).length]))};
+  });
+  const plannedByRequirement = new Map();
+  for (const query of frontier.queries) plannedByRequirement.set(query.requirementId, (plannedByRequirement.get(query.requirementId) || 0) + 1);
+  const allRefusedRequirementIds = refusedByRequirement.filter(row => row.count >= plannedByRequirement.get(row.requirementId) && !queriesOut.some(page => page.requirementId === row.requirementId && page.status === "completed")).map(row => row.requirementId);
+  if (refused.length && (refused.length / frontier.queries.length > 0.2 || allRefusedRequirementIds.length)) {
+    const error = errorWithCode("CAPABILITY_UNAVAILABLE", `P04 query admission refused ${refused.length}/${frontier.queries.length} variants; fully refused requirements: ${allRefusedRequirementIds.length}`);
+    error.admissionRefusals = {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement, allRefusedRequirementIds};
+    throw error;
+  }
   const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
   const candidateRecords = [];
   const seenCandidates = new Set();
@@ -1117,11 +1198,12 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     queryLedger: queriesOut,
     candidateLedger: candidatesOut,
     candidateRecords,
+    admissionRefusals: {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement},
     status: queriesOut.some(row => row.status === "deferred") ? "deferred"
       : queriesOut.some(row => row.status === "running") ? "running"
-        : queriesOut.some(row => row.status === "terminal") ? "terminal" : "completed",
+        : queriesOut.some(row => row.status === "terminal" && !refused.includes(row)) ? "terminal" : "completed",
     frontier,
-    counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
+    counts: {planned: queriesOut.length, dispatched: queriesOut.filter(row => row.dispatchedAt).length, completed: queriesOut.filter(row => row.status === "completed").length, deferred: queriesOut.filter(row => row.status === "deferred").length, terminal: queriesOut.filter(row => row.status === "terminal").length, refused: refused.length, elapsedMs: queriesOut.reduce((sum, row) => sum + Number(row.elapsedMs || 0), 0)},
   };
 }
 

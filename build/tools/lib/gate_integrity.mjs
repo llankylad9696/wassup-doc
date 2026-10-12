@@ -1028,6 +1028,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w525_watchthrough_split.mjs",
   "build/tools/test_p03_visual_plan_capacity.mjs",
   "build/tools/test_p04_frontier_scale.mjs",
+  "build/tools/test_w532_p04_admission.mjs",
   "build/tools/lib/provider_frontier.mjs",
   "build/tools/lib/shared_provider_cache.mjs",
   "build/tools/test_w529_p04_speed.mjs",
