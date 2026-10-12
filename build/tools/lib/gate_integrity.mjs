@@ -1019,6 +1019,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/qualify_luna_image_watchthrough.mjs",
   "build/tools/test_w525_watchthrough_split.mjs",
   "build/tools/test_p03_visual_plan_capacity.mjs",
+  "build/tools/test_p04_frontier_scale.mjs",
   "build/tools/test_p11_render_route.mjs",
   "build/tools/test_render_oracle_static.mjs",
   "build/tools/test_p12_p13_pipeline.mjs",

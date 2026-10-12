@@ -460,7 +460,12 @@ export function openProviderFrontier(config = {}) {
 /** Return the first resumable page, skipping independent provider frontiers in cooldown. */
 export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),requirementId=null,queryVariantId=null,providerId=null} = {}) {
   if (!frontier || !Array.isArray(frontier.queries)) throw new TypeError("provider frontier is required");
+  // A query whose page chain ended completed/terminal yields no work again in this process (completed checkpoints are immutable and
+  // this stage process owns the run). Skipping it keeps each lookup O(remaining) instead of re-reading and re-validating every finished
+  // page from the first query on: EP001 P04 2026-10-12 slowed to zero pages/20 min at ~350 pages with that O(n^2) rescan.
+  const settled = frontier.settledQueries || (frontier.settledQueries = new WeakSet());
   for (const query of frontier.queries) {
+    if (settled.has(query)) continue;
     if(requirementId&&query.requirementId!==requirementId||queryVariantId&&(query.variantId!==queryVariantId&&query.queryVariantId!==queryVariantId)||providerId&&query.providerId!==providerId)continue;
     const circuit = readProviderCircuit(frontier, query.providerId);
     const circuitEligibility = Date.parse(circuit?.nextEligibleAt || "");
@@ -477,7 +482,7 @@ export function nextPageWork(frontier, {now = frontier?.now?.() ?? Date.now(),re
       const checkpoint = page.checkpoint;
       if (!checkpoint) return {status: "pending", query, cursor, adapter, ...page, attempt: 1};
       if (checkpoint.status === "completed" || checkpoint.status === "terminal") {
-        if (checkpoint.status === "terminal" || checkpoint.pageEntry?.nextCursor === null || ++pages >= frontier.pagesPerQuery) break;
+        if (checkpoint.status === "terminal" || checkpoint.pageEntry?.nextCursor === null || ++pages >= frontier.pagesPerQuery) { settled.add(query); break; }
         cursor = checkpoint.pageEntry.nextCursor;
         continue;
       }
