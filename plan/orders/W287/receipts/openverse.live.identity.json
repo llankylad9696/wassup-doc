@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "openverse",
-  "receiptSha256": "93ac977e7e056fe426a86ef7e9eb3522e2abcbabb2cb16908150191d23bfcb68",
+  "receiptSha256": "7a2f0f856ae62d3de75c31d1b50e5306cb7e7159bd2ddda9c39390cbb72fbb80",
   "credentialFingerprint": "5d9c1d8e3d1fee84f0de55c555afff064772214dd11a166d3825c4b34d9049a7",
-  "recordedAt": "2026-10-11T20:38:41.355Z"
+  "recordedAt": "2026-10-12T06:30:36.508Z"
 }

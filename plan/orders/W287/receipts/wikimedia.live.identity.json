@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "wikimedia",
-  "receiptSha256": "3620b8c243228e6f6d60d5d6c25ee84b684457dba75b377512195cd4030f8774",
+  "receiptSha256": "141d4251931629c6af28cb7bfa964c8f6619aeeab5d32f98eb9f8fa16eadb781",
   "credentialFingerprint": "72577a0f0723cbf393a5cf90ab1bf23b9522a6feae87cf10281d759a71656709",
-  "recordedAt": "2026-10-11T20:38:44.138Z"
+  "recordedAt": "2026-10-12T06:30:40.620Z"
 }

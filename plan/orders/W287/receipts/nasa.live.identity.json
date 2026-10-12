@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "nasa",
-  "receiptSha256": "b09f2320c0c5747e012cf1feaf4bc22a678f207ab9bbd78ada892f5b9c712459",
+  "receiptSha256": "a73bfd2e7e16ea417ec88ba88173aee791e80100c2d0e33f733fac3733f4bcf1",
   "credentialFingerprint": "3fe666ece117e38c7c9339e1e8b19b76c1dd17c616a723e1bd5d19bf31d3a0e8",
-  "recordedAt": "2026-10-11T20:38:41.213Z"
+  "recordedAt": "2026-10-12T06:30:38.994Z"
 }
