@@ -3033,3 +3033,17 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   CONTINUING them with 5 background Claude subagents (Sonnet 5.5), each confined to its own .worktrees/<ID>, no commits;
   reports land in .worktrees/<ID>/plan/orders/<ID>/(W509-)REPORT.md. W514 (Luna, account B) still running. If this session
   dies: inspect each worktree diff + report; finish/re-dispatch remaining ones via lane.sh after 16:00 (same worktree is reused).
+- ~13:30 INTEGRATED (subagent-finished, host-verified): ee752b2 W509 repair loop (seams unwired, fails closed), 929dd42 W511
+  channel memory, 7d73706 W510 moment index, 2dfaffd W512 fallback ladder + coverage feedback. W514 report committed: all 237
+  S-era UNKNOWN stay UNKNOWN (no run-bound evidence) - no further carry-over orders from it. W513 subagent still running.
+- Account B check (user asked): B CANNOT run Sol now - server rejects gpt-6.1-sol and gpt-6-sol; B's refreshed model list
+  = gpt-6-luna, gpt-reserve, gpt-5.6-terra/luna, gpt-5.5; B token says Plus active until 2026-10-11T11:25Z (lapsed?). Asked
+  the user to re-login B (CODEX_HOME=~/.codex-b codex login) if renewed; then re-probe.
+- Claude 5 h window 61% at 13:27 (subagents ~50%). Next Claude-heavy work waits; wiring goes to a Sol lane after 16:00.
+- WIRING ORDER TO WRITE after W513 lands (W515, Sol): (1) W510 momentOffsetsForGraph into p10_lock_compile (exact lines in
+  commit 7d73706 message/agent report: wrap excerptWindowsForGraph); (2) W509 seams: p08 frontier/gap rebuild export,
+  continuity selector, reallocateBeat/restoreBeat, chapter-scoped P10 recompile, P11 subset render via renderPChapterSet +
+  render_manifest refresh; critic emits optional defect object; (3) W511 recordRepairDecision from the W509 loop;
+  (4) W513 must-avoid helper into the P05 visual judge; (5) P06 COVERAGE_BLOCK with replanRequests -> automatic P03
+  reopen via the recovery resolver (today needs a manual reset); (6) W512 P08 ladder happy path on real P05 check data
+  (fixture from channel EP001 P04/P05 artifacts once they exist).
