@@ -64,7 +64,7 @@ if (argv.includes("--adopt-release")) {
     const engineTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
     const installedProjection=fs.readFileSync(path.join(ROOT,"build/audit/provider_qualification_release.json"));
     const evidence = readReleaseEvidence(ROOT, engineTreeHash, exactDigest(installedProjection));
-    const releaseProvenance=verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
+    const releaseProvenance=verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true,cache:"bypass"});
     const criticalSuite = verifyProtectedCriticalSuite(ROOT, evidence);
     const gateHashes = hashGateFiles(ROOT);
     const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
@@ -75,7 +75,7 @@ if (argv.includes("--adopt-release")) {
     const candidateBytes=Buffer.from(evidence.qualificationProjection,"base64"),candidate=JSON.parse(candidateBytes.toString("utf8"));
     if(!candidateBytes.equals(installedProjection)||exactDigest(candidateBytes)!==evidence.qualificationBinding.projectionDigest) throw new Error("installed qualification projection differs from protected release bytes");
     if(candidate.target?.episodeId!==episode) throw new Error("qualification candidate episode does not match adoption scope");
-    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true}),tail=lineage.tail;
+    const channelProject=JSON.parse(fs.readFileSync(path.join(ROOT,"build/channel_project.json"),"utf8")),resolved=resolveQualificationTarget({engineRoot:channelProject.engineRoot,targetRoot:ROOT,targetSlug:channelProject.slug,targetEpisode:episode}),target=resolved.target,lineage=readQualificationLineage({root:ROOT,target,allowPending:true,cache:"bypass"}),tail=lineage.tail;
     const identity=acceptedQualificationIdentity({binding:evidence.qualificationBinding,releaseEvidence:evidence}),identityDigest=acceptedQualificationIdentityDigest(identity);
     const transition=tail.kind!=="MigrationRootV1"&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(tail.acceptedIdentity))?"replay":"successor";
     if(transition==="replay"&&evidence.releaseIdentityHash!==tail.acceptedIdentity.releaseIdentityHash)throw new Error("same qualification identity is bound to a different release identity");

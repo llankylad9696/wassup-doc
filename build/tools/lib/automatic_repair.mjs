@@ -201,17 +201,17 @@ export function writeAutomaticRepairOrder({
   return {ok: true, repairId, fingerprint, engineTreeHash, orderPath: orderRelative, queuePath: queueRelative, status: queue.status, repairNumber: queue.repairNumber};
 }
 
-export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = () => computeEngineTreeHash(root, "HEAD").hash} = {}) {
+export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = null,cache="use"} = {}) {
   try {
-    const engineTreeHash = getEngineTreeHash();
+    const engineTreeHash = getEngineTreeHash ? getEngineTreeHash() : computeEngineTreeHash(root, "HEAD", {cache}).hash;
     if (!/^[a-f0-9]{64}$/i.test(String(engineTreeHash || ""))) return null;
-    const qualification = readAdoptedProviderQualification({root});
+    const qualification = readAdoptedProviderQualification({root,cache});
     if (qualification.acceptedIdentity.engineTreeHash !== engineTreeHash) return null;
     const projectionDigest = qualification.binding.projectionDigest;
     const evidence = readReleaseEvidence(root, engineTreeHash, projectionDigest);
     if (!isDeepStrictEqual(evidence.qualificationBinding, qualification.binding) || evidence.releaseIdentityHash !== qualification.acceptedIdentity.releaseIdentityHash) return null;
     validateProtectedValidationEvidence(evidence, {engineTreeHash, requireReleaseRecord: true});
-    verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true});
+    verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true,cache});
     const manifest = readJson(path.join(root, "build/gate_manifest.json"));
     if (!manifest?.files || typeof manifest.files !== "object") return null;
     // Only ENGINE-owned protected files must match the release: a channel's own profile/brand/narration files are

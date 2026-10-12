@@ -188,6 +188,13 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   const resolved=resolveQualificationTarget({engineRoot:fixture.engineRoot,targetRoot:fixture.channelRoot,targetSlug:fixture.target.slug,targetEpisode:fixture.target.episodeId});
   const predecessor=readQualificationPredecessor({root:fixture.channelRoot,target:fixture.target});
   const adopted=readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
+  const expiring=adopted.snapshot.rows.find(row=>row.status==="qualified");
+  assert.ok(expiring,"fixture must contain a qualified row for cache-time expiry coverage");
+  const expiry=Date.parse(expiring.expiresAt);
+  const beforeExpiry=readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:expiry-1});
+  const atExpiry=readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:expiry});
+  assert.ok(beforeExpiry.eligibleProviderIds.includes(expiring.providerId));
+  assert.ok(!atExpiry.eligibleProviderIds.includes(expiring.providerId),"cached lineage cannot extend qualification across expiry");
   assert.deepEqual(resolved.target,fixture.target);
   assert.equal(predecessor.adoptionDigest,adopted.acceptedIdentityDigest);
   assert.equal(adopted.acceptedIdentityDigest,fixture.acceptedIdentityDigest);
@@ -247,6 +254,18 @@ test("batched release lineage reads preserve tag, blob, and ancestry refusals",t
   const corrupt=message=>assert.throws(verify,error=>error.code==="QUALIFICATION_LINEAGE_CORRUPT"&&error.message.includes(message));
   const tagRef=`refs/tags/${release.tagName}`,originalTag=git(["rev-parse",tagRef]),originalHead=git(["rev-parse","HEAD"]);
   const valid=verify();assert.equal(valid.tail.releaseEvidence.tag,release.tagName);
+  const cacheDir=path.join(channelRoot,"build/runtime/verified_release_evidence");
+  const cacheFile=path.join(cacheDir,fs.readdirSync(cacheDir).find(name=>name.startsWith("lineage-release-")&&name.endsWith(".json")));
+  assert.ok(fs.existsSync(cacheFile),"successful lineage verification persists release evidence");
+  fs.writeFileSync(cacheFile,"{garbled");
+  const freshCode=`import {readQualificationLineage} from ${JSON.stringify(pathToFileURL(path.join(repoRoot,"build/tools/lib/provider_qualification_release.mjs")).href)};console.log(readQualificationLineage({root:${JSON.stringify(channelRoot)},target:${JSON.stringify(target)}}).tail.entryDigest);`;
+  const fresh=spawnSync(process.execPath,["--input-type=module","-e",freshCode],{cwd:repoRoot,encoding:"utf8",windowsHide:true,shell:false,env});
+  assert.equal(fresh.status,0,fresh.stderr||fresh.error?.message);
+  assert.equal(fresh.stdout.trim(),valid.tail.entryDigest,"a garbled cache entry falls back to full verification");
+  assert.doesNotThrow(()=>JSON.parse(fs.readFileSync(cacheFile,"utf8")),"full verification refreshes the cache");
+  fs.rmSync(cacheFile);
+  assert.equal(readQualificationLineage({root:channelRoot,target,cache:"bypass"}).tail.entryDigest,valid.tail.entryDigest);
+  assert.ok(fs.existsSync(cacheFile),"authority bypass refreshes a successful cache entry");
   try{
     git(["tag","-f","-a",release.tagName,valid.tail.releaseEvidence.peeledCommit,"-m","engineTreeHash="+release.engineTreeHash,"-m","qualificationProjectionDigest="+"0".repeat(64)]);
     corrupt("lineage release tag annotation is invalid");

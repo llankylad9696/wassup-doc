@@ -3,7 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {readGitObjects} from "./lib/git_batch.mjs";
+import {cacheKey, readVerifiedCache, sourceDigest, writeVerifiedCache} from "./lib/verified_release_cache.mjs";
 import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
@@ -363,18 +365,26 @@ function git(root, args, {allowFailure = false, rawStdout = false} = {}) {
 // verdict. Only successes are cached; ~15 git spawns and two tree hashes per call ran on every supervisor cycle and every
 // provider-qualification read (2026-10-11 profile).
 const annotatedEvidenceMemo = new Map();
-export function verifyAnnotatedReleaseEvidence(root, evidence, {targetRef = "HEAD", requireAncestor = true} = {}) {
-  let key = null;
+const annotatedVerifierSources=[fileURLToPath(import.meta.url),...["./lib/provider_qualification_release.mjs","./lib/engine_tree.mjs","./lib/git_batch.mjs","./lib/verified_release_cache.mjs","./lib/canonical_test_cache_inputs.mjs","./lib/provider_contracts.mjs","./lib/provider_contract_primitives.mjs","./lib/provider_protected_context.mjs","./lib/channel_projects.mjs"].map(relative=>fileURLToPath(new URL(relative,import.meta.url)))];
+export function verifyAnnotatedReleaseEvidence(root, evidence, {targetRef = "HEAD", requireAncestor = true, cache = "use"} = {}) {
+  let key = null,head=null,peeled=null;
   if (/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence?.tagName || "")) && /^[A-Za-z0-9][A-Za-z0-9._\/^{}-]*$/.test(String(targetRef))) {
-    const refs = git(root, ["rev-parse", `refs/tags/${evidence.tagName}`, ...(requireAncestor ? [String(targetRef)] : [])], {allowFailure: true});
-    if (refs.status === 0) key = stableStringify([path.resolve(root), refs.stdout.split(/\s+/), requireAncestor, evidence]);
+    const refs = git(root, ["rev-parse", `refs/tags/${evidence.tagName}`, `refs/tags/${evidence.tagName}^{commit}`, ...(requireAncestor ? [String(targetRef)] : [])], {allowFailure: true});
+    const oids=refs.stdout.split(/\s+/);
+    if (refs.status === 0 && oids.length===(requireAncestor?3:2) && oids.every(oid=>/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid))) {
+      peeled=oids[1];head=requireAncestor?oids[2]:null;
+      key=cacheKey(["annotated-release-v1",sourceDigest(annotatedVerifierSources),fs.realpathSync.native(path.resolve(root)),targetRef,requireAncestor,evidence,oids[0],oids[1]]);
+    }
   }
-  if (key && annotatedEvidenceMemo.has(key)) return {...annotatedEvidenceMemo.get(key)};
-  const verified = verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor});
-  if (key) { if (annotatedEvidenceMemo.size >= 256) annotatedEvidenceMemo.clear(); annotatedEvidenceMemo.set(key, {...verified}); }
+  if (key && cache !== "bypass") {
+    const hit=annotatedEvidenceMemo.get(key)||(requireAncestor&&targetRef==="HEAD"?readVerifiedCache(root,"annotated-release",key):null);
+    if(hit?.verified?.tagName===evidence.tagName&&hit.verified?.engineTreeHash===evidence.engineTreeHash&&hit.verified?.tagCommit===peeled&&hit.verified?.evidencePath===(evidence.releaseFile||`build/releases/${evidence.engineTreeHash}.json`)&&(!requireAncestor||/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(hit.head||"")&&git(root,["merge-base","--is-ancestor",hit.head,String(targetRef)],{allowFailure:true}).status===0))return {...hit.verified};
+  }
+  const verified = verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor, cache});
+  if (key) { const value={head,verified};if (annotatedEvidenceMemo.size >= 256) annotatedEvidenceMemo.clear(); annotatedEvidenceMemo.set(key, value);if(requireAncestor&&targetRef==="HEAD")writeVerifiedCache(root,"annotated-release",key,value); }
   return verified;
 }
-function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor}) {
+function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requireAncestor, cache}) {
   if (!evidence || typeof evidence !== "object" || !/^[A-Za-z0-9][A-Za-z0-9._-]*-[0-9a-f]{64}-[0-9a-f]{64}$/i.test(String(evidence.tagName || ""))) throw new Error("release evidence must name its content-addressed qualification-bound annotated engine-release tag");
   const tagRef = `refs/tags/${evidence.tagName}`;
   const revisionSpec = `${tagRef}^{commit}`;
@@ -405,7 +415,7 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   const packagedQualification=JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8"));
   if(crypto.createHash("sha256").update(qualificationPolicyBytes).digest("hex")!==packagedQualification.policyHash) throw new Error("tagged qualification policy hash differs from packaged projection");
   if (evidence.tagName !== `${policy.releaseTagPrefix}${evidence.engineTreeHash}-${evidence.qualificationBinding?.projectionDigest}`) throw new Error("release evidence tag name does not match the tagged release policy");
-  if (computeEngineTreeHash(root, tagCommit).hash !== evidence.engineTreeHash) throw new Error("annotated release commit does not match the evidence engine tree hash");
+  if (computeEngineTreeHash(root, tagCommit, {cache}).hash !== evidence.engineTreeHash) throw new Error("annotated release commit does not match the evidence engine tree hash");
   const qualificationRegistry=JSON.parse(required(atTag("build/config/provider_registry.json"),"blob").bytes.toString("utf8")),qualificationContracts=JSON.parse(required(atTag("build/config/provider_contracts.json"),"blob").bytes.toString("utf8"));
   validateQualificationInventory(JSON.parse(Buffer.from(evidence.qualificationProjection,"base64").toString("utf8")),qualificationRegistry,qualificationContracts);
   const taggedEvidence = JSON.parse(required(atTag(evidencePath),"blob").bytes.toString("utf8"));
@@ -415,7 +425,7 @@ function verifyAnnotatedReleaseEvidenceUncached(root, evidence, {targetRef, requ
   const packagedProjection=Buffer.from(evidence.qualificationProjection,"base64"),taggedProjection=required(atTag(projectionPath),"blob").bytes;
   if(!taggedProjection.equals(packagedProjection)||exactDigest(taggedProjection)!==evidence.qualificationBinding.projectionDigest) throw new Error("tagged provider qualification projection bytes differ from verified release evidence");
   if (!SHA1.test(sourceCommit) || objects.get(`${sourceCommit}^{commit}`)?.type!=="commit") throw new Error("release evidence source commit is unavailable");
-  if (computeEngineTreeHash(root, sourceCommit).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");
+  if (computeEngineTreeHash(root, sourceCommit, {cache}).hash !== evidence.engineTreeHash) throw new Error("release evidence source commit does not match its engine tree hash");
   if (git(root, ["merge-base", "--is-ancestor", sourceCommit, tagCommit], {allowFailure: true}).status !== 0) throw new Error("release evidence source commit is not an ancestor of its release tag");
   if (requireAncestor && git(root, ["merge-base", "--is-ancestor", tagCommit, targetRef], {allowFailure: true}).status !== 0) throw new Error("release tag has not been merged into the target checkout");
   validateProtectedValidationEvidence(evidence, {engineTreeHash: evidence.engineTreeHash, requireReleaseRecord: true});

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
+import {cacheKey, readVerifiedCache, sourceDigest, writeVerifiedCache} from "./verified_release_cache.mjs";
 
 const POLICY_PATH = "build/config/engine_tree_policy.json";
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -110,17 +111,27 @@ export function engineTreeEntries(root = process.cwd(), ref = "HEAD") {
 
 // A full object id names immutable content (its tree and the policy file read at that ref), so its hash never changes.
 const objectTreeHashMemo = new Map();
-export function computeEngineTreeHash(root = process.cwd(), ref = "HEAD") {
-  // Symbolic refs (HEAD, tags, rev^{commit}) resolve to the object both git reads below would peel to.
-  let object = String(ref);
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(object) && /^[A-Za-z0-9][A-Za-z0-9._\/^{}~-]*$/.test(object)) {
-    const resolved = spawnSync("git", ["rev-parse", "--verify", "--quiet", object], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
-    if (!resolved.error && resolved.status === 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(String(resolved.stdout).trim())) object = String(resolved.stdout).trim();
+const TREE_CACHE_VERSION = "engine-tree-commit-v1";
+export function computeEngineTreeHash(root = process.cwd(), ref = "HEAD", {cache = "use"} = {}) {
+  // Resolve to a commit, never a tag or tree object. Only commits have an immutable policy and file set.
+  let object = String(ref),commitResolved=false;
+  if (/^[A-Za-z0-9][A-Za-z0-9._\/^{}~-]*$/.test(object)) {
+    const resolved = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${object}^{commit}`], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+    if (!resolved.error && resolved.status === 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(String(resolved.stdout).trim())) {object = String(resolved.stdout).trim();commitResolved=true;}
   }
-  if (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(object)) {
+  if (commitResolved) {
     ref = object;
     const key = `${path.resolve(root)}\0${ref}`;
-    if (!objectTreeHashMemo.has(key)) objectTreeHashMemo.set(key, computeEngineTreeHashUncached(root, ref));
+    if (cache !== "bypass" && objectTreeHashMemo.has(key)) return {...objectTreeHashMemo.get(key)};
+    const persistentKey = cacheKey([TREE_CACHE_VERSION, object, sourceDigest([fileURLToPath(import.meta.url)])]);
+    const hit = cache === "bypass" ? null : readVerifiedCache(root, "engine-tree", persistentKey);
+    if (hit && hit.algorithm === "sha256(git-tree-content-v1)" && /^[a-f0-9]{64}$/.test(hit.hash) && Number.isSafeInteger(hit.fileCount) && hit.fileCount >= 0) {
+      objectTreeHashMemo.set(key, hit);
+      return {...hit};
+    }
+    const result = computeEngineTreeHashUncached(root, ref);
+    writeVerifiedCache(root, "engine-tree", persistentKey, result);
+    objectTreeHashMemo.set(key, result);
     return {...objectTreeHashMemo.get(key)};
   }
   return computeEngineTreeHashUncached(root, ref);

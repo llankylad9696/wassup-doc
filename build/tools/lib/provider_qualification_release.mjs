@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {execFileSync} from "node:child_process";
 import {normalizeSlug,readRegistry,channelBySlug} from "./channel_projects.mjs";
 import {sha256 as canonicalContractContentHash} from "./provider_contracts.mjs";
@@ -8,6 +9,7 @@ import {validateProtectedValidationEvidence,verifyAnnotatedReleaseEvidence} from
 import {validateProtectedContextQualification} from "./provider_protected_context.mjs";
 import {credential, loadEnv} from "./env.mjs";
 import {readGitObjects} from "./git_batch.mjs";
+import {cacheKey, readVerifiedCache, sourceDigest, writeVerifiedCache} from "./verified_release_cache.mjs";
 
 export const POLICY_PATH = "build/config/provider_qualification_policy.json";
 export const PROJECTION_PATH = "build/audit/provider_qualification_release.json";
@@ -90,12 +92,31 @@ export function resolveQualificationLineageLocation({root,target}={}){
 // (~15 git spawns + two tree hashes per row) made adoptedEngineRelease take 100 s in the 10-row EP001 channel, paid per
 // supervisor cycle and twice per P05 transfer (2026-10-11 profile). Only successes are cached; failures re-verify.
 const releaseEvidenceMemo=new Map();
-function validateReleaseEvidence(root,target,evidence){
-  let key=null;
-  if(/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(String(evidence?.tag||"")))try{const refs=git(root,["rev-parse",`refs/tags/${evidence.tag}`,"HEAD"]).trim().split(/\s+/);if(refs.length===2&&refs.every(oid=>/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)))key=JSON.stringify([real(root),target?.slug,target?.episodeId,refs,evidence]);}catch{key=null;}
-  if(key&&releaseEvidenceMemo.has(key))return structuredClone(releaseEvidenceMemo.get(key));
+const releaseVerifierSources=[fileURLToPath(import.meta.url),...["../protected_validation_evidence.mjs","./engine_tree.mjs","./git_batch.mjs","./verified_release_cache.mjs","./canonical_test_cache_inputs.mjs","./provider_contracts.mjs","./provider_contract_primitives.mjs","./provider_protected_context.mjs","./channel_projects.mjs"].map(relative=>fileURLToPath(new URL(relative,import.meta.url)))];
+function validateReleaseEvidence(root,target,evidence,{cache="use"}={}){
+  let key=null,head=null,peeled=null;
+  if(/^engine-release-[0-9a-f]{64}-[0-9a-f]{64}$/.test(String(evidence?.tag||"")))try{
+    const refs=git(root,["rev-parse",`refs/tags/${evidence.tag}`,`refs/tags/${evidence.tag}^{commit}`,"HEAD"]).trim().split(/\s+/);
+    if(refs.length===3&&refs.every(oid=>/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(oid))){peeled=refs[1];head=refs[2];key=cacheKey(["lineage-release-v1",sourceDigest(releaseVerifierSources),real(root),target,evidence,refs[0],peeled]);}
+  }catch{key=null;}
+  if(key&&cache!=="bypass"){
+    // The disk entry holds only the verified object ids (the release record is up to ~7 MB, beyond the cache's 2 MB entry cap, which made
+    // every persistent lookup miss, 2026-10-12); the release is re-read from git by its content-addressed blob id.
+    let hit=releaseEvidenceMemo.get(key)||null;
+    if(!hit){const stored=readVerifiedCache(root,"lineage-release",key),oid=/^([0-9a-f]{40}|[0-9a-f]{64})$/;
+      if(stored&&oid.test(stored.head||"")&&oid.test(stored.projectionOid||"")&&oid.test(stored.evidenceOid||""))try{
+        const blob=readGitObjects(root,[stored.evidenceOid]).get(stored.evidenceOid);
+        if(blob&&!blob.missing&&blob.type==="blob"&&blob.oid===stored.evidenceOid)hit={head:stored.head,verified:{projectionOid:stored.projectionOid,evidenceOid:stored.evidenceOid,release:JSON.parse(blob.bytes.toString("utf8"))}};
+      }catch{hit=null;}}
+    const verified=hit?.verified,release=verified?.release,binding=release?.qualificationBinding,tagParts=evidence.tag.match(/^engine-release-([a-f0-9]{64})-([a-f0-9]{64})$/);
+    if(/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(hit?.head||"")&&peeled===evidence.peeledCommit&&
+      /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(verified?.projectionOid||"")&&/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(verified?.evidenceOid||"")&&
+      release?.releaseIdentityHash===evidence.releaseIdentityHash&&release.tagName===evidence.tag&&release.engineTreeHash===tagParts?.[1]&&
+      binding?.projectionDigest===tagParts?.[2]&&binding?.target?.slug===target.slug&&binding?.target?.episodeId===target.episodeId&&
+      gitAllow(root,["merge-base","--is-ancestor",hit.head,head])!==null)return structuredClone(verified);
+  }
   const verified=validateReleaseEvidenceUncached(root,target,evidence);
-  if(key){if(releaseEvidenceMemo.size>=256)releaseEvidenceMemo.clear();releaseEvidenceMemo.set(key,structuredClone(verified));}
+  if(key){const value={head,verified};if(releaseEvidenceMemo.size>=256)releaseEvidenceMemo.clear();releaseEvidenceMemo.set(key,structuredClone(value));writeVerifiedCache(root,"lineage-release",key,{head,projectionOid:verified.projectionOid,evidenceOid:verified.evidenceOid});}
   return verified;
 }
 function validateReleaseEvidenceUncached(root,target,evidence){
@@ -111,7 +132,7 @@ function validateReleaseEvidenceUncached(root,target,evidence){
   if(projection?.missing||releaseObject?.missing||projection?.type!=="blob"||releaseObject?.type!=="blob")throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage evidence paths are not blobs");
   let release;try{release=JSON.parse(releaseObject.bytes.toString("utf8"));}catch{throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence JSON is malformed");}
   if(release.releaseIdentityHash!==evidence.releaseIdentityHash||release.tagName!==evidence.tag||release.qualificationBinding?.target?.slug!==target.slug||release.qualificationBinding?.target?.episodeId!==target.episodeId||release.engineTreeHash!==tree[0]||release.qualificationBinding?.projectionDigest!==tree[1])throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage release evidence identity does not match target");
-  try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
+  try{validateProtectedValidationEvidence(release,{engineTreeHash:release.engineTreeHash,requireReleaseRecord:true});verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true,cache:"bypass"});}catch(error){throw fail("QUALIFICATION_LINEAGE_CORRUPT",`lineage protected release validation failed: ${error.message}`);}
   if(exactDigest(projection.bytes)!==release.qualificationBinding.projectionDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","lineage projection blob differs from protected release binding");
   return {projectionOid,evidenceOid,release};
 }
@@ -124,7 +145,7 @@ function readAnchor(root,target){
   if(!exactKeys(anchor,["schemaVersion","target","sequence","entryDigest","acceptedIdentityDigest","ledgerByteLength","ledgerSha256"])||anchor.schemaVersion!==1||!sameChannelTarget(anchor.target,target)||!Number.isSafeInteger(anchor.sequence)||anchor.sequence<0||!hash(anchor.entryDigest)||!hash(anchor.acceptedIdentityDigest)||!Number.isSafeInteger(anchor.ledgerByteLength)||anchor.ledgerByteLength<=0||!hash(anchor.ledgerSha256))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor schema is invalid");
   return {anchor,oid};
 }
-function validateLineageRow(root,target,row,sequence,previous){
+function validateLineageRow(root,target,row,sequence,previous,{cache="use"}={}){
   if(row?.kind==="MigrationRootV1"){
     const manifestFields=["kind","schemaVersion","target","releaseTag","sourceCommit","engineTreeHash","projectionDigest","registryIdentityDigest","generation","qualifiedProviders","observedLegacyEvidence","refName","ledgerPath"],manifest=row.manifest;
     const legacyValid=Array.isArray(manifest?.observedLegacyEvidence)&&manifest.observedLegacyEvidence.every(item=>exactKeys(item,["path","sha256","bytes"])&&item.path==="build/runtime/engine_release_adoption.json"&&hash(item.sha256)&&Number.isSafeInteger(item.bytes)&&item.bytes>=0);
@@ -136,10 +157,10 @@ function validateLineageRow(root,target,row,sequence,previous){
   validateAcceptedIdentity(row.acceptedIdentity);if(!canonicalQualificationBytes(row.acceptedIdentity.target).equals(canonicalQualificationBytes(row.target))||row.acceptedIdentity.generation!==row.generation||acceptedQualificationIdentityDigest(row.acceptedIdentity)!==row.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage identity digest is invalid");
   const parent=row.acceptedIdentity.predecessor;if(sequence===0){if(row.generation!==0||parent.generation!==null)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage genesis row is invalid");}else if(previous?.kind==="MigrationRootV1") {if(sequence!==1||row.generation!==1||parent.generation!==0||parent.digest!==previous.manifestDigest||parent.adoptionDigest!==previous.manifestDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification successor does not extend migration root");}else if(parent.generation!==sequence-1||parent.generation+1!==row.generation||parent.digest!==previous.acceptedIdentity.projectionDigest||parent.adoptionDigest!==previous.acceptedIdentityDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage generation or predecessor skips history");
   const {entryDigest,...body}=row;if(qualificationDomainDigest(ENTRY_DOMAIN,body)!==entryDigest)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage entry digest is invalid");
-  const verified=validateReleaseEvidence(root,row.target,row.releaseEvidence),release=verified.release,releaseIdentity=acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release});
+  const verified=validateReleaseEvidence(root,row.target,row.releaseEvidence,{cache}),release=verified.release,releaseIdentity=acceptedQualificationIdentity({binding:release.qualificationBinding,releaseEvidence:release});
   if(!canonicalQualificationBytes(releaseIdentity).equals(canonicalQualificationBytes(row.acceptedIdentity))||release.releaseIdentityHash!==row.releaseEvidence.releaseIdentityHash||release.sourceCommit!==row.acceptedIdentity.sourceCommit)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage does not match its authenticated tagged release");return row;
 }
-export function readQualificationLineage({root,target,allowPending=false}={}){
+export function readQualificationLineage({root,target,allowPending=false,cache="use"}={}){
   const location=resolveQualificationLineageLocation({root,target});
   if(location.episodeId===null){
     const head=gitAllow(root,["rev-parse","--verify","HEAD"]);
@@ -153,14 +174,14 @@ export function readQualificationLineage({root,target,allowPending=false}={}){
   const prefix=bytes.subarray(0,anchor.ledgerByteLength);if(exactDigest(prefix)!==anchor.ledgerSha256)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage anchored prefix changed");
   const pendingBytes=bytes.subarray(anchor.ledgerByteLength);if(pendingBytes.length&&!allowPending)throw fail("QUALIFICATION_LINEAGE_RECOVERY_REQUIRED","qualification lineage has an unanchored suffix");
   const lines=prefix.toString("utf8").split("\n");if(lines.at(-1)!=="")throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage final LF is missing");lines.pop();if(!lines.length)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage is empty");
-  let previous=null;const rows=lines.map((line,index)=>{if(!line)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage contains a blank row");const row=strictCanonicalJson(Buffer.from(line),`qualification lineage row ${index}`);validateLineageRow(root,lineageTarget,row,index,previous);previous=row;return row;});
+  let previous=null;const rows=lines.map((line,index)=>{if(!line)throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification lineage contains a blank row");const row=strictCanonicalJson(Buffer.from(line),`qualification lineage row ${index}`);validateLineageRow(root,lineageTarget,row,index,previous,{cache});previous=row;return row;});
   const tail=rows.at(-1),tailIdentityDigest=tail.kind==="MigrationRootV1"?tail.manifestDigest:tail.acceptedIdentityDigest;if(anchor.sequence!==tail.sequence||anchor.entryDigest!==tail.entryDigest||anchor.acceptedIdentityDigest!==tailIdentityDigest||!canonicalQualificationBytes(anchor.target).equals(canonicalQualificationBytes(tail.target)))throw fail("QUALIFICATION_LINEAGE_CORRUPT","qualification anchor does not bind the ledger tail");return {rows,tail,anchor,anchorOid:oid,pendingBytes,lineageTarget};
 }
 export function readQualificationPredecessor({root,target}={}){const lineage=readQualificationLineage({root,target}),tail=lineage.tail,project=parse(path.join(root,"build/channel_project.json")),resolved=resolveQualificationTarget({engineRoot:project.engineRoot,targetRoot:root,targetSlug:target.slug,targetEpisode:target.episodeId});if(tail.kind==="MigrationRootV1")return {generation:0,digest:tail.manifestDigest,adoptionDigest:tail.manifestDigest,anchorOid:lineage.anchorOid,identity:null,registryIdentityDigest:resolved.registryIdentityDigest};const i=tail.acceptedIdentity;return {generation:i.generation,digest:i.projectionDigest,adoptionDigest:tail.acceptedIdentityDigest,anchorOid:lineage.anchorOid,identity:i,registryIdentityDigest:resolved.registryIdentityDigest};}
 export function commitQualificationAcceptance({root,target,candidate,releaseEvidence,expectedAnchorOid}={}){
-  const prior=readQualificationLineage({root,target,allowPending:true});if(!expectedAnchorOid||prior.anchorOid!==expectedAnchorOid)throw fail("QUALIFICATION_CONFLICT","qualification lineage anchor changed");
+  const prior=readQualificationLineage({root,target,allowPending:true,cache:"bypass"});if(!expectedAnchorOid||prior.anchorOid!==expectedAnchorOid)throw fail("QUALIFICATION_CONFLICT","qualification lineage anchor changed");
   if(prior.tail.kind==="MigrationRootV1"&&candidate?.generation===0)throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","generation-zero migration root cannot be adopted as provider qualification");
-  const prev=prior.tail,release=validateReleaseEvidence(root,target,releaseEvidence),identity=acceptedQualificationIdentity({binding:qualificationBinding(candidate),releaseEvidence:{...releaseEvidence,...release.release}});
+  const prev=prior.tail,release=validateReleaseEvidence(root,target,releaseEvidence,{cache:"bypass"}),identity=acceptedQualificationIdentity({binding:qualificationBinding(candidate),releaseEvidence:{...releaseEvidence,...release.release}});
   if(candidate.generation===prev.generation&&canonicalQualificationBytes(identity).equals(canonicalQualificationBytes(prev.acceptedIdentity))){if(releaseEvidence.releaseIdentityHash!==prev.releaseEvidence.releaseIdentityHash)throw fail("QUALIFICATION_EQUIVOCATION","same accepted identity is bound to another release");return {identity,acceptedIdentityDigest:prev.acceptedIdentityDigest,anchorOid:prior.anchorOid,sequence:prev.sequence,replay:true};}
   const parentDigest=prev.kind==="MigrationRootV1"?prev.manifestDigest:prev.acceptedIdentity.projectionDigest,parentAdoption=prev.kind==="MigrationRootV1"?prev.manifestDigest:prev.acceptedIdentityDigest;
   if(identity.predecessor.generation!==prev.generation||identity.predecessor.digest!==parentDigest||identity.predecessor.adoptionDigest!==parentAdoption)throw fail("QUALIFICATION_CONFLICT","candidate does not extend authenticated qualification lineage");
@@ -168,7 +189,7 @@ export function commitQualificationAcceptance({root,target,candidate,releaseEvid
   const row={...body,entryDigest:qualificationDomainDigest(ENTRY_DOMAIN,body)},line=Buffer.concat([canonicalQualificationBytes(row),Buffer.from("\n")]),{ledger,ref}=qualificationPaths(root,prior.lineageTarget),before=Buffer.concat(prior.rows.map(r=>Buffer.concat([canonicalQualificationBytes(r),Buffer.from("\n")])));
   if(prior.pendingBytes?.length){
     if(prior.pendingBytes.at(-1)!==10||prior.pendingBytes.subarray(0,-1).includes(10))throw fail("QUALIFICATION_LINEAGE_CORRUPT","pending qualification suffix is not exactly one complete row");
-    const pending=strictCanonicalJson(prior.pendingBytes.subarray(0,-1),"pending qualification lineage row");validateLineageRow(root,prior.lineageTarget,pending,prev.sequence+1,prev);
+    const pending=strictCanonicalJson(prior.pendingBytes.subarray(0,-1),"pending qualification lineage row");validateLineageRow(root,prior.lineageTarget,pending,prev.sequence+1,prev,{cache:"bypass"});
     if(!canonicalQualificationBytes(pending.acceptedIdentity).equals(canonicalQualificationBytes(identity))||!canonicalQualificationBytes(pending.releaseEvidence).equals(canonicalQualificationBytes(body.releaseEvidence)))throw fail("QUALIFICATION_LINEAGE_CORRUPT","pending suffix does not match the installed candidate; refusing repair");
     const combined=Buffer.concat([before,prior.pendingBytes]),anchor={schemaVersion:1,target,sequence:pending.sequence,entryDigest:pending.entryDigest,acceptedIdentityDigest:pending.acceptedIdentityDigest,ledgerByteLength:combined.length,ledgerSha256:exactDigest(combined)},anchorBytes=Buffer.concat([ANCHOR_PREFIX,canonicalQualificationBytes(anchor),Buffer.from("\n")]);
     const oid=git(root,["hash-object","-w","--stdin"],{input:anchorBytes,encoding:"utf8"});git(root,["update-ref",ref,oid.trim(),expectedAnchorOid]);return {identity,acceptedIdentityDigest:pending.acceptedIdentityDigest,anchorOid:oid.trim(),sequence:pending.sequence,replay:false,recovered:true};
@@ -349,44 +370,33 @@ export function compareQualificationSuccessor(candidate, current, {target}={}) {
 
 // P04 admits every page and candidate through this reader; re-verifying the lineage (git spawns + release evidence) per
 // call cost 479 of 522 s for two requirements (2026-10-12 profile). The verified lineage is reused within one process while
-// every file it reads is unchanged (stat signature) for at most ten minutes; anchor refs and HEAD move only during a ship,
+// every file it reads is unchanged (stat signature); anchor refs and HEAD move only during a ship,
 // which restarts stage processes. Time- and credential-dependent checks below still run on every call.
 const verifiedLineageMemo=new Map();
 function lineageStatSignature(root,target){
   const files=[path.join(root,LINEAGE_BASE),path.join(root,PROJECTION_PATH),path.join(root,"build/config/provider_registry.json"),path.join(root,"build/config/provider_contracts.json"),path.join(root,"build/config/provider_docs_audit.json"),path.join(root,POLICY_PATH),path.join(root,"build/runtime/engine_release_adoption.json"),path.join(root,"build/channel_project.json"),path.join(root,"build/production_mode.json")];
-  let ledgerStats=[];try{ledgerStats=fs.readdirSync(path.join(root,LINEAGE_BASE),{recursive:true}).sort().map(name=>{const stat=fs.statSync(path.join(root,LINEAGE_BASE,String(name)));return [String(name),stat.size,stat.mtimeMs];});}catch{}
-  return JSON.stringify([real(root),target,ledgerStats,files.map(file=>{try{const stat=fs.statSync(file);return [stat.size,stat.mtimeMs];}catch{return null;}})]);
+  try{const local=path.join(root,".env"),project=parse(path.join(root,"build/channel_project.json"));files.push(fs.existsSync(local)?local:project.envFile||local);}catch{files.push(path.join(root,".env"));}
+  let ledgerStats=[];try{ledgerStats=fs.readdirSync(path.join(root,LINEAGE_BASE),{recursive:true}).sort().map(name=>{const stat=fs.statSync(path.join(root,LINEAGE_BASE,String(name)));return [String(name),stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];});}catch{}
+  return JSON.stringify([real(root),target,ledgerStats,files.map(file=>{try{const stat=fs.statSync(file);return [stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];}catch{return null;}})]);
 }
-function readVerifiedLineage(root,target){
+function readVerifiedLineage(root,target,{cache="use"}={}){
   const key=lineageStatSignature(root,target),hit=verifiedLineageMemo.get(key);
-  if(hit&&Date.now()-hit.at<600_000)return hit.lineage;
-  const lineage=readQualificationLineage({root,target});
+  if(hit&&cache!=="bypass")return hit.lineage;
+  const lineage=readQualificationLineage({root,target,cache});
   if(verifiedLineageMemo.size>=16)verifiedLineageMemo.clear();
-  verifiedLineageMemo.set(key,{at:Date.now(),lineage});
+  verifiedLineageMemo.set(key,{lineage});
   return lineage;
 }
-// P04 admission calls this per page and per candidate. Beyond the lineage memo, each call re-read and re-hashed registry,
-// contracts, docs, policy and credentials (90 s of 291 s for 12 requirements, 2026-10-12). A successful read is reused
-// while every file it reads (and the env file) is unchanged, within the same minute of the caller's clock: expiry and
-// credential-age checks keep one-minute precision. Failures are never cached.
-const adoptedQualificationMemo=new Map();
-export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now()}={}) {
-  let key=null;
-  try{
-    const envFile=path.join(root,".env"),project=(()=>{try{return parse(path.join(root,"build/channel_project.json"));}catch{return null;}})(),envPath=fs.existsSync(envFile)?envFile:project?.envFile||null;
-    const envStat=envPath?(()=>{try{const stat=fs.statSync(envPath);return [envPath,stat.size,stat.mtimeMs];}catch{return null;}})():null;
-    key=JSON.stringify([lineageStatSignature(root,{episodeId}),envStat,Math.floor(Number(now)/60_000)]);
-  }catch{key=null;}
-  if(key&&adoptedQualificationMemo.has(key))return adoptedQualificationMemo.get(key);
-  const value=readAdoptedProviderQualificationUncached({root,episodeId,now});
-  if(key){if(adoptedQualificationMemo.size>=32)adoptedQualificationMemo.clear();adoptedQualificationMemo.set(key,value);}
-  return value;
+// The verified lineage and release are time-independent. Usability depends on exact caller time and current credentials,
+// so derive it on every read rather than reusing a per-minute result (which could admit an expired row).
+export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now(), cache="use"}={}) {
+  return readAdoptedProviderQualificationUncached({root,episodeId,now,cache});
 }
-function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Date.now()}={}) {
+function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Date.now(), cache="use"}={}) {
   try {
     const targetInfo=parse(path.join(root,"build/channel_project.json")),target={slug:normalizeSlug(targetInfo.slug),episodeId:episodeId||parse(path.join(root,"build/production_mode.json")).episode};
     if(!/^EP\d{3}$/.test(target.episodeId||""))throw fail("qualification-evidence-stale","current channel episode identity is invalid");
-    const lineage=readVerifiedLineage(root,target),tail=lineage.tail;if(tail.kind==="MigrationRootV1")throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","generation-zero migration root grants no provider qualification");
+    const lineage=readVerifiedLineage(root,target,{cache}),tail=lineage.tail;if(tail.kind==="MigrationRootV1")throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","generation-zero migration root grants no provider qualification");
     const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json"),adoption=fs.existsSync(adoptionFile)?parse(adoptionFile):null;
     const projectionPath=path.resolve(root,PROJECTION_PATH),bytes=fs.readFileSync(projectionPath);
     if(exactDigest(bytes)!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","installed projection does not match authenticated lineage");
@@ -398,14 +408,14 @@ function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Dat
     if(snapshot.sourceHashes?.registry!==exactDigest(registryBytes)||snapshot.sourceHashes?.contracts!==exactDigest(contractsBytes)||snapshot.sourceHashes?.docs!==exactDigest(docsBytes)||snapshot.policyHash!==exactDigest(policyBytes))throw fail("qualification-evidence-stale","qualification source or policy inputs changed after export");
     for(const row of snapshot.rows)if(row.status==="qualified"&&row.docsHash!==exactDigest(docsBytes))throw fail("qualification-evidence-stale",`provider documentation evidence changed for ${row.providerId}`);
     const releaseFile=tail.releaseEvidence.evidencePath;
-    const releaseKey=JSON.stringify([lineageStatSignature(root,target),releaseFile,(()=>{try{const stat=fs.statSync(path.join(root,releaseFile));return [stat.size,stat.mtimeMs];}catch{return null;}})(),tail.entryDigest]),releaseHit=verifiedLineageMemo.get(releaseKey);
+    const releaseKey=JSON.stringify([lineageStatSignature(root,target),releaseFile,(()=>{try{const stat=fs.statSync(path.join(root,releaseFile));return [stat.size,stat.mtimeMs,stat.ctimeMs,stat.ino];}catch{return null;}})(),tail.entryDigest]),releaseHit=verifiedLineageMemo.get(releaseKey);
     // The parsed release evidence is only read below, so the verified object is shared with its memo entry.
-    let release=releaseHit&&Date.now()-releaseHit.at<600_000?releaseHit.release:null;
+    let release=cache==="bypass"?null:releaseHit?.release||null;
     if(!release){
       release=parse(path.join(root,releaseFile));
       validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
-      verifyAnnotatedReleaseEvidence(root,release,{targetRef:tail.releaseEvidence.tag,requireAncestor:true});
-      verifiedLineageMemo.set(releaseKey,{at:Date.now(),release});
+      verifyAnnotatedReleaseEvidence(root,release,{targetRef:"HEAD",requireAncestor:true,cache});
+      verifiedLineageMemo.set(releaseKey,{release});
     }
     if(release.releaseIdentityHash!==tail.releaseEvidence.releaseIdentityHash||release.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","authenticated release evidence differs from lineage tail");
     const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});

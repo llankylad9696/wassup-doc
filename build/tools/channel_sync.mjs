@@ -143,7 +143,7 @@ function taggedRelease(engineRoot, tag) {
   catch (error) { throw new Error(`release ${tag} has no readable ${relative}: ${error.message}`); }
   if (evidence?.engineTreeHash !== engineTreeHash || evidence?.qualificationBinding?.projectionDigest !== projectionDigest || evidence?.releaseFile !== relative) throw new Error(`release ${tag} evidence does not match its dual-digest identity`);
   validateProtectedValidationEvidence(evidence, {engineTreeHash, requireReleaseRecord: true});
-  verifyAnnotatedReleaseEvidence(engineRoot, evidence, {targetRef: ref, requireAncestor: false});
+  verifyAnnotatedReleaseEvidence(engineRoot, evidence, {targetRef: ref, requireAncestor: false,cache:"bypass"});
   return {tag, ref, commit, engineTreeHash, evidence};
 }
 

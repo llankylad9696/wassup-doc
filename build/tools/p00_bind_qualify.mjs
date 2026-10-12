@@ -7,6 +7,7 @@ import {sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {loadAudioSourceClassRegistry,validateAudioPolicySemantics} from "./lib/audio_source_classes.mjs";
 import {assertApprovedTreatmentProjection} from "./lib/p00_context.mjs";
+import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
 
 const AUDIO_POLICY_SCHEMA=JSON.parse(fs.readFileSync(new URL("../schemas/PAudioPolicyV1.schema.json",import.meta.url),"utf8"));
 
@@ -24,6 +25,7 @@ function bindApprovedAudioPolicy({root,profile,policy}){
 }
 
 export async function produceP00(context){
+  if(!adoptedEngineRelease(context.root,{cache:"bypass"}))throw new Error("P00 adopted engine release failed full verification");
   if(!context.capabilitySnapshot)throw new Error("P00 current capability snapshot is missing or stale");
   assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
   const boundary=adaptS01S08RetainedBoundary({context});

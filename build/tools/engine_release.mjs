@@ -96,7 +96,7 @@ export function findPreviousRelease(root, head = "HEAD", policy = readJson(root,
     if (metadata.engineTreeHash !== actual || evidence.engineTreeHash !== actual || evidence.releaseRecordVersion !== 1) continue;
     try {
       validateProtectedValidationEvidence(evidence, {engineTreeHash: actual, requireReleaseRecord: true});
-      verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: tag, requireAncestor: false});
+      verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: tag, requireAncestor: false,cache:"bypass"});
     }
     catch { continue; }
     const distance = Number(git(root, ["rev-list", "--count", `${metadata.commit}..${head}`]).stdout);
@@ -624,7 +624,7 @@ function validateReusableRelease(root, file, expectedTreeHash) {
   validateProtectedValidationEvidence(evidence, {engineTreeHash: expectedTreeHash, protectedFiles: currentEngineProtectedHashes(root), requireReleaseRecord: true});
   if (evidence.sourceCommit !== git(root, ["rev-parse", `${evidence.sourceCommit}^{commit}`]).stdout) throw new Error("release evidence source commit is unavailable");
   if (computeEngineTreeHash(root, evidence.sourceCommit).hash !== expectedTreeHash) throw new Error("release evidence source commit does not have the recorded engine tree hash");
-  verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true});
+  verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true,cache:"bypass"});
   return evidence;
 }
 
