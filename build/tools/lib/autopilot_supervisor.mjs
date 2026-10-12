@@ -57,6 +57,7 @@ import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
 import {isPipelineMap,resolvePipelineBoundary,pipelineStageCommand,listPipelineStageResults,runPStageBoundary,completePJob,inspectPBoundary,invalidatePDependents} from "./p_pipeline_supervisor.mjs";
 import {applyPEngineRebind, pStageTraceLaunch, recordPStageCodeIdentity} from "./p_engine_rebind.mjs";
+import {attemptCoverageReopen} from "./p_coverage_reopen.mjs";
 import {inspectPAudioRevisionState} from "./p_input_revision.mjs";
 import {loadExecutionMap} from "../execution_map.mjs";
 import {validatePStageResult} from "./p_stage_runtime.mjs";
@@ -5338,8 +5339,10 @@ export class AutopilotSupervisor {
     candidateEngineTreeHash = null,
     spawnSideStage = spawn,
     stopSideStageTree = null,
+    coverageReopen = attemptCoverageReopen,
   }) {
     this.root = root;
+    this.coverageReopen = coverageReopen;
     this.executor = executor;
     this.reasoningAdapter = reasoningAdapter;
     this.now = now;
@@ -7738,6 +7741,16 @@ export class AutopilotSupervisor {
               routeHealthHash:stageRouteHealthHash({}, {root:this.root,env:process.env})};
             const prior=retryStore.readStageAttempt(retryIdentity);
             retryStore.recordStageClassification({identity:retryIdentity,classification:code,attempt:(prior?.attempt||0)+1,nextEligibleAt:null,routeHealthHash:retryIdentity.routeHealthHash,lastAttemptAt:this.timestamp()});
+          }
+          // W515: a COVERAGE_BLOCK that names its own fix (P10 un-removable overlay -> P08 replacement; P06 replan requests -> P03 re-plan) reopens that stage
+          // through the engine-rebind archive instead of parking the job; bounded per cause, and any doubt leaves the block standing.
+          if(!deferred&&validResult&&code==="COVERAGE_BLOCK"){
+            const reopened=this.coverageReopen({root:this.root,episode:job.episode,job,failedStage:selected.boundary.id,errorCode:code,errorMessage:stageResult?.error?.message||""});
+            if(reopened.reopened){
+              console.log(`P coverage reopen ${reopened.record.seq}: ${selected.boundary.id} blocked, reopened from ${reopened.record.firstStage} (${reopened.record.cause})`);
+              this.persist(dir,job,{pStageStaleCompletion:null,status:"claimed",failure:null,deferredWorker:null,stageReopen:{seq:reopened.record.seq,cause:reopened.record.cause,firstStage:reopened.record.firstStage,blockedStage:selected.boundary.id,recordedAt:this.timestamp()}});
+              return {status:"progressed",stage:selected.boundary.id,pipelineId:liveMap.pipelineId,reopened:{seq:reopened.record.seq,cause:reopened.record.cause,firstStage:reopened.record.firstStage}};
+            }
           }
           const classification=deferred?(action==="PAUSE_CHECKPOINT"?"pause-checkpoint":code==="AUTH_UNAVAILABLE"||code==="QUOTA_EXHAUSTED"?"credential-blocked":"provider-retryable"):result?.classification||"episode-repairable";
           const stalePatch={pStageStaleCompletion:staleCompletion?{...staleCompletion,reason:reason,recordedAt:this.timestamp()}:null};

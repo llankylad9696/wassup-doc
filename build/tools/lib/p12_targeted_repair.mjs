@@ -59,9 +59,11 @@ export function defectMapFromWatchthrough({sheet, review} = {}) {
     const inferred = row.textOverflow ? ["text-overflow", "retime-or-reframe"] : row.narrationVisualMatch === false ? ["retrieval", "re-search"] : ["ambiguous", "human-review"];
     const cause = row.defect?.cause || inferred[0], action = row.defect?.recommendedAction || (row.defect?.cause ? CAUSE_ACTIONS[cause]?.[0] : inferred[1]);
     const start = Number(sample.window?.[0]), end = Number(sample.window?.[1]);
+    // W515: a critic-supplied timestamp inside the segment pins the defect to the exact moment (it already passed segment validation); otherwise the segment start stands.
+    const at = Number.isFinite(row.defect?.timestamp) && row.defect.timestamp >= start && row.defect.timestamp < end ? row.defect.timestamp : start;
     const defect = {
       problem: row.defect?.problem || row.note, severity: row.defect?.severity || "major",
-      timestamp: start, timestampEnd: end, beatId: sample.beat, chapterId: sample.chapterId,
+      timestamp: at, timestampEnd: end, beatId: sample.beat, chapterId: sample.chapterId,
       cause, recommendedAction: action, replacementConstraints: row.defect?.replacementConstraints || {},
       currentCandidateIds: String(sample.intent?.sourceCandidateId || "").split(",").map(value => value.trim()).filter(Boolean),
       sourceReviewHash: digest(row),
@@ -140,20 +142,29 @@ function loadLedger(context, relative, maxRounds) {
  *   apply({context, defect, choice, round})                    -> {undoToken, beforeHash, afterHash}, reversible
  *   rerender({context, chapters, changes, round})              -> {chapters: exactly the re-rendered ones}
  *   revert({context, changes, chapters, round})                -> restore pre-repair inputs and chapter outputs
+ *   settle({context, record, status})  (optional, W515)        -> called once per round when its decisions become ACCEPTED / REVERTED / REVERTED_ERROR
+ *                                                                  (production records the verdict in the channel media memory); it never blocks or fails the
+ *                                                                  loop: an error is written to the ledger as record.settlement and logged.
  */
-export async function runP12TargetedRepairLoop({context, attempt, observe = readCurrentCritic, select, apply, rerender, revert, maxRounds = DEFAULT_MAX_REPAIR_ROUNDS, now = () => new Date().toISOString()} = {}) {
+export async function runP12TargetedRepairLoop({context, attempt, observe = readCurrentCritic, select, apply, rerender, revert, settle = null, maxRounds = DEFAULT_MAX_REPAIR_ROUNDS, now = () => new Date().toISOString()} = {}) {
   if (typeof attempt !== "function" || !Number.isInteger(maxRounds) || maxRounds < 0 || maxRounds > MAX_REPAIR_ROUNDS_CEILING) throw new TypeError("bounded P12 repair loop requires an attempt and zero to five rounds");
   const relative = repairLedgerPath(context), ledger = loadLedger(context, relative, maxRounds), persist = () => atomicJson(context.root, relative, ledger);
   let used = ledger.rounds.filter(row => row.decisions?.length).length;
   let pending = [...ledger.rounds].reverse().find(row => row.status === "PROVISIONAL") || null;
   persist();
 
+  const settleRound = async (record, status) => {
+    if (typeof settle !== "function") return;
+    try { record.settlement = (await settle({context, record, status})) ?? null; }
+    catch (error) { record.settlement = {status: "ERROR", code: error?.code || "SETTLE_FAILURE", message: String(error?.message || error).slice(0, 300)}; console.error(`P12 repair settlement was not recorded (${record.settlement.code}): ${record.settlement.message}`); }
+  };
   const undo = async (record, status) => {
     if (typeof revert !== "function") throw qa("a provisional P12 repair cannot be reverted: no revert seam");
     const changes = [...record.decisions].reverse().map(row => ({defect: row.defect, choice: row.choice, applied: row.applied}));
     try { await revert({context, changes, chapters: record.chapters, round: record.round}); }
     catch (error) { record.status = "REVERT_FAILED"; ledger.status = "REVERT_FAILED"; record.error = {code: error.code || "REVERT_FAILURE", message: String(error.message).slice(0, 300)}; persist(); throw error; }
     record.decisions.forEach(row => { row.status = status; });
+    await settleRound(record, status);
   };
   const escalate = (record, defect, reason) => {
     record.escalations.push({defectId: defect.defectId, reason});
@@ -175,7 +186,7 @@ export async function runP12TargetedRepairLoop({context, attempt, observe = read
         if (!(scored.score > pending.beforeScore) || before.review.finalSha256 === pending.finalSha256) {
           await undo(pending, "REVERTED"); pending.status = "REVERTED"; ledger.status = "NO_IMPROVEMENT"; persist(); throw annotate(error, ledger, relative);
         }
-        pending.decisions.forEach(row => { row.status = "ACCEPTED"; }); pending.status = "ACCEPTED"; pending = null; persist();
+        pending.decisions.forEach(row => { row.status = "ACCEPTED"; }); pending.status = "ACCEPTED"; await settleRound(pending, "ACCEPTED"); pending = null; persist();
       }
       if (!before.defects.length) throw qa("watchthrough failed without a structured defect");
       const record = {round: used + 1, startedAt: now(), finalSha256: before.review.finalSha256, reviewerRunId: before.review.reviewerRunId, defects: before.defects,
@@ -212,8 +223,10 @@ export async function runP12TargetedRepairLoop({context, attempt, observe = read
         const rendered = await rerender({context, chapters: affected, changes: applied, round: record.round});
         if (JSON.stringify([...(rendered?.chapters || [])].sort()) !== JSON.stringify(affected)) throw qa("repair renderer did not return exactly the affected chapters");
       } catch (repairError) {
+        // the error is recorded before the undo so the settlement (channel memory) sees why the candidate failed
+        record.error = {code: repairError.code || "REPAIR_FAILURE", message: String(repairError.message).slice(0, 300)};
         if (applied.length) await undo(record, "REVERTED_ERROR");
-        record.status = "REVERTED_ERROR"; record.error = {code: repairError.code || "REPAIR_FAILURE", message: String(repairError.message).slice(0, 300)};
+        record.status = "REVERTED_ERROR";
         ledger.status = DEFER_CODES.has(repairError.code) ? "REPAIR_DEFERRED" : "REPAIR_FAILED"; persist(); throw repairError;
       }
       record.status = "PROVISIONAL"; pending = record; used += 1; persist();
@@ -221,7 +234,7 @@ export async function runP12TargetedRepairLoop({context, attempt, observe = read
     }
     if (pending) {
       pending.afterScore = 1; pending.afterFailedBeats = []; pending.regressions = [];
-      pending.decisions.forEach(row => { row.status = "ACCEPTED"; }); pending.status = "ACCEPTED";
+      pending.decisions.forEach(row => { row.status = "ACCEPTED"; }); pending.status = "ACCEPTED"; await settleRound(pending, "ACCEPTED");
     }
     ledger.status = "PASS"; persist();
     return result;

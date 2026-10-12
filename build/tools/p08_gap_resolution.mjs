@@ -18,6 +18,7 @@ import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {engineFallbackChain,rankedTreatmentIdsFor} from "./lib/treatment_ranking.mjs";
 import {walkFallbackLadder,generatedEligibility,generatedAllowance,loadFallbackLadderPolicy,buildFallbackLadderLedger,sha256 as ladderSha}from "./lib/fallback_ladder.mjs";
 import {buildInventorySummary}from "./lib/inventory_summary.mjs";
+import {flaggedCandidateIds,readReplacementFlags}from "./lib/p_replacement_flags.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -261,6 +262,31 @@ export async function checkpointGap({context,gap,frontier,opusClient,policy,reso
   const unit=await reuseOrCreateWorkUnit({...args,produce:async()=>({bytes:JSON.stringify(result)})});return JSON.parse(unit.outputBytes.toString("utf8"));
 }
 
+/** W515: the one place a P08-style provider frontier, P05 pair checker and ladder policy are assembled (shared with the P12 repair seams and the P08 replacement flags). */
+export async function buildP08FrontierKit({context,requirements,route=null}={}){
+  const resolvedRoute=route||context.services?.pRouteClients||createPRouteClients({context});
+  // User 2026-10-12: stock libraries are always available to fill gaps the storyboard still has.
+  const acquisition=await adaptS12ProviderFrontier({context,requirements,fillProviders:true});
+  const frontier=acquisition.frontier;
+  // W512: every uncovered shot walks the fallback ladder; candidates go through the cached P05 pair checks.
+  const ladderPolicy=loadFallbackLadderPolicy(context.root),checkPair=context.services?.p08CandidateCheck||(async({candidate,requirement})=>(await import("./p05_checks.mjs")).checkpointPair({...context,stageId:"P05"},{candidate,requirement},null));
+  const checkCandidate=async({candidate,requirement})=>{const unit=await checkPair({candidate,requirement});if(unit?.status!=="COMPLETE")throw Object.assign(new Error("P08 ladder candidate check is deferred"),{code:unit?.cause?.code||"TRANSPORT_FAILURE",nextEligibleAt:unit?.cause?.nextEligibleAt||null});return unit.reviewed.check;};
+  const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:resolvedRoute.opusBudget,zeroCostGeneration:false,fallbackLadder:ladderPolicy,checkCandidate};
+  return {route:resolvedRoute,frontier,ladderPolicy,checkPair,checkCandidate,policy};
+}
+
+/** W515: the selection closure over the exact P08 allocation, overlays, review, selected assets and census (shared with the P12 repair re-commit). */
+export function buildP08Closure({context,allocation,overlays,review,manifest,census}={}){
+  return {schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:hash(allocation),overlayHash:hash(overlays),reviewHash:hash(review),assetsHash:hash(manifest),censusHash:census.censusHash,closed:true};
+}
+
+/** W515: the current gap row for one P03 requirement (completed query variants come from the P04 query ledger). */
+export function buildP08Gap({opportunity,reason,code="P07_OPTIONAL_OMISSION",queryLedger,frontier}={}){
+  const completedIds=new Set((queryLedger||[]).filter(row=>row.requirementId===opportunity.opportunityId&&["completed","complete"].includes(String(row.status||"").toLowerCase())).map(row=>row.queryVariantId));
+  const completedVariants=frontier.queries.filter(row=>row.requirementId===opportunity.opportunityId&&completedIds.has(row.variantId));
+  return {gapId:`gap-${opportunity.opportunityId}`,originalRequirement:opportunity,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code,reason}],protectedContext:opportunity.inventoryQuery?.protectedContext,allowableWidening:opportunity.allowableWidening||[]};
+}
+
 export async function produceP08(context){
   let allocation=readPArtifact({context,stageId:"P07",role:"allocation",schema:"StoryboardAllocationV1"});
   const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
@@ -270,21 +296,12 @@ export async function produceP08(context){
   if(optional.items.length){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
     const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
-    const route=context.services?.pRouteClients||createPRouteClients({context});
-    // User 2026-10-12: stock libraries are always available to fill gaps the storyboard still has.
-    const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunitySet.items,fillProviders:true});
-    const frontier=acquisition.frontier;
+    const {route,frontier,ladderPolicy,checkPair,policy}=await buildP08FrontierKit({context,requirements:opportunitySet.items});
     const gaps=optional.items.map(item=>{
       const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
       if(!originalRequirement)throw Object.assign(new Error(`P08 optional gap ${item.opportunityId} is absent from current P03 requirements`),{code:"STALE_CHECKPOINT"});
-      const completedIds=new Set(queryLedger.filter(row=>row.requirementId===item.opportunityId&&["completed","complete"].includes(String(row.status||"").toLowerCase())).map(row=>row.queryVariantId));
-      const completedVariants=frontier.queries.filter(row=>row.requirementId===item.opportunityId&&completedIds.has(row.variantId));
-      return {gapId:`gap-${item.opportunityId}`,originalRequirement,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code:"P07_OPTIONAL_OMISSION",reason:item.reason}],protectedContext:originalRequirement.inventoryQuery?.protectedContext,allowableWidening:originalRequirement.allowableWidening||[]};
+      return buildP08Gap({opportunity:originalRequirement,reason:item.reason,queryLedger,frontier});
     });
-    // W512: every uncovered shot walks the fallback ladder; candidates go through the cached P05 pair checks.
-    const ladderPolicy=loadFallbackLadderPolicy(context.root),checkPair=context.services?.p08CandidateCheck||(async({candidate,requirement})=>(await import("./p05_checks.mjs")).checkpointPair({...context,stageId:"P05"},{candidate,requirement},null));
-    const checkCandidate=async({candidate,requirement})=>{const unit=await checkPair({candidate,requirement});if(unit?.status!=="COMPLETE")throw Object.assign(new Error("P08 ladder candidate check is deferred"),{code:unit?.cause?.code||"TRANSPORT_FAILURE",nextEligibleAt:unit?.cause?.nextEligibleAt||null});return unit.reviewed.check;};
-    const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false,fallbackLadder:ladderPolicy,checkCandidate};
     const totalShots=opportunitySet.items.filter(row=>row.kind==="base").length;
     const resolver=context.services?.p08ResolveGaps||resolveGaps;
     const resolved={resolutions:[],deferred:[]},ladderRows=[],ladderCandidates={};let generatedUsed=0;
@@ -305,6 +322,14 @@ export async function produceP08(context){
     }
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
+  // W515: media P10 flagged as an un-removable overlay (replacement flags / earlier automatic reopens of this run) is replaced here, never shipped.
+  const flaggedIds=flaggedCandidateIds({root:context.root,episode:context.episode,runId:context.runId});
+  if(flaggedIds.size){
+    const {replaceFlaggedMedia,loadReplacementInputs}=await import("./lib/p08_beat_replacement.mjs"),inputs=loadReplacementInputs(context);
+    const reasons=new Map((readReplacementFlags({root:context.root,episode:context.episode,runId:context.runId})?.findings||[]).map(row=>[row.candidateId,row.reason]));
+    const replaced=await replaceFlaggedMedia({context,allocation,overlays,inputs,flaggedCandidateIds:[...flaggedIds],reasons,sourceMaterializations:ladderSource||inputs.sourceMaterializations,inventorySummary:inputs.inventorySummary});
+    allocation=replaced.allocation;if(replaced.replaced.length)ladderSource=replaced.sourceMaterializations;
+  }
   const source=ladderSource||readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
   const overlayOptions=readPArtifact({context,stageId:"P06",role:"overlay-options",schema:"POverlayOptionSetV1"});
   if(overlayOptions?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(overlayOptions.items))throw Object.assign(new Error("P08 requires the current checked P06 overlay option set"),{code:"SCHEMA_MISMATCH"});
@@ -317,10 +342,9 @@ export async function produceP08(context){
     if(!option||!requirement||requirement.beatId!==overlay.beatId||!option.sourceRef||sourceCandidate!==overlay.selectedCandidateId||! /^[a-f0-9]{64}$/.test(option.sourceContentSha256||"")||! /^[a-f0-9]{64}$/.test(option.pairViewSha256||"")||!option.rightsRef||!option.materializationRef||!option.checkRef||!material||material.sourceHash!==option.sourceContentSha256)throw Object.assign(new Error(`P08 overlay ${overlay.optionId} does not bind the current checked source, rights, preview, materialization and check lineage`),{code:"RIGHTS_BLOCK"});
   }
   const manifest=adaptS16SelectedAssets({context,allocation,overlays,sourceManifest:source});
-  const cryptoMod=await import("node:crypto");
   const terminal=buildTerminalGapLedger([]);
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
-  const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(p08Review||review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
+  const closure=buildP08Closure({context,allocation,overlays,review:p08Review||review,manifest,census});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
   return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"},...(ladderLedger?[{role:"fallback-ladder",relativePath:`${base}/fallback_ladder.json`,payload:ladderLedger,schema:"FallbackLadderLedgerV1"}]:[])],workUnits:[]};
 }

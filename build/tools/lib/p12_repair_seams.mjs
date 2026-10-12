@@ -74,11 +74,11 @@ export function selectOperationRepair({defect, history} = {}) {
  * Pure allocation edit used by apply/restore primitives: swap one beat row to the repaired candidate, schema-checked
  * against BeatAllocationV1, with an undo record that restores the exact prior row and allocation id.
  */
-export function reallocateBeat({allocation, beatId, fromCandidateId = null, candidateId, treatmentId, rationale, opusDecisionReceipt, fallbackChain} = {}) {
+export function reallocateBeat({allocation, beatId, fromCandidateId = null, candidateId, treatmentId, rationale, opusDecisionReceipt, fallbackChain, parameterOptions} = {}) {
   const rows = (allocation?.beats || []).map((row, index) => ({row, index})).filter(item => item.row.beatId === beatId && (!fromCandidateId || item.row.candidateId === fromCandidateId));
   if (rows.length !== 1) throw qa(`beat ${beatId} does not map to exactly one allocation row`);
   const {row, index} = rows[0], next = {...row, candidateId, treatmentId: treatmentId || row.treatmentId, rationale: rationale || `P12 targeted repair of ${beatId}`,
-    fallbackChain: fallbackChain || row.fallbackChain, opusDecisionReceipt};
+    fallbackChain: fallbackChain || row.fallbackChain, parameterOptions: parameterOptions || row.parameterOptions, opusDecisionReceipt};
   const errors = validateJsonSchema(next, BEAT_SCHEMA, `/beats/${index}`, BEAT_SCHEMA);
   if (errors.length) throw qa(`repaired allocation row failed BeatAllocationV1: ${errors.join("; ")}`);
   const beforeHash = digest(allocation), beats = allocation.beats.map((item, at) => (at === index ? next : item));
@@ -104,10 +104,13 @@ export function restoreBeat({allocation, undo} = {}) {
  *   restoreChange({context, change})              -> restores the pre-change input (e.g. restoreBeat from change.applied.undoToken)
  *   recompile({context, chapters, changes})       -> P10 recompile of the affected chapters' inputs only
  *   renderChapters({context, chapters})           -> P11 render of exactly those chapters (per-chapter identity reuse keeps the rest) -> {chapters}
+ *   restoreAll({context, changes, chapters, round}) (optional) -> replaces the per-change restore + recompile + render sequence on revert; production restores a
+ *                                          snapshot of the committed stage receipts, compat files and chapter folders atomically instead of recompiling
  * An unwired class returns QA_BLOCK from select so the loop escalates that defect instead of guessing.
  */
-export function createRepairSeams({retrieval, continuity, applyChange, restoreChange, recompile, renderChapters, supportsOperations = false} = {}) {
+export function createRepairSeams({retrieval, continuity, applyChange, restoreChange, recompile, renderChapters, restoreAll = null, supportsOperations = false} = {}) {
   for (const [name, fn] of Object.entries({applyChange, restoreChange, recompile, renderChapters})) if (typeof fn !== "function") throw new TypeError(`P12 repair seam ${name} is required`);
+  if (restoreAll !== null && typeof restoreAll !== "function") throw new TypeError("P12 repair seam restoreAll must be a function");
   const dispatch = {retrieval, continuity};
   return {
     async select(args) {
@@ -126,6 +129,7 @@ export function createRepairSeams({retrieval, continuity, applyChange, restoreCh
       return {chapters: rendered?.chapters || [], reused: rendered?.reused || []};
     },
     async revert({context, changes, chapters, round}) {
+      if (restoreAll) { await restoreAll({context, changes, chapters, round}); return; }
       for (const change of changes) await restoreChange({context, change, round});
       await recompile({context, chapters, changes, round});
       await renderChapters({context, chapters, round});

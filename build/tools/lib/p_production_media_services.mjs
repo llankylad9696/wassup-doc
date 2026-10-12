@@ -15,6 +15,7 @@ import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from 
 import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
 import {getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSource} from "./episode_media_cas.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
+import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -130,8 +131,10 @@ export function createProductionMediaServices({context}={}){
         const hashes=frames.map(sha);
         imageSha256=hashes.length===1?hashes[0]:sha(hashes.join(":"));
         const visualPlan=requirement?.visualPlan||null;
-        const shot=visualPlan?{idealShot:visualPlan.idealShot,subject:visualPlan.subject,place:visualPlan.place,era:visualPlan.era,mustShow:visualPlan.mustShow,mustAvoid:visualPlan.mustAvoid,visualRole:visualPlan.visualRole}:{context:requirement?.context||null,purpose:requirement?.purpose||null};
-        const userText=JSON.stringify(canonical({shot,images:hashes.map((hash,index)=>({index:index+1,sha256:hash,timePercent:mediaKind==="video"?[20,50,80][index]:null})),instruction:"Judge what these actual images show against the shot. Report only visible facts. MISMATCH violated entries must name concrete subject, place, era, or mustAvoid conflicts. Return strict VisualAssessmentV1 JSON: verdict MATCH/PARTIAL/MISMATCH/UNVIEWABLE, integer score 0-100, caption <=160 chars, shotScale wide/medium/close/detail or null, violated string array."}));
+        // W515: every shot also forbids a persistent third-party watermark/source bug (the W513 exclusion, added exactly once), so a visible bug rejects the pair
+        // here instead of surfacing at P10 as an un-removable overlay.
+        const shot=visualPlan?{idealShot:visualPlan.idealShot,subject:visualPlan.subject,place:visualPlan.place,era:visualPlan.era,mustShow:visualPlan.mustShow,mustAvoid:withWatermarkMustAvoid(visualPlan.mustAvoid),visualRole:visualPlan.visualRole}:{context:requirement?.context||null,purpose:requirement?.purpose||null,mustAvoid:withWatermarkMustAvoid([])};
+        const userText=JSON.stringify(canonical({shot,images:hashes.map((hash,index)=>({index:index+1,sha256:hash,timePercent:mediaKind==="video"?[20,50,80][index]:null})),instruction:"Judge what these actual images show against the shot. Report only visible facts. MISMATCH violated entries must name concrete subject, place, era, or mustAvoid conflicts; copy the exact mustAvoid text into violated for every forbidden item that is visibly present and list nothing that is absent. Return strict VisualAssessmentV1 JSON: verdict MATCH/PARTIAL/MISMATCH/UNVIEWABLE, integer score 0-100, caption <=160 chars, shotScale wide/medium/close/detail or null, violated string array."}));
         const media=frames.map(bytes=>({mimeType:"image/jpeg",base64:bytes.toString("base64")}));
         const invoke=raw.p05VisualJudgeTransport;
         const response=typeof invoke==="function"?await invoke({task:"media-triage-visual",userText,media,context:routeContext}):await (await import("./llm_client.mjs")).runLlmTask(context.root,"media-triage-visual",{episode:context.episode,requestId:`p05-visual-${sha({candidateId:candidate?.candidateId,requirementId:requirement?.opportunityId,imageSha256}).slice(0,24)}`,systemText:"Examine every attached image. Return one strict JSON object with verdict, score, caption, shotScale, violated. Do not infer unseen facts or select media.",userText,media,jsonMode:true,transmissionPurpose:"candidate-triage"});

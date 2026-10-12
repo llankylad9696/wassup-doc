@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
+import {CRITIC_DEFECT_PROMPT, validateCriticDefect} from "./p12_critic_defect.mjs";
 
 export const FINAL_WATCHTHROUGH_PASS = "build/final_watchthrough_pass.json";
 export const FINAL_WATCHTHROUGH_REVIEW = "build/final_watchthrough_review.json";
@@ -55,7 +56,9 @@ Avoid: ${JSON.stringify(sample.intent?.avoid || [])}
 Segment: ${Number(sample.window[0]).toFixed(3)}s to ${Number(sample.window[1]).toFixed(3)}s.
 
 Check whether the actual visuals support the spoken sentence throughout this segment, whether the imagery creates a factual or timing mismatch, and whether any composited text is clipped, cut off, or pushed beyond a safe picture edge. Do not infer details absent from the images. Return ONLY this JSON shape:
-{"verdict":"PASS"|"FAIL","narrationVisualMatch":true|false,"textOverflow":true|false,"observedNarration":"short description of the visual content actually shown","note":"shows: <concrete visible detail> | narration: <how it relates to the supplied sentence> | verdict because: <specific reason>"}`;
+{"verdict":"PASS"|"FAIL","narrationVisualMatch":true|false,"textOverflow":true|false,"observedNarration":"short description of the visual content actually shown","note":"shows: <concrete visible detail> | narration: <how it relates to the supplied sentence> | verdict because: <specific reason>"}
+
+${CRITIC_DEFECT_PROMPT}`;
 }
 
 export function buildFinalWatchthroughSampleTimes(window) {
@@ -95,6 +98,9 @@ export function validateFinalWatchthroughReview({episode, sheet, review, reviewe
       errors.push(`final watch-through review is malformed or not bound to sample ${sample.beat}`);
       continue;
     }
+    // W515: the optional repair routing hint is checked against the sample it is bound to; absent is valid.
+    const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample});
+    if (defectErrors.length) { errors.push(...defectErrors); continue; }
     if (row.verdict !== "PASS" || row.narrationVisualMatch !== true || row.textOverflow !== false) errors.push(`final watch-through failed for beat ${sample.beat}`);
   }
   return {ok: errors.length === 0, errors, producerRunId, reviewerRunId: actualReviewerRunId, sampleCount: sheetFrames.length, verdicts};

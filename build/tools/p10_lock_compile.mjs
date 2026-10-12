@@ -5,7 +5,7 @@ import {fileURLToPath} from "node:url";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
-import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
+import {buildPChapterInputIndex,chapterRenderDependencyHash} from "./lib/p_chapter_inputs.mjs";
 import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requirePVisualSequence} from "./lib/p_visual_integrity.mjs";
 import {loadFramingPolicy} from "./lib/media_geometry.mjs";
 import {allocationNeedsDataValues,bindAllocationDataValues} from "./lib/p_data_values.mjs";
@@ -128,7 +128,10 @@ import {adaptS22RenderGraphInputs} from "./lib/p_render_adapters.mjs";
 import {resolveTreatmentFallbacks} from "./lib/treatment_fallback.mjs";
 import {buildTreatmentUsageRecord,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
-export async function produceP10(context){
+// W515: `generation` (>=1) redirects the stage outputs to compile/g<N>/ so the P12 targeted repair can republish a recompiled P10 beside the original
+// without ever rewriting a committed artifact; the default (null) is the unchanged first-pass layout.
+export async function produceP10(context,{generation=null}={}){
+  if(generation!==null&&(!Number.isInteger(generation)||generation<1))throw new TypeError("P10 generation must be a positive integer");
   const allocation=readPArtifact({context,stageId:"P08",role:"allocation",schema:"StoryboardAllocationV1"});
   const overlays=readPArtifact({context,stageId:"P08",role:"overlays",schema:"OverlayResolutionV1"});
   const census=readPArtifact({context,stageId:"P08",role:"census",schema:"SelectedMediaCensusV3"});
@@ -172,9 +175,28 @@ export async function produceP10(context){
   const profile=context.deliveryProfile;if(!profile?.sha256)throw Object.assign(new Error("P10 requires the frozen delivery profile"),{code:"MISSING_FIELD"});
   const audioInput=alignmentBinding.audioInput,narrationPath=audioInput.audioPath;
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
-  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,excerptWindows});
-  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile`;
+  const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile${generation?`/g${generation}`:""}`;
+  const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,excerptWindows,chapterDir:`${base}/chapters`});
   return {outputs:[{role:"treatment-fallbacks",relativePath:`${base}/treatment_fallbacks.json`,payload:treatmentFallbacks.receipt,schema:"TreatmentFallbackReceiptV1"},{role:"treatment-usage",relativePath:`build/retention/treatment_usage/${context.profile.channelId}/${context.episode}/${context.runId}.json`,payload:treatmentUsage,schema:"TreatmentUsageRecordV1"},{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"},{role:"media-enhancement",relativePath:`${base}/media_enhancement.json`,payload:enhanced.provenance,schema:"MediaEnhancementV1"},{role:"enhanced-assets",relativePath:`${base}/enhanced_assets.json`,payload:finalAssets,schema:"AssetMaterializationManifestV1"}],workUnits:[]};
+}
+/**
+ * W515 chapter-scoped entry for the P12 targeted repair. The whole graph is recompiled with exactly the production P10 code (W513 enhancement and
+ * W510 moment offsets included) into compile/g<generation>/, then the per-chapter render-dependency hashes are compared with the children the
+ * previous P10 receipt published: only chapters whose render inputs really changed may differ, and they must all be among the requested chapters
+ * (a repair that reaches an unrelated chapter fails closed instead of silently re-rendering or, worse, not re-rendering it). Every child JSON
+ * embeds the new graph hash, so all children are republished; the unchanged ones keep their render bytes and are carried by P11.
+ */
+export async function recompileP10ForChapters(context,{generation,chapterIds,previousChildren}={}){
+  if(!Array.isArray(chapterIds)||!chapterIds.length||!Array.isArray(previousChildren)||!previousChildren.length)throw new TypeError("chapter-scoped P10 recompile needs the affected chapter ids and the previous chapter inputs");
+  const produced=await produceP10(context,{generation});
+  const next=new Map(produced.outputs.filter(row=>String(row.role).startsWith("chapter-input:")).map(row=>[row.payload.chapterId,row.payload]));
+  const before=new Map(previousChildren.map(row=>[row.chapterId,row]));
+  if(next.size!==before.size||[...next.keys()].some(id=>!before.has(id)))throw Object.assign(new Error("chapter-scoped P10 recompile changed the chapter set"),{code:"QA_BLOCK"});
+  const requested=[...new Set(chapterIds)].sort(),changed=[...next.keys()].filter(id=>chapterRenderDependencyHash(next.get(id))!==chapterRenderDependencyHash(before.get(id))).sort();
+  if(!changed.length)throw Object.assign(new Error("chapter-scoped P10 recompile did not change any chapter render input"),{code:"QA_BLOCK"});
+  const stray=changed.filter(id=>!requested.includes(id));
+  if(stray.length)throw Object.assign(new Error(`chapter-scoped P10 recompile changed render inputs outside the affected chapters: ${stray.join(", ")}`),{code:"QA_BLOCK"});
+  return {...produced,changedChapterIds:changed,requestedChapterIds:requested,unchangedChapterIds:[...next.keys()].filter(id=>!changed.includes(id)).sort()};
 }
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P10",argv,produce:produceP10});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}
 // No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);

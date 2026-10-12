@@ -15,6 +15,7 @@ import {createPRouteClients} from "./p_route_clients.mjs";
 import {loadDeliveryProfile} from "./delivery_profiles.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {validateRenderGraph} from "./render_graph.mjs";
+import {CRITIC_DEFECT_CONTRACT, validateCriticDefect} from "./p12_critic_defect.mjs";
 import {inspectProfileProbe} from "./delivery_profiles.mjs";
 import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.mjs";
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
@@ -612,8 +613,9 @@ export function createP12ProductionServices({context} = {}) {
         expected.push(item.sha256);
       }
       if (JSON.stringify([...expected].sort()) !== JSON.stringify([...exactMediaHashes].sort())) throw Object.assign(new Error("P12 watch-through exact media hashes differ from the persisted samples"), {code: "STALE_CHECKPOINT"});
+      // W515: the critic may attach an optional per-FAIL defect object (schema-validated below); absent verdicts keep the loop heuristics.
       const envelope = await transport({episodeId: active.episode, runId: active.runId, scope: "P12_FINAL_WATCHTHROUGH", packets, producerId: active.stageRunId,
-        producerRequestId: active.stageRunId, root});
+        producerRequestId: active.stageRunId, root, defectContract: CRITIC_DEFECT_CONTRACT});
       const routeCheck = validateLunaReceipt(envelope?.routeEvidence, {context: active, taskName: "p12-independent-review", policyHash: active.policy?.productionLunaTransport?.policyHash});
       const observed = (envelope?.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort();
       const review = envelope?.review;
@@ -623,6 +625,10 @@ export function createP12ProductionServices({context} = {}) {
         throw Object.assign(new Error("P12 final-watch-through observer did not authenticate the exact current JPEG/WAV sample bytes"), {code: "QA_BLOCK"});
       }
       for (const row of review.verdicts) if (row.authoredBy?.model !== "gpt-6-luna") throw Object.assign(new Error("P12 sample observation lacks qualified Luna authorship"), {code: "QA_BLOCK"});
+      for (const row of review.verdicts) {
+        const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample: (sheet.samples || []).find(item => item.beat === row.beat), beat: row.beat});
+        if (defectErrors.length) throw Object.assign(new Error(`P12 critic defect object is malformed: ${defectErrors.join("; ")}`), {code: "QA_BLOCK"});
+      }
       return {finalSha256: sheet.finalSha256, reviewSheetSha256: fileHash(safeFile(root, finalWatchthroughSheetPath(episode))), observedMediaHashes: observed,
         review: {...review, reviewerRunId: envelope.reviewerId}};
     },

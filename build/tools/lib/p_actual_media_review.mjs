@@ -6,6 +6,7 @@ import {preparePMediaObservationPackets,runPMediaObservationPackets,validatePMed
 import {admitLunaOutputBudget,validateLunaReceipt} from "./p_luna_routes.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
+import {CRITIC_DEFECT_CONTRACT,validateCriticDefect} from "./p12_critic_defect.mjs";
 
 const chapterReviewPrefix="chapterReview/";
 export function mergePChapterReviews(parts) {
@@ -89,6 +90,17 @@ export function createPActualMediaReviewTransport({context,routeClients,services
  if(!context?.root||context.stageId!=="P12"||!context.episode||!context.runId)throw new TypeError("actual-media review requires the current P12 context");
  const legacy=createNativePActualMediaReviewTransport({context,routeClients,services});
  return async request=>{
+  // W515: the per-sample final watch-through critic. The request always carries the optional per-FAIL defect contract (prompt + schema)
+  // and every returned verdict is checked against it, so a malformed defect never reaches the repair loop. The observer itself is an
+  // injected route (services.finalWatchthroughReviewTransport); without one the stage fails loudly instead of guessing.
+  if(request?.scope==="P12_FINAL_WATCHTHROUGH"){
+   const observer=services.finalWatchthroughReviewTransport;
+   if(typeof observer!=="function")throw Object.assign(new Error("P12 final watch-through sample observer is not wired (services.finalWatchthroughReviewTransport)"),{code:"CAPABILITY_UNAVAILABLE",errorClass:"CAPABILITY_UNAVAILABLE"});
+   const envelope=await observer({...request,defectContract:request.defectContract||CRITIC_DEFECT_CONTRACT});
+   const samples=new Map((request.packets||[]).map(row=>[row.sampleId,row]));
+   for(const row of envelope?.review?.verdicts||[]){const errors=validateCriticDefect(row.defect,{verdict:row.verdict,beat:row.beat,sample:samples.has(row.beat)?{beat:row.beat}:null});if(errors.length)throw Object.assign(new Error(`P12 critic defect object is malformed: ${errors.join("; ")}`),{code:"QA_BLOCK"});}
+   return envelope;
+  }
   if(!context.policy?.actualMediaReview)return legacy(request);
   const {checked}=policyFor(context),{episodeId,runId,scope,packets,producerIdentity}=request||{};if(episodeId!==context.episode||runId!==context.runId||!GROUP.scopes.includes(scope)||!Array.isArray(packets)||!packets.length||!producerIdentity?.provider||!producerIdentity?.model||!producerIdentity?.requestId)throw Object.assign(new Error("Gemini P12 review request identity or packet set is incomplete"),{code:"MISSING_FIELD"});
   const producer={provider:producerIdentity.provider,model:producerIdentity.model,sessionId:producerIdentity.sessionId??null,requestId:producerIdentity.requestId},manifest=preparePMediaObservationPackets({root:context.root,episode:episodeId,runId,scope,packets,producer,qualificationPath:checked.group.qualificationPath,spendAuthorityPath:checked.group.spendAuthorityPath});

@@ -367,16 +367,10 @@ function validateCurrentJob(root, episode, job) {
   if (manifest.jobId !== job.jobId || String(manifest.episode || "").toUpperCase() !== String(episode).toUpperCase()) throw new Error("active P job identity changed during rebind");
 }
 
-export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind({root, episode, job})} = {}) {
-  if (!plan?.required || plan.action !== "rebind") return plan;
-  const rootPath = path.resolve(root), pointer = readJson(rootPath, currentPointerFile(episode)), runId = pointer?.runId;
-  if (typeof runId !== "string" || !runId) throw new Error("current P run identity is unavailable");
-  validateCurrentJob(rootPath, episode, job);
-  const ledgerRelative = `build/runtime/pipeline/${episode}/runs/${runId}/engine_rebinds.jsonl`;
-  lstatContained(rootPath, ledgerRelative);
-  const latest = latestPEngineRebind({root: rootPath, episode, runId}), ledger = rebindLedgerFile(rootPath, episode, runId);
-  if (fs.existsSync(ledger) && !latest && fs.readFileSync(ledger, "utf8").trim()) throw new Error("engine rebind ledger is malformed");
-  const seq = (latest?.seq || 0) + 1, archive = `build/runtime/pipeline/${episode}/runs/${runId}/rebind_archive/${seq}`;
+// Moves the receipts, outputs, run work units and (optionally) checkpoints of the reopened stages into the archive, never deleting anything. Shared by the
+// engine rebind and by the automatic stage reopen (reopenPStages).
+function archiveStageState({rootPath, episode, runId, archive, reopenedStages, firstReopened, archiveCheckpoints}) {
+  const plan = {reopenedStages, firstReopened, archiveCheckpoints};
   const workUnitState = workUnitsForStages(rootPath, runId, plan.reopenedStages || []), archivedUnits = workUnitState.rows;
   const affectedCheckpointStages = plan.firstReopened ? STAGES.slice(STAGES.indexOf(plan.firstReopened)) : [];
   const checkpointPaths = plan.archiveCheckpoints ? checkpointArchivePaths(rootPath, episode, runId, affectedCheckpointStages) : [];
@@ -389,7 +383,7 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
   }
   for (const stageId of plan.reopenedStages || []) {
     for (const relative of archivedStagePaths(rootPath, episode, runId, stageId, archivedUnits)) {
-      if (!relative || relative.includes("/rebind_archive/")) continue;
+      if (!relative || relative.includes("/rebind_archive/") || relative.includes("/reopen_archive/")) continue;
       moveRelative(rootPath, relative, `${archive}/files/${relative}`);
     }
   }
@@ -401,6 +395,20 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
   }
   let archivedCheckpoints = false;
   for (const relative of checkpointPaths) archivedCheckpoints = moveRelative(rootPath, relative, `${archive}/checkpoints/${path.posix.basename(relative)}`) || archivedCheckpoints;
+  return archivedCheckpoints;
+}
+
+export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind({root, episode, job})} = {}) {
+  if (!plan?.required || plan.action !== "rebind") return plan;
+  const rootPath = path.resolve(root), pointer = readJson(rootPath, currentPointerFile(episode)), runId = pointer?.runId;
+  if (typeof runId !== "string" || !runId) throw new Error("current P run identity is unavailable");
+  validateCurrentJob(rootPath, episode, job);
+  const ledgerRelative = `build/runtime/pipeline/${episode}/runs/${runId}/engine_rebinds.jsonl`;
+  lstatContained(rootPath, ledgerRelative);
+  const latest = latestPEngineRebind({root: rootPath, episode, runId}), ledger = rebindLedgerFile(rootPath, episode, runId);
+  if (fs.existsSync(ledger) && !latest && fs.readFileSync(ledger, "utf8").trim()) throw new Error("engine rebind ledger is malformed");
+  const seq = (latest?.seq || 0) + 1, archive = `build/runtime/pipeline/${episode}/runs/${runId}/rebind_archive/${seq}`;
+  const archivedCheckpoints = archiveStageState({rootPath, episode, runId, archive, reopenedStages: plan.reopenedStages || [], firstReopened: plan.firstReopened, archiveCheckpoints: plan.archiveCheckpoints});
   const row = appendPEngineRebind({root: rootPath, episode, runId, row: {
     fromEngineCommit: plan.base.engineCommit, fromAdoptedEngineTreeHash: plan.base.adoptedEngineTreeHash,
     engineCommit: plan.head, adoptedEngineTreeHash: currentAdoptedTree(rootPath, computeEngineTreeHash),
@@ -408,4 +416,28 @@ export function applyPEngineRebind({root, episode, job, plan = planPEngineRebind
     firstReopened: plan.firstReopened, reopenedStages: plan.reopenedStages, archivedCheckpoints, archive, at: new Date().toISOString(),
   }});
   return {...plan, applied: true, row};
+}
+
+/**
+ * Reopen the run from `firstStage` onward through the same archive the engine rebind uses (receipts, outputs and run work units of that stage and every
+ * later one are moved into runs/<run>/reopen_archive/<seq>/, never deleted; input-keyed checkpoints stay for reuse), so the supervisor's own recovery resolver sees the first
+ * archived stage as NOT_STARTED and re-runs it with the stage's normal code. Used for the automatic replan/replacement reopens (W515); the cause and the
+ * flagged media are recorded in runs/<run>/stage_reopens.jsonl, which the re-run reads. No stage is skipped and no gate is bypassed.
+ */
+export function reopenPStages({root, episode, job = null, firstStage, cause, details = {}} = {}) {
+  if (!STAGES.includes(firstStage)) throw new Error("reopen needs a P01-P13 first stage");
+  const rootPath = path.resolve(root), pointer = readJson(rootPath, currentPointerFile(episode)), runId = pointer?.runId;
+  if (typeof runId !== "string" || !runId) throw new Error("current P run identity is unavailable");
+  validateCurrentJob(rootPath, episode, job);
+  const ledgerRelative = `build/runtime/pipeline/${episode}/runs/${runId}/stage_reopens.jsonl`, found = lstatContained(rootPath, ledgerRelative);
+  const prior = found.exists ? fs.readFileSync(found.target, "utf8") : "", rows = prior.split(/\r?\n/).filter(Boolean);
+  const seq = rows.length + 1, archive = `build/runtime/pipeline/${episode}/runs/${runId}/reopen_archive/${seq}`;
+  const eligible = STAGES.slice(STAGES.indexOf(firstStage)), {rows: unitRows} = workUnitsForStages(rootPath, runId, eligible);
+  const reopenedStages = eligible.filter(stageId => lstatContained(rootPath, receiptFile(episode, stageId)).exists || Object.keys(unitRows).some(key => key.startsWith(`${runId}:${stageId}:`)));
+  // The engine code is unchanged, and checkpoints are keyed by their exact input hashes + producer version, so they stay in place: every unchanged unit
+  // (P04 queries, P05 pair checks, P06 materializations of unaffected shots) is reused and only units whose inputs the replan/replacement changed run again.
+  const archivedCheckpoints = archiveStageState({rootPath, episode, runId, archive, reopenedStages, firstReopened: firstStage, archiveCheckpoints: false});
+  const row = {schemaVersion: "PStageReopenV1", seq, cause, firstStage, reopenedStages, archive, archivedCheckpoints, ...details, at: new Date().toISOString()};
+  atomicWrite(rootPath, ledgerRelative, `${prior}${prior && !prior.endsWith("\n") ? "\n" : ""}${JSON.stringify(row)}\n`);
+  return row;
 }
