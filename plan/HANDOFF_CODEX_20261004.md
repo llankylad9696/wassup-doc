@@ -3296,3 +3296,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   stale-evidence tests (staleCanonicalTests, RELEASE_EVIDENCE_REFRESH line, release step "evidence-refresh") instead of failing.
 - Ship 78 running (bg; plan/orders/W449/ship78_runner.out): carries everything since ship 71 + 189ff60 + 832a227.
   If SHIP_EXIT=0: EP001 resumes (P03 re-plan 9 beats, P04 from 533 cached pages); read STAGE_WALLCLOCK_REVIEW after each stage.
+
+## UPDATE 289 (2026-10-12 22:55 SAST)
+- New user HARD RULE (DECISIONS row W530): every ship at its fastest wall clock; reuse passed parts, re-run only new/changed/failed.
+  Measured: ships 69-77 = 2 ok (80, 54 min) + 7 failed (14-26 min each); 265-390 tests executed per ship even for 1-file changes;
+  adopt 10-20 min; preship affected phase critical path = test_engine_release_train.mjs 520 s.
+- Lanes running (Sol, bg): W530A (reuse misses, longest-first pool, ship wall-clock review + SHIP_WALLCLOCK_REVIEW) and W530B
+  (adopt step to <2 min, slowest tests to <120 s). Collect: plan/orders/W530{A,B}/dispatch.out "rc=", report.md, final.patch.
+- Ship 78 still running (plan/orders/W449/ship78_runner.out). Integrate W530A/B after it ends (never edit ship_release.sh mid-run).
