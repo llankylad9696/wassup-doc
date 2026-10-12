@@ -3113,3 +3113,17 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   dispatch them manually. (3) full affected run on 6e78aa3 in .worktrees/VERIFY -> .tmp/affected_head_6e78aa3.out.
 - NEXT: integrate W516/W517/W519 (acceptance on main), affected run on the final HEAD, p04_smoke --live alone, release + ONE ship,
   EP001 resumes at P03.
+
+## UPDATE 268 (2026-10-12 15:12 local, Opus) - SHIP 69 RUNNING; EP001 restarts in parallel with the remaining lanes
+- USER (verbatim excerpts): "let's get episode 1 going at each stage that it can ... if other stages are waiting on work still to happen
+  then the episode can pause there and wait for the fixes ... if a new fix is needed then make that new fix first don't skip the new fixes"
+  and "these things can be happening at the same time, episode 1 moving along whilst the downstream fixes happen".
+- Landed since 267: 2236b6b W519 (P12 retime/reframe, director-verified on main); 18da10b registry/test fixes (affected run on 6e78aa3:
+  270 pass / 4 fail -> 2 load flakes pass alone; rule registry lacked coverage_feedback/fallback_ladder/p05_moment_index; W495 guard
+  stale after W515). Note: coverage_feedback.json + fallback_ladder.json are policy data in the AUTO tier (W512 choice); build/config/CLAUDE.md
+  says static policy belongs in HARDCODED - moving them needs user reapproval (BACKLOG).
+- RUNNING: ship 69 `plan/tools/ship_release.sh titanic-works EP001 --no-restart` -> plan/orders/W449/ship69_runner.out (SHIP_EXIT= at end).
+- PLAN: after the ship, run EP001 with the bounded canary in the channel: `node build/tools/autopilot.mjs --canary --stop-before P05`
+  (same env as start_autopilot: PRODUCTION_AGENT=agent, CODEX_CLI_PATH). P05 waits for W517 (P05 fingerprint capture) - shipping W517
+  after P05 ran would reopen P05. P11 waits for W516; P12 has W519 already. When W517 lands: integrate, ship, canary --stop-before P11
+  (or the watcher if W516 is in). W516/W517 dispatch to Sol at 16:05 (session job; plan/orders/<ID>/dispatch.out).
