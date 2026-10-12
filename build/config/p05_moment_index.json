@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "minimumDurationMs": 60000,
+  "sceneScoreThreshold": 0.3,
+  "minimumSceneMs": 500,
+  "keyframeLongEdge": 512,
+  "momentWindowMs": 6000,
+  "continuationScoreDrop": 20,
+  "maximumScenes": 300,
+  "judgeBatchSize": 32,
+  "maximumMoments": 5
+}

@@ -8,12 +8,13 @@ import {openStageRetryStore,reuseOrCreateWorkUnit} from "./lib/stage_retry_store
 import fs from "node:fs";
 import {buildFairUseAdmission,openEligibleCandidateIds,orderFallbackLast} from "./lib/fair_use_fallback.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
+import {createLongVideoVisualJudge,loadMomentPolicy} from "./lib/p05_moment_index.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const set=(episodeId,runId,kind,items)=>({schemaVersion:"PipelineArtifactSetV1",episodeId,runId,kind,items});
 const deferredCodes=new Set(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","QUOTA_EXHAUSTED","CAPABILITY_UNAVAILABLE"]);
-const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
+const implementationHash=sha(["p05_checks.mjs","lib/p_media_adapters.mjs","lib/candidate_checks.mjs","lib/p05_moment_index.mjs","../config/p05_moment_index.json"].map(relative=>crypto.createHash("sha256").update(fs.readFileSync(new URL(relative,import.meta.url))).digest("hex")));
 export async function checkpointPair(context,pair,fairUse){
   const identity=sha({candidate:pair.candidate,requirement:pair.requirement,fairUseAdmission:fairUse?.admitted?fairUse.admission:null,fairUseDenialReason:fairUse?.reason||null,capabilitySnapshot:context.capabilitySnapshot,rubric:context.policy?.relevanceRubric||context.profile?.relevanceRubric||pair.requirement.relevanceRubric,routePolicy:context.policy?.productionLunaTransport||null,implementationHash});
   const artifact={relativePath:`build/runtime/pipeline/${context.episode}/checks_cache/${identity}.json`,schemaName:"P05PairCheckpointV1"};
@@ -21,7 +22,14 @@ export async function checkpointPair(context,pair,fairUse){
   let result;
   try{
     const producePair=async()=>{
-      const reviewed=await adaptS13S15CandidateChecks({context,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
+      // W510: a materialized video longer than the policy threshold is indexed by scene once (cached by content hash) and the
+      // scene-level judgement replaces the 3-frame sample; the best windows are recorded on the check as `moments`.
+      // Fair-use fallback pairs keep their own excerpt window and never use the moment index.
+      const momentState={result:null,deferred:null},momentIndexed=!isFallbackRightsBasis(pair.candidate?.rights?.license);
+      const checkContext=momentIndexed?{...context,services:{...context.services,p05VisualJudge:createLongVideoVisualJudge({context,state:momentState,policy:loadMomentPolicy(),transport:context.services?.p05MomentJudgeTransport||null,fallbackJudge:context.services?.p05VisualJudge||(async args=>(await import("./lib/p_production_media_services.mjs")).createProductionMediaServices({context}).p05VisualJudge(args))})}}:context;
+      const reviewed=await adaptS13S15CandidateChecks({context:checkContext,candidate:pair.candidate,requirement:pair.requirement,capabilitySnapshot:context.capabilitySnapshot,...(fairUse?{fairUseAdmission:fairUse.admitted?fairUse.admission:null,fairUseDenialReason:fairUse.reason||null}:{})});
+      if(momentState.deferred)throw momentState.deferred;
+      if(momentState.result&&reviewed?.check){reviewed.check.moments=momentState.result.moments;reviewed.check.momentIndex=momentState.result.momentIndex;}
       return {bytes:JSON.stringify({status:"COMPLETE",reviewed})};
     };
     const unit=await reuseOrCreateWorkUnit({store,workUnitId:`${context.episode}:P05:pair:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{candidate:sha(pair.candidate),requirement:sha(pair.requirement)},dependencyIdentities:{fairUse:sha(fairUse||null),capability:sha(context.capabilitySnapshot||null),route:sha(context.policy?.productionLunaTransport||null)},artifact,produce:producePair});

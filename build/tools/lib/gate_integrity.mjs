@@ -566,6 +566,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/documentary_sourcing_policy.json",
   "build/config/designed_scene_kinds.json",
   "build/config/credited_excerpt_policy.json",
+  "build/config/p05_moment_index.json",
   "build/config/youtube_transformative_policy.json",
   "build/config/sot_policy.json",
   "production/CHANNEL_PROFILE.md",
@@ -768,6 +769,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_treatment_capabilities.mjs",
   "build/tools/test_w481_treatment_geometry.mjs",
   "build/tools/test_w497_p05_visual_judge.mjs",
+  "build/tools/lib/p05_moment_index.mjs",
+  "build/tools/test_w510_p05_moment_index.mjs",
   // Test temp fixtures use symlink-safe cleanup and an exit hook to avoid OS-temp leaks.
   "build/tools/lib/test_temp.mjs",
   "build/tools/test_test_temp.mjs",

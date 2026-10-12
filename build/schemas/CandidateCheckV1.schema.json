@@ -199,6 +199,79 @@
           ]
         }
       }
+    },
+    "moments": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startMs",
+          "endMs",
+          "score",
+          "caption"
+        ],
+        "properties": {
+          "startMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endMs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      }
+    },
+    "momentIndex": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "sourceSha256",
+        "durationMs",
+        "sceneCount",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "INDEXED",
+            "UNAVAILABLE"
+          ]
+        },
+        "sourceSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sceneCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     }
   },
   "$defs": {
