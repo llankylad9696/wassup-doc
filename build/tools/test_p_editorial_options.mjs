@@ -15,7 +15,7 @@ function context(f,runId="run-v1-"+"a".repeat(64),stageId="P07"){const group=f.r
 const input={systemText:"stable instructions",userText:"{\"fixture\":true}",jsonMode:true,requestedOutputTokens:120};
 
 test("editorial option validation enforces exact scope, choices and bounded effort",()=>{
- const f=fixture();try{assert.equal(validateEditorialModelOptions(f.routing).ok,true);assert.deepEqual(f.routing.editorialModelOptions.models,["claude-opus-5-5","gpt-6-sol"]); /* user 2026-10-13: Sol 6.1 after Opus to preserve Claude quota */
+ const f=fixture();try{assert.equal(validateEditorialModelOptions(f.routing).ok,true);assert.deepEqual(f.routing.editorialModelOptions.models,["claude-opus-5-5"]);
   for(const models of [["gpt-6-astra"],["gpt-6-sol"],["claude-opus-5-5"],["gpt-6-sol","claude-opus-5-5"],["claude-opus-5-5","gpt-6-astra","gpt-6-sol"]])assert.equal(validateEditorialModelOptions({...f.routing,editorialModelOptions:{...f.routing.editorialModelOptions,models}}).ok,true);
   for(const models of [[],["gpt-6-astra","gpt-6-astra"],["gpt-6-luna"],["astra"],["gpt-6-astra","foreign-model"],["gpt-6-astra","gpt-6-sol","claude-opus-5-5","extra"]])assert.equal(validateEditorialModelOptions({...f.routing,editorialModelOptions:{...f.routing.editorialModelOptions,models}}).ok,false);
   for(const mutate of [r=>r.tasks["p07-base-allocation"].model="gpt-6-astra",r=>r.tasks["p01-context-extract"].fallbackModels=["gpt-6-sol"],r=>r.tasks["other-task"]={editorialOptionsRef:f.routing.editorialModelOptions.id},r=>r.creativeAuthorRouteAllowlist.push("codex-subscription/gpt-6-astra"),r=>r.editorialModelOptions.reasoningEffort="xhigh"]){const bad=structuredClone(f.routing);mutate(bad);assert.equal(validateEditorialModelOptions(bad).ok,false);}
