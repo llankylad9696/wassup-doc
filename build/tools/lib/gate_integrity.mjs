@@ -45,6 +45,9 @@ import {storeGateEvidence,verifyManifestGateEvidence} from "./gate_evidence.mjs"
 // this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
+  // The account registry resolver validates identity and cooldown paths for every Codex gate.
+  "build/tools/lib/codex_accounts.mjs",
+  "build/tools/test_codex_accounts.mjs",
   // Codex subscription admission evidence remains fail-closed; the inspector is diagnostic only.
   "build/tools/lib/codex_cli_qualification.mjs",
   "build/tools/test_codex_cli_qualification.mjs",

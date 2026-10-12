@@ -177,7 +177,7 @@
       "additionalProperties": false,
       "required": ["accountId", "source", "observedAt", "incrementalChargeUsd", "recordHash"],
       "properties": {
-        "accountId": {"enum": ["codex-a", "codex-b"]},
+        "accountId": {"enum": ["codex-a", "codex-b", "codex-c"]},
         "source": {"type": "string", "minLength": 1},
         "observedAt": {"type": "string", "format": "date-time"},
         "incrementalChargeUsd": {"const": 0},

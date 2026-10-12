@@ -551,6 +551,7 @@
                   "enum": [
                     "codex-a",
                     "codex-b",
+                    "codex-c",
                     null
                   ]
                 },

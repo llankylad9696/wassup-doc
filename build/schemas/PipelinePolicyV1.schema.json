@@ -130,10 +130,10 @@
               "const": "operator-host"
             },
             "accounts": {
-              "const": [
-                "codex-a",
-                "codex-b"
-              ]
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^codex-[a-z0-9]+$"}
             },
             "timeoutMs": {
               "type": "integer",

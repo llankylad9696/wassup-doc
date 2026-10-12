@@ -5,19 +5,14 @@
 // never returned, hashed or persisted: only the login mode and whether an API key is configured.
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import {codexAccountHome} from "./codex_accounts.mjs";
 
 export const SUBSCRIPTION_BILLING_SOURCE = "codex-chatgpt-subscription-login-v1";
-const ACCOUNT_HOMES = {"codex-a": ".codex", "codex-b": ".codex-b"};
 const canonical = value => JSON.stringify(value, (_, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
 const unavailable = reason => Object.assign(new Error(`subscription billing evidence unavailable: ${reason}`), {code: "BILLING_EVIDENCE_UNAVAILABLE", errorClass: "BILLING_EVIDENCE_UNAVAILABLE", preDispatch: true});
 
-export function codexAccountHome(accountId, {homeDir = os.homedir()} = {}) {
-  const relative = ACCOUNT_HOMES[accountId];
-  if (!relative) throw unavailable("unknown Codex account");
-  return path.resolve(homeDir, relative);
-}
+export {codexAccountHome};
 
 /** Read only the login mode of one account; never returns token or key values. */
 export function readCodexLoginMode(accountId, {homeDir} = {}) {

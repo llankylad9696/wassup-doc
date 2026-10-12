@@ -319,6 +319,11 @@
     "reasoningEffort": "medium",
     "mayAccept": false
   },
+  "codexAccounts": [
+    {"id": "codex-a", "home": ".codex"},
+    {"id": "codex-b", "home": ".codex-b"},
+    {"id": "codex-c", "home": ".codex-c"}
+  ],
   "boundedWorkerRoute": {
     "scope": [
       "extraction",
@@ -333,6 +338,11 @@
       },
       {
         "id": "codex-b",
+        "provider": "codex-subscription",
+        "model": "gpt-6-luna"
+      },
+      {
+        "id": "codex-c",
         "provider": "codex-subscription",
         "model": "gpt-6-luna"
       },
@@ -360,7 +370,8 @@
     "transport": "operator-host",
     "accounts": [
       "codex-a",
-      "codex-b"
+      "codex-b",
+      "codex-c"
     ],
     "timeoutMs": 900000,
     "agentSpaceEnabled": false,

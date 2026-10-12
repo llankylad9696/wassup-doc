@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { canonicalCodexValue, hashCodexValue } from "./codex_admission_catalogue.mjs";
 import { validateStructuredSchema, validateStructuredValue } from "./llm_limits.mjs";
+import {isCodexAccount} from "./codex_accounts.mjs";
 
 export const CODEX_CLI_OVERHEAD_TOKENS = 24576;
 const HASH = /^sha256:[0-9a-f]{64}$/;
@@ -50,7 +51,7 @@ function assertBoundedEvidence(boundedResponse) {
 }
 function requestBody({ taskName, model, accountId, transport, reasoningEffort, requestedOutputTokens, request, policyHash, launcher, preparedRequestId, boundedContextCeilingTokens, clock }) {
   const fail = () => error("output-budget-rejected", "bounded response admission evidence is invalid");
-  if (!taskName || model !== "gpt-6-luna" || !["codex-a", "codex-b"].includes(accountId) || transport !== "codex-exec" || !["medium", "high"].includes(reasoningEffort) || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !HASH.test(policyHash || "") || !launcher?.launcherHash || !HASH.test(launcher.launcherHash) || typeof launcher.version !== "string" || !launcher.version || !Number.isFinite(clock)) fail();
+  if (!taskName || model !== "gpt-6-luna" || !isCodexAccount(accountId) || transport !== "codex-exec" || !["medium", "high"].includes(reasoningEffort) || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !HASH.test(policyHash || "") || !launcher?.launcherHash || !HASH.test(launcher.launcherHash) || typeof launcher.version !== "string" || !launcher.version || !Number.isFinite(clock)) fail();
   const maxResponseBytes = requestedOutputTokens * 4, maxWireBytes = maxResponseBytes * 6 + 256;
   if (!Number.isSafeInteger(maxResponseBytes) || !Number.isSafeInteger(maxWireBytes)) fail();
   if (!request || typeof request !== "object" || Array.isArray(request) || Object.keys(request).some(key => !["systemText", "userText", "responseContract", "configurationManifestHash", "inputManifestHash"].includes(key))) fail();

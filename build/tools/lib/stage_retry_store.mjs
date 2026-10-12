@@ -5,6 +5,7 @@ import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
 import {canonicalizeForHash, pStageReceiptContentIdentity} from "./stage_input_fingerprint.mjs";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
+import {codexAccounts} from "./codex_accounts.mjs";
 
 const digest=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"||value instanceof Uint8Array?value:canonicalizeForHash(value)).digest("hex")}`;
 const storeFile=root=>path.join(root,"build","runtime","pipeline","stage_retries.json");
@@ -67,7 +68,8 @@ export function computePStageInputIdentity({root=process.cwd(),episodeId,stageId
 // login MODE is read (never token values) plus the account inventory file that restricts production accounts.
 function codexAccountRouteState(base,homeDir){
   const state={};
-  for(const [id,dir] of [["codex-a",".codex"],["codex-b",".codex-b"],["codex-c",".codex-c"]]){
+  let accounts;try{accounts=codexAccounts().map(row=>[row.id,row.home]);}catch{accounts=[];state.registry=null;}
+  for(const [id,dir] of accounts){
     try{const auth=JSON.parse(fs.readFileSync(path.join(homeDir,dir,"auth.json"),"utf8"));state[id]={authMode:typeof auth?.auth_mode==="string"?auth.auth_mode:null,subscription:typeof auth?.tokens?.access_token==="string"&&auth.tokens.access_token.length>0,apiKey:auth?.OPENAI_API_KEY!=null};}
     catch{state[id]=null;}
   }

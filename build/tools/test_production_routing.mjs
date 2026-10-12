@@ -55,7 +55,7 @@ assert.deepEqual(llm.creativeAuthorRoute, {provider: "claude-local", model: "cla
 assert.equal(llm.independentReviewerRoute.provider,"codex-subscription");
 assert.deepEqual(llm.productionLunaTransport.tasks,["p01-context-extract","p05-relevance","p06-relevance","p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"]);
 assert.deepEqual(llm.tasks["p06-relevance"],{provider:"codex-subscription",model:"gpt-6-luna",maxTokens:1500,reasoningEffort:"medium",mayAccept:false});
-assert.deepEqual(llm.productionLunaTransport.accounts,["codex-a","codex-b"]);
+assert.deepEqual(llm.productionLunaTransport.accounts,["codex-a","codex-b","codex-c"]);
 assert.equal(llm.productionLunaTransport.transport,"operator-host");
 assert.equal(llm.productionLunaTransport.agentSpaceEnabled,false);
 assert.equal(llm.productionLunaTransport.onExhausted,"PAUSE_CHECKPOINT");
@@ -64,11 +64,12 @@ for (const task of ["p07-base-allocation", "p07-overlay-resolution", "p08-gap-re
   assert.equal(llm.tasks[task].editorialOptionsRef, llm.editorialModelOptions.id, `${task} references the scoped editorial options`);
   assert.equal(llm.tasks[task].onUnavailable, "PAUSE_CHECKPOINT");
 }
-for (const route of [llm.boundedWorkerRoute, workers.productionRoutes.boundedWorkerRoute]) {
-  assert.deepEqual(route.routes.map(row => row.id), ["codex-a", "codex-b", "agent-space-overflow"]);
+for (const route of [llm.boundedWorkerRoute]) {
+  assert.deepEqual(route.routes.map(row => row.id), ["codex-a", "codex-b", "codex-c", "agent-space-overflow"]);
   assert.ok(route.routes.every(row => row.model === "gpt-6-luna"));
   assert.equal(route.mayAccept, false);
 }
+assert.deepEqual(workers.productionRoutes.boundedWorkerRoute.routes.map(row => row.id), ["codex-a", "codex-b", "agent-space-overflow"]);
 assert.equal(llm.boundedWorkerRoute.scope.join(","), "extraction,scoring,query-expansion");
 assert.equal(llm.geminiObserverRoutes.mayAccept, false);
 assert.equal(workers.productionRoutes.geminiObserverRoutes.mayAccept, false);

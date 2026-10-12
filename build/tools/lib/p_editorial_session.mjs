@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {isCodexAccount} from "./codex_accounts.mjs";
 
 const hash=value=>`sha256:${crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex")}`;
 const fail=(code,message)=>Object.assign(new Error(message),{code,errorClass:code});
@@ -12,7 +13,7 @@ function atomic(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});co
 function contained(root,file){const target=path.resolve(root,file),base=path.resolve(root);if(target===base||!target.startsWith(base+path.sep))throw fail("AUTH_UNAVAILABLE","editorial session path escapes root");return target;}
 export function registerEditorialSession({context,descriptor}={}){
  const allowed=["schemaVersion","host","sessionId","accountId","model","reasoningEffort","identitySource","expiresAt"],expiry=Date.parse(descriptor?.expiresAt);
- if(Object.keys(descriptor||{}).some(k=>!allowed.includes(k))||allowed.some(k=>!Object.hasOwn(descriptor||{},k))||descriptor?.schemaVersion!==1||descriptor?.host!=="codex"||typeof descriptor?.sessionId!=="string"||!descriptor.sessionId.trim()||!["codex-a","codex-b"].includes(descriptor.accountId)||!["gpt-6-astra","gpt-6-sol","gpt-6-luna"].includes(descriptor.model)||!["medium","high"].includes(descriptor.reasoningEffort)||!["provider","engine"].includes(descriptor.identitySource)||!Number.isFinite(expiry)||expiry<=Date.now())throw fail("AUTH_UNAVAILABLE","invalid or expired Codex session registration");
+ if(Object.keys(descriptor||{}).some(k=>!allowed.includes(k))||allowed.some(k=>!Object.hasOwn(descriptor||{},k))||descriptor?.schemaVersion!==1||descriptor?.host!=="codex"||typeof descriptor?.sessionId!=="string"||!descriptor.sessionId.trim()||!isCodexAccount(descriptor.accountId)||!["gpt-6-astra","gpt-6-sol","gpt-6-luna"].includes(descriptor.model)||!["medium","high"].includes(descriptor.reasoningEffort)||!["provider","engine"].includes(descriptor.identitySource)||!Number.isFinite(expiry)||expiry<=Date.now())throw fail("AUTH_UNAVAILABLE","invalid or expired Codex session registration");
  const record={...descriptor,registrationHash:hash(descriptor),runId:context.runId,episode:context.episode};atomic(path.join(dir(context),"registration.json"),record);return record;
 }
 export function readEditorialSessionRegistration({context}={}){try{const value=JSON.parse(fs.readFileSync(path.join(dir(context),"registration.json"),"utf8"));return value.runId===context.runId&&value.episode===context.episode&&Date.parse(value.expiresAt)>Date.now()?value:null;}catch{return null;}}

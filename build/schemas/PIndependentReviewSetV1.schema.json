@@ -135,6 +135,7 @@
                     "enum": [
                       "codex-a",
                       "codex-b",
+                      "codex-c",
                       null
                     ]
                   },
@@ -185,6 +186,7 @@
                     "enum": [
                       "codex-a",
                       "codex-b",
+                      "codex-c",
                       null
                     ]
                   },
@@ -317,6 +319,7 @@
                 "enum": [
                   "codex-a",
                   "codex-b",
+                  "codex-c",
                   null
                 ]
               },
@@ -964,6 +967,7 @@
                     "enum": [
                       "codex-a",
                       "codex-b",
+                      "codex-c",
                       null
                     ]
                   },
@@ -1004,6 +1008,7 @@
                     "enum": [
                       "codex-a",
                       "codex-b",
+                      "codex-c",
                       null
                     ]
                   },
@@ -1136,6 +1141,7 @@
                 "enum": [
                   "codex-a",
                   "codex-b",
+                  "codex-c",
                   null
                 ]
               },

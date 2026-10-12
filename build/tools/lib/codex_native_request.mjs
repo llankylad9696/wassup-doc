@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { canonicalCodexValue, hashCodexValue, QUALIFIED_CODEX_CLI_PROFILES } from "./codex_admission_catalogue.mjs";
 import { resolveEngineRoot } from "./env.mjs";
+import {isCodexAccount} from "./codex_accounts.mjs";
 
 export const canonicalJson = value => JSON.stringify(canonicalCodexValue(value));
 export const sha256 = value => `sha256:${crypto.createHash("sha256").update(typeof value === "string" || Buffer.isBuffer(value) || value instanceof Uint8Array ? value : canonicalJson(value)).digest("hex")}`;
@@ -114,7 +115,7 @@ export function resolvePinnedCodexLauncher({ root, platform = process.platform, 
 }
 
 export function buildCodexEnvelope({ model, reasoningEffort, accountId, transport, systemText, userText, responseContract, requestedOutputTokens, reservationTokens, configurationManifestHash = null, inputManifestHash = null, requestManifest = null }) {
-  if (!/^(gpt-6-luna|gpt-6-astra|gpt-6-sol)$/.test(model || "") || !["medium", "high"].includes(reasoningEffort) || !["codex-exec", "codex-session"].includes(transport) || !["codex-a", "codex-b"].includes(accountId) || typeof systemText !== "string" || typeof userText !== "string" || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !Number.isSafeInteger(reservationTokens) || reservationTokens < requestedOutputTokens || (configurationManifestHash !== null && !HASH.test(configurationManifestHash)) || (inputManifestHash !== null && !HASH.test(inputManifestHash)) || !validJsonValue(responseContract === undefined ? null : responseContract) || (requestManifest !== null && (!requestManifest || typeof requestManifest !== "object" || Array.isArray(requestManifest) || !validJsonValue(requestManifest)))) fail("ADMISSION_EVIDENCE_INVALID");
+  if (!/^(gpt-6-luna|gpt-6-astra|gpt-6-sol)$/.test(model || "") || !["medium", "high"].includes(reasoningEffort) || !["codex-exec", "codex-session"].includes(transport) || !isCodexAccount(accountId) || typeof systemText !== "string" || typeof userText !== "string" || !Number.isSafeInteger(requestedOutputTokens) || requestedOutputTokens < 1 || !Number.isSafeInteger(reservationTokens) || reservationTokens < requestedOutputTokens || (configurationManifestHash !== null && !HASH.test(configurationManifestHash)) || (inputManifestHash !== null && !HASH.test(inputManifestHash)) || !validJsonValue(responseContract === undefined ? null : responseContract) || (requestManifest !== null && (!requestManifest || typeof requestManifest !== "object" || Array.isArray(requestManifest) || !validJsonValue(requestManifest)))) fail("ADMISSION_EVIDENCE_INVALID");
   return Object.freeze(canonicalCodexValue({ schemaVersion: 1, model, reasoningEffort, accountId, transport, systemText, userText, responseContract: responseContract === undefined ? null : responseContract, requestedOutputTokens, reservationTokens, configurationManifestHash, inputManifestHash, requestManifest }));
 }
 
