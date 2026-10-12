@@ -695,6 +695,7 @@ export const GATE_FILES_AUTO = [
   // W511 channel media memory (usage, accepted/rejected, source trust) stays AUTO until the next protected-baseline reapproval.
   "build/tools/lib/channel_media_memory.mjs",
   "build/tools/test_w511_media_memory.mjs",
+  "build/tools/test_w517_media_fingerprints.mjs",
   "build/tools/lib/release_train_fixture.mjs",
   "build/tools/lib/git_batch.mjs",
   "build/tools/lib/codex_text_client.mjs",

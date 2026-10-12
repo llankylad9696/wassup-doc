@@ -144,6 +144,7 @@
         "requestId"
       ],
       "properties": {
+        "perceptualFingerprint": {"type":"object","additionalProperties":false,"required":["algorithm","perceptualHash","embedding"],"properties":{"algorithm":{"const":"dct-phash64+spatial-color-embedding-v1"},"perceptualHash":{"type":"string","pattern":"^[a-f0-9]{16}$"},"embedding":{"type":"array","minItems":195,"maxItems":195,"items":{"type":"number"}}}},
         "schemaVersion": {
           "const": "VisualAssessmentV1"
         },

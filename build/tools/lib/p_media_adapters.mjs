@@ -245,7 +245,7 @@ export async function adaptS13S15CandidateChecks({context,candidate,requirement,
     assessmentCheck=validateProtectedContextAssessment({assessment,candidateHash,requirementHash,protectedContext});
   }
   const relevanceValue=relevance.status==="VALUE"?relevance.value:{queryTerms:candidate.relevance?.queryTerms||[],matchedTerms:[],coverage:null,score:null,warning:null};
-  const scoredCandidate={...technicalCandidate,relevance:{queryTerms:relevanceValue.queryTerms||[],matchedTerms:relevanceValue.matchedTerms||[],coverage:relevanceValue.coverage??null,score:relevanceValue.score??null,warning:relevanceValue.warning===true}};
+  const scoredCandidate={...technicalCandidate,relevance:{queryTerms:relevanceValue.queryTerms||[],matchedTerms:relevanceValue.matchedTerms||[],coverage:relevanceValue.coverage??null,score:relevanceValue.score??null,warning:relevanceValue.warning===true},...(visualAssessment?.perceptualFingerprint?{perceptualFingerprint:visualAssessment.perceptualFingerprint}:{})};
   let windowResult={window:null,reason:"fair-use preview was not materialized and probed; no excerpt window"};
   if(isFallbackRightsBasis(candidate?.rights?.license)&&materialization?.status==="MATERIALIZED"&&probe?.status==="PASS")windowResult=await observeFairUseExcerptWindow({context,candidate:scoredCandidate,requirement,admission:fairUseAdmission,materialization,probe});
   if(materialization)materialization.excerptWindow=windowResult.window;

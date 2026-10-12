@@ -25,6 +25,7 @@ import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReview
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
+import {fingerprintSelectedAssets} from "./p_visual_integrity.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
 import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
@@ -382,10 +383,21 @@ export async function produceP13(context, services = context?.services?.p13) {
   const verification = readJson(context.root, verificationRelative);
   const assembly = readJson(context.root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`);
   if (verification.episode !== context.episode || verification.status !== "delivery-verified" || verification.assemblyRunId !== assembly.assemblyRunId) throw new Error("P13 requires a valid current P12 delivery receipt");
+  // Selected media may be purged by finalization. Reuse P10's source-hash cache, filling any gaps now.
+  const fingerprints = new Map();
+  const selected = services?.recordChannelMemory ? null : readPArtifact({context,stageId:"P08",role:"assets",schema:"AssetMaterializationManifestV1"});
+  for (const asset of (selected?.assets||[]).filter(row => ["image","video"].includes(row.kind||row.assetKind))) {
+    try {
+      const found = await fingerprintSelectedAssets({root:context.root,assetManifest:{assets:[asset]}});
+      for (const [sourceHash,fingerprint] of found) fingerprints.set(sourceHash,fingerprint);
+    } catch (error) {
+      console.warn(`P13 optional visual fingerprint unavailable for ${asset.assetId}: ${error.code||"FINGERPRINT_FAILED"}`);
+    }
+  }
   const result = await adaptS29S30FinalizeClose({context, verification, retention: context.policy, services});
   // W511: channel learning memory (usage ledger + P05 accepted/rejected ledger). Append-only and idempotent, so a resumed
   // P13 re-runs it safely; a memory failure blocks close rather than silently dropping the episode's usage.
-  await (services?.recordChannelMemory || (() => recordChannelMemoryAtP13({context, readArtifact: readPArtifact})))(context);
+  await (services?.recordChannelMemory || (() => recordChannelMemoryAtP13({context, readArtifact: readPArtifact, fingerprints})))(context);
   return {outputs: [
     output("completion", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/completion.json`, result.completion, "DeliveryCompleteV3"),
     output("purge-receipt", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/purge.json`, result.purge, "P13MediaPurgeReceiptV1"),
