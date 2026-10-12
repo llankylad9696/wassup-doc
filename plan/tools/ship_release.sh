@@ -109,10 +109,13 @@ record_release_step() {
 }
 stop_autopilot() {
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
-  (cd "$channel" && TQP_RETAIN_DRAIN_ON_TIMEOUT="${SHIP_QUEUE_ON_TIMEOUT:-0}" node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
+  local stop_rc=0
+  (cd "$channel" && TQP_RETAIN_DRAIN_ON_TIMEOUT="${SHIP_QUEUE_ON_TIMEOUT:-0}" node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}") || stop_rc=$?
   # channel_sync performs the authoritative deep sweep immediately before its dirty check.
   # Keep this post-stop diagnostic quick to avoid walking the channel twice.
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop --quick
+  # The stop's own status decides: a timed-out drain returned 0 through this diagnostic and ship 83 synced into a live P04.
+  return "$stop_rc"
 }
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"

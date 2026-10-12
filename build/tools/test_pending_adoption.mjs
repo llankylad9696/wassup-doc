@@ -129,6 +129,8 @@ test("ship uses a short drain wait and queues only on timeout", () => runEngineO
   assert.match(ship, /if \[ ! -f "\$channel\/build\/tools\/lib\/pending_adoption\.mjs" \]; then[\s\S]*--launch-bridge/);
   assert.match(ship, /adoption queued for next stage boundary/);
   assert.match(ship, /--queue[\s\S]*--clear-ship-drain/);
+  // Ship 83: the post-stop diagnostic's exit code masked a timed-out drain and the ship synced into a live P04.
+  assert.match(ship, /autopilot\.mjs" --stop[^\n]*\|\| stop_rc=\$\?[\s\S]*?return "\$stop_rc"\n\}/);
 }));
 
 test.after(() => { for (const dir of dirs) fs.rmSync(dir, {recursive: true, force: true}); });
