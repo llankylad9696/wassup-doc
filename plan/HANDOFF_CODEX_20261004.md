@@ -2866,3 +2866,14 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   test_p04_*, test_p03_p06_pipeline, test_provider_*), commit, ship 65. Also fix 2 (planner projection for P03 rows).
 - 23:08 Ship 64 ADOPTED (W494 F1-F9 live). P00-P03 re-ran OK; P04 failed exactly as predicted ("no candidate records",
   run-v1-4b792de2...). Job parked repair-required. Nothing running. Waiting on the UPDATE 258 decision (A or B).
+
+## UPDATE 259 (2026-10-12 08:40, Opus)
+- USER DECISION 2026-10-12: "A" (recorded in plan/ONE_SHOT_BUILD/DECISIONS.md "Protected-context sourcing (W495)").
+- COMMITTED 1ac655e W495: P04 live sourcing from real P03 rows (stash restored + anchored-unqualified admission + P03 planner
+  projection; test_w495_p04_sourcing). Diagnostic on live channel data: 9 providers now build variants for every requirement
+  (NARA, Wikimedia, Commons, IA, Europeana, Smithsonian, YouTube all 463; Openverse/usgs-3dep 10); ~48 distinct queries per
+  provider. NARA live protected-context capability merged into its receipt (exact-wire path). 05bd... receipts refreshed for the
+  fixture-eligible providers (fixture still uses the old 4 h window; 7-day DECISION -> BACKLOG: fixture to 7 days).
+  46 affected tests + architecture pass.
+- RUNNING: ship 65 (plan/orders/W449/ship65_runner.out, ship_run65.out) -> autopilot P00->P13 with live P04.
+- One cosmetic edit refused by the classifier (label mode:"qualified-wire" on the capable-provider admission return); not needed.
