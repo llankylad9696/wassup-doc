@@ -72,13 +72,13 @@ assert.equal(validateEditorialModelOptions(routes).ok,true,"the exact editorial 
 assert.deepEqual(findUnboundedEfforts(routeSources), [], "production routes must reject unbounded xhigh/max effort");
 const allowedDecisionRoutes = new Set(["claude-local/claude-opus-5-5", "codex-subscription/gpt-6-luna", "agent-space/gpt-6-luna"]);
 assert.equal(validateEditorialModelOptions(routeSources["build/config/llm_routing.json"]).ok,true,"the exact W363 editorial option group is valid");
-assert.deepEqual(routeSources["build/config/llm_routing.json"].editorialModelOptions.models,["gpt-6-astra","gpt-6-sol","claude-opus-5-5"],"the committed initial option order is Astra, Sol, then Opus");
+assert.deepEqual(routeSources["build/config/llm_routing.json"].editorialModelOptions.models,["claude-opus-5-5"],"user 2026-10-12: creative decisions are Opus 5.5 only (DECISIONS.md)");
 assert.match(policyHash(routeSources["build/config/llm_routing.json"]),/^sha256:[a-f0-9]{64}$/);
 for(const models of [["gpt-6-astra"],["gpt-6-sol"],["claude-opus-5-5"],["gpt-6-sol","claude-opus-5-5"],["claude-opus-5-5","gpt-6-astra","gpt-6-sol"]])assert.equal(validateEditorialModelOptions({...routeSources["build/config/llm_routing.json"],editorialModelOptions:{...routeSources["build/config/llm_routing.json"].editorialModelOptions,models}}).ok,true);
 for(const models of [[],["gpt-6-astra","gpt-6-astra"],["gpt-6-luna"],["astra"],["gpt-6-astra","foreign-model"],["gpt-6-astra","gpt-6-sol","claude-opus-5-5","extra"]])assert.equal(validateEditorialModelOptions({...routes,editorialModelOptions:{...routes.editorialModelOptions,models}}).ok,false,`invalid option list ${models}`);
 for(const inject of [copy=>copy.tasks["p07-base-allocation"].model="gpt-6-astra",copy=>copy.tasks["p05-adjudicate"].fallbackModels=["gpt-6-sol"],copy=>copy.creativeAuthorRouteAllowlist.push("codex-subscription/gpt-6-astra"),copy=>copy.editorialModelOptions.extra="gpt-6-sol",copy=>copy.tasks["foreign-p07-task"]={editorialOptionsRef:"p07-p09-editorial-v1"}]){const copy=structuredClone(routes);inject(copy);assert.equal(validateEditorialModelOptions(copy).ok,false,"a valid group cannot exempt a forbidden sibling field");}
 for (const [taskName, route] of Object.entries(routeSources["build/config/llm_routing.json"].tasks || {})) {
-  if(route.editorialOptionsRef==="p07-p09-editorial-v1"){assert(["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"].includes(taskName));continue;}
+  if(route.editorialOptionsRef==="p07-p09-editorial-v1"){assert(["p03-visual-plan","p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"].includes(taskName));continue;}
   const key = `${route.provider}/${route.model}`;
   if (route.provider === "gemini") assert.equal(route.mayAccept, false, `${taskName} Gemini observation route must be non-authoritative`);
   else assert(allowedDecisionRoutes.has(key), `${taskName} must use an approved production route, found ${key}`);
