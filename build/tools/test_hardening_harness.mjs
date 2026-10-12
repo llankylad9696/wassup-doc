@@ -53,10 +53,17 @@ assert.match(workflow, /git status --porcelain=v1 --untracked-files=all/, "every
 
 assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the workflow");
 assert.match(verifier, /mode === "stress" \? null : getCanonicalTestCache/, "stress rounds always execute instead of using cached single-pass results");
-assert.match(verifier, /for \(let round = 1; round <= rounds; round\+\+\)[\s\S]{0,180}await runAllParallel\(plan\)[\s\S]{0,100}round\}/,
-  "every declared stress round runs the full plan through the resource-aware parallel runner");
-assert.match(verifier, /if \(mode === "stress"\) \{[\s\S]{0,220}await runAllParallel\(plan\)/,
-  "stress rounds remain sequential while tests within each round use the bounded pool");
+// W523: a stress test whose exact multi-round PASS proof matches its current input identity is reused; every other
+// test runs every declared round. Serial-round tests keep sequential rounds through the bounded pool; only tests in
+// STRESS_ROUND_PARALLEL_SAFE run their rounds concurrently (each still all `rounds` times).
+assert.match(verifier, /reused = new Map\(plan\.map\(name => \[name, reusableStressPass\(name, proofs\)\]\)/,
+  "stress reuse requires a per-test proof bound to its current input identity");
+assert.match(verifier, /freshStressNames = plan\.filter\(name => !reused\.has\(name\)\)/, "every unproven stress test is fresh");
+assert.match(verifier, /for \(let round = 1; round <= rounds; round\+\+\)[\s\S]{0,500}await runAllParallel\(serial\)\)\.map\(row => \(\{\.\.\.row, round\}\)\)/,
+  "every declared stress round runs the serial fresh tests through the resource-aware parallel runner");
+assert.match(verifier, /Array\.from\(\{length: rounds\}, async \(_, index\) =>\s*\(await runAllParallel\(safe\)\)/,
+  "round-parallel-safe stress tests still run once per declared round");
+assert.match(verifier, /const safe = freshStressNames\.filter\(name => STRESS_ROUND_PARALLEL_SAFE\.includes/, "only catalogued tests may run rounds concurrently");
 // Discovery moved into lib/hardening_test_catalog.mjs (W75): the verifier must delegate to it and
 // the catalog must still discover test_*.mjs entrypoints rather than keep a stale hand list.
 const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "lib", "hardening_test_catalog.mjs"), "utf8");
