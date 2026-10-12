@@ -3208,3 +3208,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   verdict (FAIL is acceptable for the fixture WAV), commit. Can go to a Sol lane (W526) but the live probe must run on main.
 - Running: ship 72 (W523+W524; plan/orders/W449/ship72_runner.out) - does NOT contain W525 or the marker fix -> ship 73 after it.
   EP001: P00 started 18:27 in run 92464; verify P03 attaches visual plans when reached.
+
+## UPDATE 277 (2026-10-12 18:45 SAST) - ship 72 FAILED preship (SHIP_EXIT=7, 16 min); log saved plan/orders/W449/ship72_preship.log
+- Next: read its FAIL lines, fix, then ship 73 = W523+W524+W525+marker fix. EP001 watcher keeps running on ship 71's engine meanwhile.

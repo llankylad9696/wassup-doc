@@ -1,0 +1,793 @@
+preship: no visible untracked engine files; declared runtime paths are gitignored
+install identity unchanged
+preship: npm ci reused (install identity unchanged)
+preship: HyperFrames 0.8.67; engine sources resolved under C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\ENG-rel
+preship: the commit range includes a test file
+undefined-identifier scan: 1293 engine source files checked
+undefined-identifier scan: PASS
+REUSE_IDENTITY build/tools/test_hardening_harness.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_genesis.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+CACHE_TRACE_INCOMPLETE test=build/tools/test_affected_tests_pool.mjs reasons=input-unreadable,nested-trace,tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_ambience_generation.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_architecture_regressions.mjs reasons=tool-cwd-in-root:python
+CACHE_TRACE_INCOMPLETE test=build/tools/test_audio_timeline.mjs reasons=tool-cwd-in-root:ffmpeg,tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_autopilot_drain.mjs reasons=trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_canonical_test_reuse.mjs reasons=nested-trace
+CACHE_TRACE_INCOMPLETE test=build/tools/test_channel_projects.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_chapter_audio_master.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_engine_release_train_units.mjs reasons=nested-trace
+CACHE_TRACE_INCOMPLETE test=build/tools/test_engine_release_train.mjs reasons=nested-trace
+CACHE_TRACE_INCOMPLETE test=build/tools/test_job_revision.mjs reasons=tool-cwd-in-root:ffmpeg,tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_narration_reread.mjs reasons=tool-cwd-in-root:ffmpeg,tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_p_recovery_memo.mjs reasons=input-changed-during-test,trace-missing-child
+CACHE_TRACE_INCOMPLETE test=build/tools/test_p_supervisor.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_production_model_routes.mjs reasons=git-metadata-read
+CACHE_TRACE_INCOMPLETE test=build/tools/test_provider_qualification_genesis.mjs reasons=tool-cwd-in-root:git,tool-root-arg:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_provider_qualification_release.mjs reasons=tool-cwd-in-root:git,tool-root-arg:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_provider_revalidation.mjs reasons=tool-cwd-in-root:git,tool-root-arg:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_render_oracle_static.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_render_oracle.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_retention_thumbnail.mjs reasons=tool-cwd-in-root:py
+CACHE_TRACE_INCOMPLETE test=build/tools/test_reuse_guard_hardening.mjs reasons=nested-trace,tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_runtime_sync_liveness.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_sot_phase_b.mjs reasons=tool-cwd-in-root:ffmpeg,tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w22c_providers.mjs reasons=tool-cwd-in-root:npm
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w27_section_sound.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w27_sound_design.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w358_lifecycle_real.mjs reasons=outside-read
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w358_p00_p03_real.mjs reasons=outside-read,tool-cwd-in-root:ffprobe,tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w358_p04_p06_real.mjs reasons=tool-cwd-in-root:git,tool-root-arg:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w365_candidate_recovery.mjs reasons=tool-cwd-in-root:ffprobe,tool-outside-arg:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w458_provider_repairs.mjs reasons=input-changed-during-test
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w470_plan_inputs.mjs reasons=nested-trace
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w474b_temp_containment.mjs reasons=nested-trace
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w475_p_audio_benchmark.mjs reasons=input-changed-during-test
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w490_cross_run_media.mjs reasons=tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w507_visual_integrity.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w510_p05_moment_index.mjs reasons=tool-cwd-in-root:ffmpeg
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w513_media_enhance.mjs reasons=tool-cwd-in-root:ffmpeg,tool-cwd-in-root:ffprobe
+CACHE_TRACE_INCOMPLETE test=build/tools/test_workspace_hygiene.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/tests/astra_recovery_policy.test.mjs reasons=trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/pool_first_w103_offline.test.mjs reasons=input-changed-during-test,trace-missing-test-process
+CACHE_TRACE_INCOMPLETE test=engine/tests/test_w07_c_media_planning.mjs reasons=tool-cwd-in-root:git
+CACHE_TRACE_INCOMPLETE test=build/tools/test_no_local_media_retention.mjs reasons=input-changed-before-publication
+CACHE_TRACE_INCOMPLETE test=build/tools/test_pool_slice_stream.mjs reasons=input-changed-before-publication
+CACHE_TRACE_INCOMPLETE test=build/tools/test_w474_validate_once.mjs reasons=input-changed-before-publication
+REUSE_IDENTITY build/tools/test_acceptance_matrix.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_adaptive_contract.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_adopt_replay_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_affected_tests_pool.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_agent_space_route.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ai33_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ai33_suno_bed.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_alignment_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ambience_generation.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_architecture_regressions.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_archival_sources.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_artifact_dag.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_asr_timing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_atmosphere_look_layer.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_audio_plan.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_audio_sound_design.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_audio_source_classes.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_audio_timeline.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_auto_repair_runner.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_autopilot_drain.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_autopilot_omniroute_start.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_autopilot_supervisor_p_stage.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_autopilot_workflow_resume_integration.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_board.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_build_delegation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_candidate_capability_kinds.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_candidate_checks.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_candidate_normalizer.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_canonical_test_reuse.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_capability_lease_fingerprint.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_catalog_adopted_treatments.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_channel_init_portability.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_channel_neutral_engine_invariants.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:runtime,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_channel_portability.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_channel_projects.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_channel_standards.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_chapter_audio_master.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_checkpoint_store.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_clip_credit_binding.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_clip_credits.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_clip_use_decision.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_codex_accounts.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_codex_cli_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_codex_text_client.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_comments_learn.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_creative_director.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_data_source_router.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_delivery_integrity_audio_qa.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_designed_scene_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_director_tooling_scope.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_disk_budget_lifetime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_disk_budget.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_domain_portability.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_engine_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_engine_release_comparison_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_engine_release_generated_orders.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_engine_release_train_units.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_engine_release_train.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_entity_manifest_drift.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_flow.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_episode_worker_boundary.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_evidence_card.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_execution_blueprint.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_explicit_episode_reservation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_fair_use_fallback.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_fetch_history_media_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_final_delivery_verification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_free_first_routing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gate_evidence.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_actual_media_observer.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_actual_media_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_embedding.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_flash_temporal.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_key_probe.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_p_audio_audition.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_p_audio_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_gemini_routing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_geodata.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_hoover_retained_hashes.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_hyperframes_catalog.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_idempotency_keys.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_image_treatment.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_inventory_summary.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_job_revision.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_lease_pid_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_lexical_relevance.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_llm_output_budget.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_local_vision_model_acquisition.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_local_vision.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_maintenance.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_maps_globe_treatments.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_media_role_policy.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_model_call_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_model3d_adapters.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_music_candidate_manifest.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_music_plan.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_narration_alignment_fingerprint.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_narration_alignment.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_narration_reread.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_niche_presets.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_no_local_media_retention.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_omniroute_client.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_openrouter_shadow.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_operator_ui_snapshot.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ox_engineering_writer.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_audio_sourcing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_codex_admission_services.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_data_values.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_early_cutoff_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_early_cutoff.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_editorial_options.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_editorial_provenance.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_editorial_session.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_engine_rebind.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_gate_roundtrip.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_input_revision.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_luna_routes.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_media_observation_packets.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_pipeline_migration.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_policy_admission_class.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_readiness_ahead_gaps.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_readiness.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_recovery_ledger_regression.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_recovery_memo.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_retained_boundary.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_stage_identity_receipt_content.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_stage_result_listing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_stage_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_stage_runtime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p_supervisor.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p00_capability_snapshot.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p00_readiness.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p01_chapter_projection.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p02_engine_commit_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p02_narration_qa.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p02_p03_roundtrip.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p03_p06_pipeline.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p03_requirements.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p04_discovery_routing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p04_frontier.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p04_p06_contract.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p04_provider_degrade.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p05_pair_checkpoint.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p06_production_recovery.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p07_base_allocation.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p07_p10_contract.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p07_p11_pipeline.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p08_gap_resolution.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p09_production_audio_binding.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p11_render_route.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p12_content_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p12_frozen_profile.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p12_gemini_integration.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p12_p13_pipeline.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_p12_supplier_contract.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_page_resume.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_pool_slice_stream.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:runtime,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_production_model_routes.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_production_readiness_registry.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_production_routing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_cache_maintenance.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_contract_schema.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_contract_watch.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_contracts.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:runtime,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_normalizer_contract.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_probe_receipt.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_profiles.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_protected_context.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_lineage.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_migration_root.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_qualification_release.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_rate_limits.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_revalidation.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_provider_use_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_qa_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_query_builder_limits.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_recovery_resume.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_release_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_bridge.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_graph_compile.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_input.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_oracle_static.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_oracle.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_render_output_contract.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_render_reuse_ledger.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_research_evidence.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_resume_anytime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_retention_feedback.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_retention_thumbnail.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_reuse_guard_hardening.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_reuse_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_review_contract_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_review_frontier.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_review_gateway_contracts.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_review_gateway_qualification.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_review_provider_pool.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_review_scoring.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_route_health_codex_accounts.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_rule_registry.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_run_config.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_runtime_record_migrations.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_runtime_sync_liveness.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s05_transcription_retry.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s09_media_plan.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s09_terminal_recovery.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s11_bridge_recovery.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_evidence_repair.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_exact_review_scope.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_parent_assignment_snapshot.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_route_provenance.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_successor_route_policy.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_s15_verifier_exclusions.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_semantic_frame_cache.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_sfx_autoplace.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sfx_kit.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sfx_library.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_ship_preflight.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_shot_splitting.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sot_phase_a.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sot_phase_b.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_source_query_contract.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sourcing_policy.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_sourcing_query_planner.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_spoken_text.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_stage_input_fingerprint.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_stage_timing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_storyboard_variety.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_streaming_batch_hash.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_streaming_json.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_supervisor_state_reference.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_terminal_assignment.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_terminal_review_recovery.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_timestamp_authority.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_transcript_cue.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_dispatch.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_fallback.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_ladder_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_planner.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_precompute.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_qa_profiles.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_ranking.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_treatment_registry.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_undefined_identifiers.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_validate_architecture_image_route.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_validate_once_lineage.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_verified_release_cache.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_video_treatment.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_visual_fill_priority.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w22c_providers.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w23_i_integration.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w27_section_sound.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w27_sound_design.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w358_lifecycle_real.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w358_p00_p03_real.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w358_p04_p06_real.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w360_committed_provider_eligibility.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w360_provider_probe_adapters.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w360_provider_qualification.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_audio_render.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_candidate_recovery.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_delivery_runtime.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_producer_boundaries.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_provider_requests.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w365_provider_transfers.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w366_callout_binding.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w366_choropleth_binding.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w458_provider_repairs.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w461_licensing_easing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w466_p11_p12_contracts.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w467_p09_readiness.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w469_p01_admission.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w470_plan_inputs.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w471_pool_tail.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w473_unit_reuse.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w474_validate_once.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:runtime,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w474b_temp_containment.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w475_p_audio_benchmark.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w477_harness_identity.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w490_cross_run_media.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w494_field_contracts.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w495_p04_sourcing.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w497_p05_visual_judge.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w505_stage_short_circuit.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w507_visual_integrity.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w510_p05_moment_index.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w511_media_memory.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w512_fallback_ladder.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w513_media_enhance.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w515_coverage_reopen.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w515_critic_and_must_avoid.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w515_p12_repair_wiring.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w516_crossref_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w517_media_fingerprints.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w518_p10_enhancement_gate.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w519_p12_operation_repairs.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_w87_runtime_write_inventory.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_work_unit_key.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_worker_orchestration.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_worker_scheduler_failure.mjs identity-changed:allowedEnvironment
+REUSE_IDENTITY build/tools/test_workflow_resume_cursor.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_workflow_resume_preflight.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_workspace_hygiene.mjs identity-changed:allowedEnvironment,identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_youtube_packaging.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_youtube_qualification_probe.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/test_zero_touch_delivery.mjs identity-changed:allowedEnvironment,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY build/tools/tests/astra_recovery_policy.test.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/pool_first_w103_offline.test.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_mappers_s01_s08.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_mappers_s10_s16.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_mappers_s17_s22.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_real_media_plan_adapter.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_s15_rate_limit_resume.mjs identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w07_c_media_planning.mjs identity-changed:candidateEngineTree,identity-changed:harness,identity-changed:sourceClosure
+REUSE_IDENTITY engine/tests/test_w247_s17_s22_scale.mjs identity-changed:harness,identity-changed:sourceClosure
+PRESHIP_SUITE_INPUTS affected-tests {"outcome":"miss","executed":318,"reused":8,"identitySha256":null}
+PASS build/tools/test_acceptance_matrix.mjs outputBytes=29
+PASS build/tools/test_adaptive_contract.mjs outputBytes=144
+PASS build/tools/test_adopt_replay_reuse.mjs outputBytes=594
+PASS build/tools/test_affected_tests_memo.mjs outputBytes=31
+PASS build/tools/test_affected_tests_pool.mjs outputBytes=446
+PASS build/tools/test_agent_space_route.mjs outputBytes=93
+PASS build/tools/test_ai33_reuse_ledger.mjs outputBytes=384
+PASS build/tools/test_ai33_suno_bed.mjs outputBytes=441
+PASS build/tools/test_alignment_gate.mjs outputBytes=96
+PASS build/tools/test_ambience_generation.mjs outputBytes=31
+PASS build/tools/test_architecture_regressions.mjs outputBytes=183
+PASS build/tools/test_archival_sources.mjs outputBytes=160
+PASS build/tools/test_artifact_dag.mjs outputBytes=26
+PASS build/tools/test_asr_timing.mjs outputBytes=97
+PASS build/tools/test_atmosphere_look_layer.mjs outputBytes=118
+PASS build/tools/test_audio_plan.mjs outputBytes=175
+PASS build/tools/test_audio_sound_design.mjs outputBytes=30
+PASS build/tools/test_audio_source_classes.mjs outputBytes=823
+PASS build/tools/test_audio_timeline.mjs outputBytes=26
+PASS build/tools/test_auto_repair_runner.mjs outputBytes=165
+PASS build/tools/test_autopilot_drain.mjs outputBytes=100
+PASS build/tools/test_autopilot_omniroute_start.mjs outputBytes=109
+PASS build/tools/test_autopilot_supervisor_p_stage.mjs outputBytes=376
+PASS build/tools/test_autopilot_workflow_resume_integration.mjs outputBytes=143
+PASS build/tools/test_board.mjs outputBytes=442
+PASS build/tools/test_build_delegation.mjs outputBytes=143
+PASS build/tools/test_candidate_capability_kinds.mjs outputBytes=362
+PASS build/tools/test_candidate_checks.mjs outputBytes=117
+PASS build/tools/test_candidate_normalizer.mjs outputBytes=144
+PASS build/tools/test_canonical_test_reuse.mjs outputBytes=1890
+PASS build/tools/test_capability_lease_fingerprint.mjs outputBytes=107
+PASS build/tools/test_catalog_adopted_treatments.mjs outputBytes=148
+PASS build/tools/test_channel_init_portability.mjs outputBytes=343
+PASS build/tools/test_channel_neutral_engine_invariants.mjs outputBytes=126
+PASS build/tools/test_channel_portability.mjs outputBytes=219
+PASS build/tools/test_channel_projects.mjs outputBytes=123
+PASS build/tools/test_channel_standards.mjs outputBytes=115
+PASS build/tools/test_chapter_audio_master.mjs outputBytes=327
+PASS build/tools/test_checkpoint_store.mjs outputBytes=122
+PASS build/tools/test_clip_credit_binding.mjs outputBytes=41
+PASS build/tools/test_clip_credits.mjs outputBytes=75
+PASS build/tools/test_clip_use_decision.mjs outputBytes=39
+PASS build/tools/test_codex_accounts.mjs outputBytes=369
+PASS build/tools/test_codex_cli_qualification.mjs outputBytes=803
+PASS build/tools/test_codex_text_client.mjs outputBytes=943
+PASS build/tools/test_comments_learn.mjs outputBytes=68
+PASS build/tools/test_creative_director.mjs outputBytes=193
+PASS build/tools/test_data_source_router.mjs outputBytes=1104
+PASS build/tools/test_delivery_integrity_audio_qa.mjs outputBytes=39
+PASS build/tools/test_designed_scene_qualification.mjs outputBytes=40
+PASS build/tools/test_director_tooling_scope.mjs outputBytes=61
+PASS build/tools/test_disk_budget_lifetime.mjs outputBytes=32
+PASS build/tools/test_disk_budget.mjs outputBytes=30
+PASS build/tools/test_domain_portability.mjs outputBytes=139
+PASS build/tools/test_engine_gate.mjs outputBytes=30
+PASS build/tools/test_engine_release_comparison_reuse.mjs outputBytes=1059
+PASS build/tools/test_engine_release_generated_orders.mjs outputBytes=1496
+PASS build/tools/test_engine_release_identity_table.mjs outputBytes=41
+PASS build/tools/test_engine_release_train_units.mjs outputBytes=1500
+PASS build/tools/test_engine_release_train.mjs outputBytes=1378
+PASS build/tools/test_entity_manifest_drift.mjs outputBytes=216
+PASS build/tools/test_episode_flow.mjs outputBytes=1174
+PASS build/tools/test_episode_worker_boundary.mjs outputBytes=104
+PASS build/tools/test_evidence_card.mjs outputBytes=95
+PASS build/tools/test_execution_blueprint.mjs outputBytes=77
+PASS build/tools/test_explicit_episode_reservation.mjs outputBytes=144
+PASS build/tools/test_failure_policy.mjs outputBytes=0
+PASS build/tools/test_fair_use_fallback.mjs outputBytes=1773
+PASS build/tools/test_fetch_history_media_identity.mjs outputBytes=198
+PASS build/tools/test_final_delivery_verification.mjs outputBytes=39
+PASS build/tools/test_free_first_routing.mjs outputBytes=29
+PASS build/tools/test_gate_evidence.mjs outputBytes=54
+PASS build/tools/test_gemini_actual_media_observer.mjs outputBytes=0
+PASS build/tools/test_gemini_actual_media_qualification.mjs outputBytes=0
+PASS build/tools/test_gemini_embedding.mjs outputBytes=27
+PASS build/tools/test_gemini_flash_temporal.mjs outputBytes=32
+PASS build/tools/test_gemini_key_probe.mjs outputBytes=28
+PASS build/tools/test_gemini_p_audio_audition.mjs outputBytes=1067
+PASS build/tools/test_gemini_p_audio_qualification.mjs outputBytes=1400
+PASS build/tools/test_gemini_routing.mjs outputBytes=26
+PASS build/tools/test_geodata.mjs outputBytes=154
+.mjs" && rows.every(row => row.trace?.complete === false && row.trace.reasons?.length === 1 && row.trace.reasons[0] === "tool-cwd-in-root:git")) {\n' +
+    '      let identity;\n' +
+    '      try { identity = canonicalTestInputIdentity(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH, forceCandidate: true}); }\n' +
+    '      catch { continue; }\n' +
+    '      const body = {test, rounds, scope: "candidate", identitySha256: identity.identitySha256, traceSetSha256: null,\n' +
+    '        outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};\n' +
+    '      records.push({...body, proofSha256: stressHash(body)});\n' +
+    '      continue;\n' +
+    '    }\n' +
+    '    if (rows.some(row => !row.trace?.complete || !Array.isArray(row.trace.inputPaths))) continue;\n' +
+    '    const inputPaths = rows[0].trace.inputPaths;\n' +
+    '    if (rows.some(row => JSON.stringify(row.trace.inputPaths) !== JSON.stringify(inputPaths))) continue;\n' +
+    '    let identity;\n' +
+    '    try { identity = tracedTestIdentity(ROOT, test, inputPaths); } catch { continue; }\n' +
+    '    if (rows.some(row => identity.fileHashes.some(input => row.trace.inputHashes?.[input.path] !== input.sha256))) continue;\n' +
+    '    // The trace set is content-addressed by the canonical cache writer below.\n' +
+    '    const cache = getCanonicalTestCache(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH});\n' +
+    '    if (!cache || cache.cacheScope !== "traced" || cache.identitySha256 !== identity.identitySha256 || !cache.traceSetSha256) continue;\n' +
+    '    const body = {test, rounds, scope: "traced", identitySha256: identity.identitySha256, traceSetSha256: cache.traceSetSha256,\n' +
+    '      outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};\n' +
+    '    records.push({...body, proofSha256: stressHash(body)});\n' +
+    '  }\n' +
+    '  if (records.length === previousCount) return;\n' +
+    '  const temp = `${stressPassFile}.${process.pid}.tmp`;\n' +
+    '  try {\n' +
+    '    fs.mkdirSync(path.dirname(stressPassFile), {recursive: true});\n' +
+    '    fs.writeFileSync(temp, JSON.stringify({schemaVersion: 1, records: records.slice(-500)}));\n' +
+    '    fs.renameSync(temp, stressPassFile);\n' +
+    '  } catch (error) {\n' +
+    '    try { fs.rmSync(temp, {force: true}); } catch {}\n' +
+    '    console.error(`STRESS_PASS_CACHE_UNAVAILABLE ${error.code || "write-failed"}`);\n' +
+    '  }\n' +
+    '}\n' +
+    '\n' +
+    '// Offline regressions are expected to complete in seconds; the historical slowest test is well\n' +
+    '// below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for\n' +
+    "// the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite\n" +
+    '// ceiling because remote services may legitimately take longer.\n' +
+    '\n' +
+    'const LIVE_TEST_PATTERNS = [\n' +
+    '  /^test_live_.*\\.mjs$/i,\n' +
+    '  /^test_.*integration_live.*\\.mjs$/i,\n' +
+    '];\n' +
+    '\n' +
+    'function timeoutFor(name) {\n' +
+    '  return testTimeoutMs(name, {includeLive});\n' +
+    '}\n' +
+    '\n' +
+    'function discoverAll() {\n' +
+    '  return discoverHardeningTests(ROOT);\n' +
+    '}\n' +
+    '\n' +
+    'function isLiveTest(name) {\n' +
+    '  return LIVE_TEST_PATTERNS.some(pattern => pattern.test(name));\n' +
+    '}\n' +
+    '\n' +
+    'function assertPresent(names) {\n' +
+    '  for (const name of names) {\n' +
+    '    const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);\n' +
+    '    if (!fs.existsSync(file)) throw new Error(`hardening test is missing: ${name}`);\n' +
+    '  }\n' +
+    '}\n' +
+    '\n' +
+    'function repositoryStatus() {\n' +
+    '  const result = spawnSync("git", ["status", "--porcelain=v1", "--untracked-files=all"], {\n' +
+    '    cwd: ROOT,\n' +
+    '    encoding: "utf8",\n' +
+    '    windowsHide: true,\n' +
+    '    shell: false,\n' +
+    '    maxBuffer: 256 * 1024 * 1024,\n' +
+    '  });\n' +
+    '  if (result.status !== 0) throw new Error(`git status failed while enforcing test isolation: ${result.stderr || result.error?.message || result.status}`);\n' +
+    '  // trimEnd, not trim: a leading " M" porcelain code is significant (isReleaseCandidateStatusLine).\n' +
+    '  return String(result.stdout || "").replaceAll("\\r\\n", "\\n").trimEnd();\n' +
+    '}\n' +
+    '\n' +
+    '// Evidence must describe committed code only: refuse a dirty start. Each child is also compared\n' +
+    '// against its own pre-run status, so any tracked/untracked mutation a test makes fails that test.\n' +
+    '// build/gate_manifest.json is pin state (verified separately by gate integrity), not source: gated\n' +
+    '// wrappers auto-re-pin AUTO-tier files into it right before a release-adoption replay. It alone may\n' +
+    '// be dirty at start; every other path must be clean, and per-test mutation checks still cover it.\n' +
+    '// The untracked release-candidate projection (ship_release.sh writes it before preship) is exempt through the same list\n' +
+    '// the preship untracked guard uses; only as untracked ("??"), never as a modified tracked file.\n' +
+    '// Recording compares against this raw start status, not the exempt-filtered one: the projection stays untracked all run.\n' +
+    'const startRepositoryStatus = repositoryStatus();\n' +
+    'const initialRepositoryStatus = startRepositoryStatus.split("\\n").filter(line => line && line.slice(3).trim() !== "build/g'... 15852 more characters,
+  expected: /for \(let round = 1; round <= rounds; round\+\+\)[\s\S]{0,180}await runAllParallel\(plan\)[\s\S]{0,100}round\}/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v24.16.0
+
+FAIL build/tools/test_hardening_harness.mjs outputBytes=12543 exit=1
+PASS build/tools/test_hoover_retained_hashes.mjs outputBytes=213
+PASS build/tools/test_hyperframes_catalog.mjs outputBytes=158
+PASS build/tools/test_idempotency_keys.mjs outputBytes=108
+PASS build/tools/test_image_treatment.mjs outputBytes=120
+PASS build/tools/test_inventory_summary.mjs outputBytes=134
+PASS build/tools/test_job_revision.mjs outputBytes=24
+PASS build/tools/test_lease_pid_reuse.mjs outputBytes=85
+PASS build/tools/test_lexical_relevance.mjs outputBytes=1306
+PASS build/tools/test_llm_output_budget.mjs outputBytes=121
+PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=42
+PASS build/tools/test_local_vision.mjs outputBytes=122
+PASS build/tools/test_maintenance.mjs outputBytes=152
+PASS build/tools/test_maps_globe_treatments.mjs outputBytes=183
+PASS build/tools/test_media_enhance_archival.mjs outputBytes=0
+PASS build/tools/test_media_role_policy.mjs outputBytes=139
+PASS build/tools/test_model_call_reuse.mjs outputBytes=613
+PASS build/tools/test_model3d_adapters.mjs outputBytes=161
+PASS build/tools/test_music_candidate_manifest.mjs outputBytes=31
+PASS build/tools/test_music_plan.mjs outputBytes=63
+PASS build/tools/test_narration_alignment_fingerprint.mjs outputBytes=51
+PASS build/tools/test_narration_alignment.mjs outputBytes=84
+PASS build/tools/test_narration_reread.mjs outputBytes=925
+PASS build/tools/test_niche_presets.mjs outputBytes=246
+PASS build/tools/test_no_local_media_retention.mjs outputBytes=175
+PASS build/tools/test_omniroute_client.mjs outputBytes=27
+PASS build/tools/test_openrouter_shadow.mjs outputBytes=28
+PASS build/tools/test_operator_ui_snapshot.mjs outputBytes=1578
+PASS build/tools/test_ox_engineering_writer.mjs outputBytes=154
+PASS build/tools/test_p_audio_sourcing.mjs outputBytes=464
+PASS build/tools/test_p_codex_admission_services.mjs outputBytes=817
+PASS build/tools/test_p_data_values.mjs outputBytes=789
+PASS build/tools/test_p_early_cutoff_reuse.mjs outputBytes=202
+PASS build/tools/test_p_early_cutoff.mjs outputBytes=792
+PASS build/tools/test_p_editorial_options.mjs outputBytes=425
+PASS build/tools/test_p_editorial_provenance.mjs outputBytes=332
+PASS build/tools/test_p_editorial_session.mjs outputBytes=666
+PASS build/tools/test_p_engine_rebind.mjs outputBytes=1021
+PASS build/tools/test_p_gate_roundtrip.mjs outputBytes=486
+PASS build/tools/test_p_input_revision.mjs outputBytes=479
+PASS build/tools/test_p_luna_routes.mjs outputBytes=1499
+PASS build/tools/test_p_media_observation_packets.mjs outputBytes=62
+PASS build/tools/test_p_pipeline_migration.mjs outputBytes=813
+PASS build/tools/test_p_policy_admission_class.mjs outputBytes=408
+PASS build/tools/test_p_readiness_ahead_gaps.mjs outputBytes=28
+PASS build/tools/test_p_readiness.mjs outputBytes=1362
+PASS build/tools/test_p_recovery_ledger_regression.mjs outputBytes=275
+PASS build/tools/test_p_recovery_memo.mjs outputBytes=1672
+PASS build/tools/test_p_retained_boundary.mjs outputBytes=42
+PASS build/tools/test_p_stage_identity_receipt_content.mjs outputBytes=44
+PASS build/tools/test_p_stage_result_listing.mjs outputBytes=34
+PASS build/tools/test_p_stage_reuse_ledger.mjs outputBytes=1660
+PASS build/tools/test_p_stage_runtime.mjs outputBytes=220
+PASS build/tools/test_p_supervisor.mjs outputBytes=5740
+PASS build/tools/test_p00_capability_snapshot.mjs outputBytes=37
+PASS build/tools/test_p00_readiness.mjs outputBytes=342
+PASS build/tools/test_p01_chapter_projection.mjs outputBytes=34
+PASS build/tools/test_p02_engine_commit_identity.mjs outputBytes=38
+PASS build/tools/test_p02_narration_qa.mjs outputBytes=353
+PASS build/tools/test_p02_p03_roundtrip.mjs outputBytes=29
+PASS build/tools/test_p03_p06_pipeline.mjs outputBytes=149
+PASS build/tools/test_p03_requirements.mjs outputBytes=116
+PASS build/tools/test_p04_discovery_routing.mjs outputBytes=38
+PASS build/tools/test_p04_frontier.mjs outputBytes=175
+PASS build/tools/test_p04_p06_contract.mjs outputBytes=364
+PASS build/tools/test_p04_provider_degrade.mjs outputBytes=591
+PASS build/tools/test_p05_pair_checkpoint.mjs outputBytes=33
+PASS build/tools/test_p06_production_recovery.mjs outputBytes=1590
+PASS build/tools/test_p07_base_allocation.mjs outputBytes=157
+PASS build/tools/test_p07_p10_contract.mjs outputBytes=311
+PASS build/tools/test_p07_p11_pipeline.mjs outputBytes=149
+PASS build/tools/test_p08_gap_resolution.mjs outputBytes=40
+PASS build/tools/test_p09_production_audio_binding.mjs outputBytes=556
+PASS build/tools/test_p11_render_route.mjs outputBytes=155
+PASS build/tools/test_p12_content_reuse.mjs outputBytes=40
+PASS build/tools/test_p12_frozen_profile.mjs outputBytes=275
+PASS build/tools/test_p12_gemini_integration.mjs outputBytes=887
+PASS build/tools/test_p12_p13_pipeline.mjs outputBytes=234
+PASS build/tools/test_p12_supplier_contract.mjs outputBytes=779
+PASS build/tools/test_p12_targeted_repair.mjs outputBytes=0
+PASS build/tools/test_page_resume.mjs outputBytes=126
+PASS build/tools/test_pool_slice_stream.mjs outputBytes=2772
+PASS build/tools/test_production_model_routes.mjs outputBytes=118
+PASS build/tools/test_production_readiness_registry.mjs outputBytes=206
+PASS build/tools/test_production_routing.mjs outputBytes=30
+PASS build/tools/test_provider_cache_maintenance.mjs outputBytes=87
+PASS build/tools/test_provider_contract_schema.mjs outputBytes=865
+PASS build/tools/test_provider_contract_watch.mjs outputBytes=175
+PASS build/tools/test_provider_contracts.mjs outputBytes=259
+PASS build/tools/test_provider_normalizer_contract.mjs outputBytes=154
+PASS build/tools/test_provider_probe_receipt.mjs outputBytes=34
+PASS build/tools/test_provider_profiles.mjs outputBytes=101
+PASS build/tools/test_provider_protected_context.mjs outputBytes=1533
+PASS build/tools/test_provider_qualification_genesis.mjs outputBytes=666
+PASS build/tools/test_provider_qualification_lineage.mjs outputBytes=1000
+PASS build/tools/test_provider_qualification_migration_root.mjs outputBytes=7177
+PASS build/tools/test_provider_qualification_release.mjs outputBytes=1377
+PASS build/tools/test_provider_rate_limits.mjs outputBytes=124
+PASS build/tools/test_provider_reuse_ledger.mjs outputBytes=306
+PASS build/tools/test_provider_revalidation.mjs outputBytes=363
+PASS build/tools/test_provider_use_qualification.mjs outputBytes=318
+PASS build/tools/test_qa_reuse_ledger.mjs outputBytes=305
+PASS build/tools/test_query_builder_limits.mjs outputBytes=142
+PASS build/tools/test_recovery_resume.mjs outputBytes=87
+PASS build/tools/test_release_reuse_ledger.mjs outputBytes=301
+PASS build/tools/test_render_bridge.mjs outputBytes=53
+PASS build/tools/test_render_graph_compile.mjs outputBytes=181
+PASS build/tools/test_render_input.mjs outputBytes=2336
+PASS build/tools/test_render_oracle_static.mjs outputBytes=720
+PASS build/tools/test_render_oracle.mjs outputBytes=449
+PASS build/tools/test_render_output_contract.mjs outputBytes=115
+PASS build/tools/test_render_reuse_ledger.mjs outputBytes=608
+PASS build/tools/test_research_evidence.mjs outputBytes=161
+PASS build/tools/test_resume_anytime.mjs outputBytes=106
+PASS build/tools/test_retention_feedback.mjs outputBytes=53
+PASS build/tools/test_retention_thumbnail.mjs outputBytes=69
+PASS build/tools/test_reuse_guard_hardening.mjs outputBytes=429
+PASS build/tools/test_reuse_identity.mjs outputBytes=26
+PASS build/tools/test_review_contract_identity.mjs outputBytes=963
+PASS build/tools/test_review_frontier.mjs outputBytes=2704
+PASS build/tools/test_review_gateway_contracts.mjs outputBytes=172
+PASS build/tools/test_review_gateway_qualification.mjs outputBytes=169
+PASS build/tools/test_review_provider_pool.mjs outputBytes=187
+PASS build/tools/test_review_scoring.mjs outputBytes=14801
+PASS build/tools/test_route_health_codex_accounts.mjs outputBytes=212
+PASS build/tools/test_rule_registry.mjs outputBytes=96
+PASS build/tools/test_run_config.mjs outputBytes=25
+PASS build/tools/test_runtime_record_migrations.mjs outputBytes=74
+PASS build/tools/test_runtime_sync_liveness.mjs outputBytes=122
+PASS build/tools/test_s05_transcription_retry.mjs outputBytes=92
+PASS build/tools/test_s09_media_plan.mjs outputBytes=182
+PASS build/tools/test_s09_terminal_recovery.mjs outputBytes=87
+PASS build/tools/test_s11_bridge_recovery.mjs outputBytes=70
+PASS build/tools/test_s15_evidence_repair.mjs outputBytes=31
+PASS build/tools/test_s15_exact_review_scope.mjs outputBytes=34
+PASS build/tools/test_s15_parent_assignment_snapshot.mjs outputBytes=40
+PASS build/tools/test_s15_route_provenance.mjs outputBytes=99
+PASS build/tools/test_s15_successor_route_policy.mjs outputBytes=130
+PASS build/tools/test_s15_verifier_exclusions.mjs outputBytes=45
+PASS build/tools/test_schema_check.mjs outputBytes=0
+PASS build/tools/test_semantic_frame_cache.mjs outputBytes=27
+PASS build/tools/test_sfx_autoplace.mjs outputBytes=41
+PASS build/tools/test_sfx_kit.mjs outputBytes=19
+PASS build/tools/test_sfx_library.mjs outputBytes=173
+PASS build/tools/test_ship_preflight.mjs outputBytes=82
+PASS build/tools/test_shot_splitting.mjs outputBytes=726
+PASS build/tools/test_sot_phase_a.mjs outputBytes=40
+PASS build/tools/test_sot_phase_b.mjs outputBytes=40
+PASS build/tools/test_source_query_contract.mjs outputBytes=160
+PASS build/tools/test_sourcing_policy.mjs outputBytes=99
+PASS build/tools/test_sourcing_query_planner.mjs outputBytes=137
+PASS build/tools/test_spoken_text.mjs outputBytes=100
+PASS build/tools/test_stage_input_fingerprint.mjs outputBytes=155
+PASS build/tools/test_stage_timing.mjs outputBytes=162
+PASS build/tools/test_storyboard_variety.mjs outputBytes=480
+PASS build/tools/test_streaming_batch_hash.mjs outputBytes=35
+PASS build/tools/test_streaming_json.mjs outputBytes=105
+PASS build/tools/test_supervisor_state_reference.mjs outputBytes=116
+PASS build/tools/test_terminal_assignment.mjs outputBytes=38
+PASS build/tools/test_terminal_review_recovery.mjs outputBytes=36
+PASS build/tools/test_timestamp_authority.mjs outputBytes=31
+PASS build/tools/test_transcript_cue.mjs outputBytes=2261
+PASS build/tools/test_treatment_dispatch.mjs outputBytes=137
+PASS build/tools/test_treatment_fallback.mjs outputBytes=512
+PASS build/tools/test_treatment_ladder_identity.mjs outputBytes=149
+PASS build/tools/test_treatment_planner.mjs outputBytes=106
+PASS build/tools/test_treatment_precompute.mjs outputBytes=93
+PASS build/tools/test_treatment_qa_profiles.mjs outputBytes=67
+PASS build/tools/test_treatment_ranking.mjs outputBytes=1056
+PASS build/tools/test_treatment_registry.mjs outputBytes=103
+PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+PASS build/tools/test_validate_architecture_image_route.mjs outputBytes=45
+PASS build/tools/test_validate_once_lineage.mjs outputBytes=1355
+PASS build/tools/test_verified_release_cache.mjs outputBytes=368
+PASS build/tools/test_video_treatment.mjs outputBytes=30
+PASS build/tools/test_visual_fill_priority.mjs outputBytes=151
+PASS build/tools/test_w22c_providers.mjs outputBytes=111
+PASS build/tools/test_w23_i_integration.mjs outputBytes=108
+PASS build/tools/test_w27_section_sound.mjs outputBytes=95
+PASS build/tools/test_w27_sound_design.mjs outputBytes=91
+PASS build/tools/test_w358_lifecycle_real.mjs outputBytes=162
+PASS build/tools/test_w358_p00_p03_real.mjs outputBytes=827
+PASS build/tools/test_w358_p04_p06_real.mjs outputBytes=487
+PASS build/tools/test_w360_committed_provider_eligibility.mjs outputBytes=47
+PASS build/tools/test_w360_provider_probe_adapters.mjs outputBytes=40
+PASS build/tools/test_w360_provider_qualification.mjs outputBytes=39
+PASS build/tools/test_w365_audio_render.mjs outputBytes=284
+PASS build/tools/test_w365_candidate_recovery.mjs outputBytes=163
+PASS build/tools/test_w365_delivery_runtime.mjs outputBytes=358
+PASS build/tools/test_w365_producer_boundaries.mjs outputBytes=554
+PASS build/tools/test_w365_provider_requests.mjs outputBytes=146
+PASS build/tools/test_w365_provider_transfers.mjs outputBytes=159
+PASS build/tools/test_w366_callout_binding.mjs outputBytes=330
+PASS build/tools/test_w366_choropleth_binding.mjs outputBytes=716
+PASS build/tools/test_w458_provider_repairs.mjs outputBytes=41
+PASS build/tools/test_w461_licensing_easing.mjs outputBytes=129
+PASS build/tools/test_w466_p11_p12_contracts.mjs outputBytes=571
+PASS build/tools/test_w467_p09_readiness.mjs outputBytes=633
+PASS build/tools/test_w469_p01_admission.mjs outputBytes=506
+PASS build/tools/test_w470_plan_inputs.mjs outputBytes=470
+PASS build/tools/test_w471_pool_tail.mjs outputBytes=285
+PASS build/tools/test_w473_unit_reuse.mjs outputBytes=1217
+PASS build/tools/test_w474_validate_once.mjs outputBytes=320
+PASS build/tools/test_w474b_temp_containment.mjs outputBytes=555
+PASS build/tools/test_w475_p_audio_benchmark.mjs outputBytes=86
+PASS build/tools/test_w477_harness_identity.mjs outputBytes=275
+PASS build/tools/test_w490_cross_run_media.mjs outputBytes=201
+PASS build/tools/test_w494_field_contracts.mjs outputBytes=589
+PASS build/tools/test_w495_p04_sourcing.mjs outputBytes=1542
+PASS build/tools/test_w497_p05_visual_judge.mjs outputBytes=703
+PASS build/tools/test_w505_stage_short_circuit.mjs outputBytes=1292
+PASS build/tools/test_w507_visual_integrity.mjs outputBytes=666
+PASS build/tools/test_w510_p05_moment_index.mjs outputBytes=1356
+PASS build/tools/test_w511_media_memory.mjs outputBytes=1074
+PASS build/tools/test_w512_fallback_ladder.mjs outputBytes=54
+PASS build/tools/test_w513_media_enhance.mjs outputBytes=1758
+PASS build/tools/test_w515_coverage_reopen.mjs outputBytes=730
+PASS build/tools/test_w515_critic_and_must_avoid.mjs outputBytes=1208
+PASS build/tools/test_w515_p12_repair_wiring.mjs outputBytes=774
+PASS build/tools/test_w516_crossref_gate.mjs outputBytes=720
+PASS build/tools/test_w517_media_fingerprints.mjs outputBytes=328
+PASS build/tools/test_w518_p10_enhancement_gate.mjs outputBytes=352
+PASS build/tools/test_w519_p12_operation_repairs.mjs outputBytes=1176
+PASS build/tools/test_w524_watchthrough_readiness.mjs outputBytes=310
+PASS build/tools/test_w87_runtime_write_inventory.mjs outputBytes=141
+PASS build/tools/test_work_unit_key.mjs outputBytes=27
+PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=0
+PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=0
+PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+PASS build/tools/test_youtube_packaging.mjs outputBytes=29
+PASS build/tools/test_youtube_qualification_probe.mjs outputBytes=444
+PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=1930
+PASS engine-tests/test_engine_foundation.mjs outputBytes=0
+PASS engine-tests/test_l3_ownership_guard.mjs outputBytes=0
+PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1571
+PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1507
+PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1013
+PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1632
+AFFECTED_TESTS_SUMMARY passed=325 failed=1
+AFFECTED_TESTS_CACHE_SCOPES traced=279 input-closure=0 candidate=46 reused=traced-inputs:8 portableShare=86%
+test:affected: one or more affected tests failed
