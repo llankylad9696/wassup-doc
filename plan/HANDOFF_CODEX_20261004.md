@@ -2930,3 +2930,12 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   loop, moment-level indexing of long videos, sequence/continuity scoring, learning memory (cross-episode usage ledger,
   accepted/rejected media, source trust), footage->script feedback, P08 fallback ladder. Then one ship + EP001 from P03.
 - Quota: 5 h window 82% at 11:15; production Opus calls (visual plan, P07-P09) use the same Claude account.
+- ~12:00 W497 INTEGRATED 730d067 (P05 visual judge; visualAssessment in schema files). Audits W499 (S-era, part 1) and
+  W500/W501 done. RUNNING lanes: W502 fair-use any provider, W503 mojibake, W504 P05/P11/P12 cross-run reuse, W505 stage
+  short-circuit, W506 S-era premium gates -> P11 chapter audit, W508 S-era classification part 2. QUEUED (session runner
+  .tmp/lane_queue.sh, background task; dispatches when < 6 lanes run): W507 visual integrity (colour grade, framing,
+  near-dup, sequence audit), W509 critic->targeted repair loop, W510 moment indexing, W511 learning memory, W512 P08
+  fallback ladder + coverage feedback. If the session dies: re-run `bash .tmp/lane_queue.sh` (skips nothing - remove
+  already-dispatched IDs first; check plan/orders/<ID>/dispatch.out for "rc=").
+- Integration recipe per lane: cd .worktrees/<ID>; git add -N <new files>; git diff > ../../.tmp/<id>.patch; on main
+  git apply --check/apply; review; run the order's acceptance tests on main; commit with lane + director notes.
