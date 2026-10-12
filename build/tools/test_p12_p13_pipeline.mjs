@@ -113,8 +113,10 @@ function setupP12({failedAudit = false} = {}) {
 }
 
 function p13Services(context, {interruptFirstPurge = false} = {}) {
-  let purgeCalls = 0, finalizeCalls = 0, transientCalls = 0;
+  let purgeCalls = 0, finalizeCalls = 0, transientCalls = 0, memoryCalls = 0;
   return {
+    get memoryCalls() { return memoryCalls; },
+    recordChannelMemory: () => { memoryCalls += 1; },
     get purgeCalls() { return purgeCalls; }, get finalizeCalls() { return finalizeCalls; }, get transientCalls() { return transientCalls; },
     finalizeEpisode: ({verification, root: activeRoot}) => {
       finalizeCalls += 1;
@@ -222,6 +224,7 @@ try {
   const resumed = await produceP13(p13Context, interruptedServices);
   assert.deepEqual(resumed.outputs.map(row => row.role), ["completion", "purge-receipt", "retention-receipt", "close"]);
   assert.equal(interruptedServices.finalizeCalls, 1, "interrupted P13 resumes the persisted completion without finalizing twice");
+  assert.equal(interruptedServices.memoryCalls, 1, "P13 records the channel media memory once, only after finalization and purge succeed");
   assert.equal(interruptedServices.transientCalls, 2, "transient cleanup is safely rechecked on resume");
   assert.equal(interruptedServices.purgeCalls, 2, "chapter purge resumes from its durable per-file checkpoint");
   assert.equal(fs.existsSync(path.join(root, finalRelative)), true, "P13 retains the verified final video");

@@ -12,6 +12,7 @@ import {adaptS10OwnedInventory,adaptS12ProviderFrontier} from "./lib/p_media_ada
 import {resolvePDataValues} from "./lib/p_data_values.mjs";
 import {audioKindForCandidate,loadAudioSourceClassRegistry} from "./lib/audio_source_classes.mjs";
 import {classifyDeferredDiscovery} from "./lib/p_provider_requests.mjs";
+import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const MOTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "MotionOptionLedgerV1.schema.json"), "utf8"));
@@ -286,11 +287,23 @@ export function validateMotionOptionLedger(value) {
 // SHORTLIST_PER_PROVIDER from one provider while others remain, plus every owned-library asset (no transfer cost).
 // 463 EP001 requirements share ~39 archival queries, so equal scores would hand every beat of a subject the same eight;
 // each earlier pick lowers a candidate by SHORTLIST_REUSE_PENALTY for later requirements to spread the options P07 allocates.
+// W511 channel memory: media already used in an earlier episode of this channel (or a near-duplicate of it) loses
+// SHORTLIST_PRIOR_USE_PENALTY, media previously rejected for the same subject loses SHORTLIST_REJECTED_PENALTY, and a
+// provider's Bayesian-smoothed accept rate (0.5 until evidence) moves its candidates by up to +-SHORTLIST_TRUST_WEIGHT/2.
+// Owned-library assets are always kept, so these only reorder; they never delete the last option.
+export const SHORTLIST_PRIOR_USE_PENALTY=25,SHORTLIST_REJECTED_PENALTY=40,SHORTLIST_TRUST_WEIGHT=20;
 const SHORTLIST_PER_REQUIREMENT=8,SHORTLIST_PER_PROVIDER=3,SHORTLIST_REUSE_PENALTY=15;
-export function shortlistMotionOptions(ledgers,candidateRecords){
+/** memoryContext = {memory: readChannelMediaMemory(root), episodeId, subjectByRequirement: Map<requirementId, subject>} or null for the first episode. */
+export function memoryAdjustment(memoryContext,record,option,requirementId){
+  if(!memoryContext?.memory||!record)return 0;
+  const {memory,episodeId=null,subjectByRequirement=new Map()}=memoryContext,candidate={...record,providerId:record.providerId||option.providerId};
+  const use=priorMediaUse(memory,candidate,{subject:subjectByRequirement.get(requirementId)||null,episodeId});
+  return -(use.used||use.nearDuplicate?SHORTLIST_PRIOR_USE_PENALTY:0)-(use.rejectedForSubject?SHORTLIST_REJECTED_PENALTY:0)+SHORTLIST_TRUST_WEIGHT*(sourceTrust(memory,candidate.providerId,record.mediaType||"unknown")-0.5);
+}
+export function shortlistMotionOptions(ledgers,candidateRecords,memoryContext=null){
   const records=new Map(candidateRecords.map(row=>[row.candidateId,row])),uses=new Map();
   return ledgers.map(ledger=>{
-    const ranked=[...new Map(ledger.options.map(option=>[option.candidateId,option])).values()].map(option=>{const record=records.get(option.candidateId);return {candidateId:option.candidateId,providerId:option.providerId,score:(Number(record?.relevance?.score)||0)-SHORTLIST_REUSE_PENALTY*(uses.get(option.candidateId)||0),video:/video/.test(String(record?.mediaType||""))?1:0};})
+    const ranked=[...new Map(ledger.options.map(option=>[option.candidateId,option])).values()].map(option=>{const record=records.get(option.candidateId);return {candidateId:option.candidateId,providerId:option.providerId,score:(Number(record?.relevance?.score)||0)-SHORTLIST_REUSE_PENALTY*(uses.get(option.candidateId)||0)+memoryAdjustment(memoryContext,record,option,ledger.requirementId),video:/video/.test(String(record?.mediaType||""))?1:0};})
       .sort((a,b)=>b.score-a.score||b.video-a.video||a.candidateId.localeCompare(b.candidateId));
     const keep=new Set(ranked.filter(row=>row.providerId==="owned-library").map(row=>row.candidateId)),perProvider=new Map();let picked=0;
     for(const row of ranked){if(picked>=SHORTLIST_PER_REQUIREMENT)break;if(keep.has(row.candidateId)||(perProvider.get(row.providerId)||0)>=SHORTLIST_PER_PROVIDER)continue;perProvider.set(row.providerId,(perProvider.get(row.providerId)||0)+1);keep.add(row.candidateId);picked++;}
@@ -312,7 +325,8 @@ export async function produceP04(context){
   const deferral=resolveDeferredFrontier({frontier,requirements:opportunities.items});if(deferral.action==="throw")throw deferralError(deferral.row);
   if(productionFrontier&&!(frontier.candidateRecords||[]).length)throw Object.assign(new Error("P04 discovery completed with no candidate records"),{code:"CAPABILITY_BLOCKED",capabilityEvidence:{eligibleProviderIds:acquisition.eligibleProviderIds||[],providerIds:acquisition.allProviderIds||[],queryCount:frontier.queryLedger?.length||0,ownedCandidateCount:ownedInventory.assets?.length||0}});
   const discoveredAll=discoverMotionOptions({requirements:opportunities.items,providerFrontier:frontier,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
-  const discovered=productionFrontier?{...discoveredAll,motionOptionLedgers:shortlistMotionOptions(discoveredAll.motionOptionLedgers,frontier.candidateRecords||[])}:discoveredAll;
+  const memoryContext=productionFrontier?{memory:readChannelMediaMemory(context.root),episodeId:context.episode,subjectByRequirement:new Map(opportunities.items.map(row=>[row.opportunityId,row.visualPlan?.subject||row.visualPlan?.idealShot||null]))}:null;
+  const discovered=productionFrontier?{...discoveredAll,motionOptionLedgers:shortlistMotionOptions(discoveredAll.motionOptionLedgers,frontier.candidateRecords||[],memoryContext)}:discoveredAll;
   const optionRows=new Map(discovered.motionOptionLedgers.map(row=>[row.requirementId,row.options]));
   const uncovered=essential.filter(row=>!(optionRows.get(row.opportunityId)||[]).length);
   const waitFor=deferredForUncovered({degraded:deferral.degraded,uncovered});if(waitFor)throw deferralError(waitFor.row);

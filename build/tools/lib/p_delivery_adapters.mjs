@@ -23,6 +23,7 @@ import {validateLunaReceipt} from "./p_luna_routes.mjs";
 import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts} from "./p_actual_media_review.mjs";
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
+import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
 import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs.mjs";
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
 import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
@@ -381,6 +382,9 @@ export async function produceP13(context, services = context?.services?.p13) {
   const assembly = readJson(context.root, `build/runtime/pipeline/${context.episode}/runs/${context.runId}/delivery/assembly.json`);
   if (verification.episode !== context.episode || verification.status !== "delivery-verified" || verification.assemblyRunId !== assembly.assemblyRunId) throw new Error("P13 requires a valid current P12 delivery receipt");
   const result = await adaptS29S30FinalizeClose({context, verification, retention: context.policy, services});
+  // W511: channel learning memory (usage ledger + P05 accepted/rejected ledger). Append-only and idempotent, so a resumed
+  // P13 re-runs it safely; a memory failure blocks close rather than silently dropping the episode's usage.
+  await (services?.recordChannelMemory || (() => recordChannelMemoryAtP13({context, readArtifact: readPArtifact})))(context);
   return {outputs: [
     output("completion", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/completion.json`, result.completion, "DeliveryCompleteV3"),
     output("purge-receipt", `build/runtime/pipeline/${context.episode}/runs/${context.runId}/finalization/purge.json`, result.purge, "P13MediaPurgeReceiptV1"),

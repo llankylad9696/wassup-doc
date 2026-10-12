@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs} from "./p07_base_allocation.mjs";
@@ -176,7 +177,8 @@ export async function produceP07(context){
   const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
   const inventory={...inv,episodeId:context.episode,capabilitySnapshot:context.capabilitySnapshot};
   const fitCatalog=treatmentFitCatalogFor(context),noveltySnapshot=loadNoveltySnapshot({root:context.root,channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,policy:fitCatalog.policy}),treatmentRanking=rankEpisodeTreatments({episodeId:context.episode,runId:context.runId,opportunities:requirements,inventory:inv,profile:context.profile,catalog:fitCatalog,noveltySnapshot});
-  const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
+  // W511: flag media that earlier episodes of this channel already used so Opus can prefer fresh alternatives; the flag is part of the hash-bound candidates.
+  const channelMemory=readChannelMediaMemory(context.root),p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items.map(row=>{const priorUse=priorUseFlag(channelMemory,row,{episodeId:context.episode});return priorUse?{...row,priorUse}:row;});
   const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort()};
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking});

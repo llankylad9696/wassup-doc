@@ -174,7 +174,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       visualVerdict: visual?.verdict ?? null, shotScale: visual?.shotScale ?? null,
       mediaType: candidate?.mediaType ?? row.kind ?? null,
       durationMs: candidate?.technical?.durationMs ?? row.durationMs ?? null,
-      providerId: candidate?.providerId ?? null};
+      providerId: candidate?.providerId ?? null,
+      ...(candidate?.priorUse ? {priorUse: candidate.priorUse} : {})};
   };
   const words = alignmentMap(wordAlignment);
   const groups = new Map();
@@ -223,7 +224,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
-    "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; never choose a candidate whose caption contradicts the narration.",
+    "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; when candidateSummary.priorUse is present the channel already used that media in an earlier episode, so choose a fresh comparable candidate unless it is clearly the better shot; never choose a candidate whose caption contradicts the narration.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Prefer a different candidate or treatment for consecutive shots of one beat when the options allow it."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
