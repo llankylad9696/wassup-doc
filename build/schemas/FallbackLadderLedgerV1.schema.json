@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "FallbackLadderLedgerV1.schema.json",
+  "title": "FallbackLadderLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "policyHash", "rows"],
+  "properties": {
+    "schemaVersion": {"const": "FallbackLadderLedgerV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "runId": {"type": "string", "minLength": 1},
+    "policyHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "rows": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["gapId", "opportunityId", "selectedRung", "acceptedRung", "rungs", "generated"],
+      "properties": {
+        "gapId": {"type": "string", "minLength": 1},
+        "opportunityId": {"type": "string", "minLength": 1},
+        "selectedRung": {"type": ["string", "null"]},
+        "acceptedRung": {"type": ["string", "null"]},
+        "rungs": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+          "required": ["rung", "status", "attempts", "acceptedCandidateIds"],
+          "properties": {
+            "rung": {"type": "string", "minLength": 1},
+            "status": {"enum": ["accepted", "empty", "skipped", "deferred"]},
+            "attempts": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+              "required": ["providerId", "family", "key", "query", "variantId", "outcome", "candidates", "accepted"],
+              "properties": {
+                "providerId": {"type": "string", "minLength": 1},
+                "family": {"type": "string", "minLength": 1},
+                "key": {"type": "string", "minLength": 1},
+                "query": {"type": "string"},
+                "variantId": {"type": ["string", "null"]},
+                "outcome": {"enum": ["searched", "duplicate", "not-built", "unavailable", "budget", "deferred"]},
+                "candidates": {"type": "integer", "minimum": 0},
+                "accepted": {"type": "integer", "minimum": 0},
+                "detail": {"type": "string"}
+              }
+            }},
+            "acceptedCandidateIds": {"type": "array", "items": {"type": "string"}}
+          }
+        }},
+        "generated": {"type": "object", "additionalProperties": false,
+          "required": ["eligible", "reason"],
+          "properties": {
+            "eligible": {"type": "boolean"},
+            "reason": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }}
+  }
+}

@@ -1000,6 +1000,14 @@ export const GATE_FILES_AUTO = [
   "build/schemas/TerminalGapLedgerV1.schema.json",
   "build/tools/p08_gap_resolution.mjs",
   "build/tools/test_p08_gap_resolution.mjs",
+  // W512: P08 fallback ladder (order, generated-share cap) and the footage-availability feedback into the P03 planner.
+  "build/config/fallback_ladder.json",
+  "build/config/coverage_feedback.json",
+  "build/schemas/FallbackLadderLedgerV1.schema.json",
+  "build/schemas/CoverageFeedbackV1.schema.json",
+  "build/tools/lib/fallback_ladder.mjs",
+  "build/tools/lib/coverage_feedback.mjs",
+  "build/tools/test_w512_fallback_ladder.mjs",
   // P07b resolves only against fixed base media; pin its overlay contract, tracking evidence,
   // deterministic policy and direct proofs together so their schema and checks cannot drift apart.
   "build/schemas/OverlayResolutionV1.schema.json",

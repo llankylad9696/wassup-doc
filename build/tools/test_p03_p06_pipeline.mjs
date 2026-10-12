@@ -22,6 +22,7 @@ import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {fitCatalogFromRows,loadTreatmentFitPolicy} from "./lib/treatment_ranking.mjs";
 import {buildShotPacing} from "./lib/shot_pacing.mjs";
+import {sourceSpansHash,loadCoverageFeedback} from "./lib/coverage_feedback.mjs";
 
 const hash=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const episode=assertFixtureEpisode(`EP${String(900+(process.pid%100)).padStart(3,"0")}`);
@@ -62,6 +63,9 @@ try{
   const p03=await produceP03(context);const p03Rows=await persist("P03",p03);assert.equal((await validatePxx.P03({context,outputs:p03Rows,phase:"post"})).ok,true);
   const opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
   assert.equal(opportunities.length,1);
+  // W512: the narration identity P06 reports coverage under is the one P03 re-plans against (requirements and opportunities agree).
+  assert.equal(opportunities.some(row=>row.kind==="base"),true);
+  assert.equal(sourceSpansHash(readPArtifact({context,stageId:"P03",role:"requirements",schema:"VisualRequirementSetV1"}).requirements),sourceSpansHash(opportunities));
 
   trace.push("P04");
   context.services.ownedInventory=()=>({schemaVersion:"OwnedInventoryV1",roots:[],assets:[],metadataRecipes:[],requirementsHash:hash(opportunities.map(x=>x.opportunityId))});
@@ -100,9 +104,12 @@ try{
     }
   }
   trace.push("P06");
+  fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/coverage_feedback.json",import.meta.url),path.join(root,"build/config/coverage_feedback.json"));
   await assert.rejects(()=>produceP06(context),/P06 essential inventory is blocked|semantic recovery/);
   assert.equal(recoveryCalls,1,"a blocked unauthenticated recovery cannot retry or consume a semantic round");assert.equal(checksRun,0,"no unchecked recovery candidate is treated as a measured pair");
   assert.equal(fs.existsSync(path.join(paths.receipts,"P06.json")),false,"blocked recovery emits no P06 pass receipt");
+  const coverageFeedback=loadCoverageFeedback({root,episodeId:episode,sourceSpansHash:sourceSpansHash(opportunities)});
+  assert.deepEqual(coverageFeedback?.replanRequests.map(row=>row.opportunityId),[opportunities[0].opportunityId],"a blocked P06 reports the uncovered shot for the P03 planner");
   assert.deepEqual(["P03","P04","P05"].map(id=>hash(fs.readFileSync(path.join(paths.receipts,`${id}.json`)))),priorReceiptHashes,"recovery retains earlier stage receipt hashes");
   assert.deepEqual(trace,["P03","P04","P05","P06"]);
 

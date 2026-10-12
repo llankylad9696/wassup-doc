@@ -16,6 +16,8 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {validateLunaReceipt} from "./lib/p_luna_routes.mjs";
 import {editorialProducerIdentity} from "./lib/p_editorial_options.mjs";
 import {engineFallbackChain,rankedTreatmentIdsFor} from "./lib/treatment_ranking.mjs";
+import {walkFallbackLadder,generatedEligibility,generatedAllowance,loadFallbackLadderPolicy,buildFallbackLadderLedger,sha256 as ladderSha}from "./lib/fallback_ladder.mjs";
+import {buildInventorySummary}from "./lib/inventory_summary.mjs";
 
 const TASK = "p08-gap-resolution";
 const PROVIDER = "claude-local";
@@ -125,6 +127,9 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
   const seenGapIds = new Set();
   const results = [];
   const deferred = [];
+  // W512: fallback ladder state. Active only when the caller supplies the ladder policy (production P08 always does).
+  const ladderPolicy = policy.fallbackLadder || null, ladderRows = [], ladderCandidates = {};
+  let generatedLeft = Number.isInteger(policy.generatedAllowance) ? policy.generatedAllowance : 0;
   for (const gap of gaps) {
     const deferredAtStart=deferred.length;
     if (seenGapIds.has(gap?.gapId)) throw new TypeError("duplicate gapId in P08 input");
@@ -142,7 +147,21 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     let wideningRounds=Number(budgetCheckpoint?.wideningRounds)||0;
     if(frontier.checkpointStore&&!budgetCheckpoint){budgetCheckpoint=frontier.checkpointStore.writeCheckpoint(budgetWorkUnitId,{runId:frontier.runId,workUnitId:budgetWorkUnitId,inputHashes:budgetInputHashes,status:"running",attempt:1,retryClass:"none",wideningRounds:0});}
     const maxRounds=Math.min(2,Number.isInteger(policy.maxWideningRounds)?policy.maxWideningRounds:2);
-    for (const previous of [...completed]) {
+    // W512: walk the shot's visual-plan ladder first; the first rung with an accepted candidate ends the search.
+    let ladderRow = null, ladderGenerated = null, ladderOptionRung = new Map(), skipWidening = false;
+    if (ladderPolicy) {
+      const walked = await walkFallbackLadder({gap, requirementId, frontier, policy: ladderPolicy, checker: frontier.checkCandidate || policy.checkCandidate, completed: [], seenKeys, providersTried, rejectionReasons});
+      ladderGenerated = generatedEligibility({policy: ladderPolicy, requirement: gap.originalRequirement, allowance: generatedLeft});
+      ladderRow = {gapId: gap.gapId, opportunityId: requirementId, selectedRung: null, acceptedRung: walked.acceptedRung, rungs: walked.trace, generated: ladderGenerated};
+      ladderRows.push(ladderRow);
+      if (walked.deferred) { deferred.push(walked.deferred); skipWidening = true; }
+      else if (walked.discovered.length) {
+        skipWidening = true;
+        for (const row of walked.discovered) { discovered.push({candidateId: row.candidateId, providerId: row.providerId, variantId: row.variantId, rung: row.rung}); ladderOptionRung.set(row.candidateId, row.rung); }
+        for (const row of walked.discovered) if (walked.candidates?.[row.candidateId]) ladderCandidates[row.candidateId] = walked.candidates[row.candidateId];
+      }
+    }
+    for (const previous of (skipWidening ? [] : [...completed])) {
       const contract = loadProviderContract(frontier.root, previous.providerId);
       const steps = policy.wideningSteps.filter(step => gap.allowableWidening.includes(step) && contract.query?.wideningSteps?.includes(step));
       for (const step of steps) {
@@ -192,17 +211,19 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
       results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: "QUOTA_EXHAUSTED", selected: null, decision: null, requestId: null, budgetReservationId: null}));
       continue;
     }
-    const requestId = `p08-${hash({gapId: gap.gapId, variants: completed.map(row => row.canonicalKey), options: discovered}).slice(0, 24)}`;
+    const offeredGenerated = ladderPolicy ? (ladderGenerated.eligible ? policy.generatedResidualIds || [] : []) : policy.generatedResidualIds || [];
+    const choicePolicy = ladderPolicy ? {...policy, generatedResidualIds: offeredGenerated} : policy;
+    const requestId = `p08-${hash({gapId: gap.gapId, variants: completed.map(row => row.canonicalKey), options: discovered, ...(ladderPolicy ? {generated: offeredGenerated} : {})}).slice(0, 24)}`;
     const systemText = [
       "Resolve this current visual gap using only the compact enumerated options below.",
       "Return strict JSON: {candidateId?,fallbackId?,generatedResidualId?,terminalCode}. Never invent evidence, action, entity, candidate, fallback, or residual IDs.",
       "Choose a candidateId only from provider options; fallbackId only from qualifiedFallbackIds; generatedResidualId only from generatedResidualIds. Use terminalCode NO_COVERAGE when unresolved. Evidence, action, and named-entity requirements cannot use generated residuals.",
     ].join("\n");
-    const userText=JSON.stringify({gapId:gap.gapId,requirement:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:policy.generatedResidualIds||[],rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed});
+    const userText=JSON.stringify({gapId:gap.gapId,requirement:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:offeredGenerated,rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed});
     let response;
     try {
       const call = typeof opusClient === "function" ? opusClient : opusClient.complete.bind(opusClient);
-      response = await call({task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL,budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}}:{}),options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",reuseProjection:{systemText,userPayload:{gap:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:policy.generatedResidualIds||[],rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed},responseContract:{jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000)}}});
+      response = await call({task:TASK,...(!opusClient?.managedEditorialBudget?{provider:PROVIDER,model:MODEL,budgetReservation:{reservationId:budgetReservationId,estimatedUsd:Number(policy.estimatedUsd)}}:{}),options:discovered,systemText,userText,jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000),reasoningEffort:"high",reuseProjection:{systemText,userPayload:{gap:gap.originalRequirement,options:discovered,qualifiedFallbackIds:policy.qualifiedFallbackIds||[],generatedResidualIds:offeredGenerated,rejectionReasons,protectedContext:gap.protectedContext,completedVariants:completed},responseContract:{jsonMode:true,requestedOutputTokens:Number(policy.maxOutputTokens||3000)}}});
     } catch (error) {
       if(error?.code==="QUOTA_EXHAUSTED"||error?.errorClass==="QUOTA_EXHAUSTED") {results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"QUOTA_EXHAUSTED",selected:null,decision:null,requestId,budgetReservationId:null}));continue;}if(!opusClient?.managedEditorialBudget){results.push(makeResolution(gap,completed,[...providersTried],rejectionReasons,{terminalCode:"PAUSED_OPUS_UNAVAILABLE",selected:null,decision:null,requestId,budgetReservationId}));continue;}if(["TRANSPORT_FAILURE","RATE_LIMIT","AUTH_UNAVAILABLE","CAPABILITY_UNAVAILABLE"].includes(error?.code)){deferred.push({gapId:gap.gapId,requirementId,code:error.code,nextEligibleAt:error.nextEligibleAt||null});continue;}throw error;
     }
@@ -213,16 +234,20 @@ export async function resolveGaps({gaps, frontier, opusClient, policy} = {}) {
     const responseRequestId=response?.requestId||response?.authoredBy?.requestId;
     if(!text(responseRequestId))throw new TypeError("P08 decision is missing its authentic request identity");
     const decision = parseJson(response);
-    const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, policy);
+    const selected = validateChoice(decision, discovered.map(row => row.candidateId), gap, choicePolicy);
+    if (ladderRow) {
+      ladderRow.selectedRung = selected.candidateId ? ladderOptionRung.get(selected.candidateId) || "widening" : selected.generatedResidualId ? "generated" : selected.fallbackId ? "fallback" : null;
+      if (selected.generatedResidualId) generatedLeft--;
+    }
     const receipt = {provider: response.provider||PROVIDER, model: response.model||MODEL, requestId: responseRequestId, budgetReservationId:response?.budgetReservationId||budgetReservationId,...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(decision)};
     results.push(makeResolution(gap, completed, [...providersTried], rejectionReasons, {terminalCode: selected.terminalCode, selected, decision: receipt, requestId, budgetReservationId}));
   }
   const terminalLedger = buildTerminalGapLedger(results.filter(row => row.terminalCode !== "RESOLVED"));
-  return {resolutions: results, terminalLedger, deferred};
+  return {resolutions: results, terminalLedger, deferred, ladder: ladderRows, ladderCandidates};
 }
 
 export async function checkpointGap({context,gap,frontier,opusClient,policy,resolver,queryLedger}){
-  const semantic={gap,queryLedger,policy:{wideningSteps:policy.wideningSteps,estimatedUsd:policy.estimatedUsd,maxOutputTokens:policy.maxOutputTokens,zeroCostGeneration:policy.zeroCostGeneration},editorial:context.policy?.editorialModelOptions||null,providerRegistry:context.runConfig?.inputHashes?.["build/config/provider_registry.json"]||null,implementationHash:hash(fs.readFileSync(new URL(import.meta.url))),runId:context.runId};
+  const semantic={gap,queryLedger,policy:{wideningSteps:policy.wideningSteps,estimatedUsd:policy.estimatedUsd,maxOutputTokens:policy.maxOutputTokens,zeroCostGeneration:policy.zeroCostGeneration,fallbackLadder:policy.fallbackLadder||null,generatedAllowance:policy.generatedAllowance??null,generatedResidualIds:policy.generatedResidualIds||[]},ladderImplementation:hash(fs.readFileSync(new URL("./lib/fallback_ladder.mjs",import.meta.url))),editorial:context.policy?.editorialModelOptions||null,providerRegistry:context.runConfig?.inputHashes?.["build/config/provider_registry.json"]||null,implementationHash:hash(fs.readFileSync(new URL(import.meta.url))),runId:context.runId};
   const identity=hash(stable(semantic)),store=context.retryStore||openStageRetryStore({root:context.root});
   const artifact={relativePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection/gap_units/${identity}.json`,schemaName:"P08GapUnitV1"};
   const args={store,workUnitId:`${context.episode}:P08:gap:${identity}`,inputIdentityHash:`sha256:${identity}`,inputHashes:{gap:`sha256:${hash(stable(gap))}`,queryLedger:`sha256:${hash(stable(queryLedger))}`},dependencyIdentities:{policy:`sha256:${hash(stable(semantic.policy))}`,editorial:`sha256:${hash(stable(semantic.editorial))}`,runId:context.runId},artifact};
@@ -241,7 +266,7 @@ export async function produceP08(context){
   const overlays=readPArtifact({context,stageId:"P07",role:"overlays",schema:"OverlayResolutionV1"});
   const review=readPArtifact({context,stageId:"P07",role:"review",schema:"PIndependentReviewV1"});
   const optional=readPArtifact({context,stageId:"P07",role:"optional-gaps",schema:"PGapSetV1"});
-  let resolutions=[];let p08Review=null;
+  let resolutions=[];let p08Review=null;let ladderLedger=null,ladderSource=null;
   if(optional.items.length){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
     const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
@@ -256,23 +281,31 @@ export async function produceP08(context){
       const completedVariants=frontier.queries.filter(row=>row.requirementId===item.opportunityId&&completedIds.has(row.variantId));
       return {gapId:`gap-${item.opportunityId}`,originalRequirement,completedVariants,providersTried:[...new Set(completedVariants.map(row=>row.providerId))].sort(),rejectionReasons:[{code:"P07_OPTIONAL_OMISSION",reason:item.reason}],protectedContext:originalRequirement.inventoryQuery?.protectedContext,allowableWidening:originalRequirement.allowableWidening||[]};
     });
-    const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false};
+    // W512: every uncovered shot walks the fallback ladder; candidates go through the cached P05 pair checks.
+    const ladderPolicy=loadFallbackLadderPolicy(context.root),checkPair=context.services?.p08CandidateCheck||(async({candidate,requirement})=>(await import("./p05_checks.mjs")).checkpointPair({...context,stageId:"P05"},{candidate,requirement},null));
+    const checkCandidate=async({candidate,requirement})=>{const unit=await checkPair({candidate,requirement});if(unit?.status!=="COMPLETE")throw Object.assign(new Error("P08 ladder candidate check is deferred"),{code:unit?.cause?.code||"TRANSPORT_FAILURE",nextEligibleAt:unit?.cause?.nextEligibleAt||null});return unit.reviewed.check;};
+    const policy={wideningSteps:[],estimatedUsd:0,maxOutputTokens:2000,opusBudget:route.opusBudget,zeroCostGeneration:false,fallbackLadder:ladderPolicy,checkCandidate};
+    const totalShots=opportunitySet.items.filter(row=>row.kind==="base").length;
     const resolver=context.services?.p08ResolveGaps||resolveGaps;
-    const resolved={resolutions:[],deferred:[]};
-    for(const gap of gaps){const unit=await checkpointGap({context,gap,frontier,opusClient:route.opusClient,policy,resolver,queryLedger});resolved.resolutions.push(...unit.resolutions);resolved.deferred.push(...unit.deferred);}
+    const resolved={resolutions:[],deferred:[]},ladderRows=[],ladderCandidates={};let generatedUsed=0;
+    for(const gap of gaps){const gapPolicy={...policy,generatedAllowance:generatedAllowance({policy:ladderPolicy,totalShots,alreadyGenerated:generatedUsed})};const unit=await checkpointGap({context,gap,frontier,opusClient:route.opusClient,policy:gapPolicy,resolver,queryLedger});resolved.resolutions.push(...unit.resolutions);resolved.deferred.push(...unit.deferred);ladderRows.push(...(unit.ladder||[]));Object.assign(ladderCandidates,unit.ladderCandidates||{});generatedUsed+=unit.resolutions.filter(row=>row.selectedGeneratedResidualId).length;}
+    ladderLedger=buildFallbackLadderLedger({episodeId:context.episode,runId:context.runId,policy:ladderPolicy,rows:ladderRows});
     if(resolved.deferred.length)throw Object.assign(new Error("P08 bounded optional-gap resolution deferred on current provider work"),{code:resolved.deferred[0].code||"TRANSPORT_FAILURE",nextEligibleAt:resolved.deferred[0].nextEligibleAt});
     resolutions=resolved.resolutions;
     const paused=resolutions.find(row=>["QUOTA_EXHAUSTED","PAUSED_EDITORIAL_UNAVAILABLE","PAUSED_OPUS_UNAVAILABLE"].includes(row.terminalCode));if(paused)throw Object.assign(new Error("P08 editorial decision is paused; no terminal selection may be committed"),{code:paused.terminalCode==="QUOTA_EXHAUSTED"?"QUOTA_EXHAUSTED":"AUTH_UNAVAILABLE",action:"DEFER"});
     if(resolutions.some(row=>row.terminalCode==="RESOLVED")){
-      const inventorySummary=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
+      let inventorySummary=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
       const alignment=readPArtifact({context,stageId:"P02",role:"narration-alignment",schema:"NarrationAlignmentV1"});
-      p08Review=await reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"}),lunaClient:route.lunaClient});
+      let pickMaterializations=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+      const ladderPicks=resolutions.filter(row=>row.terminalCode==="RESOLVED"&&ladderCandidates[row.selectedCandidateId]);
+      if(ladderPicks.length){const evidence=await ladderPickEvidence({context,picks:ladderPicks,ladderCandidates,checkPair,opportunities:opportunitySet.items,dataValues:readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"}),sourceMaterializations:pickMaterializations,inventorySummary});pickMaterializations=evidence.sourceMaterializations;inventorySummary=evidence.inventorySummary;ladderSource=pickMaterializations;}
+      p08Review=await reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations:pickMaterializations,lunaClient:route.lunaClient});
       if(p08Review.verdict==="FAIL")throw Object.assign(new Error(`P08 widened pick failed independent review: ${p08Review.findings.join("; ")}`),{code:"QA_BLOCK",errorClass:"creative-quality"});
-      allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"})});
+      allocation=applyReviewedWidenedPicks({treatmentRanking:readPArtifact({context,stageId:"P07",role:"treatment-ranking",schema:"TreatmentRankingV1"}),allocation,resolutions,opportunities:opportunitySet.items,alignment,inventorySummary,sourceMaterializations:pickMaterializations});
     }
     for(const item of optional.items){const requirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);if(requirement?.requiredness!=="optional")throw Object.assign(new Error(`P08 cannot omit non-optional requirement ${item.opportunityId}`),{code:"COVERAGE_BLOCK"});}
   }
-  const source=readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
+  const source=ladderSource||readPArtifact({context,stageId:"P06",role:"source-materializations",schema:"AssetMaterializationManifestV1"});
   const overlayOptions=readPArtifact({context,stageId:"P06",role:"overlay-options",schema:"POverlayOptionSetV1"});
   if(overlayOptions?.schemaVersion!=="POverlayOptionSetV1"||!Array.isArray(overlayOptions.items))throw Object.assign(new Error("P08 requires the current checked P06 overlay option set"),{code:"SCHEMA_MISMATCH"});
   const overlayRequirements=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;
@@ -289,7 +322,35 @@ export async function produceP08(context){
   const census=typeof context.services.selectedCensus==="function"?await context.services.selectedCensus({context,allocation,overlays,assets:manifest}):adaptS18SelectedCensus({context,allocation,overlays,assets:manifest});
   const closure={schemaVersion:"PSelectionClosureV1",episodeId:context.episode,runId:context.runId,allocationHash:cryptoMod.createHash("sha256").update(JSON.stringify(allocation)).digest("hex"),overlayHash:cryptoMod.createHash("sha256").update(JSON.stringify(overlays)).digest("hex"),reviewHash:cryptoMod.createHash("sha256").update(JSON.stringify(p08Review||review)).digest("hex"),assetsHash:cryptoMod.createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),censusHash:census.censusHash,closed:true};
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;
-  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"}],workUnits:[]};
+  return {outputs:[{role:"gap-resolutions",relativePath:`${base}/gap_resolutions.json`,payload:{schemaVersion:"PGapResolutionSetV1",episodeId:context.episode,runId:context.runId,items:resolutions},schema:"PGapResolutionSetV1"},{role:"terminal-gaps",relativePath:`${base}/terminal_gaps.json`,payload:terminal,schema:"TerminalGapLedgerV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:closure,schema:"PSelectionClosureV1"},{role:"allocation",relativePath:`${base}/allocation.json`,payload:allocation,schema:"StoryboardAllocationV1"},{role:"overlays",relativePath:`${base}/overlays.json`,payload:overlays,schema:"OverlayResolutionV1"},{role:"review",relativePath:`${base}/review.json`,payload:p08Review||review,schema:"PIndependentReviewV1"},{role:"assets",relativePath:`${base}/assets.json`,payload:manifest,schema:"AssetMaterializationManifestV1"},{role:"census",relativePath:`${base}/census.json`,payload:census,schema:"SelectedMediaCensusV3"},...(ladderLedger?[{role:"fallback-ladder",relativePath:`${base}/fallback_ladder.json`,payload:ladderLedger,schema:"FallbackLadderLedgerV1"}]:[])],workUnits:[]};
+}
+
+function mergePickAsset(assets,incoming){
+  const same=assets.filter(row=>row.candidateId===incoming.candidateId);
+  for(const row of same)if(row.sourceHash!==incoming.sourceHash||row.kind!==incoming.kind||row.rightsReceiptHash!==incoming.rightsReceiptHash||ladderSha(row.recipe)!==ladderSha(incoming.recipe))throw Object.assign(new Error(`ladder candidate ${incoming.candidateId} has conflicting content, rights, or recipe identity`),{code:"STALE_CHECKPOINT"});
+  if(!same.length)assets.push(incoming);
+}
+/**
+ * A ladder pick is a candidate P06 never saw. Re-read its cached P05 pair check, merge its materialization into the source
+ * manifest and derive its usable row with the same inventory builder P06 uses, so downstream stages treat it exactly like
+ * an original pick. Anything that cannot be proven usable fails closed.
+ */
+export async function ladderPickEvidence({context,picks,ladderCandidates,checkPair,opportunities,dataValues,sourceMaterializations,inventorySummary}={}){
+  const assets=structuredClone(sourceMaterializations?.assets||[]),usable=[...(inventorySummary?.usable||[])];
+  for(const pick of picks){
+    const candidate=ladderCandidates[pick.selectedCandidateId],opportunityId=pick.originalRequirement?.opportunityId,requirement=opportunities.find(row=>row.opportunityId===opportunityId);
+    if(!candidate||!requirement)throw Object.assign(new Error(`P08 ladder pick ${pick.gapId} lacks its candidate or current requirement`),{code:"COVERAGE_BLOCK"});
+    const unit=await checkPair({candidate,requirement});
+    if(unit?.status!=="COMPLETE")throw Object.assign(new Error(`P08 ladder pick ${pick.gapId} pair check is not complete`),{code:unit?.cause?.code||"TRANSPORT_FAILURE"});
+    const reviewed=unit.reviewed;
+    if(reviewed.materialization?.asset)mergePickAsset(assets,reviewed.materialization.asset);
+    const measured=reviewed.checkedCandidate?{...candidate,contentHash:reviewed.checkedCandidate.contentHash,technical:reviewed.checkedCandidate.technical,fieldStates:reviewed.checkedCandidate.fieldStates}:candidate;
+    const check=structuredClone(reviewed.check);check.candidateHash=ladderSha(measured);if(check.checkedPair?.check)check.checkedPair.check.candidateHash=check.candidateHash;
+    const rows=buildInventorySummary({candidates:[measured],checks:[check],opportunities:[requirement],capabilitySnapshot:context.capabilitySnapshot,checkContexts:[reviewed.checkContext],dataValues}).usable.filter(row=>row.candidateId===candidate.candidateId&&row.opportunityId===requirement.opportunityId);
+    if(!rows.length)throw Object.assign(new Error(`P08 ladder pick ${candidate.candidateId} has no usable evidence after the P05 pair checks`),{code:"COVERAGE_BLOCK"});
+    for(const row of rows)if(!usable.some(item=>item.candidateId===row.candidateId&&item.opportunityId===row.opportunityId))usable.push(row);
+  }
+  return {sourceMaterializations:{...sourceMaterializations,assets},inventorySummary:{...inventorySummary,usable}};
 }
 
 export async function reviewP08WidenedPicks({context,allocation,resolutions,sourceMaterializations,lunaClient}={}){

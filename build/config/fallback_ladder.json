@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "FallbackLadderPolicyV1",
+  "maxQueriesPerGap": 24,
+  "maxGeneratedShare": 0.05,
+  "generatedVisualRoles": ["metaphor", "texture"],
+  "rungs": [
+    {"id": "literal", "families": ["archival"], "queryKeys": ["literal"]},
+    {"id": "location", "families": ["archival"], "queryKeys": ["location"]},
+    {"id": "era", "families": ["archival"], "queryKeys": ["era"]},
+    {"id": "generic-stock", "families": ["stock"], "queryKeys": ["generic", "action"]},
+    {"id": "map-data", "families": ["map", "data"], "queryKeys": ["location", "literal"]},
+    {"id": "generated", "generated": true}
+  ]
+}

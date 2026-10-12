@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "CoverageFeedbackPolicyV1",
+  "minimumAcceptedRatio": 0.8,
+  "maxReplanAttemptsPerShot": 2,
+  "maxAvailableMaterialPerShot": 8
+}

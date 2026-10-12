@@ -8,9 +8,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {parsePModelJson} from "./p_model_json.mjs";
+import {loadCoverageFeedback, sourceSpansHash} from "./coverage_feedback.mjs";
 
 export const VISUAL_PLAN_TASK = "p03-visual-plan";
 export const VISUAL_PLAN_VERSION = "visual-plan-v1";
+export const VISUAL_REPLAN_VERSION = "visual-replan-v1";
 export const VISUAL_ROLES = Object.freeze(["evidence", "establishing", "location", "process", "person", "object", "archival", "document", "map", "data", "metaphor", "texture"]);
 const QUERY_KEYS = ["literal", "location", "action", "era", "generic"];
 const sha = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
@@ -57,6 +59,24 @@ const SYSTEM_TEXT = [
   "Never invent facts beyond the narration and claims. Numbers in narration are written as words.",
 ].join("\n");
 
+// W512: used only for shots whose chapter fell below the coverage threshold (CoverageFeedbackV1). Beats without weak shots keep
+// the base prompt byte-for-byte, so their cached plans stay valid.
+const REPLAN_SYSTEM_TEXT = [
+  SYSTEM_TEXT,
+  "RE-PLAN MODE. Searches for some shots found no usable footage. The payload lists them under replan: each has the plan that failed (tried) and the material that WAS found for neighbouring shots (availableMaterial, with the treatments it supports).",
+  "Return strict JSON {\"shots\":[...]} with exactly one row per replan shotId and NO other rows. The narration, subject and every fact stay exactly as they are; change only what the viewer sees.",
+  "Broaden the visual storytelling, not the facts: prefer a related visual that available material can support (an establishing view of the place, the era's archival texture, the setting or process in general stock terms, a map or data treatment) and write queries that differ from the failed ones. Never imply anything the narration does not say.",
+].join("\n");
+const briefPlan = plan => plan ? {visualRole: plan.visualRole, idealShot: plan.idealShot, subject: plan.subject, place: plan.place, era: plan.era?.label || null, queries: plan.queries} : null;
+const availableMaterial = request => {
+  const seen = new Set();
+  return (request.foundInstead || []).flatMap(row => {
+    const entry = {idealShot: row.idealShot, visualRole: row.visualRole, subject: row.subject, place: row.place, treatmentOptions: row.treatmentOptions};
+    const key = JSON.stringify(entry);
+    return seen.has(key) ? [] : (seen.add(key), [entry]);
+  });
+};
+
 const shotWords = (requirement, words) => (requirement.sourceSpan?.wordIds || []).map(id => words.get(id)?.text ?? words.get(id)?.word ?? "").join(" ").replace(/\s+/g, " ").trim();
 const contextSummary = context => ({
   entities: (context?.entities || []).map(row => row.name), places: (context?.places || []).map(row => row.label),
@@ -82,6 +102,30 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   const dir = cacheDir || path.join(context.root, "build/runtime/pipeline", context.episode, "visual_plans");
   fs.mkdirSync(dir, {recursive: true});
   const plans = new Map(), failedBeats = [];
+  // W512: re-plan only the shots a prior run reported as weak (same narration identity), toward available material.
+  const feedback = loadCoverageFeedback({root: context.root, episodeId: context.episode, sourceSpansHash: sourceSpansHash(requirements)});
+  const requests = new Map((feedback?.replanRequests || []).map(row => [row.opportunityId, row]));
+  const requestBySpan = new Map();
+  if (requests.size) for (const row of requirements) {
+    const request = requests.get(row.opportunityId);
+    if (request) requestBySpan.set(`${row.beatId}\0${(row.sourceSpan?.wordIds || []).join(",")}`, request);
+  }
+  let replanned = 0;
+  const replanBeat = async (beat, previousState, finalPlans, weak) => {
+    const payload = {
+      purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context), previousState,
+      shots: beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration, currentPlan: briefPlan(finalPlans[index])})),
+      replan: weak.map(({index, request}) => ({shotId: `s${index + 1}`, tried: briefPlan(finalPlans[index]), availableMaterial: availableMaterial(request)})),
+    };
+    const identity = sha({version: VISUAL_REPLAN_VERSION, system: REPLAN_SYSTEM_TEXT, payload, model: spec?.model || null, provider: spec?.provider || null});
+    const file = path.join(dir, `replan-${identity}.json`);
+    try { return JSON.parse(fs.readFileSync(file, "utf8")).shots; } catch { /* not cached */ }
+    const result = await client.call(VISUAL_PLAN_TASK, {systemText: REPLAN_SYSTEM_TEXT, userText: JSON.stringify(payload), jsonMode: true, requestedOutputTokens: 4000});
+    const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK});
+    const rows = Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null;
+    if (rows) { const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, JSON.stringify({schemaVersion: "VisualReplanBeatCacheV1", identity, shots: rows})); fs.renameSync(temp, file); }
+    return rows;
+  };
   const planBeat = async (beat, previousState) => {
     const shots = beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration}));
     const payload = {purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context), previousState, shots};
@@ -97,9 +141,21 @@ export async function attachVisualPlans({context, requirements, alignment, clien
         if (rows) { const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, JSON.stringify({schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows})); fs.renameSync(temp, file); }
       } catch (error) { failedBeats.push({beatId: beat.beatId, reason: String(error?.message || error).slice(0, 200)}); return previousState; }
     }
+    const finalPlans = beat.spans.map((span, index) => finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`)));
+    const weak = beat.spans.map((span, index) => ({index, request: requestBySpan.get(span.spanKey)})).filter(item => item.request);
+    if (weak.length) {
+      try {
+        const replanRows = await replanBeat(beat, previousState, finalPlans, weak);
+        for (const {index} of weak) {
+          const plan = finalizeVisualPlan((replanRows || []).find(row => row?.shotId === `s${index + 1}`));
+          if (plan) { if (!finalPlans[index] || plan.planHash !== finalPlans[index].planHash) replanned++; finalPlans[index] = plan; }
+          else failedBeats.push({beatId: beat.beatId, reason: `re-plan of shot s${index + 1} returned no valid plan; the original plan is kept`});
+        }
+      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: `re-plan failed, original plans kept: ${String(error?.message || error).slice(0, 160)}`}); }
+    }
     let state = previousState;
     beat.spans.forEach((span, index) => {
-      const plan = finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`));
+      const plan = finalPlans[index];
       if (!plan) return;
       plans.set(span.spanKey, plan);
       state = {subject: plan.subject, place: plan.place, era: plan.era?.label || null};
@@ -114,5 +170,5 @@ export async function attachVisualPlans({context, requirements, alignment, clien
     const plan = plans.get(`${row.beatId}\0${(row.sourceSpan?.wordIds || []).join(",")}`);
     return plan ? {...row, visualPlan: plan} : row;
   });
-  return {requirements: planned, planned: planned.filter(row => row.visualPlan).length, failedBeats};
+  return {requirements: planned, planned: planned.filter(row => row.visualPlan).length, failedBeats, replanned};
 }

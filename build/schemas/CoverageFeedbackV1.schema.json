@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CoverageFeedbackV1.schema.json",
+  "title": "CoverageFeedbackV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "runId", "sourceSpansHash", "inventoryPlanHash", "minimumAcceptedRatio", "chapters", "replanRequests"],
+  "properties": {
+    "schemaVersion": {"const": "CoverageFeedbackV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "runId": {"type": "string", "minLength": 1},
+    "sourceSpansHash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "inventoryPlanHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "minimumAcceptedRatio": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "chapters": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["chapterId", "accepted", "total", "acceptedRatio", "weakShots"],
+      "properties": {
+        "chapterId": {"type": "string", "minLength": 1},
+        "accepted": {"type": "integer", "minimum": 0},
+        "total": {"type": "integer", "minimum": 1},
+        "acceptedRatio": {"type": "number", "minimum": 0, "maximum": 1},
+        "weakShots": {"type": "array", "items": {"$ref": "#/$defs/weakShot"}}
+      }
+    }},
+    "replanRequests": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["opportunityId", "beatId", "chapterId", "idealShot", "foundInstead", "attempts", "requestedAgainstPlanHash", "firstRunId", "runId"],
+      "properties": {
+        "opportunityId": {"type": "string", "minLength": 1},
+        "beatId": {"type": "string", "minLength": 1},
+        "chapterId": {"type": "string", "minLength": 1},
+        "idealShot": {"type": ["string", "null"]},
+        "foundInstead": {"type": "array", "items": {"$ref": "#/$defs/found"}},
+        "attempts": {"type": "integer", "minimum": 1},
+        "requestedAgainstPlanHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "firstRunId": {"type": "string", "minLength": 1},
+        "runId": {"type": "string", "minLength": 1}
+      }
+    }}
+  },
+  "$defs": {
+    "found": {"type": "object", "additionalProperties": false,
+      "required": ["opportunityId", "candidateId", "treatmentOptions", "idealShot", "visualRole", "subject", "place"],
+      "properties": {
+        "opportunityId": {"type": "string", "minLength": 1},
+        "candidateId": {"type": "string", "minLength": 1},
+        "treatmentOptions": {"type": "array", "items": {"type": "string"}},
+        "idealShot": {"type": ["string", "null"]},
+        "visualRole": {"type": ["string", "null"]},
+        "subject": {"type": ["string", "null"]},
+        "place": {"type": ["string", "null"]}
+      }
+    },
+    "weakShot": {"type": "object", "additionalProperties": false,
+      "required": ["opportunityId", "beatId", "idealShot", "foundInstead"],
+      "properties": {
+        "opportunityId": {"type": "string", "minLength": 1},
+        "beatId": {"type": "string", "minLength": 1},
+        "idealShot": {"type": ["string", "null"]},
+        "foundInstead": {"type": "array", "items": {"$ref": "#/$defs/found"}}
+      }
+    }
+  }
+}
