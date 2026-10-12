@@ -3269,3 +3269,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 75 FAILED preship (3 tests): W527 exported the MSYS $$ as TQP_SHIP_PARENT_PID; the watcher saw that PID as dead and deleted
   the ship's own drain request (would have broken every real ship). Fixed: ship_winpid from /proc/$$/winpid; queue-contract test wrapped
   in runEngineOnly. Verified under a ship-like env. Ship 76 running (plan/orders/W449/ship76_runner.out). W528/W529 lanes running.
+
+## UPDATE 285 (2026-10-12 21:55 SAST)
+- W529 integrated (123974a): wire-identical dedupe + fan-out (EP001: 7,230 page occurrences -> 2,586 searches), batched page writes,
+  documented-ceiling concurrency (all planned providers undocumented -> 1), cross-channel metadata search cache (git common dir).
+  W529 measured median page elapsed 13-94 s from the slow run: mostly the per-page CPU overhead fixed tonight; re-measure after ship 76.
+- Ship 76 running; background chain starts ship 77 (W529) only if ship 76 succeeds. W528 lane still running.
+- Next P04 lever (after real timings): documented per-provider concurrency/rate limits (research each provider's docs, $0) and YouTube
+  search quota (Data API search = 100 units; 295 searches may exceed a 10k/day key) - verify which YouTube path P04 uses.
