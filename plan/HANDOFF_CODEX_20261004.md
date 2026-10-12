@@ -3196,3 +3196,15 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (build/runtime/pipeline/EP001/visual_plans must fill; P03 stderr "P03 visual plan: N/M").
 - Ship 72 (W523+W524) auto-started after ship 71 (background chain, plan/orders/W449/ship72_runner.out); it stops the watcher for
   sync+adopt, then restarts it. W525 running (Sol, B).
+
+## UPDATE 276 (2026-10-12 18:40 SAST, Opus director) - STOP: Claude 5h at 97% (resets 19:20 SAST)
+- W525 committed (P12 watch-through: Luna frames + Gemini audio; Luna image qualification QUALIFIED live).
+  Fixed a production bug: Codex cooldown marker in GNU date format ("... SAST 2026") made codex_text_client throw for EVERY
+  Luna call; now parsed, and a malformed marker only skips that account. lane.sh writes ISO markers.
+- OPEN (P12 blocker, before EP001 reaches P12): live probe `CODEX_CLI_PATH=<codex.exe> node plan/orders/W525/probe_media.mjs`
+  -> capability QUALIFIED, outcome DEFERRED INVALID_COMPLETION "response envelope is invalid" from
+  build/tools/lib/gemini_actual_media_observer.mjs:193 (Gemini audio reply shape). Output: plan/orders/W525/director_probe.out.
+  Next: capture the raw Gemini response for the audio question, fix the prompt/schema mismatch, re-run the probe until it returns a
+  verdict (FAIL is acceptable for the fixture WAV), commit. Can go to a Sol lane (W526) but the live probe must run on main.
+- Running: ship 72 (W523+W524; plan/orders/W449/ship72_runner.out) - does NOT contain W525 or the marker fix -> ship 73 after it.
+  EP001: P00 started 18:27 in run 92464; verify P03 attaches visual plans when reached.
