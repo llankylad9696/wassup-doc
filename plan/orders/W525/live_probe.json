@@ -25,7 +25,7 @@
     ],
     "qualificationRefs": [
       "4a78c36d67cf911747aa9d28f8bd1d3439ed4ecded4b2ed22aefe9726ee50e07",
-      "100bfbb4f5c0bf647eda7991f696c2b1e7572656b5c16b876175752124c0f35f"
+      "1ca1b6edf78729d5dae35d1a00b762437c00de93d0db7fa002ac534af78a3286"
     ],
     "serviceBindings": {
       "transport": true
@@ -33,10 +33,28 @@
     "detail": ""
   },
   "outcome": {
-    "status": "DEFERRED",
-    "code": "INVALID_COMPLETION",
-    "capabilityCode": null,
-    "reason": "response envelope is invalid"
+    "status": "COMPLETE",
+    "verdicts": [
+      {
+        "beat": "w525-fixture",
+        "verdict": "FAIL",
+        "modalities": [
+          {
+            "modality": "image/jpeg",
+            "verdict": "FAIL"
+          },
+          {
+            "modality": "audio/wav",
+            "verdict": "FAIL"
+          }
+        ]
+      }
+    ],
+    "observedMediaHashes": [
+      "sha256:b472a44da85b718b021f00aaee5130203b26b815d70aed8b8616c174d17aec70",
+      "sha256:b4e867ff3e3969ca15ec6077bf707aaf47ae9168715614c27e0c01a687031032",
+      "sha256:8ce9dc07548ef5500559adb98f3333d8d641328de9fd31b0e2c474ba32b78401"
+    ]
   },
-  "observedAt": "2026-10-12T16:34:10.683Z"
+  "observedAt": "2026-10-12T17:35:00.621Z"
 }

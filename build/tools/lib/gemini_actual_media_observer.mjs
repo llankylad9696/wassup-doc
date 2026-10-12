@@ -16,6 +16,9 @@ const canonical = value => Array.isArray(value) ? `[${value.map(canonical).join(
 const OBSERVER_FILE = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(OBSERVER_FILE), "../../..");
 
+// Field rules stated in every observer and qualification prompt (live 2026-10-12: Gemini returned mayAccept=true on PASS
+// and answered with ordinals instead of media ids; it does not honour enum on booleans).
+export const GEMINI_ACTUAL_MEDIA_FIELD_RULES = "Response field rules: mayAccept is always false (you observe, you never accept). In observations and findings, mediaIds use the media ids named in the ordinal list (the text after '='), never the ordinal numbers.";
 export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {
   type: "object", additionalProperties: false,
   required: ["schemaVersion", "requestId", "itemId", "observations", "verdict", "findings", "mayAccept"],
@@ -27,7 +30,8 @@ export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {
     observations: {type:"array", minItems:1, items:{type:"object", additionalProperties:false, required:["questionId","mediaIds","answer"], properties:{questionId:{type:"string"},mediaIds:{type:"array", minItems:1, items:{type:"string"}},answer:{type:"string"}}}},
     verdict: {type:"string", enum:["PASS","FAIL","UNCERTAIN"]},
     findings: {type:"array", items:{type:"object", additionalProperties:false, required:["code","severity","mediaIds","detail"], properties:{code:{type:"string"},severity:{type:"string", enum:["info","warning","error"]},mediaIds:{type:"array", items:{type:"string"}},detail:{type:"string"}}}},
-    mayAccept: {type:"boolean"},
+    // Observation is never acceptance: the schema itself forbids true (live 2026-10-12: the model returned mayAccept=true).
+    mayAccept: {type:"boolean", enum:[false]},
   },
 };
 
@@ -158,7 +162,7 @@ export function createGeminiActualMediaObserver({root = process.cwd()} = {}) {
     } catch (error) { return failure("INVALID_MEDIA_REQUEST", error.message, false, null, true); }
     const mediaQuestions = req.promptQuestions.map(q => `${q.questionId} targets ${q.mediaIds.join(",")}: ${q.question}`).join("\n");
     const ordinalMap = media.map((m,i) => `${i+1}=${m.mediaId}`).join("; ");
-    const userText = `Actual-media observation contract v1. Observe only the attached JPEG image and WAV audio bytes. Do not infer from filenames, provenance, or expected answers. Report concrete visible/audible facts and uncertainty. This is observation only; never acceptance. requestId=${req.requestId}; itemId=${req.itemId}; media ordinals: ${ordinalMap}. Questions:\n${mediaQuestions}`;
+    const userText = `Actual-media observation contract v1. Observe only the attached JPEG image and WAV audio bytes. Do not infer from filenames, provenance, or expected answers. Report concrete visible/audible facts and uncertainty. This is observation only; never acceptance. requestId=${req.requestId}; itemId=${req.itemId}; media ordinals: ${ordinalMap}. ${GEMINI_ACTUAL_MEDIA_FIELD_RULES} Questions:\n${mediaQuestions}`;
     const systemText = "";
     const qualificationFingerprint = checked.qualification.fingerprint;
     const currentBuckets = geminiConfiguredKeyBucketPairs({...loadEnv(root),...process.env}).map(pair=>pair.bucketId);
@@ -190,6 +194,11 @@ function validateObservation(value, request) {
   const incomplete = message => Object.assign(new TypeError(message), {code:"INCOMPLETE_OBSERVATION"});
   const fields = ["schemaVersion","requestId","itemId","observations","verdict","findings","mayAccept"];
   exactObject(value,fields,"response");
+  // The prompt names each attachment by ordinal ("media ordinals: 1=frame; 2=audio") and the model may answer with the ordinal.
+  // Map an ordinal to the mediaId the prompt assigned it; the exact per-question media-set check below is unchanged.
+  const orderedIds=[...request.frames,...request.audio].map(m=>String(m.mediaId));
+  const byOrdinal=id=>{const text=String(id);return /^[1-9][0-9]*$/.test(text)&&!orderedIds.includes(text)&&orderedIds[Number(text)-1]?orderedIds[Number(text)-1]:id;};
+  for(const row of [...(Array.isArray(value.observations)?value.observations:[]),...(Array.isArray(value.findings)?value.findings:[])])if(row&&Array.isArray(row.mediaIds))row.mediaIds=row.mediaIds.map(byOrdinal);
   if (value.schemaVersion!==1||value.requestId!==request.requestId||value.itemId!==request.itemId||value.mayAccept!==false||!["PASS","FAIL","UNCERTAIN"].includes(value.verdict)||!Array.isArray(value.observations)||!Array.isArray(value.findings)||value.findings.length>64) throw new TypeError("response envelope is invalid");
   if (value.observations.length!==request.promptQuestions.length) throw incomplete("response question coverage is incomplete");
   const seen=new Set();
