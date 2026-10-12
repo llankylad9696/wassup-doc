@@ -758,6 +758,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/declare_treatment_capabilities.mjs",
   "build/tools/test_treatment_capabilities.mjs",
   "build/tools/test_w481_treatment_geometry.mjs",
+  "build/tools/test_w497_p05_visual_judge.mjs",
   // Test temp fixtures use symlink-safe cleanup and an exit hook to avoid OS-temp leaks.
   "build/tools/lib/test_temp.mjs",
   "build/tools/test_test_temp.mjs",

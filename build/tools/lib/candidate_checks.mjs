@@ -60,7 +60,7 @@ export function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
 }
 
 /** Independent deterministic candidate checks; this never makes an editorial selection. */
-export function runCandidateChecks({candidate, requirement, checkContext, capabilitySnapshot, mediaProbe, observation, fairUseAdmission = null, fairUseWindow = null, fairUseWindowReason = null} = {}) {
+export function runCandidateChecks({candidate, requirement, checkContext, capabilitySnapshot, mediaProbe, observation, visualAssessment = null, fairUseAdmission = null, fairUseWindow = null, fairUseWindowReason = null} = {}) {
   const candidateHash = sha256(candidate ?? null);
   const requirementHash = sha256(requirement ?? null);
   const frozenContext = checkContext || buildCandidateCheckContext({requirement, rubric: requirement?.relevanceRubric, adjudicationReceipt: requirement?.opusAdjudicationReceipt || null});
@@ -106,6 +106,13 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
   const irrelevant = relevance?.warning === true || (scoreValid && relevance.score < minimumScore) || (coverageValid && relevance.coverage < minCoverage);
   const relevanceStatus = candidateErrors.length || !rubric || (!scoreValid && !coverageValid) ? "UNKNOWN" : irrelevant ? "REJECT" : "PASS";
   checks.push(check("relevance", relevanceStatus, relevanceStatus === "PASS" ? "Luna score/extraction meets the supplied relevance rubric" : relevanceStatus === "REJECT" ? "candidate fails the supplied relevance rubric" : "supplied relevance rubric or bounded Luna score/extraction is missing", {relevance, rubric}));
+  const visualMismatch = visualAssessment?.verdict === "MISMATCH" && Array.isArray(visualAssessment.violated) && visualAssessment.violated.length > 0;
+  if (visualMismatch) {
+    const row = checks.find(item => item.type === "relevance");
+    row.status = "REJECT";
+    row.reason = "visual-context-mismatch";
+    row.evidenceRef = evidence("visual-assessment", visualAssessment, "gemini");
+  }
 
   const treatmentIds = checkedRequirement?.candidateTreatmentIds || checkedRequirement?.treatmentIds;
   const requiredDataKinds = checkedRequirement?.dataRefs?.map(row => row.kind).filter(Boolean) || checkedRequirement?.requiredDataKinds || [];
@@ -133,6 +140,7 @@ export function runCandidateChecks({candidate, requirement, checkContext, capabi
     checkContextHash: contextHash,
     checks,
     luna: {score: Number.isFinite(relevance?.score) ? relevance.score : null, coverage: Number.isFinite(relevance?.coverage) ? relevance.coverage : null, matchedTerms: Array.isArray(relevance?.matchedTerms) ? relevance.matchedTerms : []},
+    ...(visualAssessment ? {visualAssessment} : {}),
     geminiObservationRef: observationResult.ref || null,
     geminiStatus: observationResult.ok ? "OBSERVED" : "UNKNOWN",
     opusAdjudicationReceipt: receiptValid ? receipt : null,

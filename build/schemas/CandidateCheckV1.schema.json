@@ -4,25 +4,267 @@
   "title": "CandidateCheckV1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "candidateId", "candidateHash", "requirementId", "requirementHash", "checkContextHash", "checks", "luna", "geminiObservationRef", "geminiStatus", "opusAdjudicationReceipt", "decision"],
+  "required": [
+    "schemaVersion",
+    "candidateId",
+    "candidateHash",
+    "requirementId",
+    "requirementHash",
+    "checkContextHash",
+    "checks",
+    "luna",
+    "geminiObservationRef",
+    "geminiStatus",
+    "opusAdjudicationReceipt",
+    "decision"
+  ],
   "properties": {
-    "schemaVersion": {"const": "CandidateCheckV1"},
-    "candidateId": {"type": ["string", "null"]},
-    "candidateHash": {"$ref": "#/$defs/hash"},
-    "requirementId": {"type": ["string", "null"]},
-    "requirementHash": {"$ref": "#/$defs/hash"},
-    "checkContextHash": {"$ref": "#/$defs/hash"},
-    "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}},
-    "luna": {"type": "object", "additionalProperties": false, "required": ["score", "coverage", "matchedTerms"], "properties": {"score": {"type": ["number", "null"]}, "coverage": {"type": ["number", "null"], "minimum": 0, "maximum": 1}, "matchedTerms": {"type": "array", "items": {"type": "string"}}}},
-    "geminiObservationRef": {"type": ["object", "null"], "additionalProperties": false, "required": ["kind", "sha256", "source"], "properties": {"kind": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}, "source": {"type": "string", "minLength": 1}}},
-    "geminiStatus": {"enum": ["OBSERVED", "UNKNOWN"]},
-    "opusAdjudicationReceipt": {"type": ["object", "null"]},
-    "checkedPair": {"type": ["object", "null"]},
-    "decision": {"enum": ["REJECT", "ELIGIBLE_FOR_EDITORIAL_REVIEW"]}
+    "schemaVersion": {
+      "const": "CandidateCheckV1"
+    },
+    "candidateId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "candidateHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "requirementId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requirementHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "checkContextHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      }
+    },
+    "luna": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score",
+        "coverage",
+        "matchedTerms"
+      ],
+      "properties": {
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "matchedTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "geminiObservationRef": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "sha256",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "geminiStatus": {
+      "enum": [
+        "OBSERVED",
+        "UNKNOWN"
+      ]
+    },
+    "opusAdjudicationReceipt": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "checkedPair": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "decision": {
+      "enum": [
+        "REJECT",
+        "ELIGIBLE_FOR_EDITORIAL_REVIEW"
+      ]
+    },
+    "visualAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "verdict",
+        "score",
+        "caption",
+        "shotScale",
+        "violated",
+        "imageSha256",
+        "model",
+        "requestId"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "VisualAssessmentV1"
+        },
+        "verdict": {
+          "enum": [
+            "MATCH",
+            "PARTIAL",
+            "MISMATCH",
+            "UNVIEWABLE"
+          ]
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "shotScale": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "wide",
+            "medium",
+            "close",
+            "detail",
+            null
+          ]
+        },
+        "violated": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "imageSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
   },
   "$defs": {
-    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-    "evidenceRef": {"type": "object", "additionalProperties": false, "required": ["kind", "sha256", "source"], "properties": {"kind": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}, "source": {"type": "string", "minLength": 1}}},
-    "check": {"type": "object", "additionalProperties": false, "required": ["type", "status", "reason", "evidenceRef"], "properties": {"type": {"enum": ["rights", "technical", "relevance", "capability", "gemini", "adjudication"]}, "status": {"enum": ["PASS", "REJECT", "UNKNOWN", "NOT_APPLICABLE", "INVALID"]}, "reason": {"type": "string", "minLength": 1}, "evidenceRef": {"$ref": "#/$defs/evidenceRef"}}}
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "sha256",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "status",
+        "reason",
+        "evidenceRef"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "rights",
+            "technical",
+            "relevance",
+            "capability",
+            "gemini",
+            "adjudication"
+          ]
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "REJECT",
+            "UNKNOWN",
+            "NOT_APPLICABLE",
+            "INVALID"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidenceRef": {
+          "$ref": "#/$defs/evidenceRef"
+        }
+      }
+    }
   }
 }

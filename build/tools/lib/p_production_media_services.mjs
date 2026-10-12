@@ -14,6 +14,7 @@ import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
 import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from "./rights_licenses.mjs";
 import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
 import {getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSource} from "./episode_media_cas.mjs";
+import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buffer.isBuffer(value)?value:JSON.stringify(canonical(value))).digest("hex");
@@ -21,6 +22,24 @@ const sha=value=>crypto.createHash("sha256").update(typeof value==="string"||Buf
 export const relevanceEvidenceHash=value=>sha(value);
 const kindOf=value=>({music:"audio",sfx:"audio","open-video":"video",still:"image",map:"image",document:"image",diagram:"image","open-photo":"image"}[value]||value);
 const fail=(code,message)=>Object.assign(new Error(message),{code});
+
+const VISUAL_VERDICTS=new Set(["MATCH","PARTIAL","MISMATCH","UNVIEWABLE"]);
+const SHOT_SCALES=new Set(["wide","medium","close","detail"]);
+function visualFallback(imageSha256=sha(""),model="gemma-4-26b-a4b-it"){
+  return {schemaVersion:"VisualAssessmentV1",verdict:"UNVIEWABLE",score:0,caption:"",shotScale:null,violated:[],imageSha256,model,requestId:null};
+}
+function visualJpeg({file,timeSec=null,extract,context}){
+  if(typeof extract==="function"){
+    const bytes=extract({file,timeSec,longEdge:768,format:"jpeg"});
+    if(!Buffer.isBuffer(bytes)||!bytes.length)throw fail("TECHNICAL_REJECT","visual frame extractor returned no JPEG bytes");
+    return bytes;
+  }
+  const ffmpeg=resolveHyperframesBinaries().ffmpegPath;
+  const args=["-hide_banner","-loglevel","error",...(timeSec==null?[]:["-ss",timeSec.toFixed(3)]),"-i",file,"-frames:v","1","-vf","scale=768:768:force_original_aspect_ratio=decrease:flags=lanczos","-f","image2pipe","-vcodec","mjpeg","-q:v","4","-"];
+  const result=spawnSync(ffmpeg,args,{cwd:context.root,shell:false,windowsHide:true,encoding:"buffer",timeout:60000,maxBuffer:8*1024*1024});
+  if(result.error||result.status!==0||!Buffer.isBuffer(result.stdout)||!result.stdout.length)throw fail("TECHNICAL_REJECT","visual JPEG extraction failed");
+  return result.stdout;
+}
 
 function rightsReceiptHash(candidate,receipt){
   return sha({schemaVersion:"PRightsReceiptV1",candidateId:candidate.candidateId,contentSha256:candidate.contentHash,rights:candidate.rights,provenance:candidate.provenance,contractHash:candidate.provenance?.contractHash||null,checkHash:receipt?.checkHash||null});
@@ -100,6 +119,28 @@ export function createProductionMediaServices({context}={}){
     audioAuditionTransport:request=>pAudio.observe(request),
     audioAuditionReviewer:request=>pAudio.review(request),
     materializeCandidate:args=>materialize({context:routeContext,...args,runId:args?.runId||frozenContext.runId,expectedMediaKind:args?.expectedMediaKind||kindOf(args?.candidate?.mediaType)}),
+    async p05VisualJudge({candidate,requirement,file,mediaKind}={}){
+      let imageSha256=sha("");
+      try{
+        if(!["image","video"].includes(mediaKind)||typeof file!=="string"||!fs.existsSync(file))return visualFallback();
+        const durationMs=Number(candidate?.technical?.durationMs);
+        if(mediaKind==="video"&&(!Number.isFinite(durationMs)||durationMs<=0))return visualFallback();
+        const times=mediaKind==="video"?[0.2,0.5,0.8].map(fraction=>durationMs*fraction/1000):[null];
+        const frames=times.map(timeSec=>visualJpeg({file,timeSec,extract:raw.extractP05VisualFrame,context}));
+        const hashes=frames.map(sha);
+        imageSha256=hashes.length===1?hashes[0]:sha(hashes.join(":"));
+        const visualPlan=requirement?.visualPlan||null;
+        const shot=visualPlan?{idealShot:visualPlan.idealShot,subject:visualPlan.subject,place:visualPlan.place,era:visualPlan.era,mustShow:visualPlan.mustShow,mustAvoid:visualPlan.mustAvoid,visualRole:visualPlan.visualRole}:{context:requirement?.context||null,purpose:requirement?.purpose||null};
+        const userText=JSON.stringify(canonical({shot,images:hashes.map((hash,index)=>({index:index+1,sha256:hash,timePercent:mediaKind==="video"?[20,50,80][index]:null})),instruction:"Judge what these actual images show against the shot. Report only visible facts. MISMATCH violated entries must name concrete subject, place, era, or mustAvoid conflicts. Return strict VisualAssessmentV1 JSON: verdict MATCH/PARTIAL/MISMATCH/UNVIEWABLE, integer score 0-100, caption <=160 chars, shotScale wide/medium/close/detail or null, violated string array."}));
+        const media=frames.map(bytes=>({mimeType:"image/jpeg",base64:bytes.toString("base64")}));
+        const invoke=raw.p05VisualJudgeTransport;
+        const response=typeof invoke==="function"?await invoke({task:"media-triage-visual",userText,media,context:routeContext}):await (await import("./llm_client.mjs")).runLlmTask(context.root,"media-triage-visual",{episode:context.episode,requestId:`p05-visual-${sha({candidateId:candidate?.candidateId,requirementId:requirement?.opportunityId,imageSha256}).slice(0,24)}`,systemText:"Examine every attached image. Return one strict JSON object with verdict, score, caption, shotScale, violated. Do not infer unseen facts or select media.",userText,media,jsonMode:true,transmissionPurpose:"candidate-triage"});
+        if(response?.fallback||typeof response?.text!=="string")return visualFallback(imageSha256,response?.authoredBy?.model);
+        const value=JSON.parse(response.text);
+        if(!value||typeof value!=="object"||Array.isArray(value)||!VISUAL_VERDICTS.has(value.verdict)||!Number.isInteger(value.score)||value.score<0||value.score>100||typeof value.caption!=="string"||value.caption.length>160||!(value.shotScale===null||SHOT_SCALES.has(value.shotScale))||!Array.isArray(value.violated)||value.violated.some(item=>typeof item!=="string"||!item.trim()))return visualFallback(imageSha256,response?.authoredBy?.model);
+        return {schemaVersion:"VisualAssessmentV1",verdict:value.verdict,score:value.score,caption:value.caption,shotScale:value.shotScale,violated:value.violated,imageSha256,model:String(response?.authoredBy?.model||response?.routeProvenance?.requestedModel||"gemma-4-26b-a4b-it"),requestId:response?.requestId||null};
+      }catch{return visualFallback(imageSha256);}
+    },
     async p05Relevance({candidate,requirement,rubric,stageId=context.stageId}={}){
       const taskName=stageId==="P05"?"p05-relevance":stageId==="P06"?"p06-relevance":null;
       if(!taskName||context.stageId!==stageId)return {status:"UNKNOWN",reason:"relevance route is not registered for the actual P stage",cause:"AUTH_UNAVAILABLE"};

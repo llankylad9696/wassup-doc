@@ -2869,6 +2869,77 @@
                   "REJECT",
                   "ELIGIBLE_FOR_EDITORIAL_REVIEW"
                 ]
+              },
+              "visualAssessment": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schemaVersion",
+                  "verdict",
+                  "score",
+                  "caption",
+                  "shotScale",
+                  "violated",
+                  "imageSha256",
+                  "model",
+                  "requestId"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "const": "VisualAssessmentV1"
+                  },
+                  "verdict": {
+                    "enum": [
+                      "MATCH",
+                      "PARTIAL",
+                      "MISMATCH",
+                      "UNVIEWABLE"
+                    ]
+                  },
+                  "score": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "shotScale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "wide",
+                      "medium",
+                      "close",
+                      "detail",
+                      null
+                    ]
+                  },
+                  "violated": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "imageSha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "requestId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
               }
             },
             "$defs": {
