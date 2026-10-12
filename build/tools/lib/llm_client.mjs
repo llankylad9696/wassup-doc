@@ -34,7 +34,8 @@ export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid,
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const P_EDITORIAL_ROUTE_TASKS = new Set(["p07-base-allocation", "p07-overlay-resolution", "p08-gap-resolution", "p09-audio-selection"]);
+// The editorial task set is the routing group list, which validateEditorialModelOptions (p_editorial_options.mjs) pins to
+// P_EDITORIAL_TASKS; a second hard-coded copy here drifted when p03-visual-plan joined the group (W496, 2026-10-12).
 const GEMINI_ACTUAL_MEDIA_TASK = "gemini-actual-media-observer";
 const GEMINI_ACTUAL_MEDIA_ADAPTER = "gemini-generate-content-image-audio-v1";
 const GEMINI_ACTUAL_MEDIA_BODY_MAX = 18_000_000;
@@ -140,7 +141,7 @@ function resolveTask(root, taskName) {
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
   if (Object.hasOwn(spec, "editorialOptionsRef")) {
     const reference = spec.editorialOptionsRef;
-    if (typeof reference !== "string" || !reference || reference !== "p07-p09-editorial-v1" || routing.editorialModelOptions?.id !== reference || !P_EDITORIAL_ROUTE_TASKS.has(taskName)) {
+    if (typeof reference !== "string" || !reference || reference !== "p07-p09-editorial-v1" || routing.editorialModelOptions?.id !== reference || !Array.isArray(routing.editorialModelOptions?.tasks) || !routing.editorialModelOptions.tasks.includes(taskName)) {
       throw Object.assign(new Error(`llm_client: task "${taskName}" has a malformed or unauthorized editorial option reference`), {code: "SCHEMA_MISMATCH"});
     }
     return {routing, spec, editorialOptions: true};

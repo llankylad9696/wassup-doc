@@ -115,6 +115,161 @@
     },
     "namedEntityRequired": {
       "type": "boolean"
+    },
+    "visualPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "visualRole",
+        "idealShot",
+        "subject",
+        "place",
+        "era",
+        "mustShow",
+        "mustAvoid",
+        "queries",
+        "planHash"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "VisualPlanV1"
+        },
+        "visualRole": {
+          "enum": [
+            "evidence",
+            "establishing",
+            "location",
+            "process",
+            "person",
+            "object",
+            "archival",
+            "document",
+            "map",
+            "data",
+            "metaphor",
+            "texture"
+          ]
+        },
+        "idealShot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "place": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "era": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "fromYear",
+                "toYear"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "fromYear": {
+                  "type": "integer"
+                },
+                "toYear": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "mustShow": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "mustAvoid": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "queries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "literal",
+            "location",
+            "action",
+            "era",
+            "generic"
+          ],
+          "properties": {
+            "literal": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "location": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "action": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "era": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "generic": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            }
+          }
+        },
+        "planHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
     }
   },
   "$defs": {

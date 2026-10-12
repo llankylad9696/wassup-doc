@@ -383,6 +383,12 @@
       "mayAccept": false,
       "onUnavailable": "PAUSE_CHECKPOINT"
     },
+    "p03-visual-plan": {
+      "maxTokens": 6000,
+      "mayAccept": false,
+      "onUnavailable": "PAUSE_CHECKPOINT",
+      "editorialOptionsRef": "p07-p09-editorial-v1"
+    },
     "p05-relevance": {
       "provider": "codex-subscription",
       "model": "gpt-6-luna",
@@ -796,14 +802,13 @@
   "editorialModelOptions": {
     "id": "p07-p09-editorial-v1",
     "tasks": [
+      "p03-visual-plan",
       "p07-base-allocation",
       "p07-overlay-resolution",
       "p08-gap-resolution",
       "p09-audio-selection"
     ],
     "models": [
-      "gpt-6-astra",
-      "gpt-6-sol",
       "claude-opus-5-5"
     ],
     "reasoningEffort": "high",

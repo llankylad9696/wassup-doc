@@ -7,7 +7,8 @@ import {reserveCreativeCall,appendSpendLedger,releaseCreativeCall,classifyLlmErr
 import {canonicalizeForHash,sha256Hex} from "./stage_input_fingerprint.mjs";
 import {modelCallIdentity,readModelCallReuse,writeModelCallReuse,reuseLedgerRow,verifyModelCallReuseSync} from "./model_call_reuse.mjs";
 
-export const P_EDITORIAL_TASKS=Object.freeze({"p07-base-allocation":"P07","p07-overlay-resolution":"P07","p08-gap-resolution":"P08","p09-audio-selection":"P09"});
+// p03-visual-plan (W496, 2026-10-12): the per-shot visual plan is an editorial decision and uses the same options + reuse.
+export const P_EDITORIAL_TASKS=Object.freeze({"p03-visual-plan":"P03","p07-base-allocation":"P07","p07-overlay-resolution":"P07","p08-gap-resolution":"P08","p09-audio-selection":"P09"});
 const MODELS=Object.freeze(["gpt-6-astra","gpt-6-sol","claude-opus-5-5"]), REF="p07-p09-editorial-v1";
 const hash=x=>typeof x==="string"?`sha256:${crypto.createHash("sha256").update(x).digest("hex")}`:sha256Hex(canonicalizeForHash(x));
 const safeError=e=>String(e?.message||e?.errorClass||e?.code||"provider failure").replace(/[\r\n\t]+/g," ").slice(0,240);
@@ -79,10 +80,12 @@ export async function runEditorialCompletion({context,taskName,input={},transpor
  }
  const exhausted=attempts.some(attempt=>attempt.status==="exhausted");journal.units[id]={identity:id,status:"PAUSE_CHECKPOINT",substituteModel:null,nextEligibleAt:earliest,attempts};atomic(file,journal);if(!exhausted&&sawAuth)throw typed("AUTH_UNAVAILABLE","all configured editorial options are unauthenticated or unavailable",{action:"PAUSE_CHECKPOINT",substituteModel:null,nextEligibleAt:earliest,attempts});throw typed("QUOTA_EXHAUSTED","all configured editorial options are capacity exhausted",{action:"PAUSE_CHECKPOINT",substituteModel:null,nextEligibleAt:earliest,attempts});
 }
+// Targets run with {context,...}; callCodexText reads {root}. Unwrapped, every Codex editorial call threw before dispatch
+// (P07-P09 never ran live in the P era; found by the W496 p03-visual-plan trial 2026-10-12).
 async function getTargets(context,taskName,model,transports,policy,accountPool){
  let host=process.env.P_EDITORIAL_HOST;if(!host){const {readEditorialSessionRegistration}=await import("./p_editorial_session.mjs");host=readEditorialSessionRegistration({context})?"codex":"claude";}
  if(host==="codex"){const {runRegisteredSessionCompletion,requestEditorialSessionCompletion}=await import("./p_editorial_session.mjs");const session=context.services?.currentCodexSession;if(session?.complete)return [{provider:"codex-subscription",transport:"codex-session",run:args=>runRegisteredSessionCompletion({...args,context})}];return [{provider:"codex-subscription",transport:"codex-session",run:args=>requestEditorialSessionCompletion({...args,context})}];}
- const {callCodexText}=await import("./codex_text_client.mjs");const accounts=accountPool||[];if(!accounts.length)throw typed("AUTH_UNAVAILABLE","no eligible Codex subscription account is registered");const out=accounts.map(account=>({provider:"codex-subscription",transport:"codex-exec",accountId:account.id,account,run:transports.codex||callCodexText}));
+ const {callCodexText}=await import("./codex_text_client.mjs");const accounts=accountPool||[];if(!accounts.length)throw typed("AUTH_UNAVAILABLE","no eligible Codex subscription account is registered");const out=accounts.map(account=>({provider:"codex-subscription",transport:"codex-exec",accountId:account.id,account,run:transports.codex||(args=>callCodexText({...args,root:args.context?.root}))}));
  const admission=await agentAdmission(context,taskName,model,policy);if(admission){const {callAgentSpaceText}=await import("./agent_space_client.mjs");out.push({provider:"agent-space",transport:"agent-space-responses",run:transports.agentSpace||callAgentSpaceText});}return out;
 }
 async function agentAdmission(context,taskName,model,policy){const g=policy.group;if(!g.agentSpaceEnabled||typeof context.services?.agentSpaceAdmission!=="function")return false;const a=await context.services.agentSpaceAdmission({taskName,model,maxTokens:policy.taskSpec.maxTokens,policyHash:policy.policyHash});return Boolean(a?.authorized&&a?.balanceAvailable&&a.incrementalCostUsd===0&&Date.parse(a.expiresAt)>Date.now()&&/^sha256:[a-f0-9]{64}$/.test(a.evidenceHash||""));}
