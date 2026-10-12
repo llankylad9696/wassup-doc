@@ -10,10 +10,10 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
-import {canonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
+import {canonicalTestInputManifest, testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
 import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
 import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
@@ -631,6 +631,23 @@ function validateReusableRelease(root, file, expectedTreeHash) {
 // A preship hardening pass publishes one canonical PASS per test. When every member
 // of this exact suite still matches its current traced identity, consume that
 // VALIDATION_RECORDED receipt instead of launching the suite again.
+const recordedSuiteProofs = new Map();
+export function preshipIdentityDigests(root, receipt, candidateTreeHash) {
+  const table = receipt?.identityTable;
+  if (!table || table.schemaVersion !== 1 || table.engineTreeHash !== candidateTreeHash || !Array.isArray(table.results)) return null;
+  const {sha256: digest, ...body} = table;
+  if (!/^[a-f0-9]{64}$/.test(String(digest || "")) || sha256(body) !== digest) return null;
+  const inputByPath = validateCanonicalTestInputManifest({schemaVersion: 2, inputs: table.inputs, externalInputs: table.externalInputs});
+  const expected = planHardeningSuite(root, "all").map(canonicalTestName);
+  if (table.results.length !== expected.length || table.results.some((row, index) => row?.test !== expected[index] || row.status !== "passed" || !Array.isArray(row.inputIdentity?.inputPaths) || row.inputIdentity.inputPaths.some(input => !inputByPath.has(input)))) return null;
+  const environment = testChildEnvironment(), verified = new Map();
+  for (const [input, digest] of inputByPath) {
+    const actual = testInputDigest(root, input, environment);
+    if (actual !== digest) return null;
+    verified.set(input, actual);
+  }
+  return verified;
+}
 export function recordedSuiteResult(root, mode, candidateTreeHash) {
   // Preship runs --all and records its critical subset. Single-pass test results
   // cannot stand in for the policy's multi-round stress invocation.
@@ -640,12 +657,25 @@ export function recordedSuiteResult(root, mode, candidateTreeHash) {
   const priorCandidate = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
   process.env.TEST_PLAN_CANDIDATE_TREE_HASH = candidateTreeHash;
   try {
-    const evidence = canonicalTestEvidence(root, names, {candidateTreeHash});
-    if (evidence.results.length !== names.length || evidence.results.some(row => row.status !== "passed" || row.sourceEngineTreeHash !== candidateTreeHash)) return null;
-    const recordedIdentity = sha256(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})));
     const receiptFile = path.join(root, "build/runtime/validation_recorded.json");
     const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
-    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || receipt.suites?.[mode]?.identitySha256 !== recordedIdentity || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
+    const cacheFile = path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json");
+    const stat = fs.statSync(cacheFile), receiptStat = fs.statSync(receiptFile), key = `${path.resolve(root)}\0${candidateTreeHash}\0${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}\0${receiptStat.size}:${receiptStat.mtimeMs}:${receiptStat.ctimeMs}:${receiptStat.ino}`;
+    if (!recordedSuiteProofs.has(key)) {
+      recordedSuiteProofs.clear();
+      const verified = preshipIdentityDigests(root, receipt, candidateTreeHash);
+      recordedSuiteProofs.set(key, createCanonicalProofContext(root, verified));
+    }
+    const evidence = canonicalTestEvidence(root, names, {candidateTreeHash, proof: recordedSuiteProofs.get(key)});
+    // canonicalTestEvidence rechecks each recorded input against this tree and binds a
+    // cross-tree PASS to its prior isolated result. A source-tree equality check here
+    // discarded valid preship receipts whenever an unchanged test came from a prior
+    // release, causing critical and all to run again with zero child executions.
+    if (evidence.results.length !== names.length || evidence.results.some(row => row.status !== "passed" ||
+        (row.sourceEngineTreeHash !== candidateTreeHash && (row.execution !== "reused" || row.reusedResult?.resultSha256 !== row.resultSha256)))) return null;
+    const recordedIdentity = sha256(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})));
+    if (receipt.suites?.[mode]?.identitySha256 !== recordedIdentity) return null;
     const byTest = new Map(evidence.results.map(row => [row.test, row]));
     const outputRows = names.map(test => ({status: "PASS", test: path.posix.basename(byTest.get(test)?.test || test)}));
     const outputSha256 = protectedSuiteOutputEvidence(outputRows.map(row => `PASS ${row.test}`).join("\n")).outputSha256;
@@ -689,6 +719,7 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
     appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
     return recorded;
   }
+  recordedSuiteProofs.clear();
   appendReleaseLedger(root, {step: `suite:${mode}`, status: "started",reuseIdentitySha256:suiteIdentity});
   const runtime = createTestRuntime(root, `hardening-${mode}`);
   let result;

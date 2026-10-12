@@ -25,10 +25,13 @@ function gitCommonDir(root){
   }
   return commonDirMemo.get(key);
 }
-export function verifiedCacheDirectory(root,{create=false}={}){
+export function verifiedCacheDirectory(root,{create=false}={}){return repositoryCacheDirectory(root,"verified_release_evidence",{create});}
+// One cache home per repository (shared by all its linked worktrees) for any git-object-keyed cache.
+export function repositoryCacheDirectory(root,name,{create=false}={}){
+  if(!/^[a-z0-9_]+$/.test(String(name)))throw new Error("repository cache name is invalid");
   const common=gitCommonDir(root);if(!common)return null;
   let current=fs.realpathSync.native(common);
-  for(const part of ["tqp-cache","verified_release_evidence"]){
+  for(const part of ["tqp-cache",name]){
     current=path.join(current,part);
     if(create&&!fs.existsSync(current))fs.mkdirSync(current);
     const stat=fs.lstatSync(current);

@@ -63,10 +63,15 @@ NODE
 status=$?; [ "$status" -eq 0 ] || exit "$status"
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
+phase_started=$SECONDS
 node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
+echo "PRESHIP_PHASE affected_tests seconds=$((SECONDS-phase_started))"
 # Run the full suite once before engine:release so its hash-bound canonical results are reused there.
 # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
+phase_started=$SECONDS
 node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
+echo "PRESHIP_PHASE full_hardening seconds=$((SECONDS-phase_started))"
+phase_started=$SECONDS
 node --input-type=module - "$root" <<'NODE'
 import fs from "node:fs";
 import path from "node:path";
@@ -79,17 +84,23 @@ import {stableStringify} from "./build/tools/protected_validation_evidence.mjs";
 const root = process.argv[2], sourceCommit = String(execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"})).trim();
 const engineTreeHash = computeEngineTreeHash(root, sourceCommit).hash, suites = {};
 process.env.TEST_PLAN_CANDIDATE_TREE_HASH = engineTreeHash;
+const allTests = planHardeningSuite(root, "all").map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
+const allEvidence = canonicalTestEvidence(root, allTests, {candidateTreeHash: engineTreeHash});
+const byTest = new Map(allEvidence.results.map(row => [row.test, row]));
 for (const mode of ["critical", "all"]) {
   const tests = planHardeningSuite(root, mode).map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
-  const evidence = canonicalTestEvidence(root, tests, {candidateTreeHash: engineTreeHash});
-  suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
+  const rows = tests.map(test => { const row = byTest.get(test); if (!row) throw new Error(`preship evidence omits ${test}`); return row; });
+  suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(rows.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
 }
-const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites};
+const tableBody = {schemaVersion: 1, engineTreeHash, inputs: allEvidence.inputs, externalInputs: allEvidence.externalInputs, results: allEvidence.results};
+const identityTable = {...tableBody, sha256: crypto.createHash("sha256").update(stableStringify(tableBody)).digest("hex")};
+const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites, identityTable};
 const file = path.join(root, "build/runtime/validation_recorded.json"), temp = `${file}.${process.pid}.tmp`;
 fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temp, file);
 console.log(`VALIDATION_RECORDED preship engineTreeHash=${engineTreeHash}`);
 NODE
 record_rc=$?; [ "$record_rc" -eq 0 ] || exit "$record_rc"
+echo "PRESHIP_PHASE validation_recorded seconds=$((SECONDS-phase_started))"
 node --input-type=module - "$root" <<'NODE'
 import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
 import {reuseLedgerPath} from "./build/tools/affected_tests.mjs";

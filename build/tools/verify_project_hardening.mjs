@@ -5,9 +5,9 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
@@ -30,6 +30,78 @@ const TEST_CHILD_ENV = testChildEnvironment();
 const roundsArg = args.indexOf("--rounds");
 const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");
+const stressPassFile = path.join(ROOT, "build/runtime/stress_test_passes.json");
+const stressHash = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const stressName = name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`;
+const stressProofBody = record => ({test: record.test, rounds: record.rounds, scope: record.scope, identitySha256: record.identitySha256,
+  traceSetSha256: record.traceSetSha256, outputSha256s: record.outputSha256s, sourceEngineTreeHash: record.sourceEngineTreeHash,
+  sourceCommit: record.sourceCommit, recordedAt: record.recordedAt});
+function readStressPasses() {
+  try { const body = JSON.parse(fs.readFileSync(stressPassFile, "utf8")); return body?.schemaVersion === 1 && Array.isArray(body.records) ? body.records : []; }
+  catch { return []; }
+}
+function reusableStressPass(name, records) {
+  const test = stressName(name);
+  for (const record of [...records].reverse()) {
+    if (record?.test !== test || record.rounds !== rounds || record.proofSha256 !== stressHash(stressProofBody(record))) continue;
+    if (!Array.isArray(record.outputSha256s) || record.outputSha256s.length !== rounds || record.outputSha256s.some(value => !/^[a-f0-9]{64}$/.test(value))) continue;
+    if (record.scope === "candidate") {
+      const age = Date.now() - Date.parse(String(record.recordedAt || ""));
+      if (record.sourceEngineTreeHash !== CANDIDATE_TREE_HASH || !Number.isFinite(age) || age < 0 || age > 86_400_000) continue;
+      try { if (canonicalTestInputIdentity(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH, forceCandidate: true}).identitySha256 === record.identitySha256) return record; }
+      catch {}
+      continue;
+    }
+    if (record.scope !== "traced") continue;
+    const paths = readTraceSet(ROOT, record.traceSetSha256);
+    if (!paths) continue;
+    try { if (tracedTestIdentity(ROOT, test, paths).identitySha256 === record.identitySha256) return record; }
+    catch {}
+  }
+  return null;
+}
+function recordStressPasses(results, names) {
+  if (!names.length || results.some(row => row.status !== 0) || repositoryStatus() !== startRepositoryStatus) return;
+  const records = readStressPasses(), previousCount = records.length;
+  for (const name of names) {
+    const rows = results.filter(row => row.name === name).sort((a, b) => a.round - b.round), test = stressName(name);
+    if (rows.length !== rounds || rows.some((row, index) => row.round !== index + 1)) continue;
+    // The supervisor fixture reads the entire live engine tree for a creative
+    // route revision. Its untraced root Git query makes the whole candidate
+    // tree an input; only that exact tree may reuse its multi-round PASS.
+    if (path.posix.basename(test) === "test_p_supervisor.mjs" && rows.every(row => row.trace?.complete === false && row.trace.reasons?.length === 1 && row.trace.reasons[0] === "tool-cwd-in-root:git")) {
+      let identity;
+      try { identity = canonicalTestInputIdentity(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH, forceCandidate: true}); }
+      catch { continue; }
+      const body = {test, rounds, scope: "candidate", identitySha256: identity.identitySha256, traceSetSha256: null,
+        outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};
+      records.push({...body, proofSha256: stressHash(body)});
+      continue;
+    }
+    if (rows.some(row => !row.trace?.complete || !Array.isArray(row.trace.inputPaths))) continue;
+    const inputPaths = rows[0].trace.inputPaths;
+    if (rows.some(row => JSON.stringify(row.trace.inputPaths) !== JSON.stringify(inputPaths))) continue;
+    let identity;
+    try { identity = tracedTestIdentity(ROOT, test, inputPaths); } catch { continue; }
+    if (rows.some(row => identity.fileHashes.some(input => row.trace.inputHashes?.[input.path] !== input.sha256))) continue;
+    // The trace set is content-addressed by the canonical cache writer below.
+    const cache = getCanonicalTestCache(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH});
+    if (!cache || cache.cacheScope !== "traced" || cache.identitySha256 !== identity.identitySha256 || !cache.traceSetSha256) continue;
+    const body = {test, rounds, scope: "traced", identitySha256: identity.identitySha256, traceSetSha256: cache.traceSetSha256,
+      outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};
+    records.push({...body, proofSha256: stressHash(body)});
+  }
+  if (records.length === previousCount) return;
+  const temp = `${stressPassFile}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(stressPassFile), {recursive: true});
+    fs.writeFileSync(temp, JSON.stringify({schemaVersion: 1, records: records.slice(-500)}));
+    fs.renameSync(temp, stressPassFile);
+  } catch (error) {
+    try { fs.rmSync(temp, {force: true}); } catch {}
+    console.error(`STRESS_PASS_CACHE_UNAVAILABLE ${error.code || "write-failed"}`);
+  }
+}
 
 // Offline regressions are expected to complete in seconds; the historical slowest test is well
 // below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for
@@ -263,13 +335,25 @@ if (mode === "all") {
 assertPresent(plan);
 
 const results = [];
+let freshStressNames = [];
 if (mode === "stress") {
+  const proofs = readStressPasses(), reused = new Map(plan.map(name => [name, reusableStressPass(name, proofs)]).filter(([, proof]) => proof));
+  freshStressNames = plan.filter(name => !reused.has(name));
+  const safe = freshStressNames.filter(name => STRESS_ROUND_PARALLEL_SAFE.includes(path.posix.basename(name)));
+  const serial = freshStressNames.filter(name => !safe.includes(name));
+  const safeRounds = safe.length ? Promise.all(Array.from({length: rounds}, async (_, index) =>
+    (await runAllParallel(safe)).map(row => ({...row, round: index + 1})))) : Promise.resolve([]);
   for (let round = 1; round <= rounds; round++) {
     console.log(`STRESS_ROUND=${round}/${rounds}`);
-    const roundResults = await runAllParallel(plan);
-    results.push(...roundResults.map(row => ({...row, round})));
+    for (const [name, proof] of reused) {
+      console.log(`REUSED_STRESS ${name} sourceTree=${proof.sourceEngineTreeHash}`);
+      console.log(`PASS ${name}`);
+      results.push({name, round, seconds: 0, status: 0, reused: "stress-inputs", outputSha256: proof.outputSha256s[round - 1]});
+    }
+    if (serial.length) results.push(...(await runAllParallel(serial)).map(row => ({...row, round})));
     if (results.at(-1)?.mutation) break;
   }
+  results.push(...(await safeRounds).flat());
 } else if (mode === "all" && ALL_CONCURRENCY > 1) {
   results.push(...await runAllParallel(plan));
 } else {
@@ -290,6 +374,7 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.filter(row => !row.reused).length} reused=${results.filter(row => row.reused).length} total=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
 { const drift = environmentDriftKeys(ROOT); if (drift.length) console.log(`CACHE_ENV_DRIFT keys=${drift.join(",")}`); }
 const recordedRows = repositoryStatus() === startRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
+if (mode === "stress" && failures.length === 0) recordStressPasses(results, freshStressNames);
 { const scope = new Map(recordedRows.map(row => [row.test, row.cacheScope])); console.log(`HARDENING_CACHE_SCOPES ${summarizeTestCacheScopes(results.map(row => { const name = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name; return {cacheScope: row.cacheRecord?.cacheScope || scope.get(name) || null, reused: row.reused || null}; }))}`); }
 if (mode !== "stress") {
   const names = plan.map(name => name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name);

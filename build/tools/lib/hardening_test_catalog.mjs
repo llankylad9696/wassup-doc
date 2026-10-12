@@ -24,6 +24,10 @@ export const STRESS_TESTS = Object.freeze([
   "test_autopilot_workflow_resume_integration.mjs", "test_recovery_resume.mjs", "test_lease_pid_reuse.mjs",
 ]);
 
+// This test writes only to unique contained fixture directories. Its five
+// stress invocations can run together without sharing a test-owned resource.
+export const STRESS_ROUND_PARALLEL_SAFE = Object.freeze(["test_p_supervisor.mjs"]);
+
 export const HOTFIX_FRESH_TESTS = Object.freeze([
   "build/tools/test_execution_blueprint.mjs",
   "build/tools/test_architecture_regressions.mjs",

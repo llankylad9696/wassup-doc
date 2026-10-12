@@ -1,0 +1,830 @@
+diff --git a/build/tools/affected_tests.mjs b/build/tools/affected_tests.mjs
+index 6434ba5..c1b0f73 100644
+--- a/build/tools/affected_tests.mjs
++++ b/build/tools/affected_tests.mjs
+@@ -59,6 +59,7 @@ function localImports(source) {
+ // every literal path of every test (~29 s per test; ~87 min for the release all-suite, 2026-09-28). Test runs
+ // require a clean committed tree, so file contents cannot change underneath one process.
+ const isFileMemo = new Map(), textMemo = new Map(), closureMemo = new Map();
++const directoryMemo = new Map(), literalMemo = new Map(), sourceFlagsMemo = new Map();
+ // The static source closure excludes runtime state. Actual runtime reads are bound by the observed trace;
+ // an incomplete trace retains only a fresh candidate execution receipt and cannot authorize reuse.
+ export {VOLATILE_RUNTIME_INPUT};
+@@ -113,6 +114,8 @@ function dependencyClosure(root, entry, cache = null) {
+ const CACHE_FILE = "canonical_test_results.json";
+ const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/contained_temp.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/release_marker.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
+ const identityMemo = new Map();
++const sharedInputMemo = new Map();
++const identityTableContexts = new Map();
+ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+ // Only these values can change an offline hardening test.  The same allowlist is used by
+ // preship, engine:release, and adopt; launcher/session, worktree, and shell noise is never
+@@ -171,48 +174,141 @@ function addInputFiles(root, relative, output) {
+   const stat = fs.statSync(file);
+   if (stat.isFile()) { output.add(normalize(relative)); return; }
+   if (!stat.isDirectory()) return;
+-  for (const entry of fs.readdirSync(file, {withFileTypes: true})) {
++  const key = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
++  let cached = directoryMemo.get(file);
++  if (!cached || cached.key !== key) {
++    cached = {key, entries: fs.readdirSync(file, {withFileTypes: true})};
++    directoryMemo.set(file, cached);
++  }
++  for (const entry of cached.entries) {
+     const child = path.posix.join(normalize(relative), entry.name);
+     if (entry.isDirectory()) addInputFiles(root, child, output);
+     else if (entry.isFile()) output.add(child);
+   }
+ }
+ 
+-export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null, forceCandidate = false} = {}) {
+-  const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
+-  const memoKey = `${path.resolve(root)}\0${relativeTest}\0${stable(command)}\0${process.version}\0${process.platform}\0${process.arch}\0${candidateTreeHash || ""}\0${forceCandidate}\0${sha256(stable(canonicalTestEnvironment()))}`;
+-  if (identityMemo.has(memoKey)) {
+-    const cached = identityMemo.get(memoKey);
+-    try { if (cached.fileHashes.every(input => fileHashCached(path.join(root, input.path)) === input.sha256)) return cached; } catch {}
+-    identityMemo.delete(memoKey); closureMemo.clear(); mappedMemo.clear(); trackedMemo.clear();
++const literalPath = /["'`]((?:build|engine|engine-tests|production|plan|research|scripts|metadata|assets|videos|fonts)\/[^"'`]+)["'`]/g;
++function literalTargets(file) {
++  const source = readTextCached(file), cached = literalMemo.get(file);
++  if (cached?.source === source) return cached.targets;
++  const targets = [...source.matchAll(literalPath)].map(match => normalize(match[1]));
++  literalMemo.set(file, {source, targets});
++  return targets;
++}
++function sourceFlags(file) {
++  const source = readTextCached(file), cached = sourceFlagsMemo.get(file);
++  if (cached?.source === source) return cached.flags;
++  const flags = {
++    broadScan: /(?:git\s+(?:status|diff|ls-files)|readdirSync\s*\(\s*(?:ROOT|repoRoot|process\.cwd\s*\(\)))/i.test(source),
++    runtimeRead: /build[\\/]runtime|production[\\/]jobs|production[\\/]completed/i.test(source),
++    childProcessUse: /(?:node:child_process|child_process|\bspawn(?:Sync)?\s*\(|\bexecFile(?:Sync)?\s*\()/i.test(source),
++  };
++  sourceFlagsMemo.set(file, {source, flags});
++  return flags;
++}
++function mergeSourceFlags(visited, root, initial = {broadScan: false, runtimeRead: false, childProcessUse: false}) {
++  const all = {...initial};
++  for (const relative of visited) {
++    try { const current = sourceFlags(path.join(root, relative)); for (const key of Object.keys(all)) all[key] ||= current[key]; } catch {}
+   }
+-  const files = new Set([...dependencyClosure(root, relativeTest), ...TEST_HARNESS_INPUTS]);
+-  let mappedPaths = null; try { mappedPaths = mappedInputPaths(root, relativeTest); } catch {}
+-  for (const mapped of mappedPaths || []) for (const relative of dependencyClosure(root, mapped)) files.add(relative);
+-  for (const directory of ["build/config", "build/schemas", "build/contracts", "build/fixtures"]) addInputFiles(root, directory, files);
+-  const literalPath = /["'`]((?:build|engine|engine-tests|production|plan|research|scripts|metadata|assets|videos|fonts)\/[^"'`]+)["'`]/g;
+-  const pending = [...files].filter(file => /\.(?:mjs|cjs|js)$/i.test(file)), visited = new Set();
++  return all;
++}
++function expandLiteralFiles(root, files, visited, pending) {
+   while (pending.length) {
+     const relative = pending.pop();
+     if (visited.has(relative)) continue;
+     visited.add(relative);
+     const file = path.join(root, relative);
+     if (!isFileCached(file)) continue;
+-    const source = readTextCached(file);
+-    for (const match of source.matchAll(literalPath)) {
+-      const target = normalize(match[1]);
++    for (const target of literalTargets(file)) {
+       if (VOLATILE_RUNTIME_INPUT.test(target) || !isFileCached(path.join(root, target))) continue;
+       files.add(target);
+       if (/\.(?:mjs|cjs|js)$/i.test(target)) for (const nested of dependencyClosure(root, target)) pending.push(nested);
+     }
+   }
++}
++function sharedInputs(root) {
++  const key = path.resolve(root), cached = sharedInputMemo.get(key);
++  if (cached) return cached;
++  const files = new Set(TEST_HARNESS_INPUTS);
++  for (const directory of ["build/config", "build/schemas", "build/contracts", "build/fixtures"]) addInputFiles(root, directory, files);
++  const visited = new Set();
++  expandLiteralFiles(root, files, visited, [...files].filter(file => /\.(?:mjs|cjs|js)$/i.test(file)));
++  const hashes = new Map([...files].filter(relative => isFileCached(path.join(root, relative))).map(relative => [relative, fileHashCached(path.join(root, relative))]));
++  const result = {files, visited, hashes, flags: mergeSourceFlags(visited, root)};
++  sharedInputMemo.set(key, result);
++  return result;
++}
++
++// Only a clean committed checkout can use a table without re-reading every input.
++// The Git index binds the exact tracked bytes, including paths excluded from the
++// engine-tree projection. Dirty fixture roots continue through the byte checks.
++function trackedBlobIds(root) {
++  const rows = new Map();
++  for (const record of git(root, ["ls-files", "-s", "-z"]).split("\0")) {
++    if (!record) continue;
++    const match = /^(100644|100755) ([a-f0-9]{40,64}) \d+\t(.+)$/.exec(record);
++    if (match) rows.set(normalize(match[3]), `${match[1]}:${match[2]}`);
++  }
++  return rows;
++}
++function identityTableContext(root, candidateTreeHash) {
++  if (!/^[a-f0-9]{64}$/.test(String(candidateTreeHash || ""))) return null;
++  const key = `${path.resolve(root)}\0${candidateTreeHash}`;
++  if (identityTableContexts.has(key)) return identityTableContexts.get(key);
++  let context = null;
++  try {
++    if (repositoryStatus(root) === "" && computeEngineTreeHash(root, "HEAD").hash === candidateTreeHash) {
++      const codePaths = ["build/tools/affected_tests.mjs", "build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/canonical_test_cache_inputs.mjs", "build/config/affected_tests.json"];
++      const codeDigest = sha256(stable(codePaths.map(relative => [relative, fileHashCached(path.join(root, relative))])));
++      const runtimeDigest = sha256(stable({node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath, environment: canonicalTestEnvironment()}));
++      const file = path.join(root, "build/runtime/canonical_test_identity_tables", `${candidateTreeHash}.${codeDigest}.${runtimeDigest}.json`);
++      const blobs = trackedBlobIds(root), rows = new Map();
++      const blobIdentity = paths => sha256(stable(paths.map(relative => [relative, blobs.get(relative) || null])));
++      try {
++        const wrapper = JSON.parse(fs.readFileSync(file, "utf8")), body = wrapper.body;
++        if (wrapper.sha256 === sha256(JSON.stringify(body)) && body.schemaVersion === 1 && body.treeHash === candidateTreeHash && body.codeDigest === codeDigest && body.runtimeDigest === runtimeDigest && Array.isArray(body.paths) && body.paths.every(relative => blobs.has(relative)) && body.blobIdentity === blobIdentity(body.paths) && Array.isArray(body.rows)) {
++          for (const [rowKey, identity] of body.rows) if (typeof rowKey === "string" && identity?.identitySha256 && Array.isArray(identity.fileHashes)) rows.set(rowKey, identity);
++        }
++      } catch {}
++      context = {file, candidateTreeHash, codeDigest, runtimeDigest, blobs, rows, dirty: false, blobIdentity};
++      process.once("exit", () => {
++        if (!context.dirty) return;
++        try { if (repositoryStatus(root) !== "") return; } catch { return; }
++        const paths = [...new Set([...context.rows.values()].flatMap(row => row.fileHashes.map(input => input.path)))].sort();
++        if (paths.some(relative => !context.blobs.has(relative))) return;
++        const body = {schemaVersion: 1, treeHash: candidateTreeHash, codeDigest, runtimeDigest, paths, blobIdentity: context.blobIdentity(paths), rows: [...context.rows]};
++        const temp = `${file}.${process.pid}.tmp`;
++        try { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(temp, JSON.stringify({sha256: sha256(JSON.stringify(body)), body})); fs.renameSync(temp, file); }
++        catch { try { fs.rmSync(temp, {force: true}); } catch {} }
++      });
++    }
++  } catch {}
++  identityTableContexts.set(key, context);
++  return context;
++}
++
++export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null, forceCandidate = false} = {}) {
++  const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
++  const memoKey = `${path.resolve(root)}\0${relativeTest}\0${stable(command)}\0${process.version}\0${process.platform}\0${process.arch}\0${candidateTreeHash || ""}\0${forceCandidate}\0${sha256(stable(canonicalTestEnvironment()))}`;
++  const table = identityTableContext(root, candidateTreeHash), tableKey = `${relativeTest}\0${forceCandidate}`;
++  if (table?.rows.has(tableKey)) return table.rows.get(tableKey);
++  if (identityMemo.has(memoKey)) {
++    const cached = identityMemo.get(memoKey);
++    try { if (cached.fileHashes.every(input => fileHashCached(path.join(root, input.path)) === input.sha256)) return cached; } catch {}
++    identityMemo.delete(memoKey); closureMemo.clear(); mappedMemo.clear(); trackedMemo.clear(); sharedInputMemo.clear();
++  }
++  const shared = sharedInputs(root);
++  const files = new Set([...shared.files, ...dependencyClosure(root, relativeTest)]);
++  let mappedPaths = null; try { mappedPaths = mappedInputPaths(root, relativeTest); } catch {}
++  for (const mapped of mappedPaths || []) for (const relative of dependencyClosure(root, mapped)) files.add(relative);
++  const visited = new Set(shared.visited);
++  expandLiteralFiles(root, files, visited, [...files].filter(file => /\.(?:mjs|cjs|js)$/i.test(file) && !visited.has(file)));
+   const fileHashes = [...files].filter(relative => isFileCached(path.join(root, relative)))
+-    .sort((a, b) => a.localeCompare(b)).map(relative => ({path: relative, sha256: fileHashCached(path.join(root, relative))}));
+-  const sourceText = [...visited].map(relative => { try { return fs.readFileSync(path.join(root, relative), "utf8"); } catch { return ""; } }).join("\n");
++    .sort((a, b) => a.localeCompare(b)).map(relative => ({path: relative, sha256: shared.hashes.get(relative) || fileHashCached(path.join(root, relative))}));
+   const live = isLiveTestName(relativeTest);
+-  const broadScan = /(?:git\s+(?:status|diff|ls-files)|readdirSync\s*\(\s*(?:ROOT|repoRoot|process\.cwd\s*\(\)))/i.test(sourceText);
+-  const runtimeRead = /build[\\/]runtime|production[\\/]jobs|production[\\/]completed/i.test(sourceText);
+-  const childProcessUse = /(?:node:child_process|child_process|\bspawn(?:Sync)?\s*\(|\bexecFile(?:Sync)?\s*\()/i.test(sourceText);
++  const flags = mergeSourceFlags([...visited].filter(relative => !shared.visited.has(relative)), root, shared.flags);
++  const {broadScan, runtimeRead, childProcessUse} = flags;
+   const cacheScope = live ? "none" : (forceCandidate || mappedPaths === null || broadScan || runtimeRead || childProcessUse) ? "candidate" : "input-closure";
+   const testEnv = quietTestEnvironment(canonicalTestEnvironment());
+   const environmentSha256 = sha256(stable(testEnv));
+@@ -225,20 +321,28 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
+     ...(cacheScope === "candidate" ? {candidateTreeHash} : {})};
+   const identity = {test: relativeTest, command, fileHashes, inputClosureSha256, environmentSha256, runtime, cacheScope, ...(forceCandidate ? {reuseDisabled: true} : {}), identitySha256: sha256(stable(identityBasis))};
+   identityMemo.set(memoKey, identity);
++  if (table && identity.fileHashes.every(input => table.blobs.has(input.path))) { table.rows.set(tableKey, identity); table.dirty = true; }
+   return identity;
+ }
+ 
+-const trackedMemo = new Map(), mappedMemo = new Map();
++const trackedMemo = new Map(), trackedFailureMemo = new Set(), mappedMemo = new Map(), affectedMapMemo = new Map();
+ function trackedFiles(root) {
+   const absolute = path.resolve(root);
+-  if (!trackedMemo.has(absolute)) trackedMemo.set(absolute, String(git(root, ["ls-files", "-z"])).split("\0").filter(Boolean).map(normalize));
++  if (trackedFailureMemo.has(absolute)) throw new Error("tracked test inputs are unavailable");
++  if (!trackedMemo.has(absolute)) {
++    try { trackedMemo.set(absolute, String(git(root, ["ls-files", "-z"])).split("\0").filter(Boolean).map(normalize)); }
++    catch (error) { trackedFailureMemo.add(absolute); throw error; }
++  }
+   return trackedMemo.get(absolute);
+ }
+ // Throws when the map is unreadable or a glob cannot be expanded; callers then keep the candidate scope.
+ export function mappedInputPaths(root, test) {
+   const memoKey = `${path.resolve(root)}\0${normalize(test)}`;
+   if (mappedMemo.has(memoKey)) return mappedMemo.get(memoKey);
+-  const map = JSON.parse(fs.readFileSync(path.join(root, "build/config/affected_tests.json"), "utf8"));
++  const file = path.join(root, "build/config/affected_tests.json"), stat = fs.statSync(file), key = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
++  let cached = affectedMapMemo.get(file);
++  if (!cached || cached.key !== key) { cached = {key, map: JSON.parse(fs.readFileSync(file, "utf8"))}; affectedMapMemo.set(file, cached); }
++  const map = cached.map;
+   if (map.schemaVersion !== 1 || !Array.isArray(map.mappings)) throw new Error("affected-test map is malformed");
+   const output = new Set();
+   for (const row of map.mappings) {
+@@ -264,12 +368,19 @@ function harnessContractSha256(test) {
+   return sha256(stable({timeoutMs, builders: [quietTestEnvironment, testChildEnvironment].map(fn => String(fn))}));
+ }
+ function tracedInputDigest(root, inputPath) { return testInputDigest(root, inputPath, testChildEnvironment()); }
+-export function tracedTestIdentity(root, test, inputPaths) {
++export function createCanonicalProofContext(root, verifiedDigests = null) {
++  const digests = new Map(verifiedDigests || []);
++  return {root: path.resolve(root), digest(inputPath, environment) {
++    if (!digests.has(inputPath)) digests.set(inputPath, testInputDigest(root, inputPath, environment));
++    return digests.get(inputPath);
++  }};
++}
++export function tracedTestIdentity(root, test, inputPaths, {proof = null} = {}) {
+   const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
+   // One child environment per identity: spreading the Windows process.env proxy per input path was ~90% of reuse-lookup
+   // CPU (2026-10-11 profile). The digest only reads it for @git/@tool inputs.
+   const childEnvironment = testChildEnvironment();
+-  const fileHashes = [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b)).map(inputPath => ({path: inputPath, sha256: testInputDigest(root, inputPath, childEnvironment)}));
++  const fileHashes = [...new Set(inputPaths)].sort((a, b) => a.localeCompare(b)).map(inputPath => ({path: inputPath, sha256: proof?.root === path.resolve(root) ? proof.digest(inputPath, childEnvironment) : testInputDigest(root, inputPath, childEnvironment)}));
+   const environmentSha256 = sha256(stable(tracedTestEnvironment()));
+   const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
+   const inputClosureSha256 = sha256(stable(fileHashes));
+@@ -396,12 +507,13 @@ function canonicalTestCachePath(root) {
+ export function reuseLedgerPath(root) { return path.join(path.dirname(canonicalTestCachePath(root)), "reuse_ledger.jsonl"); }
+ export function recordTestReuse(root, tests, results, candidateTreeHash) {
+   const ledgerPath = reuseLedgerPath(root), old = readReuseLedger({ledgerPath});
++  const proof = createCanonicalProofContext(root);
+   const byTest = new Map(results.map(row => [normalize(row.test), row]));
+   for (const test of tests) {
+     const name = normalize(test), row = byTest.get(name);
+-    const cached = row?.reused ? getCanonicalTestCache(root, name, {candidateTreeHash}) : null;
+-    const identity = cached ? identityForRecord(root, cached, candidateTreeHash)
+-      : row?.trace?.complete ? tracedTestIdentity(root, name, row.trace.inputPaths)
++    const cached = row?.reused ? getCanonicalTestCache(root, name, {candidateTreeHash, proof}) : null;
++    const identity = cached ? identityForRecord(root, cached, candidateTreeHash, proof)
++      : row?.trace?.complete ? tracedTestIdentity(root, name, row.trace.inputPaths, {proof})
+       : canonicalTestInputIdentity(root, name, {candidateTreeHash, forceCandidate: Boolean(row?.trace)});
+     const components = reuseComponentDigests({
+       sourceClosure: identity.inputClosureSha256,
+@@ -494,12 +606,12 @@ function writeTestCache(root, updates) {
+     try { fs.rmSync(temp, {force: true}); } finally { releaseLock(); }
+   }
+ }
+-function identityForRecord(root, row, candidateTreeHash) {
+-  if (row.cacheScope === "traced") { const inputPaths = readTraceSet(root, row.traceSetSha256); return inputPaths ? tracedTestIdentity(root, row.test, inputPaths) : null; }
++function identityForRecord(root, row, candidateTreeHash, proof = null) {
++  if (row.cacheScope === "traced") { const inputPaths = readTraceSet(root, row.traceSetSha256); return inputPaths ? tracedTestIdentity(root, row.test, inputPaths, {proof}) : null; }
+   return canonicalTestInputIdentity(root, row.test, {candidateTreeHash, forceCandidate: row.reuseDisabled === true});
+ }
+-const recordMatches = (root, row, candidateTreeHash) => {
+-  try { return identityForRecord(root, row, candidateTreeHash)?.identitySha256 === row.identitySha256; } catch { return false; }
++const recordMatches = (root, row, candidateTreeHash, proof = null) => {
++  try { return identityForRecord(root, row, candidateTreeHash, proof)?.identitySha256 === row.identitySha256; } catch { return false; }
+ };
+ function tracedCandidates(rows) {
+   // Rows are already filtered to one test by callers. Keep every distinct
+@@ -510,12 +622,12 @@ function tracedCandidates(rows) {
+   return output;
+ }
+ const FRESH_ONLY_SAME_CANDIDATE_MS = 24 * 60 * 60 * 1000;
+-export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false, allowCrossTree = true} = {}) {
++export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false, allowCrossTree = true, proof = null} = {}) {
+   if (!candidateTreeHash || isLiveTestName(test)) return null;
+   const name = normalize(test);
+   const passes = readTestCache(root).records.filter(row => row.test === name && row.status === "passed" && row.sourceIsolation === true);
+   const rows = passes.filter(row => row.reuseDisabled !== true && (!row.traceFallback || row.traceFallback.every(reason => reason === "untraced")));
+-  for (const row of [...rows].reverse()) if (row.sourceEngineTreeHash === candidateTreeHash && recordMatches(root, row, candidateTreeHash)) return {...row, reused: "same-candidate"};
++  for (const row of [...rows].reverse()) if (row.sourceEngineTreeHash === candidateTreeHash && recordMatches(root, row, candidateTreeHash, proof)) return {...row, reused: "same-candidate"};
+   // Validate once (user rule 2026-10-09): an incomplete-trace PASS cannot travel to another tree, but for the exact
+   // candidate tree and identity it ran against it is still a PASS. Re-executing it in every phase (preship affected,
+   // preship hardening, release affected, release hardening: release-train ~10 min each, serial in release) was the
+@@ -523,9 +635,9 @@ export function getCanonicalTestCache(root, test, {candidateTreeHash = null, all
+   for (const row of [...passes].reverse()) {
+     if (row.reuseDisabled !== true || row.sourceEngineTreeHash !== candidateTreeHash) continue;
+     const age = Date.now() - Date.parse(String(row.recordedAt || ""));
+-    if (Number.isFinite(age) && age >= 0 && age <= FRESH_ONLY_SAME_CANDIDATE_MS && recordMatches(root, row, candidateTreeHash)) return {...row, reused: "same-candidate-fresh"};
++    if (Number.isFinite(age) && age >= 0 && age <= FRESH_ONLY_SAME_CANDIDATE_MS && recordMatches(root, row, candidateTreeHash, proof)) return {...row, reused: "same-candidate-fresh"};
+   }
+-  if (allowCrossTree) for (const row of tracedCandidates(rows)) if (recordMatches(root, row, candidateTreeHash)) return {...row, reused: "traced-inputs"};
++  if (allowCrossTree) for (const row of tracedCandidates(rows)) if (recordMatches(root, row, candidateTreeHash, proof)) return {...row, reused: "traced-inputs"};
+   // The static closure below (2-3 s per test: an 11-minute plan for 277 tests, 2026-10-11) can only match an
+   // input-closure or trusted-baseline row; with none recorded for this test the answer is already null.
+   if (!rows.some(row => (allowCrossTree && row.cacheScope === "input-closure") || (allowBaseline && row.trustedBaseline === true))) return null;
+@@ -610,7 +722,7 @@ export function seedCanonicalTestCache(root, previousEvidence) {
+   if (seeded.length) writeTestCache(root, seeded);
+   return seeded.length;
+ }
+-export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = {}) {
++export function canonicalTestEvidence(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
+   const cacheByTest = new Map();
+   for (const row of readTestCache(root).records) {
+     const rows = cacheByTest.get(row.test) || [];
+@@ -623,7 +735,7 @@ export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} =
+     const identity = {test: normalize(test)};
+     const rows = (cacheByTest.get(normalize(test)) || []).filter(value => value.status === "passed" && value.sourceIsolation === true).reverse();
+     let row = null, currentIdentity = null;
+-    const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
++    const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash, proof); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
+     tryRows(rows.filter(value => value.sourceEngineTreeHash === candidateTreeHash))
+       || tryRows(rows.filter(value => value.trustedBaseline === true))
+       // rows is newest-first here; tracedCandidates expects record order
+@@ -871,9 +983,9 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
+     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+     if (candidateTreeHash) {
+-      const hits = new Map(), fresh = [];
++      const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
+       for (const test of tests) {
+-        const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache});
++        const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof});
+         if (hit) hits.set(test, hit);
+         else fresh.push(test);
+       }
+diff --git a/build/tools/engine_release.mjs b/build/tools/engine_release.mjs
+index 569da3f..1fbfbcf 100644
+--- a/build/tools/engine_release.mjs
++++ b/build/tools/engine_release.mjs
+@@ -10,10 +10,10 @@ import {pathToFileURL} from "node:url";
+ import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
+ import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
+ import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
+-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
++import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
+ import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
+ import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
+-import {canonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
++import {canonicalTestInputManifest, testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
+ import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
+ import {exactDigest, qualificationBinding as bindQualification, validateProviderQualificationSnapshot, validateQualificationInventory} from "./lib/provider_qualification_release.mjs";
+ import {VALIDATE_ONCE_CEILING_MS} from "./lib/validate_once_policy.mjs";
+@@ -631,6 +631,23 @@ function validateReusableRelease(root, file, expectedTreeHash) {
+ // A preship hardening pass publishes one canonical PASS per test. When every member
+ // of this exact suite still matches its current traced identity, consume that
+ // VALIDATION_RECORDED receipt instead of launching the suite again.
++const recordedSuiteProofs = new Map();
++export function preshipIdentityDigests(root, receipt, candidateTreeHash) {
++  const table = receipt?.identityTable;
++  if (!table || table.schemaVersion !== 1 || table.engineTreeHash !== candidateTreeHash || !Array.isArray(table.results)) return null;
++  const {sha256: digest, ...body} = table;
++  if (!/^[a-f0-9]{64}$/.test(String(digest || "")) || sha256(body) !== digest) return null;
++  const inputByPath = validateCanonicalTestInputManifest({schemaVersion: 2, inputs: table.inputs, externalInputs: table.externalInputs});
++  const expected = planHardeningSuite(root, "all").map(canonicalTestName);
++  if (table.results.length !== expected.length || table.results.some((row, index) => row?.test !== expected[index] || row.status !== "passed" || !Array.isArray(row.inputIdentity?.inputPaths) || row.inputIdentity.inputPaths.some(input => !inputByPath.has(input)))) return null;
++  const environment = testChildEnvironment(), verified = new Map();
++  for (const [input, digest] of inputByPath) {
++    const actual = testInputDigest(root, input, environment);
++    if (actual !== digest) return null;
++    verified.set(input, actual);
++  }
++  return verified;
++}
+ export function recordedSuiteResult(root, mode, candidateTreeHash) {
+   // Preship runs --all and records its critical subset. Single-pass test results
+   // cannot stand in for the policy's multi-round stress invocation.
+@@ -640,12 +657,25 @@ export function recordedSuiteResult(root, mode, candidateTreeHash) {
+   const priorCandidate = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+   process.env.TEST_PLAN_CANDIDATE_TREE_HASH = candidateTreeHash;
+   try {
+-    const evidence = canonicalTestEvidence(root, names, {candidateTreeHash});
+-    if (evidence.results.length !== names.length || evidence.results.some(row => row.status !== "passed" || row.sourceEngineTreeHash !== candidateTreeHash)) return null;
+-    const recordedIdentity = sha256(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})));
+     const receiptFile = path.join(root, "build/runtime/validation_recorded.json");
+     const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
+-    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || receipt.suites?.[mode]?.identitySha256 !== recordedIdentity || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
++    if (receipt.schemaVersion !== 1 || receipt.kind !== "VALIDATION_RECORDED" || receipt.step !== "preship" || receipt.engineTreeHash !== candidateTreeHash || stableStringify(receipt.suites?.[mode]?.tests) !== stableStringify(names)) return null;
++    const cacheFile = path.join(path.dirname(releaseMarkerPath(root)), "canonical_test_results.json");
++    const stat = fs.statSync(cacheFile), receiptStat = fs.statSync(receiptFile), key = `${path.resolve(root)}\0${candidateTreeHash}\0${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}\0${receiptStat.size}:${receiptStat.mtimeMs}:${receiptStat.ctimeMs}:${receiptStat.ino}`;
++    if (!recordedSuiteProofs.has(key)) {
++      recordedSuiteProofs.clear();
++      const verified = preshipIdentityDigests(root, receipt, candidateTreeHash);
++      recordedSuiteProofs.set(key, createCanonicalProofContext(root, verified));
++    }
++    const evidence = canonicalTestEvidence(root, names, {candidateTreeHash, proof: recordedSuiteProofs.get(key)});
++    // canonicalTestEvidence rechecks each recorded input against this tree and binds a
++    // cross-tree PASS to its prior isolated result. A source-tree equality check here
++    // discarded valid preship receipts whenever an unchanged test came from a prior
++    // release, causing critical and all to run again with zero child executions.
++    if (evidence.results.length !== names.length || evidence.results.some(row => row.status !== "passed" ||
++        (row.sourceEngineTreeHash !== candidateTreeHash && (row.execution !== "reused" || row.reusedResult?.resultSha256 !== row.resultSha256)))) return null;
++    const recordedIdentity = sha256(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})));
++    if (receipt.suites?.[mode]?.identitySha256 !== recordedIdentity) return null;
+     const byTest = new Map(evidence.results.map(row => [row.test, row]));
+     const outputRows = names.map(test => ({status: "PASS", test: path.posix.basename(byTest.get(test)?.test || test)}));
+     const outputSha256 = protectedSuiteOutputEvidence(outputRows.map(row => `PASS ${row.test}`).join("\n")).outputSha256;
+@@ -689,6 +719,7 @@ export function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allow
+     appendReleaseLedger(root,{step:`suite:${mode}`,status:"passed",reuseIdentitySha256:suiteIdentity,execution:"reused",validationRecorded:true,recordedIdentity:recorded.recordedIdentity});
+     return recorded;
+   }
++  recordedSuiteProofs.clear();
+   appendReleaseLedger(root, {step: `suite:${mode}`, status: "started",reuseIdentitySha256:suiteIdentity});
+   const runtime = createTestRuntime(root, `hardening-${mode}`);
+   let result;
+diff --git a/build/tools/lib/hardening_test_catalog.mjs b/build/tools/lib/hardening_test_catalog.mjs
+index c8cc368..3871dfa 100644
+--- a/build/tools/lib/hardening_test_catalog.mjs
++++ b/build/tools/lib/hardening_test_catalog.mjs
+@@ -24,6 +24,10 @@ export const STRESS_TESTS = Object.freeze([
+   "test_autopilot_workflow_resume_integration.mjs", "test_recovery_resume.mjs", "test_lease_pid_reuse.mjs",
+ ]);
+ 
++// This test writes only to unique contained fixture directories. Its five
++// stress invocations can run together without sharing a test-owned resource.
++export const STRESS_ROUND_PARALLEL_SAFE = Object.freeze(["test_p_supervisor.mjs"]);
++
+ export const HOTFIX_FRESH_TESTS = Object.freeze([
+   "build/tools/test_execution_blueprint.mjs",
+   "build/tools/test_architecture_regressions.mjs",
+diff --git a/build/tools/protected_validation_evidence.mjs b/build/tools/protected_validation_evidence.mjs
+index f52a447..e04c2a5 100644
+--- a/build/tools/protected_validation_evidence.mjs
++++ b/build/tools/protected_validation_evidence.mjs
+@@ -35,40 +35,44 @@ export function protectedSuiteOutputEvidence(output) {
+   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};
+ }
+ 
+-export function reuseRecordedProtectedCriticalSuite(root, evidence) {
++export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = () => {}} = {}) {
++  const miss = reason => { onMiss(reason); return null; };
+   const plan = evidence?.testPlan;
+   const expected = evidence?.suites?.find(row => row?.mode === "critical");
+-  if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return null;
++  if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return miss("release-plan-unavailable");
+   const byTest = new Map(plan.results.map(row => [row.test, row]));
+   const inputByPath = new Map([...(Array.isArray(plan.inputs) ? plan.inputs : []), ...(Array.isArray(plan.externalInputs) ? plan.externalInputs : [])].map(row => [row.path, row.sha256]));
++  const observedInputs = new Map();
+   const rows = [];
+   {
+   for (const test of plan.suites.critical) {
+     const row = byTest.get(test);
+-    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return null;
++    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return miss("critical-result-unavailable");
+     // A result the release itself reused from an earlier tree is release evidence for this tree too: the validator binds
+     // it (reusedResult.resultSha256 === resultSha256) and its inputs are re-hashed below. Requiring every critical row to
+     // have executed on this exact tree made each adoption replay the whole critical suite (~15 min, ship 58).
+     const reusedForTree = row.execution === "reused" && row.reusedResult?.resultSha256 === row.resultSha256 && SHA256.test(String(row.resultSha256 || ""));
+-    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return null;
++    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return miss("prior-result-unbound");
+     // The release evidence already binds the exact candidate tree and every input
+     // closure. Adoption may run under a different launcher environment, so do not
+     // turn harmless process identity noise into a second protected execution. Verify
+     // the content closure directly; the stored identity remains authenticated by the
+     // release evidence validator above.
+     const inputPaths = row.inputIdentity.inputPaths;
+-    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return null;
++    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete");
+     try {
+       for (const input of inputPaths) {
+         // Trace keys (@probe/@list/@tool/@external/@git) carry their own digest kind; repository paths are file bytes.
+-        const digest = input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input)));
+-        if (digest !== inputByPath.get(input)) return null;
++        const memoizable = !input.startsWith("@") || input.startsWith("@probe/");
++        if (!memoizable || !observedInputs.has(input)) observedInputs.set(input, input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input))));
++        const digest = observedInputs.get(input);
++        if (digest !== inputByPath.get(input)) return miss("critical-input-changed");
+       }
+-    } catch { return null; }
++    } catch { return miss("critical-input-unreadable"); }
+     rows.push({status: "PASS", test: path.posix.basename(test)});
+   }
+   const actual = protectedSuiteOutputEvidence(rows.map(row => `PASS ${row.test}`).join("\n"));
+-  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) return null;
++  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) return miss("critical-output-ledger-changed");
+   return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount, execution: "reused", validationRecorded: true};
+   }
+ }
+@@ -96,9 +100,12 @@ function unlinkDirectory(link) {
+   } else if (stat.isSymbolicLink()) fs.unlinkSync(link);
+ }
+ export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = null} = {}) {
++  if (!SHA1.test(String(sourceCommit || ""))) throw new Error("replay requires the release source commit");
+   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adopt-replay-"));
+   fs.rmdirSync(dir);
+-  const added = git("git", ["worktree", "add", "--detach", dir, "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++  // The channel overlay has the same engine tree but a different commit and
++  // channel-owned files. Reuse must compare the exact source that ran release.
++  const added = git("git", ["worktree", "add", "--detach", dir, sourceCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+   if (added.status !== 0) throw new Error(`replay checkout failed: ${added.stderr || added.stdout}`);
+   // Channels keep runtime state out of git; the release validated with the engine's committed idle
+   // runtime files, so materialize exactly those from the release source commit when absent.
+@@ -145,14 +152,15 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
+   // profiles) and retained-media absence legitimately differ from the engine tree, so a channel-root comparison could
+   // never prove reuse and every adoption replayed (~15 min, ship 58). The same checkout serves the replay on a miss.
+   const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
+-  let reused = null;
+-  try { reused = reuse ? reuse(checkout.dir, evidence) : null; } catch { reused = null; }
++  let reused = null, missReason = "reuse-unavailable";
++  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: reason => { missReason = reason; }}) : null; }
++  catch { missReason = "reuse-check-failed"; }
+   if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
+     console.error("adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)");
+     checkout.cleanup();
+     return reused;
+   }
+-  console.error("adopt: protected critical suite replay (release record reuse not provable)");
++  console.error(`adopt: protected critical suite replay (reason=${missReason})`);
+   let result;
+   try {
+   result = run(process.execPath, [path.join(checkout.dir, "build/tools/verify_project_hardening.mjs"), ...args], {
+diff --git a/build/tools/test_adopt_replay_reuse.mjs b/build/tools/test_adopt_replay_reuse.mjs
+index 4b05093..ab28152 100644
+--- a/build/tools/test_adopt_replay_reuse.mjs
++++ b/build/tools/test_adopt_replay_reuse.mjs
+@@ -1,4 +1,6 @@
+ import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
+ import path from "node:path";
+ import {test} from "node:test";
+ import {recordAdoptionReplayReuse} from "./lib/provider_qualification_release.mjs";
+@@ -26,3 +28,45 @@ test("uncached adoption replay of the critical suite has room for the release-tr
+   const {testTimeoutMs}=await import("./lib/test_timeouts.mjs");
+   assert(ADOPTION_REPLAY_TIMEOUT_MS>=2*testTimeoutMs("test_engine_release_train.mjs"),"ship 40 adoption timed out: the whole-suite bound must exceed the release-train test's own bound with headroom");
+ });
++
++test("adoption checks the release source checkout and skips an identical critical replay", async () => {
++  const {verifyProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
++  const root = makeTestTempDir("adopt-source-reuse-");
++  try {
++    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
++    fs.writeFileSync(path.join(root, "build/config/engine_release_policy.json"), JSON.stringify({suites: {critical: ["--critical"]}}));
++    const expected = protectedSuiteOutputEvidence("PASS test_fixture.mjs\n"), sourceCommit = "a".repeat(40);
++    const evidence = {sourceCommit, suites: [{mode: "critical", ...expected}]};
++    let isolatedAt = null, cleaned = false, launched = false;
++    const result = verifyProtectedCriticalSuite(root, evidence, {
++      isolate: (checkoutRoot, options) => { assert.equal(checkoutRoot, root); isolatedAt = options.sourceCommit; return {dir: root, cleanup() { cleaned = true; }}; },
++      reuse: () => ({status: "passed", outputSha256: expected.outputSha256, outputLineCount: expected.outputLineCount}),
++      run: () => { launched = true; throw new Error("critical suite was replayed"); },
++    });
++    assert.equal(isolatedAt, sourceCommit);
++    assert.equal(result.status, "passed");
++    assert.equal(cleaned, true);
++    assert.equal(launched, false);
++  } finally {removeTempDirSafe(root);}
++});
++
++test("cross-tree critical PASS reuses only while every input byte matches", async () => {
++  const {reuseRecordedProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
++  const root = makeTestTempDir("adopt-input-reuse-"), relative = "build/tools/test_fixture.mjs";
++  try {
++    const file = path.join(root, relative);
++    fs.mkdirSync(path.dirname(file), {recursive: true});
++    fs.writeFileSync(file, "first\n");
++    const inputHash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++    const tree = "a".repeat(64), prior = "b".repeat(64), resultHash = "c".repeat(64);
++    const evidence = {engineTreeHash: tree, suites: [{mode: "critical", ...protectedSuiteOutputEvidence("PASS test_fixture.mjs\n")}],
++      testPlan: {candidateEngineTreeHash: tree, suites: {critical: [relative]}, inputs: [{path: relative, sha256: inputHash}], externalInputs: [],
++        results: [{test: relative, status: "passed", sourceIsolation: true, sourceEngineTreeHash: prior,
++          execution: "reused", resultSha256: resultHash, reusedResult: {resultSha256: resultHash}, inputIdentity: {inputPaths: [relative]}}]}};
++    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence)?.status, "passed");
++    fs.writeFileSync(file, "changed\n");
++    let miss = null;
++    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }}), null);
++    assert.equal(miss, "critical-input-changed");
++  } finally {removeTempDirSafe(root);}
++});
+diff --git a/build/tools/test_affected_tests_memo.mjs b/build/tools/test_affected_tests_memo.mjs
+new file mode 100644
+index 0000000..96b75f9
+--- /dev/null
++++ b/build/tools/test_affected_tests_memo.mjs
+@@ -0,0 +1,39 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {canonicalTestInputIdentity} from "./affected_tests.mjs";
++
++const parent = fs.mkdtempSync(path.join(os.tmpdir(), "affected-identity-memo-"));
++const tree = "a".repeat(64);
++const test = "build/tools/test_sample.mjs";
++function write(root, relative, value) {
++  const file = path.join(root, relative);
++  fs.mkdirSync(path.dirname(file), {recursive: true});
++  fs.writeFileSync(file, value);
++}
++function fixture(root) {
++  write(root, test, 'import "./lib/helper.mjs"; const input = "build/config/sample.json";\n');
++  write(root, "build/tools/lib/helper.mjs", 'export const value = "build/config/sample.json";\n');
++  write(root, "build/config/sample.json", '{"value":"first"}\n');
++  write(root, "build/config/affected_tests.json", '{"schemaVersion":1,"mappings":[]}\n');
++}
++try {
++  const firstRoot = path.join(parent, "first"), secondRoot = path.join(parent, "second");
++  fixture(firstRoot); fixture(secondRoot);
++  const cold = canonicalTestInputIdentity(firstRoot, test, {candidateTreeHash: tree});
++  assert.equal(cold.inputClosureSha256, "9e88613448d232238c247aae053439ba0c497d54117c77e3726a2346d835a527", "pre-memo fixture closure stays byte identical");
++  const warm = canonicalTestInputIdentity(firstRoot, test, {candidateTreeHash: tree});
++  const independent = canonicalTestInputIdentity(secondRoot, test, {candidateTreeHash: tree});
++  assert.deepEqual(warm, cold, "memoized identity preserves every byte of the cold result");
++  assert.deepEqual(independent, cold, "an independent scan produces the same identity");
++  write(firstRoot, "build/config/sample.json", '{"value":"changed"}\n');
++  const changed = canonicalTestInputIdentity(firstRoot, test, {candidateTreeHash: tree});
++  assert.notEqual(changed.identitySha256, cold.identitySha256, "a changed shared input invalidates the identity");
++  assert.notEqual(changed.inputClosureSha256, cold.inputClosureSha256);
++  console.log("test_affected_tests_memo: PASS");
++} finally {
++  if (path.dirname(parent) !== path.resolve(os.tmpdir())) throw new Error("test temp escaped os.tmpdir");
++  fs.rmSync(parent, {recursive: true, force: true});
++}
+diff --git a/build/tools/test_engine_release_identity_table.mjs b/build/tools/test_engine_release_identity_table.mjs
+new file mode 100644
+index 0000000..5a7ff70
+--- /dev/null
++++ b/build/tools/test_engine_release_identity_table.mjs
+@@ -0,0 +1,29 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {preshipIdentityDigests} from "./engine_release.mjs";
++import {sha256} from "./protected_validation_evidence.mjs";
++
++const root = fs.mkdtempSync(path.join(os.tmpdir(), "release-identity-table-"));
++const relative = "build/tools/test_sample.mjs", file = path.join(root, relative), tree = "a".repeat(64);
++try {
++  fs.mkdirSync(path.dirname(file), {recursive: true});
++  fs.writeFileSync(file, 'console.log("sample");\n');
++  const inputHash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++  const body = {schemaVersion: 1, engineTreeHash: tree,
++    inputs: [{path: relative, sha256: inputHash}], externalInputs: [],
++    results: [{test: relative, status: "passed", inputIdentity: {inputPaths: [relative]}}]};
++  const receipt = {identityTable: {...body, sha256: sha256(body)}};
++  assert.equal(preshipIdentityDigests(root, receipt, tree)?.get(relative), inputHash, "same bytes reuse the preship digest");
++  fs.writeFileSync(file, 'console.log("changed");\n');
++  assert.equal(preshipIdentityDigests(root, receipt, tree), null, "changed bytes invalidate the handoff");
++  assert.equal(preshipIdentityDigests(root, receipt, "b".repeat(64)), null, "a different engine tree invalidates the handoff");
++  assert.equal(preshipIdentityDigests(root, {identityTable: {...receipt.identityTable, sha256: "0".repeat(64)}}, tree), null, "a tampered table cannot be reused");
++  console.log("test_engine_release_identity_table: PASS");
++} finally {
++  if (path.dirname(root) !== path.resolve(os.tmpdir())) throw new Error("test temp escaped os.tmpdir");
++  fs.rmSync(root, {recursive: true, force: true});
++}
+diff --git a/build/tools/verify_project_hardening.mjs b/build/tools/verify_project_hardening.mjs
+index 86c3aca..5ddb3d9 100644
+--- a/build/tools/verify_project_hardening.mjs
++++ b/build/tools/verify_project_hardening.mjs
+@@ -5,9 +5,9 @@ import {spawn, spawnSync} from "node:child_process";
+ import os from "node:os";
+ import crypto from "node:crypto";
+ import {performance} from "node:perf_hooks";
+-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
++import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, resourceLaneWorkers, STRESS_ROUND_PARALLEL_SAFE} from "./lib/hardening_test_catalog.mjs";
+ import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
+-import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, getCanonicalTestCache, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
++import {testChildEnvironment, collectTestTrace, orderSerialLaneTests, environmentDriftKeys, canonicalTestInputIdentity, getCanonicalTestCache, readTraceSet, tracedTestIdentity, recordCanonicalTestResults, recordCanonicalSuiteReuse, recordTestReuse, summarizeTestCacheScopes, tracedTestLaunch} from "./affected_tests.mjs";
+ import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+ import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
+ import {isReleaseCandidateStatusLine} from "./lib/preship_untracked_guard.mjs";
+@@ -30,6 +30,78 @@ const TEST_CHILD_ENV = testChildEnvironment();
+ const roundsArg = args.indexOf("--rounds");
+ const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
+ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");
++const stressPassFile = path.join(ROOT, "build/runtime/stress_test_passes.json");
++const stressHash = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
++const stressName = name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`;
++const stressProofBody = record => ({test: record.test, rounds: record.rounds, scope: record.scope, identitySha256: record.identitySha256,
++  traceSetSha256: record.traceSetSha256, outputSha256s: record.outputSha256s, sourceEngineTreeHash: record.sourceEngineTreeHash,
++  sourceCommit: record.sourceCommit, recordedAt: record.recordedAt});
++function readStressPasses() {
++  try { const body = JSON.parse(fs.readFileSync(stressPassFile, "utf8")); return body?.schemaVersion === 1 && Array.isArray(body.records) ? body.records : []; }
++  catch { return []; }
++}
++function reusableStressPass(name, records) {
++  const test = stressName(name);
++  for (const record of [...records].reverse()) {
++    if (record?.test !== test || record.rounds !== rounds || record.proofSha256 !== stressHash(stressProofBody(record))) continue;
++    if (!Array.isArray(record.outputSha256s) || record.outputSha256s.length !== rounds || record.outputSha256s.some(value => !/^[a-f0-9]{64}$/.test(value))) continue;
++    if (record.scope === "candidate") {
++      const age = Date.now() - Date.parse(String(record.recordedAt || ""));
++      if (record.sourceEngineTreeHash !== CANDIDATE_TREE_HASH || !Number.isFinite(age) || age < 0 || age > 86_400_000) continue;
++      try { if (canonicalTestInputIdentity(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH, forceCandidate: true}).identitySha256 === record.identitySha256) return record; }
++      catch {}
++      continue;
++    }
++    if (record.scope !== "traced") continue;
++    const paths = readTraceSet(ROOT, record.traceSetSha256);
++    if (!paths) continue;
++    try { if (tracedTestIdentity(ROOT, test, paths).identitySha256 === record.identitySha256) return record; }
++    catch {}
++  }
++  return null;
++}
++function recordStressPasses(results, names) {
++  if (!names.length || results.some(row => row.status !== 0) || repositoryStatus() !== startRepositoryStatus) return;
++  const records = readStressPasses(), previousCount = records.length;
++  for (const name of names) {
++    const rows = results.filter(row => row.name === name).sort((a, b) => a.round - b.round), test = stressName(name);
++    if (rows.length !== rounds || rows.some((row, index) => row.round !== index + 1)) continue;
++    // The supervisor fixture reads the entire live engine tree for a creative
++    // route revision. Its untraced root Git query makes the whole candidate
++    // tree an input; only that exact tree may reuse its multi-round PASS.
++    if (path.posix.basename(test) === "test_p_supervisor.mjs" && rows.every(row => row.trace?.complete === false && row.trace.reasons?.length === 1 && row.trace.reasons[0] === "tool-cwd-in-root:git")) {
++      let identity;
++      try { identity = canonicalTestInputIdentity(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH, forceCandidate: true}); }
++      catch { continue; }
++      const body = {test, rounds, scope: "candidate", identitySha256: identity.identitySha256, traceSetSha256: null,
++        outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};
++      records.push({...body, proofSha256: stressHash(body)});
++      continue;
++    }
++    if (rows.some(row => !row.trace?.complete || !Array.isArray(row.trace.inputPaths))) continue;
++    const inputPaths = rows[0].trace.inputPaths;
++    if (rows.some(row => JSON.stringify(row.trace.inputPaths) !== JSON.stringify(inputPaths))) continue;
++    let identity;
++    try { identity = tracedTestIdentity(ROOT, test, inputPaths); } catch { continue; }
++    if (rows.some(row => identity.fileHashes.some(input => row.trace.inputHashes?.[input.path] !== input.sha256))) continue;
++    // The trace set is content-addressed by the canonical cache writer below.
++    const cache = getCanonicalTestCache(ROOT, test, {candidateTreeHash: CANDIDATE_TREE_HASH});
++    if (!cache || cache.cacheScope !== "traced" || cache.identitySha256 !== identity.identitySha256 || !cache.traceSetSha256) continue;
++    const body = {test, rounds, scope: "traced", identitySha256: identity.identitySha256, traceSetSha256: cache.traceSetSha256,
++      outputSha256s: rows.map(row => row.outputSha256), sourceEngineTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT, recordedAt: new Date().toISOString()};
++    records.push({...body, proofSha256: stressHash(body)});
++  }
++  if (records.length === previousCount) return;
++  const temp = `${stressPassFile}.${process.pid}.tmp`;
++  try {
++    fs.mkdirSync(path.dirname(stressPassFile), {recursive: true});
++    fs.writeFileSync(temp, JSON.stringify({schemaVersion: 1, records: records.slice(-500)}));
++    fs.renameSync(temp, stressPassFile);
++  } catch (error) {
++    try { fs.rmSync(temp, {force: true}); } catch {}
++    console.error(`STRESS_PASS_CACHE_UNAVAILABLE ${error.code || "write-failed"}`);
++  }
++}
+ 
+ // Offline regressions are expected to complete in seconds; the historical slowest test is well
+ // below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for
+@@ -263,13 +335,25 @@ if (mode === "all") {
+ assertPresent(plan);
+ 
+ const results = [];
++let freshStressNames = [];
+ if (mode === "stress") {
++  const proofs = readStressPasses(), reused = new Map(plan.map(name => [name, reusableStressPass(name, proofs)]).filter(([, proof]) => proof));
++  freshStressNames = plan.filter(name => !reused.has(name));
++  const safe = freshStressNames.filter(name => STRESS_ROUND_PARALLEL_SAFE.includes(path.posix.basename(name)));
++  const serial = freshStressNames.filter(name => !safe.includes(name));
++  const safeRounds = safe.length ? Promise.all(Array.from({length: rounds}, async (_, index) =>
++    (await runAllParallel(safe)).map(row => ({...row, round: index + 1})))) : Promise.resolve([]);
+   for (let round = 1; round <= rounds; round++) {
+     console.log(`STRESS_ROUND=${round}/${rounds}`);
+-    const roundResults = await runAllParallel(plan);
+-    results.push(...roundResults.map(row => ({...row, round})));
++    for (const [name, proof] of reused) {
++      console.log(`REUSED_STRESS ${name} sourceTree=${proof.sourceEngineTreeHash}`);
++      console.log(`PASS ${name}`);
++      results.push({name, round, seconds: 0, status: 0, reused: "stress-inputs", outputSha256: proof.outputSha256s[round - 1]});
++    }
++    if (serial.length) results.push(...(await runAllParallel(serial)).map(row => ({...row, round})));
+     if (results.at(-1)?.mutation) break;
+   }
++  results.push(...(await safeRounds).flat());
+ } else if (mode === "all" && ALL_CONCURRENCY > 1) {
+   results.push(...await runAllParallel(plan));
+ } else {
+@@ -290,6 +374,7 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
+ console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.filter(row => !row.reused).length} reused=${results.filter(row => row.reused).length} total=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
+ { const drift = environmentDriftKeys(ROOT); if (drift.length) console.log(`CACHE_ENV_DRIFT keys=${drift.join(",")}`); }
+ const recordedRows = repositoryStatus() === startRepositoryStatus ? recordCanonicalTestResults(ROOT, pendingCanonicalResults) : [];
++if (mode === "stress" && failures.length === 0) recordStressPasses(results, freshStressNames);
+ { const scope = new Map(recordedRows.map(row => [row.test, row.cacheScope])); console.log(`HARDENING_CACHE_SCOPES ${summarizeTestCacheScopes(results.map(row => { const name = row.name.includes("/") ? row.name.replaceAll("\\", "/") : "build/tools/" + row.name; return {cacheScope: row.cacheRecord?.cacheScope || scope.get(name) || null, reused: row.reused || null}; }))}`); }
+ if (mode !== "stress") {
+   const names = plan.map(name => name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name);
+diff --git a/plan/tools/preship_check.sh b/plan/tools/preship_check.sh
+index 15272ef..f995abb 100644
+--- a/plan/tools/preship_check.sh
++++ b/plan/tools/preship_check.sh
+@@ -63,10 +63,15 @@ NODE
+ status=$?; [ "$status" -eq 0 ] || exit "$status"
+ node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
+ node build/tools/check_undefined_identifiers.mjs || exit $?
++phase_started=$SECONDS
+ node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
++echo "PRESHIP_PHASE affected_tests seconds=$((SECONDS-phase_started))"
+ # Run the full suite once before engine:release so its hash-bound canonical results are reused there.
+ # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
++phase_started=$SECONDS
+ node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
++echo "PRESHIP_PHASE full_hardening seconds=$((SECONDS-phase_started))"
++phase_started=$SECONDS
+ node --input-type=module - "$root" <<'NODE'
+ import fs from "node:fs";
+ import path from "node:path";
+@@ -79,17 +84,23 @@ import {stableStringify} from "./build/tools/protected_validation_evidence.mjs";
+ const root = process.argv[2], sourceCommit = String(execFileSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"})).trim();
+ const engineTreeHash = computeEngineTreeHash(root, sourceCommit).hash, suites = {};
+ process.env.TEST_PLAN_CANDIDATE_TREE_HASH = engineTreeHash;
++const allTests = planHardeningSuite(root, "all").map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
++const allEvidence = canonicalTestEvidence(root, allTests, {candidateTreeHash: engineTreeHash});
++const byTest = new Map(allEvidence.results.map(row => [row.test, row]));
+ for (const mode of ["critical", "all"]) {
+   const tests = planHardeningSuite(root, mode).map(name => name.includes("/") ? name.replaceAll("\\", "/") : `build/tools/${name}`);
+-  const evidence = canonicalTestEvidence(root, tests, {candidateTreeHash: engineTreeHash});
+-  suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(evidence.results.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
++  const rows = tests.map(test => { const row = byTest.get(test); if (!row) throw new Error(`preship evidence omits ${test}`); return row; });
++  suites[mode] = {tests, identitySha256: crypto.createHash("sha256").update(stableStringify(rows.map(row => ({test: row.test, identitySha256: row.inputIdentity.identitySha256, outputSha256: row.outputSha256})))).digest("hex")};
+ }
+-const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites};
++const tableBody = {schemaVersion: 1, engineTreeHash, inputs: allEvidence.inputs, externalInputs: allEvidence.externalInputs, results: allEvidence.results};
++const identityTable = {...tableBody, sha256: crypto.createHash("sha256").update(stableStringify(tableBody)).digest("hex")};
++const receipt = {schemaVersion: 1, kind: "VALIDATION_RECORDED", step: "preship", sourceCommit, engineTreeHash, recordedAt: new Date().toISOString(), suites, identityTable};
+ const file = path.join(root, "build/runtime/validation_recorded.json"), temp = `${file}.${process.pid}.tmp`;
+ fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temp, file);
+ console.log(`VALIDATION_RECORDED preship engineTreeHash=${engineTreeHash}`);
+ NODE
+ record_rc=$?; [ "$record_rc" -eq 0 ] || exit "$record_rc"
++echo "PRESHIP_PHASE validation_recorded seconds=$((SECONDS-phase_started))"
+ node --input-type=module - "$root" <<'NODE'
+ import {readReuseLedger, summarizeReuseLedger} from "./build/tools/lib/reuse_ledger.mjs";
+ import {reuseLedgerPath} from "./build/tools/affected_tests.mjs";

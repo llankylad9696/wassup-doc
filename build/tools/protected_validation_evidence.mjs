@@ -35,40 +35,44 @@ export function protectedSuiteOutputEvidence(output) {
   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};
 }
 
-export function reuseRecordedProtectedCriticalSuite(root, evidence) {
+export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = () => {}} = {}) {
+  const miss = reason => { onMiss(reason); return null; };
   const plan = evidence?.testPlan;
   const expected = evidence?.suites?.find(row => row?.mode === "critical");
-  if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return null;
+  if (!plan || !expected || plan.candidateEngineTreeHash !== evidence.engineTreeHash || !Array.isArray(plan.suites?.critical) || !Array.isArray(plan.results)) return miss("release-plan-unavailable");
   const byTest = new Map(plan.results.map(row => [row.test, row]));
   const inputByPath = new Map([...(Array.isArray(plan.inputs) ? plan.inputs : []), ...(Array.isArray(plan.externalInputs) ? plan.externalInputs : [])].map(row => [row.path, row.sha256]));
+  const observedInputs = new Map();
   const rows = [];
   {
   for (const test of plan.suites.critical) {
     const row = byTest.get(test);
-    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return null;
+    if (!row || row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity) return miss("critical-result-unavailable");
     // A result the release itself reused from an earlier tree is release evidence for this tree too: the validator binds
     // it (reusedResult.resultSha256 === resultSha256) and its inputs are re-hashed below. Requiring every critical row to
     // have executed on this exact tree made each adoption replay the whole critical suite (~15 min, ship 58).
     const reusedForTree = row.execution === "reused" && row.reusedResult?.resultSha256 === row.resultSha256 && SHA256.test(String(row.resultSha256 || ""));
-    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return null;
+    if (row.sourceEngineTreeHash !== evidence.engineTreeHash && !reusedForTree) return miss("prior-result-unbound");
     // The release evidence already binds the exact candidate tree and every input
     // closure. Adoption may run under a different launcher environment, so do not
     // turn harmless process identity noise into a second protected execution. Verify
     // the content closure directly; the stored identity remains authenticated by the
     // release evidence validator above.
     const inputPaths = row.inputIdentity.inputPaths;
-    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return null;
+    if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete");
     try {
       for (const input of inputPaths) {
         // Trace keys (@probe/@list/@tool/@external/@git) carry their own digest kind; repository paths are file bytes.
-        const digest = input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input)));
-        if (digest !== inputByPath.get(input)) return null;
+        const memoizable = !input.startsWith("@") || input.startsWith("@probe/");
+        if (!memoizable || !observedInputs.has(input)) observedInputs.set(input, input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input))));
+        const digest = observedInputs.get(input);
+        if (digest !== inputByPath.get(input)) return miss("critical-input-changed");
       }
-    } catch { return null; }
+    } catch { return miss("critical-input-unreadable"); }
     rows.push({status: "PASS", test: path.posix.basename(test)});
   }
   const actual = protectedSuiteOutputEvidence(rows.map(row => `PASS ${row.test}`).join("\n"));
-  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) return null;
+  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) return miss("critical-output-ledger-changed");
   return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount, execution: "reused", validationRecorded: true};
   }
 }
@@ -96,9 +100,12 @@ function unlinkDirectory(link) {
   } else if (stat.isSymbolicLink()) fs.unlinkSync(link);
 }
 export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = null} = {}) {
+  if (!SHA1.test(String(sourceCommit || ""))) throw new Error("replay requires the release source commit");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adopt-replay-"));
   fs.rmdirSync(dir);
-  const added = git("git", ["worktree", "add", "--detach", dir, "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  // The channel overlay has the same engine tree but a different commit and
+  // channel-owned files. Reuse must compare the exact source that ran release.
+  const added = git("git", ["worktree", "add", "--detach", dir, sourceCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
   if (added.status !== 0) throw new Error(`replay checkout failed: ${added.stderr || added.stdout}`);
   // Channels keep runtime state out of git; the release validated with the engine's committed idle
   // runtime files, so materialize exactly those from the release source commit when absent.
@@ -145,14 +152,15 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   // profiles) and retained-media absence legitimately differ from the engine tree, so a channel-root comparison could
   // never prove reuse and every adoption replayed (~15 min, ship 58). The same checkout serves the replay on a miss.
   const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
-  let reused = null;
-  try { reused = reuse ? reuse(checkout.dir, evidence) : null; } catch { reused = null; }
+  let reused = null, missReason = "reuse-unavailable";
+  try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: reason => { missReason = reason; }}) : null; }
+  catch { missReason = "reuse-check-failed"; }
   if (reused?.status === "passed" && reused.outputSha256 === expected.outputSha256 && reused.outputLineCount === expected.outputLineCount) {
     console.error("adopt: protected critical suite reused from the release record (input bytes verified in the release checkout)");
     checkout.cleanup();
     return reused;
   }
-  console.error("adopt: protected critical suite replay (release record reuse not provable)");
+  console.error(`adopt: protected critical suite replay (reason=${missReason})`);
   let result;
   try {
   result = run(process.execPath, [path.join(checkout.dir, "build/tools/verify_project_hardening.mjs"), ...args], {
