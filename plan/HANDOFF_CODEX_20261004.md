@@ -3289,3 +3289,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   (W527 fixes + W528 + W529 + everything since ship 71). plan/orders/W449/ship77_runner.out.
 - Preship speed-up (189ff60, ships in 78): changed tests run first with EARLY_FAIL lines in .tmp/preship.log; watch for
   PRESHIP_EARLY_FAILURES during a ship and start fixing immediately.
+
+## UPDATE 288 (2026-10-12 22:25 SAST)
+- Ship 77 preship PASSED, release FAILED after stress: test_transcript_path's traced input "@list/build/runtime" changed
+  (stress wrote stress_test_passes.json), so its preship PASS no longer matched. Fix 832a227: engine:release re-executes only
+  stale-evidence tests (staleCanonicalTests, RELEASE_EVIDENCE_REFRESH line, release step "evidence-refresh") instead of failing.
+- Ship 78 running (bg; plan/orders/W449/ship78_runner.out): carries everything since ship 71 + 189ff60 + 832a227.
+  If SHIP_EXIT=0: EP001 resumes (P03 re-plan 9 beats, P04 from 533 cached pages); read STAGE_WALLCLOCK_REVIEW after each stage.
