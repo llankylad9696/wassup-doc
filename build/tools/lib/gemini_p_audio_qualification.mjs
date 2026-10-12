@@ -8,6 +8,7 @@ import {validate as validateSchema} from "./schema_check.mjs";
 import {loadEnv} from "./env.mjs";
 import {geminiConfiguredKeyBucketPairs,runLlmTask} from "./llm_client.mjs";
 import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
+import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
 import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS,GEMINI_P_AUDIO_QUESTIONS,GEMINI_P_AUDIO_FINDING_CODES} from "./gemini_p_audio_audition.mjs";
 
 export const GEMINI_P_AUDIO_ADAPTER_ID="gemini-generate-content-p-audio-v1";
@@ -25,7 +26,15 @@ const RECEIPT="build/qualification/gemini_p_audio_v1.json";
 const STATE="build/qualification/gemini_p_audio_v1.progress.json";
 const read=(root,relative)=>JSON.parse(fs.readFileSync(resolve(root,relative),"utf8"));
 function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx",mode:0o600});fs.renameSync(tmp,file);}
-function implementationHashes(root){const files=["build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/llm_client.mjs"];const routing=read(root,"build/config/llm_routing.json");return {...Object.fromEntries(files.map(p=>[p,sha(fs.readFileSync(resolve(root,p)))])),tasks:sha(canon([routing.tasks?.["gemini-p-audio-observer"],routing.tasks?.["gemini-p-audio-reviewer"]]))};}
+export function geminiPAudioImplementationHashes(root){
+  const routing=read(root,"build/config/llm_routing.json");
+  return {...routeImplementationIdentity(root,{
+    "build/tools/lib/gemini_p_audio_qualification.mjs":{seeds:["qualifyGeminiPAudio","casePrompt","verifyCase","scoreGeminiPAudioCase"]},
+    "build/tools/lib/gemini_p_audio_audition.mjs":{seeds:["createGeminiPAudioAuditionServices","validateGeminiPAudioTask","GEMINI_P_AUDIO_RESPONSE_SCHEMAS","GEMINI_P_AUDIO_QUESTIONS","GEMINI_P_AUDIO_FINDING_CODES"]},
+    "build/tools/lib/llm_client.mjs":{seeds:["runLlmTask","callGemini","geminiConfiguredKeyBucketPairs"],exclude:["validateActualMediaTask","GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256","GEMINI_ACTUAL_MEDIA_ADAPTER","GEMINI_ACTUAL_MEDIA_TASK"]}
+  }),tasks:sha(canon([routing.tasks?.["gemini-p-audio-observer"],routing.tasks?.["gemini-p-audio-reviewer"]]))};
+}
+const implementationHashes=geminiPAudioImplementationHashes;
 function wavValid(b){if(b.length<44||b.length>10*1024*1024||b.toString("ascii",0,4)!=="RIFF"||b.toString("ascii",8,12)!=="WAVE"||b.readUInt32LE(4)+8!==b.length)return false;let off=12,fmt=false,data=false;while(off+8<=b.length){const id=b.toString("ascii",off,off+4),len=b.readUInt32LE(off+4),end=off+8+len;if(end>b.length)return false;if(id==="fmt ")fmt=len>=16&&[1,3,0xfffe].includes(b.readUInt16LE(off+8))&&b.readUInt16LE(off+10)>0&&b.readUInt32LE(off+12)>0;if(id==="data")data=len>0;off=end+len%2;}return off===b.length&&fmt&&data;}
 export function validateGeminiPAudioBenchmark({root=process.cwd(),manifestPath,now=new Date()}={}){
   if(!manifestPath)throw new Error("director-approved audio benchmark manifest is required");

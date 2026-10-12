@@ -1,0 +1,44 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-audio_only",
+    "itemId": "audio_only",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "THREE TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "three"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [
+      {
+        "code": "text_identified",
+        "severity": "info",
+        "mediaIds": [
+          "frame"
+        ],
+        "detail": "The image clearly displays the text \"THREE TONES\"."
+      },
+      {
+        "code": "tones_verified",
+        "severity": "info",
+        "mediaIds": [
+          "audio"
+        ],
+        "detail": "The audio track contains three distinct, separate tone bursts."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "40fe304e62c959baf64c25f7d83b15bc098cb6af0225d32c02f2ee2da2f72132"
+}

@@ -1,0 +1,276 @@
+diff --git a/build/tools/lib/gate_integrity.mjs b/build/tools/lib/gate_integrity.mjs
+index 085fdf5..36e2e9d 100644
+--- a/build/tools/lib/gate_integrity.mjs
++++ b/build/tools/lib/gate_integrity.mjs
+@@ -1011,6 +1011,8 @@ export const GATE_FILES_AUTO = [
+   "build/tools/p13_finalize.mjs",
+   "build/tools/lib/p_delivery_adapters.mjs",
+   "build/tools/lib/luna_image_watchthrough_qualification.mjs",
++  "build/tools/lib/route_implementation_identity.mjs",
++  "build/tools/test_route_implementation_identity.mjs",
+   "build/tools/qualify_luna_image_watchthrough.mjs",
+   "build/tools/test_w525_watchthrough_split.mjs",
+   "build/tools/test_p03_visual_plan_capacity.mjs",
+diff --git a/build/tools/lib/gemini_actual_media_qualification.mjs b/build/tools/lib/gemini_actual_media_qualification.mjs
+index becc284..3072238 100644
+--- a/build/tools/lib/gemini_actual_media_qualification.mjs
++++ b/build/tools/lib/gemini_actual_media_qualification.mjs
+@@ -4,6 +4,7 @@ import path from "node:path";
+ import {fileURLToPath} from "node:url";
+ import {GEMINI_ACTUAL_MEDIA_ADAPTER_ID, GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA, validateGeminiActualMediaRequest} from "./gemini_actual_media_observer.mjs";
+ import {runLlmTask,geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
++import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
+ import {loadEnv} from "./env.mjs";
+ 
+ const MODEL="gemini-3-flash-preview", STATEMENT_HASH="b2e7ab39b79164584faf1555e0d59bfb5632c85a423aa62972ebc8a23a6ae912";
+@@ -60,11 +61,15 @@ function validateManifest(root,manifestPath){
+   if(!scopes.has("image")||!scopes.has("audio")||!scopes.has("combined")||!mismatch)throw new Error("benchmark requires image-only, audio-only, combined and explicit mismatched-pair FAIL cases");
+   return manifest;
+ }
+-function implementationHashes(root){
+-  const files=["build/tools/lib/gemini_actual_media_observer.mjs","build/tools/lib/gemini_actual_media_qualification.mjs","build/tools/lib/llm_client.mjs"];
+-  const out=Object.fromEntries(files.map(file=>[file,sha(fs.readFileSync(resolveFile(root,file)))]));
++export function geminiActualMediaImplementationHashes(root){
++  const out=routeImplementationIdentity(root,{
++    "build/tools/lib/gemini_actual_media_observer.mjs":{seeds:["GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA","GEMINI_ACTUAL_MEDIA_ADAPTER_ID","validateGeminiActualMediaRequest","createGeminiActualMediaObserver"]},
++    "build/tools/lib/gemini_actual_media_qualification.mjs":{seeds:["qualifyGeminiActualMedia","validateManifest","scoreGeminiActualMediaCase","verifySavedCase"]},
++    "build/tools/lib/llm_client.mjs":{seeds:["runLlmTask","callGemini","geminiConfiguredKeyBucketPairs","validateActualMediaTask"],exclude:["GEMINI_P_AUDIO_TASKS"]}
++  });
+   const routing=readJson(root,"build/config/llm_routing.json");out.taskSha256=sha(canonical(routing.tasks["gemini-actual-media-observer"]));out.responseSchemaSha256=sha(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA));return out;
+ }
++const implementationHashes=geminiActualMediaImplementationHashes;
+ export function validateGeminiActualMediaQualification({root=process.cwd(),path:relative="build/qualification/gemini_actual_media_v1.json",model=MODEL,now=new Date()}={}){
+   try{
+     const recordFile=resolveFile(root,relative),record=JSON.parse(fs.readFileSync(recordFile,"utf8"));if(!record||record.schemaVersion!==1||record.artifact!=="GeminiActualMediaQualificationV1"||record.status!=="QUALIFIED"||record.source!=="live"||record.model!==model||model!==MODEL||record.adapterId!==GEMINI_ACTUAL_MEDIA_ADAPTER_ID||!Array.isArray(record.capabilities)||record.capabilities.join("|")!=="image/jpeg|audio/wav"||!Array.isArray(record.cases)||!record.cases.length||!Array.isArray(record.projectBuckets)||!record.projectBuckets.length) return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"no complete live combined-media qualification"};
+diff --git a/build/tools/lib/gemini_p_audio_qualification.mjs b/build/tools/lib/gemini_p_audio_qualification.mjs
+index f465d21..277ad68 100644
+--- a/build/tools/lib/gemini_p_audio_qualification.mjs
++++ b/build/tools/lib/gemini_p_audio_qualification.mjs
+@@ -8,6 +8,7 @@ import {validate as validateSchema} from "./schema_check.mjs";
+ import {loadEnv} from "./env.mjs";
+ import {geminiConfiguredKeyBucketPairs,runLlmTask} from "./llm_client.mjs";
+ import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
++import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
+ import {GEMINI_P_AUDIO_RESPONSE_SCHEMAS,GEMINI_P_AUDIO_QUESTIONS,GEMINI_P_AUDIO_FINDING_CODES} from "./gemini_p_audio_audition.mjs";
+ 
+ export const GEMINI_P_AUDIO_ADAPTER_ID="gemini-generate-content-p-audio-v1";
+@@ -25,7 +26,15 @@ const RECEIPT="build/qualification/gemini_p_audio_v1.json";
+ const STATE="build/qualification/gemini_p_audio_v1.progress.json";
+ const read=(root,relative)=>JSON.parse(fs.readFileSync(resolve(root,relative),"utf8"));
+ function atomicJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx",mode:0o600});fs.renameSync(tmp,file);}
+-function implementationHashes(root){const files=["build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/llm_client.mjs"];const routing=read(root,"build/config/llm_routing.json");return {...Object.fromEntries(files.map(p=>[p,sha(fs.readFileSync(resolve(root,p)))])),tasks:sha(canon([routing.tasks?.["gemini-p-audio-observer"],routing.tasks?.["gemini-p-audio-reviewer"]]))};}
++export function geminiPAudioImplementationHashes(root){
++  const routing=read(root,"build/config/llm_routing.json");
++  return {...routeImplementationIdentity(root,{
++    "build/tools/lib/gemini_p_audio_qualification.mjs":{seeds:["qualifyGeminiPAudio","casePrompt","verifyCase","scoreGeminiPAudioCase"]},
++    "build/tools/lib/gemini_p_audio_audition.mjs":{seeds:["createGeminiPAudioAuditionServices","validateGeminiPAudioTask","GEMINI_P_AUDIO_RESPONSE_SCHEMAS","GEMINI_P_AUDIO_QUESTIONS","GEMINI_P_AUDIO_FINDING_CODES"]},
++    "build/tools/lib/llm_client.mjs":{seeds:["runLlmTask","callGemini","geminiConfiguredKeyBucketPairs"],exclude:["validateActualMediaTask","GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256","GEMINI_ACTUAL_MEDIA_ADAPTER","GEMINI_ACTUAL_MEDIA_TASK"]}
++  }),tasks:sha(canon([routing.tasks?.["gemini-p-audio-observer"],routing.tasks?.["gemini-p-audio-reviewer"]]))};
++}
++const implementationHashes=geminiPAudioImplementationHashes;
+ function wavValid(b){if(b.length<44||b.length>10*1024*1024||b.toString("ascii",0,4)!=="RIFF"||b.toString("ascii",8,12)!=="WAVE"||b.readUInt32LE(4)+8!==b.length)return false;let off=12,fmt=false,data=false;while(off+8<=b.length){const id=b.toString("ascii",off,off+4),len=b.readUInt32LE(off+4),end=off+8+len;if(end>b.length)return false;if(id==="fmt ")fmt=len>=16&&[1,3,0xfffe].includes(b.readUInt16LE(off+8))&&b.readUInt16LE(off+10)>0&&b.readUInt32LE(off+12)>0;if(id==="data")data=len>0;off=end+len%2;}return off===b.length&&fmt&&data;}
+ export function validateGeminiPAudioBenchmark({root=process.cwd(),manifestPath,now=new Date()}={}){
+   if(!manifestPath)throw new Error("director-approved audio benchmark manifest is required");
+diff --git a/build/tools/lib/luna_image_watchthrough_qualification.mjs b/build/tools/lib/luna_image_watchthrough_qualification.mjs
+index 2a2584d..e458a0f 100644
+--- a/build/tools/lib/luna_image_watchthrough_qualification.mjs
++++ b/build/tools/lib/luna_image_watchthrough_qualification.mjs
+@@ -5,14 +5,22 @@ import {spawn} from "node:child_process";
+ import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
+ import {selectCodexAccounts} from "./codex_text_client.mjs";
+ import {codexAccountHome} from "./codex_accounts.mjs";
++import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
+ 
+ const RELATIVE="build/qualification/luna_image_watchthrough_v1.json";
+ const FRAMES=["plan/orders/W524/frame-one.jpg","plan/orders/W524/frame-two.jpg"];
+-const ROUTE_FILES=["build/tools/lib/codex_bounded_response.mjs","build/tools/lib/codex_text_client.mjs","build/tools/lib/p_codex_admission_services.mjs","build/tools/lib/p_luna_routes.mjs","build/tools/lib/p_actual_media_review.mjs"];
+ const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
+ const canonical=value=>JSON.stringify(value,(_,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+ const imageFile=(root,relative)=>{const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new Error("image qualification path escapes root");const bytes=fs.readFileSync(file);if(bytes[0]!==0xff||bytes[1]!==0xd8||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9)throw new Error("image qualification requires JPEG bytes");return {file,sha256:sha(bytes),byteLength:bytes.length};};
+-const implementationHashes=root=>Object.fromEntries(ROUTE_FILES.map(relative=>[relative,sha(fs.readFileSync(path.join(root,relative)))]));
++export const lunaImageWatchthroughImplementationHashes=root=>routeImplementationIdentity(root,{
++ "build/tools/lib/luna_image_watchthrough_qualification.mjs":{seeds:["qualifyLunaImageWatchthrough","invoke"]},
++ "build/tools/lib/codex_bounded_response.mjs":{seeds:["createBoundedRequest","validateBoundedWireResponse","validateBoundedCompletion"]},
++ "build/tools/lib/codex_text_client.mjs":{seeds:["callCodexText","selectCodexAccounts"]},
++ "build/tools/lib/p_codex_admission_services.mjs":{seeds:["createProductionCodexAdmissionServices"]},
++ "build/tools/lib/p_luna_routes.mjs":{seeds:["runLunaCompletion","admitLunaOutputBudget","validateLunaReceipt"]},
++ "build/tools/lib/p_actual_media_review.mjs":{seeds:["inspectPFinalWatchthroughCapability","FRAME_RESPONSE_SCHEMA","imagePrompt","currentWatchMedia","validImageCache","readWatchCache","writeWatchCache","watchHash"],watchthroughImagePhase:true}
++});
++const implementationHashes=lunaImageWatchthroughImplementationHashes;
+ export function inspectLunaImageWatchthroughQualification({root=process.cwd()}={}){
+  try{
+   const record=JSON.parse(fs.readFileSync(path.join(root,RELATIVE),"utf8")),{evidenceHash,...body}=record;
+diff --git a/build/tools/lib/route_implementation_identity.mjs b/build/tools/lib/route_implementation_identity.mjs
+new file mode 100644
+index 0000000..711ce14
+--- /dev/null
++++ b/build/tools/lib/route_implementation_identity.mjs
+@@ -0,0 +1,76 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {parse} from "acorn";
++import {ancestor} from "acorn-walk";
++
++// Versioned source binding. Parse module-scope declarations, then walk real
++// identifier references; comments, strings and property names are not dependencies.
++export const ROUTE_IMPLEMENTATION_IDENTITY_VERSION = 2;
++const sha = value => crypto.createHash("sha256").update(value).digest("hex");
++
++export function extractRouteSymbols(source, seeds, {exclude = []} = {}) {
++  const normalized = source.replace(/\r\n?/g, "\n");
++  const program = parse(normalized, {ecmaVersion:"latest",sourceType:"module"});
++  const declarations = new Map();
++  const add=(name,node,body)=>{if(declarations.has(name))throw new Error(`duplicate route symbol: ${name}`);declarations.set(name,{node,body});};
++  for(const statement of program.body){
++    const declaration=statement.type==="ExportNamedDeclaration"||statement.type==="ExportDefaultDeclaration"?statement.declaration:statement;
++    if(!declaration)continue;
++    const exportPrefix=statement===declaration?"":normalized.slice(statement.start,declaration.start);
++    if(declaration.type==="FunctionDeclaration"||declaration.type==="ClassDeclaration"){
++      if(declaration.id?.name)add(declaration.id.name,declaration,exportPrefix+normalized.slice(declaration.start,declaration.end));
++    }else if(declaration.type==="VariableDeclaration"){
++      for(const item of declaration.declarations){
++        if(item.id.type!=="Identifier")throw new Error("route source uses unsupported destructured module binding");
++        add(item.id.name,item,`${exportPrefix}${declaration.kind} ${normalized.slice(item.start,item.end)};`);
++      }
++    }
++  }
++  const omitted = new Set(exclude), selected = new Map(), pending = [...seeds];
++  while (pending.length) {
++    const name = pending.pop();
++    if (omitted.has(name) || selected.has(name)) continue;
++    const declaration=declarations.get(name);
++    if (!declaration) throw new Error(`missing route symbol: ${name}`);
++    const {body,node}=declaration;
++    selected.set(name, body);
++    ancestor(node,{Identifier(identifier,ancestors){
++      const parent=ancestors.at(-2);
++      if(parent?.type==="MemberExpression"&&parent.property===identifier&&!parent.computed)return;
++      if(parent?.type==="Property"&&parent.key===identifier&&!parent.computed&&!parent.shorthand)return;
++      if(parent?.type==="MethodDefinition"&&parent.key===identifier&&!parent.computed)return;
++      const candidate=identifier.name;
++      if(candidate!==name&&!omitted.has(candidate)&&declarations.has(candidate))pending.push(candidate);
++    }});
++  }
++  return Object.fromEntries([...selected].sort(([a], [b]) => a.localeCompare(b)).map(([name, body]) => [name, sha(body)]));
++}
++
++// The P12 split watchthrough keeps its image and audio calls in one function.
++// Bind the guarded image request phase, and reject structural changes that could
++// move image behavior outside the selected statements.
++export function extractWatchthroughImagePhase(source) {
++  const normalized=source.replace(/\r\n?/g,"\n");
++  const program=parse(normalized,{ecmaVersion:"latest",sourceType:"module"});
++  const fn=program.body.find(row=>row.type==="FunctionDeclaration"&&row.id?.name==="reviewWatchSample");
++  const statements=fn?.body?.body;
++  const initial=statements?.[0],audioStart=statements?.[5];
++  const names=initial?.declarations?.map(row=>row.id?.name);
++  if(initial?.type!=="VariableDeclaration"||initial.kind!=="const"||names?.join("|")!=="media|imageQualification|audioQualification"||audioStart?.type!=="VariableDeclaration"||audioStart.declarations?.[0]?.id?.name!=="questions"||statements[1]?.type!=="VariableDeclaration"||statements[2]?.type!=="VariableDeclaration"||statements[3]?.type!=="VariableDeclaration"||statements[4]?.type!=="IfStatement")throw new Error("P12 image request phase shape changed");
++  const parts=initial.declarations.slice(0,2).map(row=>`const ${normalized.slice(row.start,row.end)};`);
++  parts.push(...statements.slice(1,5).map(row=>normalized.slice(row.start,row.end)));
++  return sha(parts.join("\n"));
++}
++
++export function routeImplementationIdentity(root, bindings) {
++  const result = {formatVersion: ROUTE_IMPLEMENTATION_IDENTITY_VERSION};
++  for (const [relative, binding] of Object.entries(bindings).sort(([a], [b]) => a.localeCompare(b))) {
++    if (!relative.startsWith("build/tools/lib/") || relative.includes("..") || path.isAbsolute(relative)) throw new Error("invalid route source path");
++    const file = path.join(root, relative);
++    const source = fs.readFileSync(file, "utf8");
++    result[relative] = binding === "module" ? sha(source.replace(/\r\n?/g, "\n")) : extractRouteSymbols(source, binding.seeds, binding);
++    if(binding?.watchthroughImagePhase)result[relative].watchthroughImagePhase=extractWatchthroughImagePhase(source);
++  }
++  return result;
++}
+diff --git a/build/tools/test_route_implementation_identity.mjs b/build/tools/test_route_implementation_identity.mjs
+new file mode 100644
+index 0000000..8736980
+--- /dev/null
++++ b/build/tools/test_route_implementation_identity.mjs
+@@ -0,0 +1,86 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import test from "node:test";
++import {extractRouteSymbols} from "./lib/route_implementation_identity.mjs";
++import {geminiPAudioImplementationHashes} from "./lib/gemini_p_audio_qualification.mjs";
++import {geminiActualMediaImplementationHashes} from "./lib/gemini_actual_media_qualification.mjs";
++import {lunaImageWatchthroughImplementationHashes} from "./lib/luna_image_watchthrough_qualification.mjs";
++
++const sourceRoot=process.cwd();
++const files=["build/tools/lib/gemini_p_audio_qualification.mjs","build/tools/lib/gemini_p_audio_audition.mjs","build/tools/lib/gemini_actual_media_qualification.mjs","build/tools/lib/gemini_actual_media_observer.mjs","build/tools/lib/llm_client.mjs","build/tools/lib/luna_image_watchthrough_qualification.mjs","build/tools/lib/codex_bounded_response.mjs","build/tools/lib/codex_text_client.mjs","build/tools/lib/p_codex_admission_services.mjs","build/tools/lib/p_luna_routes.mjs","build/tools/lib/p_actual_media_review.mjs","build/config/llm_routing.json"];
++function withSources(fn){
++  const parent=path.join(sourceRoot,"build","runtime");fs.mkdirSync(parent,{recursive:true});
++  const root=fs.mkdtempSync(path.join(parent,"w526-identity-"));
++  try{for(const relative of files){const target=path.join(root,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(sourceRoot,relative),target);}fn(root);}finally{fs.rmSync(root,{recursive:true,force:true});}
++}
++function mutate(root,relative,oldText,newText){const file=path.join(root,relative),source=fs.readFileSync(file,"utf8");assert.ok(source.includes(oldText),`expected source marker in ${relative}`);fs.writeFileSync(file,source.replace(oldText,newText));}
++const p09=root=>geminiPAudioImplementationHashes(root);
++const p12=root=>geminiActualMediaImplementationHashes(root);
++const image=root=>lunaImageWatchthroughImplementationHashes(root);
++
++test("unrelated shared declaration leaves both route identities current",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  fs.appendFileSync(path.join(root,"build/tools/lib/llm_client.mjs"),"\nconst unrelatedW526Marker = 1;\nfunction unrelatedW526Helper(){ return unrelatedW526Marker; }\n");
++  assert.deepEqual([p09(root),p12(root)],before);
++  mutate(root,"build/tools/lib/llm_client.mjs","export function creativeAuthorTaskRoute(root, taskName) {","export function creativeAuthorTaskRoute(root, taskName) { /* unrelated edit */");
++  assert.deepEqual([p09(root),p12(root)],before);
++}));
++
++test("P12 schema pin changes only P12 identity",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/llm_client.mjs",'const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "15ff38','const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA_SHA256 = "25ff38');
++  assert.deepEqual(p09(root),before[0]);
++  assert.notDeepEqual(p12(root),before[1]);
++}));
++
++test("Gemini request builder changes stale both identities",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/llm_client.mjs","export function geminiGenerationConfig({","export function geminiGenerationConfig /* changed */ ({");
++  assert.notDeepEqual(p09(root),before[0]);assert.notDeepEqual(p12(root),before[1]);
++}));
++
++test("route response schema changes stale only their own identity",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/gemini_p_audio_audition.mjs","export const GEMINI_P_AUDIO_RESPONSE_SCHEMAS=","export const GEMINI_P_AUDIO_RESPONSE_SCHEMAS /* changed */ =");
++  assert.notDeepEqual(p09(root),before[0]);assert.deepEqual(p12(root),before[1]);
++  const after=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/gemini_actual_media_observer.mjs","export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA = {","export const GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA /* changed */ = {");
++  assert.deepEqual(p09(root),after[0]);assert.notDeepEqual(p12(root),after[1]);
++}));
++
++test("route prompt and task spec changes stale their own identity",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/gemini_p_audio_qualification.mjs","Describe only the attached audible evidence","Describe only the attached recorded evidence");
++  assert.notDeepEqual(p09(root),before[0]);assert.deepEqual(p12(root),before[1]);
++  const after=[p09(root),p12(root)];
++  mutate(root,"build/tools/lib/gemini_actual_media_qualification.mjs","Observe the attached media only.","Observe the attached media carefully.");
++  assert.deepEqual(p09(root),after[0]);assert.notDeepEqual(p12(root),after[1]);
++  const prior=p12(root),config=path.join(root,"build/config/llm_routing.json"),routing=JSON.parse(fs.readFileSync(config,"utf8"));
++  routing.tasks["gemini-actual-media-observer"].maxTokens-=1;fs.writeFileSync(config,JSON.stringify(routing));
++  assert.notDeepEqual(p12(root),prior);
++}));
++
++test("Luna image identity excludes the separate P12 actual-media transport",()=>withSources(root=>{
++  const before=image(root);
++  mutate(root,"build/tools/lib/p_actual_media_review.mjs","function createNativePActualMediaReviewTransport({","function createNativePActualMediaReviewTransport /* unrelated */ ({");
++  assert.deepEqual(image(root),before);
++  mutate(root,"build/tools/lib/p_actual_media_review.mjs","const questions=audioQuestions(sample)","const questions=audioQuestions /* audio only */ (sample)");
++  assert.deepEqual(image(root),before);
++  mutate(root,"build/tools/lib/p_actual_media_review.mjs","function imagePrompt(sample){","function imagePrompt /* changed */ (sample){");
++  assert.notDeepEqual(image(root),before);
++}));
++
++test("source extraction is deterministic across line endings and fails closed",()=>{
++  const source="const prompt = { text: 'one' };\nfunction request(){ return prompt.text; }\nconst unrelated = 4;\n";
++  assert.deepEqual(extractRouteSymbols(source,["request"]),extractRouteSymbols(source.replaceAll("\n","\r\n"),["request"]));
++  assert.throws(()=>extractRouteSymbols(source,["missing"]),/missing route symbol/);
++});
++
++test("full Gemini route identities are stable across CRLF and LF",()=>withSources(root=>{
++  const before=[p09(root),p12(root)];
++  const file=path.join(root,"build/tools/lib/llm_client.mjs"),source=fs.readFileSync(file,"utf8");
++  fs.writeFileSync(file,source.replace(/\r\n?/g,"\n"));
++  assert.deepEqual([p09(root),p12(root)],before);
++}));

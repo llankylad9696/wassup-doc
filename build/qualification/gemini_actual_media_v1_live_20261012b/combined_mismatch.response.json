@@ -1,0 +1,45 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-combined_mismatch",
+    "itemId": "combined_mismatch",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "three"
+      },
+      {
+        "questionId": "correspondence",
+        "mediaIds": [
+          "frame",
+          "audio"
+        ],
+        "answer": "mismatch"
+      }
+    ],
+    "verdict": "FAIL",
+    "findings": [
+      {
+        "code": "MISMATCHED_PAIR",
+        "severity": "error",
+        "mediaIds": [
+          "frame",
+          "audio"
+        ],
+        "detail": "The image text specifies 'TWO TONES', but three audible tone bursts were counted in the audio media."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "b5b1930dee7d6268de7a208542a005a914188120718bb237cb0b36ffcaf35f24"
+}

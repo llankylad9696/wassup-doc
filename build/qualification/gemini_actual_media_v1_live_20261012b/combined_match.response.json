@@ -1,0 +1,35 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-combined_match",
+    "itemId": "combined_match",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "two"
+      },
+      {
+        "questionId": "correspondence",
+        "mediaIds": [
+          "frame",
+          "audio"
+        ],
+        "answer": "match"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [],
+    "mayAccept": false
+  },
+  "sha256": "b7b2d950ddd2333a473380f48942ce976f6816b6b03c64ad0eae5f6825474090"
+}

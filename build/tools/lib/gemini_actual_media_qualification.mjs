@@ -4,6 +4,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {GEMINI_ACTUAL_MEDIA_ADAPTER_ID, GEMINI_ACTUAL_MEDIA_FIELD_RULES, GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA, validateGeminiActualMediaRequest} from "./gemini_actual_media_observer.mjs";
 import {runLlmTask,geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
+import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
 import {loadEnv} from "./env.mjs";
 
 const MODEL="gemini-3-flash-preview", STATEMENT_HASH="b2e7ab39b79164584faf1555e0d59bfb5632c85a423aa62972ebc8a23a6ae912";
@@ -60,11 +61,15 @@ function validateManifest(root,manifestPath){
   if(!scopes.has("image")||!scopes.has("audio")||!scopes.has("combined")||!mismatch)throw new Error("benchmark requires image-only, audio-only, combined and explicit mismatched-pair FAIL cases");
   return manifest;
 }
-function implementationHashes(root){
-  const files=["build/tools/lib/gemini_actual_media_observer.mjs","build/tools/lib/gemini_actual_media_qualification.mjs","build/tools/lib/llm_client.mjs"];
-  const out=Object.fromEntries(files.map(file=>[file,sha(fs.readFileSync(resolveFile(root,file)))]));
+export function geminiActualMediaImplementationHashes(root){
+  const out=routeImplementationIdentity(root,{
+    "build/tools/lib/gemini_actual_media_observer.mjs":{seeds:["GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA","GEMINI_ACTUAL_MEDIA_ADAPTER_ID","validateGeminiActualMediaRequest","createGeminiActualMediaObserver"]},
+    "build/tools/lib/gemini_actual_media_qualification.mjs":{seeds:["qualifyGeminiActualMedia","validateManifest","scoreGeminiActualMediaCase","verifySavedCase"]},
+    "build/tools/lib/llm_client.mjs":{seeds:["runLlmTask","callGemini","geminiConfiguredKeyBucketPairs","validateActualMediaTask"],exclude:["GEMINI_P_AUDIO_TASKS"]}
+  });
   const routing=readJson(root,"build/config/llm_routing.json");out.taskSha256=sha(canonical(routing.tasks["gemini-actual-media-observer"]));out.responseSchemaSha256=sha(canonical(GEMINI_ACTUAL_MEDIA_RESPONSE_SCHEMA));return out;
 }
+const implementationHashes=geminiActualMediaImplementationHashes;
 export function validateGeminiActualMediaQualification({root=process.cwd(),path:relative="build/qualification/gemini_actual_media_v1.json",model=MODEL,now=new Date()}={}){
   try{
     const recordFile=resolveFile(root,relative),record=JSON.parse(fs.readFileSync(recordFile,"utf8"));if(!record||record.schemaVersion!==1||record.artifact!=="GeminiActualMediaQualificationV1"||record.status!=="QUALIFIED"||record.source!=="live"||record.model!==model||model!==MODEL||record.adapterId!==GEMINI_ACTUAL_MEDIA_ADAPTER_ID||!Array.isArray(record.capabilities)||record.capabilities.join("|")!=="image/jpeg|audio/wav"||!Array.isArray(record.cases)||!record.cases.length||!Array.isArray(record.projectBuckets)||!record.projectBuckets.length) return {ok:false,code:"QUALIFICATION_REQUIRED",reason:"no complete live combined-media qualification"};

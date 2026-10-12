@@ -5,14 +5,22 @@ import {spawn} from "node:child_process";
 import {resolveCodexLauncher} from "./autopilot_supervisor.mjs";
 import {selectCodexAccounts} from "./codex_text_client.mjs";
 import {codexAccountHome} from "./codex_accounts.mjs";
+import {routeImplementationIdentity} from "./route_implementation_identity.mjs";
 
 const RELATIVE="build/qualification/luna_image_watchthrough_v1.json";
 const FRAMES=["plan/orders/W524/frame-one.jpg","plan/orders/W524/frame-two.jpg"];
-const ROUTE_FILES=["build/tools/lib/codex_bounded_response.mjs","build/tools/lib/codex_text_client.mjs","build/tools/lib/p_codex_admission_services.mjs","build/tools/lib/p_luna_routes.mjs","build/tools/lib/p_actual_media_review.mjs"];
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 const canonical=value=>JSON.stringify(value,(_,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 const imageFile=(root,relative)=>{const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new Error("image qualification path escapes root");const bytes=fs.readFileSync(file);if(bytes[0]!==0xff||bytes[1]!==0xd8||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9)throw new Error("image qualification requires JPEG bytes");return {file,sha256:sha(bytes),byteLength:bytes.length};};
-const implementationHashes=root=>Object.fromEntries(ROUTE_FILES.map(relative=>[relative,sha(fs.readFileSync(path.join(root,relative)))]));
+export const lunaImageWatchthroughImplementationHashes=root=>routeImplementationIdentity(root,{
+ "build/tools/lib/luna_image_watchthrough_qualification.mjs":{seeds:["qualifyLunaImageWatchthrough","invoke"]},
+ "build/tools/lib/codex_bounded_response.mjs":{seeds:["createBoundedRequest","validateBoundedWireResponse","validateBoundedCompletion"]},
+ "build/tools/lib/codex_text_client.mjs":{seeds:["callCodexText","selectCodexAccounts"]},
+ "build/tools/lib/p_codex_admission_services.mjs":{seeds:["createProductionCodexAdmissionServices"]},
+ "build/tools/lib/p_luna_routes.mjs":{seeds:["runLunaCompletion","admitLunaOutputBudget","validateLunaReceipt"]},
+ "build/tools/lib/p_actual_media_review.mjs":{seeds:["inspectPFinalWatchthroughCapability","FRAME_RESPONSE_SCHEMA","imagePrompt","currentWatchMedia","validImageCache","readWatchCache","writeWatchCache","watchHash"],watchthroughImagePhase:true}
+});
+const implementationHashes=lunaImageWatchthroughImplementationHashes;
 export function inspectLunaImageWatchthroughQualification({root=process.cwd()}={}){
  try{
   const record=JSON.parse(fs.readFileSync(path.join(root,RELATIVE),"utf8")),{evidenceHash,...body}=record;

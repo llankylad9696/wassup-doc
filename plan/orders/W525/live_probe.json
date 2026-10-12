@@ -24,8 +24,8 @@
       "audio/wav"
     ],
     "qualificationRefs": [
-      "4a78c36d67cf911747aa9d28f8bd1d3439ed4ecded4b2ed22aefe9726ee50e07",
-      "1ca1b6edf78729d5dae35d1a00b762437c00de93d0db7fa002ac534af78a3286"
+      "4daa5ad02178a9b18cb0c86d7ea01aa076c11ab65ce6d6159f3fbef1c1af2bb0",
+      "fdb4efd4f6d3fccda909b99475505bf3d7f4ea9fb5c9d283abb2702cd1e0f190"
     ],
     "serviceBindings": {
       "transport": true
@@ -56,5 +56,5 @@
       "sha256:8ce9dc07548ef5500559adb98f3333d8d641328de9fd31b0e2c474ba32b78401"
     ]
   },
-  "observedAt": "2026-10-12T17:35:00.621Z"
+  "observedAt": "2026-10-12T17:53:22.397Z"
 }

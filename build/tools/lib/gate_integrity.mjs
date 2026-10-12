@@ -1011,6 +1011,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/p13_finalize.mjs",
   "build/tools/lib/p_delivery_adapters.mjs",
   "build/tools/lib/luna_image_watchthrough_qualification.mjs",
+  "build/tools/lib/route_implementation_identity.mjs",
+  "build/tools/test_route_implementation_identity.mjs",
   "build/tools/qualify_luna_image_watchthrough.mjs",
   "build/tools/test_w525_watchthrough_split.mjs",
   "build/tools/test_p03_visual_plan_capacity.mjs",

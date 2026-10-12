@@ -1,0 +1,44 @@
+{
+  "observation": {
+    "schemaVersion": 1,
+    "requestId": "w526-review-image_only",
+    "itemId": "image_only",
+    "observations": [
+      {
+        "questionId": "visible_words",
+        "mediaIds": [
+          "frame"
+        ],
+        "answer": "TWO TONES"
+      },
+      {
+        "questionId": "audible_count",
+        "mediaIds": [
+          "audio"
+        ],
+        "answer": "two"
+      }
+    ],
+    "verdict": "PASS",
+    "findings": [
+      {
+        "code": "visible_text",
+        "severity": "info",
+        "mediaIds": [
+          "frame"
+        ],
+        "detail": "The text TWO TONES is visible on the screen."
+      },
+      {
+        "code": "tone_count",
+        "severity": "info",
+        "mediaIds": [
+          "audio"
+        ],
+        "detail": "Exactly two tone bursts are audible."
+      }
+    ],
+    "mayAccept": false
+  },
+  "sha256": "5655717d800e7a6e9d02b2899d3544ffe6d5f00b48f48c8d57b0a5651d8d38b7"
+}
