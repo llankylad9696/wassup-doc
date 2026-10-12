@@ -6,6 +6,8 @@ import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {buildAssetClosure, compileRenderGraph, renderGraphHash, validateRenderGraph} from "./lib/render_graph.mjs";
 import {buildPChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
+import {auditPVisualSequence,bindPVisualIntegrity,fingerprintSelectedAssets,requirePVisualSequence} from "./lib/p_visual_integrity.mjs";
+import {loadFramingPolicy} from "./lib/media_geometry.mjs";
 import {allocationNeedsDataValues,bindAllocationDataValues} from "./lib/p_data_values.mjs";
 import {enforceFairUseCaps,excerptCreditsForGraph,excerptWindowsForGraph} from "./lib/fair_use_fallback.mjs";
 
@@ -143,9 +145,14 @@ export async function produceP10(context){
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
-  if(!/^[a-z0-9][a-z0-9-]*$/.test(context.profile?.channelId||""))throw Object.assign(new Error("P10 requires the approved profile channelId"),{code:"MISSING_FIELD"});const treatmentUsage=buildTreatmentUsageRecord({channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,catalog:treatmentFitCatalogFor(context)});
   const candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
   const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
+  const fingerprints=await fingerprintSelectedAssets({root:context.root,assetManifest:combinedAssets});
+  const sequencePolicy=JSON.parse(fs.readFileSync(path.join(context.root,"build/config/storyboard_intelligence.json"),"utf8")).timeline||{};
+  requirePVisualSequence(auditPVisualSequence({renderGraph:compiled.renderGraph,allocation:boundAllocation,assetManifest:combinedAssets,candidates,opportunities:p03Opportunities,fingerprints,policy:sequencePolicy,locationKeywords:sequencePolicy.locationKeywords}));
+  const visual=await bindPVisualIntegrity({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,allocation:boundAllocation,opportunities:p03Opportunities,profile:context.profile,fingerprints,framingPolicy:loadFramingPolicy(context.root),root:context.root});
+  compiled.renderGraph=visual.renderGraph;compiled.assetClosure=visual.assetClosure;
+  if(!/^[a-z0-9][a-z0-9-]*$/.test(context.profile?.channelId||""))throw Object.assign(new Error("P10 requires the approved profile channelId"),{code:"MISSING_FIELD"});const treatmentUsage=buildTreatmentUsageRecord({channelId:context.profile.channelId,episodeId:context.episode,runId:context.runId,renderGraph:compiled.renderGraph,catalog:treatmentFitCatalogFor(context)});
   enforceFairUseCaps({root:context.root,renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,alignment});
   const excerptCredits=excerptCreditsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates});
   const excerptWindows=excerptWindowsForGraph({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,candidates,checks,allocation:boundAllocation,overlays,policy:context.policy});

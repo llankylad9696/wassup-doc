@@ -62,6 +62,7 @@ export const GATE_FILES_HARDCODED = [
   // P12/P13 verdicts and their bound delivery/retention payloads decide whether a run may close.
   "build/tools/lib/p_stage_gates.mjs",
   "build/tools/lib/p_stage_runtime.mjs",
+  "build/tools/test_w505_stage_short_circuit.mjs",
   "build/tools/lib/p_readiness.mjs",
   "build/tools/test_p_readiness_ahead_gaps.mjs",
   "build/tools/test_p_early_cutoff.mjs",
@@ -123,6 +124,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_p04_p06_contract.mjs",
   "build/schemas/PAudioPolicyV1.schema.json",
   "build/tools/test_p07_p10_contract.mjs",
+  "build/tools/test_w507_visual_integrity.mjs",
   "build/tools/lib/provider_qualification_release.mjs",
   "build/tools/lib/validate_once_policy.mjs",
   "build/tools/lib/provider_qualification_migration_root.mjs",
@@ -682,6 +684,10 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // W506 remains AUTO until the protected baseline can be reapproved at release.
+  "build/tools/lib/p_premium_gates.mjs",
+  "build/tools/lib/p_chapter_audit.mjs",
+  "build/tools/test_w506_premium_gates.mjs",
   "build/tools/lib/release_train_fixture.mjs",
   "build/tools/lib/git_batch.mjs",
   "build/tools/lib/codex_text_client.mjs",

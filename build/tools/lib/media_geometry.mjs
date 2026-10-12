@@ -19,7 +19,10 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {createRequire} from "node:module";
 import sharp from "sharp";
+const require=createRequire(import.meta.url);
+const ffprobePath=()=>{if(process.env.FFPROBE_PATH)return process.env.FFPROBE_PATH;try{return require("ffprobe-static").path;}catch{return "ffprobe";}};
 
 let cachedPolicy;
 
@@ -42,7 +45,7 @@ export function _resetPolicyCache() { cachedPolicy = undefined; }
 export function probeGeometry(file) {
   if (!fs.existsSync(file)) return { error: `file does not exist: ${file}` };
   const probe = spawnSync(
-    process.env.FFPROBE_PATH || "ffprobe",
+    ffprobePath(),
     ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,color_space,color_transfer,color_primaries", "-of", "json", file],
     { encoding: "utf8" },
   );
@@ -224,6 +227,12 @@ export function fingerprintRgbPixels(pixels, width, height, channels = 3) {
 
 export async function fingerprintVisualFile(file) {
   const {data, info} = await sharp(file).rotate().toColourspace("srgb").resize(VISUAL_FINGERPRINT_SIZE, VISUAL_FINGERPRINT_SIZE, {fit: "fill", kernel: "lanczos3"}).removeAlpha().raw().toBuffer({resolveWithObject: true});
+  return fingerprintRgbPixels(data, info.width, info.height, info.channels);
+}
+
+/** Fingerprint a decoded P05/P08 frame without writing another media file. */
+export async function fingerprintVisualBuffer(buffer) {
+  const {data, info} = await sharp(buffer).rotate().toColourspace("srgb").resize(VISUAL_FINGERPRINT_SIZE, VISUAL_FINGERPRINT_SIZE, {fit: "fill", kernel: "lanczos3"}).removeAlpha().raw().toBuffer({resolveWithObject: true});
   return fingerprintRgbPixels(data, info.width, info.height, info.channels);
 }
 

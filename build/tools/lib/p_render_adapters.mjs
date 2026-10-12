@@ -8,11 +8,30 @@ import {validateRenderGraph} from "./render_graph.mjs";
 import {validatePChapterInputIndex} from "./p_chapter_inputs.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {loadFairUsePolicy,sourceCreditCss,sourceCreditHtml} from "./fair_use_fallback.mjs";
+import {applyLookGrade} from "./look_grade.mjs";
 
 const hashFile=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const HASH=/^[a-f0-9]{64}$/i;
 function projectFile(root,relative){if(typeof relative!=="string"||path.isAbsolute(relative)||path.win32.isAbsolute(relative)||relative.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw new TypeError("unsafe P render asset path");const base=path.resolve(root),file=path.resolve(base,relative);if(!file.startsWith(`${base}${path.sep}`))throw new TypeError("P render asset escapes project root");return file;}
 const escape=value=>String(value).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+
+/** Grade one bound source once per run; the derivative is transient and keyed by source and look. */
+export function resolvePVisualSource({root,episode,runId,asset,node}={}){
+  const source=projectFile(root,asset.path),grade=node?.treatmentParameters?.visualIntegrity?.grade;
+  if(!grade?.applied)return source;
+  if(asset.sourceHash!==node.sourceHash||hashFile(source)!==node.sourceHash)throw Object.assign(new Error(`visual source ${node.assetId} changed before grading`),{code:"STALE_CHECKPOINT"});
+  const kind=asset.assetKind||asset.kind;if(!["image","video"].includes(kind))return source;
+  const ext=kind==="video"?".mp4":".png";
+  const key=renderGraphHash({sourceHash:node.sourceHash,grade,kind});
+  const relative=`build/runtime/pipeline/${episode}/runs/${runId}/visual_grade/${key}${ext}`,target=projectFile(root,relative),receipt=`${target}.provenance.json`;
+  if(fs.existsSync(target)&&fs.existsSync(receipt)){try{const row=JSON.parse(fs.readFileSync(receipt,"utf8"));if(row.originalSha256===node.sourceHash&&row.derivativeSha256===hashFile(target)&&row.grade?.look===grade.look)return target;}catch{}}
+  fs.mkdirSync(path.dirname(target),{recursive:true});
+  const outcome=applyLookGrade({inputFile:source,outputFile:target,look:grade.look,palette:grade.palette||{},mediaKind:kind,inputColorSpace:grade.inputColorSpace,outputColorSpace:kind==="video"?"bt709":"srgb",metadata:{mediaKind:kind,evidence:false},root,lutDirectory:path.dirname(target)});
+  if(outcome.status!=="graded")throw Object.assign(new Error(`visual grade failed for ${node.assetId}: ${outcome.reason}`),{code:"COVERAGE_BLOCK"});
+  return target;
+}
+
+export function pVisualFramingStyle(node){const framing=node?.treatmentParameters?.visualIntegrity?.framing||node?.geometry?.fit||"full-bleed";const fit=framing==="full-bleed"?"cover":"contain";return `object-fit:${fit};${framing==="inset-card"?"width:72%;height:72%;margin:14% auto;display:block;":""}`;}
 
 /** Emit deterministic chapter HTML directly from the closed render graph and its frozen asset manifest. */
 export async function emitGraphChapters({context,renderGraph,chapterInput,assetManifest}={}){
@@ -28,7 +47,7 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
     const nodes=renderGraph.nodes.filter(node=>node.wordStartMs<chapter.endMs&&node.wordEndMs>chapter.startMs);
     const css=[],clips=[];let track=10;
     for(const node of nodes){
-      const asset=assets.get(node.assetId),assetFile=projectFile(root,asset.path),src=path.relative(dir,assetFile).replaceAll("\\","/");
+      const asset=assets.get(node.assetId),assetFile=node.kind==="visual"?resolvePVisualSource({root,episode,runId:context.runId,asset,node}):projectFile(root,asset.path),src=path.relative(dir,assetFile).replaceAll("\\","/");
       const hold=node.kind==="visual"?chapter.presentationIntervals?.find(row=>row.beatId===node.beatId):null;
       const localStart=Math.max(hold?.startMs??node.wordStartMs,chapter.startMs),localEnd=Math.min(hold?.endMs??node.wordEndMs,chapter.endMs),startSec=(localStart-chapter.startMs)/1000,durationSec=(localEnd-localStart)/1000;
       let content="";
@@ -37,7 +56,7 @@ export async function emitGraphChapters({context,renderGraph,chapterInput,assetM
         const loaded=await loadTreatmentRenderer(root,treatment);
         const fragment=renderTreatmentFragment(loaded,{beat:{id:node.nodeId},params:node.treatmentParameters,context:{node,asset,chapter}});
         css.push(fragment.css);
-        content=`<img class="p-graph-asset" src="${escape(src)}" alt=""/><div data-treatment="${escape(node.treatmentId)}">${fragment.html}</div>`;
+        content=`<img class="p-graph-asset" style="${pVisualFramingStyle(node)}" src="${escape(src)}" alt=""/><div data-treatment="${escape(node.treatmentId)}">${fragment.html}</div>`;
       }else content=`<audio data-role="p-graph-audio" src="${escape(src)}"></audio>`;
       clips.push(`<div id="${escape(node.nodeId)}" class="clip" data-node-id="${escape(node.nodeId)}" data-treatment-id="${escape(node.treatmentId||node.kind)}" data-start="${startSec.toFixed(4)}" data-duration="${durationSec.toFixed(4)}" data-track-index="${track++}">${content}</div>`);
     }
@@ -117,7 +136,8 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
     const declaredAsset=declared.get(node.assetId),nodeWindow=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId),windowBound=Number.isInteger(nodeWindow?.sourceOffsetMs);
     const start=Math.max(node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;
-    const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),file).replaceAll("\\","/");let html="";
+    const visualFile=node.kind==="visual"?resolvePVisualSource({root,episode:ep,runId:context.runId,asset,node}):file;
+    const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),visualFile).replaceAll("\\","/");let html="";
     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
     if(kind==="data"||kind==="designed"){
       const row=(node.rendererDependencies||[]).find(dep=>rendererRegistry[dep.rendererId]);
@@ -131,7 +151,8 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
       const fragment=renderTreatmentFragment(loaded,{beat:{id:node.beatId},params:node.treatmentParameters||{},context:{node,asset,chapter:chapterInput,sourcePath:rel,sourceHash:node.sourceHash,sourceGrade:asset.sourceGrade||asset.geometry||null}});
       const windowRow=nodeWindow,hasWindow=kind==="video"&&Number.isInteger(windowRow?.sourceOffsetMs);
       const nodeStart=Math.max(node.wordStartMs,chapterInput.presentationStartMs),nodeEnd=Math.min(node.wordEndMs,chapterInput.presentationEndMs),mediaStartMs=hasWindow?windowRow.sourceOffsetMs+(nodeStart-node.wordStartMs):Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0);
-      const source=kind==="video"?(hasWindow?`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" src="${escape(rel)}" alt=""/>`;
+      const framingStyle=pVisualFramingStyle(node);
+      const source=kind==="video"?(hasWindow?`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${mediaStartMs}" data-start="${((nodeStart-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((nodeEnd-nodeStart)/1000).toFixed(3)}" data-media-start="${(mediaStartMs/1000).toFixed(3)}" muted playsinline></video>`:`<video class="p-asset" style="${framingStyle}" src="${escape(rel)}" data-source-offset-ms="${Number(declaredAsset?.sourceOffsetMs??asset.sourceOffsetMs??0)}" muted playsinline></video>`):`<img class="p-asset" style="${framingStyle}" src="${escape(rel)}" alt=""/>`;
       const credit=kind==="video"&&declaredAsset?.credit?sourceCreditHtml({assetId:node.assetId,text:declaredAsset.credit.text,rightsBasis:declaredAsset.credit.rightsBasis}):"";
       html=`<div data-registered-treatment="${escape(node.treatmentId)}">${source}<div class="p-treatment p-safe-zone" data-safe-zone="true">${fragment.html}</div>${credit}</div>`;if(fragment.css)styles.push(fragment.css);supportingAssets.push(...(fragment.supportingAssets||[]));
       if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});

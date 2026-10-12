@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
 
 const text = (v) => String(v ?? "").trim(), clamp = (v) => Math.max(0, Math.min(1, Number(v) || 0)), rootPath = (root) => path.resolve(root || process.cwd()), rel = (root, file) => path.relative(rootPath(root), path.resolve(file)).replaceAll("\\", "/");
 const LOOKS = Object.freeze({
@@ -41,7 +43,7 @@ function evidenceKind(kind, metadata = {}) {
     || /document|screenshot|label|evidence|newspaper|chart|blueprint|reconstruction/i.test(labels);
 }
 function escapeFilterPath(file) { return path.resolve(file).replaceAll("\\", "/").replaceAll(":", "\\:").replaceAll("'", "\\'"); }
-function ffmpegDefault(root) { const bundled = process.platform === "win32" ? path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg.exe") : path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg"); return process.env.FFMPEG_PATH || (fs.existsSync(bundled) ? bundled : "ffmpeg"); }
+export function resolveLookFfmpegPath(root) { const bundled = process.platform === "win32" ? path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg.exe") : path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg"); if(process.env.FFMPEG_PATH)return process.env.FFMPEG_PATH;if(fs.existsSync(bundled))return bundled;try{return require("ffmpeg-static");}catch{return "ffmpeg";} }
 export function applyLookGrade({ inputFile, outputFile, look, palette = {}, strength = 0.7, normalizationStrength = 0.18, normalizationSmoothing = 20, mediaKind = "image", inputColorSpace, outputColorSpace, metadata = {}, root = process.cwd(), lutDirectory, ffmpegPath, runner = spawnSync } = {}) {
   if (evidenceKind(mediaKind, metadata)) return { status: "skipped", reason: "evidence or reconstruction asset must remain truthful", inputFile: rel(root, inputFile) };
   const expectedColorSpace = /video|clip|footage|movie/i.test(String(mediaKind)) ? "bt709" : "srgb";
@@ -65,8 +67,8 @@ export function applyLookGrade({ inputFile, outputFile, look, palette = {}, stre
   if (!still) args.push("-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "copy", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709");
   else args.push("-frames:v", "1");
   args.push("-y", outputFile);
-  const result = runner(ffmpegPath || ffmpegDefault(root), args, { encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 8 * 1024 * 1024 });
-  if (result.status !== 0 || !fs.existsSync(outputFile)) return { status: "failed", reason: text(result.stderr).slice(-500) || `ffmpeg exit ${result.status}` };
+  const result = runner(ffmpegPath || resolveLookFfmpegPath(root), args, { encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 8 * 1024 * 1024 });
+  if (result.status !== 0 || !fs.existsSync(outputFile)) return { status: "failed", reason: text(result.error?.message || result.stderr).slice(-500) || `ffmpeg exit ${result.status}` };
 
   const sourceSha256 = crypto.createHash("sha256").update(fs.readFileSync(inputFile)).digest("hex");
   const derivativeSha256 = crypto.createHash("sha256").update(fs.readFileSync(outputFile)).digest("hex");
