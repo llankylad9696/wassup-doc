@@ -69,6 +69,14 @@ export function pProviderPreflightFromQualification({qualification, providerIds 
   return {schemaVersion: "ProviderPreflightV1", current: !error, providers, checkedAt: qualification?.issuedAt || "1970-01-01T00:00:00.000Z"};
 }
 
+// W495 compact queries carry a subset of the requirement's anchors; mode, exact query and exclusions must be unchanged.
+export function variantContextMatchesRequirement(variantContext, requirementContext) {
+  if (JSON.stringify(variantContext) === JSON.stringify(requirementContext)) return true;
+  if (!variantContext || !requirementContext || variantContext.mode !== requirementContext.mode || (variantContext.exactQuery ?? null) !== (requirementContext.exactQuery ?? null)) return false;
+  if (JSON.stringify(variantContext.exclusions ?? []) !== JSON.stringify(requirementContext.exclusions ?? [])) return false;
+  return ["entities", "places", "eras"].every(key => Array.isArray(variantContext[key]) && variantContext[key].every(term => (requirementContext[key] || []).includes(term)));
+}
+
 export function p04DiscoveryReuseIdentity() {
   // Page identity already binds the provider adapter, request, contract and normalizer.
   // This projection version changes only when the frontier's page semantics change.
@@ -114,7 +122,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
         const built=buildQueryVariants(requestOptions);
         const supplied=queries.filter(row=>row?.providerId===providerId&&row?.requirementId===requirement.opportunityId);
         const variants=supplied.length?supplied:queries.length===0?built:[];
-        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||JSON.stringify(variant.protectedContext)!==JSON.stringify(protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
+        for(const variant of variants){const valid=validateQueryVariant(variant);if(!valid.ok||variant.contractHash!==contractHash(contract)||!variantContextMatchesRequirement(variant.protectedContext,protectedContext))throw Object.assign(new Error("supplied recovery query is invalid or differs from the current qualified requirement"),{code:"SCHEMA_MISMATCH"});const resolvedRequest=resolvePProviderRequest({root:context.root,requirement,variant,contract,profile:context.profile,env:process.env});providerVariants.push({queryVariant:variant,resolvedRequest});}
       }
       catch(error){if(structuredContext){skippedProviders.push({providerId,code:error.code||"CAPABILITY_UNAVAILABLE",reason:`protected-context-unqualified:${error.code||"CAPABILITY_UNAVAILABLE"}`});protectedContextRefused=true;providerVariants.length=0;break;}throw error;}
     }

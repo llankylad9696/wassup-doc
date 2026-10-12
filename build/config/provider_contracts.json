@@ -162,6 +162,7 @@
             "research"
           ],
           "serialization": "adapter-native",
+          "userTermsPattern": "^(.*?)(?: filetype:[^ ]+)?$",
           "wideningSteps": [
             "add-approved-synonyms"
           ],
@@ -511,6 +512,7 @@
             "agency-public-domain"
           ],
           "serialization": "adapter-native",
+          "userTermsPattern": "^(.*?)(?: [(]?(?:hastemplate|insource|filetype):.*)?$",
           "wideningSteps": [
             "add-approved-synonyms"
           ],

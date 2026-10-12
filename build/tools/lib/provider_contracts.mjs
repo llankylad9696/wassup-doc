@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {admitProtectedContext} from "./provider_protected_context.mjs";
+import {admitProtectedContext, PROTECTED_TEXT_QUERY_KINDS} from "./provider_protected_context.mjs";
 import {ContractError, FIELD_STATES} from "./provider_contract_primitives.mjs";
 export {ContractError, FIELD_STATES};
 
@@ -198,7 +198,7 @@ export function buildQueryVariant({contract, query, queryKind = "text", requirem
   if (unsupported.length) throw new ContractError("CAPABILITY_UNAVAILABLE", "provider does not support one or more requested filters", {providerId: contract.providerId, filters: unsupported});
   if (!Array.isArray(negativeContext) || negativeContext.some(value => typeof value !== "string" || !value.trim())) throw new ContractError("SCHEMA_MISMATCH", "negativeContext must be an array of nonempty strings");
   const context = normalizeProtectedContext(protectedContext, query);
-  if (context.mode === "structured" && queryKind !== "text") throw new ContractError("CAPABILITY_UNAVAILABLE", "protected context capability is qualified only for text queries", {providerId: contract.providerId});
+  if (context.mode === "structured" && !PROTECTED_TEXT_QUERY_KINDS.has(queryKind)) throw new ContractError("CAPABILITY_UNAVAILABLE", "protected context capability is qualified only for text queries", {providerId: contract.providerId});
   const max = contract.effectiveMaxQueryChars;
   if (max !== null && query.length > max) throw new ContractError("CAPABILITY_UNAVAILABLE", "query exceeds the effective character limit", {providerId: contract.providerId, length: query.length, effectiveMaxQueryChars: max});
   const hash = contractHash(contract);

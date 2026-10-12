@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "ProviderReceiptIdentityV1",
   "providerId": "commons-agency",
-  "receiptSha256": "98f5b0e6ae8ac43ba32d17aa44d7b9bb1ed16bac1d12f2c48e6b90439d103884",
+  "receiptSha256": "886ce6b8709adfebe59cdf641afbe206cbc6ec35fc0fdfcd652d9fe7fcc30aa5",
   "credentialFingerprint": "da9efdeda941383081732d31a63dd0bf78b0fde2a71aafcc86db435c27fc158d",
-  "recordedAt": "2026-10-12T06:30:38.261Z"
+  "recordedAt": "2026-10-12T07:57:55.817Z"
 }

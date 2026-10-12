@@ -154,9 +154,12 @@ function loadFrontierContract(frontier, providerId) {
   return loadProviderContract(root, providerId);
 }
 
+// Frontier rows carry resolvedRequest beside the strict QueryVariantV1 keys; admission and adapters get the variant alone.
+function queryVariantOf(query){const {resolvedRequest,...variant}=query;return variant;}
+
 function protectedAdmissionIdentity(frontier,query){
   if(query.protectedContext?.mode!=="structured")return null;
-  return admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:query,now:frontier.now()});
+  return admitProtectedContext({root:frontier.root,episodeId:frontier.episodeId,contract:loadFrontierContract(frontier,query.providerId),variant:queryVariantOf(query),now:frontier.now()});
 }
 
 function pageIdentity(frontier, query, cursor, adapter) {
@@ -242,10 +245,16 @@ function providerCredentialIdentity(frontier, providerId, configured) {
     const provider = registry.providers?.find?.(row => row?.id === providerId) || registry.providers?.[providerId];
     keys = Array.isArray(provider?.keys) ? provider.keys : [];
   } catch { /* missing registry fails closed through an empty credential identity */ }
-  let fileEnv = {};
-  try { fileEnv = loadEnv(frontier.root); } catch {}
-  const values = Object.fromEntries(keys.map(key => [String(key), crypto.createHash("sha256").update(String(credential({...fileEnv, ...process.env}, String(key)) || "")).digest("hex")]));
+  const env = frontierEnv(frontier);
+  const values = Object.fromEntries(keys.map(key => [String(key), crypto.createHash("sha256").update(String(credential(env, String(key)) || "")).digest("hex")]));
   return sha256({providerId, keys: [...keys].sort(), values});
+}
+
+// The credentials the page identity is bound to are the ones the adapter call receives (channel envFile, then process env).
+const FRONTIER_ENV = new WeakMap();
+function frontierEnv(frontier) {
+  if (!FRONTIER_ENV.has(frontier)) { let fileEnv = {}; try { fileEnv = loadEnv(frontier.root); } catch {} FRONTIER_ENV.set(frontier, {...fileEnv, ...process.env}); }
+  return FRONTIER_ENV.get(frontier);
 }
 
 function circuitWorkUnit(frontier, providerId) {
@@ -816,11 +825,11 @@ function providerOptions(query, cursor, frontier) {
     protectedContext: query.protectedContext,
     negativeContext: query.negativeContext,
     cursor,
-    queryVariant: query,
+    queryVariant: queryVariantOf(query),
     nativeQuery: resolved.nativeQuery || undefined,
     limit: Number(resolved.limit || query.limit || query.pageSize || 0) || undefined,
     mediaType: filters.mediaType || resolved.mediaType || query.mediaType || undefined,
-    env: resolved.env || undefined,
+    env: resolved.env || frontierEnv(frontier),
     requestJson: resolved.requestJson || query.requestJson || undefined,
     requestDeadlineMs: Number(resolved.requestDeadlineMs || query.requestDeadlineMs || 0) || undefined,
     operation: resolved.operation || query.operation || undefined,

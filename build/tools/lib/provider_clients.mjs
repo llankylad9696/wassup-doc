@@ -1646,6 +1646,9 @@ async function searchProviderInternal(providerId, query, options, {qualification
   }
   const normalizedOptions = {
     ...(options || {}),
+    // Adapters compute rows/page_size from limit; an absent limit sent rows=NaN (Europeana 400, Openverse). Default to the
+    // contract's documented page size.
+    limit: Number.isSafeInteger(Number(options?.limit)) && Number(options.limit) > 0 ? Number(options.limit) : contract.pagination?.pageSize ?? undefined,
     qualificationProbe,
     queryKind: descriptor.queryKind,
     operation: descriptor.operation,

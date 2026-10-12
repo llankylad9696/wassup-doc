@@ -347,11 +347,29 @@ export function compareQualificationSuccessor(candidate, current, {target}={}) {
   return "successor";
 }
 
+// P04 admits every page and candidate through this reader; re-verifying the lineage (git spawns + release evidence) per
+// call cost 479 of 522 s for two requirements (2026-10-12 profile). The verified lineage is reused within one process while
+// every file it reads is unchanged (stat signature) for at most ten minutes; anchor refs and HEAD move only during a ship,
+// which restarts stage processes. Time- and credential-dependent checks below still run on every call.
+const verifiedLineageMemo=new Map();
+function lineageStatSignature(root,target){
+  const files=[path.join(root,LINEAGE_BASE),path.join(root,PROJECTION_PATH),path.join(root,"build/config/provider_registry.json"),path.join(root,"build/config/provider_contracts.json"),path.join(root,"build/config/provider_docs_audit.json"),path.join(root,POLICY_PATH),path.join(root,"build/runtime/engine_release_adoption.json"),path.join(root,"build/channel_project.json"),path.join(root,"build/production_mode.json")];
+  let ledgerStats=[];try{ledgerStats=fs.readdirSync(path.join(root,LINEAGE_BASE),{recursive:true}).sort().map(name=>{const stat=fs.statSync(path.join(root,LINEAGE_BASE,String(name)));return [String(name),stat.size,stat.mtimeMs];});}catch{}
+  return JSON.stringify([real(root),target,ledgerStats,files.map(file=>{try{const stat=fs.statSync(file);return [stat.size,stat.mtimeMs];}catch{return null;}})]);
+}
+function readVerifiedLineage(root,target){
+  const key=lineageStatSignature(root,target),hit=verifiedLineageMemo.get(key);
+  if(hit&&Date.now()-hit.at<600_000)return hit.lineage;
+  const lineage=readQualificationLineage({root,target});
+  if(verifiedLineageMemo.size>=16)verifiedLineageMemo.clear();
+  verifiedLineageMemo.set(key,{at:Date.now(),lineage});
+  return lineage;
+}
 export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now()}={}) {
   try {
     const targetInfo=parse(path.join(root,"build/channel_project.json")),target={slug:normalizeSlug(targetInfo.slug),episodeId:episodeId||parse(path.join(root,"build/production_mode.json")).episode};
     if(!/^EP\d{3}$/.test(target.episodeId||""))throw fail("qualification-evidence-stale","current channel episode identity is invalid");
-    const lineage=readQualificationLineage({root,target}),tail=lineage.tail;if(tail.kind==="MigrationRootV1")throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","generation-zero migration root grants no provider qualification");
+    const lineage=readVerifiedLineage(root,target),tail=lineage.tail;if(tail.kind==="MigrationRootV1")throw fail("QUALIFICATION_LINEAGE_MIGRATION_REQUIRED","generation-zero migration root grants no provider qualification");
     const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json"),adoption=fs.existsSync(adoptionFile)?parse(adoptionFile):null;
     const projectionPath=path.resolve(root,PROJECTION_PATH),bytes=fs.readFileSync(projectionPath);
     if(exactDigest(bytes)!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","installed projection does not match authenticated lineage");
@@ -363,8 +381,12 @@ export function readAdoptedProviderQualification({root, episodeId=null, now=Date
     if(snapshot.sourceHashes?.registry!==exactDigest(registryBytes)||snapshot.sourceHashes?.contracts!==exactDigest(contractsBytes)||snapshot.sourceHashes?.docs!==exactDigest(docsBytes)||snapshot.policyHash!==exactDigest(policyBytes))throw fail("qualification-evidence-stale","qualification source or policy inputs changed after export");
     for(const row of snapshot.rows)if(row.status==="qualified"&&row.docsHash!==exactDigest(docsBytes))throw fail("qualification-evidence-stale",`provider documentation evidence changed for ${row.providerId}`);
     const releaseFile=tail.releaseEvidence.evidencePath,release=parse(path.join(root,releaseFile));
-    validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
-    verifyAnnotatedReleaseEvidence(root,release,{targetRef:tail.releaseEvidence.tag,requireAncestor:true});
+    const releaseKey=JSON.stringify([lineageStatSignature(root,target),releaseFile,(()=>{try{const stat=fs.statSync(path.join(root,releaseFile));return [stat.size,stat.mtimeMs];}catch{return null;}})(),tail.entryDigest]),releaseHit=verifiedLineageMemo.get(releaseKey);
+    if(!releaseHit||Date.now()-releaseHit.at>=600_000){
+      validateProtectedValidationEvidence(release,{engineTreeHash:tail.acceptedIdentity.engineTreeHash,requireReleaseRecord:true});
+      verifyAnnotatedReleaseEvidence(root,release,{targetRef:tail.releaseEvidence.tag,requireAncestor:true});
+      verifiedLineageMemo.set(releaseKey,{at:Date.now()});
+    }
     if(release.releaseIdentityHash!==tail.releaseEvidence.releaseIdentityHash||release.qualificationBinding?.projectionDigest!==tail.acceptedIdentity.projectionDigest) throw fail("qualification-evidence-stale","authenticated release evidence differs from lineage tail");
     const check=validateProviderQualificationSnapshot(snapshot,{now,target:tail.acceptedIdentity.target,allowExpired:true});
     if(!check.ok) throw fail("qualification-evidence-stale",check.errors.join("; "));

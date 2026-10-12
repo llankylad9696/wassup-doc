@@ -1128,11 +1128,16 @@ function commonsAgencyForQuery(query, agency = "") {
   return String(agency || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
 }
 
-function commonsAgencySearchTerm(query, origin) {
+// CirrusSearch rejects srsearch longer than $wgCirrusSearchMaxFullTextQueryLength (300 characters on Commons).
+const COMMONS_MAX_SEARCH_CHARS = 300;
+function commonsAgencySearchTerm(query, origin, reserve = 0) {
   const contentQuery = origin === "USBR" ? query.replace(/\b(?:USBR|Bureau of Reclamation|Reclamation)\b/gi, " ").replace(/\s+/g, " ").trim() : query;
-  if (origin === "LOC") return `${contentQuery} (hastemplate:PD-USGov OR insource:"Library of Congress")`;
-  if (origin) return `${contentQuery} hastemplate:PD-USGov-${origin}`;
-  return `${contentQuery} (hastemplate:PD-USGov-NASA OR hastemplate:PD-USGov-USGS OR hastemplate:PD-USGov-NOAA OR hastemplate:PD-USGov-USACE OR hastemplate:PD-USGov-NPS OR hastemplate:PD-USGov-NARA OR hastemplate:PD-USGov-USBR)`;
+  const templates = origin === "LOC" ? `(hastemplate:PD-USGov OR insource:"Library of Congress")`
+    : origin ? `hastemplate:PD-USGov-${origin}`
+      : `(hastemplate:PD-USGov-NASA OR hastemplate:PD-USGov-USGS OR hastemplate:PD-USGov-NOAA OR hastemplate:PD-USGov-USACE OR hastemplate:PD-USGov-NPS OR hastemplate:PD-USGov-NARA OR hastemplate:PD-USGov-USBR)`;
+  const words = contentQuery.split(/\s+/).filter(Boolean);
+  while (words.length > 1 && `${words.join(" ")} ${templates}`.length + reserve > COMMONS_MAX_SEARCH_CHARS) words.pop();
+  return `${words.join(" ")} ${templates}`;
 }
 
 function commonsBroadFallbackQuery(query) {
@@ -1155,7 +1160,7 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   const makeSearchUrl = srsearch => asUrl("https://commons.wikimedia.org/w/api.php", {
     action: "query", list: "search", srnamespace: 6, srsearch: `${srsearch} ${fileFilter}`, srlimit: count, format: "json", origin: "*"
   });
-  let searchTerm = commonsAgencySearchTerm(subjectQuery, origin);
+  let searchTerm = commonsAgencySearchTerm(subjectQuery, origin, fileFilter.length + 1);
   let search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});
   let titles = (search.query?.search || []).map(item => item.title).filter(Boolean).slice(0, count);
   if (!titles.length) {
