@@ -70,3 +70,23 @@ test("cross-tree critical PASS reuses only while every input byte matches", asyn
     assert.equal(miss, "critical-input-changed");
   } finally {removeTempDirSafe(root);}
 });
+
+test("critical reuse digests inputs exactly as the release recorded them: an absent file stays reusable, a created one misses", async () => {
+  const {reuseRecordedProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
+  const {testInputDigest} = await import("./lib/canonical_test_cache_inputs.mjs");
+  const root = makeTestTempDir("adopt-absent-reuse-"), relative = "build/tools/test_fixture.mjs", absent = "build/channel_project.json";
+  try {
+    fs.mkdirSync(path.join(root, "build/tools"), {recursive: true});
+    fs.writeFileSync(path.join(root, relative), "first\n");
+    const tree = "a".repeat(64);
+    const inputs = [relative, absent].map(input => ({path: input, sha256: testInputDigest(root, input, process.env)}));
+    const evidence = {engineTreeHash: tree, suites: [{mode: "critical", ...protectedSuiteOutputEvidence("PASS test_fixture.mjs\n")}],
+      testPlan: {candidateEngineTreeHash: tree, suites: {critical: [relative]}, inputs, externalInputs: [],
+        results: [{test: relative, status: "passed", sourceIsolation: true, sourceEngineTreeHash: tree, execution: "executed", inputIdentity: {inputPaths: [relative, absent]}}]}};
+    let miss = null;
+    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }})?.status, "passed", `ship 78 adopt replayed on ${miss}`);
+    fs.writeFileSync(path.join(root, absent), "{}\n");
+    assert.equal(reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss: reason => { miss = reason; }}), null);
+    assert.equal(miss, "critical-input-changed");
+  } finally {removeTempDirSafe(root);}
+});

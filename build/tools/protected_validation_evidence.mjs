@@ -62,9 +62,11 @@ export function reuseRecordedProtectedCriticalSuite(root, evidence, {onMiss = ()
     if (!Array.isArray(inputPaths) || inputPaths.some(input => !inputByPath.has(input))) return miss("critical-input-manifest-incomplete");
     try {
       for (const input of inputPaths) {
-        // Trace keys (@probe/@list/@tool/@external/@git) carry their own digest kind; repository paths are file bytes.
+        // Same digest function the release recorded with: it encodes an absent file (build/channel_project.json in the
+        // engine) and the installed-dependency fingerprint (node_modules/.package-lock.json). Raw bytes made both miss and
+        // every adoption replayed the critical suite (10-20 min, ships 66-78).
         const memoizable = !input.startsWith("@") || input.startsWith("@probe/");
-        if (!memoizable || !observedInputs.has(input)) observedInputs.set(input, input.startsWith("@") ? testInputDigest(root, input, process.env) : exactDigest(fs.readFileSync(path.join(root, input))));
+        if (!memoizable || !observedInputs.has(input)) observedInputs.set(input, testInputDigest(root, input, process.env));
         const digest = observedInputs.get(input);
         if (digest !== inputByPath.get(input)) return miss("critical-input-changed");
       }
