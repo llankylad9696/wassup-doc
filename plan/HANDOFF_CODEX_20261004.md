@@ -3332,3 +3332,12 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   Editorial (P03, P07-P09) = Opus CLI then Sol 6.1 (bridge only for the last option). CLI account weekly-limited to 2026-10-14 18:00Z.
 - Ship 80 at sync/adopt (00:04). Next: ship 81 with 9b1499d, then start the bridge watcher; EP001 resumes P03 (14 beats via Sol).
 - Quota: at the 98% 5h stop, schedule a background sleep until reset and continue (user overnight instruction).
+
+## UPDATE 293 (2026-10-13 01:20 SAST) - overnight
+- Sol-for-editorial REVERTED (0cdf458): user 2026-10-12 rule "ALL creative decisions -> Opus 5.5" wins; editorial stays Opus,
+  served by the desktop bridge while the CLI account is weekly-limited. Ships 81 (fail: guard tests caught it), 82 OK (19 min).
+- Bridge proven live: P03's 14 unplanned beats answered via bridge-author subagents (6 batches, ~20k tokens each), P03 OK 378 s.
+  Loop: bg `node plan/tools/claude_bridge.mjs watch` -> BRIDGE_PENDING -> one bridge-author per prompt -> `submit-answers` -> watch.
+- P04 paused "qualified text structured context is required": non-text variants (map/audio/model3d/data/spatial/domain) inherited
+  structured context. Fixed (protectedTextQuery, test_p04_protected_kinds). Ship 83 running (plan/orders/W449/ship83_runner.out).
+- Lane W532 (Sol, bg): isolate per-query admission errors so one bad query never pauses P04. Collect plan/orders/W532/.
