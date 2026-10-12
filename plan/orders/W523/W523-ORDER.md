@@ -1,6 +1,6 @@
 # W523 Wall clock: ship pipeline (ship 69 = 80 min: preship 36, engine:release 20, adopt-release 21). Target: a one-file fix ships in <= 12 min.
 
-Kind: implementation
+Kind: complex
 
 START FROM (run 1 was stopped by the director; its partial diff is saved): current HEAD, then `git apply plan/orders/W523/W523.partial.patch` (your own run-1 work: engine_release.mjs recordedSuiteResult
 accepts cross-tree reused PASS rows bound by reusedResult.resultSha256; protected_validation_evidence.mjs reuse miss reasons + replay checkout

@@ -1,6 +1,6 @@
 # W524 P12 final watch-through observer: production binding (real P12 blocker found by W522)
 
-Kind: implementation
+Kind: complex
 
 START FROM: current HEAD (W522 committed 5845cc9: Gemini actual-media route re-qualified live; read plan/orders/W522/W522.report.md).
 EP001 is running toward P12 now. W522 found: P12 final watch-through calls `services.finalWatchthroughReviewTransport`
