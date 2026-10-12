@@ -96,15 +96,20 @@ export function scoreCritic(critic) {
   return {score: 1 - weighted / (total * SEVERITY_WEIGHT.critical), failedBeats: [...new Set(defects.map(row => row.beatId))].sort(), total};
 }
 
-/** Exclusions the selector must honour: critic constraints, the media now on the beat, and anything already tried and reverted. */
+/**
+ * Exclusions the selector must honour: critic constraints, the media now on the beat, and anything already tried and reverted.
+ * W519: `operations` lists every retime/reframe a beat has had applied, kept (ACCEPTED) or undone, so a beat never gets the same operation twice across
+ * rounds; `treatments` lists the treatments a reverted operation swapped to, which are never offered again on that beat.
+ */
 export function repairHistory(ledger) {
-  const excluded = {}, operations = {};
+  const excluded = {}, operations = {}, treatments = {};
   for (const round of ledger?.rounds || []) for (const row of round.decisions || []) {
-    if (!["REVERTED", "REVERTED_ERROR"].includes(row.status)) continue;
-    if (row.choice?.candidateId) (excluded[row.beatId] ||= []).push(row.choice.candidateId);
-    if (row.choice?.operation) (operations[row.beatId] ||= []).push(row.choice.operation);
+    const undone = ["REVERTED", "REVERTED_ERROR"].includes(row.status);
+    if (undone && row.choice?.candidateId) (excluded[row.beatId] ||= []).push(row.choice.candidateId);
+    if (row.choice?.operation && (undone || row.status === "ACCEPTED")) (operations[row.beatId] ||= []).push(row.choice.operation);
+    if (undone && row.choice?.operation && text(row.choice.parameters?.treatmentId)) (treatments[row.beatId] ||= []).push(row.choice.parameters.treatmentId);
   }
-  return {excluded, operations};
+  return {excluded, operations, treatments};
 }
 
 function validateChoice({defect, choice, reviewerRunId, history}) {

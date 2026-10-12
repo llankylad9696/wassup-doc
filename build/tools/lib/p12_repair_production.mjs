@@ -6,8 +6,9 @@ import {createArtifactManifest} from "./artifact_manifest.mjs";
 import {validate as validateSchema} from "./schema_check.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {sha256Hex} from "./stage_input_fingerprint.mjs";
-import {createRepairSeams} from "./p12_repair_seams.mjs";
-import {createBeatReplacementKit, deriveStageContext, loadReplacementInputs} from "./p08_beat_replacement.mjs";
+import {createRepairSeams, planOperationTarget, reallocateBeat} from "./p12_repair_seams.mjs";
+import {loadTreatmentRegistry} from "./treatment_registry.mjs";
+import {createBeatReplacementKit, deriveStageContext, loadReplacementInputs, locateBeatRow} from "./p08_beat_replacement.mjs";
 import {recordRepairDecision} from "./channel_media_memory.mjs";
 import {readPChapterInputs} from "./p_chapter_inputs.mjs";
 
@@ -212,9 +213,42 @@ export function createP12ProductionRepairSeams({context, deps = {}} = {}) {
   const retrieval = args => ensure().kit.selectRetrieval({...args, allocation: (rounds.get(args.round)?.allocation) || currentP08().allocation});
   const continuity = args => ensure().kit.selectContinuity({...args, allocation: (rounds.get(args.round)?.allocation) || currentP08().allocation});
 
-  async function applyChange({defect, choice, round}) {
+  /** The round's working copy of the committed P08 state, taken once on the first change of the round. */
+  function openRound(round) {
     const {kit, inputs} = ensure(), rs = roundState(round);
     if (!rs.p08) { rs.p08 = currentP08(); rs.allocation = rs.p08.allocation; rs.source = mergeAssets(inputs.sourceMaterializations, rs.p08.assets); rs.inventory = inputs.inventorySummary; }
+    return {kit, inputs, rs};
+  }
+
+  // ---- W519 retime / reframe: the beat keeps its media, only its treatment changes ------------------------------------------------------------
+  /** Resolves one operation to its treatment swap on the beat as it stands in this round (same planner for select and for the apply-time re-check). */
+  function planOperation({defect, operation, round, history = null, onlyTreatmentId = null}) {
+    const rs = rounds.get(round), view = rs?.p08 ? {allocation: rs.allocation, assets: rs.p08.assets} : (committed => ({allocation: committed.allocation, assets: committed.assets}))(currentP08());
+    const row = locateBeatRow({allocation: view.allocation, beatId: defect.beatId, currentCandidateIds: defect.currentCandidateIds, timestamp: defect.timestamp});
+    let registry;
+    try { registry = (deps.loadRegistry || loadTreatmentRegistry)(root); }
+    catch (error) { return {row, plan: {reason: `the treatment registry could not be read: ${String(error.message).slice(0, 160)}`}}; }
+    const asset = (view.assets?.assets || []).find(item => item.candidateId === row.candidateId);
+    return {row, plan: planOperationTarget({operation, row, mediaKind: asset?.kind, registry, triedTreatments: history?.treatments?.[defect.beatId] || [], onlyTreatmentId})};
+  }
+  const operationTarget = ({defect, operation, round, history}) => planOperation({defect, operation, round, history}).plan;
+
+  function applyOperation({defect, choice, round}) {
+    const {rs} = openRound(round), wanted = choice.parameters?.treatmentId;
+    const {row, plan} = planOperation({defect, operation: choice.operation, round, onlyTreatmentId: wanted});
+    if (!wanted || plan.treatmentId !== wanted || plan.fromTreatmentId !== choice.parameters.fromTreatmentId) throw qa(`${choice.operation} of ${defect.beatId} to ${wanted} is no longer eligible: ${plan.reason || "the beat's treatment changed"}`);
+    const edit = reallocateBeat({allocation: rs.allocation, beatId: row.beatId, fromCandidateId: row.candidateId, candidateId: row.candidateId, treatmentId: plan.treatmentId,
+      rationale: `P12 targeted repair (${defect.cause}, ${defect.severity}): ${choice.operation} ${plan.fromTreatmentId} -> ${plan.treatmentId} (${plan.basis}); ${defect.problem}`.slice(0, 480),
+      opusDecisionReceipt: row.opusDecisionReceipt, fallbackChain: plan.fallbackChain, parameterOptions: []});
+    rs.allocation = edit.allocation;
+    rs.changes.push({defect, choice, undo: edit.undo});
+    // No `media` here: an operation changes no media identity, so settle() writes no media-memory rows for it.
+    return {undoToken: `p12r${round}:${defect.beatId}:${edit.beforeHash.slice(0, 12)}`, beforeHash: edit.beforeHash, afterHash: edit.afterHash};
+  }
+
+  async function applyChange({defect, choice, round}) {
+    if (choice?.operation) return applyOperation({defect, choice, round});
+    const {kit, inputs, rs} = openRound(round);
     const prepared = await kit.prepare({choice, defect, allocation: rs.allocation, sourceMaterializations: rs.source, inventorySummary: rs.inventory});
     rs.allocation = prepared.allocation; rs.source = prepared.sourceMaterializations; rs.inventory = prepared.inventorySummary;
     const previousAsset = (rs.p08.assets.assets || []).find(asset => asset.candidateId === prepared.previous.candidateId) || null;
@@ -271,6 +305,6 @@ export function createP12ProductionRepairSeams({context, deps = {}} = {}) {
     return {status: "RECORDED", decisions: rows.length, appended};
   }
 
-  const seams = createRepairSeams({retrieval, continuity, applyChange, restoreChange, recompile, renderChapters, restoreAll});
+  const seams = createRepairSeams({retrieval, continuity, applyChange, restoreChange, recompile, renderChapters, restoreAll, supportsOperations: true, operationTarget});
   return Object.freeze({...seams, settle, maxRounds: deps.maxRounds});
 }
