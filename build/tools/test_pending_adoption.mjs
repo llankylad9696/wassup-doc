@@ -100,7 +100,10 @@ test("watcher handoff failure restores the old engine and leaves a typed stop", 
   assert.equal(f.currentHead(), "old-head");
 });
 
-test("timed-out ship removes its drain request and an exited ship is swept", () => {
+test("timed-out ship removes its drain request and an exited ship is swept", t => {
+  // Hermetic: under a real ship (preship) TQP_SHIP_PARENT_PID names the ship, not this test process.
+  const savedShipPid = process.env.TQP_SHIP_PARENT_PID; delete process.env.TQP_SHIP_PARENT_PID;
+  t.after(() => { if (savedShipPid === undefined) delete process.env.TQP_SHIP_PARENT_PID; else process.env.TQP_SHIP_PARENT_PID = savedShipPid; });
   const f = fixture();
   const runtime = path.join(f.root, "build/runtime"); fs.mkdirSync(runtime, {recursive: true});
   fs.writeFileSync(path.join(runtime, "autopilot_watch_owner.json"), JSON.stringify({pid: process.pid}));
