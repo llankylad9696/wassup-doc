@@ -198,6 +198,9 @@
     "stress": {
       "budgetMs": 10800000
     },
+    "evidence-refresh": {
+      "budgetMs": 900000
+    },
     "sync": {
       "budgetMs": 1800000
     },

@@ -4,7 +4,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, tracedTestEnvironment} from "./affected_tests.mjs";
+import {canonicalSuiteIdentity, canonicalTestEnvironment, canonicalTestEvidence, collectTestTrace, getCanonicalTestCache, planCanonicalTestReuse, readTraceSet, recordCanonicalTestResult, recordCanonicalSuiteReuse, runAffectedTests, staleCanonicalTests, tracedTestEnvironment} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {encodeTraceInput, isTraceableGitQuery, testInputDigest} from "./lib/canonical_test_cache_inputs.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -296,5 +296,22 @@ test("a tampered trace set is never reused", () => {
     runAffectedTests(root, [testName], {status: () => "", stdio: "pipe"});
     assert.equal(count("build/runtime/executions.log"), 5);
     assert.ok(getCanonicalTestCache(root, testName, {candidateTreeHash: hash(10)}), "fresh execution replaces the corrupt trace set");
-  } finally { restoreCandidate(); removeTempDirSafe(root); }
+  } finally { restoreCandidate(); }
 });
+
+test("a PASS whose traced inputs drift after it ran is listed stale and refreshed alone (ship 77)", () => {
+  try {
+    process.env.TEST_PLAN_CANDIDATE_TREE_HASH = hash(10);
+    assert.deepEqual(staleCanonicalTests(root, [testName], {candidateTreeHash: hash(10)}), []);
+    const before = count("build/runtime/executions.log");
+    write("build/config/child_input.json", '{"value":1,"drift":true}\n');
+    assert.deepEqual(staleCanonicalTests(root, [testName], {candidateTreeHash: hash(10)}), [testName]);
+    assert.throws(() => canonicalTestEvidence(root, [testName], {candidateTreeHash: hash(10)}), /missing a current isolated PASS/);
+    assert.equal(runAffectedTests(root, [testName], {status: () => "", stdio: "pipe"})[0].status, "passed");
+    assert.equal(count("build/runtime/executions.log"), before + 1);
+    assert.deepEqual(staleCanonicalTests(root, [testName], {candidateTreeHash: hash(10)}), []);
+    assert.equal(canonicalTestEvidence(root, [testName], {candidateTreeHash: hash(10)}).results[0].execution, "executed");
+  } finally { restoreCandidate(); }
+});
+
+test.after(() => removeTempDirSafe(root));

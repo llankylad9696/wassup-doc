@@ -725,26 +725,41 @@ export function seedCanonicalTestCache(root, previousEvidence) {
   if (seeded.length) writeTestCache(root, seeded);
   return seeded.length;
 }
-export function canonicalTestEvidence(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
+function canonicalCacheByTest(root) {
   const cacheByTest = new Map();
   for (const row of readTestCache(root).records) {
     const rows = cacheByTest.get(row.test) || [];
     rows.push(row);
     cacheByTest.set(row.test, rows);
   }
+  return cacheByTest;
+}
+function currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof) {
+  const rows = (cacheByTest.get(normalize(test)) || []).filter(value => value.status === "passed" && value.sourceIsolation === true).reverse();
+  let row = null, currentIdentity = null;
+  const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash, proof); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
+  tryRows(rows.filter(value => value.sourceEngineTreeHash === candidateTreeHash))
+    || tryRows(rows.filter(value => value.trustedBaseline === true))
+    // rows is newest-first here; tracedCandidates expects record order
+    // (oldest-first) and reverses it itself.
+    || tryRows([...tracedCandidates(rows.filter(value => value.trustedBaseline !== true).reverse()), ...rows.filter(value => value.cacheScope === "input-closure" && value.trustedBaseline !== true)]);
+  return row ? {row, currentIdentity} : null;
+}
+// Tests whose recorded PASS no longer matches its current inputs (e.g. a directory-scanning test whose traced
+// build/runtime listing changed while release stress ran, ship 77 2026-10-12). The release re-executes only these.
+export function staleCanonicalTests(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
+  const cacheByTest = canonicalCacheByTest(root);
+  return tests.filter(test => !currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof));
+}
+export function canonicalTestEvidence(root, tests, {candidateTreeHash = null, proof = createCanonicalProofContext(root)} = {}) {
+  const cacheByTest = canonicalCacheByTest(root);
   const results = [], inputFiles = new Map();
   for (const test of tests) {
     // Only the normalized name was used from a full static-closure identity here (2-3 s per test, ~600 tests per preship).
     const identity = {test: normalize(test)};
-    const rows = (cacheByTest.get(normalize(test)) || []).filter(value => value.status === "passed" && value.sourceIsolation === true).reverse();
-    let row = null, currentIdentity = null;
-    const tryRows = candidates => { for (const candidate of candidates) { const current = identityForRecord(root, candidate, candidateTreeHash, proof); if (current?.identitySha256 === candidate.identitySha256) { row = candidate; currentIdentity = current; return true; } } return false; };
-    tryRows(rows.filter(value => value.sourceEngineTreeHash === candidateTreeHash))
-      || tryRows(rows.filter(value => value.trustedBaseline === true))
-      // rows is newest-first here; tracedCandidates expects record order
-      // (oldest-first) and reverses it itself.
-      || tryRows([...tracedCandidates(rows.filter(value => value.trustedBaseline !== true).reverse()), ...rows.filter(value => value.cacheScope === "input-closure" && value.trustedBaseline !== true)]);
-    if (!row) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
+    const found = currentEvidenceRow(root, test, cacheByTest, candidateTreeHash, proof);
+    if (!found) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
+    const {row, currentIdentity} = found;
     const sameTree = row.sourceEngineTreeHash === candidateTreeHash;
     const resultSha256 = sha256(stable({test: currentIdentity.test, identitySha256: currentIdentity.identitySha256, inputClosureSha256: currentIdentity.inputClosureSha256,
       outputSha256: row.outputSha256, sourceIsolation: row.sourceIsolation, sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit}));

@@ -10,7 +10,7 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker, releaseMarkerPath} from "./lib/release_marker.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, staleCanonicalTests, canonicalTestInputIdentity, canonicalTestEnvironment, createCanonicalProofContext, testChildEnvironment, seedCanonicalTestCache, readTraceSet, tracedTestIdentity, VOLATILE_RUNTIME_INPUT} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {canonicalTestInputManifest, testInputDigest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
@@ -952,6 +952,15 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
     const stressTests = planHardeningSuite(root, "stress").map(canonicalTestName);
     const canonicalTests = [...new Set([...affected.tests.map(canonicalTestName), ...criticalTests, ...allTests, ...(stressRequired ? stressTests : [])])].sort((a, b) => a.localeCompare(b));
     const targetedFailureByTest = new Map(targetedFailures.map(row => [canonicalTestName(row.test), row]));
+    // A PASS whose inputs drifted after it ran (stress rounds write build/runtime, which directory-scanning tests list)
+    // is re-executed alone; failing the whole release here cost ship 77 its 23-minute run.
+    const staleTests = staleCanonicalTests(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
+    if (staleTests.length) {
+      console.log(`RELEASE_EVIDENCE_REFRESH ${staleTests.length} ${staleTests.join(" ")}`);
+      const refreshed = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "evidence-refresh", () => runAffectedTests(root, staleTests, {run: runTest, continueOnFailure: true, stdio: "pipe"}));
+      const refreshFailures = refreshed.filter(row => row?.status !== "passed");
+      if (refreshFailures.length) throw new Error(`release evidence refresh failed: ${refreshFailures.map(row => row.test).join(", ")}`);
+    }
     const canonicalEvidence = canonicalTestEvidence(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
     const inputByPath = new Map([...canonicalEvidence.inputs, ...canonicalEvidence.externalInputs].map(row => [row.path, row]));
     const failedRows = [];
