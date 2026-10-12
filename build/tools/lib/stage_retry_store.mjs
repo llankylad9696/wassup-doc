@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
 import {canonicalizeForHash, pStageReceiptContentIdentity} from "./stage_input_fingerprint.mjs";
@@ -61,8 +62,20 @@ export function computePStageInputIdentity({root=process.cwd(),episodeId,stageId
   const jobIdentity=job?{jobId:job.jobId,episode:job.episode,revision:job.revision??0,pipelineId:job.pipelineId||null,inputs:job.inputs||{},jobDir:jobDir?path.relative(base,path.resolve(base,jobDir)).replaceAll("\\","/"):null}:null;
   return digest({episodeId,stageId,jobIdentity,hashes,previousReceiptHash});
 }
-export function stageRouteHealthHash(_policy={}, {root=process.cwd(),env=process.env}={}){
+// Codex subscription accounts are part of the route: a hold caused by a logged-out / replaced account (2026-10-12: EP001 P01 parked on
+// "zero-charge billing evidence unavailable" while account B was being re-logged) must release when the account state changes. Only the
+// login MODE is read (never token values) plus the account inventory file that restricts production accounts.
+function codexAccountRouteState(base,homeDir){
+  const state={};
+  for(const [id,dir] of [["codex-a",".codex"],["codex-b",".codex-b"],["codex-c",".codex-c"]]){
+    try{const auth=JSON.parse(fs.readFileSync(path.join(homeDir,dir,"auth.json"),"utf8"));state[id]={authMode:typeof auth?.auth_mode==="string"?auth.auth_mode:null,subscription:typeof auth?.tokens?.access_token==="string"&&auth.tokens.access_token.length>0,apiKey:auth?.OPENAI_API_KEY!=null};}
+    catch{state[id]=null;}
+  }
+  try{state.inventory=digest(fs.readFileSync(path.join(base,".tmp","codex_homes")));}catch{state.inventory=null;}
+  return state;
+}
+export function stageRouteHealthHash(_policy={}, {root=process.cwd(),env=process.env,homeDir=os.homedir()}={}){
   const base=path.resolve(root),routeHashes={};for(const rel of ["build/config/llm_routing.json","build/config/worker_orchestration.json","build/config/provider_registry.json","build/runtime/provider_health.json"]){try{routeHashes[rel]=digest(fs.readFileSync(path.join(base,rel)));}catch{routeHashes[rel]=null;}}
   const credentials=Object.keys(env).filter(key=>/^(GEMINI|OPENAI|ANTHROPIC|PIXABAY|PEXELS|WIKIMEDIA|ARCHIVES)_.*(KEY|TOKEN)$/i.test(key)).sort().map(key=>[key,Boolean(env[key])]);
-  return digest({routeHashes,credentials});
+  return digest({routeHashes,credentials,codexAccounts:codexAccountRouteState(base,homeDir)});
 }
