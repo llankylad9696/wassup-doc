@@ -3324,3 +3324,11 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   ("resets Oct 14, 8pm (Africa/Harare)", HTTP 429). This session's account differs (80% weekly). Needs user: log the
   production CLI into an account with weekly quota, or wait until 2026-10-14 18:00Z. P01-P03 stage reviews OK.
 - Later speed item: split harness identity (runner launch contract vs scheduler) so runner-only edits do not rerun all tests.
+
+## UPDATE 292 (2026-10-13 00:20 SAST) - user away overnight
+- User (DECISIONS W531): Claude calls may use whichever account is logged in locally; continue after 5h resets overnight;
+  Sol 6.1 may replace Opus to save Claude quota. Built 9b1499d: CLI usage-limit -> channel mailbox build/runtime/claude_bridge;
+  director drains with `node plan/tools/claude_bridge.mjs watch` (bg) -> bridge-author subagents -> `submit`.
+  Editorial (P03, P07-P09) = Opus CLI then Sol 6.1 (bridge only for the last option). CLI account weekly-limited to 2026-10-14 18:00Z.
+- Ship 80 at sync/adopt (00:04). Next: ship 81 with 9b1499d, then start the bridge watcher; EP001 resumes P03 (14 beats via Sol).
+- Quota: at the 98% 5h stop, schedule a background sleep until reset and continue (user overnight instruction).
