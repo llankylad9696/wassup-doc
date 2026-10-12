@@ -21,7 +21,7 @@ import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.
 import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
 import {parsePModelJson} from "./p_model_json.mjs";
 import {validateLunaReceipt} from "./p_luna_routes.mjs";
-import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts} from "./p_actual_media_review.mjs";
+import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport} from "./p_actual_media_review.mjs";
 import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
@@ -604,6 +604,7 @@ export function createP12ProductionServices({context} = {}) {
   if (!context?.serviceCapability || context.stageId !== "P12") throw new TypeError("P12 production adapters require the current P12 service capability");
   const root = context.root, episode = context.episode;
   const routes = context.services?.pRouteClients || createPRouteClients({context});
+  context.services.finalWatchthroughReviewTransport=createPFinalWatchthroughReviewTransport({context,services:context.services});
   let finalMediaAuditEvidence = null;
   context.services.adapterTools.set("p12-guarded-concat", async request => guardedP12Concat(request));
   context.services.adapterTools.set("p12-final-media-audit", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-final-media-audit", stageRunId: active.stageRunId,

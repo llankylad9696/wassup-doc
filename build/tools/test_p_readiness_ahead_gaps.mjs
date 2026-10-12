@@ -7,12 +7,13 @@ const row=(id,stages,status="FAIL",extra={})=>({id,stages,status,required:true,a
 {
   const result=splitPReadinessBlockingRows([
     row("route.actual-media:p12-independent-review",["P12"],"FAIL"),
+    row("route.watchthrough:p12-independent-review",["P12"],"FAIL"),
     row("p00-route",["P00"],"FAIL"),
     row("p11-route",["P11"],"UNKNOWN"),
     row("undetermined-ahead",["P12"],"PASS",{applicability:"undetermined"}),
     row("optional-ahead",["P12"],"FAIL",{required:false}),
   ],"P00");
-  assert.deepEqual(result.aheadBlockingIds,["route.actual-media:p12-independent-review","p11-route"]);
+  assert.deepEqual(result.aheadBlockingIds,["route.actual-media:p12-independent-review","route.watchthrough:p12-independent-review","p11-route"]);
   assert.deepEqual(result.blockingIds,["p00-route","undetermined-ahead"]);
 }
 

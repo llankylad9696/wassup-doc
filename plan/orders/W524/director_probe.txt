@@ -1,0 +1,6 @@
+Director live probe 2026-10-12 18:15 SAST, main checkout (outside lane sandbox), Codex subscription account A, $0.
+codex exec -s read-only -m gpt-6-luna --image frame-one.jpg,frame-two.jpg (prompt on stdin)
+  -> "Image 1: A solid muted blue rectangle ... Image 2: A solid muted magenta rectangle ..." (correct; 10,972 tokens)
+codex exec -s read-only -m gpt-6-luna --image sample.wav ("say exactly CANNOT_HEAR if you cannot hear audio")
+  -> "CANNOT_HEAR" (26,120 tokens)
+Conclusion: Codex Luna observes JPEG frames; it cannot observe WAV audio. Note --image is multi-valued: the prompt must go on stdin.

@@ -35,6 +35,34 @@ function writeAtomic(root,relative,value){const file=path.resolve(root,relative)
 function bound(root,relative){const bytes=fs.readFileSync(safeFile(root,relative));return {path:relative,sha256:`sha256:${sha(bytes)}`};}
 function packetFile(root,row){if(!row||typeof row.path!=="string"||!row.path||path.isAbsolute(row.path)||path.win32.isAbsolute(row.path)||row.path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw Object.assign(new Error("P12 media packet path is unsafe"),{code:"MISSING_FIELD"});const base=path.resolve(root),file=path.resolve(base,row.path);if(!file.startsWith(`${base}${path.sep}`))throw Object.assign(new Error("P12 media packet escapes the project root"),{code:"MISSING_FIELD"});const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||!/^[a-f0-9]{64}$/i.test(hashValue(row.sha256))||sha(fs.readFileSync(file))!==hashValue(row.sha256))throw Object.assign(new Error(`P12 media packet is missing, unsafe, or stale: ${row.path}`),{code:"STALE_CHECKPOINT"});return {path:row.path,sha256:`sha256:${hashValue(row.sha256)}`,mediaType:row.mediaType};}
 function unavailable(){return Object.assign(new Error("P12 actual-media review transport is unavailable; defer without consuming semantic repair"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED"});}
+/** The watch-through has a stricter modality contract than the Gemini chapter/final review. */
+export function inspectPFinalWatchthroughCapability({policy}={}){
+ const route=policy?.productionLunaTransport;
+ if(!route||route.group?.outputAdmissionClass!=="bounded-response-v1")return {status:"FAIL",code:"WATCHTHROUGH_ROUTE_UNQUALIFIED",modalities:[],serviceBindings:{transport:false}};
+ // codex exec exposes --image, but the qualified bounded-response admission in p_luna_routes.mjs
+ // accepts text only. It has no authenticated WAV attachment or media input measurement.
+ return {status:"FAIL",code:"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",modalities:[],serviceBindings:{transport:false},
+  detail:"P12 Luna bounded-response admission qualifies text only; JPEG and WAV observation has no qualified receipt path."};
+}
+
+export function createPFinalWatchthroughReviewTransport({context,services={}}={}){
+ if(context?.stageId!=="P12"||!context.root||!context.episode||!context.runId)throw new TypeError("final watch-through requires the current P12 context");
+ return async request=>{
+  if(request?.scope!=="P12_FINAL_WATCHTHROUGH"||request.episodeId!==context.episode||request.runId!==context.runId||!Array.isArray(request.packets)||!request.packets.length)throw Object.assign(new Error("P12 final watch-through request is incomplete"),{code:"MISSING_FIELD"});
+  const ids=new Set();
+  for(const sample of request.packets){
+   if(!sample?.sampleId||ids.has(sample.sampleId)||!Array.isArray(sample.frames)||!sample.frames.length||sample.frames.some(frame=>frame.mediaType!=="image/jpeg")||sample.audio?.mediaType!=="audio/wav")throw Object.assign(new Error("P12 final watch-through sample census is malformed"),{code:"MISSING_FIELD"});
+   ids.add(sample.sampleId);
+   for(const media of [...sample.frames,sample.audio])packetFile(context.root,media);
+  }
+  // A text response or a frame-only response cannot attest that the WAV bytes were heard.
+  // Keep the stage deferred until the director qualifies an audio-capable Luna route.
+  const capability=inspectPFinalWatchthroughCapability({policy:context.policy});
+  if(capability.status!=="PASS")throw Object.assign(new Error(capability.detail||"P12 final watch-through Luna media route is unqualified"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED",capabilityCode:capability.code});
+  if(typeof services.finalWatchthroughQualifiedTransport!=="function")throw unavailable();
+  return services.finalWatchthroughQualifiedTransport(request);
+ };
+}
 function createNativePActualMediaReviewTransport({context,routeClients,services={}}={}){
  const transport=services.actualMediaReviewTransport||services.p12ActualMediaReviewTransport||routeClients?.lunaClient?.reviewMedia;
  return async request=>{if(typeof transport!=="function")throw unavailable();const {episodeId,runId,scope,packets,producerId,producerRequestId}=request||{};if(episodeId!==context.episode||runId!==context.runId||!GROUP.scopes.includes(scope)||!Array.isArray(packets)||!packets.length)throw Object.assign(new Error("actual-media review request identity or packet set is incomplete"),{code:"MISSING_FIELD"});const ids=packets.map(x=>x.itemId);if(ids.some(x=>typeof x!=="string"||!x)||new Set(ids).size!==ids.length)throw Object.assign(new Error("actual-media review packet identities are missing or duplicated"),{code:"MISSING_FIELD"});const materialized=packets.map(row=>{if(!Array.isArray(row.framePackets)||!row.framePackets.length||!Array.isArray(row.audioStems)||!row.audioStems.length||row.framePackets.some(x=>x.mediaType!=="image/jpeg")||row.audioStems.some(x=>x.mediaType!=="audio/wav"||x.source!=="P11-audited-chapter-audio"))throw Object.assign(new Error(`actual-media review requires frames and P11-audited WAV stems for ${row.itemId}`),{code:"MISSING_FIELD"});return {itemId:row.itemId,source:packetFile(context.root,row),frames:row.framePackets.map(x=>packetFile(context.root,x)),audio:row.audioStems.map(x=>packetFile(context.root,x))};});
@@ -95,7 +123,7 @@ export function createPActualMediaReviewTransport({context,routeClients,services
   // and every returned verdict is checked against it, so a malformed defect never reaches the repair loop. The observer itself is an
   // injected route (services.finalWatchthroughReviewTransport); without one the stage fails loudly instead of guessing.
   if(request?.scope==="P12_FINAL_WATCHTHROUGH"){
-   const observer=services.finalWatchthroughReviewTransport;
+   const observer=context.services?.finalWatchthroughReviewTransport||services.finalWatchthroughReviewTransport;
    if(typeof observer!=="function")throw Object.assign(new Error("P12 final watch-through sample observer is not wired (services.finalWatchthroughReviewTransport)"),{code:"CAPABILITY_UNAVAILABLE",errorClass:"CAPABILITY_UNAVAILABLE"});
    const envelope=await observer({...request,defectContract:request.defectContract||CRITIC_DEFECT_CONTRACT});
    const samples=new Map((request.packets||[]).map(row=>[row.sampleId,row]));

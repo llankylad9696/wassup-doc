@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "task": "W524 P12 final watch-through observer probe",
+  "model": "gpt-6-luna",
+  "billing": "Codex subscription; no API key or paid provider",
+  "loginStatus": "Logged in using ChatGPT",
+  "samples": [
+    {"path": "plan/orders/W524/frame-one.jpg", "sha256": "b472a44da85b718b021f00aaee5130203b26b815d70aed8b8616c174d17aec70", "mediaType": "image/jpeg"},
+    {"path": "plan/orders/W524/frame-two.jpg", "sha256": "b4e867ff3e3969ca15ec6077bf707aaf47ae9168715614c27e0c01a687031032", "mediaType": "image/jpeg"},
+    {"path": "plan/orders/W524/sample.wav", "sha256": "8ce9dc07548ef5500559adb98f3333d8d641328de9fd31b0e2c474ba32b78401", "mediaType": "audio/wav"}
+  ],
+  "cliHelp": "codex exec --help exposes -i, --image <FILE>... and no audio attachment option",
+  "attempts": [
+    {"attachments": ["frame-one.jpg", "frame-two.jpg"], "exitCode": 1, "result": "failed to initialize in-process app-server client: Access is denied. (os error 5)"},
+    {"attachments": ["frame-one.jpg", "frame-two.jpg", "sample.wav"], "exitCode": 1, "result": "failed to initialize in-process app-server client: Access is denied. (os error 5)"}
+  ],
+  "conclusion": "The sandbox prevented a model call before attachment parsing. CLI help and bounded admission code show no qualified WAV route; live model support remains unproven. No observer verdict or Luna receipt was created."
+}

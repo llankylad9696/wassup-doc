@@ -1,0 +1,164 @@
+diff --git a/build/tools/lib/p_actual_media_review.mjs b/build/tools/lib/p_actual_media_review.mjs
+index d6e5c62..ed51e30 100644
+--- a/build/tools/lib/p_actual_media_review.mjs
++++ b/build/tools/lib/p_actual_media_review.mjs
+@@ -35,6 +35,34 @@ function writeAtomic(root,relative,value){const file=path.resolve(root,relative)
+ function bound(root,relative){const bytes=fs.readFileSync(safeFile(root,relative));return {path:relative,sha256:`sha256:${sha(bytes)}`};}
+ function packetFile(root,row){if(!row||typeof row.path!=="string"||!row.path||path.isAbsolute(row.path)||path.win32.isAbsolute(row.path)||row.path.replaceAll("\\","/").split("/").some(part=>!part||part==="."||part===".."))throw Object.assign(new Error("P12 media packet path is unsafe"),{code:"MISSING_FIELD"});const base=path.resolve(root),file=path.resolve(base,row.path);if(!file.startsWith(`${base}${path.sep}`))throw Object.assign(new Error("P12 media packet escapes the project root"),{code:"MISSING_FIELD"});const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||!/^[a-f0-9]{64}$/i.test(hashValue(row.sha256))||sha(fs.readFileSync(file))!==hashValue(row.sha256))throw Object.assign(new Error(`P12 media packet is missing, unsafe, or stale: ${row.path}`),{code:"STALE_CHECKPOINT"});return {path:row.path,sha256:`sha256:${hashValue(row.sha256)}`,mediaType:row.mediaType};}
+ function unavailable(){return Object.assign(new Error("P12 actual-media review transport is unavailable; defer without consuming semantic repair"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED"});}
++/** The watch-through has a stricter modality contract than the Gemini chapter/final review. */
++export function inspectPFinalWatchthroughCapability({policy}={}){
++ const route=policy?.productionLunaTransport;
++ if(!route||route.group?.outputAdmissionClass!=="bounded-response-v1")return {status:"FAIL",code:"WATCHTHROUGH_ROUTE_UNQUALIFIED",modalities:[],serviceBindings:{transport:false}};
++ // codex exec exposes --image, but the qualified bounded-response admission in p_luna_routes.mjs
++ // accepts text only. It has no authenticated WAV attachment or media input measurement.
++ return {status:"FAIL",code:"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",modalities:[],serviceBindings:{transport:false},
++  detail:"P12 Luna bounded-response admission qualifies text only; JPEG and WAV observation has no qualified receipt path."};
++}
++
++export function createPFinalWatchthroughReviewTransport({context,services={}}={}){
++ if(context?.stageId!=="P12"||!context.root||!context.episode||!context.runId)throw new TypeError("final watch-through requires the current P12 context");
++ return async request=>{
++  if(request?.scope!=="P12_FINAL_WATCHTHROUGH"||request.episodeId!==context.episode||request.runId!==context.runId||!Array.isArray(request.packets)||!request.packets.length)throw Object.assign(new Error("P12 final watch-through request is incomplete"),{code:"MISSING_FIELD"});
++  const ids=new Set();
++  for(const sample of request.packets){
++   if(!sample?.sampleId||ids.has(sample.sampleId)||!Array.isArray(sample.frames)||!sample.frames.length||sample.frames.some(frame=>frame.mediaType!=="image/jpeg")||sample.audio?.mediaType!=="audio/wav")throw Object.assign(new Error("P12 final watch-through sample census is malformed"),{code:"MISSING_FIELD"});
++   ids.add(sample.sampleId);
++   for(const media of [...sample.frames,sample.audio])packetFile(context.root,media);
++  }
++  // A text response or a frame-only response cannot attest that the WAV bytes were heard.
++  // Keep the stage deferred until the director qualifies an audio-capable Luna route.
++  const capability=inspectPFinalWatchthroughCapability({policy:context.policy});
++  if(capability.status!=="PASS")throw Object.assign(new Error(capability.detail||"P12 final watch-through Luna media route is unqualified"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED",capabilityCode:capability.code});
++  if(typeof services.finalWatchthroughQualifiedTransport!=="function")throw unavailable();
++  return services.finalWatchthroughQualifiedTransport(request);
++ };
++}
+ function createNativePActualMediaReviewTransport({context,routeClients,services={}}={}){
+  const transport=services.actualMediaReviewTransport||services.p12ActualMediaReviewTransport||routeClients?.lunaClient?.reviewMedia;
+  return async request=>{if(typeof transport!=="function")throw unavailable();const {episodeId,runId,scope,packets,producerId,producerRequestId}=request||{};if(episodeId!==context.episode||runId!==context.runId||!GROUP.scopes.includes(scope)||!Array.isArray(packets)||!packets.length)throw Object.assign(new Error("actual-media review request identity or packet set is incomplete"),{code:"MISSING_FIELD"});const ids=packets.map(x=>x.itemId);if(ids.some(x=>typeof x!=="string"||!x)||new Set(ids).size!==ids.length)throw Object.assign(new Error("actual-media review packet identities are missing or duplicated"),{code:"MISSING_FIELD"});const materialized=packets.map(row=>{if(!Array.isArray(row.framePackets)||!row.framePackets.length||!Array.isArray(row.audioStems)||!row.audioStems.length||row.framePackets.some(x=>x.mediaType!=="image/jpeg")||row.audioStems.some(x=>x.mediaType!=="audio/wav"||x.source!=="P11-audited-chapter-audio"))throw Object.assign(new Error(`actual-media review requires frames and P11-audited WAV stems for ${row.itemId}`),{code:"MISSING_FIELD"});return {itemId:row.itemId,source:packetFile(context.root,row),frames:row.framePackets.map(x=>packetFile(context.root,x)),audio:row.audioStems.map(x=>packetFile(context.root,x))};});
+@@ -95,7 +123,7 @@ export function createPActualMediaReviewTransport({context,routeClients,services
+   // and every returned verdict is checked against it, so a malformed defect never reaches the repair loop. The observer itself is an
+   // injected route (services.finalWatchthroughReviewTransport); without one the stage fails loudly instead of guessing.
+   if(request?.scope==="P12_FINAL_WATCHTHROUGH"){
+-   const observer=services.finalWatchthroughReviewTransport;
++   const observer=context.services?.finalWatchthroughReviewTransport||services.finalWatchthroughReviewTransport;
+    if(typeof observer!=="function")throw Object.assign(new Error("P12 final watch-through sample observer is not wired (services.finalWatchthroughReviewTransport)"),{code:"CAPABILITY_UNAVAILABLE",errorClass:"CAPABILITY_UNAVAILABLE"});
+    const envelope=await observer({...request,defectContract:request.defectContract||CRITIC_DEFECT_CONTRACT});
+    const samples=new Map((request.packets||[]).map(row=>[row.sampleId,row]));
+diff --git a/build/tools/lib/p_delivery_adapters.mjs b/build/tools/lib/p_delivery_adapters.mjs
+index 3cfa844..8899864 100644
+--- a/build/tools/lib/p_delivery_adapters.mjs
++++ b/build/tools/lib/p_delivery_adapters.mjs
+@@ -21,7 +21,7 @@ import {finalWatchthroughSheetPath, safeProjectFile} from "./final_watchthrough.
+ import {producePDeliveryPackage} from "./p_delivery_packaging.mjs";
+ import {parsePModelJson} from "./p_model_json.mjs";
+ import {validateLunaReceipt} from "./p_luna_routes.mjs";
+-import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts} from "./p_actual_media_review.mjs";
++import {validatePActualMediaReviewRecord,mergePChapterReviews,readPChapterReviewParts,createPFinalWatchthroughReviewTransport} from "./p_actual_media_review.mjs";
+ import {collectP12DeliveryPackageInputs, writeP12DeliveryPackageArtifacts, prepareP12FinalWatchthrough} from "./p12_delivery_supplier.mjs";
+ import {readPArtifact} from "./p_stage_runtime.mjs";
+ import {recordChannelMemoryAtP13} from "./channel_media_memory.mjs";
+@@ -604,6 +604,7 @@ export function createP12ProductionServices({context} = {}) {
+   if (!context?.serviceCapability || context.stageId !== "P12") throw new TypeError("P12 production adapters require the current P12 service capability");
+   const root = context.root, episode = context.episode;
+   const routes = context.services?.pRouteClients || createPRouteClients({context});
++  context.services.finalWatchthroughReviewTransport=createPFinalWatchthroughReviewTransport({context,services:context.services});
+   let finalMediaAuditEvidence = null;
+   context.services.adapterTools.set("p12-guarded-concat", async request => guardedP12Concat(request));
+   context.services.adapterTools.set("p12-final-media-audit", async ({context: active} = {}) => ({status: "PASS", adapterId: "p12-final-media-audit", stageRunId: active.stageRunId,
+diff --git a/build/tools/lib/p_readiness.mjs b/build/tools/lib/p_readiness.mjs
+index 1522805..7f0e71e 100644
+--- a/build/tools/lib/p_readiness.mjs
++++ b/build/tools/lib/p_readiness.mjs
+@@ -10,7 +10,7 @@ import {inspectGateIntegrity,gateFilesForRoot} from "./gate_integrity.mjs";
+ import {buildPipelinePolicy} from "./p_pipeline_policy.mjs";
+ import {validate as validateSchema} from "./schema_check.mjs";
+ import {resolveApprovedProfile} from "./p00_context.mjs";
+-import {inspectPActualMediaReviewCapability} from "./p_actual_media_review.mjs";
++import {inspectPActualMediaReviewCapability,inspectPFinalWatchthroughCapability} from "./p_actual_media_review.mjs";
+ import {loadDiskBudgetConfig,parseBytes,probeFreeSpace} from "./disk_budget.mjs";
+ import {loadDeliveryProfile} from "./delivery_profiles.mjs";
+ import {adaptS01S08RetainedBoundary} from "./p_retained_adapters.mjs";
+@@ -140,6 +140,14 @@ export function collectPReadiness({root,episode,jobDir,now=Date.now(),owner=null
+         return row("route.actual-media:p12-independent-review",["P12"],ok?"PASS":cap.status==="UNKNOWN"?"UNKNOWN":"FAIL",ok?"ACTUAL_MEDIA_ROUTE_READY":cap.code||"ACTUAL_MEDIA_ROUTE_UNAVAILABLE",ok?"Qualified independent media review capability is available.":"Required independent P12 media review capability is unavailable.",{evidence:[{path:"build/config/llm_routing.json",sha256:sha(fs.readFileSync(file(absolute,"build/config/llm_routing.json")))},{symbol:cap.adapterId||"actual-media-inspector"}]});
+       }catch(e){return row("route.actual-media:p12-independent-review",["P12"],"UNKNOWN","ACTUAL_MEDIA_INSPECTION_UNAVAILABLE",e.message);}
+     }));
++    add("route.watchthrough:p12-independent-review",["P12"],()=>stageRow("route.watchthrough:p12-independent-review",["P12"],remaining,()=>{
++      try{
++        const routing=loadJson(absolute,"build/config/llm_routing.json").value,policy=buildPipelinePolicy({routing});
++        const cap=(checks?.["route.watchthrough:p12-independent-review"]||inspectPFinalWatchthroughCapability)({root:absolute,policy});
++        const ready=cap.status==="PASS"&&cap.serviceBindings?.transport===true&&["image/jpeg","audio/wav"].every(type=>cap.modalities?.includes(type));
++        return row("route.watchthrough:p12-independent-review",["P12"],ready?"PASS":"FAIL",ready?"WATCHTHROUGH_OBSERVER_READY":cap.code||"WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED",ready?"Qualified Luna observer can review exact final JPEG and WAV samples.":cap.detail||"P12 final watch-through cannot authenticate exact JPEG and WAV observations.",{evidence:[{path:"build/config/llm_routing.json",sha256:sha(fs.readFileSync(file(absolute,"build/config/llm_routing.json")))},{symbol:"p12-final-watchthrough-luna-observer"}]});
++      }catch(e){return row("route.watchthrough:p12-independent-review",["P12"],"UNKNOWN","WATCHTHROUGH_INSPECTION_UNAVAILABLE",e.message);}
++    }));
+     const media=stageRow("route.observation:p05",["P05"],remaining,()=>{try{const channel=loadJson(absolute,"build/channel_project.json").value,p=resolveApprovedProfile({root:absolute,profileId:channel.profileId||channel.channelProfileId}).profile,required=p.relevanceRubric?.observationRequired===true;if(!required)return row("route.observation:p05",["P05"],"NOT_APPLICABLE","OBSERVATION_NOT_REQUIRED","Approved profile does not require observation.",{required:false,applicability:"not-applicable"});return row("route.observation:p05",["P05"],"FAIL","P05_OBSERVER_NOT_WIRED","Required media observation service is not wired.");}catch(e){return row("route.observation:p05",["P05"],"UNKNOWN","PROFILE_UNAVAILABLE",e.message);}});rows.push(media);
+   }
+   // Emit explicit rows for every remaining-family consumer even after a closed P13 frontier.
+diff --git a/build/tools/test_p_readiness.mjs b/build/tools/test_p_readiness.mjs
+index c0b12eb..f668372 100644
+--- a/build/tools/test_p_readiness.mjs
++++ b/build/tools/test_p_readiness.mjs
+@@ -29,7 +29,7 @@ test("foreign owner and future eligibility defer without writes",()=>{const f=se
+ test("diagnostics redact secret-shaped errors",()=>{const f=setup();try{const r=collect(f,"P13",{"disk.reserve:finalization":()=>{throw Error("api_key=sk-secretvalue");}});assert.ok(!JSON.stringify(r).includes("sk-secretvalue"));}finally{removeTempDirSafe(f.root);}});
+ test("CLI returns complete JSON and typed exit",()=>{const f=setup();try{const r=collect(f,"P13");assert.equal(r.kind,"PPrerequisiteReadinessV1");assert.ok(["READY","BLOCKED","DEFERRED"].includes(r.disposition));}finally{removeTempDirSafe(f.root);}});
+ test("P13 finalization ignores consumed media and render prerequisites",()=>{const f=setup();try{let calls=0;const before=treeHash(f.root),r=collect(f,"P13",{"route.actual-media:p12-independent-review":()=>{calls++;},"tools.render-binaries":()=>{calls++;},"disk.reserve:finalization":()=>({id:"disk.reserve:finalization",stages:["P13"],category:"local-prerequisite",required:true,applicability:"applicable",status:"PASS",code:"OK",message:"fixture",evidence:[],dependsOn:[],nextEligibleAt:null})});assert.equal(calls,0);assert.equal(r.rows.find(x=>x.id==="route.actual-media:p12-independent-review").code,"CONSUMER_ALREADY_VALID");assert.equal(treeHash(f.root),before);}finally{removeTempDirSafe(f.root);}});
+-test("stale P12 reactivates media prerequisites",()=>{const f=setup();try{const r=collect(f,"P12");assert.equal(r.rows.find(x=>x.id==="route.actual-media:p12-independent-review").status,"FAIL");}finally{removeTempDirSafe(f.root);}});
++test("stale P12 reactivates media prerequisites",()=>{const f=setup();try{const r=collect(f,"P12");assert.equal(r.rows.find(x=>x.id==="route.actual-media:p12-independent-review").status,"FAIL");assert.equal(r.rows.find(x=>x.id==="route.watchthrough:p12-independent-review").status,"UNKNOWN");}finally{removeTempDirSafe(f.root);}});
+ test("P00 inspects every future local prerequisite",()=>{const f=setup();try{const r=collect(f,"P00");assert.notEqual(r.rows.find(x=>x.id==="route.actual-media:p12-independent-review").status,"NOT_APPLICABLE");assert.notEqual(r.rows.find(x=>x.id==="tools.render-binaries").status,"NOT_APPLICABLE");}finally{removeTempDirSafe(f.root);}});
+ test("unreadable frontier cannot skip prerequisites",()=>{const f=setup();try{const r=collectPReadiness({root:f.root,episode,jobDir:f.jobDir},{resolveBoundary:()=>{throw Error("bad frontier");}});assert.equal(r.rows.find(x=>x.id==="frontier.validation").status,"FAIL");assert.notEqual(r.rows.find(x=>x.id==="route.actual-media:p12-independent-review").status,"NOT_APPLICABLE");}finally{removeTempDirSafe(f.root);}});
+ test("P13 zero-projection disk inspection permits cleanup below render reserve",()=>{const f=setup();try{let args;const r=collect(f,"P13",{"disk.reserve:finalization":({})=>{args={projectedBytes:0,floorBytes:0};return {id:"disk.reserve:finalization",stages:["P13"],category:"local-prerequisite",required:true,applicability:"applicable",status:"PASS",code:"OK",message:"fixture",evidence:[],dependsOn:[],nextEligibleAt:null};}});assert.equal(args.projectedBytes,0);assert.equal(args.floorBytes,0);assert.equal(r.rows.find(x=>x.id==="disk.reserve:finalization").status,"PASS");}finally{removeTempDirSafe(f.root);}});
+diff --git a/build/tools/test_p_readiness_ahead_gaps.mjs b/build/tools/test_p_readiness_ahead_gaps.mjs
+index bb8b1a5..428e15d 100644
+--- a/build/tools/test_p_readiness_ahead_gaps.mjs
++++ b/build/tools/test_p_readiness_ahead_gaps.mjs
+@@ -7,12 +7,13 @@ const row=(id,stages,status="FAIL",extra={})=>({id,stages,status,required:true,a
+ {
+   const result=splitPReadinessBlockingRows([
+     row("route.actual-media:p12-independent-review",["P12"],"FAIL"),
++    row("route.watchthrough:p12-independent-review",["P12"],"FAIL"),
+     row("p00-route",["P00"],"FAIL"),
+     row("p11-route",["P11"],"UNKNOWN"),
+     row("undetermined-ahead",["P12"],"PASS",{applicability:"undetermined"}),
+     row("optional-ahead",["P12"],"FAIL",{required:false}),
+   ],"P00");
+-  assert.deepEqual(result.aheadBlockingIds,["route.actual-media:p12-independent-review","p11-route"]);
++  assert.deepEqual(result.aheadBlockingIds,["route.actual-media:p12-independent-review","route.watchthrough:p12-independent-review","p11-route"]);
+   assert.deepEqual(result.blockingIds,["p00-route","undetermined-ahead"]);
+ }
+ 
+diff --git a/build/tools/test_w524_watchthrough_readiness.mjs b/build/tools/test_w524_watchthrough_readiness.mjs
+new file mode 100644
+index 0000000..0877d58
+--- /dev/null
++++ b/build/tools/test_w524_watchthrough_readiness.mjs
+@@ -0,0 +1,29 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import crypto from 'node:crypto';
++import {inspectPFinalWatchthroughCapability,createPFinalWatchthroughReviewTransport} from './lib/p_actual_media_review.mjs';
++import {makeTestTempDir,removeTempDirSafe} from './lib/test_temp.mjs';
++
++const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
++test('current bounded Luna policy reports the unqualified watch-through modalities', () => {
++  const capability=inspectPFinalWatchthroughCapability({policy:{productionLunaTransport:{group:{outputAdmissionClass:'bounded-response-v1'}}}});
++  assert.equal(capability.status,'FAIL');
++  assert.equal(capability.code,'WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED');
++  assert.deepEqual(capability.modalities,[]);
++});
++test('bound observer validates exact sample bytes and defers without fabricated media evidence', async () => {
++  const root=makeTestTempDir('w524-watchthrough-');
++  try {
++    const dir=path.join(root,'samples');fs.mkdirSync(dir);
++    const frames=[1,2].map(n=>{const bytes=Buffer.from(`jpeg-${n}`),relative=`samples/${n}.jpg`;fs.writeFileSync(path.join(root,relative),bytes);return {path:relative,sha256:hash(bytes),mediaType:'image/jpeg'};});
++    const audioBytes=Buffer.from('wave'),audio={path:'samples/a.wav',sha256:hash(audioBytes),mediaType:'audio/wav'};fs.writeFileSync(path.join(root,audio.path),audioBytes);
++    const context={root,stageId:'P12',episode:'EP901',runId:'run',policy:{productionLunaTransport:{group:{outputAdmissionClass:'bounded-response-v1'}}}};
++    const observe=createPFinalWatchthroughReviewTransport({context});
++    const request={scope:'P12_FINAL_WATCHTHROUGH',episodeId:'EP901',runId:'run',packets:[{sampleId:'beat',frames,audio}]};
++    await assert.rejects(observe(request),error=>error.code==='AUTH_UNAVAILABLE'&&error.capabilityCode==='WATCHTHROUGH_MEDIA_ADMISSION_UNQUALIFIED');
++    fs.writeFileSync(path.join(root,audio.path),'changed');
++    await assert.rejects(observe(request),error=>error.code==='STALE_CHECKPOINT');
++  } finally {removeTempDirSafe(root);}
++});
