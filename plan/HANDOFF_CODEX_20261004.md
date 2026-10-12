@@ -3086,3 +3086,4 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   offsets, W504 cross-run P05 reuse with media copy.
 - Follow-up orders still to write: W506 P11 cross-reference (needs script/stat inputs into P11); fingerprints for W511
   near-duplicate memory (capture at P05/P08); P10 gate validation of media-enhancement/enhanced-assets roles.
+- 14:45 test_provider_qualification_genesis PASSED alone (599 s, 0 fail) - load timeout only; it is slow (BACKLOG: profile/split).
