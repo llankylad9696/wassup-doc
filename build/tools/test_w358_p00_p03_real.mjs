@@ -148,7 +148,7 @@ try {
   const runId = runConfig.runId;
   const paths = {base:path.join(temp,"build/runtime/pipeline",episode),run:path.join(temp,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(temp,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(temp,"build/runtime/pipeline",episode,"runs",runId,"attempt")};
   fs.mkdirSync(paths.run,{recursive:true}); fs.mkdirSync(paths.receipts,{recursive:true});
-  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{}};
+  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{verifyAdoptedRelease:()=>({engineTreeHash:"0".repeat(64)})}};
   const persist = async (stageId, outputs) => {
     const normalized=[];
     for (const output of outputs) {

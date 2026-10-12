@@ -27,7 +27,7 @@ function createRoot() {
   }
   const libDir = path.join(root, "build", "tools", "lib");
   fs.mkdirSync(libDir, {recursive: true});
-  for (const name of ["engine_tree.mjs", "media_flow_identity.mjs"]) fs.copyFileSync(path.join(ROOT, "build", "tools", "lib", name), path.join(libDir, name));
+  for (const name of ["engine_tree.mjs", "verified_release_cache.mjs", "media_flow_identity.mjs"]) fs.copyFileSync(path.join(ROOT, "build", "tools", "lib", name), path.join(libDir, name));
   return root;
 }
 

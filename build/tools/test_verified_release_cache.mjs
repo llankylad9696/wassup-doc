@@ -3,18 +3,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import {cacheKey, readVerifiedCache, sourceDigest, writeVerifiedCache} from "./lib/verified_release_cache.mjs";
+import {spawnSync} from "node:child_process";
+import {cacheKey, readVerifiedCache, sourceDigest, verifiedCacheDirectory, writeVerifiedCache} from "./lib/verified_release_cache.mjs";
 
 test("only intact exact-key success entries are reusable", () => {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"w520-cache-"));
   try {
+    assert.equal(spawnSync("git",["init","-q"],{cwd:root,windowsHide:true,shell:false}).status,0);
     const key=cacheKey(["verifier-v1",{tag:"a",evidence:{identity:"b"}}]);
     const value={head:"a".repeat(40),verified:{hash:"b".repeat(64)}};
     assert.equal(readVerifiedCache(root,"lineage-release",key),null);
     writeVerifiedCache(root,"lineage-release",key,value);
     assert.deepEqual(readVerifiedCache(root,"lineage-release",key),value);
     assert.equal(readVerifiedCache(root,"lineage-release",cacheKey(["changed evidence"])),null);
-    const file=path.join(root,"build/runtime/verified_release_evidence",`lineage-release-${key}.json`);
+    const file=path.join(verifiedCacheDirectory(root),`lineage-release-${key}.json`);
+    assert.equal(fs.existsSync(path.join(root,"build")),false,"the cache never writes into the working tree");
+    assert.equal(spawnSync("git",["status","--porcelain"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false}).stdout,"","the cache leaves the checkout clean");
     const entry=JSON.parse(fs.readFileSync(file,"utf8"));
     entry.value.verified.hash="c".repeat(64);
     fs.writeFileSync(file,JSON.stringify(entry));

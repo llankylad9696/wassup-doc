@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 
 export const CACHE_VERSION = "verified-release-evidence-v1";
 export const digest = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -11,9 +12,23 @@ export const sourceDigest = files => {
 };
 export const cacheKey = value => digest(Buffer.from(JSON.stringify(value)));
 const hash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-function safeDirectory(root,create=false){
-  let current=fs.realpathSync.native(root);
-  for(const part of ["build","runtime","verified_release_evidence"]){
+// The cache lives in the repository's git common dir, never in the working tree: a cache file under build/runtime made
+// repositories that do not ignore it look dirty (clean-tree test reuse switched off), and every linked worktree (release
+// worktree, lane worktrees) paid the same verification again. Entries are keyed by immutable git object ids, so sharing them
+// across worktrees of one repository is exact. Outside a git repository there is no cache (verification always runs).
+const commonDirMemo=new Map();
+function gitCommonDir(root){
+  const key=path.resolve(root);
+  if(!commonDirMemo.has(key)){
+    const result=spawnSync("git",["rev-parse","--path-format=absolute","--git-common-dir"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
+    commonDirMemo.set(key,!result.error&&result.status===0&&String(result.stdout).trim()?path.resolve(String(result.stdout).trim()):null);
+  }
+  return commonDirMemo.get(key);
+}
+export function verifiedCacheDirectory(root,{create=false}={}){
+  const common=gitCommonDir(root);if(!common)return null;
+  let current=fs.realpathSync.native(common);
+  for(const part of ["tqp-cache","verified_release_evidence"]){
     current=path.join(current,part);
     if(create&&!fs.existsSync(current))fs.mkdirSync(current);
     const stat=fs.lstatSync(current);
@@ -21,6 +36,7 @@ function safeDirectory(root,create=false){
   }
   return current;
 }
+function safeDirectory(root,create=false){const dir=verifiedCacheDirectory(root,{create});if(!dir)throw new Error("no git repository: verified release cache unavailable");return dir;}
 
 // Cache bytes are disposable runtime state. Reject unexpected shape or damaged bytes and run the verifier.
 export function readVerifiedCache(root, kind, key) {

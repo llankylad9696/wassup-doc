@@ -12,6 +12,7 @@ import {validateQualificationReceipt} from "./lib/provider_qualification_evidenc
 import {makeQualificationSuccessor, validateProviderQualificationSnapshot, validateQualificationInventory, compareQualificationSuccessor, snapshotBytes, qualificationBinding,acceptedQualificationIdentity,acceptedQualificationIdentityDigest,canonicalQualificationBytes,qualificationDomainDigest,inventoryBindings,resolveQualificationTarget,readQualificationPredecessor,readAdoptedProviderQualification,readQualificationLineage} from "./lib/provider_qualification_release.mjs";
 import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
 import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
+import {verifiedCacheDirectory} from "./lib/verified_release_cache.mjs";
 
 const fixture = `EP${9}00`;
 assertFixtureEpisode(fixture, "exercise provider qualification fixtures");
@@ -254,7 +255,7 @@ test("batched release lineage reads preserve tag, blob, and ancestry refusals",t
   const corrupt=message=>assert.throws(verify,error=>error.code==="QUALIFICATION_LINEAGE_CORRUPT"&&error.message.includes(message));
   const tagRef=`refs/tags/${release.tagName}`,originalTag=git(["rev-parse",tagRef]),originalHead=git(["rev-parse","HEAD"]);
   const valid=verify();assert.equal(valid.tail.releaseEvidence.tag,release.tagName);
-  const cacheDir=path.join(channelRoot,"build/runtime/verified_release_evidence");
+  const cacheDir=verifiedCacheDirectory(channelRoot);
   const cacheFile=path.join(cacheDir,fs.readdirSync(cacheDir).find(name=>name.startsWith("lineage-release-")&&name.endsWith(".json")));
   assert.ok(fs.existsSync(cacheFile),"successful lineage verification persists release evidence");
   fs.writeFileSync(cacheFile,"{garbled");
