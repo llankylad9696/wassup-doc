@@ -3247,3 +3247,12 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   pending adoption applied by the supervisor at the next stage boundary; stale drain requests cleared. NOT yet on main because it edits
   plan/tools/ship_release.sh while ship 74 runs. After ship 74 exits: `git apply --3way plan/orders/W527/W527.final.patch`, re-run
   test_pending_adoption + test_ship_release + test_autopilot_drain, commit "W527 ...", retire .worktrees/W527.
+
+## UPDATE 282 (2026-10-12 21:06 SAST, Opus director)
+- Ship 74 FAILED preship: 2 tests from my P04 memo (deletions within 5 s not seen; frozen Date.now). Fixed: every call stats all
+  bound files (1.0 ms/call, was 9.4), recursive ledger signature on a monotonic 5 s recheck. W527 integrated (pending adoption).
+  21/21 combined acceptance on main.
+- P04 (pid 20848, old engine) ran 2 h 20 min (> 2 h budget), 343 pages then none for 20 min: director stopped it (taskkill).
+  533 provider pages are cached under channel build/runtime/provider_pages, so the restart reuses them.
+- Ship 75 running (21:03, plan/orders/W449/ship75_runner.out): everything since ship 71 + W527. With P04 stopped the drain should
+  complete at once. After adoption: P03 reopens (9 beats re-planned from cache + Opus), P04 resumes from cached pages on fast code.
