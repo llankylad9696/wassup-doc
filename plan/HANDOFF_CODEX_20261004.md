@@ -3164,3 +3164,12 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   done, reports plan/orders/<ID>/<ID>.report.md; integrate by applying `git -C .worktrees/<ID> diff --binary -- build plan/tools` then rerun acceptance.
 - Next: after ship 70 confirm EP001 passes P01 and P03 regenerates visual plans; integrate W523 -> ship 71 (should itself be the fast ship);
   integrate W524 before EP001 reaches P12.
+
+## UPDATE 272 (2026-10-12 17:35 SAST, Opus director)
+- Ship 70 FAILED preship (SHIP_EXIT=7, 26 min): 5 tests, all from W520. Fixed in af396aa: verified-release cache moved from
+  build/runtime (dirtied non-ignoring repos -> clean-tree reuse off, repair worktree undeletable) to <git-common-dir>/tqp-cache
+  (shared by main + release + lane worktrees); P00 stale-profile check before full adopted-release verification (injectable in tests);
+  publish gate fixture copies verified_release_cache.mjs. All 5 + neighbours pass locally.
+- Running: ship 71 (plan/orders/W449/ship71_runner.out; restarts EP001 watcher). Lanes W523 (Sol, C) and W524 (Sol, A) from 75562dc
+  (before af396aa: rebase their diff onto HEAD when integrating; W523 touches engine_release/protected_validation_evidence/affected_tests).
+- Claude 5h at 86% (resets 19:20 SAST). Next: on ship 71 result, check EP001 P01 -> P03 visual plans; integrate W523 -> ship 72; W524 before P12.
