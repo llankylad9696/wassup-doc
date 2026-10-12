@@ -997,6 +997,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w515_p12_repair_wiring.mjs",
   "build/tools/test_w515_critic_and_must_avoid.mjs",
   "build/tools/test_w515_coverage_reopen.mjs",
+  "build/tools/test_w518_p10_enhancement_gate.mjs",
   "build/tools/p13_finalize.mjs",
   "build/tools/lib/p_delivery_adapters.mjs",
   "build/tools/test_p11_render_route.mjs",

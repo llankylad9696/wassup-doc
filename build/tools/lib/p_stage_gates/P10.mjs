@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {validate as validateSchema} from "../schema_check.mjs";
@@ -8,6 +9,30 @@ import {renderGraphNeedsDataValues,verifyDataValueBindings} from "../p_data_valu
 import {validatePChapterInputIndex} from "../p_chapter_inputs.mjs";
 import {schema,digest,contained,readJson,byRole,result,byReceiptPath} from "../p_stage_gate_common.mjs";
 
+/**
+ * W518: the W513 media-enhancement outputs are part of P10's contract. P11 renders `enhanced-assets`, so it must be schema-valid, bound to
+ * this run, the exact manifest the chapter inputs hash, and every derivative it names must be the byte-identical file the provenance records.
+ * A replacement-required row can never pass (P10 throws COVERAGE_BLOCK before publishing; this re-checks on resume).
+ */
+export function validateP10Enhancement({context,provenance,enhanced,input}={}){
+  const errors=[];
+  for(const [v,n] of [[provenance,"MediaEnhancementV1"],[enhanced,"AssetMaterializationManifestV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)).map(issue=>`P10 ${n}: ${issue}`));
+  if(!provenance||!enhanced||!Array.isArray(provenance.rows)||!Array.isArray(enhanced.assets))return errors;
+  if(provenance.episodeId!==context.episode||provenance.runId!==context.runId)errors.push("P10 media enhancement provenance is bound to another episode or run");
+  const assets=new Map(enhanced.assets.map(asset=>[asset.assetId,asset]));
+  for(const row of provenance.rows){
+    if(row.replacementRequired)errors.push(`P10 media enhancement row ${row.assetId} still requires replacement`);
+    if(!row.derivativePath)continue;
+    const asset=assets.get(row.assetId);
+    if(!asset||asset.path!==row.derivativePath||asset.sourceHash!==row.derivativeSha256)errors.push(`P10 enhanced asset ${row.assetId} does not point at its recorded derivative`);
+    try{if(digest(contained(context.root,row.derivativePath))!==`sha256:${row.derivativeSha256}`)errors.push(`P10 enhanced derivative ${row.assetId} bytes differ from the provenance`);}
+    catch(error){errors.push(`P10 enhanced derivative ${row.assetId} is unreadable: ${error.message}`);}
+  }
+  const manifestHash=crypto.createHash("sha256").update(`${JSON.stringify(enhanced.assets,null,2)}\n`).digest("hex");
+  if(input&&input.assetManifestHash!==manifestHash)errors.push("P10 chapter inputs are not bound to the published enhanced asset manifest");
+  return errors;
+}
+
 export function validateP10({context,outputs=[],phase="post"}={}){
   const errors=[];if(phase==="pre"){if(!fs.existsSync(path.join(context.paths.receipts,"P09.json")))errors.push("missing prerequisite P09");return result(errors);}
   const lock=byRole(outputs,"lock"),graph=byRole(outputs,"graph"),closure=byRole(outputs,"closure"),census=byRole(outputs,"census"),input=byRole(outputs,"chapter-input"),audioBinding=byRole(outputs,"retained-audio-binding");
@@ -16,6 +41,7 @@ export function validateP10({context,outputs=[],phase="post"}={}){
   if(graph&&renderGraphNeedsDataValues({renderGraph:graph,capabilitySnapshot:context.capabilitySnapshot})){try{const dataValues=readJson(path.join(context.root,byReceiptPath(context,"P04","data-values")));const bound=verifyDataValueBindings({renderGraph:graph,dataValues,capabilitySnapshot:context.capabilitySnapshot,episodeId:context.episode,runId:context.runId});if(!bound.ok)errors.push(...bound.errors.map(issue=>`P10 data-value binding: ${issue}`));}catch(error){errors.push(`P10 data-value binding could not be verified: ${error.message}`);}}
   const treatmentFallbacks=byRole(outputs,"treatment-fallbacks"),treatmentUsage=byRole(outputs,"treatment-usage");for(const [v,n] of [[treatmentFallbacks,"TreatmentFallbackReceiptV1"],[treatmentUsage,"TreatmentUsageRecordV1"]])if(!v)errors.push(`P10 output ${n} missing`);else errors.push(...validateSchema(v,schema(n)));
   if(graph&&treatmentFallbacks&&treatmentUsage){try{const fallbackCheck=verifyTreatmentFallbackReceipt({receipt:treatmentFallbacks,renderGraph:graph,allocation:readJson(path.join(context.root,byReceiptPath(context,"P08","allocation"))),episodeId:context.episode,runId:context.runId});if(!fallbackCheck.ok)errors.push(...fallbackCheck.errors.map(issue=>`P10 treatment fallbacks: ${issue}`));const expectedUsage=buildTreatmentUsageRecord({channelId:context.profile?.channelId,episodeId:context.episode,runId:context.runId,renderGraph:graph,catalog:treatmentFitCatalogFor(context)});if(expectedUsage.recordHash!==treatmentUsage.recordHash)errors.push("P10 treatment usage record differs from the render graph");}catch(error){errors.push(`P10 treatment fallbacks or usage could not be verified: ${error.message}`);}}
+  errors.push(...validateP10Enhancement({context,provenance:byRole(outputs,"media-enhancement"),enhanced:byRole(outputs,"enhanced-assets"),input}));
   if(input){const children=outputs.filter(row=>String(row.role||"").startsWith("chapter-input:")).map(row=>({path:row.path,payload:row.payload}));const checked=validatePChapterInputIndex({index:input,children,alignmentBinding:audioBinding,context});if(!checked.ok)errors.push(...checked.errors);if(input.episodeId!==context.episode||input.runId!==context.runId||input.graphHash!==graph?.graphHash||input.closureHash!==closure?.closureHash)errors.push("P10 chapter input index identity is stale");}
   try{const prior=readJson(path.join(context.root,byReceiptPath(context,"P02","alignment-binding")));if(JSON.stringify(audioBinding)!==JSON.stringify(prior))errors.push("P10 retained-audio envelope changed after P02");if(audioBinding?.audioInput?.audioPath&&digest(contained(context.root,audioBinding.audioInput.audioPath))!==`sha256:${audioBinding.audioInput.audioSha256}`)errors.push("P10 retained narration bytes differ from the P02 envelope");}catch(error){errors.push(`P10 retained-audio binding failed: ${error.message}`);}return result(errors);
 }
