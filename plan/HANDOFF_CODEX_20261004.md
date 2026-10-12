@@ -2877,3 +2877,26 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   46 affected tests + architecture pass.
 - RUNNING: ship 65 (plan/orders/W449/ship65_runner.out, ship_run65.out) -> autopilot P00->P13 with live P04.
 - One cosmetic edit refused by the classifier (label mode:"qualified-wire" on the capable-provider admission return); not needed.
+
+## UPDATE 260 (2026-10-12 10:20, Opus)
+- Ship 65 ADOPTED 09:16; P00-P03 reused; live P04 failed again ("no candidate records") - first time queries were built.
+  Diagnosed live on the channel with engine code (scratch diag scripts; now plan/tools/p04_smoke.mjs). Root causes, all in
+  the P04 wrapper path the W287 probe never exercises (fixtures differed from production):
+  8ecf5c1: credentials never reached adapters (frontier options.env only from resolvedRequest, which drops env); compact
+  W495 contexts failed an exact-equality guard; resolvedRequest leaked into strict QueryVariantV1; page-id rebuild accepted
+  only queryKind text; limit undefined -> rows=NaN (Europeana 400, Openverse); Commons/Wikimedia length (builder used the
+  96-char budget, adapter appends filetype/template syntax: userTermsPattern + fit srsearch to CirrusSearch 300; live
+  re-probe commons-agency + wikimedia PASS); qualification lineage re-verified per page/candidate (479 of 522 s) -> memo.
+  65fee19: archive queries were anchors+filler+era and archive search ANDs terms (live recall: full 0/0/0/0, entity+place
+  IA 2 / Smithsonian 178 / Europeana 0 / Commons 57, entity alone 790/404/4/2861) -> archival variants entity+place then
+  entity, no filler/era (P05 still reviews against full context); provider_contracts.validateQueryVariant still had the
+  pre-W495 all-three-anchor rule (second copy) -> one carriedAnchorsMissing rule; production frontier pagesPerQuery 1;
+  P04 shortlist 8/requirement (relevance, <=3 per provider, reuse penalty 15 across beats sharing a query, owned kept);
+  P05 open-rights pairs on a 4-worker pool grouped by candidate; shape-error fallback keeps the adapter reason (redacted).
+  EP001 offline: 463 requirements build+resolve for every routed provider; 243 distinct live requests per episode.
+- RUNNING: ship 66 (plan/orders/W449/ship66_runner.out, ship_run66.out) -> autopilot P00->P13.
+- NEW TOOL plan/tools/p04_smoke.mjs (--offline seconds / --live ~1 min). NEXT: wire `--offline` into
+  plan/orders/W449/ship_and_watch.sh pre-check after ship 66 exits (never edit a running ship script).
+- Known after-EP001: Wikimedia page-2 "did not advance its cursor" (moot with pagesPerQuery 1); Europeana has no coverage
+  for US dam subjects (correct NO_COVERAGE); stock providers routed 0 for EP001 (planner classes all beats historical);
+  P06 synonym recovery cannot widen anchors-only archival queries (COVERAGE_BLOCK path) - entity-only variant covers it.
