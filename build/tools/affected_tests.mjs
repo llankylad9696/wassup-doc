@@ -530,6 +530,12 @@ export function recordTestReuse(root, tests, results, candidateTreeHash) {
     const previous = [...old].reverse().find(value => value.step === "selected-test" && value.unitId === name);
     const changed = previous ? compareReuseComponents(previous.componentDigests, components) : [];
     const outcome = row?.reused ? "hit" : row?.status === "passed" ? "ran" : "miss";
+    if (outcome === "hit") console.log(`REUSED_TEST ${name}`);
+    else {
+      const reason = row?.trace?.complete === false ? `trace-incomplete:${(row.trace.reasons || []).join(",")}`
+        : changed.length ? changed.join(",") : previous?.outcome === "ran" || previous?.outcome === "hit" ? "unchanged-identity-cache-miss" : "no-prior-pass";
+      console.log(`RERUN_REASON ${name} ${reason}`);
+    }
     const missReason = outcome === "miss" ? (/(?:timeout|timed?\s*out|ETIMEDOUT|truncat)/i.test(String(row?.error || "")) ? "truncated-output" : row?.error ? "failed" : changed[0] || "cache-unavailable") : null;
     if (changed.length) console.log(`REUSE_IDENTITY ${name} ${changed.join(",")}`);
     appendReuseLedgerRow({ledgerPath, row: {step: "selected-test", unitId: name, identitySha256: identity.identitySha256, outcome, missReason, componentDigests: components}});
@@ -541,6 +547,13 @@ function compactCacheRecord(record) {
   return compact;
 }
 function cacheRecordKey(record) { return `${record.sourceEngineTreeHash || ""}:${record.identitySha256}`; }
+export function retainCanonicalTestRecords(all, recentLimit = 5000) {
+  const newestByScope = new Map();
+  // One retained PASS per test and scope bounds the file; per-trace-set retention grew with every input change.
+  for (const row of all) if (row.status === "passed") newestByScope.set(`${row.test}\0${row.cacheScope}`, cacheRecordKey(row));
+  const keep = new Set([...newestByScope.values()]);
+  return all.filter((row, index) => index >= all.length - recentLimit || keep.has(cacheRecordKey(row)));
+}
 function cacheStatKey(stat) { return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`; }
 function readTestCacheFile(file, {fresh = false} = {}) {
   let stat;
@@ -595,7 +608,9 @@ function writeTestCache(root, updates) {
       recordsByKey.delete(key);
       recordsByKey.set(key, compact);
     }
-    const records = [...recordsByKey.values()].slice(-5000);
+    // Keep a recent window plus the newest PASS for every test and cache scope.
+    // A series of failed ships can otherwise evict the only reusable PASS for an unchanged test.
+    const records = retainCanonicalTestRecords([...recordsByKey.values()]);
     fs.writeFileSync(temp, `${JSON.stringify({schemaVersion: 1, records})}\n`, {flag: "wx"});
     fs.renameSync(temp, file);
     try { const stat = fs.statSync(file); testCacheMemo.set(file, {key: cacheStatKey(stat), records}); } catch {}
@@ -873,16 +888,17 @@ export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
 // Parallel pool for the real runner. The release ran its affected tests one at a time (64 tests, 6 minutes,
 // 2026-09-26); the pool runs them at defaultTestConcurrency with serial-only tests afterwards. Repository
 // mutation is checked for the whole batch; on a mutation the batch is re-run serially for exact attribution.
-function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency}) {
+function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency, earlyTests = null}) {
   const before = status(root);
   const child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(concurrency), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
     cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
-    env: testChildEnvironment(),
+    env: {...testChildEnvironment(), TQP_EARLY_TESTS: JSON.stringify([...(earlyTests || [])])},
+    stdio: ["ignore", "pipe", earlyTests ? "inherit" : "pipe"],
   });
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
-  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false});
+  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, recordLedger: false, earlyTests});
   // A pool kill on timeout is load, not a verdict (2026-10-09: three passing tests were killed in preship under pool
   // load and cost a 45-minute bootstrap cycle). Re-run each timed-out test once, alone, with its full timeout.
   // Same for assertion failures (preship 51: a deadline assertion failed only under pool load and cost a 54-min cycle):
@@ -891,9 +907,10 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   for (let index = 0; index < rows.length; index += 1) {
     if (rows[index]?.status === "passed") continue;
     const timedOut = rows[index]?.exitCode === null;
-    const [rerun] = runAffectedTests(root, [tests[index]], {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false});
+    const [rerun] = runAffectedTests(root, [tests[index]], {timeoutMs, status, continueOnFailure: true, stdio: "pipe", concurrency: 1, cache: false, recordLedger: false});
     if (!rerun) continue;
     rows[index] = {...rerun, ...(timedOut ? {poolTimeoutRerun: true} : {poolFailureRerun: true})};
+    if (earlyTests?.has(normalize(tests[index])) && rerun.status === "passed") console.log(`EARLY_PASS ${tests[index]} solo-rerun`);
     if (rerun.status === "passed" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
   }
   // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
@@ -914,9 +931,13 @@ export function recordedTestDurations(root) {
   return new Map([...durations].map(([test, value]) => [test, value.durationMs]));
 }
 
-export function orderSerialLaneTests(root, tests, {durations = null} = {}) {
+export function orderSerialLaneTests(root, tests, {durations = null, changedTests = null} = {}) {
   const recorded = durations || recordedTestDurations(root);
   return [...tests].sort((left, right) => {
+    if (changedTests) {
+      const leftChanged = changedTests.has(normalize(left)), rightChanged = changedTests.has(normalize(right));
+      if (leftChanged !== rightChanged) return leftChanged ? -1 : 1;
+    }
     const leftDuration = Number(recorded.get(normalize(left))), rightDuration = Number(recorded.get(normalize(right)));
     const leftKnown = Number.isFinite(leftDuration) && leftDuration >= 0, rightKnown = Number.isFinite(rightDuration) && rightDuration >= 0;
     if (leftKnown !== rightKnown) return leftKnown ? -1 : 1;
@@ -932,7 +953,7 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
     queue.push(index); lanes.set(resource, queue);
   }
   return [...lanes.entries()].map(([resource, queue]) => ({resource,
-    queue: resource === "general" ? queue : (() => {
+    queue: (() => {
       const remaining = [...queue];
       return orderSerialLaneTests(root, queue.map(index => tests[index]), options).map(test => {
         const position = remaining.findIndex(index => tests[index] === test);
@@ -957,6 +978,7 @@ async function poolMain(args) {
   const concurrency = Math.max(1, Number(args[args.indexOf("--pool-json") + 1]) || 1);
   const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
+  const earlyTests = new Set(JSON.parse(process.env.TQP_EARLY_TESTS || "[]"));
   const runOne = index => new Promise(resolve => {
     const test = tests[index], chunks = [], startedAt = new Date(), startedClock = Date.now();
     const command = hardeningTestCommand(test, path.join(root, test));
@@ -978,6 +1000,7 @@ async function poolMain(args) {
           durationMs: Date.now() - startedClock, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(),
           trace: collectTestTrace(root, test, {traceDir: launch.traceDir, pid: child.pid})};
       } finally { launch.finish(passed); }
+      if (earlyTests.has(normalize(test))) process.stderr.write(`EARLY_${passed ? "PASS" : "FAIL"} ${test}${passed ? "" : " pool-attempt"}\n`);
       resolve();
     });
   });
@@ -992,11 +1015,11 @@ async function poolMain(args) {
       while (next < queue.length) await runOne(queue[next++]);
     }));
   };
-  await runPoolLanes(poolLanePlan(root, tests, concurrency), runOne);
+  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests}), runOne);
   console.log(JSON.stringify(rows));
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true} = {}) {
+export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false, recordLedger = true, earlyTests = null} = {}) {
   if (cache && run === spawnSync && tests.length && status(root) === "") {
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
@@ -1004,11 +1027,11 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       const hits = new Map(), fresh = [], proof = createCanonicalProofContext(root);
       for (const test of tests) {
         const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache, proof});
-        if (hit) hits.set(test, hit);
+        if (hit) { hits.set(test, hit); if (earlyTests?.has(normalize(test))) console.log(`EARLY_PASS ${test}`); }
         else fresh.push(test);
       }
       const freshResults = fresh.length
-        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false})
+        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false, recordLedger: false, earlyTests})
         : [];
       const freshByTest = new Map(freshResults.map(row => [row.test, row]));
       const headResult = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
@@ -1033,7 +1056,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
   }
   const poolSize = releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length));
   if (run === spawnSync && poolSize > 1 && tests.length > 1) {
-    const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize});
+    const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize, earlyTests});
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
     if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, rows, candidateTreeHash);
@@ -1083,6 +1106,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
     }
     results.push(row);
+    if (earlyTests?.has(normalize(test))) console.log(`EARLY_${passed ? "PASS" : "FAIL"} ${test}`);
   }
   let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
   try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
@@ -1124,11 +1148,11 @@ function main() {
   // 2026-10-12: four ships failed only after 15-20 min on new/changed tests; an early report lets the fix start while the rest runs.
   let results;
   if (args.includes("--preship")) {
-    const changedSet = new Set(plan.changedFiles.map(normalize)), first = plan.tests.filter(test => changedSet.has(normalize(test))), rest = plan.tests.filter(test => !changedSet.has(normalize(test)));
-    const early = first.length ? runAffectedTests(root, first, {continueOnFailure: true}) : [];
-    for (const row of early) process.stdout.write(`EARLY_${row.status === "passed" ? "PASS" : "FAIL"} ${row.test}\n`);
-    if (early.some(row => row.status !== "passed")) console.log(`PRESHIP_EARLY_FAILURES ${early.filter(row => row.status !== "passed").map(row => row.test).join(" ")}`);
-    results = [...early, ...(rest.length ? runAffectedTests(root, rest, {continueOnFailure: true}) : [])];
+    const changedSet = new Set(plan.changedFiles.map(normalize));
+    plan.tests = orderSerialLaneTests(root, plan.tests, {changedTests: changedSet});
+    results = runAffectedTests(root, plan.tests, {continueOnFailure: true, earlyTests: changedSet});
+    const earlyFailures = results.filter(row => changedSet.has(normalize(row.test)) && row.status !== "passed");
+    if (earlyFailures.length) console.log(`PRESHIP_EARLY_FAILURES ${earlyFailures.map(row => row.test).join(" ")}`);
   } else results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
   if (args.includes("--preship")) {
     const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;

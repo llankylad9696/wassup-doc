@@ -88,6 +88,21 @@ test("normal export still refuses a missing lineage", {timeout: 120000}, () => {
   assert.equal(fs.existsSync(outputFileOf(fresh)), false);
 });
 
+test("exporter CLI passes --genesis through", {timeout: 120000}, () => {
+  // Reuse the still-unseeded fixture before the migration-root test advances it.
+  const cli = fresh;
+  const EP_F = ep(66), repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), script = path.join(repoRoot, "build/tools/export_provider_qualification.mjs");
+  const argsFor = (fx, episode) => ["--engine-root", fx.engineRoot, "--source-root", fx.engineRoot, "--source-receipts", path.join(fx.engineRoot, "plan/orders/W287/receipts"), "--target-root", fx.channelRoot, "--target-slug", fx.target.slug, "--target-episode", episode, "--genesis", "--output", outputFileOf(fx)];
+  const env = {...process.env, TEMP: cli.processTemp, TMP: cli.processTemp, TMPDIR: cli.processTemp};
+  fs.rmSync(outputFileOf(cli), {force: true});
+  const good = spawnSync(process.execPath, [script, ...argsFor(cli, EP_F)], {cwd: cli.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env});
+  assert.equal(good.error, undefined, good.error?.message); assert.equal(good.status, 0, good.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(outputFileOf(cli), "utf8")).target.episodeId, EP_F);
+  fs.rmSync(outputFileOf(cli));
+  const bad = spawnSync(process.execPath, [script, ...argsFor(fixture, fixture.target.episodeId)], {cwd: fixture.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, TEMP: fixture.processTemp, TMP: fixture.processTemp, TMPDIR: fixture.processTemp}});
+  assert.equal(bad.error, undefined, bad.error?.message); assert.equal(bad.status, 1); assert.match(bad.stderr, /^qualification export refused: QUALIFICATION_GENESIS_REFUSED: /m);
+});
+
 test("normal export extends a migration root to generation one", {timeout: 120000}, () => {
   const EP_E = ep(65), genesis = exportOn(fresh, EP_E, {genesis: true});
   assert.equal(genesis.generation, 0);
@@ -113,22 +128,6 @@ test("normal export extends a migration root to generation one", {timeout: 12000
   assert.equal(validateProviderQualificationSnapshot(next, {target: next.target, allowExpired: true}).ok, true);
   assert.deepEqual(probeLineageState(fresh.channelRoot), {state: "migration-root", rootEpisodeId: EP_E});
   assert.throws(() => exportOn(fresh, EP_E, {genesis: true}), error => error.code === "QUALIFICATION_GENESIS_REFUSED");
-});
-
-test("exporter CLI passes --genesis through", {timeout: 120000}, () => {
-  const cli = createAdoptedProviderChannelFixture({seedLineage: false});
-  try {
-  const EP_F = ep(66), repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."), script = path.join(repoRoot, "build/tools/export_provider_qualification.mjs");
-  const argsFor = (fx, episode) => ["--engine-root", fx.engineRoot, "--source-root", fx.engineRoot, "--source-receipts", path.join(fx.engineRoot, "plan/orders/W287/receipts"), "--target-root", fx.channelRoot, "--target-slug", fx.target.slug, "--target-episode", episode, "--genesis", "--output", outputFileOf(fx)];
-  const args = argsFor(cli, EP_F);
-  const env = {...process.env, TEMP: cli.processTemp, TMP: cli.processTemp, TMPDIR: cli.processTemp};
-  const good = spawnSync(process.execPath, [script, ...args], {cwd: cli.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env});
-  assert.equal(good.error, undefined, good.error?.message); assert.equal(good.status, 0, good.stderr);
-  assert.equal(JSON.parse(fs.readFileSync(outputFileOf(cli), "utf8")).target.episodeId, EP_F);
-  const badArgs = argsFor(fixture, fixture.target.episodeId);
-  const bad = spawnSync(process.execPath, [script, ...badArgs], {cwd: fixture.engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, TEMP: fixture.processTemp, TMP: fixture.processTemp, TMPDIR: fixture.processTemp}});
-  assert.equal(bad.error, undefined, bad.error?.message); assert.equal(bad.status, 1); assert.match(bad.stderr, /^qualification export refused: QUALIFICATION_GENESIS_REFUSED: /m);
-  } finally { cli.cleanup(); }
 });
 
 test("later episodes inherit the channel lineage without a new migration root", {timeout: 120000}, () => {

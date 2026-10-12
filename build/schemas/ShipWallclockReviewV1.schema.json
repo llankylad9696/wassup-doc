@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ShipWallclockReviewV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episode", "shipId", "releaseId", "status", "startedAt", "endedAt", "wallMs", "steps", "preshipPhases", "tests", "rerunReasons", "criticalPathTests", "history", "budgets", "verdict", "reviewPath", "workItemPath"],
+  "properties": {
+    "schemaVersion": {"const": "ShipWallclockReviewV1"},
+    "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "shipId": {"type": "string", "pattern": "^[a-zA-Z0-9._-]+$"},
+    "releaseId": {"type": ["string", "null"]},
+    "status": {"enum": ["completed", "failed"]},
+    "startedAt": {"type": "string", "format": "date-time"},
+    "endedAt": {"type": "string", "format": "date-time"},
+    "wallMs": {"type": "number", "minimum": 0},
+    "steps": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["step", "durationMs", "status", "budgetMs"], "properties": {"step": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}, "status": {"type": "string"}, "budgetMs": {"type": ["number", "null"]}}}},
+    "preshipPhases": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["phase", "durationMs"], "properties": {"phase": {"type": "string"}, "durationMs": {"type": "number", "minimum": 0}}}},
+    "tests": {"type": "object", "additionalProperties": false, "required": ["executed", "reused"], "properties": {"executed": {"type": "integer", "minimum": 0}, "reused": {"type": "integer", "minimum": 0}}},
+    "rerunReasons": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["reason", "count"], "properties": {"reason": {"type": "string"}, "count": {"type": "integer", "minimum": 1}}}},
+    "criticalPathTests": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["test", "seconds"], "properties": {"test": {"type": "string"}, "seconds": {"type": "number", "minimum": 0}}}},
+    "history": {"type": "object", "additionalProperties": false, "required": ["ships", "medianMs", "bestMs", "basis"], "properties": {"ships": {"type": "integer", "minimum": 0}, "medianMs": {"type": ["number", "null"]}, "bestMs": {"type": ["number", "null"]}, "basis": {"const": "release-step-boundary"}}},
+    "budgets": {"type": "object", "additionalProperties": false, "required": ["overTargetSteps"], "properties": {"overTargetSteps": {"type": "array", "items": {"type": "string"}}}},
+    "verdict": {"enum": ["OK", "SLOWER_THAN_HISTORY", "OVER_TARGET", "REUSE_MISS"]},
+    "reviewPath": {"type": "string"},
+    "workItemPath": {"type": ["string", "null"]}
+  }
+}

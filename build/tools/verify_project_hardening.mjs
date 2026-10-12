@@ -274,7 +274,7 @@ async function runAllParallel(names) {
     const resource = hardeningTestResource(name), rows = lanes.get(resource) || [];
     rows.push(name); lanes.set(resource, rows);
   }
-  const general = lanes.get("general") || [];
+  const general = orderSerialLaneTests(ROOT, lanes.get("general") || []);
   console.log(`HARDENING_PARALLEL concurrency=${ALL_CONCURRENCY} general=${general.length} gitHeavy=${(lanes.get("git-heavy") || []).length} gpu=${(lanes.get("gpu") || []).length}`);
   const rows = [];
   const runLane = async (queue, workers) => {

@@ -13,6 +13,14 @@ import {makeQualificationSuccessor, validateProviderQualificationSnapshot, valid
 import {createAdoptedProviderChannelFixture} from "./fixtures/adopted_provider_channel.mjs";
 import {PROTECTED_CONTEXT_PROFILE_V1,protectedContextProfileHash,validateProtectedContextQualification} from "./lib/provider_protected_context.mjs";
 import {verifiedCacheDirectory} from "./lib/verified_release_cache.mjs";
+import {after} from "node:test";
+
+// The Git-backed channel costs far more than the individual assertions. These
+// sequential cases use one fixture and restore the one changed contract before
+// the lineage checks; the final case intentionally corrupts its projection.
+let sharedFixture;
+const fixtureForIntegration = () => sharedFixture ??= createAdoptedProviderChannelFixture();
+after(() => { sharedFixture?.cleanup(); });
 
 const fixture = `EP${9}00`;
 assertFixtureEpisode(fixture, "exercise provider qualification fixtures");
@@ -185,7 +193,7 @@ test("present valid contract bindings use canonical content hashes",()=>{
 });
 
 test("exporter emits an authenticated successor with exact unavailable-contract rows",t=>{
-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
+  const fixture=fixtureForIntegration();
   const resolved=resolveQualificationTarget({engineRoot:fixture.engineRoot,targetRoot:fixture.channelRoot,targetSlug:fixture.target.slug,targetEpisode:fixture.target.episodeId});
   const predecessor=readQualificationPredecessor({root:fixture.channelRoot,target:fixture.target});
   const adopted=readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
@@ -232,17 +240,20 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
 
   const contractsFile=path.join(fixture.engineRoot,"build/config/provider_contracts.json"),changedContracts=JSON.parse(fs.readFileSync(contractsFile,"utf8"));
   changedContracts.providers["gpt-image-2-codex"].contract=null;
-  fs.writeFileSync(contractsFile,JSON.stringify(changedContracts,null,2)+"\n");
-  const malformed=spawnSync(process.execPath,args,{cwd:fixture.engineRoot,encoding:"utf8",windowsHide:true,shell:false,env});
-  assert.ok(!malformed.error&&malformed.status===0,`exporter rejected a present malformed contract: ${malformed.error?.message||malformed.stdout||malformed.stderr||malformed.status}`);
-  const malformedSnapshot=JSON.parse(fs.readFileSync(outputFile,"utf8")),malformedRow=malformedSnapshot.rows.find(row=>row.providerId==="gpt-image-2-codex");
-  assert.deepEqual(malformedRow,{providerId:"gpt-image-2-codex",status:"invalid",contractHash:h("null"),reason:"invalid"});
-  assert.equal(validateQualificationInventory(malformedSnapshot,registry,changedContracts),true);
-  assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
+  const originalContracts=fs.readFileSync(contractsFile);
+  try {
+    fs.writeFileSync(contractsFile,JSON.stringify(changedContracts,null,2)+"\n");
+    const malformed=spawnSync(process.execPath,args,{cwd:fixture.engineRoot,encoding:"utf8",windowsHide:true,shell:false,env});
+    assert.ok(!malformed.error&&malformed.status===0,`exporter rejected a present malformed contract: ${malformed.error?.message||malformed.stdout||malformed.stderr||malformed.status}`);
+    const malformedSnapshot=JSON.parse(fs.readFileSync(outputFile,"utf8")),malformedRow=malformedSnapshot.rows.find(row=>row.providerId==="gpt-image-2-codex");
+    assert.deepEqual(malformedRow,{providerId:"gpt-image-2-codex",status:"invalid",contractHash:h("null"),reason:"invalid"});
+    assert.equal(validateQualificationInventory(malformedSnapshot,registry,changedContracts),true);
+    assert.equal(validateProviderQualificationSnapshot(malformedSnapshot,{now:fixture.testClock,target:fixture.target,allowExpired:true}).ok,true);
+  } finally { fs.writeFileSync(contractsFile,originalContracts); }
 });
 
 test("batched release lineage reads preserve tag, blob, and ancestry refusals",t=>{
-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
+  const fixture=fixtureForIntegration();
   const {channelRoot,target,release,processTemp}=fixture;
   const env={...process.env,TEMP:processTemp,TMP:processTemp,TMPDIR:processTemp};
   const git=(args,{input}={})=>{
@@ -327,7 +338,7 @@ test("W287 receipt validation rejects every mutated proof boundary",()=>{
 
 test("prepared qualification reuse re-checks bound files: a changed projection is refused after the recheck interval",async t=>{
   // EP001 P04 2026-10-12: per-page re-verification cost ~73% of a core; the prepared read is reused while bound inputs are unchanged.
-  const fixture=createAdoptedProviderChannelFixture();t.after(fixture.cleanup);
+  const fixture=fixtureForIntegration();
   const read=()=>readAdoptedProviderQualification({root:fixture.channelRoot,episodeId:fixture.target.episodeId,now:fixture.testClock});
   const first=read();assert.ok(first.eligibleProviderIds.length>0);
   assert.deepEqual(read().eligibleProviderIds,first.eligibleProviderIds,"an unchanged channel reuses the prepared read");

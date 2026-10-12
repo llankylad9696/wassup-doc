@@ -3,6 +3,8 @@
 # affected, critical, and all-suite validation. Successful records can be reused by engine:release
 # only when the test runner proves their current input identity.
 set -uo pipefail
+phase_started=$SECONDS; phase_name=bootstrap
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "PRESHIP_PHASE ${phase_name} seconds=$((SECONDS-phase_started)) status=failed"; fi' EXIT
 root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; root="$(cd "$root" && pwd)"; cd "$root"
 ledger_suite() {
   local unit="$1" outcome="$2" rc="$3"
@@ -63,15 +65,19 @@ NODE
 status=$?; [ "$status" -eq 0 ] || exit "$status"
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
+echo "PRESHIP_PHASE bootstrap seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
+phase_name=affected_tests
 node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD; rc=$?; ledger_suite affected-tests "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
 echo "PRESHIP_PHASE affected_tests seconds=$((SECONDS-phase_started))"
 # Run the full suite once before engine:release so its hash-bound canonical results are reused there.
 # Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
 phase_started=$SECONDS
+phase_name=full_hardening
 node build/tools/verify_project_hardening.mjs --all; rc=$?; ledger_suite full-hardening "$([ "$rc" -eq 0 ] && echo ran || echo miss)" "$rc" || exit $?; [ "$rc" -eq 0 ] || exit "$rc"
 echo "PRESHIP_PHASE full_hardening seconds=$((SECONDS-phase_started))"
 phase_started=$SECONDS
+phase_name=validation_recorded
 node --input-type=module - "$root" <<'NODE'
 import fs from "node:fs";
 import path from "node:path";
