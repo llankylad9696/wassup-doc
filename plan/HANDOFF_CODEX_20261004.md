@@ -2986,3 +2986,10 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   lane this session starts. NEXT ACCOUNT: normal mode - parallel lanes (up to six, disjoint write sets): integrate
   W504/W503/W505/W506 (+ W507 when done, W508 report), finish W502, dispatch W509-W512 in parallel where write sets
   are disjoint.
+- ~12:05 W508 S-era classification part 2 DONE (report copied to plan/orders/W508/REPORT.md, 340 modules): 3 CARRY,
+  3 IMPROVE, 18 OBSOLETE, 79 TOOLING, 237 UNKNOWN. CARRY/IMPROVE already covered: audit_sequence, look_grade,
+  media_geometry -> W507 (running); audit_content_dupe -> W506 (chapter-level; P07/P10 storyboard-level still open).
+  STILL TO ORDER: media_enhance (still enhancement + watermark/burned-text detection, constrained policy + review).
+  237 UNKNOWN is too many to trust: next account should order a targeted part 3 (luna facts) on UNKNOWN rows in the
+  sourcing/editorial/render areas, using production receipts (build/runtime ledgers, S-era episode outputs) to decide
+  CARRY vs OBSOLETE. Worktree .worktrees/W508 can be retired.
