@@ -3028,3 +3028,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - NEXT: integrate lanes as they finish (one at a time, acceptance + affected tests), wire the reported seams, W506
   follow-up order (P11 cross-reference needs script/stat inputs), orders from W514 CARRY rows; then full tests,
   p04_smoke --offline/--live, one ship, EP001 resumes at P03.
+- ~13:05 Codex account A hit its usage limit (resets 16:00 SAST); account B has no Sol; Agent.Space is gone (API now needs a
+  paid plan - zero-spend rule, not used). W509-W513 Sol lanes all exited rc=1 with partial work in their worktrees.
+  CONTINUING them with 5 background Claude subagents (Sonnet 5.5), each confined to its own .worktrees/<ID>, no commits;
+  reports land in .worktrees/<ID>/plan/orders/<ID>/(W509-)REPORT.md. W514 (Luna, account B) still running. If this session
+  dies: inspect each worktree diff + report; finish/re-dispatch remaining ones via lane.sh after 16:00 (same worktree is reused).
