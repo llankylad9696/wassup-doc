@@ -3140,3 +3140,16 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   committed) - host tests running (.tmp/w520m_*.out); commit only if all pass incl. genesis.
 - NEXT: W520 commit -> ship 70 (W516/W517/W520) -> continue EP001 past P05 (canary --stop-before P11 not needed once W516 ships: run the
   watcher). User is adding Codex accounts B (replaced) + C (~/.codex-c, registered in .tmp/codex_homes); verify Sol/Luna on both after login.
+
+## UPDATE 270 (2026-10-12 ~17:05 local, Opus) - SHIP 70 RUNNING (all EP001 fixes); watcher restarts after it
+- Codex accounts: user replaced B and added C; director verified live: A, B, C each answer gpt-6-sol (= Sol 6.1 on Codex; lane.sh maps
+  gpt-6.1-sol -> gpt-6-sol) and gpt-6-luna. Engine .tmp/codex_homes lists B + C (lanes rotate A/B/C). Channel temp A-only
+  restriction removed.
+- EP001 canary history: P00 re-ran; P01 parked on logged-out B (billing evidence) and then held by RETRY_CLASSIFICATION_HELD.
+  Fixes: 345c634 (route identity includes Codex login state) + b6bf71d W521 (account registry A/B/C, login-verified selection, pre-dispatch
+  fallback; 7 schemas widened to codex-c). Also 772ad01 P09 audio re-qualified live, cd94ee0 W520 (qualification verification 46-77 s ->
+  3.3 s per process; director fixed 7 MB cache entries > 2 MB cap), 7c71dc6 W516, 2459b8f W517.
+- RUNNING: ship 70 (plan/orders/W449/ship70_runner.out; SHIP_EXIT= at end) WITH watcher restart -> EP001 runs P01 onward (P03 must re-run:
+  09:19 output has no visual plans - verify the rebind reopens it).
+- OPEN: readiness ahead-gap route.actual-media:p12-independent-review (blocks only at P12) - investigate before EP001 reaches P12.
+  Wall clock targets: preship 36 min / release 20 / adopt 21 (adopt re-runs critical hardening in a replay copy).
