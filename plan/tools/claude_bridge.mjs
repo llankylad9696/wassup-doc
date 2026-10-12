@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// Director side of the Claude desktop-session bridge (build/tools/lib/claude_session_bridge.mjs).
+//   node plan/tools/claude_bridge.mjs register [--minutes 90]      renew the registration in every registered channel
+//   node plan/tools/claude_bridge.mjs pending                       list unanswered requests; writes a prompt file per request
+//   node plan/tools/claude_bridge.mjs submit --root R --id ID --file ANSWER.txt --session SESSION
+//   node plan/tools/claude_bridge.mjs watch [--interval 30] [--max-minutes 240]   renew + wait; exits when a request is pending
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {bridgeDirectory, pendingBridgeRequests, registerBridge, submitBridgeResponse} from "../../build/tools/lib/claude_session_bridge.mjs";
+
+const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const args = process.argv.slice(2), command = args[0];
+const flag = (name, fallback = null) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
+
+function channelRoots() {
+  const registry = JSON.parse(fs.readFileSync(path.join(engineRoot, "../channels/registry.json"), "utf8"));
+  return Object.values(registry.channels || {}).map(row => path.resolve(row.root)).filter(root => fs.existsSync(root));
+}
+function writePrompts() {
+  const rows = [];
+  for (const root of channelRoots()) for (const request of pendingBridgeRequests(root)) {
+    const promptFile = path.join(bridgeDirectory(root), "prompts", `${request.requestId}.md`);
+    const answerFile = path.join(bridgeDirectory(root), "answers", `${request.requestId}.txt`);
+    fs.mkdirSync(path.dirname(promptFile), {recursive: true}); fs.mkdirSync(path.dirname(answerFile), {recursive: true});
+    fs.writeFileSync(promptFile, [
+      `# Production request ${request.requestId} (${request.model}${request.jsonMode ? ", JSON only" : ""}${request.maxOutputTokens ? `, at most ${request.maxOutputTokens} output tokens` : ""})`,
+      "", "## System", "", request.systemText || "(none)", "", "## User", "", request.userText || "(none)", "",
+      "## Output", "", `Write ONLY the answer to: ${answerFile}`, request.jsonMode ? "The file must contain a single valid JSON value and nothing else." : "",
+    ].join("\n"));
+    rows.push({root, requestId: request.requestId, promptFile, answerFile, chars: (request.systemText || "").length + (request.userText || "").length});
+  }
+  return rows;
+}
+
+if (command === "register") {
+  for (const root of channelRoots()) console.log(`registered ${root} until ${registerBridge(root, {minutes: Number(flag("--minutes", 90))}).expiresAt}`);
+} else if (command === "pending") {
+  console.log(JSON.stringify(writePrompts(), null, 2));
+} else if (command === "submit") {
+  const root = flag("--root"), id = flag("--id"), file = flag("--file"), session = flag("--session");
+  const value = submitBridgeResponse(root, id, fs.readFileSync(file, "utf8"), {sessionId: session});
+  console.log(`submitted ${value.requestId} (${value.text.length} chars)`);
+} else if (command === "watch") {
+  const intervalMs = Number(flag("--interval", 30)) * 1000, stopAt = Date.now() + Number(flag("--max-minutes", 240)) * 60_000;
+  for (;;) {
+    for (const root of channelRoots()) registerBridge(root, {minutes: 15});
+    const rows = writePrompts();
+    if (rows.length) { console.log(`BRIDGE_PENDING ${rows.length}`); console.log(JSON.stringify(rows, null, 2)); break; }
+    if (Date.now() >= stopAt) { console.log("BRIDGE_IDLE"); break; }
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+  }
+} else {
+  console.error("usage: claude_bridge.mjs register|pending|submit|watch"); process.exit(64);
+}

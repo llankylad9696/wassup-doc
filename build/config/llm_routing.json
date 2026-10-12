@@ -833,7 +833,8 @@
       "p09-audio-selection"
     ],
     "models": [
-      "claude-opus-5-5"
+      "claude-opus-5-5",
+      "gpt-6-sol"
     ],
     "reasoningEffort": "high",
     "transport": "operator-host",

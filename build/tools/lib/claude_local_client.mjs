@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawn, spawnSync} from "node:child_process";
+import {bridgeDirectory, completeViaBridge} from "./claude_session_bridge.mjs";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 export const CLAUDE_LEAN_ARGS = Object.freeze(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", "You are a JSON-only creative author for a video production engine. Follow the user message exactly and return only what it asks for."]);
@@ -291,16 +292,47 @@ async function callClaudeLocalOnce({
 /** Retry only a bounded transient timeout; auth, usage-limit and malformed-output errors stop. */
 export async function callClaudeLocal(options = {}) {
   const maxAttempts = Math.max(1, Math.min(2, Number(options.maxAttempts ?? 2) || 2));
+  const bridgeRoot = options.bridgeRoot ?? options.root ?? options.context?.root ?? process.cwd();
+  // A CLI account already known to be out of quota is not asked again until its reset: go straight to the session bridge.
+  const known = options.spawnImpl ? null : knownCliCooldown(bridgeRoot);
+  if (known) return bridgeOrThrow(options, bridgeRoot, known);
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try { return await callClaudeLocalOnce(options); }
     catch (error) {
       lastError = error;
+      if ((error?.errorClass || error?.code) === "claude-usage-limit" && !options.spawnImpl) {
+        rememberCliCooldown(bridgeRoot, error);
+        return bridgeOrThrow(options, bridgeRoot, error);
+      }
       const transient = error?.errorClass === "claude-timeout" || error?.code === "claude-timeout";
       if (!transient || attempt >= maxAttempts) throw error;
     }
   }
   throw lastError;
+}
+
+function cooldownFile(root) { return path.join(bridgeDirectory(root), "cli_cooldown.json"); }
+function knownCliCooldown(root) {
+  try {
+    const value = JSON.parse(fs.readFileSync(cooldownFile(root), "utf8"));
+    if (!(Date.parse(value.retryAfterAt) > Date.now())) return null;
+    return Object.assign(new Error(`Claude usage limit reached; cooldown until ${value.retryAfterAt}`), {code: "claude-usage-limit", errorClass: "claude-usage-limit",
+      retryable: true, retryAfterAt: value.retryAfterAt, retryAfterMs: Date.parse(value.retryAfterAt) - Date.now(), resetAt: value.resetAt || null});
+  } catch { return null; }
+}
+function rememberCliCooldown(root, error) {
+  // Only an exact provider reset is remembered; the one-hour default stays a fresh probe each time.
+  if (!error?.resetAt) return;
+  try { fs.mkdirSync(bridgeDirectory(root), {recursive: true}); fs.writeFileSync(cooldownFile(root), `${JSON.stringify({retryAfterAt: error.resetAt, resetAt: error.resetAt})}\n`); } catch {}
+}
+async function bridgeOrThrow(options, root, limitError) {
+  // Callers with their own fallback (editorial options: Sol 6.1 on Codex) opt out to keep desktop Claude quota.
+  if (options.bridge === false) throw limitError;
+  const remaining = Number.isFinite(options.deadline) ? Number(options.deadline) - Date.now() : Number(options.timeoutMs) || CLAUDE_DEFAULT_TIMEOUT_MS;
+  return completeViaBridge({root, model: options.model || CLAUDE_MODEL, systemText: clean(options.systemText), userText: clean(options.userText),
+    jsonMode: Boolean(options.jsonMode), maxOutputTokens: options.maxOutputTokens ?? null, waitMs: Math.max(0, Math.min(20 * 60_000, remaining - 30_000)),
+    limitError, extractJsonPayload});
 }
 
 export function claudeLocalErrorEnvelope(error, {model = CLAUDE_MODEL} = {}) {
