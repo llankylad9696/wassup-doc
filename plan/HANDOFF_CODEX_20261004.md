@@ -2993,3 +2993,19 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   237 UNKNOWN is too many to trust: next account should order a targeted part 3 (luna facts) on UNKNOWN rows in the
   sourcing/editorial/render areas, using production receipts (build/runtime ledgers, S-era episode outputs) to decide
   CARRY vs OBSOLETE. Worktree .worktrees/W508 can be retired.
+
+## UPDATE 263 (2026-10-12 12:25 local, Opus) - SESSION PAUSED FOR ACCOUNT SWITCH; no lanes running
+- W507 visual integrity FINISHED 12:24, NOT YET INTEGRATED: P10 audits sequence reuse, near-duplicates, still runs,
+  media tiers, location/creator adjacency (cached fingerprints of selected assets); binds measured framing + colour
+  grade into the render graph; P11 consumes them, evidentiary sources keep original colour. New lib/p_visual_integrity.mjs
+  + test_w507_visual_integrity.mjs; edits gate_integrity, media_geometry, p_chapter_inputs, p_render_adapters,
+  p10_lock_compile. Tests passed in worktree except the live FFmpeg grade test (sandbox EPERM) - RUN IT ON MAIN.
+- NOTHING RUNNING. Lane queue runner stopped. Not dispatched: W509, W510, W511, W512 (orders frozen).
+- READY TO INTEGRATE (diffs unstaged in .worktrees/<ID>): W504, W503, W505, W506, W507. Hand-merge hotspots:
+  gate_integrity.mjs (W503/W505/W506/W507 registrations); p_render_adapters.mjs (W507 now, W502 credit-on-stills next).
+- W502 blocked: needs CandidateV2.schema.json (rights.originalRights) + p_render_adapters.mjs (still-image CREDIT) added
+  to its Files:; finish after W507 integration.
+- NEXT ACCOUNT (normal parallel mode): integrate W504 -> W503 -> W505 -> W506 -> W507 (run each order's acceptance
+  tests on main incl. W358 and W507 ffmpeg test), finish W502, order media_enhance carry-over + W508 part 3 (UNKNOWN
+  rows), dispatch W509-W512 in parallel (fresh HEAD worktrees after integration), retire integrated worktrees. Then full
+  tests, p04_smoke offline+live, one ship, EP001 resumes at P03.
