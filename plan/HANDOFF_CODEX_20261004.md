@@ -2977,3 +2977,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   worktree. Diff in .worktrees/W506.
 - Integration order suggestion: W504, W503, W505, W506 (gate_integrity.mjs touched by W503/W505/W506 - apply in turn,
   hand-merge registry lines), then finish W502. W508 (facts audit) still running.
+- 11:55 USER: "start one lane at a time until usage reaches 99%", keep handoff current. Serial mode now: one queued
+  lane at a time, dispatched by the director (no queue runner). Order: W507 -> W509 -> W510 -> W511 -> W512.
+  DISPATCHED W507 (gpt-6.1-sol) 11:55; W508 (facts) still running. Stop dispatching at 99% (5 h window; 94% at 11:54,
+  resets 13:10 local). Next session: if W507 dispatch.out has "rc=", it ended; dispatch the next ID that has no
+  dispatch.out.
