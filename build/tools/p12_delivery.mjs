@@ -3,6 +3,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {runPStage} from "./lib/p_stage_runtime.mjs";
 import {produceP12 as produceP12Stage} from "./lib/p_delivery_adapters.mjs";
+import {resolveMaxRounds, runP12TargetedRepairLoop} from "./lib/p12_targeted_repair.mjs";
 
 const episodeId = value => {
   const episode = String(value || "").toUpperCase();
@@ -54,9 +55,14 @@ export function verifyDelivery({root = process.cwd(), episode} = {}) {
   return verification;
 }
 
-export const produceP12 = produceP12Stage;
+export async function produceP12(context) {
+  const repair = context.services?.p12?.targetedRepair || {};
+  return runP12TargetedRepairLoop({context, attempt: () => produceP12Stage(context),
+    maxRounds: resolveMaxRounds(context, repair),
+    select: repair.select, apply: repair.apply, rerender: repair.rerender, revert: repair.revert});
+}
 export async function main(argv = process.argv.slice(2)) {
-  const result = await runPStage({stageId: "P12", argv, produce: produceP12Stage});
+  const result = await runPStage({stageId: "P12", argv, produce: produceP12});
   return result.status === "COMPLETE" ? 0 : result.status === "DEFERRED" || result.status === "BACKOFF" ? 75 : 1;
 }
 // No top-level await: libraries import helpers from stage entry files (p_stage_gates <- p03/p08/p09/p11, p_delivery_adapters <- p12/p13);
