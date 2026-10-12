@@ -41,6 +41,16 @@ if (command === "register") {
   const root = flag("--root"), id = flag("--id"), file = flag("--file"), session = flag("--session");
   const value = submitBridgeResponse(root, id, fs.readFileSync(file, "utf8"), {sessionId: session});
   console.log(`submitted ${value.requestId} (${value.text.length} chars)`);
+} else if (command === "submit-answers") {
+  // Submits every pending request whose answer file exists; a JSON request with an unparsable answer is left pending.
+  for (const root of channelRoots()) for (const request of pendingBridgeRequests(root)) {
+    const answerFile = path.join(bridgeDirectory(root), "answers", `${request.requestId}.txt`);
+    if (!fs.existsSync(answerFile)) continue;
+    const text = fs.readFileSync(answerFile, "utf8");
+    if (request.jsonMode) { try { JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { console.log(`INVALID_JSON ${request.requestId}`); continue; } }
+    submitBridgeResponse(root, request.requestId, text, {sessionId: flag("--session", "desktop-subagent")});
+    console.log(`submitted ${request.requestId}`);
+  }
 } else if (command === "watch") {
   const intervalMs = Number(flag("--interval", 30)) * 1000, stopAt = Date.now() + Number(flag("--max-minutes", 240)) * 60_000;
   for (;;) {
