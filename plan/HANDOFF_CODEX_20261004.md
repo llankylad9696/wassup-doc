@@ -3087,3 +3087,15 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Follow-up orders still to write: W506 P11 cross-reference (needs script/stat inputs into P11); fingerprints for W511
   near-duplicate memory (capture at P05/P08); P10 gate validation of media-enhancement/enhanced-assets roles.
 - 14:45 test_provider_qualification_genesis PASSED alone (599 s, 0 fail) - load timeout only; it is slow (BACKLOG: profile/split).
+
+## UPDATE 266 (2026-10-12 ~14:55 local, Opus, new account) - W515 INTEGRATED; full affected run on HEAD in flight
+- W515 subagent had died with the old session (diff ~85% done, two promised tests missing). Director finished + reviewed it:
+  reopen now KEEPS input-keyed checkpoints (archiving them would redo all P04-P06 work for unchanged shots - reuse rule);
+  repair-loop error recorded before undo (settlement sees the failure code); wrote test_w515_p12_repair_wiring (6) and
+  test_w515_coverage_reopen (5). All 15 order acceptance tests + offline P00-P13 rehearsal pass. INTEGRATED 6e78aa3.
+  Report: plan/orders/W515/W515.report.md. .worktrees/W515 retired (no links).
+- RUNNING: full affected run (base f5c7af1) on 6e78aa3 in .worktrees/VERIFY -> .tmp/affected_head_6e78aa3.out ("rc=" at end).
+- NEXT: triage affected failures (load flakes: re-run alone); p04_smoke --offline/--live; engine release (repins gate files);
+  ONE ship; EP001 resumes at P03; visually verify final video. Codex A resets 16:00 SAST (parallel Sol lanes allowed again).
+- Follow-up orders still to write: W506 P11 cross-reference; W511 fingerprints; P10 gate validation of media-enhancement roles;
+  P12 retime/reframe operations (supportsOperations=false today -> pacing/text-overflow defects escalate to human review).
