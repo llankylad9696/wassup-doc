@@ -3231,3 +3231,13 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Ship 73 timings so far: preship 19:25-19:47 (22 min, was 36), engine:release 19:47-19:51 (3.5 min, was 20). Adopt in progress.
 - Ship 74 auto-starts after ship 73 succeeds (background chain; plan/orders/W449/ship74_runner.out) and carries HEAD incl. 1058ac3,
   cb87704, 636fb18. After ship 73 adopts: verify EP001 rebind reopened P03 -> 463/463 visual plans.
+
+## UPDATE 280 (2026-10-12 20:30 SAST, Opus director)
+- Ship 73 released (3.5 min) but FAILED at stop_autopilot: 900 s drain timeout on the live P04 stage owner (pid 20848, started 18:41).
+  Drain request left active (channel build/runtime/autopilot_drain_request.json 19:51) -> no new stages until a ship completes.
+- P04 CPU profile (live, via inspector): 73% readAdoptedProviderQualification per page, 13% provider contract re-parse, tracer overhead.
+  Fixed (commit "perf(P04)"): prepared qualification reused per bound-input version (5 s recheck, fail-closed test), contracts memo.
+  9.4 ms -> 0.2 ms per call. P04's 2 h budget ends ~20:41; its page checkpoints persist.
+- Ship 74 running (plan/orders/W449/ship74_runner.out): P03 capacity pause, W523-W526, Gemini fix, requalifications, P04 perf.
+  If it fails on drain again: wait for P04 to end (budget 20:41) and rerun ship 74 (release is reused by tag).
+- W527 (Sol, B) dispatched: pending adoption applied by the supervisor at the next stage boundary; ship never lost to a long stage.
