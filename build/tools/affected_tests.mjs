@@ -1105,7 +1105,16 @@ function main() {
     return;
   }
   process.env.TQP_QUIET = "1";
-  const results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
+  // Preship: tests whose own file changed in the range run first and report at once (EARLY lines), then the rest run as before.
+  // 2026-10-12: four ships failed only after 15-20 min on new/changed tests; an early report lets the fix start while the rest runs.
+  let results;
+  if (args.includes("--preship")) {
+    const changedSet = new Set(plan.changedFiles.map(normalize)), first = plan.tests.filter(test => changedSet.has(normalize(test))), rest = plan.tests.filter(test => !changedSet.has(normalize(test)));
+    const early = first.length ? runAffectedTests(root, first, {continueOnFailure: true}) : [];
+    for (const row of early) process.stdout.write(`EARLY_${row.status === "passed" ? "PASS" : "FAIL"} ${row.test}\n`);
+    if (early.some(row => row.status !== "passed")) console.log(`PRESHIP_EARLY_FAILURES ${early.filter(row => row.status !== "passed").map(row => row.test).join(" ")}`);
+    results = [...early, ...(rest.length ? runAffectedTests(root, rest, {continueOnFailure: true}) : [])];
+  } else results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
   if (args.includes("--preship")) {
     const candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || computeEngineTreeHash(root, "HEAD").hash;
     console.log(`PRESHIP_SUITE_INPUTS affected-tests ${JSON.stringify(recordCanonicalSuiteReuse(root, "affected-tests", plan.tests, results, {candidateTreeHash}))}`);
