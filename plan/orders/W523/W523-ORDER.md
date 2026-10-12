@@ -1,8 +1,8 @@
 # W523 Wall clock: ship pipeline (ship 69 = 80 min: preship 36, engine:release 20, adopt-release 21). Target: a one-file fix ships in <= 12 min.
 
-Kind: implementation (pre-diagnosed by the director; run 1 was stopped and its partial diff is saved)
+Kind: implementation
 
-START FROM: current HEAD, then `git apply plan/orders/W523/W523.partial.patch` (your own run-1 work: engine_release.mjs recordedSuiteResult
+START FROM (run 1 was stopped by the director; its partial diff is saved): current HEAD, then `git apply plan/orders/W523/W523.partial.patch` (your own run-1 work: engine_release.mjs recordedSuiteResult
 accepts cross-tree reused PASS rows bound by reusedResult.resultSha256; protected_validation_evidence.mjs reuse miss reasons + replay checkout
 at the release sourceCommit). Keep it if your tests agree; run-1 log is plan/orders/W523/W523.run1.log.
 User standing HARD RULE (2026-10-12): nothing that did not change is ever redone; only the changed/failed unit re-runs; every phase must be
