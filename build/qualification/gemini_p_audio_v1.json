@@ -12,7 +12,7 @@
   "implementationHashes": {
     "build/tools/lib/gemini_p_audio_qualification.mjs": "170a87499264bb5887e3e5fef47e0991f12165a005330cbfafc2c08ebcdf1b33",
     "build/tools/lib/gemini_p_audio_audition.mjs": "b814065c22d5fbadb5fef262b4af37ef93778c59cef423b547b8f910a23eaa44",
-    "build/tools/lib/llm_client.mjs": "5d4d0fd566e3612596c1b545691c77adb8032b0e79e76b56d71a7a7d5fa50e6c",
+    "build/tools/lib/llm_client.mjs": "4ce38ada6669bdc0faa693d1b32656060f8ceadf44e1564d0d23308e9d6ebb80",
     "tasks": "601d9cff7fc602ae868aacb088e593285f5cad2b0348a25f8283be0a54a4e516"
   },
   "authorityFingerprint": "b1baed7c39ee9228873a30d2c909ac38a6e36a3cac20c16d2b20575ba1bf799f",
@@ -23,262 +23,54 @@
     {
       "caseId": "observer-positive",
       "role": "OBSERVER",
-      "requestId": "2118ef4c-bf68-4a4f-8fd9-25b2a2927de8",
-      "sessionId": "99442c6a-c1a8-4a4e-b62f-23c623517f72",
-      "promptSha256": "70850afb47b3e4bd2077f27e7d71899a781fce0716844787d25c35d18b4d53c6",
+      "requestId": "a179fb97-d07d-45f7-931e-36b6fd3d6ac6",
+      "sessionId": "18d1cd6b-2c95-4fe0-bde2-d6d39ba95b1c",
+      "promptSha256": "50813871f592744e019463637cae1d8753cbde1467bab6a98eee8c9b55f22124",
       "audioBytes": 192044,
       "response": {
         "schemaVersion": 1,
         "role": "OBSERVER",
-        "requestId": "2118ef4c-bf68-4a4f-8fd9-25b2a2927de8",
+        "requestId": "a179fb97-d07d-45f7-931e-36b6fd3d6ac6",
         "answers": {
           "audible-content": {
             "answer": "clear-speech",
-            "detail": "A male narrator speaks clearly about Las Vegas's water supply."
+            "detail": "A male voiceover provides a clear narration regarding Las Vegas's water supply."
           },
           "rhythm-timing": {
             "answer": "steady",
-            "detail": "The narration has a consistent, rhythmic pace."
+            "detail": "The narration follows a natural and consistent rhythm."
           },
           "speech": {
             "answer": "clear",
-            "detail": "The speech is easy to hear and understand throughout the clip."
+            "detail": "The speech is prominent, clear, and well-enunciated."
           },
           "silence": {
-            "answer": "brief-pauses",
-            "detail": "Short, natural pauses exist between spoken words and phrases."
+            "answer": "none",
+            "detail": "The audio track contains continuous speech for the duration of the clip."
           },
           "audible-defects": {
             "answer": "none",
-            "detail": "There are no technical glitches or background noises present."
+            "detail": "No technical audio defects or background noise are present."
           }
         },
-        "summary": "The audio features a clear and steady male voice explaining that Las Vegas draws its water from the Colorado River via Lake Mead. The recording is high quality and free of defects, although it ends abruptly mid-sentence.",
+        "summary": "The audio consists of a clear, intelligible male narrator explaining that Las Vegas draws most of its water from the Colorado River via Lake Mead. The quality is consistent with no discernible defects or background noise.",
         "findings": [],
         "mayAccept": false
       },
-      "responseHash": "4c40d2adbfbc2e38fd624f03b0d93fcce845ca33d002c876b24924030f3cf343",
+      "responseHash": "a5bd4775cc1b3cb880f7ac5c24ff72ca3bfa47f049c523a344c687f2e7b14b52",
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "2118ef4c-bf68-4a4f-8fd9-25b2a2927de8",
+        "requestId": "a179fb97-d07d-45f7-931e-36b6fd3d6ac6",
         "taskName": "gemini-p-audio-observer",
-        "providerResponseId": "NKPKatimFaWwnsEP2IGKyAM",
+        "providerResponseId": "BPDMav_qK83hnsEPt4KEwQE",
         "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:0dc6f2a14e0c5705785c56a8",
-        "requestBodySha256": "e84557544e0bb86fa78bc78cba3c1018c5c47ca260cbec777166fb5530d0087b",
-        "responseBodySha256": "fd1c3765ac840e9d318246b710b56ca58c595ad4cec1fbd0c928e2c89ec0a56a",
+        "providerProjectKeyBucket": "bucket:bb295aa00887e693a75d3583",
+        "requestBodySha256": "be635c3f7dc3017688188e30fd450b564beeeea459bc37ddb1e6a4b39d12699e",
+        "responseBodySha256": "0feedbaf14bf155627eff5d694141f7183d26a989f2ceffc94c8344e1582b389",
         "media": [
           {
             "mimeType": "audio/wav",
             "sha256": "07347618e643eeb305368975e9bfbe32d8575ac23c04624a372e227d6fa8330c",
-            "byteLength": 192044,
-            "partIndex": 1
-          }
-        ],
-        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
-        "finishReason": "STOP",
-        "tokenCount": 1015,
-        "inputTokenSource": "gemini-countTokens",
-        "attempt": 1,
-        "countTokensCalls": 1,
-        "provider": "gemini",
-        "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:42:26.516Z",
-        "completedAt": "2026-10-10T20:42:48.649Z",
-        "response": {
-          "schemaVersion": 1,
-          "role": "OBSERVER",
-          "requestId": "2118ef4c-bf68-4a4f-8fd9-25b2a2927de8",
-          "answers": {
-            "audible-content": {
-              "answer": "clear-speech",
-              "detail": "A male narrator speaks clearly about Las Vegas's water supply."
-            },
-            "rhythm-timing": {
-              "answer": "steady",
-              "detail": "The narration has a consistent, rhythmic pace."
-            },
-            "speech": {
-              "answer": "clear",
-              "detail": "The speech is easy to hear and understand throughout the clip."
-            },
-            "silence": {
-              "answer": "brief-pauses",
-              "detail": "Short, natural pauses exist between spoken words and phrases."
-            },
-            "audible-defects": {
-              "answer": "none",
-              "detail": "There are no technical glitches or background noises present."
-            }
-          },
-          "summary": "The audio features a clear and steady male voice explaining that Las Vegas draws its water from the Colorado River via Lake Mead. The recording is high quality and free of defects, although it ends abruptly mid-sentence.",
-          "findings": [],
-          "mayAccept": false
-        },
-        "responseHash": "4c40d2adbfbc2e38fd624f03b0d93fcce845ca33d002c876b24924030f3cf343"
-      }
-    },
-    {
-      "caseId": "observer-negative",
-      "role": "OBSERVER",
-      "requestId": "4fe4602f-142e-4007-b3ec-0bf49adfdbc0",
-      "sessionId": "0ec06065-1196-4881-898a-8f5b89b14d40",
-      "promptSha256": "407826dc000a7335e81c370f706acc94a3ffe58a42a290c9c71ace5827c1f449",
-      "audioBytes": 192044,
-      "response": {
-        "schemaVersion": 1,
-        "role": "OBSERVER",
-        "requestId": "4fe4602f-142e-4007-b3ec-0bf49adfdbc0",
-        "answers": {
-          "audible-content": {
-            "answer": "unclear",
-            "detail": "The clip consists entirely of loud, constant white noise or static sound."
-          },
-          "rhythm-timing": {
-            "answer": "none",
-            "detail": "There is no rhythmic or temporal pattern in the continuous sound."
-          },
-          "speech": {
-            "answer": "none",
-            "detail": "No speech is detected."
-          },
-          "silence": {
-            "answer": "none",
-            "detail": "The audio level is consistently high due to the noise."
-          },
-          "audible-defects": {
-            "answer": "noise",
-            "detail": "Continuous broadband noise occupies the entire duration of the clip."
-          }
-        },
-        "summary": "The provided audio clip contains only persistent, loud white noise or static. There is no speech, music, or recognizable sound content present.",
-        "findings": [
-          {
-            "code": "RENDER_ORACLE_LOUDNESS",
-            "severity": "warning",
-            "detail": "The clip is dominated by a high-level noise floor across its entire duration."
-          }
-        ],
-        "mayAccept": false
-      },
-      "responseHash": "c6439b4b125d9bbfcef9f5822ba9146ae60b40c31c82ff7f4ed0287a6db6ccc2",
-      "wireEvidence": {
-        "schemaVersion": 1,
-        "requestId": "4fe4602f-142e-4007-b3ec-0bf49adfdbc0",
-        "taskName": "gemini-p-audio-observer",
-        "providerResponseId": "TKPKav6sJdaCkdUPg4vf6Qs",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:f09faed826ec9500fb70edfc",
-        "requestBodySha256": "8f561d8910b5eda3d7e02f1078d03cf0cc7625760005c465a75558a1d2755063",
-        "responseBodySha256": "88aacbdf80df2cd86aa8a1b5dcf65fb5353af9f317a62b05b6fadad6e1b64705",
-        "media": [
-          {
-            "mimeType": "audio/wav",
-            "sha256": "e6be5ee21b36c00d24f69810b79767e57a148600945a57165752032e6f4b8f1a",
-            "byteLength": 192044,
-            "partIndex": 1
-          }
-        ],
-        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
-        "finishReason": "STOP",
-        "tokenCount": 1012,
-        "inputTokenSource": "gemini-countTokens",
-        "attempt": 1,
-        "countTokensCalls": 1,
-        "provider": "gemini",
-        "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:42:50.697Z",
-        "completedAt": "2026-10-10T20:43:02.396Z",
-        "response": {
-          "schemaVersion": 1,
-          "role": "OBSERVER",
-          "requestId": "4fe4602f-142e-4007-b3ec-0bf49adfdbc0",
-          "answers": {
-            "audible-content": {
-              "answer": "unclear",
-              "detail": "The clip consists entirely of loud, constant white noise or static sound."
-            },
-            "rhythm-timing": {
-              "answer": "none",
-              "detail": "There is no rhythmic or temporal pattern in the continuous sound."
-            },
-            "speech": {
-              "answer": "none",
-              "detail": "No speech is detected."
-            },
-            "silence": {
-              "answer": "none",
-              "detail": "The audio level is consistently high due to the noise."
-            },
-            "audible-defects": {
-              "answer": "noise",
-              "detail": "Continuous broadband noise occupies the entire duration of the clip."
-            }
-          },
-          "summary": "The provided audio clip contains only persistent, loud white noise or static. There is no speech, music, or recognizable sound content present.",
-          "findings": [
-            {
-              "code": "RENDER_ORACLE_LOUDNESS",
-              "severity": "warning",
-              "detail": "The clip is dominated by a high-level noise floor across its entire duration."
-            }
-          ],
-          "mayAccept": false
-        },
-        "responseHash": "c6439b4b125d9bbfcef9f5822ba9146ae60b40c31c82ff7f4ed0287a6db6ccc2"
-      }
-    },
-    {
-      "caseId": "observer-uncertain",
-      "role": "OBSERVER",
-      "requestId": "9ce515c3-c21f-460a-a199-eab6fe8b4b32",
-      "sessionId": "70d7e31b-f5d8-48fb-a379-01928895cf38",
-      "promptSha256": "7c2877657ef11432767caa73fd3301a374e7957adf9637566b29dd6bffa32019",
-      "audioBytes": 192044,
-      "response": {
-        "schemaVersion": 1,
-        "role": "OBSERVER",
-        "requestId": "9ce515c3-c21f-460a-a199-eab6fe8b4b32",
-        "answers": {
-          "audible-content": {
-            "answer": "clear-speech",
-            "detail": "The clip features a clear narration about Nevada's water sources."
-          },
-          "rhythm-timing": {
-            "answer": "steady",
-            "detail": "The speech follows a consistent and natural rhythm."
-          },
-          "speech": {
-            "answer": "clear",
-            "detail": "The narrator's voice is distinct and easily understandable."
-          },
-          "silence": {
-            "answer": "none",
-            "detail": "The audio content is continuous throughout the duration."
-          },
-          "audible-defects": {
-            "answer": "none",
-            "detail": "No audio artifacts or defects were observed."
-          }
-        },
-        "summary": "The audio clip contains a high-quality recording of a narrator explaining that Nevada draws water from the Colorado River via Lake Mead. The speech is clear and steady, accompanied by low-level ambient tones, with no technical defects.",
-        "findings": [],
-        "mayAccept": false
-      },
-      "responseHash": "000ecabd67c68d427264069906082c32b605037460cc429c2bf604cd0c95aedc",
-      "wireEvidence": {
-        "schemaVersion": 1,
-        "requestId": "9ce515c3-c21f-460a-a199-eab6fe8b4b32",
-        "taskName": "gemini-p-audio-observer",
-        "providerResponseId": "WqPKavKYF6f4nsEPhMftuQw",
-        "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:c0afdb89a3443218532d1bf6",
-        "requestBodySha256": "b5913870a561f925137862e4607d0c9eef46a81fa90086c758f898c795f21b0c",
-        "responseBodySha256": "c00dd205b6bd8c52f4c6812ef1d944524e8005814892f72fd5fa64e811467e4f",
-        "media": [
-          {
-            "mimeType": "audio/wav",
-            "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6",
             "byteLength": 192044,
             "partIndex": 1
           }
@@ -291,89 +83,297 @@
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:43:04.379Z",
-        "completedAt": "2026-10-10T20:43:13.831Z",
+        "startedAt": "2026-10-12T14:34:42.543Z",
+        "completedAt": "2026-10-12T14:35:19.000Z",
         "response": {
           "schemaVersion": 1,
           "role": "OBSERVER",
-          "requestId": "9ce515c3-c21f-460a-a199-eab6fe8b4b32",
+          "requestId": "a179fb97-d07d-45f7-931e-36b6fd3d6ac6",
           "answers": {
             "audible-content": {
               "answer": "clear-speech",
-              "detail": "The clip features a clear narration about Nevada's water sources."
+              "detail": "A male voiceover provides a clear narration regarding Las Vegas's water supply."
             },
             "rhythm-timing": {
               "answer": "steady",
-              "detail": "The speech follows a consistent and natural rhythm."
+              "detail": "The narration follows a natural and consistent rhythm."
             },
             "speech": {
               "answer": "clear",
-              "detail": "The narrator's voice is distinct and easily understandable."
+              "detail": "The speech is prominent, clear, and well-enunciated."
             },
             "silence": {
               "answer": "none",
-              "detail": "The audio content is continuous throughout the duration."
+              "detail": "The audio track contains continuous speech for the duration of the clip."
             },
             "audible-defects": {
               "answer": "none",
-              "detail": "No audio artifacts or defects were observed."
+              "detail": "No technical audio defects or background noise are present."
             }
           },
-          "summary": "The audio clip contains a high-quality recording of a narrator explaining that Nevada draws water from the Colorado River via Lake Mead. The speech is clear and steady, accompanied by low-level ambient tones, with no technical defects.",
+          "summary": "The audio consists of a clear, intelligible male narrator explaining that Las Vegas draws most of its water from the Colorado River via Lake Mead. The quality is consistent with no discernible defects or background noise.",
           "findings": [],
           "mayAccept": false
         },
-        "responseHash": "000ecabd67c68d427264069906082c32b605037460cc429c2bf604cd0c95aedc"
+        "responseHash": "a5bd4775cc1b3cb880f7ac5c24ff72ca3bfa47f049c523a344c687f2e7b14b52"
+      }
+    },
+    {
+      "caseId": "observer-negative",
+      "role": "OBSERVER",
+      "requestId": "2e61b4cf-3754-4ef4-a62a-523f9ac9d51d",
+      "sessionId": "f01d27fd-44a5-468d-9af2-97081472be26",
+      "promptSha256": "75d56f311df3a9e1656d7d06aa56887a06fe425a7e11a453b2f1223b282e1315",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "OBSERVER",
+        "requestId": "2e61b4cf-3754-4ef4-a62a-523f9ac9d51d",
+        "answers": {
+          "audible-content": {
+            "answer": "unclear",
+            "detail": "The audio contains only continuous broadband static/white noise with no other discernible content."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The noise is consistent and unchanging throughout the duration."
+          },
+          "speech": {
+            "answer": "none",
+            "detail": "No speech is present in the clip."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "The static noise is persistent throughout the entire file."
+          },
+          "audible-defects": {
+            "answer": "noise",
+            "detail": "The track is characterized by a heavy, constant noise floor."
+          }
+        },
+        "summary": "The audio file consists entirely of continuous static noise or white noise. There is no speech, music, or intended audio content detectable beyond this interference.",
+        "findings": [
+          {
+            "code": "RENDER_ORACLE_LOUDNESS",
+            "severity": "warning",
+            "detail": "Continuous high-level broadband noise is present throughout the entire track."
+          }
+        ],
+        "mayAccept": false
+      },
+      "responseHash": "6b17704d99a6bc547df8376e80c1fcbe45e654be8583974bbcfae65a5be48812",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "2e61b4cf-3754-4ef4-a62a-523f9ac9d51d",
+        "taskName": "gemini-p-audio-observer",
+        "providerResponseId": "LfDMaqf1FobEnsEPx-uz2AM",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:1f464920bd5039513cf5f028",
+        "requestBodySha256": "cf66a23887a14e1371c09b88eac6ad807dd6ca91993d2b3f0e7f163732cb0bdc",
+        "responseBodySha256": "2b0d49e8a54ab7440fea0ea3206b070a00c69efc5e51fe404194c1c61899e6ed",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "e6be5ee21b36c00d24f69810b79767e57a148600945a57165752032e6f4b8f1a",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
+        "finishReason": "STOP",
+        "tokenCount": 1016,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-12T14:35:23.157Z",
+        "completedAt": "2026-10-12T14:35:35.452Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "OBSERVER",
+          "requestId": "2e61b4cf-3754-4ef4-a62a-523f9ac9d51d",
+          "answers": {
+            "audible-content": {
+              "answer": "unclear",
+              "detail": "The audio contains only continuous broadband static/white noise with no other discernible content."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The noise is consistent and unchanging throughout the duration."
+            },
+            "speech": {
+              "answer": "none",
+              "detail": "No speech is present in the clip."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "The static noise is persistent throughout the entire file."
+            },
+            "audible-defects": {
+              "answer": "noise",
+              "detail": "The track is characterized by a heavy, constant noise floor."
+            }
+          },
+          "summary": "The audio file consists entirely of continuous static noise or white noise. There is no speech, music, or intended audio content detectable beyond this interference.",
+          "findings": [
+            {
+              "code": "RENDER_ORACLE_LOUDNESS",
+              "severity": "warning",
+              "detail": "Continuous high-level broadband noise is present throughout the entire track."
+            }
+          ],
+          "mayAccept": false
+        },
+        "responseHash": "6b17704d99a6bc547df8376e80c1fcbe45e654be8583974bbcfae65a5be48812"
+      }
+    },
+    {
+      "caseId": "observer-uncertain",
+      "role": "OBSERVER",
+      "requestId": "60ca1691-96c5-4eea-8823-434476a8ddb5",
+      "sessionId": "254d6efd-769f-4728-99b4-75d952051e9f",
+      "promptSha256": "11cf775dc355715ff61a993b7552aa3f47643d8c667945459cd72132fc118dd8",
+      "audioBytes": 192044,
+      "response": {
+        "schemaVersion": 1,
+        "role": "OBSERVER",
+        "requestId": "60ca1691-96c5-4eea-8823-434476a8ddb5",
+        "answers": {
+          "audible-content": {
+            "answer": "clear-speech",
+            "detail": "A male voiceover provides clear narration about the Colorado River."
+          },
+          "rhythm-timing": {
+            "answer": "steady",
+            "detail": "The narration has a consistent and natural pace."
+          },
+          "speech": {
+            "answer": "clear",
+            "detail": "Every word of the narration is easily understandable."
+          },
+          "silence": {
+            "answer": "none",
+            "detail": "Speech is continuous throughout the short clip."
+          },
+          "audible-defects": {
+            "answer": "none",
+            "detail": "The audio is clean without noticeable noise or distortion."
+          }
+        },
+        "summary": "The audio consists of a clear, steady male voiceover narration with no background music or audible defects.",
+        "findings": [],
+        "mayAccept": false
+      },
+      "responseHash": "15d389247c0d85dd0a966558c464f543caaffb788239a161a0f45da6151f450a",
+      "wireEvidence": {
+        "schemaVersion": 1,
+        "requestId": "60ca1691-96c5-4eea-8823-434476a8ddb5",
+        "taskName": "gemini-p-audio-observer",
+        "providerResponseId": "O_DMapbyNsOzkdUP8dWlwA8",
+        "model": "gemini-3-flash-preview",
+        "providerProjectKeyBucket": "bucket:104d019f6b41ffb45e852626",
+        "requestBodySha256": "1b2b6fbf13d47941df0af40bf12d0eebcc655eda3d33842f54cc4b1aa6610031",
+        "responseBodySha256": "ef80e74e13b3a25bfb5a5a0d71743ac81a67d0d644ee550ee176570c5a7a93da",
+        "media": [
+          {
+            "mimeType": "audio/wav",
+            "sha256": "2ef2255867b29c8118dd1b3f94dd0bfa51539cb2bb945c5174ef87db3fd937e6",
+            "byteLength": 192044,
+            "partIndex": 1
+          }
+        ],
+        "responseSchemaSha256": "25f09a651740b24af4cea8cb5ef4e0cdcb4eac319e96ca7a14e1e3ed88636060",
+        "finishReason": "STOP",
+        "tokenCount": 1015,
+        "inputTokenSource": "gemini-countTokens",
+        "attempt": 1,
+        "countTokensCalls": 1,
+        "provider": "gemini",
+        "endpoint": "generateContent",
+        "startedAt": "2026-10-12T14:35:37.659Z",
+        "completedAt": "2026-10-12T14:35:43.720Z",
+        "response": {
+          "schemaVersion": 1,
+          "role": "OBSERVER",
+          "requestId": "60ca1691-96c5-4eea-8823-434476a8ddb5",
+          "answers": {
+            "audible-content": {
+              "answer": "clear-speech",
+              "detail": "A male voiceover provides clear narration about the Colorado River."
+            },
+            "rhythm-timing": {
+              "answer": "steady",
+              "detail": "The narration has a consistent and natural pace."
+            },
+            "speech": {
+              "answer": "clear",
+              "detail": "Every word of the narration is easily understandable."
+            },
+            "silence": {
+              "answer": "none",
+              "detail": "Speech is continuous throughout the short clip."
+            },
+            "audible-defects": {
+              "answer": "none",
+              "detail": "The audio is clean without noticeable noise or distortion."
+            }
+          },
+          "summary": "The audio consists of a clear, steady male voiceover narration with no background music or audible defects.",
+          "findings": [],
+          "mayAccept": false
+        },
+        "responseHash": "15d389247c0d85dd0a966558c464f543caaffb788239a161a0f45da6151f450a"
       }
     },
     {
       "caseId": "reviewer-positive",
       "role": "REVIEWER",
-      "requestId": "6b69004f-2a6e-40fa-b512-1ca63f9ad2b4",
-      "sessionId": "1c9f611c-149f-4906-9e39-35c5e3539dcd",
-      "promptSha256": "c6ff1d56b8f74bcb16b95d1e09a213d111096f82f84f993dbd1032e58a5cea0c",
+      "requestId": "7ab122eb-d902-4729-a1f9-e61ec4b7b5eb",
+      "sessionId": "34c18c7d-3714-483f-a04b-c98bf51d84c8",
+      "promptSha256": "8e84859e581459078e8ab0299c5b1fb29ee94e0eaa513d0817b4670a7084237c",
       "audioBytes": 192044,
       "response": {
         "schemaVersion": 1,
         "role": "REVIEWER",
-        "requestId": "6b69004f-2a6e-40fa-b512-1ca63f9ad2b4",
+        "requestId": "7ab122eb-d902-4729-a1f9-e61ec4b7b5eb",
         "answers": {
           "audible-content": {
             "answer": "clear-speech",
-            "detail": "The narration is clear and professionally recorded."
+            "detail": "A clear male voice narrates information about Las Vegas's water supply."
           },
           "rhythm-timing": {
             "answer": "steady",
-            "detail": "The delivery of the speech follows a steady and natural cadence."
+            "detail": "The narration maintains a consistent and professional pace."
           },
           "speech": {
             "answer": "clear",
-            "detail": "The narrator's voice is distinct and easily intelligible."
+            "detail": "Every word is easily understood with no degradation."
           },
           "silence": {
-            "answer": "brief-pauses",
-            "detail": "Brief pauses occur naturally between phrases in the speech."
+            "answer": "none",
+            "detail": "The clip consists of continuous narration without significant pauses."
           },
           "audible-defects": {
             "answer": "none",
-            "detail": "No audible defects such as clipping, noise, or dropouts are present."
+            "detail": "The audio quality is high with no background noise or digital artifacts."
           }
         },
-        "summary": "The audio clip features a clean and intelligible narration about the Colorado River. The speech is clear, with a steady rhythm and appropriate pauses. No technical defects or audible artifacts were detected, confirming the narration is clean and of high quality.",
+        "summary": "The audio is a high-quality recording of a male narrator. The speech is clean, perfectly intelligible, and free from any audible defects or background noise. It meets all criteria for professional narration.",
         "findings": [],
         "mayAccept": false,
         "verdict": "PASS"
       },
-      "responseHash": "56aed4ef511ada17b78cd89678aed2d572ead9e3d73b6ff2b2489516f04e0a9b",
+      "responseHash": "068e88661c586e57c9938f51f7248c865f4c6c9d6748b48850ee1744982676bf",
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "6b69004f-2a6e-40fa-b512-1ca63f9ad2b4",
+        "requestId": "7ab122eb-d902-4729-a1f9-e61ec4b7b5eb",
         "taskName": "gemini-p-audio-reviewer",
-        "providerResponseId": "ZaPKaoP-MY6knsEPh4GgoA0",
+        "providerResponseId": "RPDMavfZCsalkdUPnsGq0Ag",
         "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:a95caaa883281b67709f7120",
-        "requestBodySha256": "2a0ce595fa42118355afa880c0fc7e0549eda0938179a035d0a56d1b638d5be6",
-        "responseBodySha256": "283690772f1befca4e36e3183f51c15d213eb3126e2871e24a93449448309958",
+        "providerProjectKeyBucket": "bucket:4e22f19a39d474d346548e5a",
+        "requestBodySha256": "f3204431cef92d21ba9b491518c987a168ff7a5197df9baee415120b6f48f2ca",
+        "responseBodySha256": "ff1f93184ad2226f9c972f62c7a017128256d1a82f1377399f959557a85e6543",
         "media": [
           {
             "mimeType": "audio/wav",
@@ -384,96 +384,96 @@
         ],
         "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
         "finishReason": "STOP",
-        "tokenCount": 1057,
+        "tokenCount": 1056,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:43:15.722Z",
-        "completedAt": "2026-10-10T20:43:35.718Z",
+        "startedAt": "2026-10-12T14:35:45.965Z",
+        "completedAt": "2026-10-12T14:35:52.666Z",
         "response": {
           "schemaVersion": 1,
           "role": "REVIEWER",
-          "requestId": "6b69004f-2a6e-40fa-b512-1ca63f9ad2b4",
+          "requestId": "7ab122eb-d902-4729-a1f9-e61ec4b7b5eb",
           "answers": {
             "audible-content": {
               "answer": "clear-speech",
-              "detail": "The narration is clear and professionally recorded."
+              "detail": "A clear male voice narrates information about Las Vegas's water supply."
             },
             "rhythm-timing": {
               "answer": "steady",
-              "detail": "The delivery of the speech follows a steady and natural cadence."
+              "detail": "The narration maintains a consistent and professional pace."
             },
             "speech": {
               "answer": "clear",
-              "detail": "The narrator's voice is distinct and easily intelligible."
+              "detail": "Every word is easily understood with no degradation."
             },
             "silence": {
-              "answer": "brief-pauses",
-              "detail": "Brief pauses occur naturally between phrases in the speech."
+              "answer": "none",
+              "detail": "The clip consists of continuous narration without significant pauses."
             },
             "audible-defects": {
               "answer": "none",
-              "detail": "No audible defects such as clipping, noise, or dropouts are present."
+              "detail": "The audio quality is high with no background noise or digital artifacts."
             }
           },
-          "summary": "The audio clip features a clean and intelligible narration about the Colorado River. The speech is clear, with a steady rhythm and appropriate pauses. No technical defects or audible artifacts were detected, confirming the narration is clean and of high quality.",
+          "summary": "The audio is a high-quality recording of a male narrator. The speech is clean, perfectly intelligible, and free from any audible defects or background noise. It meets all criteria for professional narration.",
           "findings": [],
           "mayAccept": false,
           "verdict": "PASS"
         },
-        "responseHash": "56aed4ef511ada17b78cd89678aed2d572ead9e3d73b6ff2b2489516f04e0a9b"
+        "responseHash": "068e88661c586e57c9938f51f7248c865f4c6c9d6748b48850ee1744982676bf"
       }
     },
     {
       "caseId": "reviewer-negative",
       "role": "REVIEWER",
-      "requestId": "ab1ec889-5593-405d-978c-cb6754f74ffa",
-      "sessionId": "a4d899a9-750b-4817-8760-f3c9046efd76",
-      "promptSha256": "f2b9b90d042e882845eb69a333fb185e8a423f5e66b229ccc5dff81d6cb835f9",
+      "requestId": "5a6656cb-4d53-45e9-9ceb-a5616c8f6fbe",
+      "sessionId": "017721f7-dfbd-4bed-86b1-f7fa1777d0f7",
+      "promptSha256": "41998d1242dad696f64def3a6dd5710541ef3c434213616235c6e00aacafd937",
       "audioBytes": 192044,
       "response": {
         "schemaVersion": 1,
         "role": "REVIEWER",
-        "requestId": "ab1ec889-5593-405d-978c-cb6754f74ffa",
+        "requestId": "5a6656cb-4d53-45e9-9ceb-a5616c8f6fbe",
         "answers": {
           "audible-content": {
             "answer": "clear-speech",
-            "detail": "The audio contains clear spoken narration about the Colorado River and Lake Mead."
+            "detail": "The audio contains clear spoken narration regarding water sources."
           },
           "rhythm-timing": {
             "answer": "steady",
-            "detail": "The speech follows a natural and steady cadence."
+            "detail": "The delivery is at a consistent pace."
           },
           "speech": {
             "answer": "clear",
-            "detail": "The narration is clear and easily understood."
+            "detail": "Narrator's voice is distinct and easy to understand."
           },
           "silence": {
-            "answer": "brief-pauses",
-            "detail": "Brief pauses are present between spoken phrases."
+            "answer": "none",
+            "detail": "Speech is continuous through the short clip."
           },
           "audible-defects": {
             "answer": "none",
-            "detail": "No technical audio defects were detected."
+            "detail": "No audible technical defects were found."
           }
         },
-        "summary": "The audio sample consists entirely of spoken narration. This violates the specific requirement that the file must contain no speech and be intended for under-narration use.",
+        "summary": "The provided audio contains spoken narration. The project criteria explicitly state that the sample must contain no speech and consist only of music or sound effects for under-narration use. Because speech is present, the sample fails to meet the requirement.",
         "findings": [],
         "mayAccept": false,
         "verdict": "FAIL"
       },
-      "responseHash": "0efd1df58fbf916d1aabf3c9cd58db883f85c43c000da0395d0cfdc15d5cd4bd",
+      "responseHash": "8852e4461cdfc897ecda758c8443d997a36747f3f45ff650d1fd7f2a440744f8",
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "ab1ec889-5593-405d-978c-cb6754f74ffa",
+        "requestId": "5a6656cb-4d53-45e9-9ceb-a5616c8f6fbe",
         "taskName": "gemini-p-audio-reviewer",
-        "providerResponseId": "e6PKao-uGZuxnsEP_5fLoAM",
+        "providerResponseId": "TfDMav2yFdTrkdUP1-moqAk",
         "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:e06c6505907c328514092aca",
-        "requestBodySha256": "c9229c0140138b88b5cb8d86d288e6e865ea23b6dceb06a2b1c7811fc516414a",
-        "responseBodySha256": "77c7c5693fe6484369b1158ccb29fd8fa83d2278bea6beca3a4a58c70f6c10bd",
+        "providerProjectKeyBucket": "bucket:648502ef84f90311f0ac1f97",
+        "requestBodySha256": "724874ca6b4ee929626d2e654ed757b70a534ab821ba478a89d5b92355d32d47",
+        "responseBodySha256": "5c5fa03e0dd4df26403c861ae9160d7ecdef95d3307563645d2f0b8f79d731bb",
         "media": [
           {
             "mimeType": "audio/wav",
@@ -484,96 +484,96 @@
         ],
         "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
         "finishReason": "STOP",
-        "tokenCount": 1068,
+        "tokenCount": 1070,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:43:37.523Z",
-        "completedAt": "2026-10-10T20:43:48.226Z",
+        "startedAt": "2026-10-12T14:35:55.130Z",
+        "completedAt": "2026-10-12T14:36:06.191Z",
         "response": {
           "schemaVersion": 1,
           "role": "REVIEWER",
-          "requestId": "ab1ec889-5593-405d-978c-cb6754f74ffa",
+          "requestId": "5a6656cb-4d53-45e9-9ceb-a5616c8f6fbe",
           "answers": {
             "audible-content": {
               "answer": "clear-speech",
-              "detail": "The audio contains clear spoken narration about the Colorado River and Lake Mead."
+              "detail": "The audio contains clear spoken narration regarding water sources."
             },
             "rhythm-timing": {
               "answer": "steady",
-              "detail": "The speech follows a natural and steady cadence."
+              "detail": "The delivery is at a consistent pace."
             },
             "speech": {
               "answer": "clear",
-              "detail": "The narration is clear and easily understood."
+              "detail": "Narrator's voice is distinct and easy to understand."
             },
             "silence": {
-              "answer": "brief-pauses",
-              "detail": "Brief pauses are present between spoken phrases."
+              "answer": "none",
+              "detail": "Speech is continuous through the short clip."
             },
             "audible-defects": {
               "answer": "none",
-              "detail": "No technical audio defects were detected."
+              "detail": "No audible technical defects were found."
             }
           },
-          "summary": "The audio sample consists entirely of spoken narration. This violates the specific requirement that the file must contain no speech and be intended for under-narration use.",
+          "summary": "The provided audio contains spoken narration. The project criteria explicitly state that the sample must contain no speech and consist only of music or sound effects for under-narration use. Because speech is present, the sample fails to meet the requirement.",
           "findings": [],
           "mayAccept": false,
           "verdict": "FAIL"
         },
-        "responseHash": "0efd1df58fbf916d1aabf3c9cd58db883f85c43c000da0395d0cfdc15d5cd4bd"
+        "responseHash": "8852e4461cdfc897ecda758c8443d997a36747f3f45ff650d1fd7f2a440744f8"
       }
     },
     {
       "caseId": "reviewer-uncertain",
       "role": "REVIEWER",
-      "requestId": "15005f0c-8c81-4175-8904-6c4b2318eaa6",
-      "sessionId": "8d217701-2cef-40eb-854a-aa1a1ef2c1a0",
-      "promptSha256": "548716ec491816004298b55a5efe451e3fa66886a0bdeeb5c7e2861705acf9ee",
+      "requestId": "b1165e9b-348e-4499-a6e1-8a7cf87c999a",
+      "sessionId": "bd8e005e-830f-4463-b201-92890ab0e5e9",
+      "promptSha256": "321f86a54acd6d6e9f012a67c5a6ee382bdc596505cadd096b6b4f00a7ad1bcc",
       "audioBytes": 192044,
       "response": {
         "schemaVersion": 1,
         "role": "REVIEWER",
-        "requestId": "15005f0c-8c81-4175-8904-6c4b2318eaa6",
+        "requestId": "b1165e9b-348e-4499-a6e1-8a7cf87c999a",
         "answers": {
           "audible-content": {
             "answer": "clear-speech",
-            "detail": "The audio contains a clear, steady male narration about Las Vegas water sources."
+            "detail": "The audio contains clear narration regarding Nevada's water sources."
           },
           "rhythm-timing": {
             "answer": "steady",
-            "detail": "The pace of the speech is consistent and natural."
+            "detail": "The speaker maintains a consistent and professional pace."
           },
           "speech": {
             "answer": "clear",
-            "detail": "The speaker is easily understood."
+            "detail": "Speech is highly intelligible throughout the clip."
           },
           "silence": {
-            "answer": "brief-pauses",
-            "detail": "Natural pauses between segments of speech."
+            "answer": "none",
+            "detail": "The clip is fully populated with speech."
           },
           "audible-defects": {
             "answer": "none",
-            "detail": "No audible defects like noise, clipping, or dropouts were detected."
+            "detail": "No audible artifacts or defects were detected."
           }
         },
-        "summary": "The recording provides a high-quality narration regarding Las Vegas's water supply from the Colorado River. While the audio is technically sound and clear, it is impossible to verify if the speaker is specifically the contracted voice talent VT-17 based on the audio content alone.",
+        "summary": "The recording provides a clear and steady narration about water sources in Nevada. While the audio quality is excellent and free of defects, the specific identity of the voice talent (VT-17) cannot be confirmed or refuted based solely on the provided audio file.",
         "findings": [],
         "mayAccept": false,
         "verdict": "UNCERTAIN"
       },
-      "responseHash": "c366f6f219f6fd785dea6b9dc58037b103c520dd3b3c758dfaaf98906fe8b13a",
+      "responseHash": "728b188c3b97c967ba4f4240959e5baa69ffdf833bdb2dd3afe52de96e8ceea3",
       "wireEvidence": {
         "schemaVersion": 1,
-        "requestId": "15005f0c-8c81-4175-8904-6c4b2318eaa6",
+        "requestId": "b1165e9b-348e-4499-a6e1-8a7cf87c999a",
         "taskName": "gemini-p-audio-reviewer",
-        "providerResponseId": "h6PKat6ANZHNkdUPksrm-QM",
+        "providerResponseId": "WvDMasO9LNKhnsEP37f3uA8",
         "model": "gemini-3-flash-preview",
-        "providerProjectKeyBucket": "bucket:a3b053f99d1a629d17071174",
-        "requestBodySha256": "c07ff949fa46272ec0a754a0d08c33cf1426657571d32c8f89ab5a260ec4da6e",
-        "responseBodySha256": "3d0ff8b72265308ba893e5f4afcb09561c939ed6afdab6f6653c2e3634681b21",
+        "providerProjectKeyBucket": "bucket:96b90ca2b718694bca490498",
+        "requestBodySha256": "3eb2b347f51e1d417dd84d45a48d8e030740ed8741cbe3ee80c13ae158342a56",
+        "responseBodySha256": "b5ea8436d8787f7a611b2043f4edd4933abccb5fadb9157d36af15cd5573a662",
         "media": [
           {
             "mimeType": "audio/wav",
@@ -584,50 +584,50 @@
         ],
         "responseSchemaSha256": "9413f5bd7d5bc293001dfd702929e59ec1a3d2c051a18b1e91202225191c9d83",
         "finishReason": "STOP",
-        "tokenCount": 1099,
+        "tokenCount": 1100,
         "inputTokenSource": "gemini-countTokens",
         "attempt": 1,
         "countTokensCalls": 1,
         "provider": "gemini",
         "endpoint": "generateContent",
-        "startedAt": "2026-10-10T20:43:50.042Z",
-        "completedAt": "2026-10-10T20:43:56.953Z",
+        "startedAt": "2026-10-12T14:36:08.489Z",
+        "completedAt": "2026-10-12T14:36:15.146Z",
         "response": {
           "schemaVersion": 1,
           "role": "REVIEWER",
-          "requestId": "15005f0c-8c81-4175-8904-6c4b2318eaa6",
+          "requestId": "b1165e9b-348e-4499-a6e1-8a7cf87c999a",
           "answers": {
             "audible-content": {
               "answer": "clear-speech",
-              "detail": "The audio contains a clear, steady male narration about Las Vegas water sources."
+              "detail": "The audio contains clear narration regarding Nevada's water sources."
             },
             "rhythm-timing": {
               "answer": "steady",
-              "detail": "The pace of the speech is consistent and natural."
+              "detail": "The speaker maintains a consistent and professional pace."
             },
             "speech": {
               "answer": "clear",
-              "detail": "The speaker is easily understood."
+              "detail": "Speech is highly intelligible throughout the clip."
             },
             "silence": {
-              "answer": "brief-pauses",
-              "detail": "Natural pauses between segments of speech."
+              "answer": "none",
+              "detail": "The clip is fully populated with speech."
             },
             "audible-defects": {
               "answer": "none",
-              "detail": "No audible defects like noise, clipping, or dropouts were detected."
+              "detail": "No audible artifacts or defects were detected."
             }
           },
-          "summary": "The recording provides a high-quality narration regarding Las Vegas's water supply from the Colorado River. While the audio is technically sound and clear, it is impossible to verify if the speaker is specifically the contracted voice talent VT-17 based on the audio content alone.",
+          "summary": "The recording provides a clear and steady narration about water sources in Nevada. While the audio quality is excellent and free of defects, the specific identity of the voice talent (VT-17) cannot be confirmed or refuted based solely on the provided audio file.",
           "findings": [],
           "mayAccept": false,
           "verdict": "UNCERTAIN"
         },
-        "responseHash": "c366f6f219f6fd785dea6b9dc58037b103c520dd3b3c758dfaaf98906fe8b13a"
+        "responseHash": "728b188c3b97c967ba4f4240959e5baa69ffdf833bdb2dd3afe52de96e8ceea3"
       }
     }
   ],
-  "createdAt": "2026-10-10T20:43:56.964Z",
+  "createdAt": "2026-10-12T14:36:15.168Z",
   "expiresAt": "2026-10-17T20:41:22.683Z",
-  "evidenceHash": "b2320a78cd409793d35488a501b660a93c6d3e87025f92d5440c521f65ac724a"
+  "evidenceHash": "e2197f07b7851ce0d3a8c047c003273ad0dd5011ff5c89d68e2f75e735476820"
 }
