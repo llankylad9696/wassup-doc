@@ -96,7 +96,7 @@ test("real ffmpeg static clip is exempt only when declared",{timeout:120000},t=>
 
 test("wiring",{timeout:120000},()=>{
   const p11=fs.readFileSync(new URL("./p11_render_chapters.mjs",import.meta.url),"utf8"),p12=fs.readFileSync(new URL("./lib/p_delivery_adapters.mjs",import.meta.url),"utf8"),audit=fs.readFileSync(new URL("./audit_final_media.mjs",import.meta.url),"utf8"),capability=fs.readFileSync(new URL("./lib/capability_registry.mjs",import.meta.url),"utf8");
-  assert(p11.includes("staticSpanResolver:()=>resolveStaticSpanEvidence("));assert(p11.includes("oracle:oracles[i]"));
+  assert(p11.includes("staticSpanResolver:()=>resolveStaticSpanEvidence("));assert(p11.includes("spawnSync,oracle});"));
   assert(p12.includes("subjectSha256: finalHash"));assert(p12.includes("renderOracle: {path: oracleRelative"));
   assert(audit.includes("oracle.subjectSha256 !== finalSha256"));assert(capability.includes("delete treatment.staticHold;"));
 });
