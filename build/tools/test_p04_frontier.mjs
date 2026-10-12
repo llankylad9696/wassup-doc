@@ -154,6 +154,10 @@ try {
   assert.equal(retriedIndependentCalls, 1, "provider-circuit recovery reopens the sibling page at its own lineage");
   assert.equal(recoveredRateLimit.status, "completed");
   assert.equal(recoveredRateLimit.errors[0].code, "RATE_LIMIT", "the successful retry retains typed cooldown evidence");
+  // 2026-10-12: page identity re-admits a structured protected context against the frontier's channel, never the process cwd.
+  const frontierSource = fs.readFileSync(new URL("./lib/provider_frontier.mjs", import.meta.url), "utf8");
+  const pageVariantBody = frontierSource.slice(frontierSource.indexOf("function pageVariantId("), frontierSource.indexOf("/** Bind one provider response"));
+  assert.match(pageVariantBody, /root: frontier\.root,\s*episodeId: frontier\.episodeId,/, "pageVariantId binds buildQueryVariant to the frontier root and episode");
   console.log("P04 FRONTIER PASS: page identity, cursor progression, raw hashes, candidate deduplication, W255-bound reuse, typed rate-limit defer, and no acceptance/allocation side effects");
 } finally {
   fs.rmSync(testRoot, {recursive: true, force: true});

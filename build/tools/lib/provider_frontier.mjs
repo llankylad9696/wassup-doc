@@ -539,6 +539,10 @@ function pageVariantId(frontier, query, cursor, response = null) {
     protectedContext: query.protectedContext,
     negativeContext: query.negativeContext,
     cursor,
+    // Bound to the frontier's channel, never the process cwd: a structured page re-admits its protected context against that channel's
+    // adopted qualification (the engine-checkout p04_smoke --live hit "projection is missing" through the cwd default, 2026-10-12).
+    root: frontier.root,
+    episodeId: frontier.episodeId,
   });
   const returned = response?.queryVariant;
   if (returned) {
