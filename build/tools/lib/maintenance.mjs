@@ -9,6 +9,7 @@ import { refreshProviderLimits, providerLimitsStatus } from "../refresh_provider
 import { run as refreshProviderDocs } from "../refresh_provider_docs.mjs";
 import { run as refreshLlmCapabilities } from "../refresh_capabilities.mjs";
 import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
+import {sweepSharedProviderCache} from "./shared_provider_cache.mjs";
 import { resolveEngineRoot } from "./env.mjs";
 import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./capability_lease.mjs";
@@ -247,8 +248,9 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
   if(cached.status==="current"){
     const cachePolicy=d.providerSearchCache||{},mediaCachePolicy=d.mediaReviewCache||{};
     const cacheSweep=sweepProviderSearchCache({root,now,ttlMs:Math.max(0,Number(cachePolicy.ttlSeconds??86400)*1000),maxDeletes:boundedInteger(cachePolicy.maxDeletesPerStartup,100),maxScans:boundedInteger(cachePolicy.maxScansPerStartup,1000)});
+    const sharedCacheSweep=sweepSharedProviderCache({root,now,maxAgeMs:Number(cachePolicy.sharedRepositoryCache?.maxAgeSeconds||2592000)*1000,minAgeMs:Math.min(Number(cachePolicy.ttlSeconds??86400),...Object.values(cachePolicy.classTtlSeconds||{}).map(Number))*1000,maxDeletes:boundedInteger(cachePolicy.maxDeletesPerStartup,100),maxScans:boundedInteger(cachePolicy.maxScansPerStartup,1000)});
     const mediaCacheSweep=sweepMediaReviewCache({root,now,ttlMs:Math.max(0,Number(mediaCachePolicy.ttlSeconds??86400)*1000),maxDirs:boundedInteger(mediaCachePolicy.maxDirsPerStartup,1),maxBytes:Math.max(0,Number(mediaCachePolicy.maxBytesPerStartup??(2*1024*1024*1024))),maxScans:boundedInteger(mediaCachePolicy.maxScansPerStartup,64),maxFilesPerDir:boundedInteger(mediaCachePolicy.maxFilesPerDir,20_000)});
-    const status={...structuredClone(cached.lease.result.statusReport),checkedAt:now.toISOString(),lease:{status:"reused",expiresAt:cached.lease.expiresAt},cacheSweep:{scanned:cacheSweep.scanned,deleted:cacheSweep.deleted},mediaCacheSweep:{scanned:mediaCacheSweep.scanned,deleted:mediaCacheSweep.deleted}};
+    const status={...structuredClone(cached.lease.result.statusReport),checkedAt:now.toISOString(),lease:{status:"reused",expiresAt:cached.lease.expiresAt},cacheSweep:{scanned:cacheSweep.scanned,deleted:cacheSweep.deleted},sharedCacheSweep,mediaCacheSweep:{scanned:mediaCacheSweep.scanned,deleted:mediaCacheSweep.deleted}};
     atomic(path.join(root,policy.statusFile),status);
     return status;
   }
@@ -293,7 +295,9 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
     maxDeletes: boundedInteger(cachePolicy.maxDeletesPerStartup, 100),
     maxScans: boundedInteger(cachePolicy.maxScansPerStartup, 1000),
   });
+  const sharedCacheSweep=sweepSharedProviderCache({root,now,maxAgeMs:Number(cachePolicy.sharedRepositoryCache?.maxAgeSeconds||2592000)*1000,minAgeMs:Math.min(Number(cachePolicy.ttlSeconds??86400),...Object.values(cachePolicy.classTtlSeconds||{}).map(Number))*1000,maxDeletes:boundedInteger(cachePolicy.maxDeletesPerStartup,100),maxScans:boundedInteger(cachePolicy.maxScansPerStartup,1000)});
   actions.push({domain:"providerSearchCache",action:"swept",scanned:cacheSweep.scanned,expired:cacheSweep.expired,deleted:cacheSweep.deleted,bounded:cacheSweep.bounded});
+  actions.push({domain:"sharedProviderSearchCache",action:"swept",...sharedCacheSweep});
   const mediaCachePolicy=d.mediaReviewCache||{};
   const mediaCacheSweep=sweepMediaReviewCache({
     root,

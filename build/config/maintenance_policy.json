@@ -54,6 +54,12 @@
       ],
       "maxBytesPerChannel": 33554432,
       "maxEntryBytes": 1000000,
+      "sharedRepositoryCache": {
+        "directory": "git-common-dir/tqp-cache/provider_search",
+        "identity": "provider+contract+exact-wire-request+cursor+adapter+credential+corpus",
+        "metadataOnly": true,
+        "maxAgeSeconds": 2592000
+      },
       "maxDeletesPerStartup": 100,
       "maxScansPerStartup": 1000
     },
