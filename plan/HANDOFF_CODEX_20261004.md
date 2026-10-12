@@ -3264,3 +3264,8 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   W529 (Sol, A): P04 dedupe, early stop, allowed per-provider concurrency, cross-channel metadata cache.
 - Ship 75 restarted 21:2x with: P03 capacity pause, W523-W527, Gemini fix, requalifications, both P04 CPU fixes.
   plan/orders/W449/ship75_runner.out. EP001 waits for it (P04 stopped; 533 cached pages reused on restart).
+
+## UPDATE 284 (2026-10-12 21:50 SAST)
+- Ship 75 FAILED preship (3 tests): W527 exported the MSYS $$ as TQP_SHIP_PARENT_PID; the watcher saw that PID as dead and deleted
+  the ship's own drain request (would have broken every real ship). Fixed: ship_winpid from /proc/$$/winpid; queue-contract test wrapped
+  in runEngineOnly. Verified under a ship-like env. Ship 76 running (plan/orders/W449/ship76_runner.out). W528/W529 lanes running.
