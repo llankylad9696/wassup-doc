@@ -3009,3 +3009,22 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   tests on main incl. W358 and W507 ffmpeg test), finish W502, order media_enhance carry-over + W508 part 3 (UNKNOWN
   rows), dispatch W509-W512 in parallel (fresh HEAD worktrees after integration), retire integrated worktrees. Then full
   tests, p04_smoke offline+live, one ship, EP001 resumes at P03.
+
+## UPDATE 264 (2026-10-12 ~13:00 local, Opus) - W502-W507 INTEGRATED; parallel wave W509-W514 RUNNING
+- INTEGRATED on main (host-verified acceptance + extra tests): 8fbc751 W504 (director fix: P05 cached pair whose prior-run
+  media was purged re-checks once under a run-scoped unit instead of STALE_CHECKPOINT), 9fe636f W503, 6d86fa0 (oracle
+  wiring asserts), 0048562 W505, 6c485df W506, d0008f0 W507 (live FFmpeg grade test passed on main), b174b61 W502 finished
+  by director (schema originalRights, CREDIT on stills, owned/generated still suppress fair-use, stale test expectations:
+  review-required = unclear rights -> fair-use basis). Worktrees W502-W508 retired.
+- RUNNING (user: maximum safe parallel work): 6 lanes via plan/tools/lane.sh, dispatched ~12:45 from ~b174b61^:
+  W509 critic->repair loop (owns p12_delivery + new modules), W510 moment indexing (owns p05_checks), W511 learning
+  memory (owns p04_discovery + P13 usage ledger), W512 P08 fallback ladder + coverage feedback (owns p08_gap_resolution,
+  lib/p03_visual_plan), W513 media_enhance carry-over (owns p10_lock_compile, new lib/p_media_enhance) - all gpt-6.1-sol;
+  W514 S-era UNKNOWN part 3 (luna facts). Ownership table appended to each order. Check plan/orders/<ID>/dispatch.out
+  for "rc="; reports plan/orders/<ID>/<ID>.report.md. Integration recipe as UPDATE 261. Lanes may leave wiring notes
+  (W509 -> p08 seam, W510 -> p_render_adapters offset, W511 -> recordRepairDecision for W509, W513 -> P05 must-avoid).
+- Background: npm test:affected --base f5c7af1 (.tmp/affected_w503_507.out) covering W503-W507.
+- Pre-existing note: test_render_oracle failed only because W504 changed the source text it greps (fixed 6d86fa0).
+- NEXT: integrate lanes as they finish (one at a time, acceptance + affected tests), wire the reported seams, W506
+  follow-up order (P11 cross-reference needs script/stat inputs), orders from W514 CARRY rows; then full tests,
+  p04_smoke --offline/--live, one ship, EP001 resumes at P03.
