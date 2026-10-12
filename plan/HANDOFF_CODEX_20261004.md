@@ -2960,3 +2960,7 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   the lower-left CREDIT label on still images. Next: amend W502 order Files: with those two (director decision, in scope
   of user's fair-use directive) and either finish on main directly or re-dispatch on the same worktree; then merge with
   W497's adaptS13S15CandidateChecks changes. W358 test hit EPERM spawning git in the sandbox (env, not code).
+- ~11:45 W503 mojibake lane FINISHED, NOT YET INTEGRATED: P01 repairs Windows-1252 mojibake on read (new
+  build/tools/lib/text_repair.mjs + test_w503_text_repair.mjs; edits gate_integrity, p_retained_adapters,
+  p01_script_evidence). Acceptance passed in worktree except W358 (sandbox EPERM spawning git - run W358 on main).
+  Diff unstaged in .worktrees/W503 (report plan/orders/W503/W503.report.md). Integrate per recipe.
