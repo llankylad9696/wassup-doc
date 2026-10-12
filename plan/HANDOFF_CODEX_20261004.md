@@ -3153,3 +3153,14 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   09:19 output has no visual plans - verify the rebind reopens it).
 - OPEN: readiness ahead-gap route.actual-media:p12-independent-review (blocks only at P12) - investigate before EP001 reaches P12.
   Wall clock targets: preship 36 min / release 20 / adopt 21 (adopt re-runs critical hardening in a replay copy).
+
+## UPDATE 271 (2026-10-12 17:25 SAST, Opus director)
+- W522 integrated (5845cc9): Gemini P12 actual-media route re-qualified live ($0). It found a REAL P12 blocker: the final watch-through
+  observer (services.finalWatchthroughReviewTransport, Codex gpt-6-luna) has no production binding -> W524 (Sol, account A) dispatched.
+- Ship wall clock measured (ship 69 = 80 min): release spends ~9 of 20 min PROVING reuse (canonicalTestInputIdentity 2-3 s/test x 438),
+  stress re-runs 5 serial rounds on unchanged code (~6 min), adopt replays critical (~15-21 min), preship 36 min. W523 run 1 stopped and
+  re-dispatched with that diagnosis (Sol, account C; run-1 partial diff in plan/orders/W523/W523.partial.patch). Target one-file ship <= 12 min.
+- Running: ship 70 (plan/orders/W449/ship70_runner.out, SHIP_EXIT= at end; restarts EP001 watcher). Lanes W523, W524: dispatch.out rc= when
+  done, reports plan/orders/<ID>/<ID>.report.md; integrate by applying `git -C .worktrees/<ID> diff --binary -- build plan/tools` then rerun acceptance.
+- Next: after ship 70 confirm EP001 passes P01 and P03 regenerates visual plans; integrate W523 -> ship 71 (should itself be the fast ship);
+  integrate W524 before EP001 reaches P12.
