@@ -139,6 +139,16 @@ export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = nu
   return {dir, cleanup};
 }
 
+export function installPackagedQualificationProjection(dir, evidence) {
+  if (typeof evidence?.qualificationProjection !== "string" || !evidence.qualificationBinding) return false;
+  const bytes = Buffer.from(evidence.qualificationProjection, "base64");
+  if (exactDigest(bytes) !== evidence.qualificationBinding.projectionDigest) throw new Error("packaged provider qualification bytes do not match their release binding");
+  const file = path.join(dir, "build/audit/provider_qualification_release.json");
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, bytes);
+  return true;
+}
+
 export const ADOPTION_REPLAY_TIMEOUT_MS = 2_700_000;
 export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout, reuse = reuseRecordedProtectedCriticalSuite} = {}) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
@@ -154,6 +164,10 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, i
   // profiles) and retained-media absence legitimately differ from the engine tree, so a channel-root comparison could
   // never prove reuse and every adoption replayed (~15 min, ship 58). The same checkout serves the replay on a miss.
   const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
+  // engine:release ran its tests with the ship's exported qualification projection over the source commit. Place the
+  // packaged, digest-bound bytes in the checkout so reuse and replay see exactly what the release saw (the source
+  // commit's older projection made every adoption miss and replay, ship 79: 491 s).
+  if (isolate) { try { installPackagedQualificationProjection(checkout.dir, evidence); } catch (error) { checkout.cleanup(); throw error; } }
   let reused = null, missReason = "reuse-unavailable";
   try { reused = reuse ? reuse(checkout.dir, evidence, {onMiss: reason => { missReason = reason; }}) : null; }
   catch { missReason = "reuse-check-failed"; }

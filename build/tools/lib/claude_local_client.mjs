@@ -113,6 +113,28 @@ function usageFrom(value) {
   return {promptTokens, completionTokens, totalTokens, cachedTokens, cacheWriteTokens, available: true};
 }
 
+// The weekly limit reads "You've hit your weekly limit · resets Oct 14, 8pm (Africa/Harare)" (2026-10-12). Without a
+// parse the cooldown defaulted to one hour and P03 retried hourly for two days.
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function zoneOffsetMs(timeZone, utcMs) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})
+    .formatToParts(new Date(utcMs)).map(part => [part.type, part.value]));
+  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second)) - utcMs;
+}
+export function resetWithMonthDay(text, now = Date.now()) {
+  const match = String(text).match(/resets?\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?|UTC)\))?/i);
+  if (!match) return null;
+  const month = MONTHS.indexOf(match[1].toLowerCase());
+  if (month < 0) return null;
+  let hour = Number(match[3]) % 12; if (!match[5] && Number(match[3]) === 12) hour = 12; if (/pm/i.test(match[5] || "")) hour += 12;
+  const minute = Number(match[4] || 0), timeZone = match[6] || "UTC";
+  let year = new Date(now).getUTCFullYear(), wall = Date.UTC(year, month, Number(match[2]), hour, minute);
+  try { zoneOffsetMs(timeZone, now); } catch { return null; }
+  let at = wall - zoneOffsetMs(timeZone, wall);
+  if (at < now - 86_400_000) { year += 1; wall = Date.UTC(year, month, Number(match[2]), hour, minute); at = wall - zoneOffsetMs(timeZone, wall); }
+  return Number.isFinite(at) ? at : null;
+}
+
 function usageLimitError(raw) {
   const text = clean(raw);
   if (!/(usage|rate|quota|limit|capacity)/i.test(text)) return null;
@@ -120,7 +142,14 @@ function usageLimitError(raw) {
   const reset = text.match(/(?:reset|resets|available|try again)\D{0,80}(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?:\s*[A-Z]{2,5})?|\d{4}-\d{2}-\d{2}T[^\s,;.]+)/i);
   const relative = text.match(/(?:reset|resets|available|try again)\D{0,30}(\d+(?:\.\d+)?)\s*(seconds?|minutes?|hours?|days?)/i);
   const now = Date.now();
-  const relativeMs = relative ? Number(relative[1]) * ({second: 1000, seconds: 1000, minute: 60000, minutes: 60000, hour: 3600000, hours: 3600000, day: 86400000, days: 86400000}[String(relative[2]).toLowerCase()] || 0) : 0;
+  const dated = reset ? null : resetWithMonthDay(text, now);
+  if (dated) {
+    const retryAfterMs = Math.max(60_000, dated - now);
+    const error = new Error(`Claude usage limit reached; cooldown until ${new Date(dated).toISOString()}`);
+    return Object.assign(error, {code: "claude-usage-limit", errorClass: "claude-usage-limit", retryable: true, retryAfterMs,
+      retryAfterAt: new Date(now + retryAfterMs).toISOString(), resetAt: new Date(dated).toISOString()});
+  }
+  const relativeMs = relative ?Number(relative[1]) * ({second: 1000, seconds: 1000, minute: 60000, minutes: 60000, hour: 3600000, hours: 3600000, day: 86400000, days: 86400000}[String(relative[2]).toLowerCase()] || 0) : 0;
   const parsed = reset ? Date.parse(reset[1]) : NaN;
   const retryAfterMs = relativeMs > 0 ? Math.ceil(relativeMs) : Number.isFinite(parsed) && parsed > now ? parsed - now : 60 * 60 * 1000;
   const error = new Error(`Claude usage limit reached${Number.isFinite(parsed) ? `; cooldown until ${new Date(parsed).toISOString()}` : ""}`);

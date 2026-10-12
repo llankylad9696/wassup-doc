@@ -25,6 +25,10 @@ const limit = parseClaudeUsageLimit("Claude usage limit reached; resets at 2099-
 assert.equal(limit.errorClass, "claude-usage-limit");
 assert(limit.retryAfterMs > 0);
 assert(parseClaudeUsageLimit("usage limit reached; try again in 2 hours").retryAfterMs >= 2 * 60 * 60 * 1000 - 1000);
+// 2026-10-12 weekly limit text: the cooldown must reach the stated reset, not the one-hour default.
+const weekly = parseClaudeUsageLimit("You've hit your weekly limit · resets Dec 31, 8pm (Africa/Harare)");
+assert.equal(weekly.resetAt.slice(5, 16), "12-31T18:00", "weekly reset parsed in its named zone (UTC+2)");
+assert(weekly.retryAfterMs > 60 * 60 * 1000);
 assert.throws(() => resolveClaudeCli({env: {CLAUDE_CLI_PATH: path.join(root, "missing.cmd")}, exists: () => false, which: () => ""}), /claude/i);
 
 let claudeSpawn;

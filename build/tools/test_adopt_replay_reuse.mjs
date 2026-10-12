@@ -90,3 +90,25 @@ test("critical reuse digests inputs exactly as the release recorded them: an abs
     assert.equal(miss, "critical-input-changed");
   } finally {removeTempDirSafe(root);}
 });
+
+test("adoption checkout carries the release's packaged qualification projection; tampered bytes refuse and clean up", async () => {
+  const {verifyProtectedCriticalSuite, protectedSuiteOutputEvidence} = await import("./protected_validation_evidence.mjs");
+  const {exactDigest} = await import("./lib/provider_qualification_release.mjs");
+  const root = makeTestTempDir("adopt-projection-"), checkoutDir = makeTestTempDir("adopt-projection-checkout-");
+  try {
+    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+    fs.writeFileSync(path.join(root, "build/config/engine_release_policy.json"), JSON.stringify({suites: {critical: ["--critical"]}}));
+    const projection = Buffer.from('{"packaged":true}\n'), expected = protectedSuiteOutputEvidence("PASS test_fixture.mjs\n");
+    const evidence = {sourceCommit: "a".repeat(40), suites: [{mode: "critical", ...expected}],
+      qualificationProjection: projection.toString("base64"), qualificationBinding: {projectionDigest: exactDigest(projection)}};
+    let seen = null, cleaned = 0;
+    const isolate = () => ({dir: checkoutDir, cleanup() { cleaned++; }});
+    const reuse = dir => { seen = fs.readFileSync(path.join(dir, "build/audit/provider_qualification_release.json")); return {status: "passed", outputSha256: expected.outputSha256, outputLineCount: expected.outputLineCount}; };
+    assert.equal(verifyProtectedCriticalSuite(root, evidence, {isolate, reuse, run: () => { throw new Error("replayed"); }}).status, "passed");
+    assert.deepEqual(seen, projection, "reuse reads the packaged projection the release tested with");
+    assert.equal(cleaned, 1);
+    const tampered = {...evidence, qualificationProjection: Buffer.from('{"packaged":false}\n').toString("base64")};
+    assert.throws(() => verifyProtectedCriticalSuite(root, tampered, {isolate, reuse, run: () => { throw new Error("replayed"); }}), /do not match their release binding/);
+    assert.equal(cleaned, 2, "a refused projection still removes the checkout");
+  } finally { removeTempDirSafe(root); removeTempDirSafe(checkoutDir); }
+});
