@@ -148,7 +148,10 @@ try {
   const runId = runConfig.runId;
   const paths = {base:path.join(temp,"build/runtime/pipeline",episode),run:path.join(temp,"build/runtime/pipeline",episode,"runs",runId),receipts:path.join(temp,"build/runtime/pipeline",episode,"receipts"),attempt:path.join(temp,"build/runtime/pipeline",episode,"runs",runId,"attempt")};
   fs.mkdirSync(paths.run,{recursive:true}); fs.mkdirSync(paths.receipts,{recursive:true});
-  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{verifyAdoptedRelease:()=>({engineTreeHash:"0".repeat(64)})}};
+  const context = {root:temp,episode,jobId,jobDir,runId,stageRunId:"w358a-real-rehearsal",paths,profile,capabilitySnapshot,policy,deliveryProfile:delivery,runConfig,checkpointStore:openCheckpointStore({root:temp,runId}),services:{verifyAdoptedRelease:()=>({engineTreeHash:"0".repeat(64)}),
+    // Fixture runs never call a real model: a stub editorial planner returns one plan per shot (P03 visual plan).
+    pRouteClients:{opusClient:{getTaskSpec:()=>({model:"claude-opus-5-5",provider:"fixture"}),async call(_task,request){const payload=JSON.parse(request.userText);
+      return {text:JSON.stringify({shots:payload.shots.map(shot=>({shotId:shot.shotId,visualRole:"process",idealShot:"fixture shot",subject:"dam",place:"Black Canyon",era:{label:"1930s",fromYear:1931,toYear:1936},mustShow:[],mustAvoid:[],queries:{literal:"Hoover Dam",location:null,action:null,era:null,generic:"dam construction"}}))})};}}}}};
   const persist = async (stageId, outputs) => {
     const normalized=[];
     for (const output of outputs) {

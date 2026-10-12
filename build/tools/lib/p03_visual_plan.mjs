@@ -139,7 +139,7 @@ export async function attachVisualPlans({context, requirements, alignment, clien
         const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK});
         rows = Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null;
         if (rows) { const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, JSON.stringify({schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows})); fs.renameSync(temp, file); }
-      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: String(error?.message || error).slice(0, 200)}); return previousState; }
+      } catch (error) { failedBeats.push({beatId: beat.beatId, reason: String(error?.message || error).slice(0, 200), code: error?.code || null, nextEligibleAt: error?.nextEligibleAt || null}); return previousState; }
     }
     const finalPlans = beat.spans.map((span, index) => finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`)));
     const weak = beat.spans.map((span, index) => ({index, request: requestBySpan.get(span.spanKey)})).filter(item => item.request);
@@ -171,4 +171,17 @@ export async function attachVisualPlans({context, requirements, alignment, clien
     return plan ? {...row, visualPlan: plan} : row;
   });
   return {requirements: planned, planned: planned.filter(row => row.visualPlan).length, failedBeats, replanned};
+}
+
+// A beat that failed only because every editorial option is out of capacity (or unauthenticated) is not a planning failure:
+// completing P03 without its plans would silently lower quality for the rest of the episode (EP001 2026-10-12: 9 of 50 beats
+// lost their plans when the shared Opus quota ran out). Such a run pauses until capacity returns; the per-beat cache keeps every
+// finished plan, so the resumed run calls the model only for the missing beats.
+export const VISUAL_PLAN_CAPACITY_CODES = Object.freeze(["QUOTA_EXHAUSTED", "AUTH_UNAVAILABLE"]);
+export function assertVisualPlanCapacity(failedBeats = []) {
+  const blocked = failedBeats.filter(row => VISUAL_PLAN_CAPACITY_CODES.includes(row?.code));
+  if (!blocked.length) return;
+  const nextEligibleAt = blocked.map(row => row.nextEligibleAt).filter(value => Number.isFinite(Date.parse(value))).sort()[0] || null;
+  throw Object.assign(new Error(`P03 visual plan paused: ${blocked.length} beat(s) have no editorial capacity (${[...new Set(blocked.map(row => row.code))].join(", ")}); finished plans are cached`),
+    {code: blocked[0].code, errorClass: blocked[0].code, action: "PAUSE_CHECKPOINT", nextEligibleAt, beatIds: blocked.map(row => row.beatId)});
 }

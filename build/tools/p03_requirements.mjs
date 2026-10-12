@@ -12,7 +12,7 @@ import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
 import {loadFrozenShotPacing,planBeatShots,shotBandFor,validateShotPacing} from "./lib/shot_pacing.mjs";
 import {shotRuleId} from "./lib/shot_units.mjs";
-import {attachVisualPlans} from "./lib/p03_visual_plan.mjs";
+import {attachVisualPlans, assertVisualPlanCapacity} from "./lib/p03_visual_plan.mjs";
 import {createPRouteClients} from "./lib/p_route_clients.mjs";
 
 const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
@@ -685,7 +685,7 @@ export async function produceP03(context){
   // W496: one cached editorial call per beat plans every shot (role, ideal frame, own subject/place/era, exclusions, search set).
   // Production runs carry the route policy; tests inject pRouteClients or skip (never a real model call from a fixture).
   const planClients=context.services?.pRouteClients||(context.policy?.productionLunaTransport?createPRouteClients({context}):null);
-  if(planClients){const planned=await attachVisualPlans({context,requirements:set.requirements,alignment,client:planClients.opusClient});set.requirements=planned.requirements;if(planned.failedBeats.length)console.error(`P03 visual plan: ${planned.planned}/${set.requirements.length} rows planned; beats without a plan keep beat context: ${JSON.stringify(planned.failedBeats).slice(0,600)}`);}
+  if(planClients){const planned=await attachVisualPlans({context,requirements:set.requirements,alignment,client:planClients.opusClient});assertVisualPlanCapacity(planned.failedBeats);set.requirements=planned.requirements;if(planned.failedBeats.length)console.error(`P03 visual plan: ${planned.planned}/${set.requirements.length} rows planned; beats without a plan keep beat context: ${JSON.stringify(planned.failedBeats).slice(0,600)}`);}
   const coverage=adaptS09RequirementCoverage({context,requirements:set.requirements,scriptPackage,alignment});
   const opportunities=deriveTreatmentOpportunities({requirements:set.requirements,narrationAlignment:alignment,capabilitySnapshot:context.capabilitySnapshot});
   if(!coverage.complete||coverage.beatIds.length!==scriptPackage.beats.length)throw Object.assign(new Error("base visual requirement coverage is incomplete"),{code:"COVERAGE_BLOCK"});
