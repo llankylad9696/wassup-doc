@@ -49,7 +49,19 @@ rel="$root/.worktrees/ENG-rel"
 # Per-repo activity marker: lane_build waits on it before merging into this repo's .git (a process-name check also
 # matched fixture repos and unrelated ships, 2026-10-09).
 mkdir -p "$root/.tmp"; ship_lock="$root/.tmp/ship_release.active"; echo "$$" > "$ship_lock"
-trap 'rm -f "$SHIP_SNAPSHOT" "$ship_lock"' EXIT
+ship_exit_review() {
+  local rc="$1" final_status=failed
+  [ "$rc" -eq 0 ] && final_status=completed
+  # Observation is best effort. The original ship exit code remains authoritative.
+  if ! node "$root/build/tools/lib/ship_wallclock_review.mjs" --root "$root" --channel-root "${channel:-$root}" \
+    --episode "$episode" --ship-id "$ship_id" --release-id "${hash:-}" --started-ms "$ship_started_at" \
+    --status "$final_status" --preship-log "$root/.tmp/preship.log" --release-log "$rel/.tmp/release.log"; then
+    echo "[ship] note: wall-clock review failed (non-blocking)" >&2
+  fi
+  rm -f "$SHIP_SNAPSHOT" "$ship_lock"
+  exit "$rc"
+}
+trap 'ship_exit_review $?' EXIT
 refresh_packet_identity() {
   local target_root="$1" expected_branch="$2" label="$3" branch_before head_before branch_after head_after
   branch_before="$(git -C "$target_root" symbolic-ref --short -q HEAD)" || { say "$label packet refresh refused detached HEAD"; return 1; }
