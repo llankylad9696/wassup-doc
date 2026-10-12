@@ -108,7 +108,7 @@ try {
   assert.ok(nasaCalls.some(url => /~orig\.jpg/.test(url)) === false, "URL-array manifest is consumed without fetching the derivative URL");
   assert.equal(nasaRun.candidateLedger.length, 2, "NASA's one normalized record yields both requirement edges");
   assert.equal(nasaRun.candidateRecords[0].directUrl, "https://images-assets.nasa.gov/image/ABC~orig.jpg", "NASA original rendition preference is retained");
-  assert.notEqual(nasaRun.candidateRecords[0].rights.status, "KNOWN", "NASA rights do not become cleared by search results alone");
+  assert.ok(!["public-domain","cc0","cc-by","cc-by-sa","free-to-use","no-known-restrictions","pd-usgov"].includes(nasaRun.candidateRecords[0].rights.license), "NASA rights do not become an open licence from search results alone (W502: fair-use fallback basis at most)");
   let wrappedCalls = 0;
   const wrappedNasa = await searchProviderPage("nasa", "bridge construction", {queryKind: "keyword", requirementId: "nasa-wrapped-fixture", mediaType: "image", limit: 3, requestDeadlineMs: 2500, requestJson: async url => {
     wrappedCalls++;

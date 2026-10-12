@@ -86,13 +86,17 @@ const unknownRights = normalizeProviderRecord({
   contract,
   requestContext: {query: "record test"},
 });
-assert.equal(unknownRights.rights.status, "UNKNOWN");
-assert.equal(unknownRights.fieldStates.rights, "UNKNOWN");
-assert.equal(isCandidateV2Publishable(unknownRights), false);
+// W502 (user 2026-10-12): unstated rights with a record URL become the fair-use FALLBACK basis (admitted only by
+// buildFairUseAdmission when no open candidate covers the requirement), never an open licence.
+assert.equal(unknownRights.rights.status, "KNOWN");
+assert.equal(unknownRights.rights.license, "fair-use-transformative-excerpt");
+assert.ok(unknownRights.rights.statement.startsWith("rights not stated by"));
 
+const reviewRights = normalizeProviderRecord({providerId: contract.providerId, raw: record({license: "review-required"}), contract, requestContext: {query: "record test"}});
+assert.equal(reviewRights.rights.license, "fair-use-transformative-excerpt", "review-required = rights unclear -> fair-use fallback basis");
 const invalidRights = normalizeProviderRecord({
   providerId: contract.providerId,
-  raw: record({license: "review-required"}),
+  raw: record({license: "all rights reserved; no reproduction"}),
   contract,
   requestContext: {query: "record test"},
 });

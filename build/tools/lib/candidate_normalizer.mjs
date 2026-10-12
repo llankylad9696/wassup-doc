@@ -6,7 +6,7 @@ import {contractHash, sha256, validateProviderContract} from "./provider_contrac
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {providerAdapterFingerprint} from "./provider_clients.mjs";
 import {redactSensitiveText} from "./http.mjs";
-import {KNOWN_RIGHTS_BASES} from "./rights_licenses.mjs";
+import {FAIR_USE_RIGHTS_BASIS, KNOWN_RIGHTS_BASES} from "./rights_licenses.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CANDIDATE_SCHEMA = JSON.parse(fs.readFileSync(path.resolve(HERE, "../../schemas/CandidateV2.schema.json"), "utf8"));
@@ -146,7 +146,14 @@ function makeTechnicalField(raw, paths, normalize, applicable, mediaType) {
   return normalize(entry);
 }
 
-function rightsData(raw, contract, providerId) {
+function redactRightsValue(value) {
+  if (typeof value === "string") return redactSensitiveText(value);
+  if (Array.isArray(value)) return value.map(redactRightsValue);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|authorization|signature|credential)/i.test(key) ? "[REDACTED]" : redactRightsValue(item)]));
+  return value;
+}
+
+function rightsData(raw, contract, providerId, sourceUrl) {
   const evidenceEntry = firstUsablePath(raw, contract.response.rightsPaths);
   const licenseEntry = firstUsablePath(raw, contract.response.licensePaths);
   const evidenceValue = evidenceEntry.value;
@@ -161,15 +168,18 @@ function rightsData(raw, contract, providerId) {
   const rightsUriEntry = firstUsablePath(raw, ["rightsUri", "rights.uri", "rights.url", "rightsUrl"]);
   const evidenceUri = normalizeUrlField(rightsUriEntry, providerId);
   const noRightsInputs = !evidenceEntry.present && !licenseEntry.present && !rightsUriEntry.present;
-  const licenseIsExplicitlyInvalid = Boolean(license && (license === "review-required" || /restricted|unknown|no-rights|not-usable/.test(license)));
+  const prohibited=/\bno[\s-]+(?:reuse|reproduction|copying|distribution)\b|\b(?:reuse|reproduction|copying|distribution)\s+(?:is\s+)?(?:prohibited|forbidden)\b|\b(?:not for|do not)\s+(?:reuse|reproduction|reproduce|copy|distribute)\b|\bnot-usable\b/i;
+  const licenseIsExplicitlyInvalid = prohibited.test([licenseRaw,evidenceText,raw.rightsStatus].filter(Boolean).join(" "));
   const evidenceState = !evidenceEntry.present ? "ABSENT"
     : evidenceText ? "VALUE"
       : evidenceValue === null || evidenceValue === "" || (evidenceValue && typeof evidenceValue === "object") ? "UNKNOWN"
         : "INVALID";
   const licenseState = !licenseEntry.present ? "ABSENT" : licenseEntry.value === null || licenseEntry.value === "" ? "UNKNOWN" : license ? "VALUE" : "INVALID";
+  const fallback = !KNOWN_LICENSES.has(license) && !licenseIsExplicitlyInvalid && providerId !== "fixture-local" && sourceUrl?.state === "VALUE";
   const state = evidenceUri.state === "INVALID" ? "INVALID"
-    : noRightsInputs ? "ABSENT"
     : licenseIsExplicitlyInvalid ? "INVALID"
+    : fallback ? "VALUE"
+    : noRightsInputs ? "ABSENT"
       : license && KNOWN_LICENSES.has(license) && evidenceText ? "VALUE"
         : !evidenceText && !license ? (evidenceState === "INVALID" || licenseState === "INVALID" ? "INVALID" : "UNKNOWN")
           : "UNKNOWN";
@@ -179,9 +189,10 @@ function rightsData(raw, contract, providerId) {
   return {
     value: {
       status,
-      license: state === "VALUE" || (synthetic && license) ? license : null,
-      statement: evidenceText,
-      evidenceUri: evidenceUri.value,
+      license: fallback && state === "VALUE" ? FAIR_USE_RIGHTS_BASIS : state === "VALUE" || (synthetic && license) ? license : null,
+      statement: fallback && state === "VALUE" ? evidenceText && !/^review-required$/i.test(evidenceText) ? evidenceText : `rights not stated by ${providerId}` : evidenceText,
+      evidenceUri: fallback && state === "VALUE" ? sourceUrl.value : evidenceUri.value,
+      ...(fallback && state === "VALUE" ? {originalRights: Object.fromEntries(["license","rawRights","rightsEvidence","rightsStatement","rightsStatus","rights","creator","institution","originatingAgency"].filter(key=>raw[key]!=null).map(key=>[key,redactRightsValue(raw[key])]))} : {}),
     },
     state: synthetic && state === "ABSENT" ? "UNKNOWN" : state,
     detailStates: {evidence: evidenceState, license: licenseState, evidenceUri: evidenceUriState},
@@ -253,7 +264,7 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
 
   const providerItemId = identityFromRaw({providerId, raw, contract});
   const mediaType = normalizeMediaType(raw);
-  const sourceUrl = fieldFromPaths(raw, contract.response.sourcePageUrlPath, (entry) => normalizeUrlField(entry, providerId));
+  const sourceUrl = fieldFromPaths(raw, [...pathList(contract.response.sourcePageUrlPath), "sourceUrl"], (entry) => normalizeUrlField(entry, providerId));
   const directUrl = fieldFromPaths(raw, contract.response.directMediaUrlPaths, (entry) => normalizeUrlField(entry, providerId));
   const thumbnailUrl = fieldFromPaths(raw, contract.response.thumbnailUrlPaths, (entry) => normalizeUrlField(entry, providerId));
   const mimeType = fieldFromPaths(raw, contract.response.mimePaths, normalizeMimeField);
@@ -266,7 +277,7 @@ export function normalizeCandidateV2({providerId, raw, contract, requestContext 
   const frameRate = makeTechnicalField(raw, contract.response.frameRatePaths, value => normalizeNumberField(value, {minimum: 0}), type => ["video", "open-video"].includes(type), mediaType.value);
   const colorSpace = makeTechnicalField(raw, contract.response.colorSpacePaths, normalizeTextField, type => !AUDIO_MEDIA_TYPES.has(type), mediaType.value);
   const audioChannels = makeTechnicalField(raw, contract.response.audioChannelsPaths, value => normalizeNumberField(value, {integer: true, minimum: 1}), type => MEDIA_TYPES_WITH_DURATION.has(type) || type === "video", mediaType.value);
-  const rights = rightsData(raw, contract, providerId);
+  const rights = rightsData(raw, contract, providerId, sourceUrl);
   const contentHashEntry = firstPresentPath(raw, ["contentHash"]);
   const contentHash = normalizeTextField(contentHashEntry, value => typeof value === "string" && SHA256.test(value.trim()) ? value.trim().toLowerCase() : null);
 

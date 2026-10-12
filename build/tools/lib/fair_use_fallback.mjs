@@ -3,7 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {buildInventorySummary} from "./inventory_summary.mjs";
-import {FAIR_USE_RIGHTS_BASIS, fairUseAdmissionHash, isFallbackRightsBasis, validateFairUseAdmission, youtubeRightsFor, parseYoutubeRightsStatement} from "./rights_licenses.mjs";
+import {FAIR_USE_RIGHTS_BASIS, fairUseAdmissionHash, isFallbackRightsBasis, isSupportedLicense, validateFairUseAdmission, youtubeRightsFor, parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 
 const HASH=/^[a-f0-9]{64}$/;
@@ -21,13 +21,16 @@ export function loadFairUsePolicy(root) {
 }
 export function orderFallbackLast(items,licenseOf=value=>value?.rights?.license){return [...items].sort((a,b)=>Number(isFallbackRightsBasis(licenseOf(a)))-Number(isFallbackRightsBasis(licenseOf(b))));}
 export function openEligibleCandidateIds({checks=[],candidatesById,requirementId}={}){
-  return [...new Set(checks.filter(row=>row?.requirementId===requirementId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&!isFallbackRightsBasis(candidatesById?.get?.(row.candidateId)?.rights?.license)).map(row=>row.candidateId))].sort();
+  return [...new Set(checks.filter(row=>row?.requirementId===requirementId&&row.decision==="ELIGIBLE_FOR_EDITORIAL_REVIEW"&&coversWithoutFallback(candidatesById?.get?.(row.candidateId))).map(row=>row.candidateId))].sort();
 }
+// Open licences plus owned/generated bases cover a requirement; the fair-use fallback never does.
+const coversWithoutFallback=candidate=>isSupportedLicense(candidate?.rights?.license,{providerId:candidate?.providerId});
+const STILL_MEDIA_TYPES=new Set(["image","still","open-photo"]);
 export function buildFairUseAdmission({root,candidate,requirement,openEligibleCandidateIds:openIds=[]}={}){
   const {policy,sha256:policySha256}=loadFairUsePolicy(root),row=bounds(policy),reason=(number,message)=>({admitted:false,reason:message});
   if(!isFallbackRightsBasis(candidate?.rights?.license))return reason(1,"candidate is not a fair-use fallback candidate");
   if(candidate.rights.status!=="KNOWN"||!candidate.rights.evidenceUri)return reason(2,"fair-use candidate lacks a rights statement or source URL");
-  if(!row.mediaTypes.includes(candidate.mediaType))return reason(3,"fair-use fallback admits video excerpts only");
+  if(!row.mediaTypes.includes(candidate.mediaType)&&!STILL_MEDIA_TYPES.has(candidate.mediaType))return reason(3,"fair-use fallback admits video and still-image excerpts only");
   if(!Array.isArray(openIds)||openIds.length)return reason(4,`fair-use fallback denied: open-licence candidates ${[...(openIds||[])].sort().join(", ")} cover requirement ${requirement?.opportunityId}`);
   const ms=requirement?.timing?.durationMs,cap=policy.maximumClipSeconds*1000;
   if(!Number.isSafeInteger(ms)||ms<=0||ms>cap)return reason(5,`fair-use fallback denied: requirement span ${ms} ms exceeds the ${cap} ms excerpt cap`);
@@ -37,7 +40,7 @@ export function buildFairUseAdmission({root,candidate,requirement,openEligibleCa
   admission.admissionHash=fairUseAdmissionHash(admission);return {admitted:true,admission};
 }
 export function applyFairUseFallbackFilter({candidates=[],checks=[],opportunities=[],capabilitySnapshot,checkContexts,summarize=buildInventorySummary}={}){
-  const byId=new Map(candidates.map(row=>[row.candidateId,row])),openChecks=checks.filter(row=>!isFallbackRightsBasis(byId.get(row.candidateId)?.rights?.license));
+  const byId=new Map(candidates.map(row=>[row.candidateId,row])),openChecks=checks.filter(row=>coversWithoutFallback(byId.get(row.candidateId)));
   const openSummary=summarize({candidates,checks:openChecks,opportunities,capabilitySnapshot,checkContexts});
   const openCovered=new Set((openSummary.usable||[]).map(row=>row.opportunityId));
   const kept=[],denied=[];
@@ -46,7 +49,10 @@ export function applyFairUseFallbackFilter({candidates=[],checks=[],opportunitie
 }
 export function sourceCreditText(candidate){
   if(candidate?.providerId==="youtube"){const parsed=parseYoutubeRightsStatement(candidate.rights?.statement||candidate.rights?.rawRights);if(!parsed)throw fail("MISSING_FIELD","YouTube source credit cannot be derived from the rights statement");return `CREDIT: ${parsed.sourceName} / YouTube`;}
-  return `CREDIT: ${candidate?.providerId}`;
+  const providerId=String(candidate?.providerId||"unknown").trim(),provider=({"internet-archive":"Internet Archive",wikimedia:"Wikimedia Commons",loc:"Library of Congress",smithsonian:"Smithsonian",nara:"National Archives",dpla:"DPLA"})[providerId]||providerId;
+  const raw=candidate?.rights?.originalRights||{};
+  const creator=[raw.creator,raw.institution,raw.originatingAgency,candidate?.creator].find(value=>typeof value==="string"&&value.trim()&&value.trim().toLowerCase()!=="unknown");
+  return creator?`CREDIT: ${creator.trim().replace(/\s+/g," ").slice(0,96)} / ${provider}`:`CREDIT: ${provider}`;
 }
 export function sourceCreditCss({width,height,policy}={}){
   const c=policy?.creditOverlay||{},L=Math.round(Number(c.titleSafeInsetPx)*width/1920),B=Math.round(Number(c.bottomSafeInsetPx)*height/1080),F=Math.round(Number(c.minimumFontPxAt1080p)*height/1080);
@@ -56,7 +62,7 @@ const esc=value=>String(value).replaceAll("&","&amp;").replaceAll('"',"&quot;").
 export function sourceCreditHtml({assetId,text,rightsBasis}={}){return `<div class="p-source-credit" data-source-credit="true" data-credit-for="${esc(assetId)}" data-credit-position="bottom-left" data-rights-basis="${esc(rightsBasis)}">${esc(text)}</div>`;}
 export function excerptCreditsForGraph({renderGraph,assetManifest,candidates=[]}={}){
   const assets=new Map((assetManifest?.assets||[]).map(row=>[row.assetId,row])),byId=new Map(candidates.map(row=>[row.candidateId,row])),out=new Map();
-  for(const node of renderGraph?.nodes||[]){const asset=assets.get(node.assetId);if((asset?.assetKind||asset?.kind)!=="video"||!asset.candidateId)continue;const candidate=byId.get(asset.candidateId);if(!candidate)throw fail("QA_BLOCK",`P10 cannot resolve the source candidate for video asset ${node.assetId}`);if(candidate.providerId==="owned-library")continue;out.set(node.assetId,{text:sourceCreditText(candidate),position:"bottom-left",rightsBasis:String(candidate.rights?.license||"")});}
+  for(const node of renderGraph?.nodes||[]){const asset=assets.get(node.assetId),kind=asset?.assetKind||asset?.kind;if(!["video","image"].includes(kind)||!asset.candidateId)continue;const candidate=byId.get(asset.candidateId);if(!candidate)throw fail("QA_BLOCK",`P10 cannot resolve the source candidate for ${kind} asset ${node.assetId}`);if(candidate.providerId==="owned-library")continue;if(kind==="image"&&!isFallbackRightsBasis(candidate.rights?.license))continue;out.set(node.assetId,{text:sourceCreditText(candidate),position:"bottom-left",rightsBasis:String(candidate.rights?.license||"")});}
   return out;
 }
 export function enforceFairUseCaps({root,renderGraph,assetManifest,candidates=[],alignment}={}){
@@ -64,7 +70,7 @@ export function enforceFairUseCaps({root,renderGraph,assetManifest,candidates=[]
   const {policy}=loadFairUsePolicy(root),clip=policy.maximumClipSeconds*1000,per=policy.maximumTotalSecondsPerSourcePerEpisode*1000,episode=Math.floor(policy.maximumEpisodeRuntimeShare*runtimeMs),assets=new Map((assetManifest?.assets||[]).map(row=>[row.assetId,row])),byId=new Map(candidates.map(row=>[row.candidateId,row])),rows=[];
   for(const node of renderGraph?.nodes||[]){const asset=assets.get(node.assetId),candidate=byId.get(asset?.candidateId);if(!isFallbackRightsBasis(candidate?.rights?.license))continue;rows.push({nodeId:node.nodeId,assetId:node.assetId,candidateId:candidate.candidateId,sourceKey:`${candidate.providerId}:${candidate.providerItemId}`,durationMs:node.wordEndMs-node.wordStartMs});}
   const totals=new Map();for(const row of rows)totals.set(row.sourceKey,(totals.get(row.sourceKey)||0)+row.durationMs);const errors=[];
-  for(const row of rows)if(row.durationMs>clip)errors.push(`fair-use excerpt ${row.nodeId} lasts ${row.durationMs} ms (cap ${clip} ms)`);
+  for(const row of rows)if(!Number.isSafeInteger(row.durationMs)||row.durationMs<=0||row.durationMs>clip)errors.push(`fair-use excerpt ${row.nodeId} lasts ${row.durationMs} ms (cap ${clip} ms)`);
   for(const [key,total] of totals)if(total>per)errors.push(`fair-use source ${key} totals ${total} ms (cap ${per} ms)`);
   const totalMs=rows.reduce((sum,row)=>sum+row.durationMs,0);if(totalMs>episode)errors.push(`fair-use excerpts total ${totalMs} ms (cap ${episode} ms, ${policy.maximumEpisodeRuntimeShare} of runtime)`);
   if(errors.length)throw fail("QA_BLOCK","P10 fair-use excerpt caps exceeded: "+errors.join("; "));
@@ -75,8 +81,8 @@ export function buildFairUseClipFields({root,candidate,requirement,scriptPackage
   if(!window)throw fail("MISSING_FIELD","fair-use clip record lacks an excerpt window");
   const {policy}=loadFairUsePolicy(root),claimSupported=requirement.sourceSpan.claimIds.map(id=>{const row=scriptPackage.claims.find(claim=>claim.claimId===id||claim.id===id);return row.text||row.claim||row.statement;}).join(" | ");
   if(!claimSupported.trim())throw fail("MISSING_FIELD","fair-use script claim text is missing");
-  const commentaryPurpose=requirement.purpose,observed=parseYoutubeRightsStatement(candidate?.rights?.statement||candidate?.rights?.rawRights)?.observedLicence||"not stated",amount=`${(usedMs/1000).toFixed(3)} s used (source ${(window.sourceStartMs/1000).toFixed(3)}-${((window.sourceStartMs+usedMs)/1000).toFixed(3)} s); caps ${policy.maximumClipSeconds} s per excerpt, ${policy.maximumTotalSecondsPerSourcePerEpisode} s per source per episode, ${policy.maximumEpisodeRuntimeShare*100}% of runtime`;
-  return {commentaryPurpose,claimSupported,fourFactors:{purpose:`Commentary and criticism: ${commentaryPurpose}. The excerpt evidences: ${claimSupported}`,nature:`Published audiovisual work (${observed}) used for factual documentary context`,amount,marketEffect:"Short muted excerpt with on-screen credit and original narration; it does not substitute for the source work"}};
+  const commentaryPurpose=requirement.purpose,observed=parseYoutubeRightsStatement(candidate?.rights?.statement||candidate?.rights?.rawRights)?.observedLicence||candidate?.rights?.statement||"not stated",still=STILL_MEDIA_TYPES.has(candidate?.mediaType),amount=`${(usedMs/1000).toFixed(3)} s on screen (source ${(window.sourceStartMs/1000).toFixed(3)}-${((window.sourceStartMs+usedMs)/1000).toFixed(3)} s); caps ${policy.maximumClipSeconds} s per excerpt, ${policy.maximumTotalSecondsPerSourcePerEpisode} s per source per episode, ${policy.maximumEpisodeRuntimeShare*100}% of runtime`;
+  return {commentaryPurpose,claimSupported,fourFactors:{purpose:`Commentary and criticism: ${commentaryPurpose}. The excerpt evidences: ${claimSupported}`,nature:`Published ${still?"still image":"audiovisual work"} (${observed}) used for factual documentary context`,amount,marketEffect:`Short ${still?"on-screen still":"muted excerpt"} with on-screen credit and original narration; it does not substitute for the source work`}};
 }
 
 export const FAIR_USE_FRAME_STEP_MS=1000, FAIR_USE_SHEET_COLUMNS=5, FAIR_USE_SHEET_ROWS=4, FAIR_USE_WINDOW_TASK="semantic-frame-review", FAIR_USE_WINDOW_PURPOSE="p05-fair-use-excerpt-window";
@@ -107,21 +113,21 @@ export function validateFairUseExcerptWindow(window,{candidateId,requirementId,a
   add(window.windowHash!==fairUseExcerptWindowHash(window),"window hash is stale");return {ok:errors.length===0,errors};
 }
 export async function observeFairUseExcerptWindow({context,candidate,requirement,admission,materialization,probe}={}){
-  const {policy}=loadFairUsePolicy(context.root),maxPreview=bounds(policy).maximumPreviewSeconds*1000,previewMs=Math.min(maxPreview,Math.floor(Number(probe?.measured?.durationMs)));
+  const {policy}=loadFairUsePolicy(context.root),maxPreview=bounds(policy).maximumPreviewSeconds*1000,still=STILL_MEDIA_TYPES.has(candidate?.mediaType),previewMs=still?admission?.requirementSpanMs:Math.min(maxPreview,Math.floor(Number(probe?.measured?.durationMs)));
   if(!Number.isSafeInteger(previewMs)||previewMs<=0)return {window:null,reason:"fair-use preview has no measured duration"};
-  const minimumScore=Number(context.policy?.relevanceRubric?.minimumScore);if(!Number.isFinite(minimumScore))throw fail("SCHEMA_MISMATCH","frozen P05 rubric has no minimumScore");const spanMs=admission.requirementSpanMs,frameCount=Math.ceil(previewMs/1000),sheets=Math.ceil(frameCount/20),dir=path.resolve(context.root,"videos",context.episode,"_work",context.runId,"fair-use-frames",String(materialization.sourceHash).slice(0,20));fs.mkdirSync(dir,{recursive:true});
-  let sheetFiles=[];if(typeof context.services?.extractFairUseSheets==="function")sheetFiles=await context.services.extractFairUseSheets({file:materialization.file,previewMs,sheets,dir});else{const output=path.join(dir,"sheet-%02d.jpg"),ffmpeg=resolveHyperframesBinaries().ffmpegPath,result=spawnSync(ffmpeg,["-hide_banner","-loglevel","error","-y","-i",materialization.file,"-t",(previewMs/1000).toFixed(3),"-vf","fps=1,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2,tile=5x4","-frames:v",String(sheets),"-q:v","4",output],{shell:false,windowsHide:true,encoding:"utf8",timeout:60000});if(result.error||result.status!==0)throw fail("RENDER_FAILURE","fair-use preview frame sheets could not be extracted");sheetFiles=Array.from({length:sheets},(_,i)=>path.join(dir,`sheet-${String(i+1).padStart(2,"0")}.jpg`));}
+  const minimumScore=Number(context.policy?.relevanceRubric?.minimumScore);if(!Number.isFinite(minimumScore))throw fail("SCHEMA_MISMATCH","frozen P05 rubric has no minimumScore");const spanMs=admission.requirementSpanMs,frameCount=Math.ceil(previewMs/1000),sheets=still?1:Math.ceil(frameCount/20),dir=path.resolve(context.root,"videos",context.episode,"_work",context.runId,"fair-use-frames",String(materialization.sourceHash).slice(0,20));fs.mkdirSync(dir,{recursive:true});
+  let sheetFiles=[];if(typeof context.services?.extractFairUseSheets==="function")sheetFiles=await context.services.extractFairUseSheets({file:materialization.file,previewMs,sheets,dir,still});else{const output=path.join(dir,"sheet-%02d.jpg"),ffmpeg=resolveHyperframesBinaries().ffmpegPath,result=spawnSync(ffmpeg,still?["-hide_banner","-loglevel","error","-y","-i",materialization.file,"-vf","scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2","-frames:v","1","-q:v","4",path.join(dir,"sheet-01.jpg")]:["-hide_banner","-loglevel","error","-y","-i",materialization.file,"-t",(previewMs/1000).toFixed(3),"-vf","fps=1,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2,tile=5x4","-frames:v",String(sheets),"-q:v","4",output],{shell:false,windowsHide:true,encoding:"utf8",timeout:60000});if(result.error||result.status!==0)throw fail("RENDER_FAILURE","fair-use preview frame sheets could not be extracted");sheetFiles=Array.from({length:sheets},(_,i)=>path.join(dir,`sheet-${String(i+1).padStart(2,"0")}.jpg`));}
   const sheetBytes=sheetFiles.map(file=>Buffer.isBuffer(file)?file:fs.readFileSync(file));if(sheetBytes.length!==sheets||sheetBytes.some(bytes=>bytes.length<4||bytes[0]!==0xff||bytes[1]!==0xd8||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9))throw fail("RENDER_FAILURE","fair-use preview frame sheets could not be extracted");
   const claims=requirement.sourceSpan.claimIds.map(id=>requirement.context?.claims?.find(row=>row.claimId===id||row.id===id)?.text).filter(Boolean);
   const systemText="Observation only. Score each numbered frame 0-100 for how clearly it visibly shows the stated claim. Never accept, select or reject media. Return strict JSON.";
-  const userText=JSON.stringify(canonical({frameCount,sheetLayout:"each sheet is 5 columns x 4 rows read left-to-right, top-to-bottom; frame index = sheetIndex*20 + row*5 + column; frame i is source second i",purpose:requirement.purpose,claims}));
-  const responseJsonSchema={type:"object",additionalProperties:false,required:["frames"],properties:{frames:{type:"array",minItems:frameCount,maxItems:frameCount,items:{type:"object",additionalProperties:false,required:["index","score"],properties:{index:{type:"integer",minimum:0},score:{type:"integer",minimum:0,maximum:100}}}}}};
+  const observedFrameCount=still?1:frameCount,userText=JSON.stringify(canonical({frameCount:observedFrameCount,sheetLayout:still?"one still image; score the single image at index 0":"each sheet is 5 columns x 4 rows read left-to-right, top-to-bottom; frame index = sheetIndex*20 + row*5 + column; frame i is source second i",purpose:requirement.purpose,claims}));
+  const responseJsonSchema={type:"object",additionalProperties:false,required:["frames"],properties:{frames:{type:"array",minItems:observedFrameCount,maxItems:observedFrameCount,items:{type:"object",additionalProperties:false,required:["index","score"],properties:{index:{type:"integer",minimum:0},score:{type:"integer",minimum:0,maximum:100}}}}}};
   const request={systemText,userText,media:sheetBytes.map(bytes=>({mimeType:"image/jpeg",data:bytes.toString("base64")})),jsonMode:true,responseJsonSchema};let result;
   if(typeof context.services?.p05ExcerptObserver==="function")result=await context.services.p05ExcerptObserver(request);else{const {runLlmTask}=await import("./llm_client.mjs");result=await runLlmTask(context.root,FAIR_USE_WINDOW_TASK,{...request,episode:context.episode,transmissionPurpose:FAIR_USE_WINDOW_PURPOSE,requestedOutputTokens:4000});}
   if(result?.errorClass||typeof result?.text!=="string"){const klass=String(result?.errorClass||"unknown");throw fail(/rate|quota/i.test(klass)?"RATE_LIMIT":/credential|authoriz/i.test(klass)?"AUTH_UNAVAILABLE":"TRANSPORT_FAILURE",`fair-use window observer unavailable: ${klass}`);}
   let parsed;try{parsed=JSON.parse(result.text);}catch{return {window:null,reason:"fair-use excerpt window observation is malformed"};}
-  if(!Array.isArray(parsed.frames)||parsed.frames.length!==frameCount||parsed.frames.some((row,i)=>row?.index!==i||!Number.isInteger(row.score)||row.score<0||row.score>100))return {window:null,reason:"fair-use excerpt window observation is malformed"};
-  const frameScores=parsed.frames.map(row=>row.score),chosen=chooseExcerptWindow({frameScores,spanMs,previewMs,minimumScore});if(!chosen.ok)return {window:null,reason:chosen.reason};
+  if(!Array.isArray(parsed.frames)||parsed.frames.length!==observedFrameCount||parsed.frames.some((row,i)=>row?.index!==i||!Number.isInteger(row.score)||row.score<0||row.score>100))return {window:null,reason:"fair-use excerpt window observation is malformed"};
+  const frameScores=still?Array(frameCount).fill(parsed.frames[0].score):parsed.frames.map(row=>row.score),chosen=chooseExcerptWindow({frameScores,spanMs,previewMs,minimumScore});if(!chosen.ok)return {window:null,reason:chosen.reason};
   const provenance=result.authoredBy||result.routeProvenance||{},observation={task:FAIR_USE_WINDOW_TASK,provider:String(provenance.provider||provenance.providerId||"unknown"),model:String(provenance.model||provenance.modelId||"unknown"),requestId:String(result.requestId||"unknown"),responseSha256:hashBytes(result.text),sheetSha256s:sheetBytes.map(hashBytes)};
   const window={schemaVersion:"FairUseExcerptWindowV1",candidateId:candidate.candidateId,requirementId:requirement.opportunityId,admissionHash:admission.admissionHash,sourceContentSha256:materialization.sourceHash,previewMs,spanMs,frameStepMs:1000,frameScores,minimumScore,sourceStartMs:chosen.sourceStartMs,sourceEndMs:chosen.sourceEndMs,scoreSum:chosen.scoreSum,frameCount:chosen.frameCount,observation};window.windowHash=fairUseExcerptWindowHash(window);return {window};
 }

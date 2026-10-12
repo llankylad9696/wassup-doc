@@ -33,7 +33,8 @@
         "status": {"enum": ["KNOWN", "UNKNOWN", "INVALID", "NOT_APPLICABLE", "SYNTHETIC"]},
         "license": {"type": ["string", "null"]},
         "statement": {"type": ["string", "null"]},
-        "evidenceUri": {"type": ["string", "null"]}
+        "evidenceUri": {"type": ["string", "null"]},
+        "originalRights": {"type": "object", "description": "Provider's raw rights fields, kept when the fair-use fallback basis replaces an unknown/non-open licence."}
       }
     },
     "technical": {

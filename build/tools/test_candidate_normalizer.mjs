@@ -98,8 +98,12 @@ const unknownRights = normalize(record({rawRights: "", rightsEvidence: "", licen
 assert.equal(unknownRights.rights.status, "SYNTHETIC");
 assert.equal(unknownRights.fieldStates.rights, "UNKNOWN");
 
-const invalidRights = normalize(record({license: "review-required"}));
-assert.equal(invalidRights.rights.status, "SYNTHETIC");
+// W502 (user 2026-10-12): "review-required" means rights unclear, not prohibited; real providers with a record URL
+// get the fair-use fallback basis, synthetic fixtures stay UNKNOWN. Explicit prohibitions stay INVALID.
+const reviewRights = normalize(record({license: "review-required"}));
+assert.equal(reviewRights.rights.status, "SYNTHETIC");
+assert.equal(reviewRights.fieldStates.rights, "UNKNOWN");
+const invalidRights = normalize(record({license: "no reuse permitted"}));
 assert.equal(invalidRights.fieldStates.rights, "INVALID");
 
 const thumbnailOnly = normalize(record({directUrl: null, downloadUrl: null}));
