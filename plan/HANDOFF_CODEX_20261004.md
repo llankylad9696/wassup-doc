@@ -3304,3 +3304,13 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - Lanes running (Sol, bg): W530A (reuse misses, longest-first pool, ship wall-clock review + SHIP_WALLCLOCK_REVIEW) and W530B
   (adopt step to <2 min, slowest tests to <120 s). Collect: plan/orders/W530{A,B}/dispatch.out "rc=", report.md, final.patch.
 - Ship 78 still running (plan/orders/W449/ship78_runner.out). Integrate W530A/B after it ends (never edit ship_release.sh mid-run).
+
+## UPDATE 290 (2026-10-12 23:05 SAST)
+- Adopt root cause found + fixed (271203b): critical-suite reuse hashed inputs as raw bytes while the release recorded them with
+  testInputDigest (absent build/channel_project.json, installed-dependency fingerprint) -> every adopt replayed 43 tests (10-20 min).
+  Verified on ship 78's evidence: 0 mismatches, reuse < 1 s. W530B's "identityBound" shortcut (skips content checks) REJECTED.
+- W530A applied to main WORKING TREE (uncommitted, tests running: .tmp/w530/*.out) minus its trace-completeness relaxation;
+  cache retention narrowed to newest PASS per test+scope. ship_release.sh hunk NOT applied yet (ship 78 running):
+  apply after ship 78 ends: `git apply --include=plan/tools/ship_release.sh plan/orders/W530A/W530A.final.patch`.
+- W530B test fixture sharing (genesis, qualification_release) applied to working tree; its release_train edits rejected.
+  Watch test_engine_release_train: its fixture may now reuse at adopt (assertion "+1 critical run" may need to become "+0").
