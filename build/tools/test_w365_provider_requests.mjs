@@ -66,7 +66,10 @@ try {
   const provider = {adapterFingerprint: providerAdapterFingerprint("fixture-local"), corpusFingerprint: null, searchPage: async (_id, _q, options) => {
     calls++;
     assert.equal(options.mediaType, "image"); assert.equal(options.limit, 8); assert.ok(options.nativeQuery?.params);
-    assert.equal(options.requestDeadlineMs, 2500); assert.equal(options.env, undefined);
+    assert.equal(options.requestDeadlineMs, 2500);
+    // Adapters read keys only from options.env; the frontier supplies the channel env (credentials never reached live
+    // adapters before 8ecf5c1). The persisted resolved request still carries no env.
+    assert.equal(typeof options.env, "object"); assert.equal(Object.hasOwn(requestOne, "env"), false);
     return {rawResponseHash: hash("one recorded provider response"), page: {cursor: null, nextCursor: null, rawResponseHash: hash("one recorded provider response")}, candidates: [fixtureCandidate("record-one")]};
   }};
   const result = await runDiscoveryFrontier({root: testRoot, runId, reuseIdentity: hash("reuse"), requirements: [reqOne, reqTwo], queries: [{queryVariant: variantOne, resolvedRequest: requestOne}, {queryVariant: variantTwo, resolvedRequest: requestTwo}], providers: {"fixture-local": provider}});

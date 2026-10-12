@@ -5,6 +5,19 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {readJson} from "./lib/files.mjs";
 import {jsonChunks, writeJsonStreamSync} from "./lib/streaming_json.mjs";
 
+// A string whose opening quote is the last byte of a 64 KiB read chunk was returned empty (provider_contracts.json
+// "colorSpace" -> "" once an edit shifted it onto the boundary, 2026-10-12). Every placement around the boundary must round-trip.
+{
+  const boundaryDir = fs.mkdtempSync(path.join("build", ".tmp-streaming-json-boundary-"));
+  try {
+    for (let pad = 64 * 1024 - 12; pad <= 64 * 1024 + 4; pad++) {
+      const value = {pad: "x".repeat(pad), key: "colorSpace", escaped: "a\"bé", list: [1.5, true, null]}, file = path.join(boundaryDir, "value.json");
+      fs.writeFileSync(file, JSON.stringify(value));
+      assert.deepEqual(readJson(file), value, `string at chunk offset ${pad} must round-trip`);
+    }
+  } finally { fs.rmSync(boundaryDir, {recursive: true, force: true}); }
+}
+
 const tempRoot = path.join(process.cwd(), ".tmp");
 fs.mkdirSync(tempRoot, {recursive: true});
 const directory = fs.mkdtempSync(path.join(tempRoot, "w228-streaming-json-"));

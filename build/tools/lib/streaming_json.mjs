@@ -27,7 +27,9 @@ export function readJsonStreamSync(file) {
     if (byte < 0) return null;
     if (byte === 0x22) {
       const parts = [];
-      let start = offset, escaped = false;
+      // An opening quote that is the last byte of a chunk: the string's first byte arrives at offset 0 of the next refill.
+      // Starting at the old chunk end silently emptied the string (provider_contracts.json "colorSpace" -> "", 2026-10-12).
+      let start = offset >= length ? 0 : offset, escaped = false;
       for (;;) {
         byte = nextByte();
         if (byte < 0) throw new SyntaxError("unterminated JSON string");
