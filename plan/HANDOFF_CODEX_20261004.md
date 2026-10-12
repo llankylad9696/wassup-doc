@@ -3099,3 +3099,17 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   ONE ship; EP001 resumes at P03; visually verify final video. Codex A resets 16:00 SAST (parallel Sol lanes allowed again).
 - Follow-up orders still to write: W506 P11 cross-reference; W511 fingerprints; P10 gate validation of media-enhancement roles;
   P12 retime/reframe operations (supportsOperations=false today -> pacing/text-overflow defects escalate to human review).
+
+## UPDATE 267 (2026-10-12 15:00 local, Opus) - remaining backlog before the single ship (user hold decision: ALL fixes first)
+- fe8e46e fix(P04): frontier pageVariantId was bound to process.cwd() (live smoke from the engine failed every structured page; production
+  only worked because autopilot runs in the channel dir). Live smoke after fix: 64 candidates. Remaining live failures: commons-agency =
+  channel config older than 8ecf5c1 (clears on ship); IA/Smithsonian/YouTube timeouts ran under full-suite load - re-run smoke --live alone
+  before the ship.
+- 26844b5 W518 (director): P10 gate validates media-enhancement + enhanced-assets (binding, derivative bytes, chapter-input hash).
+- Orders 6d15509: W516 P11 cross-reference gate, W517 memory fingerprints (P05 + P13), W519 P12 retime/reframe.
+- RUNNING: (1) W519 on ONE Claude subagent (Sonnet) in .worktrees/W519 (from 6d15509, no commits; report comes back as text - if this
+  session dies, inspect the worktree diff and finish/re-dispatch via lane.sh). (2) session background job dispatches W516 + W517 via
+  lane.sh gpt-6.1-sol at 16:05 (Codex A reset) -> plan/orders/<ID>/dispatch.out ("rc=" when done); if the session died before 16:05,
+  dispatch them manually. (3) full affected run on 6e78aa3 in .worktrees/VERIFY -> .tmp/affected_head_6e78aa3.out.
+- NEXT: integrate W516/W517/W519 (acceptance on main), affected run on the final HEAD, p04_smoke --live alone, release + ONE ship,
+  EP001 resumes at P03.
