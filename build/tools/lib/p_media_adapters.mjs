@@ -83,7 +83,7 @@ export function p04DiscoveryReuseIdentity() {
   return reuseValueHash({contract:"p04-page-projection-v2"});
 }
 
-export async function adaptS12ProviderFrontier({context, requirements, queries = []} = {}) {
+export async function adaptS12ProviderFrontier({context, requirements, queries = [], fillProviders = false} = {}) {
   const run = context?.services?.providerFrontier;
   if(typeof run==="function")return run({context,requirements,queries});
   const registry = read(context.root, "build/config/provider_registry.json");
@@ -109,7 +109,7 @@ export async function adaptS12ProviderFrontier({context, requirements, queries =
       const requestOptions={requirement,providerId,contract,protectedContext,root:context.root,episodeId:context.episodeId||context.episode?.episodeId||context.episode};
       const kind=requirement.inventoryQuery?.mediaKind||requirement.mediaKind;
       if(kind&&supported.size&&!supported.has(kind)&&!supported.has(({video:"open-video",image:"still"})[kind]||kind))continue;
-      const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds}).selected;
+      const selected=selectPProviderRoutes({root:context.root,requirement,qualifiedProviderIds:qualifiedIds,fillProviders}).selected;
       if(!selected.some(row=>row.providerId===providerId))continue;
       if(structuredContext){
         const capability=protectedContextByProvider[providerId];

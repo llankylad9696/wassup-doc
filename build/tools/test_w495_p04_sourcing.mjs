@@ -135,3 +135,17 @@ test("requirements that share a query get spread shortlists, not the same eight"
   assert.ok(a.has("wikimedia:0"), "the best match leads the first beat");
   assert.ok(b.filter(id => !a.has(id)).length >= 4, "the next beat on the same subject reaches further down the ranking");
 });
+
+test("modern years are not historical, and P08 gap fill always offers the stock libraries", async () => {
+  assert.equal(contentClassFor({queryContext: {era: "1932"}}), "historical");
+  assert.equal(contentClassFor({queryContext: {era: "1930s"}}), "historical");
+  assert.notEqual(contentClassFor({queryContext: {era: "2026", subject: "Lake Mead"}}), "historical", "a 2026 beat must reach stock providers");
+  const {selectPProviderRoutes} = await import("./lib/p_provider_requests.mjs");
+  const ids = ["nara", "wikimedia", "pixabay", "unsplash"];
+  const primary = selectPProviderRoutes({root: ".", requirement: p03Row, qualifiedProviderIds: ids}).selected.map(row => row.providerId);
+  const fill = selectPProviderRoutes({root: ".", requirement: p03Row, qualifiedProviderIds: ids, fillProviders: true}).selected.map(row => row.providerId);
+  assert.ok(!primary.includes("pixabay"), "a 1932 beat sources from archives first");
+  assert.ok(fill.includes("pixabay") && fill.includes("unsplash"), "gap fill can use generic stock footage");
+  const p08 = fs.readFileSync(new URL("./p08_gap_resolution.mjs", import.meta.url), "latin1");
+  assert.match(p08, /adaptS12ProviderFrontier\(\{context,requirements:opportunitySet\.items,fillProviders:true\}\)/);
+});

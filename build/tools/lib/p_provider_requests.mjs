@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {formatProviderNativeQuery, providerFitsContentClass} from "./sourcing_query_planner.mjs";
+import {formatProviderNativeQuery, providerFitsContentClass, STOCK_PROVIDERS} from "./sourcing_query_planner.mjs";
 import {providerProfileSupportsMediaType} from "./sourcing_query_planner.mjs";
 import {providerAdapterFingerprint, providerCorpusFingerprint} from "./provider_clients.mjs";
 import {normalizeCandidateV2} from "./candidate_normalizer.mjs";
@@ -130,7 +130,9 @@ export function p03PlannerFields(requirement = {}) {
   };
 }
 
-export function selectPProviderRoutes({root = process.cwd(), requirement, qualifiedProviderIds = []} = {}) {
+// fillProviders (P08 gap resolution): stock libraries join every requirement as generic fill, whatever its content class;
+// P04 primary sourcing keeps class routing so P05 does not review stock clips for beats the archives serve.
+export function selectPProviderRoutes({root = process.cwd(), requirement, qualifiedProviderIds = [], fillProviders = false} = {}) {
   if (!requirement || typeof requirement !== "object" || !Array.isArray(qualifiedProviderIds)) throw new TypeError("requirement and qualifiedProviderIds are required");
   const registry = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "provider_registry.json"), "utf8"));
   const requirementMedia = requirement.mediaType || requirement.requestedMediaType || requirement.context?.mediaType;
@@ -138,7 +140,7 @@ export function selectPProviderRoutes({root = process.cwd(), requirement, qualif
   const eligible = new Set(qualifiedProviderIds);
   const routes = registry.providers.filter(row => eligible.has(row.id)).map(row => {
     const mediaOk = !requirementMedia || (row.capabilities || []).some(type => type === requirementMedia || providerProfileSupportsMediaType(row.id, requirementMedia));
-    const contentOk = providerFitsContentClass(row.id, source);
+    const contentOk = providerFitsContentClass(row.id, source) || (fillProviders && STOCK_PROVIDERS.has(row.id));
     return {providerId: row.id, selected: row.enabled === true && mediaOk && contentOk, reason: row.enabled !== true ? "provider-disabled" : !mediaOk ? "media-kind-incompatible" : !contentOk ? "content-class-incompatible" : "qualified-compatible"};
   }).sort((a, b) => a.providerId.localeCompare(b.providerId));
   const selected = routes.filter(row => row.selected);

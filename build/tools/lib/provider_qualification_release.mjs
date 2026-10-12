@@ -365,7 +365,24 @@ function readVerifiedLineage(root,target){
   verifiedLineageMemo.set(key,{at:Date.now(),lineage});
   return lineage;
 }
+// P04 admission calls this per page and per candidate. Beyond the lineage memo, each call re-read and re-hashed registry,
+// contracts, docs, policy and credentials (90 s of 291 s for 12 requirements, 2026-10-12). A successful read is reused
+// while every file it reads (and the env file) is unchanged, within the same minute of the caller's clock: expiry and
+// credential-age checks keep one-minute precision. Failures are never cached.
+const adoptedQualificationMemo=new Map();
 export function readAdoptedProviderQualification({root, episodeId=null, now=Date.now()}={}) {
+  let key=null;
+  try{
+    const envFile=path.join(root,".env"),project=(()=>{try{return parse(path.join(root,"build/channel_project.json"));}catch{return null;}})(),envPath=fs.existsSync(envFile)?envFile:project?.envFile||null;
+    const envStat=envPath?(()=>{try{const stat=fs.statSync(envPath);return [envPath,stat.size,stat.mtimeMs];}catch{return null;}})():null;
+    key=JSON.stringify([lineageStatSignature(root,{episodeId}),envStat,Math.floor(Number(now)/60_000)]);
+  }catch{key=null;}
+  if(key&&adoptedQualificationMemo.has(key))return adoptedQualificationMemo.get(key);
+  const value=readAdoptedProviderQualificationUncached({root,episodeId,now});
+  if(key){if(adoptedQualificationMemo.size>=32)adoptedQualificationMemo.clear();adoptedQualificationMemo.set(key,value);}
+  return value;
+}
+function readAdoptedProviderQualificationUncached({root, episodeId=null, now=Date.now()}={}) {
   try {
     const targetInfo=parse(path.join(root,"build/channel_project.json")),target={slug:normalizeSlug(targetInfo.slug),episodeId:episodeId||parse(path.join(root,"build/production_mode.json")).episode};
     if(!/^EP\d{3}$/.test(target.episodeId||""))throw fail("qualification-evidence-stale","current channel episode identity is invalid");

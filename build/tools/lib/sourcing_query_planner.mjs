@@ -8,7 +8,7 @@ const ARCHIVE_PROVIDERS = new Set([
   "youtube", "internet-archive", "nara", "loc", "wikimedia", "commons-agency",
   "nasa", "nasa-svs", "europeana", "dpla", "trove", "british-pathe",
 ]);
-const STOCK_PROVIDERS = new Set(["pexels", "pixabay", "unsplash", "openverse"]);
+export const STOCK_PROVIDERS = new Set(["pexels", "pixabay", "unsplash", "openverse"]);
 const BRAND_PROVIDERS = new Set(["logo-dev", "brandfetch"]);
 const MODEL3D_PROVIDERS = new Set(["polyhaven"]);
 const NASA_INTENT = /\b(?:space|aerospace|rocket|astronaut|satellite|spacecraft|planet|mars|moon|lunar|orbit|launch|telescope|earth observation)\b/i;
@@ -114,7 +114,9 @@ export function contentClassFor(item = {}) {
   if (NASA_INTENT.test(intent)) return "scientific-space";
   if (["map", "document"].includes(item.mediaType) || /\b(?:map|chart|document|letter|newspaper|record|archive document)\b/i.test(intent)) return "maps-documents";
   const temporal = `${item.queryContext?.era || ""} ${item.visualIntent || ""} ${item.narrativeContext || ""}`;
-  if (/\b(?:18|19|20)\d{2}s?\b|\b(?:historic|historical|archival|archive|newsreel|period footage)\b/i.test(normalizeSpokenNumbers(temporal))) return "historical";
+  // A year marks a beat historical only before 2000: EP001 beats dated 2022/2026 were classed historical, which excluded
+  // every stock provider (2026-10-12). Decades (1930s) and the archival vocabulary still do.
+  if (/\b(?:18|19)\d{2}s?\b|\b(?:historic|historical|archival|archive|newsreel|period footage)\b/i.test(normalizeSpokenNumbers(temporal))) return "historical";
   if (/\b(?:people|person|persons|workers?|crew|crowd|parade|protest|demonstration|ceremony|event|conference|meeting|celebration|rescue|arrival|departure)\b/i.test(intent)) return "people-events";
   const named = item.entityName || item.subjectName || item.namedEntity || item.queryContext?.subject || entityPhrases(item).length;
   return named ? "named-landmark" : "modern-generic";

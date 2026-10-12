@@ -246,7 +246,8 @@ export async function produceP08(context){
     const opportunitySet=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"});
     const queryLedger=readPArtifact({context,stageId:"P04",role:"query-ledger",schema:"PipelineArtifactSetV1"}).items;
     const route=context.services?.pRouteClients||createPRouteClients({context});
-    const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunitySet.items});
+    // User 2026-10-12: stock libraries are always available to fill gaps the storyboard still has.
+    const acquisition=await adaptS12ProviderFrontier({context,requirements:opportunitySet.items,fillProviders:true});
     const frontier=acquisition.frontier;
     const gaps=optional.items.map(item=>{
       const originalRequirement=opportunitySet.items.find(row=>row.opportunityId===item.opportunityId);
