@@ -3058,3 +3058,31 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
 - ~14:20 USER: "keep working using claude agents but one at a time until account A resets". 16:05 Codex dispatch of W515
   CANCELLED; W515 now running on ONE Claude subagent (Sonnet) in .worktrees/W515 (from da36a5a, no commits). Next agent only
   after it returns. After Codex A resets (16:00) normal parallel Sol lanes resume. Claude 5 h window 66% at 14:15.
+
+## UPDATE 265 (2026-10-12 ~14:40 local, Opus) - HANDOFF (user: quota almost done, start nothing new); SAFE TO SWITCH
+- MAIN (codex/astra) clean at this commit. Integrated today: W502-W514 (see UPDATEs 264 + notes), c13201d W510 P10 wiring,
+  8b26531 stale editorial-route tests (models = [claude-opus-5-5]; p03-visual-plan is an editorial task).
+- Clean-worktree affected run (.worktrees/VERIFY at ee752b2, base f5c7af1): 255 pass / 6 fail -> 3 stale tests fixed
+  (8b26531); test_audio_timeline + test_treatment_registry pass alone (load flakes); test_provider_qualification_genesis
+  timed out under load - a solo run was in progress at handoff (.tmp/genesis.out; >10 min alone - check it; if it
+  times out alone it needs a look). .worktrees/VERIFY can be retired (git worktree remove; scan links first).
+  NOT yet run on the latest HEAD: a full affected run covering W510-W513 + P10 wiring - do it in a clean worktree
+  (running it in the main checkout while committing aborts it: "affected test mutated repository state").
+- IN FLIGHT: W515 (production wiring of W509 seams / W511 repair memory / W513 must-avoid / auto-reopen for P06 coverage
+  feedback + P10 overlay blocks) on ONE Claude subagent (Sonnet) in .worktrees/W515 (from da36a5a; no commits). It dies with
+  this session if the session ends. NEXT ACCOUNT: check `git -C .worktrees/W515 status`/diff; if partial or empty, re-dispatch
+  on Codex A (reset 16:00 SAST): `bash plan/tools/lane.sh plan/orders/W515/W515-ORDER.md plan/orders/W515/W515.report.md
+  plan/orders/W515/W515.log gpt-6.1-sol 0` (same worktree is reused; tell it to START FROM the existing diff). Integrate per
+  UPDATE 261 recipe (use `git diff --binary`: p06_inventory_gate.mjs contains NUL bytes).
+- Codex: account A exhausted until 16:00 SAST; account B has NO Sol (server model list gpt-6-luna/5.x only; token says Plus
+  until 2026-10-11 - user asked to re-login B if renewed). Agent.Space API now requires a paid plan (not used: zero spend).
+- Lane governance note: Claude subagents cannot write report files (Write refused); they return reports as text - the
+  director commits them. Subagents ran at ~50% of a 5 h window for 5 lanes; user rule now: one Claude agent at a time
+  until Codex A resets, then parallel Codex lanes.
+- AFTER W515: full affected run (clean worktree), p04_smoke --offline/--live, engine release (repins HARDCODED gate files
+  touched today: p04_discovery, p05_checks, p07_*, p_delivery_adapters, p_stage_runtime, gate_integrity, ...), ONE ship,
+  EP001 resumes at P03 (visual plans, ~50 Opus calls), visually verify final video.
+- Not-yet-proven on real data (first live run is the proof): W512 P08 ladder happy path, W513 P10 enhancement, W510 moment
+  offsets, W504 cross-run P05 reuse with media copy.
+- Follow-up orders still to write: W506 P11 cross-reference (needs script/stat inputs into P11); fingerprints for W511
+  near-duplicate memory (capture at P05/P08); P10 gate validation of media-enhancement/enhanced-assets roles.
