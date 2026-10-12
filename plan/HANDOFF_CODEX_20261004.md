@@ -3055,3 +3055,6 @@ NEXT: collect W470 report -> apply its diff to main -> run its 4 acceptance test
   If the session is gone: check plan/orders/W515/dispatch.out; if absent, dispatch it manually.
 - Background: affected tests since f5c7af1 in .worktrees/VERIFY (pinned at ee752b2) -> .tmp/affected_verify1.out.
 - AFTER W515: full affected run on HEAD, p04_smoke --offline/--live, gate repin via release, ONE ship, EP001 resumes at P03.
+- ~14:20 USER: "keep working using claude agents but one at a time until account A resets". 16:05 Codex dispatch of W515
+  CANCELLED; W515 now running on ONE Claude subagent (Sonnet) in .worktrees/W515 (from da36a5a, no commits). Next agent only
+  after it returns. After Codex A resets (16:00) normal parallel Sol lanes resume. Claude 5 h window 66% at 14:15.
