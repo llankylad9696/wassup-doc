@@ -11,6 +11,7 @@ import {frozenComponentDecision} from "./lib/p_engine_rebind.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
+import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const config={schemaVersion:"P04DemandV1",defaultAcceptRate:0.5,minimumHistoricalAcceptRate:0.1,spareCandidates:0,maxPagesPerQuery:2};
@@ -107,6 +108,14 @@ test("P04 channel discovery fails closed when demand policy is missing",async()=
     fs.writeFileSync(path.join(temporary,"build/channel_project.json"),"{}");
     await assert.rejects(runDiscoveryFrontier({root:temporary}),/production P04 demand config is missing/);
   }finally{fs.rmSync(temporary,{recursive:true,force:true});}
+});
+
+test("production P04 refuses an anonymous channel profile instead of resolving default targets",async()=>{
+  const temporary=makeTestTempDir("tqp-p04-anon-");
+  fs.mkdirSync(path.join(temporary,"build/config"),{recursive:true});
+  fs.writeFileSync(path.join(temporary,"build/channel_project.json"),"{}");
+  for(const file of ["media_review_policy.json","channel_target_locks.json","p04_demand.json"])fs.copyFileSync(path.join(root,"build/config",file),path.join(temporary,"build/config",file));
+  await assert.rejects(runDiscoveryFrontier({root:temporary,channelProfile:{profileId:"titanic-works"}}),error=>error.code==="MISSING_FIELD"&&/no channel identity/.test(error.message));
 });
 
 test("P04 hands off a rate-exhausted provider as a typed gap",async()=>{

@@ -52,6 +52,9 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   }
   const config=loadP04DemandConfig(root), memory=readP04DemandMemory(root);
   // W554: the mix projection uses the hard-locked channel targets (lock hash re-checked here, not only at P00).
+  // A production channel must name itself: an anonymous profile would silently resolve default targets (W541).
+  if(fs.existsSync(path.join(root,"build/channel_project.json"))&&!String(channelProfile?.channelId||channelProfile?.channel_id||"").trim())
+    throw Object.assign(new TypeError("P04 channel profile has no channel identity; locked visual targets cannot be resolved"),{code:"MISSING_FIELD"});
   const mixTargets=loadChannelTargetLock({root,profile:channelProfile}).targets;
   const wall=JSON.parse(fs.readFileSync(path.join(root,"build/config/duration_budgets.json"),"utf8")).stages?.P04?.budgetMs;
   if (!Number.isSafeInteger(wall)||wall<1) throw new TypeError("P04 wall budget is missing");
