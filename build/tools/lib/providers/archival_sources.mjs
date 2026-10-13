@@ -1092,7 +1092,9 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
     const meta = await json("internet-archive", `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`, {requestJson: request});
     const files = meta.files || [], direct = files.find(file => {
       const descriptor = `${file.format || ""} ${file.name || ""}`;
-      return mediaType === "video" ? /mpeg4|h\.264|mp4/i.test(descriptor) : mediaType === "document" ? /pdf|jpeg|png|tiff/i.test(descriptor) : /jpeg|png|tiff/i.test(descriptor);
+      return mediaType === "video" ? /mpeg4|h\.264|mp4/i.test(descriptor)
+        : mediaType === "audio" ? /mp3|mpeg audio|flac|waveform audio|\bwav\b|ogg|m4a/i.test(descriptor)
+          : mediaType === "document" ? /pdf|jpeg|png|tiff/i.test(descriptor) : /jpeg|png|tiff/i.test(descriptor);
     });
     if (!direct?.name) { reject(diagnostics, "no-media-file", doc.identifier); continue; }
     const thumbnail = files.find(file => /thumbnail|__ia_thumb\.jpg/i.test(`${file.format || ""} ${file.name || ""}`));

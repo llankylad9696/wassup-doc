@@ -1142,6 +1142,12 @@ function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificati
       finish(error);
     });
     child.on("close", status => {
+      if (!qualificationOnly && args.includes("--ignore-errors")) {
+        try {
+          const partial = parseYoutubeDetailOutput({status, stdout, stderr});
+          if (partial) return finish(null, partial);
+        } catch (error) { return finish(error); }
+      }
       if (status !== 0) {
         const diagnostic=String(stderr.trim().split(/\r?\n/).at(-1)||"unknown error").replace(/https?:\/\/\S+/gi,"<url>").slice(0,120);
         const error = new Error(qualificationOnly ? `yt-dlp metadata qualification failed (status ${status}): ${diagnostic}` : `yt-dlp failed (status=${status}): ${diagnostic}`);
@@ -1162,6 +1168,23 @@ function ytDlpJson(args, {timeoutMs = 90_000, maxOutputBytes = 64e6, qualificati
       finish(error);
     }, timeoutMs);
   });
+}
+
+/** A failed detail extraction is local to an item only when every yt-dlp error names
+ * an unavailable video. Unidentified errors leave the whole call's failure intact. */
+export function parseYoutubeDetailOutput({status, stdout = "", stderr = ""}) {
+  if (!Number.isInteger(status)) return null;
+  if (/\b(?:timed out|connection|network|http error|too many requests|429|503|unable to download|unable to extract)\b/i.test(stderr)) return null;
+  const errors = String(stderr).split(/\r?\n/).filter(line => /^ERROR:/i.test(line.trim()));
+  const skippedItems = errors.map(line => {
+    const match = line.match(/^ERROR:\s*\[youtube\]\s*([^:]+):\s*(.+)$/i);
+    if (!match || !/video is not available|video unavailable|private video|video is private|removed|deleted|age.restricted|age.restriction|confirm your age|inappropriate for some users|not (?:made )?(?:this video )?available in your country|not available in your region|geo.restricted|members.only/i.test(match[2])) return null;
+    return {providerId: match[1].trim(), reason: "video-unavailable"};
+  });
+  if (Number(status) !== 0 && (!errors.length || skippedItems.some(item => !item))) return null;
+  const rows = String(stdout).trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+  Object.defineProperty(rows, "skippedItems", {value: skippedItems.filter(Boolean)});
+  return rows;
 }
 
 async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualificationProbe=false, requestDeadlineMs=30000}) {
@@ -1346,7 +1369,9 @@ async function youtube(query, {limit, mediaType, env, item, nativeQuery, qualifi
       },
       attribution: `Source: ${video.channel || video.uploader || "YouTube"}`,
     }));
-    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"quote/speaker/event search -> channel duration filter -> purpose-aware presenter heuristic -> batched metadata-only dump-json"});
+    const result = providerResult(candidates, {totalAvailable:flat.length, responseShape:"quote/speaker/event search -> channel duration filter -> purpose-aware presenter heuristic -> batched metadata-only dump-json"});
+    if (detailed.skippedItems?.length) result.diagnostics = {rejectionReasons:{"video-unavailable":detailed.skippedItems.length}, rejections:detailed.skippedItems.map(item => ({providerId:item.providerId,reason:item.reason}))};
+    return result;
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }
